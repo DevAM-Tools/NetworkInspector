@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application;
 
 /// <summary>The sample's message and secret commands and the environment hooks of the time tests.</summary>
-/// <remarks>Thread safety: the composition is written once at compose time and read with <see cref="Volatile"/>.</remarks>
+/// <remarks>Thread safety: the composition is written once at compose time and read with
+/// <see cref="Volatile"/>.</remarks>
 internal sealed class SampleExtras
 {
     /// <summary>The composition, after compose.</summary>
@@ -19,7 +21,8 @@ internal sealed class SampleExtras
     /// <returns>Done.</returns>
     internal ValueTask<CommandResult<Done>> EmitAsync(SampleMessagesEmitParameters parameters, CommandContext context)
     {
-        MessageHub messages = Volatile.Read(ref _Composition)!.Messages; // Non-null: commands run only after the composition.
+        MessageHub messages = Volatile.Read(ref _Composition)!
+            .Messages; // Non-null: commands run only after the composition.
         MessageType type = TypeOf(parameters.Type);
 
         // One exception for the whole call: its text is what the demo shows in the message's details.
@@ -28,14 +31,17 @@ internal sealed class SampleExtras
             : null;
         for (int i = 1; i <= parameters.Count; i++)
         {
-            messages.Emit(type, SampleOwner.Name, parameters.Distinct ? Invariant($"{parameters.Text} {i}") : parameters.Text, exception);
+            messages.Emit(type, SampleOwner.Name, parameters.Distinct
+                ? Invariant($"{parameters.Text} {i}")
+                : parameters.Text, exception);
         }
 
         return ValueTask.FromResult(CommandResult.Ok<Done>(new()));
     }
 
     /// <summary>The message type of a checked type word.</summary>
-    /// <param name="type"><c>info</c>, <c>warning</c>, or <c>error</c> (the definition refused every other word).</param>
+    /// <param name="type"><c>info</c>, <c>warning</c>, or <c>error</c> (the definition refused every other
+    /// word).</param>
     /// <returns>The type.</returns>
     internal static MessageType TypeOf(string type) => type switch
     {
@@ -48,6 +54,7 @@ internal sealed class SampleExtras
     /// <param name="parameters">The secret.</param>
     /// <param name="context">The call.</param>
     /// <returns>Done.</returns>
-    internal static ValueTask<CommandResult<Done>> SecretAsync(SampleSecretParameters parameters, CommandContext context) =>
+    internal static ValueTask<CommandResult<Done>> SecretAsync(SampleSecretParameters parameters,
+        CommandContext context) =>
         ValueTask.FromResult(CommandResult.Ok<Done>(new()));
 }

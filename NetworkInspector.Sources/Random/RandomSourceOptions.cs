@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Random;
 
@@ -23,27 +24,34 @@ public sealed class RandomSourceOptions
     /// Zero means unlimited: the source does not stop at a count (<see cref="IFrameSource.NextFrame"/> keeps returning
     /// frames until the frame id range is used up, where it throws <see cref="InvalidOperationException"/>). The TCP
     /// stream modes are the exception: they end after the last frame of their layout, with or without a count.
-    /// Maximum is <c>Array.MaxLength</c> frames (valid frame indices 0 … <c>Array.MaxLength - 1</c>), the dense frame id
+    /// Maximum is <c>Array.MaxLength</c> frames (valid frame indices 0 … <c>Array.MaxLength - 1</c>), the dense frame
+    /// id
     /// range every source shares.
     /// </summary>
     public int FrameCount { get; init; } = 1000;   // frames
 
     /// <summary>
     /// Minimum generated frame size. Modes with headers raise the effective minimum to the size of their headers
-    /// (for example 42 bytes for <see cref="RandomFrameMode.UdpIPv4"/>: Ethernet 14 + IPv4 20 + UDP 8); the CAN modes and the
-    /// TCP stream modes ignore this value because their sizes follow the frame format and <see cref="TcpStreamOptions"/>.
+    /// (for example 42 bytes for <see cref="RandomFrameMode.UdpIPv4"/>: Ethernet 14 + IPv4 20 + UDP 8); the CAN modes
+    /// and the
+    /// TCP stream modes ignore this value because their sizes follow the frame format and
+    /// <see cref="TcpStreamOptions"/>.
     /// </summary>
     public int MinFrameSize { get; init; } = 64;    // bytes
 
     /// <summary>
     /// Maximum generated frame size (default 1518: the largest standard Ethernet frame including the 4-byte FCS).
-    /// Never below the effective minimum of the mode. The upper bound follows the format of the mode, because the IP and UDP
+    /// Never below the effective minimum of the mode. The upper bound follows the format of the mode, because the IP
+    /// and UDP
     /// length fields are 16 bits wide and must not wrap: 65 549 bytes for <see cref="RandomFrameMode.IPv4"/>,
     /// <see cref="RandomFrameMode.UdpIPv4"/> and <see cref="RandomFrameMode.TcpIPv4"/> (Ethernet 14 + IPv4 total length
     /// 65 535), 65 589 bytes for <see cref="RandomFrameMode.IPv6"/>, <see cref="RandomFrameMode.UdpIPv6"/> and
-    /// <see cref="RandomFrameMode.TcpIPv6"/> (Ethernet 14 + IPv6 header 40 + payload length 65 535), and <c>Array.MaxLength</c>
-    /// for <see cref="RandomFrameMode.FullRandom"/> and <see cref="RandomFrameMode.Ethernet"/> (no length field; one array of
-    /// this size is allocated per frame). A larger value is rejected at construction. Ignored (and not range-checked) by the
+    /// <see cref="RandomFrameMode.TcpIPv6"/> (Ethernet 14 + IPv6 header 40 + payload length 65 535), and
+    /// <c>Array.MaxLength</c>
+    /// for <see cref="RandomFrameMode.FullRandom"/> and <see cref="RandomFrameMode.Ethernet"/> (no length field; one
+    /// array of
+    /// this size is allocated per frame). A larger value is rejected at construction. Ignored (and not range-checked)
+    /// by the
     /// CAN modes and the TCP stream modes.
     /// </summary>
     public int MaxFrameSize { get; init; } = 1518;  // bytes
@@ -79,9 +87,11 @@ public sealed class RandomSourceOptions
     /// <para>
     /// Range: 0 up to <c>long.MaxValue / L</c>, where <c>L</c> is the largest frame index the source can produce
     /// (<see cref="FrameCount"/> − 1, or the largest frame id when <see cref="FrameCount"/> is 0). That bound keeps the
-    /// product <c>i × interval</c> inside a <see cref="long"/>; a larger value is rejected at construction with a message
+    /// product <c>i × interval</c> inside a <see cref="long"/>; a larger value is rejected at construction with a
+    /// message
     /// that names the maximum. The sum with <see cref="BaseTimestamp"/> saturates at <see cref="long.MaxValue"/>
-    /// (a base close to the end of the range yields a flat run of the maximum timestamp, never a wrapped, negative time).
+    /// (a base close to the end of the range yields a flat run of the maximum timestamp, never a wrapped, negative
+    /// time).
     /// </para>
     /// </summary>
     public long TimestampInterval { get; init; } = 1_000_000;   // nanoseconds
@@ -146,9 +156,12 @@ public sealed class RandomSourceOptions
                 Invariant($"MinFrameSize ({MinFrameSize}) must not exceed MaxFrameSize ({MaxFrameSize})."));
         }
 
-        // Upper bound of the frame size per mode (a fact of the format, hence a constant, not a setting): the IPv4 total
-        // length, the IPv6 payload length and the UDP length are 16-bit fields, and a larger frame used to wrap them into a
-        // frame that contradicts its own header. Threat: none from outside (the options come from the caller), the check
+        // Upper bound of the frame size per mode (a fact of the format, hence a constant, not a setting): the IPv4
+        // total
+        // length, the IPv6 payload length and the UDP length are 16-bit fields, and a larger frame used to wrap them
+        // into a
+        // frame that contradicts its own header. Threat: none from outside (the options come from the caller), the
+        // check
         // only protects the generated data from being silently wrong. The CAN modes and the TCP stream modes ignore the
         // frame size options, so they are not checked.
         int maxFrameSizeForMode = MaxFrameSizeForMode(Mode);
@@ -185,22 +198,27 @@ public sealed class RandomSourceOptions
             TcpStreamOptions.Validate();
 
             // Upper bound of the payload (a fact of the IP header, so a constant, not a setting): the 16-bit IPv4 total
-            // length covers the IP header (20), the TCP header (20) and the payload; the 16-bit IPv6 payload length covers
-            // the TCP header and the payload. A larger payload used to wrap the length field into a frame that contradicts
-            // its own header. The sizes come from the caller's options (no external input), so the check protects the data.
+            // length covers the IP header (20), the TCP header (20) and the payload; the 16-bit IPv6 payload length
+            // covers
+            // the TCP header and the payload. A larger payload used to wrap the length field into a frame that
+            // contradicts
+            // its own header. The sizes come from the caller's options (no external input), so the check protects the
+            // data.
             int maxPayloadForIp = Mode == RandomFrameMode.TcpStreamIPv6
                 ? TcpStreamOptions.MaxPayloadSizeIPv6
                 : TcpStreamOptions.MaxPayloadSizeIPv4;
             if (TcpStreamOptions.MaxPayloadSize > maxPayloadForIp)
             {
-                throw new ArgumentOutOfRangeException(nameof(TcpStreamOptions.MaxPayloadSize), TcpStreamOptions.MaxPayloadSize,
+                throw new ArgumentOutOfRangeException(nameof(TcpStreamOptions.MaxPayloadSize), TcpStreamOptions
+                    .MaxPayloadSize,
                     Invariant($"TcpStreamOptions.MaxPayloadSize must be at most {maxPayloadForIp} for mode {Mode} (16-bit IP length)."));
             }
         }
     }
 
     /// <summary>
-    /// Largest <see cref="MaxFrameSize"/> a mode accepts: the size at which the 16-bit length field of the mode's headers
+    /// Largest <see cref="MaxFrameSize"/> a mode accepts: the size at which the 16-bit length field of the mode's
+    /// headers
     /// still holds the length. <see cref="int.MaxValue"/> for the modes that ignore the frame size options.
     /// </summary>
     internal static int MaxFrameSizeForMode(RandomFrameMode mode) => mode switch

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -65,8 +66,10 @@ internal sealed class SessionReadPacketsScenario : IProfilingScenario
         Session session = new(_Stack);
         for (int s = 0; s < sources; s++)
         {
-            string path = CaptureWorkloads.CreateFile(CaptureWorkload.PcapngImix, perSource, _Stack, Invariant($"{Name}-{s}.pcapng"));
-            IRandomAccessFrameSource source = CaptureWorkloads.Open(CaptureWorkload.PcapngImix, path, blfCacheBudget: 0);
+            string path = CaptureWorkloads.CreateFile(CaptureWorkload.PcapngImix, perSource, _Stack, Invariant(
+                $"{Name}-{s}.pcapng"));
+            IRandomAccessFrameSource source = CaptureWorkloads.Open(CaptureWorkload.PcapngImix, path,
+                blfCacheBudget: 0);
             if (!session.TryAddFrameSource(source, out _, out SessionFailure? addFailure))
             {
                 source.Dispose();

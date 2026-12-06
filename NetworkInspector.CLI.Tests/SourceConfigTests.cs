@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary>Source specs resolved through the plugin registry: kinds, paths, option texts, legacy spellings, and errors.</summary>
+/// <summary>Source specs resolved through the plugin registry: kinds, paths, option texts, legacy spellings, and
+/// errors.</summary>
 internal sealed class SourceConfigTests
 {
     #region Helpers
@@ -13,7 +15,8 @@ internal sealed class SourceConfigTests
     private static PluginError _CreateFailure(SourceConfig config)
     {
         using SettingsManager session = new();
-        if (config.TryCreateSource(session.ReadOnly, session.GetLimit, out IFrameSource? source, out PluginError? error, static _ => { }))
+        if (config.TryCreateSource(session.ReadOnly, session.GetLimit, out IFrameSource? source, out PluginError? error,
+            static _ => { }))
         {
             source.Dispose();
             throw new InvalidOperationException("The source was created.");
@@ -127,7 +130,8 @@ internal sealed class SourceConfigTests
     {
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => SourceConfig.Parse(spec, registry.Registry));
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => SourceConfig.Parse(spec, registry
+            .Registry));
 
         // A dropped pair would silently run the source with a default the user did not ask for.
         await Assert.That(exception.Message).Contains(Invariant($"'{pair}'"));
@@ -222,7 +226,8 @@ internal sealed class SourceConfigTests
         SourceConfig config = SourceConfig.Parse("random:count=3,seed=7,mode=udp4", registry.Registry);
         using SettingsManager session = new();
 
-        bool created = config.TryCreateSource(session.ReadOnly, session.GetLimit, out IFrameSource? source, out PluginError? error, static _ => { });
+        bool created = config.TryCreateSource(session.ReadOnly, session.GetLimit, out IFrameSource? source,
+            out PluginError? error, static _ => { });
 
         await Assert.That(created).IsTrue();
         await Assert.That(error).IsNull();

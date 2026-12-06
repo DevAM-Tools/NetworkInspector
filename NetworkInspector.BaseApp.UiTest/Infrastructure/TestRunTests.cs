@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 
@@ -15,7 +16,8 @@ public sealed class BrowserSettingsTests
     }
 }
 
-/// <summary>The run guard watches this module: it samples, the process runs below normal priority, and nothing was touched.</summary>
+/// <summary>The run guard watches this module: it samples, the process runs below normal priority, and nothing was
+/// touched.</summary>
 public sealed class RunGuardActiveTests
 {
     [Test, Property("Card", "TEST-BASE-TEST-RUN-NEUTRAL")]

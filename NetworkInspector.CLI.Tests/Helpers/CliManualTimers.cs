@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// Deterministic in-memory <see cref="TimeProvider"/> whose timers fire only when <see cref="Advance"/> moves the clock.
+/// Deterministic in-memory <see cref="TimeProvider"/> whose timers fire only when <see cref="Advance"/> moves the
+/// clock.
 /// </summary>
-/// <remarks>Thread-safe: a short <see cref="Lock"/> guards clock ticks and timer entries; callbacks execute outside the lock.</remarks>
+/// <remarks>Thread-safe: a short <see cref="Lock"/> guards clock ticks and timer entries; callbacks execute outside the
+/// lock.</remarks>
 internal sealed class CliManualTimers : TimeProvider
 {
     #region State and clock
@@ -39,7 +42,8 @@ internal sealed class CliManualTimers : TimeProvider
         return timer;
     }
 
-    /// <summary>Advances the clock by <paramref name="delta"/> and invokes every timer callback that falls due in order.</summary>
+    /// <summary>Advances the clock by <paramref name="delta"/> and invokes every timer callback that falls due in
+    /// order.</summary>
     /// <param name="delta">Elapsed duration to simulate.</param>
     internal void Advance(TimeSpan delta)
     {
@@ -70,7 +74,8 @@ internal sealed class CliManualTimers : TimeProvider
                     return;
                 }
 
-                _NowTicks = Math.Max(_NowTicks, dueTimer.DueTicks!.Value); // Invariant: selected timer had non-null DueTicks.
+                _NowTicks = Math.Max(_NowTicks, dueTimer.DueTicks!
+                    .Value); // Invariant: selected timer had non-null DueTicks.
                 dueTimer.DueTicks = null;
             }
 

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins;
 
-/// <summary>A passive test plugin with a status item whose value function throws once <c>testplugins.throwing.arm</c> ran: the
+/// <summary>A passive test plugin with a status item whose value function throws once <c>testplugins.throwing.arm</c>
+/// ran: the
 /// shell must leave the item out with one Error and keep the other items.</summary>
-/// <remarks>Thread safety: the armed flag is written once by the command and read by the windows' reads; one plugin instance per
+/// <remarks>Thread safety: the armed flag is written once by the command and read by the windows' reads; one plugin
+/// instance per
 /// run, so the flag is the instance's own (a volatile field).</remarks>
 [PluginEntry("testplugins.throwingstatus", "Throwing Status Plugin", "A status item whose value function throws after it is armed.")]
 public sealed class ThrowingStatusPlugin : ISamplePlugin
@@ -37,7 +40,8 @@ public sealed class ThrowingStatusPlugin : ISamplePlugin
         : new StatusValue("Armed: no");
 }
 
-/// <summary>A passive test plugin with a page that throws on its first interactive render only: the fault card and Try again.</summary>
+/// <summary>A passive test plugin with a page that throws on its first interactive render only: the fault card and Try
+/// again.</summary>
 [PluginEntry("testplugins.faultonce", "Fault Once Plugin", "A page that throws on its first render only.")]
 public sealed class FaultOncePlugin : ISamplePlugin
 {
@@ -45,7 +49,8 @@ public sealed class FaultOncePlugin : ISamplePlugin
     public void Configure(SamplePluginBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.AddPage<FaultOncePage>(new PageDeclaration("fault-once", LocalText.Fixed("Fault once"), Icons.Warning, MenuPlace.Application, 400,
+        builder.AddPage<FaultOncePage>(new PageDeclaration("fault-once", LocalText.Fixed("Fault once"), Icons.Warning, MenuPlace
+            .Application, 400,
             ReachableBeforeAcceptance: false, ParametersType: null, builder.Plugin.Name));
     }
 }

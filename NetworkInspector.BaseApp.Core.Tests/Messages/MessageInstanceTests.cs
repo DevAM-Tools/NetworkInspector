@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Messages;
 
-/// <summary>Code tests of messages that name an instance: the form check, the instance in the key that counts repeats, and the
+/// <summary>Code tests of messages that name an instance: the form check, the instance in the key that counts repeats,
+/// and the
 /// instance filter, name, and cursor of <c>messages.list</c> and <c>jobs.list</c>.</summary>
 internal sealed class MessageInstanceTests
 {
@@ -11,7 +13,8 @@ internal sealed class MessageInstanceTests
     /// <summary>A hub with the default limits and no log.</summary>
     /// <param name="textSize">The value of messages.textSize, or null for the default.</param>
     /// <returns>The hub.</returns>
-    private static MessageHub _Hub(string? textSize = null) => new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries),
+    private static MessageHub _Hub(string? textSize = null) => new(new ManualTimeProvider(), TestLimits.Live(
+        BaseAppLimits.MessagesEntries),
         TestLimits.Live(BaseAppLimits.MessagesTextSize, textSize), null);
 
     #endregion
@@ -79,15 +82,19 @@ internal sealed class MessageInstanceTests
         harness.Messages.Emit(MessageType.Info, "s", "gone", "counter:9");
         harness.Messages.Emit(MessageType.Info, "s", "none");
 
-        CommandResult<ReadPage<MessageItem>> one = await pipeline.Run(MessageCommands.List, new MessageListParameters(Instance: "counter:1"));
+        CommandResult<ReadPage<MessageItem>> one = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            Instance: "counter:1"));
         CommandResult<ReadPage<MessageItem>> errorsOfOne = await pipeline.Run(MessageCommands.List,
             new MessageListParameters([MessageType.Error], Instance: "counter:1"));
         CommandResult<ReadPage<MessageItem>> all = await pipeline.Run(MessageCommands.List, new());
-        CommandResult<ReadPage<MessageItem>> paged = await pipeline.Run(MessageCommands.List, new MessageListParameters(PageSize: 1, Instance: "counter:1"));
+        CommandResult<ReadPage<MessageItem>> paged = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            PageSize: 1, Instance: "counter:1"));
         CommandResult<ReadPage<MessageItem>> otherFilter = await pipeline.Run(MessageCommands.List,
-            new MessageListParameters(PageSize: 1, Cursor: paged.Value!.Cursor)); // Two rows, page size 1: a cursor follows.
+            new MessageListParameters(PageSize: 1, Cursor: paged.Value!
+                .Cursor)); // Two rows, page size 1: a cursor follows.
 
-        await Assert.That(one.Value!.Entries.Select(static item => item.Text).ToArray()).IsEquivalentTo(["two", "one"], CollectionOrdering.Matching);
+        await Assert.That(one.Value!.Entries.Select(static item => item.Text).ToArray()).IsEquivalentTo(["two", "one"],
+            CollectionOrdering.Matching);
         await Assert.That(one.Value.Entries.All(static item => item.InstanceName == "Front door")).IsTrue();
         await Assert.That(errorsOfOne.Value!.Entries.Single().Text).IsEqualTo("two");
         await Assert.That(all.Value!.Entries.Single(static item => item.Text == "gone").InstanceName).IsNull();
@@ -104,21 +111,28 @@ internal sealed class MessageInstanceTests
         _ = harness.Targets.TryAdd(new TargetInstanceId("counter", "1"), new InstanceFace("Front door", 4), out _);
         foreach (string? instance in (string?[])["counter:1", "counter:1", "counter:9", null])
         {
-            _ = harness.Jobs.TryStart(new JobRequest("Job", "A job.", "test", "Test Owner") { Instance = instance }, static _ => ValueTask.CompletedTask,
+            _ = harness.Jobs.TryStart(new JobRequest("Job", "A job.", "test", "Test Owner") { Instance = instance }, static _ => ValueTask
+                .CompletedTask,
                 out JobHandle? job, out _);
             await job!.Completion; // True above: every instance of the loop is well formed.
         }
 
         CommandResult<ReadPage<JobItem>> one = await pipeline.Run(JobCommands.List, new JobListParameters("counter:1"));
         CommandResult<ReadPage<JobItem>> all = await pipeline.Run(JobCommands.List, new());
-        CommandResult<ReadPage<JobItem>> paged = await pipeline.Run(JobCommands.List, new JobListParameters("counter:1", PageSize: 1));
-        CommandResult<ReadPage<JobItem>> otherFilter = await pipeline.Run(JobCommands.List, new JobListParameters(PageSize: 1, Cursor: paged.Value!.Cursor));
-        CommandResult<JobItem> read = await pipeline.Run(JobCommands.Read, new JobIdParameters(one.Value!.Entries[0].Id));
+        CommandResult<ReadPage<JobItem>> paged = await pipeline.Run(JobCommands.List, new JobListParameters("counter:1",
+            PageSize: 1));
+        CommandResult<ReadPage<JobItem>> otherFilter = await pipeline.Run(JobCommands.List, new JobListParameters(
+            PageSize: 1, Cursor: paged.Value!.Cursor));
+        CommandResult<JobItem> read = await pipeline.Run(JobCommands.Read, new JobIdParameters(one.Value!.Entries[0]
+            .Id));
 
         await Assert.That(one.Value.Entries.Count).IsEqualTo(2);
-        await Assert.That(one.Value.Entries.All(static item => item.Instance == "counter:1" && item.InstanceName == "Front door")).IsTrue();
-        await Assert.That(all.Value!.Entries.Count(static item => item.Instance == "counter:9" && item.InstanceName is null)).IsEqualTo(1);
-        await Assert.That(all.Value.Entries.Count(static item => item.Instance is null && item.InstanceName is null)).IsEqualTo(1);
+        await Assert.That(one.Value.Entries.All(static item => item.Instance == "counter:1" && item.InstanceName == "Front door"))
+            .IsTrue();
+        await Assert.That(all.Value!.Entries.Count(static item => item.Instance == "counter:9" && item.InstanceName is null))
+            .IsEqualTo(1);
+        await Assert.That(all.Value.Entries.Count(static item => item.Instance is null && item.InstanceName is null))
+            .IsEqualTo(1);
         await Assert.That(otherFilter.Error.Parameter).IsEqualTo("cursor");
         await Assert.That(read.Value!.InstanceName).IsEqualTo("Front door");
     }

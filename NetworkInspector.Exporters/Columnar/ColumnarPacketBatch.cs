@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Columnar;
 
@@ -11,9 +12,12 @@ namespace NetworkInspector.Exporters.Columnar;
 /// The <see cref="Catalog"/> and per-field <see cref="FieldColumnBag"/> instances are kept alive
 /// across <see cref="Reset"/> calls (only their row-level state is cleared) so field metadata does
 /// not need to be re-derived for every block within one export run. The row lists keep their capacity across blocks, so
-/// steady-state blocks do not regrow them. Frame bytes, the additional packet buffers, and <see cref="FieldType.Bytes"/> values are
-/// copied into one <see cref="BatchByteArena"/> of pooled chunks instead of one <c>byte[]</c> each. The buffers are packet-level
-/// rows beside the frames (<see cref="BufferRowCount"/>) and never touch the field bags, so the field rows are the same with
+/// steady-state blocks do not regrow them. Frame bytes, the additional packet buffers, and
+/// <see cref="FieldType.Bytes"/> values are
+/// copied into one <see cref="BatchByteArena"/> of pooled chunks instead of one <c>byte[]</c> each. The buffers are
+/// packet-level
+/// rows beside the frames (<see cref="BufferRowCount"/>) and never touch the field bags, so the field rows are the same
+/// with
 /// the frames and the buffers on or off.
 /// </para>
 /// <para>
@@ -22,16 +26,22 @@ namespace NetworkInspector.Exporters.Columnar;
 /// gets a row without one, so every <see cref="TopologyNode.FieldId"/> can be named.
 /// </para>
 /// <para>
-/// <b>Two ways in, one batch:</b> the hierarchy shape adds a finished packet with a field tree (<see cref="AddPacket"/>); the flat
-/// shapes (<see cref="ExportShape.SelectedFields"/>, <see cref="ExportShape.AllFields"/>) are fed field by field while the
-/// packet is parsed (the batch is the <see cref="IFieldStage"/> of the exporter's <c>ExportFieldCollector</c>) and committed in
-/// <c>OnPacket</c> with <see cref="TryCommit"/>. In both ways the values go straight into the typed column lists of the bags; there
+/// <b>Two ways in, one batch:</b> the hierarchy shape adds a finished packet with a field tree
+/// (<see cref="AddPacket"/>); the flat
+/// shapes (<see cref="ExportShape.SelectedFields"/>, <see cref="ExportShape.AllFields"/>) are fed field by field while
+/// the
+/// packet is parsed (the batch is the <see cref="IFieldStage"/> of the exporter's <c>ExportFieldCollector</c>) and
+/// committed in
+/// <c>OnPacket</c> with <see cref="TryCommit"/>. In both ways the values go straight into the typed column lists of the
+/// bags; there
 /// is no intermediate structure and no second copy, which is what makes a tree-free export cheap.
 /// </para>
 /// <para>
-/// <b>Thread safety:</b> Not thread-safe; one thread owns the batch at a time. The filling thread calls <see cref="AddPacket"/> and
+/// <b>Thread safety:</b> Not thread-safe; one thread owns the batch at a time. The filling thread calls
+/// <see cref="AddPacket"/> and
 /// the staging members. The exporter's pipeline then hands a full batch to its writer thread, which calls
-/// <see cref="IColumnarBatchSink.WriteBatch"/> and afterwards <see cref="Reset"/>; from the hand-off until <see cref="Reset"/>
+/// <see cref="IColumnarBatchSink.WriteBatch"/> and afterwards <see cref="Reset"/>; from the hand-off until
+/// <see cref="Reset"/>
 /// returns, the filling thread does not touch the batch, and the hand-off publishes with a full barrier
 /// (<c>BatchHandOff</c>). <see cref="Dispose"/> runs on the finishing thread after the writer thread was joined.
 /// </para>
@@ -47,8 +57,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     internal ExportContent Content { get; }
 
     /// <summary>
-    /// Whether the packet summary string is read per packet. The content members are read once into booleans: the add and
-    /// staging paths test them per packet and per field, and a property read of a record is one more indirection than a field read.
+    /// Whether the packet summary string is read per packet. The content members are read once into booleans: the add
+    /// and
+    /// staging paths test them per packet and per field, and a property read of a record is one more indirection than a
+    /// field read.
     /// </summary>
     private readonly bool _IncludeInfo;
 
@@ -64,29 +76,35 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// <summary>Whether the custom representation of a value is evaluated and stored.</summary>
     private readonly bool _IncludeCustomRepresentation;
 
-    /// <summary>Whether the topology is captured. Only the hierarchy shape captures it: the flat shapes have no node ids to relate.</summary>
+    /// <summary>Whether the topology is captured. Only the hierarchy shape captures it: the flat shapes have no node
+    /// ids to relate.</summary>
     private readonly bool _IncludeTopology;
 
     /// <summary>Packet-count flush threshold reported by <see cref="AddPacket"/>.</summary>
     private int _MaxPacketsPerBlock { get; }
 
-    /// <summary>Estimated-size flush threshold (bytes) reported by <see cref="AddPacket"/>; bounds the memory of one block.</summary>
+    /// <summary>Estimated-size flush threshold (bytes) reported by <see cref="AddPacket"/>; bounds the memory of one
+    /// block.</summary>
     private long _MaxBlockSize { get; }
 
     private readonly ExporterLimits? _Limits;
 
-    /// <summary>Whether packets are added in non-decreasing timestamp order; sinks may use it to declare a sorted column.</summary>
+    /// <summary>Whether packets are added in non-decreasing timestamp order; sinks may use it to declare a sorted
+    /// column.</summary>
     internal bool IsTimestampSorted { get; }
 
     /// <summary>Creates a new columnar packet batch.</summary>
     /// <param name="content">
     /// Validated export content; decides the optional columns and whether the topology is captured (only
-    /// <see cref="ExportShape.Hierarchy"/>). For <see cref="ExportShape.SelectedFields"/> the catalog and an empty bag per
+    /// <see cref="ExportShape.Hierarchy"/>). For <see cref="ExportShape.SelectedFields"/> the catalog and an empty bag
+    /// per
     /// selected field are created up front (see <see cref="SeedCatalog"/>).
     /// </param>
     /// <param name="maxPacketsPerBlock">Maximum packets before <see cref="AddPacket"/> signals a flush.</param>
-    /// <param name="maxBlockSize">Maximum estimated size (bytes) before <see cref="AddPacket"/> signals a flush.</param>
-    /// <param name="isTimestampSorted">Whether the caller guarantees packets are added in non-decreasing timestamp order.</param>
+    /// <param name="maxBlockSize">Maximum estimated size (bytes) before <see cref="AddPacket"/> signals a
+    /// flush.</param>
+    /// <param name="isTimestampSorted">Whether the caller guarantees packets are added in non-decreasing timestamp
+    /// order.</param>
     /// <param name="limits">Optional live exporter limits.</param>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is null.</exception>
     internal ColumnarPacketBatch(
@@ -108,8 +126,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         _Limits = limits;
         IsTimestampSorted = isTimestampSorted;
 
-        // A selected-fields export lists every selected field in the catalog, also those that never occur, and every format
-        // can create its tables up front. The seed is per batch (the bags belong to the batch), so every batch of a pipeline
+        // A selected-fields export lists every selected field in the catalog, also those that never occur, and every
+        // format
+        // can create its tables up front. The seed is per batch (the bags belong to the batch), so every batch of a
+        // pipeline
         // carries the same catalog and a sink may read it from whichever batch it receives.
         if (content.Shape == ExportShape.SelectedFields && content.Fields is not null)
         {
@@ -121,13 +141,17 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
     #region Field bags and catalog
 
-    /// <summary>Column bags by field id. Created on first sight of a field and kept across <see cref="Reset"/>.</summary>
+    /// <summary>Column bags by field id. Created on first sight of a field and kept across
+    /// <see cref="Reset"/>.</summary>
     private readonly Dictionary<int, FieldColumnBag> _FieldBags = new(64);
 
     /// <summary>
-    /// Dense lookup of <see cref="_FieldBags"/> by field id: registered ids are indexes into the stack's field table, so the
-    /// per-value lookup is one bounds check and one array load instead of a dictionary probe. The dictionary stays for the
-    /// enumeration by the sinks. An id outside the array (a field the stack does not register) is served by the dictionary.
+    /// Dense lookup of <see cref="_FieldBags"/> by field id: registered ids are indexes into the stack's field table,
+    /// so the
+    /// per-value lookup is one bounds check and one array load instead of a dictionary probe. The dictionary stays for
+    /// the
+    /// enumeration by the sinks. An id outside the array (a field the stack does not register) is served by the
+    /// dictionary.
     /// </summary>
     private FieldColumnBag?[] _BagsById = [];
 
@@ -160,10 +184,13 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     internal long FieldBagsEstimatedSizeBytes => _FieldBagsEstimatedSize;
 
     /// <summary>
-    /// Creates the catalog row and an empty bag of the declared type for every field of <paramref name="selection"/>, so the
-    /// catalog lists fields that never occur and every format can create its tables up front ("empty table = never present").
+    /// Creates the catalog row and an empty bag of the declared type for every field of <paramref name="selection"/>,
+    /// so the
+    /// catalog lists fields that never occur and every format can create its tables up front ("empty table = never
+    /// present").
     /// </summary>
-    /// <param name="selection">The selected fields; their declared types come from the stack they were resolved against.</param>
+    /// <param name="selection">The selected fields; their declared types come from the stack they were resolved
+    /// against.</param>
     /// <exception cref="ArgumentNullException"><paramref name="selection"/> is null.</exception>
     internal void SeedCatalog(FieldSelection selection)
     {
@@ -182,19 +209,22 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <summary>
-    /// Creates a bag and registers it in the dictionary (for the sinks' enumeration) and in the dense array (for the per-value
+    /// Creates a bag and registers it in the dictionary (for the sinks' enumeration) and in the dense array (for the
+    /// per-value
     /// lookup). The catalog row is the caller's business: it is known at different times in the two ways in.
     /// </summary>
     /// <param name="fieldIdValue">Field id the bag accumulates.</param>
     /// <param name="fieldType">The column type of the bag, fixed for the whole export.</param>
-    /// <param name="denseSize">The size the dense array is grown to when it is smaller (the stack's field count).</param>
+    /// <param name="denseSize">The size the dense array is grown to when it is smaller (the stack's field
+    /// count).</param>
     /// <returns>The new bag.</returns>
     private FieldColumnBag _RegisterBag(int fieldIdValue, FieldType fieldType, int denseSize)
     {
         FieldColumnBag bag = new(fieldIdValue, fieldType, _Bytes);
         _FieldBags[fieldIdValue] = bag;
 
-        // Registered ids are indexes into the stack's field table, so the array is sized once to that table. A negative or
+        // Registered ids are indexes into the stack's field table, so the array is sized once to that table. A negative
+        // or
         // unregistered id stays in the dictionary only.
         if (_BagsById.Length < denseSize)
         {
@@ -211,7 +241,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
     /// <summary>Finds the bag of a field in the dense array first and in the dictionary second.</summary>
     /// <param name="fieldId">The field id.</param>
-    /// <returns>The bag of <paramref name="fieldId"/>, or <see langword="null"/> when the field has none in this batch yet.</returns>
+    /// <returns>The bag of <paramref name="fieldId"/>, or <see langword="null"/> when the field has none in this batch
+    /// yet.</returns>
     private FieldColumnBag? _FindBag(int fieldId)
     {
         FieldColumnBag?[] bagsById = _BagsById;
@@ -227,7 +258,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
     #region Packet columns
 
-    // Initial capacities (256 packets, 8 topology nodes per packet) are sizing hints that avoid the first few List regrowths;
+    // Initial capacities (256 packets, 8 topology nodes per packet) are sizing hints that avoid the first few List
+    // regrowths;
     // they are not limits.
 
     /// <summary>Packet identifiers, one per packet.</summary>
@@ -239,21 +271,27 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// <summary>Packet summary strings; one per packet when the content asks for them, otherwise empty.</summary>
     private readonly List<string> _Infos = new(256);
 
-    /// <summary>Arena references of the frame bytes, one per packet when the content asks for them, otherwise empty.</summary>
+    /// <summary>Arena references of the frame bytes, one per packet when the content asks for them, otherwise
+    /// empty.</summary>
     private readonly List<ArenaRef> _FrameRefs = new(256);
 
-    /// <summary>Byte store of the frame bytes, the additional buffers, and the <see cref="FieldType.Bytes"/> values of all bags.</summary>
+    /// <summary>Byte store of the frame bytes, the additional buffers, and the <see cref="FieldType.Bytes"/> values of
+    /// all bags.</summary>
     private readonly BatchByteArena _Bytes = new();
 
     /// <summary>
-    /// <c>byte[]</c> copies of the first frames, built by <see cref="FrameBytesList"/> on demand for the sinks that need
+    /// <c>byte[]</c> copies of the first frames, built by <see cref="FrameBytesList"/> on demand for the sinks that
+    /// need
     /// arrays (Parquet, PBF); a cache of <see cref="_FrameRefs"/> that is cleared with it.
     /// </summary>
     private readonly List<byte[]> _FrameBytesCache = new(256);
 
-    // The buffer rows are three parallel lists with one entry per additional buffer of the batch (not per packet): a packet
-    // without additional buffers adds nothing, a packet with three adds three entries in index order. Invariant: the three lists
-    // always have the same length; _AppendPacketColumns adds to all three together and _RollBack trims all three to one mark.
+    // The buffer rows are three parallel lists with one entry per additional buffer of the batch (not per packet): a
+    // packet
+    // without additional buffers adds nothing, a packet with three adds three entries in index order. Invariant: the
+    // three lists
+    // always have the same length; _AppendPacketColumns adds to all three together and _RollBack trims all three to one
+    // mark.
 
     /// <summary>Packet id of each buffer row; non-decreasing, because packets are added in order.</summary>
     private readonly List<int> _BufferPacketIds = new(16);
@@ -265,29 +303,35 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     private readonly List<ArenaRef> _BufferRefs = new(16);
 
     /// <summary>
-    /// <c>byte[]</c> copies of the buffers, built by <see cref="BufferBytesList"/> on demand for the sinks that need arrays
+    /// <c>byte[]</c> copies of the buffers, built by <see cref="BufferBytesList"/> on demand for the sinks that need
+    /// arrays
     /// (Parquet, PBF); a cache of <see cref="_BufferRefs"/> that is cleared with it.
     /// </summary>
     private readonly List<byte[]> _BufferBytesCache = new(16);
 
-    /// <summary>Estimated bytes of the packet-level lists (ids, timestamps, infos, frame bytes, buffers, topology text).</summary>
+    /// <summary>Estimated bytes of the packet-level lists (ids, timestamps, infos, frame bytes, buffers, topology
+    /// text).</summary>
     private long _BatchEstimatedSize { get; set; }
 
     /// <summary>Number of packets accumulated in this batch.</summary>
     public int PacketCount => _PacketIds.Count;
 
     /// <summary>
-    /// Appends the packet-level columns of <paramref name="packet"/> (id, timestamp, and the optional info, frame bytes, and
+    /// Appends the packet-level columns of <paramref name="packet"/> (id, timestamp, and the optional info, frame
+    /// bytes, and
     /// additional buffers). The block both ways in share: <see cref="AddPacket"/> calls it before the field tree,
-    /// <see cref="TryCommit"/> after the staged fields, so the two shapes write exactly the same packet rows and the same buffer
+    /// <see cref="TryCommit"/> after the staged fields, so the two shapes write exactly the same packet rows and the
+    /// same buffer
     /// rows (the buffers belong to the packet, not to the parse mode).
     /// </summary>
     /// <param name="packet">The packet whose columns are added.</param>
     /// <exception cref="Exception">
-    /// Reading the info string runs the dissector's lazy formatter, which may throw anything; the caller rolls the batch back.
+    /// Reading the info string runs the dissector's lazy formatter, which may throw anything; the caller rolls the
+    /// batch back.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// A buffer between index 1 and <see cref="Packet.BufferCount"/> - 1 is missing, which is a broken invariant of the packet's
+    /// A buffer between index 1 and <see cref="Packet.BufferCount"/> - 1 is missing, which is a broken invariant of the
+    /// packet's
     /// buffer table; the caller rolls the batch back, so no half-copied packet stays.
     /// </exception>
     private void _AppendPacketColumns(Packet packet)
@@ -297,7 +341,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         _Timestamps.Add(packet.Timestamp.AsNanos);
         _BatchEstimatedSize += 12; // int PacketId (4) + long Timestamp (8)
 
-        // Optional columns: each is read only when its content flag is set, so a disabled column costs neither time nor memory.
+        // Optional columns: each is read only when its content flag is set, so a disabled column costs neither time nor
+        // memory.
         if (_IncludeInfo)
         {
             string info = ExportTextReader.ReadInfo(packet);
@@ -321,24 +366,34 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <summary>
-    /// Copies the additional buffers of <paramref name="packet"/> (index 1 up to <see cref="Packet.BufferCount"/> - 1) into the
+    /// Copies the additional buffers of <paramref name="packet"/> (index 1 up to <see cref="Packet.BufferCount"/> - 1)
+    /// into the
     /// arena and records one buffer row per buffer in index order. A packet without additional buffers adds nothing.
     /// </summary>
     /// <param name="packet">The packet whose buffers are copied.</param>
-    /// <exception cref="InvalidOperationException">A buffer inside the packet's own buffer count is missing (broken invariant).</exception>
-    /// <exception cref="OverflowException">An index above 255 (cannot happen: the packet's table holds at most 255 buffers).</exception>
+    /// <exception cref="InvalidOperationException">A buffer inside the packet's own buffer count is missing (broken
+    /// invariant).</exception>
+    /// <exception cref="OverflowException">An index above 255 (cannot happen: the packet's table holds at most 255
+    /// buffers).</exception>
     /// <remarks>
     /// <para>
-    /// Perf: the copy goes into the arena (pooled chunks), so a warm batch allocates nothing per buffer; the byte total is added to
-    /// the batch estimate (5 bytes per row for the id and the index plus the bytes), so the batch limits bound this memory too.
-    /// Copy required for the same reason as the frame: the packet's buffers may be recycled after <c>OnPacket</c> returns, while
+    /// Perf: the copy goes into the arena (pooled chunks), so a warm batch allocates nothing per buffer; the byte total
+    /// is added to
+    /// the batch estimate (5 bytes per row for the id and the index plus the bytes), so the batch limits bound this
+    /// memory too.
+    /// Copy required for the same reason as the frame: the packet's buffers may be recycled after <c>OnPacket</c>
+    /// returns, while
     /// the batch keeps the rows until the flush.
     /// </para>
     /// <para>
-    /// Security: the threat is memory exhaustion by hostile input, because a decoded buffer (an inflated body) can be much larger
-    /// than the frame it came from. Mitigation: the option is opt-in and the byte estimate includes every copied buffer, so the
-    /// batch byte limit flushes before the copies grow without bound. Rejected: capping the size of one buffer here, because a
-    /// silent truncation would corrupt the export and the decompression limits of the protocols already bound each buffer.
+    /// Security: the threat is memory exhaustion by hostile input, because a decoded buffer (an inflated body) can be
+    /// much larger
+    /// than the frame it came from. Mitigation: the option is opt-in and the byte estimate includes every copied
+    /// buffer, so the
+    /// batch byte limit flushes before the copies grow without bound. Rejected: capping the size of one buffer here,
+    /// because a
+    /// silent truncation would corrupt the export and the decompression limits of the protocols already bound each
+    /// buffer.
     /// Residual risk: one batch can still hold the buffers of the packet that crosses the byte limit.
     /// </para>
     /// </remarks>
@@ -347,15 +402,19 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         int bufferCount = packet.BufferCount;
         for (int index = 1; index < bufferCount; index++)
         {
-            // PacketBuffers.Get reports a missing buffer (a broken invariant of the packet) instead of skipping it, because a
+            // PacketBuffers.Get reports a missing buffer (a broken invariant of the packet) instead of skipping it,
+            // because a
             // skipped buffer would silently shift the exported buffer list.
             ReadOnlySpan<byte> bytes = PacketBuffers.Get(packet, index);
 
-            // Invariant: index <= 255, because the packet's additional-buffer table holds at most 255 entries (the effect-layer key
-            // packs the index into eight bits); the checked narrowing reports a broken table instead of truncating the index.
+            // Invariant: index <= 255, because the packet's additional-buffer table holds at most 255 entries
+            // (the effect-layer key
+            // packs the index into eight bits); the checked narrowing reports a broken table instead of truncating the
+            // index.
             byte narrowedIndex = checked((byte)index);
 
-            // The two steps that can fail (the narrowing above and the arena copy, which rents a chunk) come first, and the three row
+            // The two steps that can fail (the narrowing above and the arena copy, which rents a chunk) come first, and
+            // the three row
             // lists are then extended together, so they keep the same length even when one of them throws.
             ArenaRef reference = _Bytes.Append(bytes);
             _BufferPacketIds.Add(packet.Id.Value);
@@ -366,7 +425,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <summary>
-    /// A packet without a field tree reached the hierarchy feed: the exporters refuse skip packets before the batch, so this is a
+    /// A packet without a field tree reached the hierarchy feed: the exporters refuse skip packets before the batch, so
+    /// this is a
     /// broken invariant, reported from a cold helper (the same message every exporter with a hierarchy shape reports).
     /// </summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
@@ -376,7 +436,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         throw new InvalidOperationException("Skip packets cannot be exported (HasFieldTree is false).");
 
     /// <summary>
-    /// A packet was added to the hierarchy feed while the flat-shape staging holds fields of another packet: a programming error
+    /// A packet was added to the hierarchy feed while the flat-shape staging holds fields of another packet: a
+    /// programming error
     /// (one exporter feeds one path), reported from a cold helper.
     /// </summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
@@ -386,7 +447,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         throw new InvalidOperationException("A packet cannot be added while fields of another packet are staged.");
 
     /// <summary>
-    /// The declared type of a field differs from the type of its staged values, found when the commit completes the catalog:
+    /// The declared type of a field differs from the type of its staged values, found when the commit completes the
+    /// catalog:
     /// reported from a cold helper. The commit turns it into a packet failure.
     /// </summary>
     /// <param name="fieldIdValue">The field id.</param>
@@ -411,12 +473,17 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// (topology and per-field values) to the batch. The hierarchy shape's way in.
     /// </summary>
     /// <param name="packet">The packet to add.</param>
-    /// <returns><see langword="true"/> if the caller should flush this batch (packet count or estimated size threshold reached).</returns>
+    /// <returns><see langword="true"/> if the caller should flush this batch (packet count or estimated size threshold
+    /// reached).</returns>
     /// <exception cref="InvalidOperationException">
-    /// The packet has no field tree (a skip packet), a field value does not match the column type of its bag, an additional buffer
-    /// inside the packet's buffer count is missing (a broken invariant, see <see cref="PacketBuffers.Get"/>), or a staging of
-    /// the flat shapes is open (one exporter feeds one path per packet; a mix is a broken invariant). The batch is unchanged in
-    /// all cases (the packet is added completely or not at all), so the caller can skip the packet and keep using the batch.
+    /// The packet has no field tree (a skip packet), a field value does not match the column type of its bag, an
+    /// additional buffer
+    /// inside the packet's buffer count is missing (a broken invariant, see <see cref="PacketBuffers.Get"/>), or a
+    /// staging of
+    /// the flat shapes is open (one exporter feeds one path per packet; a mix is a broken invariant). The batch is
+    /// unchanged in
+    /// all cases (the packet is added completely or not at all), so the caller can skip the packet and keep using the
+    /// batch.
     /// </exception>
     internal bool AddPacket(Packet packet)
     {
@@ -427,8 +494,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
             _ThrowSkipPacket();
         }
 
-        // The journal and the marks are shared with the staging path: a packet added here while fields of another packet are
-        // staged would be undone by the staging's rollback or would undo it. That is a programming error, not a data error.
+        // The journal and the marks are shared with the staging path: a packet added here while fields of another
+        // packet are
+        // staged would be undone by the staging's rollback or would undo it. That is a programming error, not a data
+        // error.
         if (_StageState != StageState.Empty)
         {
             _ThrowStagingOpen();
@@ -436,9 +505,12 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
         // All-or-nothing: a packet that fails part-way (a value that does not fit its column, or a deferred text that
         // throws) must not leave a packet row without all its field rows. The row counts of the packet-level lists, the
-        // arena position and the running size totals are remembered here; every field row is journaled with the state of its
-        // bag before the row is added. On failure the journals and these marks undo everything, so the caller can skip the
-        // packet and continue with a consistent batch (the rows of a half-added packet would otherwise be written to the
+        // arena position and the running size totals are remembered here; every field row is journaled with the state
+        // of its
+        // bag before the row is added. On failure the journals and these marks undo everything, so the caller can skip
+        // the
+        // packet and continue with a consistent batch (the rows of a half-added packet would otherwise be written to
+        // the
         // output).
         BatchMarks marks = _TakeMarks();
         _Journal.Clear();
@@ -449,7 +521,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
             _AppendPacketColumns(packet);
 
             // Field tree: the root is an invisible container, so its children are the top-level nodes (parent id -1).
-            // Children(materialize: true) expands a lazily expanded container itself (its children would otherwise be missing
+            // Children(materialize: true) expands a lazily expanded container itself (its children would otherwise be
+            // missing
             // from the export) and yields nothing for a leaf. nodeCounter numbers the nodes in depth-first pre-order,
             // restarting at 0 for every packet, so a parent's node id is always smaller than its children's ids.
             Field root = packet.RootField();
@@ -489,10 +562,12 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// <param name="packet">Owning packet.</param>
     /// <param name="field">Field to encode.</param>
     /// <param name="parentNodeId">Node id of the parent, or -1 for top-level fields.</param>
-    /// <param name="nodeCounter">Next free node id of this packet; incremented once per field, with or without a value.</param>
+    /// <param name="nodeCounter">Next free node id of this packet; incremented once per field, with or without a
+    /// value.</param>
     private void _EncodeField(Packet packet, Field field, int parentNodeId, ref int nodeCounter)
     {
-        // The node id is taken before the children are visited (pre-order), and it is consumed even when the field has no
+        // The node id is taken before the children are visited (pre-order), and it is consumed even when the field has
+        // no
         // value column or the topology is disabled, so ids stay identical regardless of the detail flags.
         int nodeId = nodeCounter++;
         int packetIdValue = packet.Id.Value;
@@ -504,7 +579,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
         if (_IncludeTopology)
         {
-            // A node without a value column (a protocol layer, a group) keeps its display line in the topology row; a value
+            // A node without a value column (a protocol layer, a group) keeps its display line in the topology row; a
+            // value
             // node keeps its text in its field table.
             string? nodeText = hasValue
                 ? null
@@ -516,7 +592,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
                 _BatchEstimatedSize += (nodeText.Length * 2L) + 4;
             }
 
-            // A structure node is named only through the catalog; without this row the topology field id of a protocol or
+            // A structure node is named only through the catalog; without this row the topology field id of a protocol
+            // or
             // group node could not be resolved without the dissector assemblies.
             if (!hasValue)
             {
@@ -531,7 +608,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
             // Account only the bytes this row appends, so the batch total stays O(1) to read. A type mismatch
             // throws before the bag mutates, so the delta is never applied for a rejected row.
-            // The journal entry (reused list, no per-packet allocation) is what AddPacket uses to undo this row if a later
+            // The journal entry (reused list, no per-packet allocation) is what AddPacket uses to undo this row if a
+            // later
             // field of the same packet fails.
             long bagSizeBefore = bag.EstimatedSizeBytes;
             _Journal.Add(new RowMark(bag, bag.RowCount, bagSizeBefore, bagCreated, replacedEntry));
@@ -548,7 +626,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <summary>
-    /// Adds a catalog row with no table for a structure node on first sight; journaled for rollback so a rejected packet
+    /// Adds a catalog row with no table for a structure node on first sight; journaled for rollback so a rejected
+    /// packet
     /// leaves no row behind.
     /// </summary>
     /// <param name="field">The structure node (a field without a value).</param>
@@ -564,7 +643,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         FieldInfo? info = stack.GetField(field.FieldId);
         string name = info?.Name ?? fieldIdValue.ToString(CultureInfo.InvariantCulture);
         _Catalog[fieldIdValue] = new(
-            fieldIdValue, name, info?.UiName ?? name, FieldType.None, info?.ProtocolId.Value ?? -1, null, info?.Description);
+            fieldIdValue, name, info?.UiName ?? name, FieldType.None, info?.ProtocolId.Value ?? -1, null, info
+                ?.Description);
         _CatalogJournal.Add(fieldIdValue);
     }
 
@@ -573,10 +653,12 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// </summary>
     /// <param name="field">The field being added.</param>
     /// <param name="stack">Protocol stack that holds the field registration.</param>
-    /// <param name="extractedType">Type of the value that triggered the lookup; used when the field is not registered.</param>
+    /// <param name="extractedType">Type of the value that triggered the lookup; used when the field is not
+    /// registered.</param>
     /// <param name="created"><see langword="true"/> when this call created the bag (and its catalog row).</param>
     /// <param name="replacedEntry">
-    /// The structure catalog row that the new value row replaced, or <see langword="null"/> when there was none or the bag
+    /// The structure catalog row that the new value row replaced, or <see langword="null"/> when there was none or the
+    /// bag
     /// already existed.
     /// </param>
     /// <returns>The bag for the field id.</returns>
@@ -604,7 +686,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         created = true;
 
         // Slow path, once per field and export: the declared (registered) type fixes the column type for the whole
-        // export, so every row of a column has one type. Only a field that is unregistered or declares no type (None) falls
+        // export, so every row of a column has one type. Only a field that is unregistered or declares no type (None)
+        // falls
         // back to the type of the first value seen; later rows of a different type are rejected by FieldColumnBag.Add
         // instead of changing the column.
         FieldInfo? info = stack.GetField(field.FieldId);
@@ -613,7 +696,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         FieldColumnBag bag = _RegisterBag(fieldIdValue, fieldType, stack.FieldCount);
 
         // Unregistered fields still get a catalog row, named by their numeric id, so every column in the output can be
-        // looked up in the catalog. The table name is derived from the id only (field_{id}). The row replaces a structure
+        // looked up in the catalog. The table name is derived from the id only (field_{id}). The row replaces a
+        // structure
         // row of the same id, which _RollBack restores.
         _Catalog.TryGetValue(fieldIdValue, out replacedEntry);
         string name = info?.Name ?? fieldIdValue.ToString(CultureInfo.InvariantCulture);
@@ -641,18 +725,21 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         /// <summary>The packet ended completely; it can be committed.</summary>
         Closed,
 
-        /// <summary>The staging cannot be committed (a muted observer, a value that does not fit, a faulty text).</summary>
+        /// <summary>The staging cannot be committed (a muted observer, a value that does not fit, a faulty
+        /// text).</summary>
         Failed,
     }
 
-    /// <summary>A custom text kept as a <see cref="LazyString"/> until the end of the packet (see <see cref="EndPacket"/>).</summary>
+    /// <summary>A custom text kept as a <see cref="LazyString"/> until the end of the packet (see
+    /// <see cref="EndPacket"/>).</summary>
     /// <param name="Bag">The bag of the staged row.</param>
     /// <param name="Row">Row index in <paramref name="Bag"/>.</param>
     /// <param name="Representation">The custom representation, evaluated at the end of the packet.</param>
     /// <param name="Text">The custom text, evaluated at the end of the packet.</param>
     private readonly record struct PendingText(FieldColumnBag Bag, int Row, LazyString Representation, LazyString Text);
 
-    /// <summary>The undo marks taken at <see cref="BeginPacket"/>; the same marks <see cref="AddPacket"/> uses.</summary>
+    /// <summary>The undo marks taken at <see cref="BeginPacket"/>; the same marks <see cref="AddPacket"/>
+    /// uses.</summary>
     private BatchMarks _StagingMarks;
 
     /// <summary>Id of the packet being staged; -1 when nothing is staged.</summary>
@@ -665,7 +752,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     private string? _FailureMessage;
 
     /// <summary>
-    /// Rows whose texts are evaluated at the end of the packet. Reused list; the <see cref="LazyString"/> structs are kept because a
+    /// Rows whose texts are evaluated at the end of the packet. Reused list; the <see cref="LazyString"/> structs are
+    /// kept because a
     /// dissector may complete a deferred text later in the parse (a count that is known only after the elements).
     /// </summary>
     private readonly List<PendingText> _PendingTexts = new(64);
@@ -676,7 +764,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// <inheritdoc/>
     public void BeginPacket(int packetId, long timestampNanos)
     {
-        // An uncommitted staging (the filter rejected the packet, the parse failed, a rejected packet was replayed) is undone
+        // An uncommitted staging (the filter rejected the packet, the parse failed, a rejected packet was replayed) is
+        // undone
         // first: the next packet starts from the state the batch had when the committed packets ended.
         if (_StageState != StageState.Empty)
         {
@@ -693,7 +782,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <inheritdoc/>
-    public void AddValue(int fieldId, int occurrence, in FieldValueData value, LazyString customRepresentation, LazyString customText)
+    public void AddValue(int fieldId, int occurrence, in FieldValueData value, LazyString customRepresentation,
+        LazyString customText)
     {
         if (_StageState != StageState.Open)
         {
@@ -702,10 +792,14 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
         FieldColumnBag bag = _GetOrCreateStagedBag(fieldId, value.Type, out bool created);
 
-        // A value whose type differs from the type of its column (a dissector that reuses a field id with another type) is an
-        // expected failure of this packet, decided by a type comparison before the bag is touched: no exception is thrown and
-        // caught per value. The packet fails at commit with this message (the same outcome as the rollback of AddPacket); the
-        // staging is rolled back there. A bag created by this call has the type of the value, so only a known bag can mismatch.
+        // A value whose type differs from the type of its column (a dissector that reuses a field id with another type)
+        // is an
+        // expected failure of this packet, decided by a type comparison before the bag is touched: no exception is
+        // thrown and
+        // caught per value. The packet fails at commit with this message (the same outcome as the rollback of
+        // AddPacket); the
+        // staging is rolled back there. A bag created by this call has the type of the value, so only a known bag can
+        // mismatch.
         if (bag.FieldType != value.Type)
         {
             _FailStaging(fieldId, bag.FieldType, value.Type);
@@ -721,7 +815,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <summary>
-    /// Fails the open staging because a value does not fit the type of its column: the staging takes no more rows and the commit
+    /// Fails the open staging because a value does not fit the type of its column: the staging takes no more rows and
+    /// the commit
     /// refuses the packet with a message that names the field and both types.
     /// </summary>
     /// <param name="fieldId">The field id of the value.</param>
@@ -735,15 +830,18 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <inheritdoc/>
-    public void ReplaceLastValue(int fieldId, in FieldValueData value, LazyString customRepresentation, LazyString customText)
+    public void ReplaceLastValue(int fieldId, in FieldValueData value, LazyString customRepresentation,
+        LazyString customText)
     {
         if (_StageState != StageState.Open)
         {
             return;
         }
 
-        // No row of this staging in the bag yet (the collector replaces only after it added a first value): treat it as the
-        // first value so the call can never lose a value or overwrite a committed row. The journal holds one mark per row this
+        // No row of this staging in the bag yet (the collector replaces only after it added a first value): treat it as
+        // the
+        // first value so the call can never lose a value or overwrite a committed row. The journal holds one mark per
+        // row this
         // staging added, so a mark for the bag proves that the bag's last row belongs to this packet.
         FieldColumnBag? bag = _FindBag(fieldId);
         if (bag is null || !_StagedRowExists(bag))
@@ -785,7 +883,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
             return;
         }
 
-        // The parse ended, so deferred texts are complete: evaluate each once into its row. Evaluating may throw (a faulty
+        // The parse ended, so deferred texts are complete: evaluate each once into its row. Evaluating may throw (a
+        // faulty
         // text factory); the packet then fails like a value that does not fit, and nothing of it is written.
         try
         {
@@ -818,8 +917,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     {
         ArgumentNullException.ThrowIfNull(packet);
 
-        // Contract checks first: only the closed staging of this very packet becomes output (the commit rule, exporter guide
-        // §15). Every refusal is a SerializationError (the enum has no "none" member); the caller decides the feed before it
+        // Contract checks first: only the closed staging of this very packet becomes output (the commit rule, exporter
+        // guide
+        // §15). Every refusal is a SerializationError (the enum has no "none" member); the caller decides the feed
+        // before it
         // calls, so a false result is always a reportable packet error, never "try the tree".
         bool sameId = _StagedPacketId == packet.Id.Value;
         if (_StageState != StageState.Closed || !sameId)
@@ -837,12 +938,17 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
             return false;
         }
 
-        // Packet-level columns are read from the packet now (Info works without a field tree through the packet's lazy info); then
-        // the catalog rows of the bags this packet created are completed with the packet's stack. A declared type that differs
+        // Packet-level columns are read from the packet now (Info works without a field tree through the packet's lazy
+        // info); then
+        // the catalog rows of the bags this packet created are completed with the packet's stack. A declared type that
+        // differs
         // from the value type of a new bag fails the packet, exactly as the type check of AddPacket does.
-        // All-or-nothing like AddPacket: the info text is a dissector's lazy formatter and may throw anything, and a type
-        // mismatch of a new bag throws InvalidOperationException. Either way the staging (and the packet columns appended so
-        // far) is rolled back to the marks taken at BeginPacket, so the batch is exactly as it was. Out of memory propagates.
+        // All-or-nothing like AddPacket: the info text is a dissector's lazy formatter and may throw anything, and a
+        // type
+        // mismatch of a new bag throws InvalidOperationException. Either way the staging (and the packet columns
+        // appended so
+        // far) is rolled back to the marks taken at BeginPacket, so the batch is exactly as it was. Out of memory
+        // propagates.
         try
         {
             _AppendPacketColumns(packet);
@@ -882,7 +988,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         _StageState = StageState.Empty;
     }
 
-    /// <summary>Whether the open staging added a row to <paramref name="bag"/> (a journal mark for the bag exists).</summary>
+    /// <summary>Whether the open staging added a row to <paramref name="bag"/> (a journal mark for the bag
+    /// exists).</summary>
     /// <param name="bag">The bag of the field being replaced.</param>
     /// <returns><see langword="true"/> when the bag's last row belongs to the staged packet.</returns>
     /// <remarks>Cost: a backward scan of the journal, which holds the rows of one packet only.</remarks>
@@ -900,8 +1007,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <summary>
-    /// The staging counterpart of <see cref="_GetOrCreateBag"/>: finds the bag of a field or creates it with the type of the first
-    /// value, without a catalog row. The row follows at commit (<see cref="_CompleteStagedCatalog"/>), when the packet's stack is
+    /// The staging counterpart of <see cref="_GetOrCreateBag"/>: finds the bag of a field or creates it with the type
+    /// of the first
+    /// value, without a catalog row. The row follows at commit (<see cref="_CompleteStagedCatalog"/>), when the
+    /// packet's stack is
     /// at hand; a selected field's bag already exists (<see cref="SeedCatalog"/>) with its declared type.
     /// </summary>
     /// <param name="fieldId">The field id.</param>
@@ -920,7 +1029,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
         created = true;
 
-        // The dense array grows with the largest id seen (doubling), because the stack's field count is not known here; the
+        // The dense array grows with the largest id seen (doubling), because the stack's field count is not known here;
+        // the
         // ids come from the collector, which delivers only registered ids.
         int denseSize = _BagsById.Length;
         if (fieldId >= denseSize)
@@ -932,12 +1042,15 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     /// <summary>
-    /// Adds the catalog rows of the bags the staged packet created, with the declared types and names of the packet's stack.
-    /// A declared type that is neither <see cref="FieldType.None"/> nor the bag's type fails the packet: AddPacket would have
+    /// Adds the catalog rows of the bags the staged packet created, with the declared types and names of the packet's
+    /// stack.
+    /// A declared type that is neither <see cref="FieldType.None"/> nor the bag's type fails the packet: AddPacket
+    /// would have
     /// created the bag with the declared type and rejected the value, and the two ways in must agree.
     /// </summary>
     /// <param name="stack">The stack of the committed packet.</param>
-    /// <exception cref="InvalidOperationException">A declared type differs from the type of the staged values.</exception>
+    /// <exception cref="InvalidOperationException">A declared type differs from the type of the staged
+    /// values.</exception>
     private void _CompleteStagedCatalog(Stack stack)
     {
         foreach (RowMark mark in _Journal)
@@ -971,7 +1084,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         }
     }
 
-    /// <summary>Keeps the texts of a staged row until the end of the packet, when deferred texts are complete.</summary>
+    /// <summary>Keeps the texts of a staged row until the end of the packet, when deferred texts are
+    /// complete.</summary>
     /// <param name="bag">The bag of the staged row.</param>
     /// <param name="row">Row index in <paramref name="bag"/>.</param>
     /// <param name="representation">The custom representation; absent stays absent.</param>
@@ -986,7 +1100,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         _PendingTexts.Add(new PendingText(bag, row, representation, text));
     }
 
-    /// <summary>Forgets the kept texts of a row (the row got a new value; see <see cref="ReplaceLastValue"/>).</summary>
+    /// <summary>Forgets the kept texts of a row (the row got a new value; see
+    /// <see cref="ReplaceLastValue"/>).</summary>
     /// <param name="bag">The bag of the replaced row.</param>
     /// <param name="row">Row index in <paramref name="bag"/>.</param>
     private void _DropText(FieldColumnBag bag, int row)
@@ -1031,29 +1146,36 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     #region Rollback
 
     /// <summary>
-    /// Undo log of the packet being added: one entry per field row, holding the bag's state before the row. Cleared at the
-    /// start of every <see cref="AddPacket"/>; the list is reused, so adding a packet allocates nothing for it once warm.
+    /// Undo log of the packet being added: one entry per field row, holding the bag's state before the row. Cleared at
+    /// the
+    /// start of every <see cref="AddPacket"/>; the list is reused, so adding a packet allocates nothing for it once
+    /// warm.
     /// </summary>
     private readonly List<RowMark> _Journal = new(64);
 
-    /// <summary>Field ids whose structure catalog row was added by the packet being added; removed again on rollback.</summary>
+    /// <summary>Field ids whose structure catalog row was added by the packet being added; removed again on
+    /// rollback.</summary>
     private readonly List<int> _CatalogJournal = new(16);
 
-    /// <summary>State of one column bag before a row was added to it; the undo record of <see cref="_Journal"/>.</summary>
+    /// <summary>State of one column bag before a row was added to it; the undo record of
+    /// <see cref="_Journal"/>.</summary>
     /// <param name="Bag">The bag the row went into.</param>
     /// <param name="RowCount">Row count of the bag before the row.</param>
     /// <param name="EstimatedSizeBytes">Size estimate of the bag before the row.</param>
     /// <param name="Created">Whether the bag was created for this row (then it is removed again on rollback).</param>
     /// <param name="ReplacedCatalogEntry">
-    /// The structure catalog row the bag's value row replaced (the field was a structure node earlier in the export), or
+    /// The structure catalog row the bag's value row replaced (the field was a structure node earlier in the export),
+    /// or
     /// <see langword="null"/>; restored on rollback so the earlier row survives.
     /// </param>
     private readonly record struct RowMark(
-        FieldColumnBag Bag, int RowCount, long EstimatedSizeBytes, bool Created, FieldCatalogEntry? ReplacedCatalogEntry);
+        FieldColumnBag Bag, int RowCount, long EstimatedSizeBytes, bool Created,
+            FieldCatalogEntry? ReplacedCatalogEntry);
 
     /// <summary>
     /// Everything a rollback needs to put the packet-level state back: the list lengths, the size totals, and the arena
-    /// position. Taken before <see cref="AddPacket"/> adds a packet and before a staging opens, so a discarded staging leaves
+    /// position. Taken before <see cref="AddPacket"/> adds a packet and before a staging opens, so a discarded staging
+    /// leaves
     /// the batch exactly as it was.
     /// </summary>
     /// <param name="PacketCount">Length of the packet id and timestamp lists.</param>
@@ -1088,9 +1210,12 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
             _Bytes.Mark());
 
     /// <summary>
-    /// Undoes a packet that failed part-way (see <see cref="AddPacket"/>) or a staging that was never committed: the field rows go
-    /// first, newest to oldest, so the earliest mark of a bag is applied last, and a bag created for this packet is dropped again
-    /// together with its catalog row (a structure row it replaced comes back). Then the structure rows added for this packet go,
+    /// Undoes a packet that failed part-way (see <see cref="AddPacket"/>) or a staging that was never committed: the
+    /// field rows go
+    /// first, newest to oldest, so the earliest mark of a bag is applied last, and a bag created for this packet is
+    /// dropped again
+    /// together with its catalog row (a structure row it replaced comes back). Then the structure rows added for this
+    /// packet go,
     /// the arena is cut back, and the packet-level lists and the size totals return to their remembered values.
     /// </summary>
     /// <param name="marks">The state before the packet.</param>
@@ -1119,7 +1244,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
 
                 if (mark.ReplacedCatalogEntry is not null)
                 {
-                    // The field was a structure node earlier in the export; its row must survive the rollback of this packet.
+                    // The field was a structure node earlier in the export; its row must survive the rollback of this
+                    // packet.
                     _Catalog[fieldIdValue] = mark.ReplacedCatalogEntry;
                 }
                 else
@@ -1195,7 +1321,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// is set; empty otherwise.
     /// </summary>
     /// <remarks>
-    /// Built on first access from the arena and cached until <see cref="Reset"/>; this costs one array per frame, so a sink
+    /// Built on first access from the arena and cached until <see cref="Reset"/>; this costs one array per frame, so a
+    /// sink
     /// that can read spans uses <see cref="GetFrameBytes"/> instead (the DuckDB sink does).
     /// </remarks>
     internal IReadOnlyList<byte[]> FrameBytesList
@@ -1212,7 +1339,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     }
 
     // Span views for the flush loops of a sink: indexing a span avoids an interface call per cell. A span is valid only
-    // while the batch is not modified (a list that grows moves its array), so a sink takes them inside WriteBatch, where
+    // while the batch is not modified (a list that grows moves its array), so a sink takes them inside WriteBatch,
+    // where
     // the owning thread does not call AddPacket.
 
     /// <summary>Span view of <see cref="PacketIds"/>.</summary>
@@ -1232,27 +1360,33 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// <see cref="ExportContent.FrameBytes"/> is set.
     /// </summary>
     /// <param name="packetIndex">Index of the packet in this batch, from 0 to <see cref="PacketCount"/> - 1.</param>
-    /// <returns>A view of the arena, valid until the next <see cref="AddPacket"/>, <see cref="Reset"/> or <see cref="Dispose"/>.</returns>
-    /// <remarks>Writable only because the appender API of DuckDB.NET takes <c>Span&lt;byte&gt;</c>; callers must not write.</remarks>
+    /// <returns>A view of the arena, valid until the next <see cref="AddPacket"/>, <see cref="Reset"/> or
+    /// <see cref="Dispose"/>.</returns>
+    /// <remarks>Writable only because the appender API of DuckDB.NET takes <c>Span&lt;byte&gt;</c>; callers must not
+    /// write.</remarks>
     internal Span<byte> GetFrameBytes(int packetIndex) => _Bytes.Get(_FrameRefs[packetIndex]);
 
-    // The buffer rows: one row per additional buffer of the batch, in packet order and ascending buffer index within a packet. They
+    // The buffer rows: one row per additional buffer of the batch, in packet order and ascending buffer index within a
+    // packet. They
     // are empty unless ExportContent.Buffers is set, and a packet without additional buffers has no row.
 
     /// <summary>
-    /// Number of buffer rows in the batch (all additional buffers of all packets); 0 unless <see cref="ExportContent.Buffers"/> is
+    /// Number of buffer rows in the batch (all additional buffers of all packets); 0 unless
+    /// <see cref="ExportContent.Buffers"/> is
     /// set. This is not the packet count: a packet adds one row per additional buffer.
     /// </summary>
     internal int BufferRowCount => _BufferRefs.Count;
 
     /// <summary>
-    /// Packet id of each buffer row (same length as <see cref="BufferRowCount"/>); non-decreasing. Valid only while the batch is not
+    /// Packet id of each buffer row (same length as <see cref="BufferRowCount"/>); non-decreasing. Valid only while the
+    /// batch is not
     /// modified (see the span rule above).
     /// </summary>
     internal ReadOnlySpan<int> BufferPacketIdSpan => CollectionsMarshal.AsSpan(_BufferPacketIds);
 
     /// <summary>
-    /// Buffer index (1 to 255) of each buffer row (same length as <see cref="BufferRowCount"/>); ascending within one packet.
+    /// Buffer index (1 to 255) of each buffer row (same length as <see cref="BufferRowCount"/>); ascending within one
+    /// packet.
     /// Valid only while the batch is not modified (see the span rule above).
     /// </summary>
     internal ReadOnlySpan<byte> BufferIndexSpan => CollectionsMarshal.AsSpan(_BufferIndexes);
@@ -1263,10 +1397,12 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// </summary>
     /// <param name="row">Index of the buffer row, from 0 to <see cref="BufferRowCount"/> - 1.</param>
     /// <returns>
-    /// A view of the arena, valid until the next <see cref="AddPacket"/>, <see cref="Reset"/> or <see cref="Dispose"/>; empty for a
+    /// A view of the arena, valid until the next <see cref="AddPacket"/>, <see cref="Reset"/> or <see cref="Dispose"/>;
+    /// empty for a
     /// bound empty buffer (a writer keeps an empty buffer as an empty value, never as absent).
     /// </returns>
-    /// <remarks>Writable only because the appender API of DuckDB.NET takes <c>Span&lt;byte&gt;</c>; callers must not write.</remarks>
+    /// <remarks>Writable only because the appender API of DuckDB.NET takes <c>Span&lt;byte&gt;</c>; callers must not
+    /// write.</remarks>
     internal Span<byte> GetBufferBytes(int row) => _Bytes.Get(_BufferRefs[row]);
 
     /// <summary>
@@ -1274,8 +1410,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// <see cref="ExportContent.Buffers"/> is set.
     /// </summary>
     /// <remarks>
-    /// Built on first access from the arena and cached until <see cref="Reset"/>, like <see cref="FrameBytesList"/>; this costs one
-    /// array per buffer, so a sink that can read spans uses <see cref="GetBufferBytes"/> instead (the DuckDB and PBF sinks do).
+    /// Built on first access from the arena and cached until <see cref="Reset"/>, like <see cref="FrameBytesList"/>;
+    /// this costs one
+    /// array per buffer, so a sink that can read spans uses <see cref="GetBufferBytes"/> instead (the DuckDB and PBF
+    /// sinks do).
     /// </remarks>
     internal IReadOnlyList<byte[]> BufferBytesList
     {
@@ -1303,8 +1441,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// </summary>
     public long EstimatedSizeBytes => _BatchEstimatedSize + _FieldBagsEstimatedSize;
 
-    /// <summary>Whether a flush bound is reached (packet count or estimated size); the exporter reads it after every packet.</summary>
-    internal long RetainedBatchBytes => EstimatedSizeBytes + _Bytes.SupersededBytes + (long)_Topology.Count * Unsafe.SizeOf<TopologyNode>();
+    /// <summary>Whether a flush bound is reached (packet count or estimated size); the exporter reads it after every
+    /// packet.</summary>
+    internal long RetainedBatchBytes => EstimatedSizeBytes + _Bytes.SupersededBytes + (long)_Topology.Count * Unsafe
+        .SizeOf<TopologyNode>();
 
     internal bool ShouldFlush => PacketCount >= (_Limits?.Packets?.Ceiling ?? _MaxPacketsPerBlock)
             || RetainedBatchBytes >= (_Limits?.Bytes?.Ceiling ?? _MaxBlockSize);
@@ -1316,7 +1456,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// </summary>
     public void Reset()
     {
-        // A staging that was never committed belongs to the block being cleared; undoing it first keeps the size totals exact.
+        // A staging that was never committed belongs to the block being cleared; undoing it first keeps the size totals
+        // exact.
         Discard();
 
         // The running total must match the summed form; checked here (once per block) rather than per packet.
@@ -1373,7 +1514,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         _Bytes.Dispose();
     }
 
-    /// <summary>Empties the three buffer row lists and the buffer array cache together (the same-length invariant).</summary>
+    /// <summary>Empties the three buffer row lists and the buffer array cache together (the same-length
+    /// invariant).</summary>
     private void _ClearBufferRows()
     {
         _BufferPacketIds.Clear();
@@ -1382,7 +1524,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         _BufferBytesCache.Clear();
     }
 
-    /// <summary>Sums every bag's estimate; the reference form of <see cref="_FieldBagsEstimatedSize"/> for the debug check.</summary>
+    /// <summary>Sums every bag's estimate; the reference form of <see cref="_FieldBagsEstimatedSize"/> for the debug
+    /// check.</summary>
     /// <returns>Sum of <see cref="FieldColumnBag.EstimatedSizeBytes"/> over all bags.</returns>
     private long _SumFieldBagSizes()
     {

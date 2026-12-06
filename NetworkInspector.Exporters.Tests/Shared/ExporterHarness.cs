@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Shared;
 
@@ -34,15 +35,18 @@ internal enum ExporterKind
 }
 
 /// <summary>
-/// Builds one exporter of a kind on an in-memory target (DuckDB on a fresh path in a <see cref="TestDir"/>) and feeds it the
-/// smallest valid items of its kind: frames for ASC, BLF, PCAPNG; packets of one shared stack for the others. Disposes the
+/// Builds one exporter of a kind on an in-memory target (DuckDB on a fresh path in a <see cref="TestDir"/>) and feeds
+/// it the
+/// smallest valid items of its kind: frames for ASC, BLF, PCAPNG; packets of one shared stack for the others. Disposes
+/// the
 /// exporter and the folder. Not thread-safe.
 /// </summary>
 internal sealed class ExporterHarness : IDisposable
 {
     #region Configuration and state
 
-    /// <summary>The items every harness offers: ten generated packets and ten frames, shared because they are only read.</summary>
+    /// <summary>The items every harness offers: ten generated packets and ten frames, shared because they are only
+    /// read.</summary>
     private const int _ItemCount = 10;
 
     /// <summary>The packets of the packet kinds.</summary>
@@ -77,7 +81,8 @@ internal sealed class ExporterHarness : IDisposable
     /// <param name="uiName">The UI name the exporter reports.</param>
     /// <param name="description">The description the exporter reports.</param>
     /// <param name="dir">The folder to delete with the harness, or <see langword="null"/>.</param>
-    private ExporterHarness(IErrorTolerantExporter statistics, IDisposable exporter, Func<int, bool> offer, Action finish,
+    private ExporterHarness(IErrorTolerantExporter statistics, IDisposable exporter, Func<int, bool> offer,
+        Action finish,
         string uiName, string? description, TestDir? dir)
     {
         _Statistics = statistics;
@@ -100,7 +105,8 @@ internal sealed class ExporterHarness : IDisposable
     /// <param name="description">The description to set, or <see langword="null"/> for none.</param>
     /// <param name="cancellationToken">The token that cancels the export.</param>
     /// <returns>The harness; dispose it.</returns>
-    internal static ExporterHarness Create(ExporterKind kind, int targetCount = 0, string? uiName = null, string? description = null,
+    internal static ExporterHarness Create(ExporterKind kind, int targetCount = 0, string? uiName = null,
+        string? description = null,
         CancellationToken cancellationToken = default)
     {
         MemoryExportTarget target = new();
@@ -108,7 +114,8 @@ internal sealed class ExporterHarness : IDisposable
         {
             case ExporterKind.Asc:
             {
-                AscExporter.Builder builder = AscExporter.CreateBuilder().ToTarget(target).WithCancellationToken(cancellationToken);
+                AscExporter.Builder builder = AscExporter.CreateBuilder().ToTarget(target).WithCancellationToken(
+                    cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetFrameCount(targetCount)
                     : builder;
@@ -123,7 +130,8 @@ internal sealed class ExporterHarness : IDisposable
 
             case ExporterKind.Blf:
             {
-                BlfExporter.Builder builder = BlfExporter.CreateBuilder().ToTarget(target).WithCancellationToken(cancellationToken);
+                BlfExporter.Builder builder = BlfExporter.CreateBuilder().ToTarget(target).WithCancellationToken(
+                    cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetFrameCount(targetCount)
                     : builder;
@@ -138,7 +146,8 @@ internal sealed class ExporterHarness : IDisposable
 
             case ExporterKind.Pcapng:
             {
-                PcapngExporter.Builder builder = PcapngExporter.CreateBuilder().ToTarget(target).WithCancellationToken(cancellationToken);
+                PcapngExporter.Builder builder = PcapngExporter.CreateBuilder().ToTarget(target).WithCancellationToken(
+                    cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetFrameCount(targetCount)
                     : builder;
@@ -153,7 +162,8 @@ internal sealed class ExporterHarness : IDisposable
 
             case ExporterKind.Pbf:
             {
-                PbfExporter.Builder builder = PbfExporter.CreateBuilder().ToTarget(target).WithCancellationToken(cancellationToken);
+                PbfExporter.Builder builder = PbfExporter.CreateBuilder().ToTarget(target).WithCancellationToken(
+                    cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetPacketCount(targetCount)
                     : builder;
@@ -168,7 +178,8 @@ internal sealed class ExporterHarness : IDisposable
 
             case ExporterKind.Json:
             {
-                JsonExporter.Builder builder = JsonExporter.CreateBuilder().ToTarget(target).WithCancellationToken(cancellationToken);
+                JsonExporter.Builder builder = JsonExporter.CreateBuilder().ToTarget(target).WithCancellationToken(
+                    cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetPacketCount(targetCount)
                     : builder;
@@ -183,7 +194,8 @@ internal sealed class ExporterHarness : IDisposable
 
             case ExporterKind.Text:
             {
-                TextExporter.Builder builder = TextExporter.CreateBuilder().ToTarget(target).WithCancellationToken(cancellationToken);
+                TextExporter.Builder builder = TextExporter.CreateBuilder().ToTarget(target).WithCancellationToken(
+                    cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetPacketCount(targetCount)
                     : builder;
@@ -198,7 +210,8 @@ internal sealed class ExporterHarness : IDisposable
 
             case ExporterKind.Csv:
             {
-                CsvExporter.Builder builder = CsvExporter.CreateBuilder().ToTarget(target).WithCancellationToken(cancellationToken);
+                CsvExporter.Builder builder = CsvExporter.CreateBuilder().ToTarget(target).WithCancellationToken(
+                    cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetPacketCount(targetCount)
                     : builder;
@@ -213,7 +226,8 @@ internal sealed class ExporterHarness : IDisposable
 
             case ExporterKind.Parquet:
             {
-                ParquetExporter.Builder builder = ParquetExporter.CreateBuilder().ToTarget(target).WithCancellationToken(cancellationToken);
+                ParquetExporter.Builder builder = ParquetExporter.CreateBuilder().ToTarget(target)
+                    .WithCancellationToken(cancellationToken);
                 builder = targetCount > 0
                     ? builder.WithTargetPacketCount(targetCount)
                     : builder;
@@ -273,7 +287,8 @@ internal sealed class ExporterHarness : IDisposable
     /// <returns>The harness.</returns>
     private static ExporterHarness _FrameHarness<T>(T exporter, TestDir? dir)
         where T : IFrameListener, IErrorTolerantExporter, IDisposable =>
-        new(exporter, exporter, index => exporter.OnFrame(_Frames[index]), exporter.OnFinish, exporter.UiName, exporter.Description, dir);
+        new(exporter, exporter, index => exporter.OnFrame(_Frames[index]), exporter.OnFinish, exporter.UiName, exporter
+            .Description, dir);
 
     /// <summary>Wraps a packet exporter.</summary>
     /// <typeparam name="T">The exporter type.</typeparam>
@@ -282,7 +297,8 @@ internal sealed class ExporterHarness : IDisposable
     /// <returns>The harness.</returns>
     private static ExporterHarness _PacketHarness<T>(T exporter, TestDir? dir)
         where T : IPacketListener, IErrorTolerantExporter, IDisposable =>
-        new(exporter, exporter, index => exporter.OnPacket(_Packets[index]), exporter.OnFinish, exporter.UiName, exporter.Description, dir);
+        new(exporter, exporter, index => exporter.OnPacket(_Packets[index]), exporter.OnFinish, exporter.UiName,
+            exporter.Description, dir);
 
     #endregion
 

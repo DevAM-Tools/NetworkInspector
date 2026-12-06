@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure;
 
@@ -69,7 +70,8 @@ internal static class FrameBuilderTestExtensions
     /// <param name="payload">Raw UDP datagram payload bytes.</param>
     /// <param name="srcPort">UDP source port (default 12345).</param>
     /// <param name="dstPort">UDP destination port (default 443).</param>
-    internal static byte[] WrapRawUdp(ReadOnlySpan<byte> payload, ushort srcPort = 12345, ushort dstPort = 443, bool reverse = false)
+    internal static byte[] WrapRawUdp(ReadOnlySpan<byte> payload, ushort srcPort = 12345, ushort dstPort = 443,
+        bool reverse = false)
     {
         EthernetLayer eth = new(
             MacAddress.FromBytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]),

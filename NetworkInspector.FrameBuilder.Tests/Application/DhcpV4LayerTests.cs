@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
 using DhcpV4Stack = FB.StatelessStack<
-    FB.DhcpV4Layer, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
+    FB.DhcpV4Layer, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer,
+        FB.StackEnd>>>>;
 
 /// <summary>
 /// Proves the exact wire bytes of <see cref="DhcpV4Layer"/> against the RFC 2131 §2 BOOTP layout and the RFC 2132
@@ -128,9 +130,11 @@ internal sealed class DhcpV4LayerTests
     [Test]
     public async Task ComposesUnderUdpWithLengthFields()
     {
-        DhcpV4Layer dhcp = new(op: 1, xid: 0x3903F326, [new(53, new byte[] { 1 }), new(55, new byte[] { 1, 3, 6 })], flags: 0x8000);
+        DhcpV4Layer dhcp = new(op: 1, xid: 0x3903F326, [new(53, new byte[] { 1 }), new(55, new byte[] { 1, 3, 6 })],
+            flags: 0x8000);
         byte[] expected = _Message(dhcp);
-        CreatedStack<DhcpV4Stack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+        CreatedStack<DhcpV4Stack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac,
+            _SrcMac))
             .Then(new IPv4Layer(IPv4Address.FromBytes([0, 0, 0, 0]), IPv4Address.FromBytes([255, 255, 255, 255])))
             .Then(new UdpLayer(68, 67))
             .Then(dhcp)

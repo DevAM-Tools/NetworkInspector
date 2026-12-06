@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using LicenseEntry = NetworkInspector.Licensing.LicenseEntry;
 using LicenseEntryKind = NetworkInspector.Licensing.LicenseEntryKind;
@@ -6,11 +7,15 @@ using LicenseInventory = NetworkInspector.Licensing.LicenseInventory;
 
 namespace NetworkInspector.BaseApp.UiTest.Licenses;
 
-/// <summary>The components on About and in the license popup: a table with one heading row and columns of one width for all entries
-/// where the columns fit, a card per entry with the name in full as its title below that; opening in place to required by and the
-/// text; the hash once; odd or absent values that stay readable; and an opened text as one box around its paragraphs at the page's
+/// <summary>The components on About and in the license popup: a table with one heading row and columns of one width for
+/// all entries
+/// where the columns fit, a card per entry with the name in full as its title below that; opening in place to required
+/// by and the
+/// text; the hash once; odd or absent values that stay readable; and an opened text as one box around its paragraphs at
+/// the page's
 /// text size.</summary>
-/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks: <see cref="LicenseHooks"/>.</remarks>
+/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks:
+/// <see cref="LicenseHooks"/>.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class LicenseTableTests : JourneyTest
 {
@@ -34,7 +39,8 @@ public sealed class LicenseTableTests : JourneyTest
     /// <summary>Allowed difference of a measured height, in CSS pixels (subpixel rounding).</summary>
     private const double _Tolerance = 0.5;
 
-    /// <summary>Whether a shown element inside the entry holds exactly the text (its own leaf) and fits its box: the value shows in
+    /// <summary>Whether a shown element inside the entry holds exactly the text (its own leaf) and fits its box: the
+    /// value shows in
     /// full, wrapped where needed. Argument: the expected text.</summary>
     private const string _ShownInFull = "(e, text) => [...e.querySelectorAll('*')].some(n => n.checkVisibility() && n.children.length === 0"
         + " && n.textContent.trim() === text && n.scrollWidth <= n.clientWidth + 1)";
@@ -42,8 +48,10 @@ public sealed class LicenseTableTests : JourneyTest
     /// <summary>Whether the element shows its whole text: nothing cut sideways or below.</summary>
     private const string _WholeScript = "e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1";
 
-    /// <summary>For each column (name, version, license, holder, link) the left edges of its heading and of its value in every shown
-    /// entry line must be equal (0.5 px): one finding per column that differs or has no shown heading. Element: the list's
+    /// <summary>For each column (name, version, license, holder, link) the left edges of its heading and of its value
+    /// in every shown
+    /// entry line must be equal (0.5 px): one finding per column that differs or has no shown heading. Element: the
+    /// list's
     /// container.</summary>
     private const string _ColumnEdgesScript = """
         (scope) => {
@@ -64,8 +72,10 @@ public sealed class LicenseTableTests : JourneyTest
         }
         """;
 
-    /// <summary>Checks every shown closed entry as a card: version, license, holder, and link stand below the name in at most two more
-    /// lines, and the card is no taller than its name line plus two list rows. One finding per entry that fails. Element: the list's
+    /// <summary>Checks every shown closed entry as a card: version, license, holder, and link stand below the name in
+    /// at most two more
+    /// lines, and the card is no taller than its name line plus two list rows. One finding per entry that fails.
+    /// Element: the list's
     /// container; argument: the height of one list row in CSS pixels.</summary>
     private const string _CardsScript = """
         (scope, row) => [...scope.querySelectorAll('[data-test=license-entry]')].filter(e => e.checkVisibility()).flatMap(e => {
@@ -99,10 +109,12 @@ public sealed class LicenseTableTests : JourneyTest
         LicenseEntry longHolder = new(LicenseEntryKind.Component, "Long.Holder", "1.0.0", "MIT", _LongHolder, "MIT License text.",
             "https://example.org/holder", null);
         await using UiSample sample = await UiSample.StartAsync(builder =>
-            builder.Core.ApplicationInventory = () => LicenseHooks.Stream(LicenseHooks.SampleInventoryWith(longHolder)));
+            builder.Core.ApplicationInventory = () => LicenseHooks.Stream(LicenseHooks.SampleInventoryWith(
+                longHolder)));
         JsonElement avaloniaRead = (await LicenseHooks.ReadEntriesAsync(sample)).First(static entry =>
             entry.GetProperty("name").GetString() == "Avalonia" && entry.GetProperty("license").GetString() == "MIT");
-        string requiredBy = avaloniaRead.TryGetProperty("requiredBy", out JsonElement read) && read.ValueKind == JsonValueKind.String
+        string requiredBy = avaloniaRead.TryGetProperty("requiredBy", out JsonElement read) && read.ValueKind == JsonValueKind
+            .String
             ? read.GetString()! // a value of kind String never reads as null
             : LicenseHooks.None;
         List<string> findings = [];
@@ -167,7 +179,8 @@ public sealed class LicenseTableTests : JourneyTest
         await Assert.That(findings).IsEmpty();
     }
 
-    /// <summary>The table findings of one list: the headings in order above the entries, and equal left edges per column.</summary>
+    /// <summary>The table findings of one list: the headings in order above the entries, and equal left edges per
+    /// column.</summary>
     /// <param name="scope">The list's container.</param>
     /// <param name="where">The place and size, for the findings.</param>
     /// <returns>The findings; empty when the list is a table.</returns>
@@ -184,7 +197,8 @@ public sealed class LicenseTableTests : JourneyTest
             findings.Add(where + ": headings [" + string.Join(", ", headings) + "], above the entries " + above);
         }
 
-        findings.AddRange((await scope.EvaluateAsync<string[]>(_ColumnEdgesScript)).Select(finding => where + ": " + finding));
+        findings.AddRange((await scope.EvaluateAsync<string[]>(_ColumnEdgesScript)).Select(finding => where + ": "
+            + finding));
         return findings;
     }
 
@@ -234,7 +248,8 @@ public sealed class LicenseTableTests : JourneyTest
                 }
 
                 // Every card: the other values named below the name in at most two more lines, no card taller.
-                findings.AddRange((await scope.EvaluateAsync<string[]>(_CardsScript, rowHeight)).Select(finding => finding + at));
+                findings.AddRange((await scope.EvaluateAsync<string[]>(_CardsScript, rowHeight)).Select(finding =>
+                    finding + at));
 
                 // The headings take no row of their own in the card form, and the page does not scroll sideways.
                 double headHeight = await scope.Locator("[data-test=license-headrow]").EvaluateAsync<double>("e => e.getBoundingClientRect().height");
@@ -261,7 +276,8 @@ public sealed class LicenseTableTests : JourneyTest
     public async Task AbsentLongOddAndHardWrappedValuesStayReadable()
     {
         LicenseInventory inventory = _OddInventory();
-        await using UiSample sample = await UiSample.StartAsync(builder => builder.Core.ApplicationInventory = () => LicenseHooks.Stream(inventory));
+        await using UiSample sample = await UiSample.StartAsync(builder => builder.Core.ApplicationInventory = () =>
+            LicenseHooks.Stream(inventory));
         await sample.AcceptLicensesAsync();
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         List<string> findings = [];
@@ -273,7 +289,8 @@ public sealed class LicenseTableTests : JourneyTest
             ILocator part = LicenseHooks.Part(Page);
             await Assertions.Expect(LicenseHooks.Entries(part).First).ToBeAttachedAsync();
 
-            // Closed: at the phone floor the long name stands in full as the card's title; at full width it is cut in its column
+            // Closed: at the phone floor the long name stands in full as the card's title; at full width it is cut in
+            // its column
             // and complete in its tooltip.
             ILocator longEntry = _Entry(part, _LongName);
             ILocator longName = longEntry.Locator("[data-field=name]").First;
@@ -323,7 +340,8 @@ public sealed class LicenseTableTests : JourneyTest
             ILocator wrapped = _Entry(part, "Odd.Wrapped");
             await LicenseHooks.OpenAsync(wrapped);
             string[] paragraphs = await wrapped.Locator("[data-field=text] p").EvaluateAllAsync<string[]>("all => all.map(p => p.textContent)");
-            if (paragraphs.Length != 2 || paragraphs.Any(static paragraph => paragraph.Contains('\n', StringComparison.Ordinal)))
+            if (paragraphs.Length != 2 || paragraphs.Any(static paragraph => paragraph.Contains('\n', StringComparison
+                .Ordinal)))
             {
                 findings.Add(Invariant($"text: {paragraphs.Length} paragraphs [{string.Join(" | ", paragraphs)}]{at}"));
             }
@@ -347,10 +365,14 @@ public sealed class LicenseTableTests : JourneyTest
 
     #region Text box
 
-    /// <summary>Measures an opened text on About: how many elements of the text (the container and its paragraphs) have the
-    /// <c>--panel2</c> background (resolved on a probe, so a theme value change keeps the test valid), whether the container is one
-    /// of them, how many paragraphs have a transparent background, the paragraph count, the computed font size of the first
-    /// paragraph, and that of the first <c>.ni-row</c> value of the page, in CSS pixels. Argument: the <c>[data-field=text]</c>
+    /// <summary>Measures an opened text on About: how many elements of the text (the container and its paragraphs) have
+    /// the
+    /// <c>--panel2</c> background (resolved on a probe, so a theme value change keeps the test valid), whether the
+    /// container is one
+    /// of them, how many paragraphs have a transparent background, the paragraph count, the computed font size of the
+    /// first
+    /// paragraph, and that of the first <c>.ni-row</c> value of the page, in CSS pixels. Argument: the
+    /// <c>[data-field=text]</c>
     /// element. Sync: Styles/pages.css (<c>.ni-license-text</c>).</summary>
     private const string _TextBoxScript = """
         (text) => {
@@ -368,13 +390,15 @@ public sealed class LicenseTableTests : JourneyTest
         }
         """;
 
-    /// <summary>An opened license text on About is one box around all its paragraphs, and its paragraphs have the text size of the
+    /// <summary>An opened license text on About is one box around all its paragraphs, and its paragraphs have the text
+    /// size of the
     /// page: the facts of the About rows and the text read at one size.</summary>
     [Test]
     public async Task OpenedTextIsOneBoxAtPageTextSize()
     {
         LicenseInventory inventory = _OddInventory();
-        await using UiSample sample = await UiSample.StartAsync(builder => builder.Core.ApplicationInventory = () => LicenseHooks.Stream(inventory));
+        await using UiSample sample = await UiSample.StartAsync(builder => builder.Core.ApplicationInventory = () =>
+            LicenseHooks.Stream(inventory));
         await sample.AcceptLicensesAsync();
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         await Pages.BasePages.ShowAsync(sample, Page, "about");
@@ -399,10 +423,13 @@ public sealed class LicenseTableTests : JourneyTest
     /// <param name="part">The About part.</param>
     /// <param name="name">The entry name.</param>
     /// <returns>The entry locator.</returns>
-    private static ILocator _Entry(ILocator part, string name) => LicenseHooks.Entry(LicenseHooks.Group(part, "components"), name).First;
+    private static ILocator _Entry(ILocator part, string name) => LicenseHooks.Entry(LicenseHooks.Group(part, "components"), name)
+        .First;
 
-    /// <summary>The sample's own application entry plus the four odd component entries of the card: absent link and required-by, the
-    /// longest admitted name without spaces, a pre-release version with build part, and a text hard-wrapped every 40 characters in
+    /// <summary>The sample's own application entry plus the four odd component entries of the card: absent link and
+    /// required-by, the
+    /// longest admitted name without spaces, a pre-release version with build part, and a text hard-wrapped every 40
+    /// characters in
     /// two paragraphs.</summary>
     /// <returns>The inventory.</returns>
     /// <exception cref="InvalidOperationException">The sample carries no readable inventory.</exception>
@@ -426,7 +453,8 @@ public sealed class LicenseTableTests : JourneyTest
         ]);
     }
 
-    /// <summary>Breaks a sentence into lines of at most 40 characters at spaces, as plain-text license files are written.</summary>
+    /// <summary>Breaks a sentence into lines of at most 40 characters at spaces, as plain-text license files are
+    /// written.</summary>
     /// <param name="text">The sentence.</param>
     /// <returns>The lines joined by line feeds.</returns>
     private static string _HardWrapped(string text)

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
-/// <summary>A plugin whose <c>StartAsync</c> throws; it also registers a source so that the refusal can be observed.</summary>
+/// <summary>A plugin whose <c>StartAsync</c> throws; it also registers a source so that the refusal can be
+/// observed.</summary>
 [PluginEntry("Test.StartThrows", "Start throws", "Throws in StartAsync.")]
 public sealed class StartThrowsPlugin : IPlugin
 {

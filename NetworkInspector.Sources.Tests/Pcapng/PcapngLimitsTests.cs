@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
 /// <summary>
 /// The trust-boundary limits of the PCAPNG and legacy PCAP readers (declared on <see cref="PcapngSource"/>, carried by
 /// <see cref="PcapngSourceOptions"/>) and the reports that replaced silent drops and scan ends: each limit at its value
-/// (accepted), one above (refused, the sentence names the key, the value, and the limit), <c>off</c>, and the default; the
-/// file reader (preloaded, mapped lazy, mapped full) and the stream reader refuse the same input with the same sentence,
+/// (accepted), one above (refused, the sentence names the key, the value, and the limit), <c>off</c>, and the default;
+/// the
+/// file reader (preloaded, mapped lazy, mapped full) and the stream reader refuse the same input with the same
+/// sentence,
 /// tolerant reads skip and go on, strict reads stop, and nothing throws.
 /// </summary>
 internal sealed class PcapngLimitsTests
@@ -55,7 +58,8 @@ internal sealed class PcapngLimitsTests
     };
 
     /// <summary>
-    /// Opens <paramref name="data"/> with one reader: <c>memory</c> (preloaded, full scan), <c>lazy</c> or <c>full</c> (mapped
+    /// Opens <paramref name="data"/> with one reader: <c>memory</c> (preloaded, full scan), <c>lazy</c> or <c>full</c>
+    /// (mapped
     /// file), or <c>stream</c>.
     /// </summary>
     private static OpenedSource _Open(string reader, byte[] data, Settings settings)
@@ -112,7 +116,8 @@ internal sealed class PcapngLimitsTests
     }
 
     /// <summary>
-    /// A raw block of <paramref name="type"/>: the fixed fields <paramref name="fixedFields"/>, then a comment option of
+    /// A raw block of <paramref name="type"/>: the fixed fields <paramref name="fixedFields"/>, then a comment option
+    /// of
     /// <paramref name="commentLength"/> bytes (none when 0) and the end-of-options entry, then the trailing length.
     /// </summary>
     private static byte[] _BlockWithComment(uint type, ReadOnlySpan<byte> fixedFields, int commentLength)
@@ -138,7 +143,8 @@ internal sealed class PcapngLimitsTests
         return block;
     }
 
-    /// <summary>An IDB of <paramref name="linkType"/> with a comment of <paramref name="commentLength"/> bytes.</summary>
+    /// <summary>An IDB of <paramref name="linkType"/> with a comment of <paramref name="commentLength"/>
+    /// bytes.</summary>
     private static byte[] _Idb(LinkType linkType, int commentLength)
     {
         Span<byte> fixedFields = stackalloc byte[8];
@@ -148,7 +154,8 @@ internal sealed class PcapngLimitsTests
     }
 
     /// <summary>
-    /// A section header (little endian, unknown section length) with a comment of <paramref name="commentLength"/> bytes.
+    /// A section header (little endian, unknown section length) with a comment of <paramref name="commentLength"/>
+    /// bytes.
     /// </summary>
     private static byte[] _Shb(int commentLength)
     {
@@ -203,7 +210,8 @@ internal sealed class PcapngLimitsTests
     [Arguments("pcap.maxRecordSizeWithoutSnapLength", 262_144L, 65_535L, -1L)]
     [Arguments("pcapng.maxInterfaces", 1_048_576L, 1L, -2L)]
     [Arguments("pcapng.maxReportedSkips", 100_000L, 1L, (long)int.MaxValue)]
-    public async Task EveryLimitHasTheAgreedDefaultRangeAndOff(string key, long defaultValue, long minimum, long maximum)
+    public async Task EveryLimitHasTheAgreedDefaultRangeAndOff(string key, long defaultValue, long minimum,
+        long maximum)
     {
         LimitDefinition definition = _AllLimits().Single(d => d.Key == key);
         long expectedMaximum = maximum switch
@@ -321,7 +329,8 @@ internal sealed class PcapngLimitsTests
         await Assert.That(defaults.UndeclaredSnapCeiling).IsEqualTo(262_144L);
 
         // Off has no limit to name: a block above the format bound gets a plain sentence without a key.
-        string plain = PcapngReadLimits.BlockLimitMessage(PcapConstants.BlockTypeEPB, 3_000_000_000L, "was skipped", LimitValue.Off);
+        string plain = PcapngReadLimits.BlockLimitMessage(PcapConstants.BlockTypeEPB, 3_000_000_000L, "was skipped", LimitValue
+            .Off);
         await Assert.That(plain).IsEqualTo(
             "Enhanced Packet Block of 3000000000 bytes is larger than the 2147483644 bytes a PCAPNG block can have and "
             + "was skipped.");
@@ -340,7 +349,8 @@ internal sealed class PcapngLimitsTests
     {
         // An EPB of 32 + 5000 = 5032 bytes between two small packets.
         byte[] large = PcapngBlocks.EnhancedPacket(0, _Payload(5000, 0xAB));
-        byte[] data = _File(PcapngBlocks.EnhancedPacket(0, [1, 2, 3, 4]), large, PcapngBlocks.EnhancedPacket(0, [5, 6, 7, 8]));
+        byte[] data = _File(PcapngBlocks.EnhancedPacket(0, [1, 2, 3, 4]), large, PcapngBlocks.EnhancedPacket(0, [5, 6,
+            7, 8]));
 
         using (OpenedSource at = _Open(reader, data, new(MaxBlockSize: LimitValue.Of(5032))))
         {
@@ -376,7 +386,8 @@ internal sealed class PcapngLimitsTests
     [Arguments("stream")]
     public async Task StrictReadStopsAtTheBlockLimitWithoutThrowing(string reader)
     {
-        byte[] data = _File(PcapngBlocks.EnhancedPacket(0, [1, 2, 3, 4]), PcapngBlocks.EnhancedPacket(0, _Payload(5000, 1)),
+        byte[] data = _File(PcapngBlocks.EnhancedPacket(0, [1, 2, 3, 4]), PcapngBlocks.EnhancedPacket(0, _Payload(5000,
+            1)),
             PcapngBlocks.EnhancedPacket(0, [5, 6, 7, 8]));
 
         using OpenedSource strict = _Open(reader, data, new(MaxBlockSize: LimitValue.Of(4096), Strict: true));
@@ -482,7 +493,8 @@ internal sealed class PcapngLimitsTests
     [Arguments("stream")]
     public async Task FirstSectionHeaderAboveTheLimitOpensWithoutItsOptions(string reader)
     {
-        // Once a PcapException ("not a valid PCAPNG file"); now the section opens from its fixed fields and reports the hit.
+        // Once a PcapException ("not a valid PCAPNG file"); now the section opens from its fixed fields and reports the
+        // hit.
         byte[] shb = _Shb(6000);
         byte[] rest = PcapngBlocks.ShbAndEthernetIdb()[28..];
         byte[] data = PcapngBlocks.Append(PcapngBlocks.Append(shb, rest), PcapngBlocks.EnhancedPacket(0, [4, 3, 2, 1]));
@@ -557,7 +569,8 @@ internal sealed class PcapngLimitsTests
                 "in a file without a snap length was skipped. Limit: 65535 B (setting pcap.maxRecordSizeWithoutSnapLength).");
         }
 
-        // The default (256 KiB) and off read the 64 KiB packet; off leaves the record limit, which still refuses above it.
+        // The default (256 KiB) and off read the 64 KiB packet; off leaves the record limit, which still refuses above
+        // it.
         using OpenedSource standard = _Open(reader, data, default);
         using OpenedSource off = _Open(reader, data,
             new(MaxRecordSize: LimitValue.Of(65_535), MaxRecordSizeWithoutSnapLength: LimitValue.Off));
@@ -623,12 +636,14 @@ internal sealed class PcapngLimitsTests
     [Arguments("stream")]
     public async Task AFullRegistrySkipsTheFramesOfTheRefusedInterfaceWithItsSentence(string reader)
     {
-        // The session registry holds one interface (frames.maxInterfaces = 1): the second interface of the file is refused.
+        // The session registry holds one interface (frames.maxInterfaces = 1): the second interface of the file is
+        // refused.
         // That used to throw out of Start or NextFrame even in tolerant mode.
         using SettingsManager manager = new();
         FrameInterfaceRegistry registry = new();
         using Stack stack = new StackBuilder(manager, registry).Build();
-        Setting setting = manager.GetSetting(NetworkInspector.Core.Limits.CoreLimits.MaxInterfaces.Key)!; // StackBuilder registers it
+        Setting setting = manager.GetSetting(NetworkInspector.Core.Limits.CoreLimits.MaxInterfaces
+            .Key)!; // StackBuilder registers it
         setting.SetPendingValue(SettingValue.Limit(LimitValue.Of(1)));
         setting.Apply();
         byte[] data = _File(_Idb(LinkType.Raw, 0), PcapngBlocks.EnhancedPacket(0, [1, 1, 1, 1]),
@@ -678,7 +693,8 @@ internal sealed class PcapngLimitsTests
     [Test]
     public async Task SectionBeyondWhatAReaderCanAddressEndsTheScanWithANamedReport()
     {
-        // 65 536 section headers: the last one is refused with a sentence that names the bound (it used to be "failed to parse").
+        // 65 536 section headers: the last one is refused with a sentence that names the bound (it used to be "failed
+        // to parse").
         byte[] shb = PcapngBlocks.ShbAndEthernetIdb()[..28];
         byte[] data = new byte[shb.Length * (IncrementalScanner.MaxSections + 1)];
         for (int i = 0; i <= IncrementalScanner.MaxSections; i++)

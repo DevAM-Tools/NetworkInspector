@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Helpers;
 
@@ -31,8 +32,10 @@ public sealed record GaugeWidgetState(int Needle = 0);
 public sealed record SampleFilterPart(string Filter);
 
 /// <summary>
-/// The UI a sample application declares: the page <c>counter</c> (typed parameters, availability that a test switches), the popup
-/// <c>sample.rename</c>, the widget types <c>sample.counter</c> and <c>sample.clock</c> (and optionally <c>testplugins.gauge</c>),
+/// The UI a sample application declares: the page <c>counter</c> (typed parameters, availability that a test switches),
+/// the popup
+/// <c>sample.rename</c>, the widget types <c>sample.counter</c> and <c>sample.clock</c> (and optionally
+/// <c>testplugins.gauge</c>),
 /// and the part <c>sample.filter</c>. One instance per test: the availability switch is per instance.
 /// </summary>
 internal sealed class SampleUi
@@ -41,7 +44,8 @@ internal sealed class SampleUi
     internal const string Owner = "Sample Application";
 
     /// <summary>The popup type.</summary>
-    internal static PopupType<RenameParameters, RenameResult> Rename { get; } = new("sample.rename", LocalText.Fixed("Rename"), Owner, ["OK", "Cancel"],
+    internal static PopupType<RenameParameters, RenameResult> Rename { get; } = new("sample.rename", LocalText.Fixed("Rename"), Owner, ["OK",
+        "Cancel"],
         checkAnswer: static result => result.Name.Length == 0
             ? new CommandError(CommandErrorCode.InvalidParameters, "The name must not be empty.", "name")
             : null);
@@ -57,17 +61,20 @@ internal sealed class SampleUi
     };
 
     /// <summary>The clock widget type: plain, so its state lives only while the application runs.</summary>
-    internal static WidgetType<ClockWidgetState> Clock { get; } = new("sample.clock", LocalText.Fixed("Clock"), 8, new ClockWidgetState(), Owner);
+    internal static WidgetType<ClockWidgetState> Clock { get; } = new("sample.clock", LocalText.Fixed("Clock"), 8,
+        new ClockWidgetState(), Owner);
 
     /// <summary>The gauge widget type (of a test plugin that may be missing): persistent, state version 1.</summary>
-    internal static PersistentWidgetType<GaugeWidgetState> Gauge { get; } = new("testplugins.gauge", LocalText.Fixed("Gauge"), 6, new GaugeWidgetState(), Owner,
+    internal static PersistentWidgetType<GaugeWidgetState> Gauge { get; } = new("testplugins.gauge", LocalText.Fixed("Gauge"), 6,
+        new GaugeWidgetState(), Owner,
         stateVersion: 1);
 
     /// <summary>Reads a stored counter state strictly.</summary>
     /// <param name="json">The stored state (untrusted).</param>
     /// <param name="state">The state when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> when the text is a counter state.</returns>
-    private static bool _TryReadCounter(string json, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CounterWidgetState? state)
+    private static bool _TryReadCounter(string json, [System.Diagnostics.CodeAnalysis.NotNullWhen(
+        true)] out CounterWidgetState? state)
     {
         try
         {
@@ -92,8 +99,11 @@ internal sealed class SampleUi
     /// <param name="withGauge">Whether the gauge type is registered.</param>
     internal void Declare(CoreBuilder builder, bool withGauge = false)
     {
-        PageDeclaration counter = new("counter", LocalText.Fixed("Counter"), "hash", MenuPlace.Application, 0, false, typeof(CounterPageParameters), Owner,
-            Availability: () => CounterEnabled ? new PageAvailability(true, null) : new PageAvailability(false, LocalText.Fixed("Counter stopped")));
+        PageDeclaration counter = new("counter", LocalText.Fixed("Counter"), "hash", MenuPlace.Application, 0, false,
+            typeof(CounterPageParameters), Owner,
+            Availability: () => CounterEnabled
+                ? new PageAvailability(true, null)
+                : new PageAvailability(false, LocalText.Fixed("Counter stopped")));
         _Ok(builder.Pages.TryAdd(counter, out string? problem), problem);
         _Ok(builder.Popups.TryAdd(Rename, out problem), problem);
         _Ok(builder.Widgets.TryAdd(Counter, out problem), problem);
@@ -124,7 +134,8 @@ internal sealed class SampleUi
     /// <param name="withGauge">Whether the gauge type is registered.</param>
     /// <param name="configure">More configuration.</param>
     /// <returns>The composition.</returns>
-    internal ValueTask<CoreComposition> BuildAsync(string folder, StartMode mode = StartMode.NoUi, IReadOnlyList<RunOverride>? overrides = null,
+    internal ValueTask<CoreComposition> BuildAsync(string folder, StartMode mode = StartMode.NoUi,
+        IReadOnlyList<RunOverride>? overrides = null,
         bool withGauge = false, Action<CoreBuilder>? configure = null) =>
         TestComposition.BuildAsync(folder, builder =>
         {
@@ -139,7 +150,8 @@ internal sealed class SampleUi
     /// <param name="withGauge">Whether the gauge type is registered.</param>
     /// <param name="configure">More configuration.</param>
     /// <returns>The composition.</returns>
-    internal async Task<CoreComposition> OpenAsync(string folder, StartMode mode = StartMode.NoUi, IReadOnlyList<RunOverride>? overrides = null,
+    internal async Task<CoreComposition> OpenAsync(string folder, StartMode mode = StartMode.NoUi,
+        IReadOnlyList<RunOverride>? overrides = null,
         bool withGauge = false, Action<CoreBuilder>? configure = null)
     {
         CoreComposition core = await BuildAsync(folder, mode, overrides, withGauge, configure);

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
@@ -70,13 +71,15 @@ internal sealed record ProfilingArguments
     /// <summary>Maximum relative gap between the two fastest runs in best-run mode.</summary>
     internal double StableLimit { get; private set; } = 0.10;
 
-    /// <summary>True when <c>--min-improvement</c> or <c>--floor</c> was given; both are valid only with <c>--report</c>.</summary>
+    /// <summary>True when <c>--min-improvement</c> or <c>--floor</c> was given; both are valid only with
+    /// <c>--report</c>.</summary>
     private bool _HasGateOption { get; set; }
 
     /// <summary>Directory for the reference captures (<c>--write-golden-inputs</c>).</summary>
     internal string? GoldenDirectory { get; private set; }
 
-    /// <summary>Output directory of the export size run (<c>--write-export-sizes</c>); the sizes go to <see cref="OutPath"/> as CSV.</summary>
+    /// <summary>Output directory of the export size run (<c>--write-export-sizes</c>); the sizes go to
+    /// <see cref="OutPath"/> as CSV.</summary>
     internal string? SizesDirectory { get; private set; }
 
     /// <summary>
@@ -161,8 +164,10 @@ internal sealed record ProfilingArguments
     #region Private helpers
 
     /// <summary>
-    /// Applies the option at <paramref name="i"/> to <paramref name="parsed"/> and advances <paramref name="i"/> past its value(s).
-    /// Switches (<c>--manual</c>, <c>--auto</c>, <c>--list</c>, <c>--all</c>) take no value, <c>--compare-export-sizes</c> takes
+    /// Applies the option at <paramref name="i"/> to <paramref name="parsed"/> and advances <paramref name="i"/> past
+    /// its value(s).
+    /// Switches (<c>--manual</c>, <c>--auto</c>, <c>--list</c>, <c>--all</c>) take no value,
+    /// <c>--compare-export-sizes</c> takes
     /// two, every other option exactly one.
     /// </summary>
     /// <param name="parsed">The arguments being filled.</param>
@@ -301,7 +306,8 @@ internal sealed record ProfilingArguments
     }
 
     /// <summary>
-    /// Reads the two values of <c>--compare-export-sizes</c> (the baseline CSV and the CSV to judge). Both must be present and
+    /// Reads the two values of <c>--compare-export-sizes</c> (the baseline CSV and the CSV to judge). Both must be
+    /// present and
     /// must not start with <c>-</c>: a missing second value would otherwise swallow the next option as a file name.
     /// </summary>
     /// <param name="parsed">The arguments being filled.</param>
@@ -325,7 +331,8 @@ internal sealed record ProfilingArguments
     }
 
     /// <summary>
-    /// Parses the frame count of the size sample in 1..<see cref="ArrayIndexIdRange.MaxCount"/> (the number of packet ids the
+    /// Parses the frame count of the size sample in 1..<see cref="ArrayIndexIdRange.MaxCount"/> (the number of packet
+    /// ids the
     /// stack can address, a fact of the id type and not an invented limit); sets <paramref name="error"/> otherwise.
     /// </summary>
     /// <param name="parsed">The arguments being filled.</param>
@@ -347,7 +354,8 @@ internal sealed record ProfilingArguments
         return true;
     }
 
-    /// <summary>Parses the build variant of a single run: exactly <c>A</c> or <c>B</c> (case-sensitive); sets <paramref name="error"/> otherwise.</summary>
+    /// <summary>Parses the build variant of a single run: exactly <c>A</c> or <c>B</c> (case-sensitive); sets
+    /// <paramref name="error"/> otherwise.</summary>
     /// <param name="parsed">The arguments being filled.</param>
     /// <param name="value">The text after <c>--variant</c>.</param>
     /// <param name="error">The problem, naming the allowed values, when the method returns false.</param>
@@ -365,7 +373,8 @@ internal sealed record ProfilingArguments
         return true;
     }
 
-    /// <summary>Parses a count in 1..<see cref="AbRunner.MaxRepeat"/>; sets <paramref name="error"/> otherwise.</summary>
+    /// <summary>Parses a count in 1..<see cref="AbRunner.MaxRepeat"/>; sets <paramref name="error"/>
+    /// otherwise.</summary>
     private static int _ParseCount(string value, string option, out string error)
     {
         if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)
@@ -381,7 +390,8 @@ internal sealed record ProfilingArguments
     }
 
     /// <summary>
-    /// Parses a fraction (invariant culture, e.g. <c>0.1</c> = 10 %) in [<paramref name="min"/>, <paramref name="max"/>];
+    /// Parses a fraction (invariant culture, e.g. <c>0.1</c> = 10 %) in [<paramref name="min"/>,
+    /// <paramref name="max"/>];
     /// sets <paramref name="error"/> naming <paramref name="option"/> otherwise.
     /// </summary>
     private static double _ParseFraction(string value, string option, double min, double max, out string error)
@@ -425,7 +435,8 @@ internal sealed record ProfilingArguments
     private static bool _TryParseAffinity(ProfilingArguments parsed, string value, out string error)
     {
         if (!value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            || !long.TryParse(value.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out long mask)
+            || !long.TryParse(value.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture,
+                out long mask)
             || mask <= 0)
         {
             error = Invariant($"Option --affinity needs a non-zero hexadecimal mask such as 0xFFFF; got '{value}'.");
@@ -445,7 +456,8 @@ internal sealed record ProfilingArguments
         return true;
     }
 
-    /// <summary>Parses the comma-separated scenario names of <c>--set</c>; surrounding blanks are trimmed and an empty name is refused.</summary>
+    /// <summary>Parses the comma-separated scenario names of <c>--set</c>; surrounding blanks are trimmed and an empty
+    /// name is refused.</summary>
     /// <param name="parsed">The arguments being filled.</param>
     /// <param name="value">The text after <c>--set</c>.</param>
     /// <param name="error">The problem, quoting the whole text, when the method returns false.</param>
@@ -468,8 +480,10 @@ internal sealed record ProfilingArguments
     }
 
     /// <summary>
-    /// Checks the rules that span several options after all of them were read: at most one mode, the output path of the modes that
-    /// write a file, and the options that are valid only in one mode (<c>--frames</c>, <c>--affinity</c>, the phase lengths, the
+    /// Checks the rules that span several options after all of them were read: at most one mode, the output path of the
+    /// modes that
+    /// write a file, and the options that are valid only in one mode (<c>--frames</c>, <c>--affinity</c>, the phase
+    /// lengths, the
     /// gate options). An option outside its mode is refused instead of being ignored silently.
     /// </summary>
     /// <param name="parsed">The arguments after parsing.</param>
@@ -519,13 +533,15 @@ internal sealed record ProfilingArguments
         bool hasPhaseOption = parsed.WarmupSeconds is not null || parsed.DurationSeconds is not null;
         if (hasPhaseOption
             && (parsed.ReportCsv is not null || parsed.GoldenDirectory is not null
-                || parsed.VerdictInputs is not null || parsed.DigestInputs is not null || parsed.FieldDigestInputs is not null || isSizeMode))
+                || parsed.VerdictInputs is not null || parsed.DigestInputs is not null || parsed
+                    .FieldDigestInputs is not null || isSizeMode))
         {
             error = "Options --warmup and --duration apply only to --ab, --run-once, and scenario runs.";
             return false;
         }
 
-        if ((parsed.VerdictInputs is not null || parsed.DigestInputs is not null || parsed.FieldDigestInputs is not null) && parsed.OutPath is null)
+        if ((parsed.VerdictInputs is not null || parsed.DigestInputs is not null || parsed
+            .FieldDigestInputs is not null) && parsed.OutPath is null)
         {
             error = "Options --write-filter-verdicts, --write-field-digest and --write-session-digest need --out.";
             return false;
@@ -560,7 +576,8 @@ internal sealed record ProfilingArguments
     }
 
     /// <summary>
-    /// Checks the rules of the A/B mode: the baseline executable exists, <c>--repeat</c> and <c>--out</c> are given, and exactly one
+    /// Checks the rules of the A/B mode: the baseline executable exists, <c>--repeat</c> and <c>--out</c> are given,
+    /// and exactly one
     /// of <c>--all</c> and <c>--set</c> selects the scenarios.
     /// </summary>
     /// <param name="parsed">The arguments after parsing; <c>AbBaseline</c> is set.</param>

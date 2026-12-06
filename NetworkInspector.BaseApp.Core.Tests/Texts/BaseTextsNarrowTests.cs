@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
-/// <summary>The counted and composed texts of the narrow bar in English and German: the hidden count for none, one, more, and
-/// thousands (a space groups them), the sentence of a narrowing that hides every entry, and the more line of a capped chip group
+/// <summary>The counted and composed texts of the narrow bar in English and German: the hidden count for none, one,
+/// more, and
+/// thousands (a space groups them), the sentence of a narrowing that hides every entry, and the more line of a capped
+/// chip group
 /// (one and more).</summary>
 public sealed class BaseTextsNarrowTests
 {
@@ -54,9 +57,11 @@ public sealed class BaseTextsNarrowTests
         BaseTexts english = new();
         BaseTextsGerman german = new();
 
-        await Assert.That(new[] { english.FilterPlaceholder, english.NarrowClear, english.NarrowClearTip, english.NothingNarrowed, english.NarrowTool })
+        await Assert.That(new[] { english.FilterPlaceholder, english.NarrowClear, english.NarrowClearTip, english
+            .NothingNarrowed, english.NarrowTool })
             .IsEquivalentTo(["Filter", "Clear filter", "Show every entry again", "Nothing is filtered", "Filter"], CollectionOrdering.Matching);
-        await Assert.That(new[] { german.FilterPlaceholder, german.NarrowClear, german.NarrowClearTip, german.NothingNarrowed, german.NarrowTool })
+        await Assert.That(new[] { german.FilterPlaceholder, german.NarrowClear, german.NarrowClearTip, german
+            .NothingNarrowed, german.NarrowTool })
             .IsEquivalentTo(["Filter", "Filter aufheben", "Wieder alle Einträge zeigen", "Nichts ist gefiltert", "Filter"],
                 CollectionOrdering.Matching);
     }
@@ -67,11 +72,13 @@ public sealed class BaseTextsNarrowTests
         BaseTexts english = new();
         BaseTextsGerman german = new();
 
-        await Assert.That(new[] { english.FilterModes, english.FilterContains, english.FilterStartsWith, english.FilterEndsWith, english.FilterPattern,
+        await Assert.That(new[] { english.FilterModes, english.FilterContains, english.FilterStartsWith, english
+            .FilterEndsWith, english.FilterPattern,
             english.FilterPatternTip, english.FilterMode(english.FilterStartsWith) })
             .IsEquivalentTo(["Filter modes", "Contains", "Starts with", "Ends with", "Pattern", "A regular expression; case is ignored",
                 "Filter mode: Starts with"], CollectionOrdering.Matching);
-        await Assert.That(new[] { german.FilterModes, german.FilterContains, german.FilterStartsWith, german.FilterEndsWith, german.FilterPattern,
+        await Assert.That(new[] { german.FilterModes, german.FilterContains, german.FilterStartsWith, german
+            .FilterEndsWith, german.FilterPattern,
             german.FilterPatternTip, german.FilterMode(german.FilterPattern) })
             .IsEquivalentTo(["Filtermodi", "Enthält", "Beginnt mit", "Endet mit", "Muster", "Ein regulärer Ausdruck; Groß- und Kleinschreibung zählen nicht",
                 "Filtermodus: Muster"], CollectionOrdering.Matching);

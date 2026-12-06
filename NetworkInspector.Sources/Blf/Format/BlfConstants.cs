@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format;
 
@@ -179,7 +180,8 @@ internal static class BlfConstants
     /// <summary>Ethernet frame EX (raw frame).</summary>
     internal const uint ObjTypeEthernetFrameEx = 120;
 
-    /// <summary>Ethernet frame forwarded (Type 121). Same 32-byte header as <see cref="ObjTypeEthernetFrameEx"/>.</summary>
+    /// <summary>Ethernet frame forwarded (Type 121). Same 32-byte header as
+    /// <see cref="ObjTypeEthernetFrameEx"/>.</summary>
     internal const uint ObjTypeEthernetFrameForwarded = 121;
 
     /// <summary>
@@ -188,7 +190,8 @@ internal static class BlfConstants
     /// </summary>
     internal const uint ObjTypeEthernetErrorEx = 122;
 
-    /// <summary>Ethernet error frame forwarded (Type 123). Same layout as <see cref="ObjTypeEthernetErrorEx"/>.</summary>
+    /// <summary>Ethernet error frame forwarded (Type 123). Same layout as
+    /// <see cref="ObjTypeEthernetErrorEx"/>.</summary>
     internal const uint ObjTypeEthernetErrorForwarded = 123;
 
     /// <summary>CAN XL channel frame (object type 139).</summary>
@@ -259,7 +262,8 @@ internal static class BlfConstants
     /// </summary>
     internal const byte BlfCanMessageFlagRtr = 0x80;
 
-    /// <summary>Lookup: SocketCAN FD payload byte length (index 0..64) → 4‑bit DLC code for BLF CAN FD payloads.</summary>
+    /// <summary>Lookup: SocketCAN FD payload byte length (index 0..64) → 4‑bit DLC code for BLF CAN FD
+    /// payloads.</summary>
     internal static ReadOnlySpan<byte> CanFdPayloadLengthToDlc => _CanFdPayloadLengthToDlc;
 
     // Built once: a lookup is a single array access instead of the comparison chain of _PayloadLengthToCanFdDlcImpl.
@@ -286,7 +290,8 @@ internal static class BlfConstants
     }
 
     /// <summary>
-    /// Maps actual FD payload byte count (0–64) → DLC (same logic as exporters). DLC 0–8 equal the length; DLC 9–15 stand
+    /// Maps actual FD payload byte count (0–64) → DLC (same logic as exporters). DLC 0–8 equal the length; DLC 9–15
+    /// stand
     /// for 12, 16, 20, 24, 32, 48, 64 bytes, so a length between two of those sizes maps to the DLC of the next larger
     /// size (the frame is padded to that size on the bus).
     /// </summary>
@@ -350,7 +355,8 @@ internal static class BlfConstants
 
     /// <summary>
     /// Bus DLC of a classic SocketCAN frame under the <see cref="SocketCanLen8DlcOffset"/> convention:
-    /// <c>len8_dlc</c> when it holds 9–15, otherwise the payload byte count. For a remote frame the payload count is the
+    /// <c>len8_dlc</c> when it holds 9–15, otherwise the payload byte count. For a remote frame the payload count is
+    /// the
     /// requested length. The frame must be at least 8 bytes long.
     /// </summary>
     internal static byte ClassicCanDlc(ReadOnlySpan<byte> socketCanFrame)
@@ -509,7 +515,8 @@ internal static class BlfConstants
         _ => false,
     };
 
-    /// <summary>True for the object types that share the 32-byte Type 120 Ethernet header (120, 121, 122, 123).</summary>
+    /// <summary>True for the object types that share the 32-byte Type 120 Ethernet header (120, 121, 122,
+    /// 123).</summary>
     internal static bool IsEthernetExType(uint objectType) => objectType is ObjTypeEthernetFrameEx
         or ObjTypeEthernetFrameForwarded or ObjTypeEthernetErrorEx or ObjTypeEthernetErrorForwarded;
     #endregion

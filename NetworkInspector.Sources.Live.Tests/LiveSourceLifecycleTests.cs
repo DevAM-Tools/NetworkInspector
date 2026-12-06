@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
@@ -26,7 +27,8 @@ public sealed class LiveSourceLifecycleTests
         native.EnqueueStep(new FakePacketStep(-2));
 
         LiveSourceOptions opts = new() { KernelBufferSize = LimitValue.Of(32L << 20) };
-        bool opened = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? source, out LiveCaptureError? err, opts);
+        bool opened = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? source,
+            out LiveCaptureError? err, opts);
         await Assert.That(opened).IsTrue();
         await Assert.That(err).IsNull();
         await Assert.That(native.LastBufferSize).IsEqualTo((int)(32L << 20));
@@ -68,7 +70,8 @@ public sealed class LiveSourceLifecycleTests
             native.EnqueueStep(new FakePacketStep(1, hdr, payload));
             native.EnqueueStep(new FakePacketStep(1, hdr, payload));
 
-            bool ok = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? src, out _, new LiveSourceOptions { MaxFrames = 2 });
+            bool ok = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? src, out _,
+                new LiveSourceOptions { MaxFrames = 2 });
             await Assert.That(ok).IsTrue();
             using (LiveSource live = src!)
             {
@@ -165,7 +168,8 @@ public sealed class LiveSourceLifecycleTests
             await Assert.That(native.CloseCount).IsEqualTo(1);
         }
 
-        // 6. Multi-thread race: reader + Stop() + Dispose() + drop-counter readers never overlap Close with active NextEx.
+        // 6. Multi-thread race: reader + Stop() + Dispose() + drop-counter readers never overlap Close with active
+        // NextEx.
         for (int round = 0; round < 20; round++)
         {
             using FakePcapNative native = new() { HeaderLayout = PcapHeaderLayout.LinuxLp64 };

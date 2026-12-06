@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>An application's own icons through <see cref="ShellBuilder.AddIcon"/>: an icon that is not one plain SVG image or whose
-/// name is taken is refused when it is added, with one sentence that names the icon and its reason; a plain icon is accepted and
+/// <summary>An application's own icons through <see cref="ShellBuilder.AddIcon"/>: an icon that is not one plain SVG
+/// image or whose
+/// name is taken is refused when it is added, with one sentence that names the icon and its reason; a plain icon is
+/// accepted and
 /// reaches a page with only the SVG elements and attributes it was given.</summary>
-/// <remarks>Host effect: Contained. The application part runs on a bare <see cref="ShellBuilder"/> (the builder's <c>Shell</c>); the
-/// page part renders <see cref="IconView"/> with the static HTML renderer. Sync: the sentences of <c>ApplicationIconCheck</c> and
+/// <remarks>Host effect: Contained. The application part runs on a bare <see cref="ShellBuilder"/> (the builder's
+/// <c>Shell</c>); the
+/// page part renders <see cref="IconView"/> with the static HTML renderer.
+/// Sync: the sentences of <c>ApplicationIconCheck</c> and
 /// <see cref="ShellBuilder.AddIcon"/> (the expected texts below).</remarks>
 public sealed class ApplicationIconTests
 {
@@ -34,10 +39,12 @@ public sealed class ApplicationIconTests
         _ = services.AddLogging();
         _ = services.AddSingleton(web.Icons);
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            Microsoft.AspNetCore.Components.Web.HtmlRendering.HtmlRootComponent root = await renderer.RenderComponentAsync<IconView>(
+            Microsoft.AspNetCore.Components.Web.HtmlRendering.HtmlRootComponent root = await renderer
+                .RenderComponentAsync<IconView>(
                 ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(IconView.Name)] = name }));
             return root.ToHtmlString();
         });
@@ -56,7 +63,8 @@ public sealed class ApplicationIconTests
         "The icon test.embed embeds a document (foreignObject).", "svg")]
     [Arguments("test.html", "<b>x</b>", "The icon test.html is not one SVG image.", "svg")]
     [Arguments("menu", _Ok, "The icon menu is taken: a base icon.", "name")]
-    public async Task AnUnsafeIconOrATakenNameIsRefusedWithOneSentenceNamingTheIconAndItsReason(string name, string svg, string sentence,
+    public async Task AnUnsafeIconOrATakenNameIsRefusedWithOneSentenceNamingTheIconAndItsReason(string name, string svg,
+        string sentence,
         string parameter)
     {
         ShellBuilder builder = _Builder(out _);
@@ -104,7 +112,8 @@ public sealed class ApplicationIconTests
         string sixtyFour = "test." + new string('a', 59);
 
         builder.AddIcon(sixtyFour, _Ok);
-        ArgumentException refused = (await Assert.That(() => builder.AddIcon(sixtyFour + "b", _Ok)).Throws<ArgumentException>())!;
+        ArgumentException refused = (await Assert.That(() => builder.AddIcon(sixtyFour + "b", _Ok))
+            .Throws<ArgumentException>())!;
 
         await Assert.That(refused.Message).StartsWith(Invariant($"The icon name '{sixtyFour}…' must be"));
     }

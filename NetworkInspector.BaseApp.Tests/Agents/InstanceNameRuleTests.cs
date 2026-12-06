@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
-/// <summary>The display name rule of an instance on every surface: REST, MCP, the command line, and application code accept and
+/// <summary>The display name rule of an instance on every surface: REST, MCP, the command line, and application code
+/// accept and
 /// refuse the same names with the same sentence, and a refused name changes nothing.</summary>
-/// <remarks>Host effect: contained. The sample runs in process on a loopback port the system picks; the command line runs as an
+/// <remarks>Host effect: contained. The sample runs in process on a loopback port the system picks; the command line
+/// runs as an
 /// in-process verb that attaches to it with the printed token.</remarks>
 [Category("Slow")] // Slow by design: starts the web host in process and runs command-line verbs against it.
 public sealed class InstanceNameRuleTests
@@ -51,11 +54,13 @@ public sealed class InstanceNameRuleTests
 
     /// <summary>One rename and its answer: ok, or the code and the sentence of the refusal.</summary>
     /// <param name="Ok">Whether the name was taken.</param>
-    /// <param name="Code">The error code text, or null when ok (code has no code: <c>InvalidParameters</c> stands for a refusal).</param>
+    /// <param name="Code">The error code text, or null when ok (code has no code: <c>InvalidParameters</c> stands for a
+    /// refusal).</param>
     /// <param name="Sentence">The refusal sentence, or null when ok.</param>
     private sealed record RenameAnswer(bool Ok, string? Code, string? Sentence);
 
-    /// <summary>Starts the sample with the access token on, so the command line attaches with it, and accepts the licenses.</summary>
+    /// <summary>Starts the sample with the access token on, so the command line attaches with it, and accepts the
+    /// licenses.</summary>
     /// <returns>The running sample.</returns>
     private static async Task<InProcessSample> _StartAsync()
     {
@@ -101,10 +106,12 @@ public sealed class InstanceNameRuleTests
     /// <summary>Renames counter 1 on the command line, attached to the running sample.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="name">The new name.</param>
-    /// <returns>The answer: the code and sentence from the error line <c>{Code}: {sentence} (parameter name)</c>.</returns>
+    /// <returns>The answer: the code and sentence from the error line
+    /// <c>{Code}: {sentence} (parameter name)</c>.</returns>
     private static async Task<RenameAnswer> _CliAsync(InProcessSample sample, string name)
     {
-        ProcessResult result = await InProcessVerb.RunAsync(sample.SettingsPath, new StringReader(sample.Token + "\n"), "run", "instances.rename",
+        ProcessResult result = await InProcessVerb.RunAsync(sample.SettingsPath, new StringReader(sample.Token + "\n"),
+            "run", "instances.rename",
             "--param", "target=" + _First, "--param", "name=" + name, "--json", "--token-stdin");
         if (result.ExitCode == 0)
         {
@@ -123,7 +130,8 @@ public sealed class InstanceNameRuleTests
     /// <summary>Renames counter 1 from application code.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="name">The new name.</param>
-    /// <returns>The answer; a refusal carries <c>InvalidParameters</c> as its code, since code gets the sentence only.</returns>
+    /// <returns>The answer; a refusal carries <c>InvalidParameters</c> as its code, since code gets the sentence
+    /// only.</returns>
     private static Task<RenameAnswer> _CodeAsync(InProcessSample sample, string name) =>
         Task.FromResult(sample.Composition.Targets.TrySetName(_First, name, out string? problem)
             ? new RenameAnswer(true, null, null)
@@ -192,7 +200,8 @@ public sealed class InstanceNameRuleTests
 
         // The old name stays on every surface: REST, MCP, the command line, and code read the same.
         using JsonDocument overMcp = JsonDocument.Parse(McpHttp.Json(await McpHttp.RunAsync(mcp, "instances.list")));
-        ProcessResult onCli = await InProcessVerb.RunAsync(sample.SettingsPath, new StringReader(sample.Token + "\n"), "run", "instances.list", "--json",
+        ProcessResult onCli = await InProcessVerb.RunAsync(sample.SettingsPath, new StringReader(sample.Token + "\n"), "run",
+            "instances.list", "--json",
             "--token-stdin");
         using JsonDocument cliList = JsonDocument.Parse(onCli.Output);
         _ = sample.Composition.Targets.TryGetFace(_First, out InstanceFace? last);

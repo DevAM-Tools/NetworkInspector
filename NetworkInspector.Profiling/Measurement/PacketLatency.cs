@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
-/// <summary>Fixed-size latency histogram in stopwatch ticks. Sixteen subdivisions per power of two bound rounding to 6.25%.</summary>
+/// <summary>Fixed-size latency histogram in stopwatch ticks. Sixteen subdivisions per power of two bound rounding to
+/// 6.25%.</summary>
 internal sealed class PacketLatency
 {
     #region Timed observations

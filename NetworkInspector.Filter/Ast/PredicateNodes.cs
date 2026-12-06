@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Ast;
 
@@ -142,7 +143,8 @@ internal sealed class StringPredicateNode(
 /// <see langword="false"/> rather than raising an error.
 /// </para>
 /// </summary>
-internal sealed class ScopeNode(string name, int? occurrence, FilterNode body, int position, int length, int namePosition = -1)
+internal sealed class ScopeNode(string name, int? occurrence, FilterNode body, int position, int length,
+    int namePosition = -1)
     : FilterNode(position, length)
 {
     /// <summary>The anchor name to locate with breadth-first search.</summary>

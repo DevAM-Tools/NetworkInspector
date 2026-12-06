@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The text of a count badge of the page rail: the count with digit groups up to 999, <c>999+</c> above, and a refusal of a
+/// <summary>The text of a count badge of the page rail: the count with digit groups up to 999, <c>999+</c> above, and a
+/// refusal of a
 /// count that shows no badge.</summary>
 public sealed class PageRailBadgeTests
 {

@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
 /// Sequential <see cref="CachedFrameSource"/> drain. The wrapper holds each inner
 /// <see cref="Frame"/> (payload memory is not copied).
-/// <see cref="PrepareIteration"/> constructs the wrapper; <see cref="Run"/> drains <see cref="IFrameSource.NextFrame"/>.
+/// <see cref="PrepareIteration"/> constructs the wrapper; <see cref="Run"/> drains
+/// <see cref="IFrameSource.NextFrame"/>.
 /// </summary>
 [SuppressMessage(
     "Performance",

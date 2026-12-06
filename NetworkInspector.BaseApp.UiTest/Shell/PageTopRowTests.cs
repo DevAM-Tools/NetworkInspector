@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Pages own their top row: the default row with title and page tools, a page's own row with a classic menu bar, and the
+/// <summary>Pages own their top row: the default row with title and page tools, a page's own row with a classic menu
+/// bar, and the
 /// height budget of the chrome.</summary>
-/// <remarks>Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shared/PageTopRow.razor, ToolRow.razor, MenuBar.razor,
+/// <remarks>
+/// Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shared/PageTopRow.razor,
+/// ToolRow.razor, MenuBar.razor,
 /// Components/Shell/PageTopRowOutlet.razor, and Styles/shell.css (.ni-top, its 2.75rem height cap).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class PageTopRowTests : JourneyTest
@@ -20,7 +24,8 @@ public sealed class PageTopRowTests : JourneyTest
         await OpenInteractiveAsync(Page, new Uri(sample.Root, "dashboard").AbsoluteUri);
         ILocator top = Page.Locator("[data-test=top-row]");
 
-        // The Dashboard: its title and the add-widget control in the one top row, above the columns; no second control row.
+        // The Dashboard: its title and the add-widget control in the one top row, above the columns; no second control
+        // row.
         await Page.Locator(".ni-dash[data-measured='true']").WaitForAsync();
         await Assertions.Expect(top.Locator("[data-tool=dash-add]")).ToBeVisibleAsync();
         string dashTitle = await top.Locator(".ni-page-title:visible").InnerTextAsync();
@@ -38,12 +43,14 @@ public sealed class PageTopRowTests : JourneyTest
         int messageTools = await top.Locator("[role=toolbar] [data-tool=messages-copy-all], [role=toolbar] [data-tool=messages-clear]").CountAsync();
         int pageHeads = await Page.Locator(".ni-page-head").CountAsync();
 
-        // The Gallery replaces the row with its menu bar File and View, operable by the arrow keys; File ▸ New counter opens the form.
+        // The Gallery replaces the row with its menu bar File and View, operable by the arrow keys; File ▸ New counter
+        // opens the form.
         await Shells.Entry(Page, "gallery").ClickAsync();
         await Shells.ExpectShownAsync(Page, "gallery");
         ILocator bar = top.Locator("[role=menubar]");
         await Assertions.Expect(bar).ToBeVisibleAsync();
-        IReadOnlyList<string> roots = [.. (await bar.Locator(":scope > li > [role=menuitem]").AllInnerTextsAsync()).Select(static text => text.Trim())];
+        IReadOnlyList<string> roots = [.. (await bar.Locator(":scope > li > [role=menuitem]").AllInnerTextsAsync()).Select(static text => text
+            .Trim())];
         int shownTitles = await top.Locator(".ni-page-title:visible").CountAsync();
         await bar.Locator("[data-menu='file']").FocusAsync();
         await Page.Keyboard.PressAsync("ArrowRight");
@@ -92,7 +99,8 @@ public sealed class PageTopRowTests : JourneyTest
         }
 
         // The phone with touch: top row plus status bar below a quarter of 568 px.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 320, Height = 568 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 320, Height = 568 } });
         IPage phone = await touch.NewPageAsync();
         await OpenInteractiveAsync(phone, sample.Root.AbsoluteUri);
         List<string> phoneTooHigh = [];
@@ -111,11 +119,15 @@ public sealed class PageTopRowTests : JourneyTest
         await Assert.That(phoneTooHigh).IsEmpty();
     }
 
-    /// <summary>The top row's tools fold at a narrow width with touch: the row does not overflow, each tool is reachable exactly once,
+    /// <summary>The top row's tools fold at a narrow width with touch: the row does not overflow, each tool is
+    /// reachable exactly once,
     /// a folded tool runs from the More menu, and a wide window shows every tool inline.</summary>
-    /// <remarks>Runs on the sample's Gallery, not on Messages: the UI scale cap keeps every window at 320 layout px at least
-    /// (REQ-UI-SCALE-BANDS), and at 320 layout px the three tools of Messages fit beside its title in every language, so their row
-    /// never folds any more. The Gallery's six tools still fold at 320 px (samples/Sample.Application/wwwroot/sample.css limits
+    /// <remarks>Runs on the sample's Gallery, not on Messages: the UI scale cap keeps every window at 320 layout px at
+    /// least
+    /// (REQ-UI-SCALE-BANDS), and at 320 layout px the three tools of Messages fit beside its title in every language,
+    /// so their row
+    /// never folds any more. The Gallery's six tools still fold at 320 px
+    /// (samples/Sample.Application/wwwroot/sample.css limits
     /// their room on a phone).</remarks>
     [Test]
     public async Task ToolRowFoldsAtNarrowWidth()
@@ -125,7 +137,8 @@ public sealed class PageTopRowTests : JourneyTest
         await Shells.WaitSamplePluginStartedAsync(sample);
 
         // A phone: 320 px with touch, so every control has the coarse-pointer target.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 320, Height = 568 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 320, Height = 568 } });
         IPage phone = await touch.NewPageAsync();
         await OpenInteractiveAsync(phone, new Uri(sample.Root, "gallery").AbsoluteUri);
         ILocator top = phone.Locator("[data-test=top-row]");
@@ -151,7 +164,8 @@ public sealed class PageTopRowTests : JourneyTest
 
         await ShotAsync(phone, "shell-320-gallery-tools-more");
 
-        // A folded tool runs its action and the More menu closes: Reset counter sets the counter to 0, so it is disabled next time.
+        // A folded tool runs its action and the More menu closes: Reset counter sets the counter to 0, so it is
+        // disabled next time.
         await menu.Locator("[data-tool=gallery-reset]").ClickAsync();
         await Assertions.Expect(menu).ToHaveCountAsync(0);
         await more.ClickAsync();
@@ -170,24 +184,31 @@ public sealed class PageTopRowTests : JourneyTest
         await Assert.That(wide).IsEqualTo(tools.Length);
     }
 
-    /// <summary>A folded tool that opens a popover opens it at the More button, closes the More menu, and gives the focus back to the
+    /// <summary>A folded tool that opens a popover opens it at the More button, closes the More menu, and gives the
+    /// focus back to the
     /// More button on Escape.</summary>
-    /// <remarks>The Dashboard is the only page whose top-row tools open popovers. The UI scale cap keeps every window of 320 px or
-    /// more at 320 layout px at least (REQ-UI-SCALE-BANDS), where its two tools fit, so a 140 % scale on a 320 px phone no longer
-    /// folds them; they fold only in a window narrower than the 320 px floor. The test therefore uses a 250 px window, which shows
+    /// <remarks>The Dashboard is the only page whose top-row tools open popovers. The UI scale cap keeps every window
+    /// of 320 px or
+    /// more at 320 layout px at least (REQ-UI-SCALE-BANDS), where its two tools fit, so a 140 % scale on a 320 px phone
+    /// no longer
+    /// folds them; they fold only in a window narrower than the 320 px floor. The test therefore uses a 250 px window,
+    /// which shows
     /// the smallest scale (90 %), and keeps every assertion of the popover at the More button.</remarks>
     [Test]
     public async Task FoldedToolOpensItsPopoverAtTheMoreButton()
     {
-        // A 250 px window with touch: below the floor even at 90 % the title takes most of the row, so the Dashboard's tools fold.
+        // A 250 px window with touch: below the floor even at 90 % the title takes most of the row, so the Dashboard's
+        // tools fold.
         await using UiSample sample = await Shells.StartAcceptedAsync();
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 250, Height = 568 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 250, Height = 568 } });
         IPage phone = await touch.NewPageAsync();
         await OpenInteractiveAsync(phone, new Uri(sample.Root, "dashboard").AbsoluteUri);
         await phone.Locator(".ni-dash[data-measured='true']").WaitForAsync();
         ILocator more = phone.Locator("[data-test=top-row] [data-test=tools-more]");
 
-        // The Dashboard's menu is its last tool, folded; opened from the More menu, its own popover replaces the More menu and sits
+        // The Dashboard's menu is its last tool, folded; opened from the More menu, its own popover replaces the More
+        // menu and sits
         // at the More button, the shown stand-in of its hidden trigger.
         await Assertions.Expect(more).ToBeVisibleAsync();
         await more.ClickAsync();

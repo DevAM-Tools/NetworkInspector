@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The generic plugin system names no application: the loader and the abstractions reference neither Core nor Network Inspector's contract.</summary>
+/// <summary>The generic plugin system names no application: the loader and the abstractions reference neither Core nor
+/// Network Inspector's contract.</summary>
 internal sealed class AssemblyReferencesTests
 {
     /// <summary>The names of the assemblies an assembly references.</summary>
@@ -22,7 +24,8 @@ internal sealed class AssemblyReferencesTests
     [Test]
     public async Task TheAbstractionsReferenceOnlyTheSettingsLibrary()
     {
-        string[] references = [.. _References(typeof(IPluginModule).Assembly).Where(static name => name.StartsWith("NetworkInspector", StringComparison.Ordinal))];
+        string[] references = [.. _References(typeof(IPluginModule).Assembly).Where(static name => name.StartsWith("NetworkInspector",
+            StringComparison.Ordinal))];
 
         await Assert.That(references).IsEquivalentTo(["NetworkInspector.Settings"]);
     }

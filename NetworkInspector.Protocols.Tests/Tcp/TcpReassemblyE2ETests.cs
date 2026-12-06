@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -104,8 +105,10 @@ internal sealed class TcpReassemblyE2ETests
 
             // 3-way handshake
             ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(1));
-            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp.FromMillis(2));
+            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(
+                1));
+            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp
+                .FromMillis(2));
 
             // Single DNS PDU in one TCP segment
             byte[] pdu = _BuildDnsTcpPdu(txId: 0x1234);
@@ -127,8 +130,10 @@ internal sealed class TcpReassemblyE2ETests
             uint cIsn = 3000, sIsn = 4000;
 
             ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(1));
-            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp.FromMillis(2));
+            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(
+                1));
+            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp
+                .FromMillis(2));
 
             byte[] pdu = _BuildDnsTcpPdu(txId: 0x5678);
             Packet dataPacket = ProtocolTestHelper.ParseFrame(
@@ -156,8 +161,10 @@ internal sealed class TcpReassemblyE2ETests
             uint cIsn = 5000, sIsn = 6000;
 
             ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(1));
-            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp.FromMillis(2));
+            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(
+                1));
+            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp
+                .FromMillis(2));
 
             // First 8 bytes of the 23-byte PDU
             byte[] fullPdu = _BuildDnsTcpPdu(txId: 0xABCD);
@@ -172,7 +179,8 @@ internal sealed class TcpReassemblyE2ETests
             FieldId? dnsId = stack.GetFieldId("dns.id");
             if (dnsId.HasValue)
             {
-                bool found = firstPacket.TryGetFieldValue(dnsId.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+                bool found = firstPacket.TryGetFieldValue(dnsId.Value, out _,
+                    materialize: true); // materialize: true — need complete field tree for assertion
                 await Assert.That(found).IsFalse()
                     .Because("DNS id must not be present until reassembly completes");
             }
@@ -190,8 +198,10 @@ internal sealed class TcpReassemblyE2ETests
             uint cIsn = 7000, sIsn = 8000;
 
             ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(1));
-            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp.FromMillis(2));
+            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(
+                1));
+            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp
+                .FromMillis(2));
 
             byte[] fullPdu = _BuildDnsTcpPdu(txId: 0xDEAD);
 
@@ -224,8 +234,10 @@ internal sealed class TcpReassemblyE2ETests
             uint cIsn = 9000, sIsn = 10000;
 
             ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(1));
-            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp.FromMillis(2));
+            ProtocolTestHelper.ParseFrame(stack, _ServerFrame(sIsn, cIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(
+                1));
+            ProtocolTestHelper.ParseFrame(stack, _ClientFrame(cIsn + 1, sIsn + 1, TcpFlags.Ack), 2, Timestamp
+                .FromMillis(2));
 
             byte[] fullPdu = _BuildDnsTcpPdu(txId: 0xBEEF);
 
@@ -332,7 +344,8 @@ internal sealed class TcpReassemblyE2ETests
         Packet completing = firstParsed[^1];
         await ProtocolTestHelper.AssertFieldNotPresent(stack, completing, "packet.error").ConfigureAwait(false);
 
-        Packet reparse = ProtocolTestHelper.ParseFrame(stack, frames[^1], frames.Length - 1, Timestamp.FromSecs(frames.Length - 1));
+        Packet reparse = ProtocolTestHelper.ParseFrame(stack, frames[^1], frames.Length - 1, Timestamp.FromSecs(frames
+            .Length - 1));
         await ProtocolTestHelper.AssertFieldNotPresent(stack, reparse, "packet.error").ConfigureAwait(false);
         await PacketFieldComparer.AssertFieldIdentical(stack, completing, reparse).ConfigureAwait(false);
     }
@@ -410,7 +423,8 @@ internal sealed class TcpReassemblyE2ETests
         builder.RegisterProtocol(probe, static (b, id, _) =>
         {
             b.RegisterParserInU64TableByName(TcpProtocol.PortTableName, _ZeroProbePort, id);
-            b.RegisterStreamReassemblyConfig(id, new StreamReassemblyConfig { BoundaryDetector = new ZeroLengthDetector() });
+            b.RegisterStreamReassemblyConfig(id, new StreamReassemblyConfig { BoundaryDetector =
+                new ZeroLengthDetector() });
         });
         using Stack stack = builder.Build();
         uint cIsn = 7000, sIsn = 8000;
@@ -419,7 +433,8 @@ internal sealed class TcpReassemblyE2ETests
             _BuildTcpFrame(_ClientIp, _ServerIp, _ClientPort, _ZeroProbePort, cIsn, 0, TcpFlags.Syn),
             _BuildTcpFrame(_ServerIp, _ClientIp, _ZeroProbePort, _ClientPort, sIsn, cIsn + 1, TcpFlags.SynAck),
             _BuildTcpFrame(_ClientIp, _ServerIp, _ClientPort, _ZeroProbePort, cIsn + 1, sIsn + 1, TcpFlags.Ack),
-            _BuildTcpFrame(_ClientIp, _ServerIp, _ClientPort, _ZeroProbePort, cIsn + 1, sIsn + 1, TcpFlags.Psh | TcpFlags.Ack,
+            _BuildTcpFrame(_ClientIp, _ServerIp, _ClientPort, _ZeroProbePort, cIsn + 1, sIsn + 1, TcpFlags.Psh
+                | TcpFlags.Ack,
                 [0x01, 0x02, 0x03, 0x04]),
         ];
 

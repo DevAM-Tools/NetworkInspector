@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
@@ -30,10 +31,12 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
     /// <summary>Number of frame slots per chunk (16,384).</summary>
     private const int _ChunkSize = 1 << _ChunkShift;
 
-    /// <summary>Number of IDs processed between cancellation checks inside <see cref="ReadRange"/>. Tuning constant.</summary>
+    /// <summary>Number of IDs processed between cancellation checks inside <see cref="ReadRange"/>. Tuning
+    /// constant.</summary>
     private const int _CancellationCheckInterval = 64;
 
-    /// <summary>Cached static delegate for frame chunks so <see cref="Append"/> allocates zero bytes inside an allocated chunk.</summary>
+    /// <summary>Cached static delegate for frame chunks so <see cref="Append"/> allocates zero bytes inside an
+    /// allocated chunk.</summary>
     private static readonly Func<Frame[]> _NewFrameChunk = static () => new Frame[_ChunkSize];
 
     /// <summary>Cached static delegate for valid-flag chunks; see <see cref="_NewFrameChunk"/>.</summary>
@@ -42,7 +45,8 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
     /// <summary>Frame slots indexed by <see cref="FrameId"/>, lazily chunked.</summary>
     private readonly ChunkedOuterArray<Frame[]> _FrameChunks = new(_ChunkShift);
 
-    /// <summary>Publication flags parallel to <see cref="_FrameChunks"/>; release-written after storing the frame struct.</summary>
+    /// <summary>Publication flags parallel to <see cref="_FrameChunks"/>; release-written after storing the frame
+    /// struct.</summary>
     private readonly ChunkedOuterArray<bool[]> _ValidChunks = new(_ChunkShift);
 
     /// <summary>Bound registry supplying <see cref="FrameInterfaceRegistry.CachedPayloadLimit"/>.</summary>
@@ -54,10 +58,12 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
     /// <summary>Highest cached frame ID (<c>-1</c> when empty).</summary>
     private volatile int _HighestFrameId = -1;
 
-    /// <summary>Whether caching stopped at <c>frames.maxCachedPayload</c> or an <see cref="OutOfMemoryException"/>.</summary>
+    /// <summary>Whether caching stopped at <c>frames.maxCachedPayload</c> or an
+    /// <see cref="OutOfMemoryException"/>.</summary>
     private volatile bool _CacheCapped;
 
-    /// <summary>Latched failure rethrown on subsequent <see cref="ThrowIfCapped"/> / <see cref="Append"/> calls.</summary>
+    /// <summary>Latched failure rethrown on subsequent <see cref="ThrowIfCapped"/> / <see cref="Append"/>
+    /// calls.</summary>
     private Exception? _CacheFailure;
 
     /// <inheritdoc/>
@@ -135,11 +141,13 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
 
         try
         {
-            // Perf: static delegates prevent closure allocation on every Append while a chunk allocates once per 16,384 frames.
+            // Perf: static delegates prevent closure allocation on every Append while a chunk allocates once per 16,384
+            // frames.
             Frame[] chunk = frames.GetOrAllocateChunk(chunkIdx, _NewFrameChunk);
             bool[] validChunk = valid.GetOrAllocateChunk(chunkIdx, _NewValidChunk);
 
-            // Invariant: store the non-atomic Frame struct before release-writing validChunk[slotIdx] = true so concurrent
+            // Invariant: store the non-atomic Frame struct before release-writing validChunk[slotIdx] = true so
+            // concurrent
             // readers never observe a torn struct.
             chunk[slotIdx] = frame;
             int id = frame.Id.Value;
@@ -212,7 +220,8 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
         int index = 0;
         if (startValue < 0)
         {
-            // FrameId.Invalid (-1) yields null at slot 0; slot 1 corresponds to FrameId 0, matching IRandomAccessFrameSource.FramesById.
+            // FrameId.Invalid (-1) yields null at slot 0; slot 1 corresponds to FrameId 0, matching
+            // IRandomAccessFrameSource.FramesById.
             destination[0] = null;
             index = 1;
         }
@@ -260,7 +269,8 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
                     }
                     else if (fallbackInner is not null)
                     {
-                        Frame? fallback = fallbackInner.FrameById(new FrameId((int)(rawStart + offset)), cancellationToken);
+                        Frame? fallback = fallbackInner.FrameById(new FrameId((int)(rawStart + offset)),
+                            cancellationToken);
                         destination[index + offset] = fallback;
                         if (fallback.HasValue)
                         {
@@ -291,7 +301,8 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
         return count;
     }
 
-    /// <summary>Sums allocated <see cref="Frame"/> slot and valid-flag chunk sizes up to the highest cached ID.</summary>
+    /// <summary>Sums allocated <see cref="Frame"/> slot and valid-flag chunk sizes up to the highest cached
+    /// ID.</summary>
     private long _EstimateHoldIndexBytes()
     {
         ChunkedOuterArray<Frame[]> frames = _FrameChunks;
@@ -322,7 +333,8 @@ internal sealed class InMemoryCacheBackend : ICachedFrameStore
         return total;
     }
 
-    /// <summary>No unmanaged resources to release; retained chunks stay readable to in-flight readers until GC.</summary>
+    /// <summary>No unmanaged resources to release; retained chunks stay readable to in-flight readers until
+    /// GC.</summary>
     public void Dispose()
     {
     }

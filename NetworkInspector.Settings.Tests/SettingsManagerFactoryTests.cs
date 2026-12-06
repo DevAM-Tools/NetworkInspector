@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -152,7 +153,8 @@ internal sealed class SettingsManagerFactoryTests
     [Test]
     public async Task ResolvePathProfileWithInnerDotsIsAnOrdinaryFolderName()
     {
-        // "x..y" is not a path traversal: only a whole ".." component is, and the leading dot is refused by the profile rule.
+        // "x..y" is not a path traversal: only a whole ".." component is, and the leading dot is refused by the profile
+        // rule.
         string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, "x..y");
 
         await Assert.That(result).IsEqualTo(Path.Combine(TestRunTemp.Root, "x..y"));
@@ -273,7 +275,8 @@ internal sealed class SettingsManagerFactoryTests
         string tempPath = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         SettingsLimitValues limits = new() { MaxFileSize = LimitValue.Of(0) };
 
-        await Assert.That(() => SettingsManagerFactory.Create(TestLayout.Default, tempPath, "p", limits)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SettingsManagerFactory.Create(TestLayout.Default, tempPath, "p", limits))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

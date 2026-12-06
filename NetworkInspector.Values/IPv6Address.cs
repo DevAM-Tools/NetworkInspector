@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values;
 
@@ -28,7 +29,8 @@ public readonly record struct IPv6Address
         Low = low;
     }
 
-    /// <summary>Creates an <see cref="IPv6Address"/> from its 128-bit value; the most significant byte is the first byte on the wire.</summary>
+    /// <summary>Creates an <see cref="IPv6Address"/> from its 128-bit value; the most significant byte is the first
+    /// byte on the wire.</summary>
     /// <param name="value">The 128-bit value.</param>
     public IPv6Address(UInt128 value)
         // The casts keep 64 bits each on purpose: the upper and the lower half of the value.
@@ -101,7 +103,8 @@ public readonly record struct IPv6Address
 
     /// <summary>Creates an IPv6 address from a 16-byte big-endian span.</summary>
     /// <param name="bytes">At least 16 bytes in network order; further bytes are ignored.</param>
-    /// <param name="address">The address when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="address">The address when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when fewer than 16 bytes are available.</returns>
     public static bool TryFromBytes(ReadOnlySpan<byte> bytes, out IPv6Address address)
     {
@@ -132,8 +135,10 @@ public readonly record struct IPv6Address
     }
 
     /// <summary>
-    /// Parses an IPv6 address in the colon-hex notation of RFC 4291 § 2.2: eight groups of one to four hex digits, or fewer with
-    /// one <c>::</c> for one or more zero groups, in either letter case. The dotted IPv4 tail and a zone index (<c>%eth0</c>)
+    /// Parses an IPv6 address in the colon-hex notation of RFC 4291 § 2.2: eight groups of one to four hex digits, or
+    /// fewer with
+    /// one <c>::</c> for one or more zero groups, in either letter case. The dotted IPv4 tail and a zone index
+    /// (<c>%eth0</c>)
     /// are refused. Space, tab, CR, and LF around the text are ignored.
     /// </summary>
     /// <param name="text">Input to parse.</param>
@@ -274,7 +279,8 @@ public readonly record struct IPv6Address
     /// </summary>
     /// <param name="destination">Target buffer of at least 16 bytes.</param>
     /// <param name="bytesWritten">16 when the method returns <see langword="true"/>; 0 otherwise.</param>
-    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 16 bytes; nothing is written then.</returns>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 16 bytes; nothing is
+    /// written then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -305,7 +311,8 @@ public readonly record struct IPv6Address
     /// Returns <see langword="false"/> without throwing when the span is too small.
     /// </summary>
     /// <param name="groups">Destination span; must have length &gt;= 8.</param>
-    /// <returns><see langword="true"/> if the groups were written; <see langword="false"/> when the span is too small.</returns>
+    /// <returns><see langword="true"/> if the groups were written; <see langword="false"/> when the span is too
+    /// small.</returns>
     public bool TryGetGroups(Span<ushort> groups)
     {
         if (groups.Length < 8) { return false; }
@@ -332,8 +339,10 @@ public readonly record struct IPv6Address
         // The specifier is read before anything is written, so an invalid one fails even when the buffer is too small.
         ReadOnlySpan<char> hex = HexDigits.Table(HexDigits.ParseCase(format));
 
-        // One split and one zero-run search serve both the length check and the text. Perf: TryGetStringSize would split
-        // and search a second time; the format is per field on the export path. The longest run of zero groups is the one
+        // One split and one zero-run search serve both the length check and the text. Perf: TryGetStringSize would
+        // split
+        // and search a second time; the format is per field on the export path. The longest run of zero groups is the
+        // one
         // written as "::" (RFC 5952 section 4.2.3).
         Span<ushort> groups = stackalloc ushort[8];
         GetGroups(groups);
@@ -406,7 +415,8 @@ public readonly record struct IPv6Address
     /// Character count of the default (compressed) text, exact for this type; lets a caller size a buffer once. Kept
     /// without an interface because every caller names the concrete type.
     /// </summary>
-    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks
+    /// it.</param>
     /// <param name="provider">Not read: the text does not depend on a culture.</param>
     /// <param name="size">The exact character count of the text.</param>
     /// <returns>Always <see langword="true"/>.</returns>
@@ -424,8 +434,11 @@ public readonly record struct IPv6Address
     /// <param name="groups">The eight groups.</param>
     /// <param name="bestStart">Start of the run written as <c>::</c>, or -1.</param>
     /// <param name="bestLen">Length of that run.</param>
-    /// <returns>The number of characters <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> writes.</returns>
-    /// <remarks>Sync: the walk mirrors the write loop of TryFormat (same separators, same skip of the zero run).</remarks>
+    /// <returns>The number of characters
+    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> writes.</returns>
+    /// <remarks>
+    /// Sync: the walk mirrors the write loop of TryFormat (same separators, same skip of the zero run).
+    /// </remarks>
     private static int _TextLength(ReadOnlySpan<ushort> groups, int bestStart, int bestLen)
     {
         int size = 0;
@@ -456,7 +469,8 @@ public readonly record struct IPv6Address
     /// <summary>Writes the compressed IPv6 address into the destination span.</summary>
     /// <param name="destination">Target buffer; <see cref="MaxFormattedLength"/> characters always suffice.</param>
     /// <param name="hexCase">Letter case of the hex digits; <see cref="HexCase.Upper"/> by default.</param>
-    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written
+    /// then.</returns>
     public int FormatInto(Span<char> destination, HexCase hexCase = HexCase.Upper)
     {
         TryFormat(destination, out int written, _Specifier(hexCase), null);
@@ -466,10 +480,12 @@ public readonly record struct IPv6Address
     /// <summary>Returns the compressed IPv6 address as a new string.</summary>
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
-    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a
+    /// buffer.
     /// </remarks>
     /// <param name="hexCase">
-    /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of <c>ToString</c> and of
+    /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of
+    /// <c>ToString</c> and of
     /// interpolation selects <see cref="HexCase.Lower"/>.
     /// </param>
     /// <returns>The compressed text, such as <c>2001:DB8::1</c>; 2 to 39 characters.</returns>
@@ -523,22 +539,26 @@ public readonly record struct IPv6Address
 
     #region Operators
 
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <(IPv6Address left, IPv6Address right) => left.CompareTo(right) < 0;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator >(IPv6Address left, IPv6Address right) => left.CompareTo(right) > 0;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <=(IPv6Address left, IPv6Address right) => left.CompareTo(right) <= 0;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
@@ -550,7 +570,8 @@ public readonly record struct IPv6Address
 
     /// <summary>Finds the longest run of consecutive zero groups for :: compression.</summary>
     /// <param name="groups">The eight groups.</param>
-    /// <param name="bestStart">Index of the first group of the run; -1 when no run of two or more zero groups exists.</param>
+    /// <param name="bestStart">Index of the first group of the run; -1 when no run of two or more zero groups
+    /// exists.</param>
     /// <param name="bestLen">Length of that run; the first of equal runs wins (RFC 5952 § 4.2.3).</param>
     private static void _FindLongestZeroRun(
         ReadOnlySpan<ushort> groups, out int bestStart, out int bestLen)
@@ -650,9 +671,11 @@ public readonly record struct IPv6Address
     }
 
     /// <summary>Parses colon-separated hex groups from one side of a <c>::</c>, or from a text without one.</summary>
-    /// <param name="text">The groups, without <c>::</c>; empty groups and groups of more than four digits are refused.</param>
+    /// <param name="text">The groups, without <c>::</c>; empty groups and groups of more than four digits are
+    /// refused.</param>
     /// <param name="groups">Target of eight groups.</param>
-    /// <returns>The number of groups parsed; -1 on malformed input or more groups than <paramref name="groups"/> holds.</returns>
+    /// <returns>The number of groups parsed; -1 on malformed input or more groups than <paramref name="groups"/>
+    /// holds.</returns>
     private static int _ParseGroups(ReadOnlySpan<char> text, Span<ushort> groups)
     {
         int count = 0;

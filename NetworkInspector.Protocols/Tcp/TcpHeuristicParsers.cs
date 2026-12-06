@@ -1,15 +1,18 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
 /// <summary>
 /// Heuristic parser that detects HTTP/1.x by inspecting the first line of the TCP payload.
-/// The first line (up to the first LF, a trailing CR is dropped) must either start with <c>HTTP/1.</c> (a response status
+/// The first line (up to the first LF, a trailing CR is dropped) must either start with <c>HTTP/1.</c> (a response
+/// status
 /// line) or end with an <c>HTTP/1.x</c> version token (a request line such as <c>GET / HTTP/1.1</c>), compared
 /// case-insensitively. No method keyword list is checked.
 /// </summary>
 /// <remarks>
-/// The rules follow the established content-based HTTP detection of common packet analyzers, including the rejection of a
+/// The rules follow the established content-based HTTP detection of common packet analyzers, including the rejection of
+/// a
 /// first line of exactly 8 characters (an inherited rule; the reason for it is not recorded).
 /// <b>Thread safety:</b> stateless; safe to call concurrently. Cost: one scan for LF over the payload and two short
 /// comparisons, no allocation (spans only).
@@ -47,7 +50,8 @@ internal sealed class HttpHeuristicParser(ProtocolId protocolId) : IHeuristicPar
             line = line[..^1];
         }
 
-        // A first line of exactly 8 characters is rejected: an inherited rule of the established detection, reason not recorded.
+        // A first line of exactly 8 characters is rejected: an inherited rule of the established detection, reason not
+        // recorded.
         if (line.Length == 8)
         {
             return false;
@@ -142,10 +146,12 @@ internal sealed class TlsHeuristicParser(ProtocolId protocolId) : IHeuristicPars
 /// <summary>
 /// Heuristic parser that detects HTTP/2 by the client connection preface.
 /// The HTTP/2 connection preface starts with "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" (24 bytes).
-/// Only the preface is matched; a bare HTTP/2 frame header is not (a bare 9-octet frame header has no fixed byte pattern to match).
+/// Only the preface is matched; a bare HTTP/2 frame header is not (a bare 9-octet frame header has no fixed byte
+/// pattern to match).
 /// </summary>
 /// <remarks>
-/// Consequence: a stream is only recognized when the capture contains the start of the client side. <b>Thread safety:</b>
+/// Consequence: a stream is only recognized when the capture contains the start of the client side. <b>Thread
+/// safety:</b>
 /// stateless; safe to call concurrently. No allocation (the preface is a UTF-8 literal span in the assembly data).
 /// </remarks>
 /// <param name="protocolId">Protocol that a match dispatches to.</param>

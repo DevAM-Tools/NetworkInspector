@@ -1,21 +1,31 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.PluginHosting;
 
 /// <summary>
-/// Runs every delegate a plugin gave the core through a <see cref="PluginGuard"/>, counts its faults, reports each contributor
-/// once, and keeps the list of plugins that are disabled (marked failed). Rule: code that a plugin supplied is never called raw
-/// after start. Delegates that run on the caller's thread by design go through <see cref="TryRead{T}"/> (exceptions contained, a
-/// hang is not); everything that may block goes through <see cref="RunAsync{T}"/> or <see cref="RunTaskAsync{T}(string, string, Func{Task{T}})"/> (bounded by
+/// Runs every delegate a plugin gave the core through a <see cref="PluginGuard"/>, counts its faults, reports each
+/// contributor
+/// once, and keeps the list of plugins that are disabled (marked failed). Rule: code that a plugin supplied is never
+/// called raw
+/// after start. Delegates that run on the caller's thread by design go through <see cref="TryRead{T}"/> (exceptions
+/// contained, a
+/// hang is not); everything that may block goes through <see cref="RunAsync{T}"/> or
+/// <see cref="RunTaskAsync{T}(string, string, Func{Task{T}})"/> (bounded by
 /// <c>plugins.callTimeout</c>).
 /// </summary>
 /// <remarks>
-/// Thread safety: reads are lock-free snapshots; the disabled list changes under one lock and is published with a Volatile write;
+/// Thread safety: reads are lock-free snapshots; the disabled list changes under one lock and is published with a
+/// Volatile write;
 /// counters are Interlocked words.
-/// <para>Security: a disabled plugin stays disabled for the rest of the run. Threat: a plugin that keeps hanging threads or
-/// throwing consumes pool threads and reports. Rejected: re-enabling after the abandoned calls ended (a plugin that hung twice
-/// cannot be trusted with the next call); the user restarts the application to retry. Residual risk: process-level faults cannot
-/// be contained in process — an unhandled exception on a thread the plugin created, an <c>async void</c> method of the plugin, a
+/// <para>Security: a disabled plugin stays disabled for the rest of the run. Threat: a plugin that keeps hanging
+/// threads or
+/// throwing consumes pool threads and reports. Rejected: re-enabling after the abandoned calls ended (a plugin that
+/// hung twice
+/// cannot be trusted with the next call); the user restarts the application to retry. Residual risk: process-level
+/// faults cannot
+/// be contained in process — an unhandled exception on a thread the plugin created, an <c>async void</c> method of the
+/// plugin, a
 /// stack overflow, and out of memory end the process; the unhandled-exception handler of the host names the plugin
 /// (docs/decisions/plugin-in-process.md).</para>
 /// </remarks>
@@ -43,22 +53,27 @@ internal sealed class PluginContainment
     /// <summary>The cached report delegate per plugin. Perf: a successful call allocates no closure.</summary>
     private readonly ConcurrentDictionary<string, Action<string>> _Reports = new(StringComparer.Ordinal);
 
-    /// <summary>The one factory delegate over <see cref="_BuildReport"/>; built in the constructor so a lookup allocates nothing.</summary>
+    /// <summary>The one factory delegate over <see cref="_BuildReport"/>; built in the constructor so a lookup
+    /// allocates nothing.</summary>
     private readonly Func<string, Action<string>> _ReportFactory;
 
-    /// <summary>The disabled plugins with their reason; published by compare-exchange, read with a volatile read.</summary>
+    /// <summary>The disabled plugins with their reason; published by compare-exchange, read with a volatile
+    /// read.</summary>
     private FrozenDictionary<string, string> _Disabled = FrozenDictionary<string, string>.Empty;
 
     /// <summary>Creates the seam: builds the <see cref="PluginCalls"/> (live <c>plugins.abandonedCalls</c>) and the
-    /// <see cref="PluginGuard"/> (live <c>plugins.callTimeout</c>) and subscribes to <see cref="PluginCalls.PluginFaulted"/>, so the
-    /// plugin whose hung calls reached <c>plugins.abandonedCalls</c> is disabled without any wiring in the composition.</summary>
+    /// <see cref="PluginGuard"/> (live <c>plugins.callTimeout</c>) and subscribes to
+    /// <see cref="PluginCalls.PluginFaulted"/>, so the
+    /// plugin whose hung calls reached <c>plugins.abandonedCalls</c> is disabled without any wiring in the
+    /// composition.</summary>
     /// <param name="abandonedCalls">Live holder of <see cref="PluginLimits.AbandonedCalls"/>.</param>
     /// <param name="callTimeout">Live holder of <see cref="PluginLimits.CallTimeout"/>.</param>
     /// <param name="texts">The hit sentences, <c>PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint)</c>.</param>
     /// <param name="messages">The hub: one Error per fault contributor, source <c>plugin {UiName}</c>.</param>
     /// <param name="uiNameOf">The display name of a plugin by its unique name (the name itself when unknown).</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    internal PluginContainment(Limit abandonedCalls, Limit callTimeout, PluginLimitTexts texts, IMessageSink messages, Func<string, string> uiNameOf)
+    internal PluginContainment(Limit abandonedCalls, Limit callTimeout, PluginLimitTexts texts, IMessageSink messages,
+        Func<string, string> uiNameOf)
     {
         ArgumentNullException.ThrowIfNull(abandonedCalls);
         ArgumentNullException.ThrowIfNull(callTimeout);
@@ -74,10 +89,12 @@ internal sealed class PluginContainment
         Guard = new PluginGuard(_Calls, callTimeout, texts);
     }
 
-    /// <summary>The guard over the one <see cref="PluginCalls"/> of this run, for the web package's contribution factories.</summary>
+    /// <summary>The guard over the one <see cref="PluginCalls"/> of this run, for the web package's contribution
+    /// factories.</summary>
     internal PluginGuard Guard { get; }
 
-    /// <summary>Raised once per plugin, after the list changed, with the plugin name and the reason. Handlers must not block.</summary>
+    /// <summary>Raised once per plugin, after the list changed, with the plugin name and the reason. Handlers must not
+    /// block.</summary>
     internal event Action<string, string>? Disabled;
 
     /// <summary>Raised after a fault was counted, with the plugin name.</summary>
@@ -87,7 +104,8 @@ internal sealed class PluginContainment
 
     #region Disabled plugins
 
-    /// <summary>Whether the plugin is marked failed; its contributions are then refused, hidden, or shown as not available.</summary>
+    /// <summary>Whether the plugin is marked failed; its contributions are then refused, hidden, or shown as not
+    /// available.</summary>
     /// <param name="pluginName">The plugin's unique name.</param>
     /// <param name="text">Then <c>plugin {UiName} is disabled: {reason}</c>.</param>
     /// <returns><see langword="true"/> when disabled.</returns>
@@ -103,14 +121,16 @@ internal sealed class PluginContainment
         return false;
     }
 
-    /// <summary>Marks a plugin failed once (the first reason wins), raises <see cref="Disabled"/>, and emits one Error.</summary>
+    /// <summary>Marks a plugin failed once (the first reason wins), raises <see cref="Disabled"/>, and emits one
+    /// Error.</summary>
     /// <param name="pluginName">The plugin's unique name.</param>
     /// <param name="reason">Why, one sentence.</param>
     internal void MarkDisabled(string pluginName, string reason)
     {
         ArgumentNullException.ThrowIfNull(pluginName);
         ArgumentNullException.ThrowIfNull(reason);
-        // Copy-on-write by compare-exchange, no lock: reads on every plugin call stay lock-free, a disable happens at most once
+        // Copy-on-write by compare-exchange, no lock: reads on every plugin call stay lock-free, a disable happens at
+        // most once
         // per plugin and run, and the copy is built outside any lock. Of two racing disables of one plugin exactly one
         // publishes (the first reason wins); the other sees the name on its retry and returns.
         while (true)
@@ -122,7 +142,8 @@ internal sealed class PluginContainment
             }
 
             Dictionary<string, string> next = new(current, StringComparer.Ordinal) { [pluginName] = reason };
-            if (ReferenceEquals(Interlocked.CompareExchange(ref _Disabled, next.ToFrozenDictionary(StringComparer.Ordinal), current), current))
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _Disabled, next.ToFrozenDictionary(StringComparer
+                .Ordinal), current), current))
             {
                 break;
             }
@@ -164,15 +185,18 @@ internal sealed class PluginContainment
         FaultCounted?.Invoke(pluginName);
     }
 
-    /// <summary>The report delegate of a plugin: one Error per fault contributor; nothing once the plugin is disabled (the disable
+    /// <summary>The report delegate of a plugin: one Error per fault contributor; nothing once the plugin is disabled
+    /// (the disable
     /// already emitted the one Error that names it).</summary>
     /// <param name="pluginName">The plugin's unique name.</param>
     /// <returns>The cached delegate.</returns>
-    /// <remarks>Perf: the factory is one cached delegate (<see cref="_ReportFactory"/>), so a lookup of an existing plugin allocates
+    /// <remarks>Perf: the factory is one cached delegate (<see cref="_ReportFactory"/>), so a lookup of an existing
+    /// plugin allocates
     /// nothing; a new delegate is built once per plugin.</remarks>
     private Action<string> _ReportOf(string pluginName) => _Reports.GetOrAdd(pluginName, _ReportFactory);
 
-    /// <summary>Builds the report delegate of one plugin; called once per plugin through <see cref="_ReportFactory"/>.</summary>
+    /// <summary>Builds the report delegate of one plugin; called once per plugin through
+    /// <see cref="_ReportFactory"/>.</summary>
     /// <param name="pluginName">The plugin's unique name.</param>
     /// <returns>The delegate that emits one Error unless the plugin is disabled.</returns>
     private Action<string> _BuildReport(string pluginName) => text =>
@@ -192,7 +216,8 @@ internal sealed class PluginContainment
 
     #region Calls
 
-    /// <summary>Calls a cheap synchronous plugin delegate on the caller's thread; an exception is contained and reported once per
+    /// <summary>Calls a cheap synchronous plugin delegate on the caller's thread; an exception is contained and
+    /// reported once per
     /// contributor. Not bounded in time (use only where the caller cannot await).</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="pluginName">The plugin's unique name.</param>
@@ -231,34 +256,44 @@ internal sealed class PluginContainment
         return RunTaskAsync(pluginName, contributor, () => Task.FromResult(call()));
     }
 
-    /// <summary>Runs an asynchronous plugin delegate on a pool thread, bounded by <c>plugins.callTimeout</c>: the wait ends at the
+    /// <summary>Runs an asynchronous plugin delegate on a pool thread, bounded by <c>plugins.callTimeout</c>: the wait
+    /// ends at the
     /// bound, the call is abandoned (and counted by <see cref="PluginCalls"/>), the caller goes on.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="pluginName">The plugin's unique name.</param>
     /// <param name="contributor">What is called.</param>
     /// <param name="call">The delegate.</param>
     /// <returns>The outcome.</returns>
-    internal ValueTask<PluginCallResult<T>> RunTaskAsync<T>(string pluginName, string contributor, Func<Task<T>> call) =>
+    internal ValueTask<PluginCallResult<T>> RunTaskAsync<T>(string pluginName, string contributor,
+        Func<Task<T>> call) =>
         RunTaskAsync(pluginName, contributor, call, CancellationToken.None);
 
-    /// <summary>The same as <see cref="RunTaskAsync{T}(string, string, Func{Task{T}})"/> for a call made on behalf of a caller that
-    /// may cancel it: a call that did not succeed while that caller's token is cancelled, and that the bound did not end, is not
+    /// <summary>The same as <see cref="RunTaskAsync{T}(string, string, Func{Task{T}})"/> for a call made on behalf of a
+    /// caller that
+    /// may cancel it: a call that did not succeed while that caller's token is cancelled, and that the bound did not
+    /// end, is not
     /// counted as a fault of the plugin.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="pluginName">The plugin's unique name.</param>
     /// <param name="contributor">What is called.</param>
     /// <param name="call">The delegate.</param>
-    /// <param name="callerCancellation">The caller's token; only read after the call, never passed on (the bounded wait runs to the
+    /// <param name="callerCancellation">The caller's token; only read after the call, never passed on (the bounded wait
+    /// runs to the
     /// end of the call or the bound), so it is not named as a token of this method.</param>
     /// <returns>The outcome.</returns>
-    /// <remarks>A handler that observes its token throws when its caller cancels; that is the caller's decision, not a fault of the
-    /// plugin, so it neither shows in <see cref="FaultsOf"/> nor raises <see cref="FaultCounted"/>. A timeout stays a fault even
-    /// when the caller cancelled too: the plugin ignored the bound. Disabling is unaffected either way: only abandoned calls
+    /// <remarks>A handler that observes its token throws when its caller cancels; that is the caller's decision, not a
+    /// fault of the
+    /// plugin, so it neither shows in <see cref="FaultsOf"/> nor raises <see cref="FaultCounted"/>. A timeout stays a
+    /// fault even
+    /// when the caller cancelled too: the plugin ignored the bound. Disabling is unaffected either way: only abandoned
+    /// calls
     /// disable a plugin, and a call that ended is not abandoned.</remarks>
-    internal async ValueTask<PluginCallResult<T>> RunTaskAsync<T>(string pluginName, string contributor, Func<Task<T>> call,
+    internal async ValueTask<PluginCallResult<T>> RunTaskAsync<T>(string pluginName, string contributor,
+        Func<Task<T>> call,
         CancellationToken callerCancellation)
     {
-        PluginCallResult<T> result = await Guard.RunAsync(pluginName, contributor, call, _ReportOf(pluginName)).ConfigureAwait(false);
+        PluginCallResult<T> result = await Guard.RunAsync(pluginName, contributor, call, _ReportOf(pluginName))
+            .ConfigureAwait(false);
         bool callerCancelled = callerCancellation.IsCancellationRequested && !result.TimedOut;
         if (!result.Succeeded && !result.Refused && !callerCancelled)
         {
@@ -272,7 +307,8 @@ internal sealed class PluginContainment
 
     #region Answers
 
-    /// <summary>The answer of a plugin command whose bounded call did not succeed: refused → the call's reason or the disabled
+    /// <summary>The answer of a plugin command whose bounded call did not succeed: refused → the call's reason or the
+    /// disabled
     /// text; timed out → <see cref="TimeoutText"/>; threw → <c>{command} failed: see the Messages page</c>. Always code
     /// <c>Failed</c>; no exception text reaches the caller.</summary>
     /// <typeparam name="TResult">The result record.</typeparam>
@@ -280,8 +316,10 @@ internal sealed class PluginContainment
     /// <param name="pluginName">The plugin's unique name.</param>
     /// <param name="call">The failed call.</param>
     /// <returns>The answer.</returns>
-    internal CommandResult<TResult> ToAnswer<TResult>(string commandName, string pluginName, PluginCallResult<CommandResult<TResult>> call)
-        where TResult : class => CommandResult.Fail<TResult>(FailureOf(commandName, pluginName, call.Refused, call.TimedOut, call.Reason));
+    internal CommandResult<TResult> ToAnswer<TResult>(string commandName, string pluginName,
+        PluginCallResult<CommandResult<TResult>> call)
+        where TResult : class => CommandResult.Fail<TResult>(FailureOf(commandName, pluginName, call.Refused, call
+            .TimedOut, call.Reason));
 
     /// <summary>The error of a failed plugin call of a command (its handler or its validator), by the rules of
     /// <see cref="ToAnswer{TResult}"/>.</summary>
@@ -312,7 +350,8 @@ internal sealed class PluginContainment
         return new CommandError(CommandErrorCode.Failed, text, null);
     }
 
-    /// <summary><c>{command} did not answer within {n} s: {UiName} may be stuck</c>; n is the live timeout in seconds, formatted
+    /// <summary><c>{command} did not answer within {n} s: {UiName} may be stuck</c>; n is the live timeout in seconds,
+    /// formatted
     /// <c>0.###</c> in the invariant culture.</summary>
     /// <param name="commandName">The command name.</param>
     /// <param name="pluginName">The plugin's unique name.</param>
@@ -320,7 +359,8 @@ internal sealed class PluginContainment
     internal string TimeoutText(string commandName, string pluginName) =>
         Invariant($"{commandName} did not answer within {TimeoutSeconds} s: {_UiNameOf(pluginName)} may be stuck");
 
-    /// <summary>The live <c>plugins.callTimeout</c> in seconds, formatted <c>0.###</c> in the invariant culture (<c>1</c>,
+    /// <summary>The live <c>plugins.callTimeout</c> in seconds, formatted <c>0.###</c> in the invariant culture
+    /// (<c>1</c>,
     /// <c>1.5</c>); the one formatting of every timeout sentence of plugin calls.</summary>
     internal string TimeoutSeconds => (_CallTimeout.Ceiling / 1_000d).ToString("0.###", CultureInfo.InvariantCulture);
 

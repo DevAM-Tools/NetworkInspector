@@ -1,17 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application;
 
 /// <summary>The sample's counter instances: target kind and scope kind <c>counter</c> with instances <c>counter:1</c>
 /// (<c>Front door</c>, palette color 4) and <c>counter:2</c> (<c>Workshop</c>, palette color 7), each with its own
-/// <c>sample.counter.step</c> and <c>sample.counter.resetValue</c> settings (the kind's reset is <c>sample.counter.restart</c>);
+/// <c>sample.counter.step</c> and <c>sample.counter.resetValue</c> settings (the kind's reset is
+/// <c>sample.counter.restart</c>);
 /// <c>sample.instance.end</c> ends one. Counter 1's settings live in the base; counter 2's live in
-/// an in-memory settings manager of the sample (step 5 at start), handed to the base with <c>AddInstanceManager</c>.</summary>
+/// an in-memory settings manager of the sample (step 5 at start), handed to the base with
+/// <c>AddInstanceManager</c>.</summary>
 /// <remarks>Sync: the names and colors with the UI and agent tests of the instance faces (InstanceIdentityTests,
 /// InstanceNameRuleTests); counter 2's manager, its step 5, and its change notice with InstanceSettingsOwnerTests.
-/// Thread safety: the composition and the hand-over handle are published with <see cref="Volatile"/> or <see cref="Interlocked"/>;
+/// Thread safety: the composition and the hand-over handle are published with <see cref="Volatile"/> or
+/// <see cref="Interlocked"/>;
 /// the target registry and the settings manager are thread-safe.
-/// Lifetime: registered as a hosted service (start and stop do nothing), so the host's container disposes it at the end of the run:
+/// Lifetime: registered as a hosted service (start and stop do nothing), so the host's container disposes it at the end
+/// of the run:
 /// the hand-over ends and the sample disposes the manager it owns.</remarks>
 internal sealed class SampleInstances : IHostedService, IDisposable
 {
@@ -23,7 +28,8 @@ internal sealed class SampleInstances : IHostedService, IDisposable
     /// <summary>The key of a counter's step.</summary>
     internal const string StepKey = "sample.counter.step";
 
-    /// <summary>The key of the value a restart sets a counter to (<see cref="SampleCounter.RestartAsync"/>); it waits for that restart.</summary>
+    /// <summary>The key of the value a restart sets a counter to (<see cref="SampleCounter.RestartAsync"/>); it waits
+    /// for that restart.</summary>
     internal const string ResetValueKey = "sample.counter.resetValue";
 
     /// <summary>The instance text of the counter whose settings live in the sample's own manager.</summary>
@@ -36,7 +42,8 @@ internal sealed class SampleInstances : IHostedService, IDisposable
         ("2", new InstanceFace("Workshop", 7)),
     ];
 
-    /// <summary>Counter 2's settings: in memory, so nothing reaches a folder of the user; the sample keeps it for the whole run (the
+    /// <summary>Counter 2's settings: in memory, so nothing reaches a folder of the user; the sample keeps it for the
+    /// whole run (the
     /// base never disposes it, and an in-memory manager holds no file).</summary>
     private readonly SettingsManager _OwnSettings = new();
 
@@ -50,7 +57,8 @@ internal sealed class SampleInstances : IHostedService, IDisposable
 
     #region Instances
 
-    /// <summary>Adds the two instances with their faces once the core is composed; counter 2's own manager is handed over first,
+    /// <summary>Adds the two instances with their faces once the core is composed; counter 2's own manager is handed
+    /// over first,
     /// so its scope starts with it. A refused add is one Error message.</summary>
     /// <param name="composition">The composition.</param>
     internal void Attach(CoreComposition composition)
@@ -67,7 +75,8 @@ internal sealed class SampleInstances : IHostedService, IDisposable
         }
     }
 
-    /// <summary>Declares the counter scope in counter 2's own manager with step 5, follows its applies with one Info each, and hands
+    /// <summary>Declares the counter scope in counter 2's own manager with step 5, follows its applies with one Info
+    /// each, and hands
     /// it to the base.</summary>
     /// <param name="composition">The composition.</param>
     private void _PrepareOwnSettings(CoreComposition composition)
@@ -83,10 +92,12 @@ internal sealed class SampleInstances : IHostedService, IDisposable
             if (_OwnStep() is { } applied)
             {
                 composition.Messages.Emit(MessageType.Info, SampleOwner.Name,
-                    Invariant($"Counter {_OwnInstance}: {StepKey} is {applied.Step}."), new TargetInstanceId(Kind, _OwnInstance).ToString());
+                    Invariant($"Counter {_OwnInstance}: {StepKey} is {applied.Step}."), new TargetInstanceId(Kind, _OwnInstance)
+                        .ToString());
             }
         };
-        Volatile.Write(ref _HandOver, composition.Settings.AddInstanceManager(new SettingScopeId(Kind, _OwnInstance), _OwnSettings));
+        Volatile.Write(ref _HandOver, composition.Settings.AddInstanceManager(new SettingScopeId(Kind, _OwnInstance),
+            _OwnSettings));
     }
 
     /// <summary>Ends one instance; counter 2 also ends its hand-over (its manager stays with the sample).</summary>
@@ -99,7 +110,8 @@ internal sealed class SampleInstances : IHostedService, IDisposable
         TargetInstanceId id = new(Kind, parameters.Instance);
         if (composition is null || !composition.Targets.Remove(id))
         {
-            return ValueTask.FromResult(CommandResult.Fail<Done>(new CommandError(CommandErrorCode.NotFound, Invariant($"There is no instance {id}."),
+            return ValueTask.FromResult(CommandResult.Fail<Done>(new CommandError(CommandErrorCode.NotFound, Invariant(
+                $"There is no instance {id}."),
                 "instance")));
         }
 
@@ -115,7 +127,8 @@ internal sealed class SampleInstances : IHostedService, IDisposable
     /// <param name="parameters">The instance.</param>
     /// <param name="context">The call.</param>
     /// <returns>The step and its pending value, or NotFound for a counter whose settings live in the base.</returns>
-    internal ValueTask<CommandResult<SampleInstanceStep>> StepAsync(SampleInstanceParameters parameters, CommandContext context) =>
+    internal ValueTask<CommandResult<SampleInstanceStep>> StepAsync(SampleInstanceParameters parameters,
+        CommandContext context) =>
         ValueTask.FromResult(parameters.Instance == _OwnInstance && _OwnStep() is { } step
             ? CommandResult.Ok(step)
             : CommandResult.Fail<SampleInstanceStep>(new CommandError(CommandErrorCode.NotFound,
@@ -163,7 +176,8 @@ internal sealed class SampleInstances : IHostedService, IDisposable
 
     #region Declaration
 
-    /// <summary>Declares <c>sample.counter.step</c> (at once) and <c>sample.counter.resetValue</c> (after the counter's restart, the
+    /// <summary>Declares <c>sample.counter.step</c> (at once) and <c>sample.counter.resetValue</c> (after the counter's
+    /// restart, the
     /// reset its kind declares) in the counter scope kind (the base's managers and counter 2's own).</summary>
     /// <param name="registrar">The registrar of the scope kind.</param>
     internal static void RegisterCounterScope(SettingsRegistrar registrar)

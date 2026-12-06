@@ -1,13 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents.Mcp;
 
 /// <summary>A read-only stream that ends the input when one line is longer than agent.requestSize.</summary>
 /// <remarks>
-/// Security: the MCP stdio transport reads a whole line before it parses it, so a client that never sends a line break would fill
-/// the memory (denial of service). Mitigation: bytes since the last <c>\n</c> are counted per read; past the ceiling the stream
-/// calls <c>onTooLong</c> once and reports the end of input, which ends the session. The complete lines before the long one in the
-/// same read are still delivered. Rejected: skipping the long line (a hostile client keeps the process busy reading it).
+/// Security: the MCP stdio transport reads a whole line before it parses it, so a client that never sends a line break
+/// would fill
+/// the memory (denial of service). Mitigation: bytes since the last <c>\n</c> are counted per read; past the ceiling
+/// the stream
+/// calls <c>onTooLong</c> once and reports the end of input, which ends the session. The complete lines before the long
+/// one in the
+/// same read are still delivered. Rejected: skipping the long line (a hostile client keeps the process busy reading
+/// it).
 /// Residual risk: none beyond one line of at most the ceiling in the transport's buffer.
 /// Thread safety: one reader at a time, as every stream; the ceiling is read once per read call.
 /// </remarks>

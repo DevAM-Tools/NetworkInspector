@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
 /// <summary>
-/// The non-throwing validation and pending-value members of <see cref="Setting"/>, the activation property, and the pending
+/// The non-throwing validation and pending-value members of <see cref="Setting"/>, the activation property, and the
+/// pending
 /// event of the manager.
 /// </summary>
 internal sealed class SettingTryValidateTests
@@ -70,7 +72,8 @@ internal sealed class SettingTryValidateTests
         Setting setting = Setting.Bool("t.flag", "Flag", "t", false);
         manager.RegisterSetting(setting);
         int seenCount = 0;
-        manager.PendingChanged += (sender, _) => seenCount = ((SettingsManager)sender!).SettingCount; // sender is the manager
+        manager.PendingChanged += (sender, _) => seenCount = ((SettingsManager)sender!)
+            .SettingCount; // sender is the manager
 
         Task<bool> task = Task.Run(() => setting.TrySetPendingValue(SettingValue.Bool(true), out _));
 
@@ -83,8 +86,10 @@ internal sealed class SettingTryValidateTests
     {
         Setting port = Setting.I64("t.port", "Port", "t", 100, 1, 1000);
 
-        TypeMismatchSettingsException mismatch = Assert.Throws<TypeMismatchSettingsException>(() => port.SetPendingValue(SettingValue.String("x")));
-        ValidationSettingsException range = Assert.Throws<ValidationSettingsException>(() => port.SetPendingValue(SettingValue.I64(0)));
+        TypeMismatchSettingsException mismatch = Assert.Throws<TypeMismatchSettingsException>(() => port
+            .SetPendingValue(SettingValue.String("x")));
+        ValidationSettingsException range = Assert.Throws<ValidationSettingsException>(() => port.SetPendingValue(
+            SettingValue.I64(0)));
 
         await Assert.That(mismatch).IsNotNull();
         await Assert.That(range.Message).Contains("allowed 1 – 1000");

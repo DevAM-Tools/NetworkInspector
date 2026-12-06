@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -17,7 +18,8 @@ internal sealed class IPv6HardeningTests
     private static readonly byte[] _SrcAddress = [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01];
     private static readonly byte[] _DstAddress = [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x02];
 
-    /// <summary>Records the length of the last payload it received on the IP protocol number it is registered for.</summary>
+    /// <summary>Records the length of the last payload it received on the IP protocol number it is registered
+    /// for.</summary>
     private sealed class PayloadProbeProtocol : IProtocol
     {
         public string Name => "payload.probe";
@@ -119,7 +121,8 @@ internal sealed class IPv6HardeningTests
     [Test]
     public async Task FragmentableHeadersInTheFirstFragmentAreReassembledWithTheOtherFragments()
     {
-        // The datagram is 24 bytes: an 8-byte Destination Options header followed by 16 bytes of data. The first fragment
+        // The datagram is 24 bytes: an 8-byte Destination Options header followed by 16 bytes of data. The first
+        // fragment
         // carries 16 bytes (the header and 8 data bytes), the second the remaining 8 bytes at offset 2 (16 bytes). The
         // reassembled datagram is handed on under the next header named by the fragment headers, 60.
         PayloadProbeProtocol probe = new();
@@ -133,7 +136,8 @@ internal sealed class IPv6HardeningTests
         using Stack stack = builder.Build();
 
         byte[] destinationOptions = [_NextHeaderExperimental, 0, 0x01, 0x04, 0, 0, 0, 0];
-        byte[] first = _Frame(_Fragment(_NextHeaderDestinationOptions, 0x0001, [.. destinationOptions, .. new byte[8]]));
+        byte[] first = _Frame(_Fragment(_NextHeaderDestinationOptions, 0x0001, [.. destinationOptions,
+            .. new byte[8]]));
         byte[] second = _Frame(_Fragment(_NextHeaderDestinationOptions, 0x0010, new byte[8]));
 
         _ = ProtocolTestHelper.ParseFrame(stack, first, 0, Timestamp.FromMillis(0));

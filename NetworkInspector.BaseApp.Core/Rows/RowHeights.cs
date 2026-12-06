@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Rows;
 
@@ -8,7 +9,8 @@ namespace NetworkInspector.BaseApp.Core.Rows;
 public readonly record struct ListPosition(long Row, double Offset);
 
 /// <summary>
-/// The heights of a list's rows for the scroll bar: a position becomes a fraction of the whole list and back. Positions are
+/// The heights of a list's rows for the scroll bar: a position becomes a fraction of the whole list and back. Positions
+/// are
 /// anchored at a row, so no total of all heights is needed (decision docs/decisions/list-row-heights.md).
 /// </summary>
 /// <remarks>Not thread-safe: one list owns an instance.</remarks>

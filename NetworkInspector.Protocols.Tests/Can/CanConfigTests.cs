@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -40,7 +41,8 @@ internal sealed class CanConfigTests
                 directory, """{"messages":[{"id": 291, "name": "A"}, {"id": 291, "name": "B"}]}""").ConfigureAwait(false);
 
             await Assert.That(can.ConfigLoadWarning).IsNotNull();
-            await Assert.That(can.ConfigLoadWarning!.Value.Kind).IsEqualTo(SettingsLoadWarningKind.DeserializationError);
+            await Assert.That(can.ConfigLoadWarning!.Value.Kind).IsEqualTo(SettingsLoadWarningKind
+                .DeserializationError);
             await Assert.That(can.ConfigLoadWarning!.Value.SettingName).IsEqualTo("can.config_file");
             await Assert.That(can.ConfigLoadWarning!.Value.Message).Contains("0x123");
         }
@@ -116,7 +118,8 @@ internal sealed class CanConfigTests
             string configPath = Path.Combine(directory, "can.json");
             await File.WriteAllTextAsync(configPath, """{"messages":[{"id": 291, "name": "First"}, {"id": 291, "name": "Second"}]}""")
                 .ConfigureAwait(false);
-            byte[] frame = FrameStack.Start(new SocketCanLayer(0x123u, [1, 2])).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
+            byte[] frame = FrameStack.Start(new SocketCanLayer(0x123u, [1, 2])).CreateWithFixedValues().EmitFrame(
+                ReadOnlySpan<byte>.Empty);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,

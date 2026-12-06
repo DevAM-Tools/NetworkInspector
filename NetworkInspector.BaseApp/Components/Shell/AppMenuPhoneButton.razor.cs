@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The app-menu button of the phone band: an icon button that opens the drawer, which holds the app menu and the page rail.
-/// From the tablet band (744 layout px) the CSS hides it and the rail's <see cref="AppMenu"/> button is the one app-menu button. Not meant for direct use: the
+/// <summary>The app-menu button of the phone band: an icon button that opens the drawer, which holds the app menu and
+/// the page rail.
+/// From the tablet band (744 layout px) the CSS hides it and the rail's <see cref="AppMenu"/> button is the one
+/// app-menu button. Not meant for direct use: the
 /// shell renders it at the start of the top row.</summary>
-/// <remarks>The drawer state lives in the window's <see cref="ShellSession"/>; the button re-renders on its change (raised on the
+/// <remarks>The drawer state lives in the window's <see cref="ShellSession"/>; the button re-renders on its change
+/// (raised on the
 /// window's dispatcher), so <c>aria-expanded</c> follows.</remarks>
 public partial class AppMenuPhoneButton : IDisposable
 {

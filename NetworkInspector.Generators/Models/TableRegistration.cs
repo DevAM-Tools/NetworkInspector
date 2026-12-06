@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators.Models;
 
@@ -41,7 +42,8 @@ internal sealed class TableRegistration : IEquatable<TableRegistration>
         get;
     }
 
-    /// <summary>Bytes key value as an uppercase hex string, e.g. "0102AABB" (only valid when <see cref="KeyType"/> == "Bytes").</summary>
+    /// <summary>Bytes key value as an uppercase hex string, e.g. "0102AABB" (only valid when <see cref="KeyType"/> ==
+    /// "Bytes").</summary>
     public string? BytesKey
     {
         get;

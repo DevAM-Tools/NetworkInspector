@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -50,7 +51,8 @@ internal sealed class ValueCacheReadUdpSrcPortScenario : IProfilingScenario
         // Seed packet is not recorded. The loop below is the only writer into the cache.
         ParseOptions seedOptions = new();
         PacketId seedId = 0;
-        if (!Packet.TryParse(seedId, _Stack, frames[0], in seedOptions, out Packet? seeded, out ParseFailure seedFailure))
+        if (!Packet.TryParse(seedId, _Stack, frames[0], in seedOptions, out Packet? seeded,
+            out ParseFailure seedFailure))
         {
             throw new InvalidOperationException(seedFailure.ToString());
         }

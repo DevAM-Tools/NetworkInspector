@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -25,7 +26,8 @@ public readonly struct IPv6HopByHopLayer :
 {
     #region Configuration and state
 
-    /// <summary>Explicit next-header byte.  Meaningful only when <see cref="_NextHeaderIsExplicit"/> is <c>true</c>.</summary>
+    /// <summary>Explicit next-header byte.  Meaningful only when <see cref="_NextHeaderIsExplicit"/> is
+    /// <c>true</c>.</summary>
     private readonly byte _ExplicitNextHeader;
 
     /// <summary><c>true</c> when the caller pinned NextHeader via <see cref="Auto.Explicit"/>.</summary>
@@ -163,7 +165,8 @@ public readonly struct IPv6HopByHopLayer :
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.PublishPseudoHeader;
@@ -171,7 +174,8 @@ public readonly struct IPv6HopByHopLayer :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
         => IPv6ExtensionLayerHelpers.ApplyPostFix(phase, frame, myOffset, myLength, ref ctx, HeaderSize);
 
     #endregion

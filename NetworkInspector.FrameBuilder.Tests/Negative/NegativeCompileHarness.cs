@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Negative;
 
@@ -43,10 +44,12 @@ internal static class NegativeCompileHarness
     /// <summary>References used for every snippet compilation; built once per test process and never changed.</summary>
     private static readonly MetadataReference[] _References = _BuildReferences();
 
-    /// <summary>Loads the snippet resource, wraps it in the preamble and epilogue, compiles it and returns Roslyn diagnostics.</summary>
+    /// <summary>Loads the snippet resource, wraps it in the preamble and epilogue, compiles it and returns Roslyn
+    /// diagnostics.</summary>
     /// <param name="snippetResourceName">File name the embedded snippet resource name ends with.</param>
     /// <returns>Every diagnostic of the emit, errors and warnings; empty when the snippet compiles cleanly.</returns>
-    /// <exception cref="InvalidOperationException">No embedded resource ends with <paramref name="snippetResourceName"/>.</exception>
+    /// <exception cref="InvalidOperationException">No embedded resource ends with
+    /// <paramref name="snippetResourceName"/>.</exception>
     internal static IReadOnlyList<Diagnostic> Compile(string snippetResourceName)
     {
         string body = _LoadSnippet(snippetResourceName);
@@ -75,7 +78,8 @@ internal static class NegativeCompileHarness
     /// <summary>Reads an embedded snippet resource by simple file name.</summary>
     /// <param name="snippetResourceName">File name the manifest resource name ends with (ordinal comparison).</param>
     /// <returns>The snippet text.</returns>
-    /// <exception cref="InvalidOperationException">No embedded resource ends with <paramref name="snippetResourceName"/>.</exception>
+    /// <exception cref="InvalidOperationException">No embedded resource ends with
+    /// <paramref name="snippetResourceName"/>.</exception>
     private static string _LoadSnippet(string snippetResourceName)
     {
         Assembly asm = typeof(NegativeCompileHarness).Assembly;

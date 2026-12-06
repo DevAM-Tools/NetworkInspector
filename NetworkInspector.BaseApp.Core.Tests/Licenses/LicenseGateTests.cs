@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Licenses;
 
-/// <summary>The license gate: marker, acceptance, other processes, a broken inventory, and the inventory limit.</summary>
-[Category("Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
+/// <summary>The license gate: marker, acceptance, other processes, a broken inventory, and the inventory
+/// limit.</summary>
+[Category(
+    "Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
 internal sealed class LicenseGateTests
 {
     #region Helpers
@@ -56,12 +59,14 @@ internal sealed class LicenseGateTests
             await Assert.That(_Warnings(emptied).Single().Text).Contains("is damaged; the licenses must be accepted again.");
         }
 
-        // An unwritable marker folder (a file where the folder must be): accepted for this run only, closed at the next start.
+        // An unwritable marker folder (a file where the folder must be): accepted for this run only, closed at the next
+        // start.
         using TempFolder blocked = new();
         await File.WriteAllTextAsync(_Markers(blocked.Path), "not a folder");
         await using (CoreComposition thisRun = await TestComposition.BuildAsync(blocked.Path))
         {
-            CommandResult<LicenseAcceptResult> accepted = await thisRun.Licenses.AcceptAsync(thisRun.Licenses.Hash, CommandOrigin.Ui);
+            CommandResult<LicenseAcceptResult> accepted = await thisRun.Licenses.AcceptAsync(thisRun.Licenses.Hash,
+                CommandOrigin.Ui);
             await Assert.That(accepted.Value!.State).IsEqualTo(LicenseGateState.AcceptedThisRunOnly);
             await Assert.That(_Warnings(thisRun).Single().Text).Contains(_Markers(blocked.Path));
         }
@@ -88,7 +93,8 @@ internal sealed class LicenseGateTests
         await File.WriteAllTextAsync(Path.Combine(markers, Invariant($"accepted-{hash}.txt")), _Content(hash));
         await File.WriteAllTextAsync(Path.Combine(markers, "notes.txt"), "my notes");
         Dictionary<string, (string Text, DateTime Time)> before = Directory.GetFiles(markers)
-            .ToDictionary(static path => path, static path => (File.ReadAllText(path), File.GetLastWriteTimeUtc(path)), StringComparer.Ordinal);
+            .ToDictionary(static path => path, static path => (File.ReadAllText(path), File.GetLastWriteTimeUtc(path)),
+                StringComparer.Ordinal);
 
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
         LicenseGateState state = core.Licenses.State;
@@ -167,8 +173,10 @@ internal sealed class LicenseGateTests
         await Assert.That(closedBefore).IsTrue();
         await Assert.That(waiting.Licenses.State).IsEqualTo(LicenseGateState.Accepted);
         await Assert.That(Volatile.Read(ref raised)).IsEqualTo(1);
-        await Assert.That(waiting.Plugins.Rows().Single(static row => row.Name == "Test.Paths").State).IsEqualTo(PluginState.Loaded);
-        MessageEntry info = waiting.Messages.Read().Single(static entry => entry.Type == MessageType.Info && entry.Source == "licenses");
+        await Assert.That(waiting.Plugins.Rows().Single(static row => row.Name == "Test.Paths").State).IsEqualTo(PluginState
+            .Loaded);
+        MessageEntry info = waiting.Messages.Read().Single(static entry => entry.Type == MessageType.Info && entry
+            .Source == "licenses");
         await Assert.That(info.Text).IsEqualTo(Invariant($"Licenses accepted ({LicenseHash.Short(waiting.Licenses.Hash)})."));
     }
 
@@ -178,13 +186,15 @@ internal sealed class LicenseGateTests
         using TempFolder folder = new();
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path, inventory: static () => null);
 
-        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin.Ui);
+        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin
+            .Ui);
 
         await Assert.That(core.Licenses.State).IsEqualTo(LicenseGateState.Broken);
         await Assert.That(core.Licenses.BrokenReason).Contains("NetworkInspector.Licenses.json");
         await Assert.That(core.Messages.Read().Count(static entry => entry.Type == MessageType.Error)).IsEqualTo(1);
         await Assert.That(accepted.Error.Code).IsEqualTo(CommandErrorCode.InvalidState);
-        await Assert.That(Directory.Exists(_Markers(folder.Path)) && Directory.GetFiles(_Markers(folder.Path)).Length > 0).IsFalse();
+        await Assert.That(Directory.Exists(_Markers(folder.Path)) && Directory.GetFiles(_Markers(folder.Path)).Length
+            > 0).IsFalse();
     }
 
     [Test, Property("Card", "TEST-LICENSE-LIMIT-INVENTORY")]
@@ -194,9 +204,11 @@ internal sealed class LicenseGateTests
         using TempFolder at = new();
         using TempFolder over = new();
 
-        await using CoreComposition exact = await TestComposition.BuildAsync(at.Path, inventory: static () => TestComposition.PaddedInventory(65_536),
+        await using CoreComposition exact = await TestComposition.BuildAsync(at.Path, inventory: static () =>
+            TestComposition.PaddedInventory(65_536),
             overrides: limit);
-        await using CoreComposition tooLarge = await TestComposition.BuildAsync(over.Path, inventory: static () => TestComposition.PaddedInventory(65_537),
+        await using CoreComposition tooLarge = await TestComposition.BuildAsync(over.Path, inventory: static () =>
+            TestComposition.PaddedInventory(65_537),
             overrides: limit);
 
         await Assert.That(exact.Licenses.State).IsEqualTo(LicenseGateState.Closed);
@@ -210,7 +222,8 @@ internal sealed class LicenseGateTests
     {
         using TempFolder folder = new();
 
-        await using CoreComposition off = await TestComposition.BuildAsync(folder.Path, inventory: static () => TestComposition.PaddedInventory(20 * 1_048_576),
+        await using CoreComposition off = await TestComposition.BuildAsync(folder.Path, inventory: static () =>
+            TestComposition.PaddedInventory(20 * 1_048_576),
             overrides: [new RunOverride("licenses.inventorySize", "off")]);
 
         await Assert.That(off.Licenses.State).IsEqualTo(LicenseGateState.Closed);
@@ -226,7 +239,8 @@ internal sealed class LicenseGateTests
         using TempFolder folder = new();
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
 
-        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(new string('0', 64), CommandOrigin.Mcp);
+        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(new string('0', 64), CommandOrigin
+            .Mcp);
 
         await Assert.That(accepted.Error.Code).IsEqualTo(CommandErrorCode.InvalidState);
         await Assert.That(accepted.Error.Message).Contains("read them again with license.read");
@@ -239,7 +253,8 @@ internal sealed class LicenseGateTests
         using TempFolder folder = new();
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
 
-        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash.ToUpperInvariant(), CommandOrigin.Mcp);
+        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash
+            .ToUpperInvariant(), CommandOrigin.Mcp);
 
         await Assert.That(accepted.Error).IsEqualTo(new CommandError(CommandErrorCode.InvalidParameters,
             "The hash must be 64 lower-case hexadecimal characters.", "hash"));
@@ -252,7 +267,8 @@ internal sealed class LicenseGateTests
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
         _ = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin.Ui);
 
-        CommandResult<LicenseAcceptResult> again = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin.Ui);
+        CommandResult<LicenseAcceptResult> again = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin
+            .Ui);
 
         await Assert.That(again.Value!.State).IsEqualTo(LicenseGateState.Accepted);
     }
@@ -265,10 +281,12 @@ internal sealed class LicenseGateTests
         int raised = 0;
         core.Licenses.Changed += (_, _) => Interlocked.Increment(ref raised);
 
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () => await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin.Ui))));
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () => await core.Licenses.AcceptAsync(core
+            .Licenses.Hash, CommandOrigin.Ui))));
 
         await Assert.That(Volatile.Read(ref raised)).IsEqualTo(1);
-        await Assert.That(core.Messages.Read().Count(static entry => entry.Type == MessageType.Info && entry.Source == "licenses")).IsEqualTo(1);
+        await Assert.That(core.Messages.Read().Count(static entry => entry.Type == MessageType.Info && entry.Source
+            == "licenses")).IsEqualTo(1);
     }
 
     [Test]
@@ -278,16 +296,20 @@ internal sealed class LicenseGateTests
         using TempFolder withPlugin = new();
         using TempFolder plugins = new();
 
-        // A scanned plugin file without an embedded inventory (the test plugins embed none); built-ins belong to the application's
+        // A scanned plugin file without an embedded inventory (the test plugins embed none); built-ins belong to the
+        // application's
         // own inventory and get no entry of their own.
         string copy = Path.Combine(plugins.Path, "P.dll");
         File.Copy(typeof(PathsPlugin).Assembly.Location, copy);
-        await using CoreComposition without = await TestComposition.BuildAsync(bare.Path, TestComposition.WithTestKindOnly);
-        await using CoreComposition with = await TestComposition.BuildAsync(withPlugin.Path, TestComposition.WithTestKindOnly,
+        await using CoreComposition without = await TestComposition.BuildAsync(bare.Path, TestComposition
+            .WithTestKindOnly);
+        await using CoreComposition with = await TestComposition.BuildAsync(withPlugin.Path, TestComposition
+            .WithTestKindOnly,
             overrides: [new RunOverride("plugins.paths", JsonSerializer.Serialize(new[] { copy }))]);
 
         await Assert.That(with.Licenses.Hash).IsNotEqualTo(without.Licenses.Hash);
-        LicenseEntry[] entries = [.. with.Licenses.Inventory.Entries.Where(static entry => entry.Kind == LicenseEntryKind.Plugin)];
+        LicenseEntry[] entries = [.. with.Licenses.Inventory.Entries.Where(static entry => entry.Kind
+            == LicenseEntryKind.Plugin)];
         await Assert.That(entries.Length).IsGreaterThan(0);
         await Assert.That(entries.All(static entry => entry.License == "not stated")).IsTrue();
     }

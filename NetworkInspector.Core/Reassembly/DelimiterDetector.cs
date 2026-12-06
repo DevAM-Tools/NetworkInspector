@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Reassembly;
 
@@ -15,7 +16,8 @@ namespace NetworkInspector.Core.Reassembly;
 public sealed class DelimiterDetector : IPduBoundaryDetector
 {
     /// <summary>
-    /// The byte sequence that terminates a PDU. A private copy that is never written after construction, so the detector
+    /// The byte sequence that terminates a PDU. A private copy that is never written after construction, so the
+    /// detector
     /// stays immutable and thread-safe.
     /// </summary>
     private readonly byte[] _Delimiter;

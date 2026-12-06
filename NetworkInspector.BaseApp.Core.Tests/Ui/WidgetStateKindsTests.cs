@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
-/// <summary>Plain and persistent widget types: what the UI state file stores for each, versioned restores, conversions of older
+/// <summary>Plain and persistent widget types: what the UI state file stores for each, versioned restores, conversions
+/// of older
 /// states, and refused or throwing restore steps.</summary>
 /// <remarks>Host effect: Contained (each test composes the core over its own temporary settings folder).</remarks>
 [Category("Slow")] // Slow by design: every test composes the whole core over a temporary settings folder.
@@ -26,7 +28,8 @@ public sealed class WidgetStateKindsTests
         {"widget":3,"type":"sample.counter","share":0.5,"placement":"docked","state":{"value":8},"stateVersion":2}],"parts":{}}
         """;
 
-    /// <summary>A test counter: persistent, version 2; its restore step converts version 1 (<c>{"count":n}</c>), reads version
+    /// <summary>A test counter: persistent, version 2; its restore step converts version 1 (<c>{"count":n}</c>), reads
+    /// version
     /// 2 strictly, and refuses anything else with <c>not a counter state</c>.</summary>
     /// <param name="id">The type id.</param>
     /// <returns>A new type.</returns>
@@ -70,7 +73,8 @@ public sealed class WidgetStateKindsTests
     /// <summary>The widget type <c>test.picky</c>: persistent, version 1, with the given restore step.</summary>
     /// <param name="restore">The restore step.</param>
     /// <returns>A new type.</returns>
-    private static PersistentWidgetType<CountState> _Picky(Func<StoredWidgetState, WidgetRestore<CountState>> restore) =>
+    private static PersistentWidgetType<CountState> _Picky(Func<StoredWidgetState,
+        WidgetRestore<CountState>> restore) =>
         new("test.picky", LocalText.Fixed("Picky"), 10, new CountState(1), "Test", stateVersion: 1) { Restore = restore };
 
     /// <summary>The dashboard entries of the saved UI state file.</summary>
@@ -85,7 +89,8 @@ public sealed class WidgetStateKindsTests
     /// <summary>The columns of a composition's dashboard.</summary>
     /// <param name="core">The composition.</param>
     /// <returns>The columns.</returns>
-    private static IReadOnlyList<DashboardColumn> _Columns(CoreComposition core) => core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns;
+    private static IReadOnlyList<DashboardColumn> _Columns(CoreComposition core) => core.Parts.Runtime.Ui.Dashboard.Part
+        .Value.Columns;
 
     /// <summary>Throws when a command was refused.</summary>
     /// <param name="answer">The answer.</param>
@@ -120,7 +125,8 @@ public sealed class WidgetStateKindsTests
         using JsonDocument export = JsonDocument.Parse(exported);
         JsonElement[] exportedWidgets = [.. export.RootElement.GetProperty("widgets").EnumerateArray()];
         await using CoreComposition again = await new SampleUi().BuildAsync(folder.Path, StartMode.Web);
-        ArgumentOutOfRangeException? unversioned = Assert.Throws<ArgumentOutOfRangeException>(() => _ = new PersistentWidgetType<CountState>(
+        ArgumentOutOfRangeException? unversioned = Assert.Throws<ArgumentOutOfRangeException>(() => _ =
+            new PersistentWidgetType<CountState>(
             "test.unversioned", LocalText.Fixed("Unversioned"), 10, new CountState(0), "Test", stateVersion: 0));
 
         await Assert.That(_Columns(again).Select(static column => column.StateJson))
@@ -182,7 +188,8 @@ public sealed class WidgetStateKindsTests
             core.Parts.Runtime.Ui.File.SaveNow();
             JsonElement[] after = _Entries(folder);
 
-            await Assert.That(columns.Select(static column => column.Widget.Value)).IsEquivalentTo([1L, 2L, 3L], CollectionOrdering.Matching);
+            await Assert.That(columns.Select(static column => column.Widget.Value)).IsEquivalentTo([1L, 2L, 3L],
+                CollectionOrdering.Matching);
             await Assert.That(columns[1].TypeId).IsEqualTo("test.picky");
             await Assert.That(columns[1].StateJson).IsEqualTo("{\"value\":1}");
             await Assert.That(warnings.Length).IsEqualTo(1);
@@ -190,10 +197,13 @@ public sealed class WidgetStateKindsTests
             await Assert.That(warnings[0].Text).Contains(reason);
             foreach (int index in (int[])[0, 2])
             {
-                await Assert.That(after[index].GetProperty("state").GetRawText()).IsEqualTo(before[index].GetProperty("state").GetRawText());
+                await Assert.That(after[index].GetProperty("state").GetRawText()).IsEqualTo(before[index].GetProperty("state")
+                    .GetRawText());
                 await Assert.That(after[index].GetProperty("stateVersion").GetInt32()).IsEqualTo(2);
-                await Assert.That(after[index].GetProperty("share").GetDouble()).IsEqualTo(before[index].GetProperty("share").GetDouble());
-                await Assert.That(after[index].GetProperty("widget").GetInt64()).IsEqualTo(before[index].GetProperty("widget").GetInt64());
+                await Assert.That(after[index].GetProperty("share").GetDouble()).IsEqualTo(before[index].GetProperty("share")
+                    .GetDouble());
+                await Assert.That(after[index].GetProperty("widget").GetInt64()).IsEqualTo(before[index].GetProperty("widget")
+                    .GetInt64());
             }
         }
     }
@@ -214,7 +224,8 @@ public sealed class WidgetStateKindsTests
         await Assert.That(ok.Refusal).IsNull();
         await Assert.That(refused.State).IsNull();
         await Assert.That(refused.Refusal).IsEqualTo("too large");
-        await Assert.That(() => WidgetRestore.Ok<CountState>(null!)).Throws<ArgumentNullException>(); // Null on purpose: the guard.
+        await Assert.That(() => WidgetRestore.Ok<CountState>(null!))
+            .Throws<ArgumentNullException>(); // Null on purpose: the guard.
         await Assert.That(() => WidgetRestore.Refused<CountState>(string.Empty)).Throws<ArgumentException>();
         await Assert.That(() => WidgetRestore.Refused<CountState>(" ")).Throws<ArgumentException>();
     }
@@ -222,9 +233,11 @@ public sealed class WidgetStateKindsTests
     [Test]
     public async Task PersistentTypeTakesVersionOneAndRefusesANegativeVersion()
     {
-        PersistentWidgetType<CountState> first = new("test.first", LocalText.Fixed("First"), 10, new CountState(0), "Test", stateVersion: 1);
+        PersistentWidgetType<CountState> first = new("test.first", LocalText.Fixed("First"), 10, new CountState(0), "Test",
+            stateVersion: 1);
 
-        ArgumentOutOfRangeException? negative = Assert.Throws<ArgumentOutOfRangeException>(() => _ = new PersistentWidgetType<CountState>(
+        ArgumentOutOfRangeException? negative = Assert.Throws<ArgumentOutOfRangeException>(() => _ =
+            new PersistentWidgetType<CountState>(
             "test.negative", LocalText.Fixed("Negative"), 10, new CountState(0), "Test", stateVersion: -1));
 
         await Assert.That(first.StateVersion).IsEqualTo(1);
@@ -243,7 +256,8 @@ public sealed class WidgetStateKindsTests
             {"widget":2,"type":"test.strict","share":1.0,"stateVersion":1,"state":{"value":6}},
             {"widget":3,"type":"test.strict","share":1.0,"stateVersion":2,"state":{"value":6,"extra":1}}],"parts":{}}
             """);
-        PersistentWidgetType<CountState> strict = new("test.strict", LocalText.Fixed("Strict"), 10, new CountState(0), "Test", stateVersion: 2);
+        PersistentWidgetType<CountState> strict = new("test.strict", LocalText.Fixed("Strict"), 10, new CountState(0), "Test",
+            stateVersion: 2);
 
         await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path, StartMode.Web,
             configure: builder => _ = builder.Widgets.TryAdd(strict, out _));
@@ -259,7 +273,8 @@ public sealed class WidgetStateKindsTests
     [Test]
     public async Task AStateVersionThatIsNoWholeNumberFromOneGivesTheDefaultAndOneWarning()
     {
-        // 0, "2", and 2.5 are damage; null reads as 1 like an absent version; a persistent entry without a state takes the default.
+        // 0, "2", and 2.5 are damage; null reads as 1 like an absent version; a persistent entry without a state takes
+        // the default.
         using TempFolder folder = new();
         await using CoreComposition core = await _BuildWithStateAsync(folder, """
             {"formatVersion":1,"page":{"id":"welcome"},"dashboard":[
@@ -297,7 +312,8 @@ public sealed class WidgetStateKindsTests
     [Test]
     public async Task AColumnOfAMissingTypeKeepsItsStateAndVersionInTheFile()
     {
-        // A stored version stays; none is kept as 1, the meaning of a state without one; one that is no whole number from 1 is kept
+        // A stored version stays; none is kept as 1, the meaning of a state without one; one that is no whole number
+        // from 1 is kept
         // as 0, so it stays unreadable when the type registers.
         using TempFolder folder = new();
         await using CoreComposition core = await _BuildWithStateAsync(folder, """
@@ -312,15 +328,18 @@ public sealed class WidgetStateKindsTests
 
         await Assert.That(saved.Select(static entry => entry.GetProperty("state").GetRawText()))
             .IsEquivalentTo(["{\"a\":1}", "{\"b\":2}", "{\"c\":3}"], CollectionOrdering.Matching);
-        await Assert.That(saved.Select(static entry => entry.GetProperty("stateVersion").GetInt32())).IsEquivalentTo([4, 1, 0], CollectionOrdering.Matching);
+        await Assert.That(saved.Select(static entry => entry.GetProperty("stateVersion").GetInt32())).IsEquivalentTo([4, 1, 0],
+            CollectionOrdering.Matching);
         await Assert.That(SampleUi.UiWarnings(core).Length).IsEqualTo(0);
     }
 
     [Test]
     public async Task ATypeThatRegistersAfterTheFileWasReadRestoresItsKeptStatesInOnePublish()
     {
-        // The plugin's types register at its commit, after the file was read. Then the persistent type converts its older state and
-        // refuses one it cannot read (one Warning), a plain type drops its stored state, every widget stays at its place, and the
+        // The plugin's types register at its commit, after the file was read. Then the persistent type converts its
+        // older state and
+        // refuses one it cannot read (one Warning), a plain type drops its stored state, every widget stays at its
+        // place, and the
         // dashboard changes once for all of them.
         using TempFolder folder = new();
         SampleUi.WriteState(folder.Path, """
@@ -331,7 +350,8 @@ public sealed class WidgetStateKindsTests
             {"widget":4,"type":"late.plain","share":1.0}],"parts":{}}
             """);
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
-            static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<LateWidgetsPlugin>()), mode: StartMode.Web);
+            static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                .AddBuiltIn<LateWidgetsPlugin>()), mode: StartMode.Web);
         long before = core.Dashboard.Version;
 
         await TestComposition.AcceptAndLoadAsync(core);
@@ -340,18 +360,21 @@ public sealed class WidgetStateKindsTests
 
         await Assert.That(_Columns(core).Select(static column => column.StateJson))
             .IsEquivalentTo(["{\"value\":3}", "{\"value\":0}", "{\"value\":0}", "{\"value\":0}"], CollectionOrdering.Matching);
-        await Assert.That(_Columns(core).Select(static column => column.Widget.Value)).IsEquivalentTo([1L, 2L, 3L, 4L], CollectionOrdering.Matching);
+        await Assert.That(_Columns(core).Select(static column => column.Widget.Value)).IsEquivalentTo([1L, 2L, 3L, 4L],
+            CollectionOrdering.Matching);
         await Assert.That(core.Dashboard.Version).IsEqualTo(before + 1).Because("one publish for every restored widget");
         await Assert.That(SampleUi.UiWarnings(core).Select(static warning => warning.Text)).IsEquivalentTo(
             ["The state of widget 2 (late.persistent) was refused: not a counter state. Its default state is used."]);
-        await Assert.That(saved.Take(2).Select(static entry => entry.GetProperty("stateVersion").GetInt32())).IsEquivalentTo([2, 2], CollectionOrdering.Matching);
+        await Assert.That(saved.Take(2).Select(static entry => entry.GetProperty("stateVersion").GetInt32())).IsEquivalentTo([2, 2],
+            CollectionOrdering.Matching);
         await Assert.That(saved.Skip(2).Count(static entry => entry.TryGetProperty("state", out _))).IsEqualTo(0);
     }
 
     [Test]
     public async Task ALateTypeWithoutKeptStatesChangesNothing()
     {
-        // No kept column of the plugin's types: the dashboard keeps its version, no Warning is written, and an agent's call of the
+        // No kept column of the plugin's types: the dashboard keeps its version, no Warning is written, and an agent's
+        // call of the
         // command finds nothing to do; the column of a still missing type keeps its text and version.
         using TempFolder folder = new();
         SampleUi.WriteState(folder.Path, """
@@ -359,7 +382,8 @@ public sealed class WidgetStateKindsTests
             {"widget":1,"type":"other.unknown","share":1.0,"stateVersion":3,"state":{"a":1}}],"parts":{}}
             """);
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
-            static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<LateWidgetsPlugin>()), mode: StartMode.Web);
+            static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                .AddBuiltIn<LateWidgetsPlugin>()), mode: StartMode.Web);
         long before = core.Dashboard.Version;
 
         await TestComposition.AcceptAndLoadAsync(core);
@@ -385,7 +409,8 @@ public sealed class WidgetStateKindsTests
     #endregion
 }
 
-/// <summary>A test plugin whose widget types register at its commit, after the UI state file was read: <c>late.persistent</c>
+/// <summary>A test plugin whose widget types register at its commit, after the UI state file was read:
+/// <c>late.persistent</c>
 /// (persistent, state version 2, converts version 1 <c>{"count":n}</c>) and <c>late.plain</c> (plain).</summary>
 [PluginEntry("Test.LateWidgets", "Late Widgets Plugin", "Widget types that register after the UI state file was read.")]
 public sealed class LateWidgetsPlugin : ITestPlugin

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -6,11 +7,14 @@ namespace NetworkInspector.Plugins.Tests;
 /// The quick start of the plugin guide compiles against the current contract, is found by the scan, and loads with its
 /// protocol and its setting.
 /// </summary>
-/// <remarks>Sync: docs/plugins/guide.md § 1 Quick start (the C# block, copied verbatim below the implicit usings).</remarks>
+/// <remarks>
+/// Sync: docs/plugins/guide.md § 1 Quick start (the C# block, copied verbatim below the implicit usings).
+/// </remarks>
 [Category("Slow")] // Slow by design: compiles a plugin with Roslyn.
 internal sealed class GuideQuickStartTests
 {
-    /// <summary>The implicit usings of the guide's project file (<c>ImplicitUsings</c>), which a Roslyn compile does not add.</summary>
+    /// <summary>The implicit usings of the guide's project file (<c>ImplicitUsings</c>), which a Roslyn compile does
+    /// not add.</summary>
     private const string _ImplicitUsings = "using System;\nusing System.Threading;\nusing System.Threading.Tasks;\n";
 
     /// <summary>The C# block of the guide's quick start.</summary>
@@ -101,7 +105,8 @@ internal sealed class GuideQuickStartTests
         PluginLoadReport report = await harness.LoadAsync([folder]);
 
         PluginRecord hello = report.Plugins.Single();
-        await Assert.That(hello.Identity.Name + ":" + hello.Identity.UiName + ":" + hello.Identity.Version + ":" + hello.State)
+        await Assert.That(hello.Identity.Name + ":" + hello.Identity.UiName + ":" + hello.Identity.Version + ":" + hello
+            .State)
             .IsEqualTo("My.Hello:Hello plugin:1.0.0:Loaded");
         await Assert.That(hello.Contributions.Select(static entry => entry.Kind.Name + " " + entry.Name).ToArray())
             .IsEquivalentTo(["Protocol hello", "Setting hello.greeting"]);

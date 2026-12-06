@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// The DuckDB hierarchy scenario in <see cref="ExportWriteMode.Synchronous"/>: the caller's thread writes each full batch itself.
+/// The DuckDB hierarchy scenario in <see cref="ExportWriteMode.Synchronous"/>: the caller's thread writes each full
+/// batch itself.
 /// <para>
-/// <b>Why:</b> the writer thread must never make an export slower. This scenario is the control for the background default
-/// (<c>export-duckdb-hierarchy</c>): the same workload, one batch in memory, no overlap. A background result below this one
+/// <b>Why:</b> the writer thread must never make an export slower. This scenario is the control for the background
+/// default
+/// (<c>export-duckdb-hierarchy</c>): the same workload, one batch in memory, no overlap. A background result below this
+/// one
 /// would mean that the second thread costs more than it overlaps.
 /// </para>
 /// </summary>

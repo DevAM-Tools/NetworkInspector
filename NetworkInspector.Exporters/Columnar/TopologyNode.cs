@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Columnar;
 
@@ -28,6 +29,8 @@ namespace NetworkInspector.Exporters.Columnar;
 /// <param name="ParentNodeId">The parent node's <see cref="NodeId"/>, or <c>-1</c> for top-level fields.</param>
 /// <param name="CustomText">
 /// Custom text of a node without a value column when <see cref="ExportContent.CustomText"/> is set; otherwise
-/// <see langword="null"/> (a value node keeps its text in its field table). The DuckDB sink, the Parquet sink, and the PBF writers write it.
+/// <see langword="null"/> (a value node keeps its text in its field table). The DuckDB sink, the Parquet sink, and the
+/// PBF writers write it.
 /// </param>
-internal readonly record struct TopologyNode(int PacketId, int NodeId, int FieldId, int ParentNodeId, string? CustomText);
+internal readonly record struct TopologyNode(int PacketId, int NodeId, int FieldId, int ParentNodeId,
+    string? CustomText);

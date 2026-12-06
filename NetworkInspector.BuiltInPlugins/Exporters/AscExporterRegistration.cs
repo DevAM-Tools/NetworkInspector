@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -20,7 +21,8 @@ internal static class AscExporterRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddFrameExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddFrameExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IFrameListener> Create() => new(
         Format: Format,

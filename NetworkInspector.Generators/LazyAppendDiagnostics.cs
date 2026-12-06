@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators;
 
@@ -58,11 +59,13 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
         IncrementalValuesProvider<Diagnostic?> captures = context.SyntaxProvider
             .CreateSyntaxProvider(
                 predicate: static (node, _) => _IsLazyInsertInvocation(node),
-                transform: static (ctx, token) => _CheckCapture((InvocationExpressionSyntax)ctx.Node, ctx.SemanticModel, token))
+                transform: static (ctx, token) => _CheckCapture((InvocationExpressionSyntax)ctx.Node, ctx.SemanticModel,
+                    token))
             .Where(static diagnostic => diagnostic is not null);
         context.RegisterSourceOutput(
             captures,
-            static (spc, diagnostic) => spc.ReportDiagnostic(diagnostic!)); // Invariant: Where filters out null diagnostics.
+            static (spc, diagnostic) => spc.ReportDiagnostic(
+                diagnostic!)); // Invariant: Where filters out null diagnostics.
     }
 
     #endregion
@@ -153,7 +156,8 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
             or "InsertAfterLazyWithCustomText";
 
     /// <summary>
-    /// Reports NIGEN016 when a <c>LazyPopulator</c> argument (inline lambda, anonymous method, non-static local function,
+    /// Reports NIGEN016 when a <c>LazyPopulator</c> argument (inline lambda, anonymous method, non-static local
+    /// function,
     /// or local delegate variable initialized with one) captures an outer local or parameter.
     /// </summary>
     /// <param name="call">Lazy insert invocation.</param>
@@ -189,11 +193,13 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
         return null;
     }
 
-    /// <summary>Resolves an inline anonymous function, non-static local function, or local delegate variable to its syntax body.</summary>
+    /// <summary>Resolves an inline anonymous function, non-static local function, or local delegate variable to its
+    /// syntax body.</summary>
     /// <param name="expr">Unwrapped expression converted to <c>LazyPopulator</c>.</param>
     /// <param name="model">Semantic model for symbol lookup.</param>
     /// <param name="token">Cancellation token.</param>
-    /// <returns>The anonymous function or local-function syntax node, or <see langword="null"/> when none applies.</returns>
+    /// <returns>The anonymous function or local-function syntax node, or <see langword="null"/> when none
+    /// applies.</returns>
     private static SyntaxNode? _ResolveCallbackBody(
         ExpressionSyntax expr,
         SemanticModel model,
@@ -250,7 +256,8 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
             : expr;
     }
 
-    /// <summary>Checks whether <paramref name="body"/> captures any local or non-<c>this</c> parameter declared outside its span.</summary>
+    /// <summary>Checks whether <paramref name="body"/> captures any local or non-<c>this</c> parameter declared outside
+    /// its span.</summary>
     /// <param name="body">Anonymous function or local-function statement syntax.</param>
     /// <param name="model">Semantic model for data-flow analysis.</param>
     /// <returns><see langword="true"/> when outer locals or parameters are captured.</returns>
@@ -279,7 +286,8 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
     }
 
     /// <summary>
-    /// Returns whether any symbol in <paramref name="symbols"/> is a local or non-<c>this</c> parameter declared outside
+    /// Returns whether any symbol in <paramref name="symbols"/> is a local or non-<c>this</c> parameter declared
+    /// outside
     /// <paramref name="body"/>.
     /// </summary>
     /// <param name="symbols">Data-flow symbol set to inspect.</param>
@@ -288,13 +296,15 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
     private static bool _ContainsOuterLocalOrParameter(ImmutableArray<ISymbol> symbols, SyntaxNode body) =>
         symbols.Any(symbol =>
             (symbol is ILocalSymbol || symbol is IParameterSymbol { IsThis: false })
-            && symbol.Locations.Any(location => location.SourceTree != body.SyntaxTree || !body.Span.Contains(location.SourceSpan)));
+            && symbol.Locations.Any(location => location.SourceTree != body.SyntaxTree || !body.Span.Contains(location
+                .SourceSpan)));
 
     #endregion
 
     #region Name helpers
 
-    /// <summary>Extracts the terminal identifier name from an identifier, generic, or member-access expression.</summary>
+    /// <summary>Extracts the terminal identifier name from an identifier, generic, or member-access
+    /// expression.</summary>
     /// <param name="expression">Expression to inspect.</param>
     /// <returns>The simple identifier text, or empty string for unsupported syntax forms.</returns>
     private static string _SimpleName(ExpressionSyntax expression) => expression switch

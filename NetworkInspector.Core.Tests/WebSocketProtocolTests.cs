@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -343,7 +344,8 @@ internal sealed class WebSocketProtocolTests
         {
             FieldId? opcodeField = stack.GetFieldId("websocket.opcode");
             await Assert.That(opcodeField).IsNotNull();
-            bool has = packet.TryGetFieldValue(opcodeField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool has = packet.TryGetFieldValue(opcodeField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(has).IsFalse();
         }
     }

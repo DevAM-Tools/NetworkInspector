@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>The folder rule of <see cref="PluginKindRegistry.AddApplicationFolder"/>: relative, inside the base directory, once.</summary>
+/// <summary>The folder rule of <see cref="PluginKindRegistry.AddApplicationFolder"/>: relative, inside the base
+/// directory, once.</summary>
 internal sealed class ApplicationFolderRuleTests
 {
     /// <summary>A registry of a fresh builder.</summary>
@@ -19,7 +21,8 @@ internal sealed class ApplicationFolderRuleTests
         registry.AddApplicationFolder("other\\");
 
         string root = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
-        await Assert.That(registry.ApplicationFolders).IsEquivalentTo([Path.Combine(root, "plugins", "sample"), Path.Combine(root, "other")],
+        await Assert.That(registry.ApplicationFolders).IsEquivalentTo([Path.Combine(root, "plugins", "sample"), Path.Combine(root,
+            "other")],
             CollectionOrdering.Matching);
     }
 
@@ -30,7 +33,8 @@ internal sealed class ApplicationFolderRuleTests
     {
         PluginKindRegistry registry = _Registry();
 
-        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder)).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).StartsWith("The application plugin folder is empty;");
         await Assert.That(registry.ApplicationFolders.Count).IsEqualTo(0);
@@ -50,7 +54,8 @@ internal sealed class ApplicationFolderRuleTests
         PluginKindRegistry registry = _Registry();
         string rooted = Path.Combine(AppContext.BaseDirectory, "plugins");
 
-        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(rooted)).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(rooted))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).Contains("is rooted");
     }
@@ -64,7 +69,8 @@ internal sealed class ApplicationFolderRuleTests
     {
         PluginKindRegistry registry = _Registry();
 
-        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder)).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).Contains("has a '..' segment");
     }
@@ -76,7 +82,8 @@ internal sealed class ApplicationFolderRuleTests
     {
         PluginKindRegistry registry = _Registry();
 
-        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder)).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder(folder))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).Contains("is not inside the application's folder");
     }
@@ -87,7 +94,8 @@ internal sealed class ApplicationFolderRuleTests
         PluginKindRegistry registry = _Registry();
         registry.AddApplicationFolder("plugins/sample");
 
-        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder("plugins\\sample\\")).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => registry.AddApplicationFolder("plugins\\sample\\"))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).IsEqualTo("The application plugin folder 'plugins\\sample\\' is added already. (Parameter 'relativeFolder')");
         await Assert.That(registry.ApplicationFolders.Count).IsEqualTo(1);
@@ -110,16 +118,21 @@ internal sealed class ApplicationFolderRuleTests
     }
 }
 
-/// <summary>Application plugin folders in the composition: read before <c>plugins.paths</c>, and each row carries its origin.</summary>
-/// <remarks>The application folders are created below this test assembly's folder (an application folder must lie inside the base
-/// directory) and removed at the end; the build output is the one place a test may leave a file when a removal fails.</remarks>
-[Category("Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
+/// <summary>Application plugin folders in the composition: read before <c>plugins.paths</c>, and each row carries its
+/// origin.</summary>
+/// <remarks>The application folders are created below this test assembly's folder (an application folder must lie
+/// inside the base
+/// directory) and removed at the end; the build output is the one place a test may leave a file when a removal
+/// fails.</remarks>
+[Category(
+    "Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
 internal sealed class ApplicationFolderCompositionTests
 {
     /// <summary>Numbers the application folders of this process.</summary>
     private static int _Next;
 
-    /// <summary>A new application folder name below the base directory, unique in this process and among processes.</summary>
+    /// <summary>A new application folder name below the base directory, unique in this process and among
+    /// processes.</summary>
     /// <returns>The relative folder.</returns>
     private static string _NewRelativeFolder() =>
         Invariant($"app-folders/{Environment.ProcessId}-{Interlocked.Increment(ref _Next)}");
@@ -163,9 +176,11 @@ internal sealed class ApplicationFolderCompositionTests
 
             IReadOnlyList<PluginRow> rows = core.Plugins.Rows();
             PluginOrigin builtIn = rows.Single(static row => row.Name == "Test.ThrowingCommand" && row.State == PluginState.Waiting).Origin;
-            PluginOrigin[] fromShipped = [.. rows.Where(row => string.Equals(row.Path, shipped, StringComparison.OrdinalIgnoreCase))
+            PluginOrigin[] fromShipped = [.. rows.Where(row => string.Equals(row.Path, shipped, StringComparison
+                .OrdinalIgnoreCase))
                 .Select(static row => row.Origin).Distinct()];
-            PluginOrigin[] fromConfigured = [.. rows.Where(row => string.Equals(row.Path, configured, StringComparison.OrdinalIgnoreCase))
+            PluginOrigin[] fromConfigured = [.. rows.Where(row => string.Equals(row.Path, configured, StringComparison
+                .OrdinalIgnoreCase))
                 .Select(static row => row.Origin).Distinct()];
 
             await Assert.That(builtIn).IsEqualTo(PluginOrigin.BuiltIn);
@@ -219,7 +234,8 @@ internal sealed class ApplicationFolderCompositionTests
     [Test]
     public async Task NonPluginFileNamedBySettingInsideAnApplicationFolderIsASettingRow()
     {
-        // A file without plugin entries gets a row only because plugins.paths names it directly: that row belongs to the setting.
+        // A file without plugin entries gets a row only because plugins.paths names it directly: that row belongs to
+        // the setting.
         string relative = _NewRelativeFolder();
         string application = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, relative));
         _ = Directory.CreateDirectory(application);
@@ -250,7 +266,8 @@ internal sealed class ApplicationFolderCompositionTests
     {
         using TempFolder settings = new();
         await using CoreComposition core = await TestComposition.BuildAsync(settings.Path,
-            static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<ThrowingCommandPlugin>()));
+            static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                .AddBuiltIn<ThrowingCommandPlugin>()));
 
         await TestComposition.AcceptAndLoadAsync(core);
 

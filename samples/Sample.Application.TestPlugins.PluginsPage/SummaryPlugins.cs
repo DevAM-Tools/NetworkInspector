@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins.PluginsPage;
 
-/// <summary>A test plugin that contributes nothing: its summary on the Plugins page is <c>no contributions</c>.</summary>
+/// <summary>A test plugin that contributes nothing: its summary on the Plugins page is
+/// <c>no contributions</c>.</summary>
 /// <remarks>Sync: PluginsPageTests (the UI name).</remarks>
 [PluginEntry("testplugins.pluginspage.none", "No Contributions Plugin", "Contributes nothing, so its summary says no contributions.")]
 public sealed class NoContributionsPlugin : ISamplePlugin
@@ -20,12 +22,14 @@ public sealed class OnePagePlugin : ISamplePlugin
     public void Configure(SamplePluginBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.AddPage<PluginsPageTestPage>(new PageDeclaration("pluginspage-one", LocalText.Fixed("One page"), Icons.Plugins, MenuPlace.Application,
+        builder.AddPage<PluginsPageTestPage>(new PageDeclaration("pluginspage-one", LocalText.Fixed("One page"), Icons.Plugins, MenuPlace
+            .Application,
             910, ReachableBeforeAcceptance: false, ParametersType: null, builder.Plugin.Name));
     }
 }
 
-/// <summary>A test plugin with two pages and one command: its summary on the Plugins page names two pages and one command.</summary>
+/// <summary>A test plugin with two pages and one command: its summary on the Plugins page names two pages and one
+/// command.</summary>
 /// <remarks>Sync: PluginsPageTests (the UI name).</remarks>
 [PluginEntry("testplugins.pluginspage.twopages", "Two Pages Plugin",
     "Adds two pages and one command, so its summary names both in the plural and the singular.")]
@@ -47,7 +51,8 @@ public sealed class TwoPagesPlugin : ISamplePlugin
     }
 }
 
-/// <summary>A test plugin with exactly two commands and nothing else: <c>plugins.list</c> counts one kind with 2 for it.</summary>
+/// <summary>A test plugin with exactly two commands and nothing else: <c>plugins.list</c> counts one kind with 2 for
+/// it.</summary>
 /// <remarks>Sync: PluginContributionsTests (the plugin name and the command names).</remarks>
 [PluginEntry("testplugins.pluginspage.twocommands", "Two Commands Plugin", "Adds two commands and nothing else.")]
 public sealed class TwoCommandsPlugin : ISamplePlugin
@@ -73,7 +78,8 @@ public sealed class TwoCommandsPlugin : ISamplePlugin
 /// <remarks>Built in C# rather than Razor: one paragraph needs no markup file.</remarks>
 public sealed class PluginsPageTestPage : ComponentBase
 {
-    /// <summary>Renders <c>&lt;p data-test="pluginspage-test-page"&gt;A test page of the Plugins page tests&lt;/p&gt;</c>.</summary>
+    /// <summary>Renders
+    /// <c>&lt;p data-test="pluginspage-test-page"&gt;A test page of the Plugins page tests&lt;/p&gt;</c>.</summary>
     /// <param name="builder">The render tree.</param>
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {

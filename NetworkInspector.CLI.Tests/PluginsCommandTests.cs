@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary>The columns of <c>ni plugins list</c>: required host, kinds, license, contribution order, a superseded row, and dependencies.</summary>
+/// <summary>The columns of <c>ni plugins list</c>: required host, kinds, license, contribution order, a superseded row,
+/// and dependencies.</summary>
 [Category("Slow")] // Slow by design: runs ni in process twice.
 internal sealed class PluginsCommandTests
 {
@@ -20,7 +22,8 @@ internal sealed class PluginsCommandTests
         CliResult text = await sandbox.RunAsync("plugins", "list");
         CliResult json = await sandbox.RunAsync("plugins", "list", "--json");
 
-        // Text: no requirement is a dash, the kind column names networkinspector, the license is the inventory's own entry.
+        // Text: no requirement is a dash, the kind column names networkinspector, the license is the inventory's own
+        // entry.
         string sampleRow = text.OutLines.Single(static line => line.StartsWith("Sample.Protocol  ", StringComparison.Ordinal));
         await Assert.That(sampleRow).StartsWith("Sample.Protocol  0.1.0  -  networkinspector  Loaded  -  ");
         await Assert.That(sampleRow).Contains("  MIT  load ");

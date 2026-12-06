@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Tests for <see cref="ExportEntryName"/>: the accepted and refused entry names of the grammar (the trust boundary between an
+/// Tests for <see cref="ExportEntryName"/>: the accepted and refused entry names of the grammar (the trust boundary
+/// between an
 /// exporter and the host's file system), the <see cref="ExportEntryName.Main"/> value, and equality.
 /// </summary>
 internal sealed class ExportEntryNameTests
@@ -29,7 +31,8 @@ internal sealed class ExportEntryNameTests
         await Assert.That(name.IsMain).IsFalse();
     }
 
-    /// <summary>Names the host's file system cannot store or that escape the root are refused with the rule they break.</summary>
+    /// <summary>Names the host's file system cannot store or that escape the root are refused with the rule they
+    /// break.</summary>
     /// <param name="text">The refused entry text.</param>
     /// <param name="ruleFragment">A fragment of the problem text that names the broken rule.</param>
     /// <returns>The task of the test.</returns>
@@ -65,7 +68,8 @@ internal sealed class ExportEntryNameTests
         await Assert.That(created).IsFalse();
         await Assert.That(name == ExportEntryName.Main).IsTrue();
         await Assert.That(problem).IsNotNull();
-        await Assert.That(problem!.Contains(ruleFragment, StringComparison.Ordinal)).IsTrue(); // Invariant: problem is set on false
+        await Assert.That(problem!.Contains(ruleFragment, StringComparison.Ordinal))
+            .IsTrue(); // Invariant: problem is set on false
     }
 
     /// <summary>Device names are only the exact stems; names that merely start like one are accepted.</summary>
@@ -106,7 +110,8 @@ internal sealed class ExportEntryNameTests
         bool created = ExportEntryName.TryCreate(text, out _, out string? problem);
 
         await Assert.That(created).IsFalse();
-        await Assert.That(problem!.Contains("at most 255", StringComparison.Ordinal)).IsTrue(); // Invariant: problem is set on false
+        await Assert.That(problem!.Contains("at most 255", StringComparison.Ordinal))
+            .IsTrue(); // Invariant: problem is set on false
     }
 
     /// <summary>A null text is a bug of the caller and throws instead of returning a refusal.</summary>
@@ -121,7 +126,8 @@ internal sealed class ExportEntryNameTests
 
     #region Main and equality
 
-    /// <summary>The main entry has no text, is the default value, and is never produced by <see cref="ExportEntryName.TryCreate"/>.</summary>
+    /// <summary>The main entry has no text, is the default value, and is never produced by
+    /// <see cref="ExportEntryName.TryCreate"/>.</summary>
     /// <returns>The task of the test.</returns>
     [Test]
     public async Task MainIsTheEmptyDefaultEntry()
@@ -136,7 +142,8 @@ internal sealed class ExportEntryNameTests
         await Assert.That(created.IsMain).IsTrue();
     }
 
-    /// <summary>Two names built from the same text are equal and share a hash; different text or the main entry differ.</summary>
+    /// <summary>Two names built from the same text are equal and share a hash; different text or the main entry
+    /// differ.</summary>
     /// <returns>The task of the test.</returns>
     [Test]
     public async Task NamesOfTheSameTextAreEqual()

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.UserSettings;
 
@@ -58,7 +59,8 @@ public sealed class SettingsDeclarationsTests
     public async Task ScopeKindMustBeTargetKind()
     {
         using TempFolder folder = new();
-        CoreStartResult start = await TestComposition.StartAsync(folder.Path, static builder => builder.Settings.AddScopeKind("counter", "Test"));
+        CoreStartResult start = await TestComposition.StartAsync(folder.Path, static builder => builder.Settings
+            .AddScopeKind("counter", "Test"));
         await Assert.That(start.ExitCode).IsEqualTo(1);
         await Assert.That(start.Problem).IsEqualTo("The setting scope kind counter is no target kind; add it with Commands.AddTargetKind.");
     }
@@ -68,7 +70,8 @@ public sealed class SettingsDeclarationsTests
     {
         SettingsDeclarations declarations = new();
         _ = declarations.TryFreeze([], out _);
-        _ = Assert.Throws<InvalidOperationException>(() => declarations.Add(SettingScopeId.Application, "Test", static _ => { }));
+        _ = Assert.Throws<InvalidOperationException>(() => declarations.Add(SettingScopeId.Application, "Test", static _ =>
+            { }));
         await Assert.That(declarations.Of(SettingScopeId.Application).Length).IsEqualTo(0);
     }
 }

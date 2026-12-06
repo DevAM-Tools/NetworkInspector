@@ -1,20 +1,28 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp.Model;
 
-// The immutable result of compiling a SOME/IP service description (SomeIpConfigCompiler). Everything the parser does per
-// packet is an array index or one frozen-dictionary probe into these types: the compiler resolves type names to indices,
-// takes every filter name from the description (the configured names, unchanged), and checks every consistency rule once, so
-// the parse path never validates the configuration. The types are public because a host can inspect a compiled model; nothing
+// The immutable result of compiling a SOME/IP service description (SomeIpConfigCompiler). Everything the parser does
+// per
+// packet is an array index or one frozen-dictionary probe into these types: the compiler resolves type names to
+// indices,
+// takes every filter name from the description (the configured names, unchanged), and checks every consistency rule
+// once, so
+// the parse path never validates the configuration. The types are public because a host can inspect a compiled model;
+// nothing
 // here is mutable after registration except the field and group ids, which the registration assigns exactly once on the
 // single-threaded build phase (see SomeIpUsageSite).
 //
-// Why the member tree lives on the usage sites and not on the types: a type is defined once per service and referenced from
+// Why the member tree lives on the usage sites and not on the types: a type is defined once per service and referenced
+// from
 // many places, but every occurrence is its own filterable field (same type at two paths means two registered fields).
-// The compiler therefore expands the type graph per usage: a structure used by two methods has one SomeIpTypeInfo and two
+// The compiler therefore expands the type graph per usage: a structure used by two methods has one SomeIpTypeInfo and
+// two
 // site subtrees. The type says how to decode; the site says where in the message the value sits and what it is called.
 //
-// Thread-safety of every type in this file: immutable after construction (arrays and frozen dictionaries are never written
+// Thread-safety of every type in this file: immutable after construction (arrays and frozen dictionaries are never
+// written
 // again), except for the one-time id assignment named above; safe to read from any thread.
 
 /// <summary>The seven type categories of the format, plus the marker for a type that cannot be decoded.</summary>
@@ -41,7 +49,8 @@ public enum SomeIpTypeCategory : byte
     /// <summary>A name for another type; the compiler resolves it, so a compiled site never carries it.</summary>
     Alias,
 
-    /// <summary>A type that cannot be decoded (cycle, unknown primitive, dangling reference); decoding shows a marker.</summary>
+    /// <summary>A type that cannot be decoded (cycle, unknown primitive, dangling reference); decoding shows a
+    /// marker.</summary>
     Unavailable,
 }
 
@@ -145,7 +154,8 @@ public enum SomeIpE2eProfile : byte
     Unknown,
 }
 
-/// <summary>How a type is decoded. One instance per defined type (or per primitive used in a service); never per usage.</summary>
+/// <summary>How a type is decoded. One instance per defined type (or per primitive used in a service); never per
+/// usage.</summary>
 public sealed class SomeIpTypeInfo
 {
     /// <summary>The category.</summary>
@@ -166,7 +176,8 @@ public sealed class SomeIpTypeInfo
     /// <summary>Strings: a value above 0 is the exact byte count without a length field.</summary>
     public int FixedLength { get; init; }
 
-    /// <summary>The type-level length-field size: -1 inherits the member's transformation; otherwise 0 (structures only), 1, 2, or 4.</summary>
+    /// <summary>The type-level length-field size: -1 inherits the member's transformation; otherwise 0 (structures
+    /// only), 1, 2, or 4.</summary>
     public sbyte LengthSizeOverride { get; init; } = -1;
 
     /// <summary>Alignment after the value in bytes, 0 for none.</summary>
@@ -206,7 +217,8 @@ public sealed class SomeIpUsageSite
     /// </summary>
     public int TypeIndex { get; init; } = -1;
 
-    /// <summary>The referenced type name as written in the file; shown by the marker for a dangling reference.</summary>
+    /// <summary>The referenced type name as written in the file; shown by the marker for a dangling
+    /// reference.</summary>
     public string ReferenceName { get; init; } = "";
 
     /// <summary>The registered field name (the filter string).</summary>
@@ -218,7 +230,8 @@ public sealed class SomeIpUsageSite
     /// <summary>Alignment after the value in bytes, 0 for none.</summary>
     public byte PadTo { get; init; }
 
-    /// <summary>The TLV id, union selector, bit number, or parameter position of this site (0 for an array element).</summary>
+    /// <summary>The TLV id, union selector, bit number, or parameter position of this site (0 for an array
+    /// element).</summary>
     public uint Key { get; init; }
 
     /// <summary>The member this site belongs to (index into the service's members).</summary>
@@ -227,7 +240,8 @@ public sealed class SomeIpUsageSite
     /// <summary>True for a site of the response direction.</summary>
     public bool IsOut { get; init; }
 
-    /// <summary>The index of the first child site (structure members, TLV members, alternatives, bits, the array element).</summary>
+    /// <summary>The index of the first child site (structure members, TLV members, alternatives, bits, the array
+    /// element).</summary>
     public int ChildrenStart { get; init; }
 
     /// <summary>The number of child sites.</summary>
@@ -242,11 +256,13 @@ public sealed class SomeIpUsageSite
     /// </summary>
     public FieldId FieldId { get; set; } = FieldId.Invalid;
 
-    /// <summary>The index group of the member direction this site belongs to; assigned like <see cref="FieldId"/>.</summary>
+    /// <summary>The index group of the member direction this site belongs to; assigned like
+    /// <see cref="FieldId"/>.</summary>
     public IndexGroupId GroupId { get; set; } = IndexGroupId.Invalid;
 
     /// <summary>
-    /// The diagnostic text when the entry of this site is broken (an invalid or repeated name); empty otherwise. A site with a
+    /// The diagnostic text when the entry of this site is broken (an invalid or repeated name); empty otherwise. A site
+    /// with a
     /// defect has no field and no children: the decoder stops at it and the registration skips it.
     /// </summary>
     public string Defect { get; init; } = "";
@@ -257,7 +273,8 @@ public sealed class SomeIpUsageSite
 /// <param name="SitesStart">Index of the first site.</param>
 /// <param name="SitesCount">Number of sites.</param>
 /// <param name="ById">TLV lists: TLV id to site index; null for sequential lists.</param>
-public readonly record struct SomeIpParameterList(bool IsTlv, int SitesStart, int SitesCount, FrozenDictionary<uint, int>? ById);
+public readonly record struct SomeIpParameterList(bool IsTlv, int SitesStart, int SitesCount, FrozenDictionary<uint,
+    int>? ById);
 
 /// <summary>The resolved serialization defaults of a member, in bytes.</summary>
 /// <param name="StringLength">Size of string length fields: 1, 2, or 4.</param>
@@ -280,13 +297,15 @@ public sealed class SomeIpMemberInfo
     /// <summary>The display name: the configured <c>ui_name</c>, else <see cref="Name"/>.</summary>
     public string UiName { get; init; } = "";
 
-    /// <summary>The segment of the member in filter names: the configured name, with the accessor suffix for a field.</summary>
+    /// <summary>The segment of the member in filter names: the configured name, with the accessor suffix for a
+    /// field.</summary>
     public string Segment { get; init; } = "";
 
     /// <summary>The filter name of the member (the method node): service path, then <see cref="Segment"/>.</summary>
     public string Path { get; init; } = "";
 
-    /// <summary>The name of the index group of all messages of this member: <c>someip.payload.{service}.v{major}.{segment}</c>.</summary>
+    /// <summary>The name of the index group of all messages of this member:
+    /// <c>someip.payload.{service}.v{major}.{segment}</c>.</summary>
     public string GroupName { get; init; } = "";
 
     /// <summary>The request payload: method input; setter: the type; getter: empty.</summary>
@@ -304,7 +323,8 @@ public sealed class SomeIpMemberInfo
     /// <summary>The resolved transformation properties.</summary>
     public SomeIpTransformation Transform { get; init; }
 
-    /// <summary>The method node field; <see cref="FieldId.Invalid"/> until the registration assigns it, and afterwards when the member was skipped.</summary>
+    /// <summary>The method node field; <see cref="FieldId.Invalid"/> until the registration assigns it, and afterwards
+    /// when the member was skipped.</summary>
     public FieldId FieldId { get; set; } = FieldId.Invalid;
 
     /// <summary>The index group of all messages of this member (exact); assigned by the registration.</summary>
@@ -336,7 +356,8 @@ public sealed class SomeIpServiceInfo
     /// <summary>The filter name of the service (the service node): <c>[prefix.]{name}.v{major}</c>.</summary>
     public string Path { get; init; } = "";
 
-    /// <summary>The name of the index group of all messages of this service version: <c>someip.payload.{name}.v{major}</c>.</summary>
+    /// <summary>The name of the index group of all messages of this service version:
+    /// <c>someip.payload.{name}.v{major}</c>.</summary>
     public string GroupName { get; init; } = "";
 
     /// <summary>The members in declaration order.</summary>
@@ -348,9 +369,11 @@ public sealed class SomeIpServiceInfo
     /// <summary>Eventgroup id to name.</summary>
     public FrozenDictionary<ushort, string> EventGroupNames { get; init; } = FrozenDictionary<ushort, string>.Empty;
 
-    /// <summary>The service node field; <see cref="FieldId.Invalid"/> until the registration assigns it, and afterwards when the service was skipped.</summary>
+    /// <summary>The service node field; <see cref="FieldId.Invalid"/> until the registration assigns it, and afterwards
+    /// when the service was skipped.</summary>
     public FieldId FieldId { get; set; } = FieldId.Invalid;
 
-    /// <summary>The index group of all messages of this service version (exact); assigned by the registration.</summary>
+    /// <summary>The index group of all messages of this service version (exact); assigned by the
+    /// registration.</summary>
     public IndexGroupId Group { get; set; } = IndexGroupId.Invalid;
 }

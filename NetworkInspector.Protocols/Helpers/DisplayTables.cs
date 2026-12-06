@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Helpers;
 
@@ -91,7 +92,8 @@ internal static class DisplayTables
 
     #region ECN Display Text (4 entries for 2-bit field)
 
-    // The order follows the 2-bit codepoints of RFC 3168: 01 is ECT(1) and 10 is ECT(0), so the index is the raw field value.
+    // The order follows the 2-bit codepoints of RFC 3168: 01 is ECT(1) and 10 is ECT(0), so the index is the raw field
+    // value.
     private static readonly string[] _EcnTable =
     [
         "Not-ECT (0)",
@@ -110,7 +112,8 @@ internal static class DisplayTables
 
     private static readonly string[] _IpProtocolTable = _BuildIpProtocolTable();
 
-    /// <summary>Returns the display text for an IP protocol / IPv6 next-header number; unnamed numbers print as the number.</summary>
+    /// <summary>Returns the display text for an IP protocol / IPv6 next-header number; unnamed numbers print as the
+    /// number.</summary>
     /// <param name="protocol">The 8-bit protocol number; the 256-entry table needs no range check.</param>
     internal static string GetIpProtocolDisplayText(byte protocol) => _IpProtocolTable[protocol];
 
@@ -226,7 +229,8 @@ internal static class DisplayTables
 
     private static readonly string[] _HexU16Table = _BuildHexU16Table();
 
-    /// <summary>Formats a 16-bit value as lower-case "0xNNNN" without allocating (the string is preformatted).</summary>
+    /// <summary>Formats a 16-bit value as lower-case "0xNNNN" without allocating (the string is
+    /// preformatted).</summary>
     /// <param name="value">The value to format.</param>
     internal static string FormatHexU16(ushort value) => _HexU16Table[value];
 
@@ -264,7 +268,8 @@ internal static class DisplayTables
     /// Formats a 32-bit unsigned integer as "0xNNN" (3-digit hex) for standard CAN IDs.
     /// Single allocation (the result string), no intermediate allocations.
     /// </summary>
-    /// <param name="value">The value to format; only the low 12 bits are printed (an 11-bit CAN ID always fits).</param>
+    /// <param name="value">The value to format; only the low 12 bits are printed (an 11-bit CAN ID always
+    /// fits).</param>
     internal static string FormatHexU12(uint value) =>
         string.Create(5, value, static (span, v) =>
         {
@@ -381,9 +386,11 @@ internal static class DisplayTables
         "Network Control (7)"
     ];
 
-    /// <summary>Returns the display text for the 3-bit VLAN priority code point (IEEE 802.1Q PCP); only the low 3 bits are used.</summary>
+    /// <summary>Returns the display text for the 3-bit VLAN priority code point (IEEE 802.1Q PCP); only the low 3 bits
+    /// are used.</summary>
     /// <param name="pcp">The PCP value; the mask with 0x07 keeps any byte inside the table.</param>
-    /// <remarks>The names follow the default 802.1Q priority-to-traffic-class naming, where 1 (Background) ranks below 0 (Best Effort).</remarks>
+    /// <remarks>The names follow the default 802.1Q priority-to-traffic-class naming, where 1 (Background) ranks below
+    /// 0 (Best Effort).</remarks>
     internal static string GetVlanPriorityDisplayText(byte pcp) => _VlanPriorityTable[pcp & 0x07];
 
     #endregion
@@ -439,7 +446,8 @@ internal static class DisplayTables
     /// (DRARP error, ATMARP NAK and every opcode the parser does not know).
     /// </summary>
     /// <param name="opcode">The 16-bit ARP operation code.</param>
-    /// <remarks>Allocates for unknown opcodes only; the registered request and reply forms never reach this method.</remarks>
+    /// <remarks>Allocates for unknown opcodes only; the registered request and reply forms never reach this
+    /// method.</remarks>
     internal static string GetArpOpcodeInfoText(ushort opcode) => opcode switch
     {
         7 => "DRARP Error",
@@ -582,13 +590,16 @@ internal static class DisplayTables
     // (prefix, type text) tuple for every ICMP packet only to build the same few strings when the title is read.
     private static readonly string[] _IcmpContainerTitleTable = _BuildPrefixedTable("Internet Control Message Protocol, ", _IcmpTypeTable);
 
-    /// <summary>Returns the shared container title of an ICMPv4 message, for example "Internet Control Message Protocol, Echo (ping) request (8)".</summary>
+    /// <summary>Returns the shared container title of an ICMPv4 message, for example "Internet Control Message
+    /// Protocol, Echo (ping) request (8)".</summary>
     /// <param name="type">The 8-bit ICMPv4 type.</param>
     internal static string GetIcmpContainerTitle(byte type) => _IcmpContainerTitleTable[type];
 
-    /// <summary>Concatenates a prefix with every entry of a 256-entry text table once, so lookups never allocate.</summary>
+    /// <summary>Concatenates a prefix with every entry of a 256-entry text table once, so lookups never
+    /// allocate.</summary>
     /// <param name="prefix">Text put in front of every entry.</param>
-    /// <param name="source">The table whose entries are prefixed; must be initialised before this call (static field order).</param>
+    /// <param name="source">The table whose entries are prefixed; must be initialised before this call (static field
+    /// order).</param>
     private static string[] _BuildPrefixedTable(string prefix, string[] source)
     {
         string[] table = new string[source.Length];
@@ -768,7 +779,8 @@ internal static class DisplayTables
     private static readonly string[] _Icmpv6ContainerTitleTable = _BuildPrefixedTable("Internet Control Message Protocol v6, ", _Icmpv6TypeTable);
 
     /// <summary>
-    /// Returns the shared container title of an ICMPv6 message, for example "Internet Control Message Protocol v6, Echo (ping) request (128)".
+    /// Returns the shared container title of an ICMPv6 message, for example "Internet Control Message Protocol v6, Echo
+    /// (ping) request (128)".
     /// </summary>
     /// <param name="type">The 8-bit ICMPv6 type.</param>
     internal static string GetIcmpv6ContainerTitle(byte type) => _Icmpv6ContainerTitleTable[type];
@@ -866,11 +878,13 @@ internal static class DisplayTables
     private static readonly string[] _NdpOptionTable = _BuildNdpOptionTable();
     private static readonly string[] _NdpOptionLengthTable = _BuildNdpOptionLengthTable();
 
-    /// <summary>Returns the option container text, for example "Prefix Information (3)"; unassigned types print "Unknown Option (n)".</summary>
+    /// <summary>Returns the option container text, for example "Prefix Information (3)"; unassigned types print
+    /// "Unknown Option (n)".</summary>
     /// <param name="optionType">The NDP option type byte.</param>
     internal static string GetNdpOptionDisplayText(byte optionType) => _NdpOptionTable[optionType];
 
-    /// <summary>Returns the option length text, for example "4 (32 bytes)"; the length is counted in 8-byte units.</summary>
+    /// <summary>Returns the option length text, for example "4 (32 bytes)"; the length is counted in 8-byte
+    /// units.</summary>
     /// <param name="lengthUnits">The option length byte (units of 8 bytes, including type and length).</param>
     internal static string GetNdpOptionLengthDisplayText(byte lengthUnits) => _NdpOptionLengthTable[lengthUnits];
 
@@ -951,7 +965,8 @@ internal static class DisplayTables
     /// Values: 0=Unicast, 1=Broadcast, 2=Multicast, 3=Other host, 4=Sent by us.
     /// </summary>
     /// <param name="pktType">The packet type of a Linux cooked capture (SLL) header.</param>
-    /// <remarks>Only values 0-4 are named; any other value allocates a new "Unknown (n)" string (rare, so no table).</remarks>
+    /// <remarks>Only values 0-4 are named; any other value allocates a new "Unknown (n)" string (rare, so no
+    /// table).</remarks>
     internal static string GetSllPacketTypeDisplayText(ushort pktType) => pktType switch
     {
         0 => "Unicast to us (0)",
@@ -1105,7 +1120,8 @@ internal static class DisplayTables
     private static readonly string[] _IpTimestampFlagTable = _BuildIpTimestampFlagTable();
 
     /// <summary>Returns display text for the 4-bit timestamp flag field; only the low 4 bits are used.</summary>
-    /// <param name="flag">The flag nibble of the IPv4 Time Stamp option (0, 1 and 3 are defined; others print as "Unknown").</param>
+    /// <param name="flag">The flag nibble of the IPv4 Time Stamp option (0, 1 and 3 are defined; others print as
+    /// "Unknown").</param>
     internal static string GetIpTimestampFlagDisplayText(byte flag)
         => _IpTimestampFlagTable[flag & 0x0F];
 
@@ -1268,7 +1284,8 @@ internal static class DisplayTables
 
     /// <summary>Returns preformatted display text for an IPv6 routing header type.</summary>
     /// <param name="routingType">The 8-bit routing type of an IPv6 Routing header.</param>
-    internal static string GetIpv6RoutingTypeDisplayText(byte routingType) => _Ipv6RoutingTypeDisplayTextTable[routingType];
+    internal static string GetIpv6RoutingTypeDisplayText(byte routingType) => _Ipv6RoutingTypeDisplayTextTable[
+        routingType];
 
     private static string[] _BuildIpv6RoutingTypeDisplayTextTable()
     {
@@ -1290,7 +1307,8 @@ internal static class DisplayTables
     /// Returns display text for an IPv6 Router Alert option value.
     /// Returns <see langword="null"/> for unknown values.
     /// </summary>
-    /// <param name="value">The 16-bit value of the IPv6 Router Alert option (RFC 2711). Unknown values yield <see langword="null"/>
+    /// <param name="value">The 16-bit value of the IPv6 Router Alert option (RFC 2711). Unknown values yield
+    /// <see langword="null"/>
     /// so the caller decides how to print them.</param>
     internal static string? GetIpv6RouterAlertDisplayText(ushort value)
     {

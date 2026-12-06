@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Display text never depends on the thread culture: the same frames parsed and exported on a <c>de-DE</c> thread and on an
+/// Display text never depends on the thread culture: the same frames parsed and exported on a <c>de-DE</c> thread and
+/// on an
 /// invariant thread give identical packet info, custom texts and Text export (decimal point, no thousands separators).
 /// </summary>
 internal sealed class CultureInvarianceTests
@@ -37,7 +39,8 @@ internal sealed class CultureInvarianceTests
     }
 
     /// <summary>
-    /// Renders the same frame once per culture, each on its own thread-pool task. The culture is set inside the task; it
+    /// Renders the same frame once per culture, each on its own thread-pool task. The culture is set inside the task;
+    /// it
     /// flows with the task's execution context only, so it cannot leak into other tests that reuse the pool thread.
     /// </summary>
     private static async Task<(string German, string Invariant)> _RenderBoth(
@@ -102,7 +105,8 @@ internal sealed class CultureInvarianceTests
             .Then(new IPv4Layer(IPv4Address.FromBytes([192, 168, 1, 1]), IPv4Address.FromBytes([192, 168, 1, 2])))
             .Then(new UdpLayer(srcPort: 12345, dstPort: 30490))
             .Then(new SomeIpLayer(
-                serviceId: 0x1234, methodId: 0x0042, clientId: 0x0001, sessionId: 0x0010, messageType: SomeIpMessageType.Request))
+                serviceId: 0x1234, methodId: 0x0042, clientId: 0x0001, sessionId: 0x0010, messageType: SomeIpMessageType
+                    .Request))
             .CreateWithFixedValues()
             .EmitFrame([0xDE, 0xAD, 0xBE, 0xEF]);
 
@@ -133,12 +137,14 @@ internal sealed class CultureInvarianceTests
             .Start(new SocketCanLayer(0x100u, signalBytes))
             .CreateWithFixedValues()
             .EmitFrame(ReadOnlySpan<byte>.Empty);
-        string directory = Path.Combine(TestRunTemp.Root, "ni_culture_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni_culture_" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         _ = Directory.CreateDirectory(directory);
         try
         {
             string jsonPath = Path.Combine(directory, "signal_message.json");
-            await File.WriteAllTextAsync(jsonPath, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(jsonPath, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (string german, string invariant) = await _RenderBoth(
                 frame, LinkType.CanSocketcan, sm => sm.PreloadValue("signal_message.config_file", jsonPath)).ConfigureAwait(false);

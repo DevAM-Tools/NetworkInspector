@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.UserSettings;
 
 /// <summary>
-/// The settings an application declares, per scope kind: the application scope, the profile scope, and the scope kinds of target
-/// instances. A declaration is an action that registers settings on a <see cref="SettingsRegistrar"/>; it runs once per settings
-/// manager of its scope, so a profile switch and each new target instance run it again (a <see cref="Setting"/> binds to one
-/// manager). Filled from <c>Main</c> before <see cref="CoreBuilder.BuildAsync"/> and frozen by it; plugins add theirs later through
+/// The settings an application declares, per scope kind: the application scope, the profile scope, and the scope kinds
+/// of target
+/// instances. A declaration is an action that registers settings on a <see cref="SettingsRegistrar"/>; it runs once per
+/// settings
+/// manager of its scope, so a profile switch and each new target instance run it again (a <see cref="Setting"/> binds
+/// to one
+/// manager). Filled from <c>Main</c> before <see cref="CoreBuilder.BuildAsync"/> and frozen by it; plugins add theirs
+/// later through
 /// <see cref="BasePluginBuilder.AddSettings"/>.
 /// </summary>
-/// <remarks>Thread safety: the public members run on the build thread before the build. After it, the declarations are read from
+/// <remarks>Thread safety: the public members run on the build thread before the build. After it, the declarations are
+/// read from
 /// any thread and a plugin commit appends one by compare-exchange; readers take a snapshot array, no lock is held.
 /// <para>Architecture: docs/architecture.md § BaseApp.Core.</para></remarks>
 /// <seealso cref="SettingsService"/>
@@ -20,20 +26,24 @@ public sealed class SettingsDeclarations
     /// <summary>The owner text of every setting the base registers.</summary>
     internal const string BaseOwner = BaseCommandSet.Owner;
 
-    /// <summary>The declarations in the order they were added; replaced as a whole by compare-exchange, so a reader takes a
+    /// <summary>The declarations in the order they were added; replaced as a whole by compare-exchange, so a reader
+    /// takes a
     /// snapshot without a lock and a plugin commit appends without blocking one.</summary>
     private SettingsDeclaration[] _Items = [];
 
-    /// <summary>The limit definitions of the application scope with their owners; filled before the build only.</summary>
+    /// <summary>The limit definitions of the application scope with their owners; filled before the build
+    /// only.</summary>
     private readonly List<(LimitDefinition Definition, string Owner)> _Limits = [];
 
-    /// <summary>The scope kinds of target instances with their owners (ordinal); filled before the build, read-only after it.</summary>
+    /// <summary>The scope kinds of target instances with their owners (ordinal); filled before the build, read-only
+    /// after it.</summary>
     private readonly Dictionary<string, string> _ScopeKinds = new(StringComparer.Ordinal);
 
     /// <summary>The owner of every key a declaration registered, by scope kind and key.</summary>
     private readonly ConcurrentDictionary<(string ScopeKind, string Key), string> _Owners = new();
 
-    /// <summary>1 after the build; later additions come from plugins only. Published with a volatile write by the build thread.</summary>
+    /// <summary>1 after the build; later additions come from plugins only. Published with a volatile write by the build
+    /// thread.</summary>
     private volatile bool _Frozen;
 
     /// <summary>Creates the empty declarations of one builder.</summary>
@@ -46,7 +56,8 @@ public sealed class SettingsDeclarations
     #region Add
 
     /// <summary>Declares settings of one scope kind.</summary>
-    /// <param name="scopeKind"><see cref="SettingScopeId.Application"/>, <see cref="SettingScopeId.Profile"/>, or <c>(kind, null)</c>
+    /// <param name="scopeKind"><see cref="SettingScopeId.Application"/>, <see cref="SettingScopeId.Profile"/>, or
+    /// <c>(kind, null)</c>
     /// of a kind added with <see cref="AddScopeKind"/>.</param>
     /// <param name="owner">Who declares them (the UI name of the application or plugin); shown on every row.</param>
     /// <param name="register">Registers groups and settings; runs once per manager of the scope.</param>
@@ -83,7 +94,8 @@ public sealed class SettingsDeclarations
     /// <param name="kind">A target kind (added with <c>Commands.AddTargetKind</c>; checked at build).</param>
     /// <param name="owner">Who adds it.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <exception cref="ArgumentException">The kind is added twice or is <c>application</c> or <c>profile</c>.</exception>
+    /// <exception cref="ArgumentException">The kind is added twice or is <c>application</c> or
+    /// <c>profile</c>.</exception>
     /// <exception cref="InvalidOperationException">Called after the build.</exception>
     public void AddScopeKind(string kind, string owner)
     {
@@ -152,7 +164,9 @@ public sealed class SettingsDeclarations
 
     /// <summary>Freezes the declarations and checks that every scope kind is a target kind.</summary>
     /// <param name="targetKinds">The target kinds of the command registry.</param>
-    /// <param name="problem"><c>The setting scope kind {kind} is no target kind; add it with Commands.AddTargetKind.</c></param>
+    /// <param name="problem">
+    /// <c>The setting scope kind {kind} is no target kind; add it with Commands.AddTargetKind.</c>
+    /// </param>
     /// <returns><see langword="false"/> when a scope kind is no target kind.</returns>
     internal bool TryFreeze(IReadOnlyCollection<string> targetKinds, [NotNullWhen(false)] out string? problem)
     {
@@ -182,7 +196,8 @@ public sealed class SettingsDeclarations
     /// <summary>The declarations of one scope kind, in the order they were added.</summary>
     /// <param name="scopeKind">The scope kind.</param>
     /// <returns>A snapshot.</returns>
-    internal SettingsDeclaration[] Of(SettingScopeId scopeKind) => Array.FindAll(Volatile.Read(ref _Items), item => item.ScopeKind == scopeKind);
+    internal SettingsDeclaration[] Of(SettingScopeId scopeKind) => Array.FindAll(Volatile.Read(ref _Items), item => item
+        .ScopeKind == scopeKind);
 
     #endregion
 
@@ -205,27 +220,33 @@ public sealed class SettingsDeclarations
     /// <param name="scopeKind">The scope kind.</param>
     /// <param name="key">The setting key.</param>
     /// <param name="owner">The owner.</param>
-    internal void RecordOwner(SettingScopeId scopeKind, string key, string owner) => _ = _Owners.TryAdd((scopeKind.Kind, key), owner);
+    internal void RecordOwner(SettingScopeId scopeKind, string key, string owner) => _ = _Owners.TryAdd((scopeKind.Kind,
+        key), owner);
 
     /// <summary>The owner of a key; the base when no declaration registered it.</summary>
     /// <param name="scope">The scope (its kind is used).</param>
     /// <param name="key">The setting key.</param>
     /// <returns>The owner text.</returns>
-    internal string OwnerOf(SettingScopeId scope, string key) => _Owners.TryGetValue((scope.Kind, key), out string? owner)
+    internal string OwnerOf(SettingScopeId scope, string key) => _Owners.TryGetValue((scope.Kind, key),
+        out string? owner)
         ? owner
         : BaseOwner;
 
-    /// <summary>Records the base keys of a manager before any declaration ran, so a declaration never claims them.</summary>
+    /// <summary>Records the base keys of a manager before any declaration ran, so a declaration never claims
+    /// them.</summary>
     /// <param name="scopeKind">The scope kind.</param>
     /// <param name="manager">The manager with the base settings only.</param>
-    internal void RecordBase(SettingScopeId scopeKind, SettingsManager manager) => RecordOwners(scopeKind, manager, BaseOwner);
+    internal void RecordBase(SettingScopeId scopeKind, SettingsManager manager) => RecordOwners(scopeKind, manager,
+        BaseOwner);
 
     #endregion
 
     #region Run
 
-    /// <summary>Runs every declaration of a scope kind on a manager, in order, and records the owners. A plugin declaration that
-    /// throws disables that plugin and the next declaration still runs; an application declaration that throws is a bug of the
+    /// <summary>Runs every declaration of a scope kind on a manager, in order, and records the owners. A plugin
+    /// declaration that
+    /// throws disables that plugin and the next declaration still runs; an application declaration that throws is a bug
+    /// of the
     /// application and propagates.</summary>
     /// <param name="scopeKind">The scope kind.</param>
     /// <param name="manager">A new manager of that scope.</param>
@@ -240,15 +261,20 @@ public sealed class SettingsDeclarations
         }
     }
 
-    /// <summary>Runs one declaration on a manager and records the owners; a plugin's throw disables that plugin.</summary>
+    /// <summary>Runs one declaration on a manager and records the owners; a plugin's throw disables that
+    /// plugin.</summary>
     /// <param name="declaration">The declaration.</param>
     /// <param name="manager">The manager of its scope.</param>
     /// <param name="registrar">The registrar of <paramref name="manager"/>.</param>
     /// <exception cref="Exception">An application declaration threw.</exception>
-    /// <remarks>Security: a plugin's registration runs inline, contained against exceptions only, not bounded in time. Threat: a
-    /// registration that never returns blocks the thread that runs it (queue <c>app</c> for a profile switch). Mitigation: the plugin
-    /// guide requires a prompt return. Rejected: abandoning it at <c>plugins.callTimeout</c> on a pool thread, because the abandoned
-    /// call would keep writing into this live manager, a data race in the settings. Residual risk: a hanging registration blocks
+    /// <remarks>Security: a plugin's registration runs inline, contained against exceptions only, not bounded in time.
+    /// Threat: a
+    /// registration that never returns blocks the thread that runs it (queue <c>app</c> for a profile switch).
+    /// Mitigation: the plugin
+    /// guide requires a prompt return. Rejected: abandoning it at <c>plugins.callTimeout</c> on a pool thread, because
+    /// the abandoned
+    /// call would keep writing into this live manager, a data race in the settings. Residual risk: a hanging
+    /// registration blocks
     /// that thread (an owner decision; the plugin guide § 10 states it).</remarks>
     internal void RunOne(SettingsDeclaration declaration, SettingsManager manager, SettingsRegistrar registrar)
     {
@@ -276,7 +302,8 @@ public sealed class SettingsDeclarations
         }
     }
 
-    /// <summary>The keys the instance scopes hold: every declaration of every scope kind run on a scratch manager. Plugin
+    /// <summary>The keys the instance scopes hold: every declaration of every scope kind run on a scratch manager.
+    /// Plugin
     /// declarations run contained (a throw disables the plugin).</summary>
     /// <returns>The keys (ordinal).</returns>
     /// <remarks>Cost: one scratch manager per scope kind; called on the start and after the plugin load only.</remarks>
@@ -299,7 +326,8 @@ public sealed class SettingsDeclarations
     /// <summary>Whether a scope kind can carry declarations: application, profile, or an added kind.</summary>
     /// <param name="scopeKind">The scope kind.</param>
     /// <returns><see langword="true"/> when declared.</returns>
-    internal bool IsDeclaredScopeKind(SettingScopeId scopeKind) => scopeKind == SettingScopeId.Application || scopeKind == SettingScopeId.Profile
+    internal bool IsDeclaredScopeKind(SettingScopeId scopeKind) => scopeKind == SettingScopeId.Application || scopeKind
+        == SettingScopeId.Profile
         || (scopeKind.Instance is null && scopeKind.Kind is not null && IsScopeKind(scopeKind.Kind));
 
     #endregion
@@ -315,4 +343,5 @@ internal sealed record SettingsDeclarationPlugin(Func<bool> IsDisabled, Action<s
 /// <param name="Owner">The owner text.</param>
 /// <param name="Register">The registration.</param>
 /// <param name="Plugin">The plugin side, or null for a declaration of the application.</param>
-internal sealed record SettingsDeclaration(SettingScopeId ScopeKind, string Owner, Action<SettingsRegistrar> Register, SettingsDeclarationPlugin? Plugin);
+internal sealed record SettingsDeclaration(SettingScopeId ScopeKind, string Owner, Action<SettingsRegistrar> Register,
+    SettingsDeclarationPlugin? Plugin);

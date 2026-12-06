@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Asc;
 
 /// <summary>
-/// The trust-boundary limits of the ASC readers (declared on <see cref="AscSource"/>, carried by <see cref="AscSourceOptions"/>)
-/// and the reports that replaced silent drops and clamps: each limit at its value (accepted), one above (refused, the sentence
-/// names the key, the value, and the limit), <c>off</c>, and the default, in the in-memory, disk and stream readers; tolerant
+/// The trust-boundary limits of the ASC readers (declared on <see cref="AscSource"/>, carried by
+/// <see cref="AscSourceOptions"/>)
+/// and the reports that replaced silent drops and clamps: each limit at its value (accepted), one above (refused, the
+/// sentence
+/// names the key, the value, and the limit), <c>off</c>, and the default, in the in-memory, disk and stream readers;
+/// tolerant
 /// reads skip and report, strict reads stop with the same sentence, and nothing throws.
 /// </summary>
 internal sealed class AscLimitsTests
@@ -17,7 +21,8 @@ internal sealed class AscLimitsTests
 
     private const string _Header = "base hex timestamps absolute\n";
 
-    /// <summary>The ways a test opens one capture: both backends of the file source, a stream, a trickling stream.</summary>
+    /// <summary>The ways a test opens one capture: both backends of the file source, a stream, a trickling
+    /// stream.</summary>
     public static IEnumerable<Func<string>> Readers() => [() => "memory", () => "disk", () => "stream", () => "trickle"];
 
     /// <summary>A source and the temporary file it reads (disk backend only).</summary>
@@ -116,7 +121,8 @@ internal sealed class AscLimitsTests
         return (frames, errors);
     }
 
-    /// <summary>A CAN line padded with trailing blanks to exactly <paramref name="length"/> bytes, without its line end.</summary>
+    /// <summary>A CAN line padded with trailing blanks to exactly <paramref name="length"/> bytes, without its line
+    /// end.</summary>
     private static string _CanLine(string time, uint id, int length)
     {
         string line = Invariant($"{time} 1 {id:X3} Rx d 1 AA");
@@ -124,7 +130,8 @@ internal sealed class AscLimitsTests
     }
 
     /// <summary>
-    /// A 1518-byte Ethernet packet written one byte per line, whose record measure (lines without line ends, plus one per
+    /// A 1518-byte Ethernet packet written one byte per line, whose record measure (lines without line ends, plus one
+    /// per
     /// joining line feed) is exactly <paramref name="recordSize"/>: the packet line is padded with trailing blanks.
     /// </summary>
     private static string _Packet(int recordSize, string lineEnd)
@@ -172,7 +179,8 @@ internal sealed class AscLimitsTests
     [Arguments("asc.maxPreloadSize", 256L << 20, 0L, -1L)]
     [Arguments("asc.maxLineLength", 64L << 10, 8L << 10, 64L << 20)]
     [Arguments("asc.maxEthernetRecordSize", 32L << 10, 8L << 10, 16L << 20)]
-    public async Task EveryLimitHasTheAgreedDefaultRangeAndOff(string key, long defaultValue, long minimum, long maximum)
+    public async Task EveryLimitHasTheAgreedDefaultRangeAndOff(string key, long defaultValue, long minimum,
+        long maximum)
     {
         LimitDefinition[] limits =
             [AscSource.MaxPreloadSizeLimit, AscSource.MaxLineLengthLimit, AscSource.MaxEthernetRecordSizeLimit];
@@ -194,7 +202,8 @@ internal sealed class AscLimitsTests
     {
         AscSourceOptions defaults = new();
         AscSourceOptions off = new() { LineLengthLimitValue = LimitValue.Off, MaxEthernetRecordSize = LimitValue.Off };
-        AscSourceOptions low = new() { LineLengthLimitValue = LimitValue.Of(_Min), MaxEthernetRecordSize = LimitValue.Of(_Min) };
+        AscSourceOptions low = new() { LineLengthLimitValue = LimitValue.Of(_Min), MaxEthernetRecordSize = LimitValue
+            .Of(_Min) };
         AscSourceOptions high = new()
         {
             LineLengthLimitValue = LimitValue.Of(64L << 20),
@@ -269,7 +278,8 @@ internal sealed class AscLimitsTests
     public async Task StrictReadStopsAtTheLineLimitWithoutThrowing(string reader)
     {
         string text = _Header + _CanLine("0.100000", 0x100, _Min + 1) + "\n" + "0.200000 1 101 Rx d 1 BB\n";
-        AscSourceOptions options = new() { LineLengthLimitValue = LimitValue.Of(_Min), ErrorTolerance = ErrorToleranceMode.Strict };
+        AscSourceOptions options = new() { LineLengthLimitValue = LimitValue.Of(_Min), ErrorTolerance =
+            ErrorToleranceMode.Strict };
         using Opened opened = _Open(reader, text, options);
 
         (List<Frame> frames, List<FrameReadErrorEventArgs> errors) = _ReadAll(opened.Source);
@@ -342,7 +352,8 @@ internal sealed class AscLimitsTests
         using AscSource memory = AscSource.FromText(text, "memory", options);
         using TempCaptureFile file = new(Encoding.Latin1.GetBytes(text), ".asc");
         using AscSource disk = AscSource.Open(
-            file.Path, new AscSourceOptions { MaxPreloadSize = LimitValue.Of(0), LineLengthLimitValue = LimitValue.Of(_Min) });
+            file.Path, new AscSourceOptions { MaxPreloadSize = LimitValue.Of(0), LineLengthLimitValue = LimitValue.Of(
+                _Min) });
 
         List<Frame> memoryFrames = RandomAccessEquivalence.StartAndReadAll(memory);
         List<Frame> diskFrames = RandomAccessEquivalence.StartAndReadAll(disk);
@@ -358,7 +369,8 @@ internal sealed class AscLimitsTests
     [Arguments(true)]
     public async Task DiskBackendReadsALineLongerThanTheOldWindowWithoutCuttingIt(bool disk)
     {
-        // The packet line is 200 KB long (its hex follows 200 000 blanks): above the old fixed read window of 128 KiB, which
+        // The packet line is 200 KB long (its hex follows 200 000 blanks): above the old fixed read window of 128 KiB,
+        // which
         // cut it on disk, and above the old in-memory record window of 16 KiB.
         string text = _Header + "0.500000 ETH 1 Rx 4:" + new string(' ', 200_000) + "AABBCCDD\n" + "0.600000 1 100 Rx d 1 AA\n";
         AscSourceOptions options = new()
@@ -406,11 +418,13 @@ internal sealed class AscLimitsTests
                 + _Packet(_Min + 1, lineEnd) + "0.600000 1 101 Rx d 1 BB" + lineEnd;
             long secondPacket = _Header.Length + ((long)Encoding.Latin1.GetByteCount(_Packet(_Min, lineEnd)))
                 + "0.550000 1 100 Rx d 1 AA".Length + lineEnd.Length;
-            using Opened opened = _Open(reader, text, new AscSourceOptions { MaxEthernetRecordSize = LimitValue.Of(_Min) });
+            using Opened opened = _Open(reader, text, new AscSourceOptions { MaxEthernetRecordSize = LimitValue.Of(
+                _Min) });
 
             (List<Frame> frames, List<FrameReadErrorEventArgs> errors) = _ReadAll(opened.Source);
 
-            // The packet at the limit is read whole; the one above is refused, its 1518 continuation lines are consumed (no
+            // The packet at the limit is read whole; the one above is refused, its 1518 continuation lines are consumed
+            // (no
             // phantom frames), and the CAN line after it is read.
             await Assert.That(frames.Count).IsEqualTo(3);
             await Assert.That(frames[0].Data.Length).IsEqualTo(1518);

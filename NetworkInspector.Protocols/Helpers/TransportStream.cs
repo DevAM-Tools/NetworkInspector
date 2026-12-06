@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Helpers;
 
 /// <summary>
-/// What a transport layer (TCP or UDP) knows about its stream identity at parse time. Exactly one state holds per layer,
+/// What a transport layer (TCP or UDP) knows about its stream identity at parse time. Exactly one state holds per
+/// layer,
 /// and each state shows exactly one field (see <see cref="TransportStreamFields.Append"/>).
 /// </summary>
 internal enum TransportStreamState : byte
@@ -14,7 +16,8 @@ internal enum TransportStreamState : byte
     /// <summary>The stream table was full when the first parse asked for a new index; the layer has no index.</summary>
     TableFull = 1,
 
-    /// <summary>No enclosing IPv4/IPv6 layer was found, so no connection key exists and no index can be assigned.</summary>
+    /// <summary>No enclosing IPv4/IPv6 layer was found, so no connection key exists and no index can be
+    /// assigned.</summary>
     NoIpLayer = 2,
 
     /// <summary>
@@ -24,9 +27,11 @@ internal enum TransportStreamState : byte
     NotRecorded = 3,
 }
 
-/// <summary>The stream identity of one transport layer: a state and, for <see cref="TransportStreamState.Tracked"/>, its index.</summary>
+/// <summary>The stream identity of one transport layer: a state and, for <see cref="TransportStreamState.Tracked"/>,
+/// its index.</summary>
 /// <param name="State">What is known about the stream.</param>
-/// <param name="Index">The 0-based stream index; meaningful only when <paramref name="State"/> is <see cref="TransportStreamState.Tracked"/>.</param>
+/// <param name="Index">The 0-based stream index; meaningful only when <paramref name="State"/> is
+/// <see cref="TransportStreamState.Tracked"/>.</param>
 /// <seealso cref="TransportStreamFields"/>
 internal readonly record struct TransportStream(TransportStreamState State, uint Index)
 {
@@ -53,8 +58,10 @@ internal readonly record struct TransportStream(TransportStreamState State, uint
 }
 
 /// <summary>
-/// The stream identity fields of one transport protocol and the one rule that shows them, so TCP and UDP present every state
-/// the same way: a known index as <c>{proto}.stream</c>, every other state as one named error field and never as a guessed
+/// The stream identity fields of one transport protocol and the one rule that shows them, so TCP and UDP present every
+/// state
+/// the same way: a known index as <c>{proto}.stream</c>, every other state as one named error field and never as a
+/// guessed
 /// index. Built once per stack in the protocol's start hook, after the field ids are registered; immutable afterwards.
 /// </summary>
 /// <param name="streamField">The <c>{proto}.stream</c> field.</param>
@@ -89,16 +96,19 @@ internal sealed class TransportStreamFields(
     #region Field output
 
     /// <summary>
-    /// Appends the one field that shows <paramref name="stream"/> to <paramref name="parent"/> and records its index group.
+    /// Appends the one field that shows <paramref name="stream"/> to <paramref name="parent"/> and records its index
+    /// group.
     /// Parse only (it records presence); a lazy populator never calls it.
     /// </summary>
     /// <param name="parent">The field that receives the stream identity (a sibling of the protocol container).</param>
     /// <param name="context">The parse context that records the index group.</param>
     /// <param name="stream">The stream identity of the layer.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stream"/> has an undefined state (a bug in the caller).</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stream"/> has an undefined state (a bug in the
+    /// caller).</exception>
     public void Append(in MutField parent, in ParseContext context, TransportStream stream)
     {
-        // Invariant: only a tracked layer shows {proto}.stream. Any other state shows a named error instead of an index, so a
+        // Invariant: only a tracked layer shows {proto}.stream. Any other state shows a named error instead of an
+        // index, so a
         // filter such as "tcp.stream == 0" never matches a layer whose stream is unknown.
         switch (stream.State)
         {

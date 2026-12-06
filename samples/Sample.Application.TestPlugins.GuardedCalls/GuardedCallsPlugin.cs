@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins.GuardedCalls;
 
-/// <summary>A plugin whose calls fault: a command that throws, one that hangs, and a status reader that never returns.</summary>
+/// <summary>A plugin whose calls fault: a command that throws, one that hangs, and a status reader that never
+/// returns.</summary>
 [PluginEntry("test.guarded", "Guarded Calls Plugin", "Calls that throw and hang.")]
 public sealed class GuardedCallsPlugin : ISamplePlugin
 {

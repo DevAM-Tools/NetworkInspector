@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Stress;
 
@@ -48,7 +49,8 @@ internal sealed class FrameByIdStressTests
                         continue;
                     }
 
-                    // A range of up to 64 ids that ends below the published count: the scan returned every one of them, so
+                    // A range of up to 64 ids that ends below the published count: the scan returned every one of them,
+                    // so
                     // every entry must come back.
                     int length = Math.Min(64, limit);
                     int first = random.Next(limit - length + 1);
@@ -56,7 +58,8 @@ internal sealed class FrameByIdStressTests
                     _ = source.FramesById(first, frames);
                     for (int i = 0; i < length; i++)
                     {
-                        if (frames[i] is not { } frame || !RandomAccessEquivalence.SameFrame(expected[first + i], frame))
+                        if (frames[i] is not { } frame || !RandomAccessEquivalence.SameFrame(expected[first + i],
+                            frame))
                         {
                             _ = Interlocked.Increment(ref failures);
                         }
@@ -104,7 +107,8 @@ internal sealed class FrameByIdStressTests
         {
             byte[] payload = new byte[sizes[i % sizes.Length] - 14];
             BinaryPrimitives.WriteInt32LittleEndian(payload, i);
-            writer.WriteFrame(0, 1_700_000_000_000_000_000L + (i * 731_000L), TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, payload));
+            writer.WriteFrame(0, 1_700_000_000_000_000_000L + (i * 731_000L), TestFrames.BuildEthernetFrame(_DstMac,
+                _SrcMac, 0x0800, payload));
         }
 
         return writer.Build();
@@ -120,7 +124,8 @@ internal sealed class FrameByIdStressTests
             BlfCaptureBuilder inner = new();
             for (int k = 0; k < 500; k++)
             {
-                byte[] can = TestFrames.BuildSocketCanClassic(0x100u + (uint)(index & 0x3FF), [(byte)index, (byte)(index >> 8)]);
+                byte[] can = TestFrames.BuildSocketCanClassic(0x100u + (uint)(index & 0x3FF), [(byte)index, (byte)(index
+                    >> 8)]);
                 _ = inner.AddCanFrame(1, can, (index + 1) * 1_000L);
                 index++;
             }
@@ -242,8 +247,10 @@ internal sealed class FrameByIdStressTests
         byte[][] expected = new byte[count][];
         for (int i = 0; i < count; i++)
         {
-            // Eight data bytes: the builder pads to 16 bytes, which is also the captured length the reader returns for DLC 8.
-            expected[i] = TestFrames.BuildSocketCanClassic(0x100u + (uint)(i & 0xFF), [(byte)i, (byte)(i >> 8), 0, 0, 0, 0, 0, 0]);
+            // Eight data bytes: the builder pads to 16 bytes, which is also the captured length the reader returns for
+            // DLC 8.
+            expected[i] = TestFrames.BuildSocketCanClassic(0x100u + (uint)(i & 0xFF), [(byte)i, (byte)(i >> 8), 0, 0, 0,
+                0, 0, 0]);
             _ = gen.AddCanFrame(1, expected[i], (long)(i + 1) * 1_000L);
         }
 
@@ -259,7 +266,8 @@ internal sealed class FrameByIdStressTests
         StringBuilder text = new("base hex timestamps absolute\nBegin Triggerblock\n");
         for (int i = 0; i < count; i++)
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"{(i + 1) / 1000.0:F6} 1 {0x100 + i:X} Rx d 2 {i & 0xFF:X2} {i >> 8:X2}\n");
+            _ = text.Append(CultureInfo.InvariantCulture,
+                $"{(i + 1) / 1000.0:F6} 1 {0x100 + i:X} Rx d 2 {i & 0xFF:X2} {i >> 8:X2}\n");
         }
 
         _ = text.Append("End TriggerBlock\n");

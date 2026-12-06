@@ -1,18 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Clipboard;
 
 /// <summary>
-/// A button that reads the clipboard only when the person clicks it, bounded by <c>ui.clipboardReadSize</c>, and hands the text to
+/// A button that reads the clipboard only when the person clicks it, bounded by <c>ui.clipboardReadSize</c>, and hands
+/// the text to
 /// <see cref="Pasted"/>.
 /// </summary>
 /// <remarks>
-/// Security: threat — page script or a forged bridge call reading the person's clipboard without their action, or a huge paste
-/// exhausting memory. Mitigation — the read exists only inside the trusted click listener of this button (<c>event.isTrusted</c>
-/// and <c>navigator.userActivation.isActive</c>); the bytes stay in the browser until the server checked the reported length
-/// against the live limit, then travel as one bounded stream decoded with a strict UTF-8 decoder. Rejected — an exported
-/// <c>readText()</c> (any page script could call it on a timer). Residual risk — a plugin page can render a paste button and ask the
-/// person to click it. Sync: <c>PasteButton.razor.js</c> (<c>attach</c>, <c>take</c>, <c>drop</c>, <c>detach</c>, the status names,
+/// Security: threat — page script or a forged bridge call reading the person's clipboard without their action, or a
+/// huge paste
+/// exhausting memory. Mitigation — the read exists only inside the trusted click listener of this button
+/// (<c>event.isTrusted</c>
+/// and <c>navigator.userActivation.isActive</c>); the bytes stay in the browser until the server checked the reported
+/// length
+/// against the live limit, then travel as one bounded stream decoded with a strict UTF-8 decoder. Rejected — an
+/// exported
+/// <c>readText()</c> (any page script could call it on a timer). Residual risk — a plugin page can render a paste
+/// button and ask the
+/// person to click it.
+/// Sync: <c>PasteButton.razor.js</c> (<c>attach</c>, <c>take</c>, <c>drop</c>, <c>detach</c>, the status names,
 /// the <c>data-paste-ready</c> marker set once the listener is attached).
 /// </remarks>
 /// <example><code>&lt;PasteButton Pasted="_OnPastedAsync" /&gt;</code></example>
@@ -84,7 +92,9 @@ public sealed partial class PasteButton : IAsyncDisposable
         await _Cancel.CancelAsync().ConfigureAwait(true);
 
         // Detach the listener, release the module, then the bridge reference: each in its own try for a gone circuit.
-        await _TryAsync(() => _Module is null ? ValueTask.CompletedTask : _Module.InvokeVoidAsync("detach", _Button)).ConfigureAwait(true);
+        await _TryAsync(() => _Module is null
+            ? ValueTask.CompletedTask
+            : _Module.InvokeVoidAsync("detach", _Button)).ConfigureAwait(true);
         await _TryAsync(() => _Module?.DisposeAsync() ?? ValueTask.CompletedTask).ConfigureAwait(true);
         _Bridge?.Dispose();
         _Cancel.Dispose();
@@ -101,8 +111,10 @@ public sealed partial class PasteButton : IAsyncDisposable
             return;
         }
 
-        // Security: the browser's length is checked against the live limit here again; the browser value is not trusted.
-        Limit limit = _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.UiClipboardReadSize.Key)!; // Non-null: core limit.
+        // Security: the browser's length is checked against the live limit here again; the browser value is not
+        // trusted.
+        Limit limit = _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits
+            .UiClipboardReadSize.Key)!; // Non-null: core limit.
         BaseTexts texts = _Texts.Current;
         if (!PasteRules.TryAccept(status, length, limit, texts, out string? problem))
         {
@@ -141,7 +153,9 @@ public sealed partial class PasteButton : IAsyncDisposable
             _Bridge = DotNetObjectReference.Create(new PasteBridge(this));
             await _Module.InvokeVoidAsync("attach", _Cancel.Token, _Button, _Bridge).ConfigureAwait(true);
         }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or OperationCanceledException)
+        catch (Exception exception) when (exception is JSDisconnectedException
+            or TaskCanceledException
+            or OperationCanceledException)
         {
             // The window closed during the start.
         }
@@ -156,13 +170,16 @@ public sealed partial class PasteButton : IAsyncDisposable
         {
             await call().ConfigureAwait(true);
         }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        catch (Exception exception) when (exception is JSDisconnectedException
+            or TaskCanceledException
+            or ObjectDisposedException)
         {
             // The circuit is gone: nothing to read or release.
         }
     }
 
-    /// <summary>Streams the kept bytes from the browser, bounded by the checked length, and decodes them strictly.</summary>
+    /// <summary>Streams the kept bytes from the browser, bounded by the checked length, and decodes them
+    /// strictly.</summary>
     /// <param name="length">The checked length.</param>
     /// <param name="texts">The texts.</param>
     /// <returns>The text, or null after a problem (shown).</returns>
@@ -172,22 +189,28 @@ public sealed partial class PasteButton : IAsyncDisposable
         int read = 0;
         try
         {
-            IJSStreamReference stream = await _Module!.InvokeAsync<IJSStreamReference>("take", _Cancel.Token, _Button).ConfigureAwait(true);
+            IJSStreamReference stream = await _Module!.InvokeAsync<IJSStreamReference>("take", _Cancel.Token, _Button)
+                .ConfigureAwait(true);
             await using (stream.ConfigureAwait(true))
             {
                 // The stream's bound is the length the server accepted: a browser that sends more fails the read.
-                Stream body = await stream.OpenReadStreamAsync(maxAllowedSize: Math.Max(length, 1), _Cancel.Token).ConfigureAwait(true);
+                Stream body = await stream.OpenReadStreamAsync(maxAllowedSize: Math.Max(length, 1), _Cancel.Token)
+                    .ConfigureAwait(true);
                 await using (body.ConfigureAwait(true))
                 {
                     int chunk;
-                    while (read < length && (chunk = await body.ReadAsync(bytes.AsMemory(read), _Cancel.Token).ConfigureAwait(true)) > 0)
+                    while (read < length && (chunk = await body.ReadAsync(bytes.AsMemory(read), _Cancel.Token)
+                        .ConfigureAwait(true)) > 0)
                     {
                         read += chunk;
                     }
                 }
             }
         }
-        catch (Exception exception) when (exception is JSException or JSDisconnectedException or IOException or InvalidOperationException
+        catch (Exception exception) when (exception is JSException
+            or JSDisconnectedException
+            or IOException
+            or InvalidOperationException
             or TaskCanceledException or OperationCanceledException)
         {
             _ShowProblem(texts.ClipboardReadFailed);
@@ -213,7 +236,8 @@ public sealed partial class PasteButton : IAsyncDisposable
     }
 }
 
-/// <summary>The click listener's entry point of one paste button. Not meant for direct use: public because the JavaScript interop
+/// <summary>The click listener's entry point of one paste button. Not meant for direct use: public because the
+/// JavaScript interop
 /// invokes only public types; the constructor is internal. Sync: <c>PasteButton.razor.js</c>.</summary>
 /// <remarks>Thread safety: stateless; the interop calls it on the circuit's synchronization context.</remarks>
 public sealed class PasteBridge
@@ -247,8 +271,10 @@ internal static class PasteRules
     /// <summary>The status of a click without a user action (a timer, a synthetic click, page script).</summary>
     internal const string NoUserAction = "noUserAction";
 
-    /// <summary>The strict decoder: an invalid byte sequence throws instead of becoming a replacement character.</summary>
-    private static readonly UTF8Encoding _Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    /// <summary>The strict decoder: an invalid byte sequence throws instead of becoming a replacement
+    /// character.</summary>
+    private static readonly UTF8Encoding _Strict = new(encoderShouldEmitUTF8Identifier: false,
+        throwOnInvalidBytes: true);
 
     /// <summary>Decides whether the bytes of a click may be read.</summary>
     /// <param name="status">The reported status.</param>
@@ -257,11 +283,13 @@ internal static class PasteRules
     /// <param name="texts">The texts.</param>
     /// <param name="problem">The sentence to show when refused.</param>
     /// <returns><see langword="true"/> when the bytes may be read.</returns>
-    internal static bool TryAccept(string? status, long length, Limit limit, BaseTexts texts, [NotNullWhen(false)] out string? problem)
+    internal static bool TryAccept(string? status, long length, Limit limit, BaseTexts texts, [NotNullWhen(
+        false)] out string? problem)
     {
         ArgumentNullException.ThrowIfNull(limit);
         ArgumentNullException.ThrowIfNull(texts);
-        // An empty clipboard is its own reason: there is nothing to read, and a read of zero bytes would end as a failed read.
+        // An empty clipboard is its own reason: there is nothing to read, and a read of zero bytes would end as a
+        // failed read.
         problem = status switch
         {
             Ok when length < 0 || length > Array.MaxLength => texts.ClipboardReadFailed,
@@ -281,7 +309,8 @@ internal static class PasteRules
     /// <param name="text">The text when the method returns <see langword="true"/>.</param>
     /// <param name="problem">The sentence when it returns <see langword="false"/>.</param>
     /// <returns><see langword="false"/> for a length that differs from the accepted one or invalid UTF-8.</returns>
-    internal static bool TryDecode(ReadOnlySpan<byte> bytes, long expected, BaseTexts texts, [NotNullWhen(true)] out string? text,
+    internal static bool TryDecode(ReadOnlySpan<byte> bytes, long expected, BaseTexts texts, [NotNullWhen(
+        true)] out string? text,
         [NotNullWhen(false)] out string? problem)
     {
         ArgumentNullException.ThrowIfNull(texts);

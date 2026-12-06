@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
 /// <summary>
-/// The small DuckDB queries that the DuckDB, Parquet (through an in-memory DuckDB), and buffer tests use to read an export back:
-/// one value as a number or as text, a column as a list of texts, and a statement without a result. They state no export layout;
+/// The small DuckDB queries that the DuckDB, Parquet (through an in-memory DuckDB), and buffer tests use to read an
+/// export back:
+/// one value as a number or as text, a column as a list of texts, and a statement without a result. They state no
+/// export layout;
 /// the test passes the SQL.
 /// </summary>
 /// <remarks>Thread safety: stateless; every method works on the connection it is given, which one test owns.</remarks>

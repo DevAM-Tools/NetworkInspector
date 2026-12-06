@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Cached;
 
 /// <summary>
-/// The caching path of <see cref="CachedFrameSource"/> runs for every frame, so it must not allocate once the first chunk
+/// The caching path of <see cref="CachedFrameSource"/> runs for every frame, so it must not allocate once the first
+/// chunk
 /// exists: the chunk factories are cached static delegates, not capturing lambdas.
 /// <para>This type is not thread-safe.</para>
 /// </summary>
@@ -66,7 +68,8 @@ internal sealed class CachedFrameSourceAllocationTests
         using CachedFrameSource cached = new(new ReplayFrameSource(frames));
         SourceTestFixture.InitializeAndStartSource(cached);
 
-        // The first frame allocates the 16 384-slot chunk of frames and flags; every later frame of that chunk must not.
+        // The first frame allocates the 16 384-slot chunk of frames and flags; every later frame of that chunk must
+        // not.
         _ = cached.NextFrame();
         _ = cached.NextFrame();
         long before = GC.GetAllocatedBytesForCurrentThread();

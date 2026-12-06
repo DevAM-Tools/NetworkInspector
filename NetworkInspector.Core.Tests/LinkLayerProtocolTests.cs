@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -108,7 +109,8 @@ internal sealed class LinkLayerProtocolTests
             // IPv4 should be parsed after SLL
             FieldId? ipSrcId = stack.GetFieldId("ip.src");
             await Assert.That(ipSrcId).IsNotNull();
-            bool hasIpSrc = packet.TryGetFieldValue(ipSrcId!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool hasIpSrc = packet.TryGetFieldValue(ipSrcId!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(hasIpSrc).IsTrue();
 
             // UDP should also be parsed
@@ -211,7 +213,8 @@ internal sealed class LinkLayerProtocolTests
         using (stack)
         {
             FieldId? ipSrcId = stack.GetFieldId("ip.src");
-            bool hasIpSrc = packet.TryGetFieldValue(ipSrcId!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool hasIpSrc = packet.TryGetFieldValue(ipSrcId!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(hasIpSrc).IsTrue();
         }
     }
@@ -286,7 +289,8 @@ internal sealed class LinkLayerProtocolTests
         {
             // IPv4 should be dispatched after LLC SNAP
             FieldId? ipSrcId = stack.GetFieldId("ip.src");
-            bool hasIpSrc = packet.TryGetFieldValue(ipSrcId!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool hasIpSrc = packet.TryGetFieldValue(ipSrcId!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(hasIpSrc).IsTrue();
 
             // UDP should also be parsed

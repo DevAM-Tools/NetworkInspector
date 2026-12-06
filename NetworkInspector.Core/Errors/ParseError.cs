@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Errors;
 
@@ -55,7 +56,8 @@ public readonly struct ParseError
         get;
     } = string.Empty;
 
-    /// <summary>Creates a parse error with the specified details. Null <paramref name="message"/> is stored as empty.</summary>
+    /// <summary>Creates a parse error with the specified details. Null <paramref name="message"/> is stored as
+    /// empty.</summary>
     /// <param name="kind">Category of the error.</param>
     /// <param name="protocolName">Protocol that produced the error, or null when no protocol applies.</param>
     /// <param name="message">Detail text, or null.</param>
@@ -134,7 +136,8 @@ public readonly struct ParseError
     /// <param name="protocolName">Protocol that produced the error.</param>
     /// <param name="expected">Number of bytes the protocol needed.</param>
     /// <param name="actual">Number of bytes that were available.</param>
-    /// <returns>An error of kind <see cref="ParseErrorKind.InsufficientData"/> whose message states both sizes.</returns>
+    /// <returns>An error of kind <see cref="ParseErrorKind.InsufficientData"/> whose message states both
+    /// sizes.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="protocolName"/> is <see langword="null"/>.</exception>
     // Not inlined — string interpolation on the rare error path should stay out of hot code.
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -181,7 +184,8 @@ public readonly struct ParseError
         new(ParseErrorKind.InternalError, null, message);
 
     /// <summary>
-    /// Creates a field append failed error: the field tree cannot take the field (it is full or the packet is finalized).
+    /// Creates a field append failed error: the field tree cannot take the field (it is full or the packet is
+    /// finalized).
     /// It has no protocol name.
     /// </summary>
     /// <returns>An error of kind <see cref="ParseErrorKind.FieldAppendFailed"/> with a constant message.</returns>
@@ -194,7 +198,8 @@ public readonly struct ParseError
     /// <param name="fieldName">Name of the field that was accessed with the wrong type.</param>
     /// <param name="expected">The type the caller asked for.</param>
     /// <param name="actual">The type the field holds.</param>
-    /// <returns>An error of kind <see cref="ParseErrorKind.FieldTypeMismatch"/> whose message names the field and both types.</returns>
+    /// <returns>An error of kind <see cref="ParseErrorKind.FieldTypeMismatch"/> whose message names the field and both
+    /// types.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="fieldName"/> is <see langword="null"/>.</exception>
     // Not inlined — string interpolation on the rare error path should stay out of hot code.
     [MethodImpl(MethodImplOptions.NoInlining)]

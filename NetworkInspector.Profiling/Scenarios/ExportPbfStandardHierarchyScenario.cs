@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix with a field tree and writes every packet as compressed PBF in the Standard (row-oriented) layout.
+/// Parses the export mix with a field tree and writes every packet as compressed PBF in the Standard (row-oriented)
+/// layout.
 /// <para>
-/// <b>Hot path:</b> the build-mode parse, the nested record encoding of the Standard block builder, and LZ4 compression, all on the caller thread today.
+/// <b>Hot path:</b> the build-mode parse, the nested record encoding of the Standard block builder, and LZ4
+/// compression, all on the caller thread today.
 /// </para>
 /// </summary>
 [SuppressMessage("Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Instantiated via reflection in ScenarioDiscovery.Discover.")]

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -27,10 +28,12 @@ internal sealed class RedissectParallelUdpScenario : IProfilingScenario, IDispos
     private Barrier? _Barrier;
     private CountdownEvent? _WorkersReady;
 
-    /// <summary>1 = <see cref="Cleanup"/> asked workers to exit. Written by the runner thread, read by workers.</summary>
+    /// <summary>1 = <see cref="Cleanup"/> asked workers to exit. Written by the runner thread, read by
+    /// workers.</summary>
     private volatile int _Stop;
 
-    /// <summary>First worker exception, or <see langword="null"/>. Published via <see cref="Interlocked.CompareExchange{T}(ref T, T, T)"/>.</summary>
+    /// <summary>First worker exception, or <see langword="null"/>. Published via
+    /// <see cref="Interlocked.CompareExchange{T}(ref T, T, T)"/>.</summary>
     private volatile Exception? _Fault;
 
     #endregion
@@ -85,7 +88,8 @@ internal sealed class RedissectParallelUdpScenario : IProfilingScenario, IDispos
         PacketId seedId = 0;
         for (int t = 0; t < _ThreadCount; t++)
         {
-            if (!Packet.TryParse(seedId, _Stack, _Frames[0], in options, out Packet? seeded, out ParseFailure seedFailure))
+            if (!Packet.TryParse(seedId, _Stack, _Frames[0], in options, out Packet? seeded,
+                out ParseFailure seedFailure))
             {
                 throw new InvalidOperationException(seedFailure.ToString());
             }

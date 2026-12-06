@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Shared;
 
@@ -149,7 +150,8 @@ internal sealed class ReaderGateTests
         Worker reader = new("gate-nested", () =>
         {
             // The first section takes the slot; the next two sections of the second gate find it busy.
-            if (!first.TryEnter(out ReaderGateToken t1) || !second.TryEnter(out ReaderGateToken t2) || !second.TryEnter(out ReaderGateToken t3))
+            if (!first.TryEnter(out ReaderGateToken t1) || !second.TryEnter(out ReaderGateToken t2) || !second.TryEnter(
+                out ReaderGateToken t3))
             {
                 throw new InvalidOperationException("A nested section could not be entered.");
             }
@@ -230,7 +232,8 @@ internal sealed class ReaderGateTests
         bool entered = gate.TryEnter(out ReaderGateToken token);
         bool firstCloseThrew = _Throws(() => gate.Close());
 
-        // The failed close left the gate closed: other threads are rejected, and this section's own Exit clears its record.
+        // The failed close left the gate closed: other threads are rejected, and this section's own Exit clears its
+        // record.
         bool enteredThere = true;
         new Worker("gate-after-self-close", () => enteredThere = gate.TryEnter(out _)).Join();
         bool closed = gate.IsClosed;
@@ -397,7 +400,8 @@ internal sealed class ReaderGateTests
     public async Task SlotStaysWithinTheAgreedBound()
     {
         int instanceFields = typeof(ReaderSlot)
-            .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System
+                .Reflection.BindingFlags.NonPublic)
             .Length;
 
         // Header (16 B) plus one 8-byte reference per field on 64-bit.
@@ -440,7 +444,8 @@ internal sealed class ReaderGateTests
         return true;
     }
 
-    /// <summary>Counters shared between a test and its worker threads; fields so that they can be passed by reference.</summary>
+    /// <summary>Counters shared between a test and its worker threads; fields so that they can be passed by
+    /// reference.</summary>
     private sealed class SharedState
     {
         public int Inside;

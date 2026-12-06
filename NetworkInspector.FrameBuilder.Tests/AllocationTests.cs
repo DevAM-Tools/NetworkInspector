@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
-using UdpStack = FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+using UdpStack = FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer,
+    FB.StackEnd>>>;
 
 /// <summary>
 /// Proves the package claim "zero heap allocations on the hot path" for the
@@ -381,7 +383,8 @@ internal sealed class AllocationTests
     private static readonly ushort[] _Ciphers = [0x1301, 0x1302];
 
     /// <summary>DHCPv4 options of the measured message, Pad included.</summary>
-    private static readonly FB.DhcpV4Option[] _DhcpV4Options = [new(53, new byte[] { 1 }), new(0, ReadOnlyMemory<byte>.Empty)];
+    private static readonly FB.DhcpV4Option[] _DhcpV4Options = [new(53, new byte[] { 1 }), new(0, ReadOnlyMemory<byte>
+        .Empty)];
 
     /// <summary>DHCPv6 options of the measured message.</summary>
     private static readonly FB.DhcpV6Option[] _DhcpV6Options = [new(1, new byte[] { 0xAB, 0xCD })];
@@ -434,10 +437,12 @@ internal sealed class AllocationTests
         FB.TlsRecordLayer.WriteAlpnExtension(extensions, "h2", "http/1.1");
         FB.TlsRecordLayer.WriteSupportedVersionsExtension(extensions, FB.TlsRecordLayer.Tls13, FB.TlsRecordLayer.Tls12);
         FB.TlsRecordLayer.WriteExtension(extensions, FB.TlsExtensionType.KeyShare, _Rdata);
-        FB.TlsRecordLayer.WriteClientHelloBody(body, FB.TlsRecordLayer.Tls12, _Random32, [], _Ciphers, [0], extensions.WrittenSpan);
+        FB.TlsRecordLayer.WriteClientHelloBody(body, FB.TlsRecordLayer.Tls12, _Random32, [], _Ciphers, [0], extensions
+            .WrittenSpan);
         int helloLength = body.WrittenCount;
         FB.TlsRecordLayer.WriteHandshakeMessage(body, FB.TlsHandshakeType.ClientHello, body.WrittenSpan[..helloLength]);
-        FB.TlsRecordLayer.WriteRecord(output, FB.TlsContentType.Handshake, FB.TlsRecordLayer.Tls12, body.WrittenSpan[helloLength..]);
+        FB.TlsRecordLayer.WriteRecord(output, FB.TlsContentType.Handshake, FB.TlsRecordLayer.Tls12, body.WrittenSpan[
+            helloLength..]);
         FB.TlsRecordLayer.WriteServerHelloBody(output, FB.TlsRecordLayer.Tls12, _Random32, [], 0x1301, 0, []);
         FB.DtlsRecordLayer.WriteHandshakeMessage(output, FB.TlsHandshakeType.ClientHello, 1, _Rdata);
         FB.DtlsRecordLayer.WriteRecord(output, FB.TlsContentType.Handshake, FB.DtlsRecordLayer.Dtls12, 1, 2, _Rdata);
@@ -467,7 +472,8 @@ internal sealed class AllocationTests
     }
 
     /// <summary>
-    /// A composite <c>Build…</c> helper allocates only the array it returns or wraps: the bytes allocated are at most the
+    /// A composite <c>Build…</c> helper allocates only the array it returns or wraps: the bytes allocated are at most
+    /// the
     /// result length plus one array header and padding (32 bytes), so an intermediate name, body or params array would
     /// exceed the bound. Each case runs once to warm up; the smallest of three rounds counts.
     /// </summary>
@@ -505,7 +511,8 @@ internal sealed class AllocationTests
         yield return static () => ("DnsLayer.BuildMxRdata", static () => FB.DnsLayer.BuildMxRdata(10, "mx.example.com").Length);
         yield return static () => ("DnsLayer.BuildSrvRdata", static () => FB.DnsLayer.BuildSrvRdata(1, 2, 3, "sip.example.com").Length);
         yield return static () => ("TlsRecordLayer.BuildClientHelloBody",
-            static () => FB.TlsRecordLayer.BuildClientHelloBody(FB.TlsRecordLayer.Tls12, _Random32, [], _Ciphers, [0], _Rdata).Length);
+            static () => FB.TlsRecordLayer.BuildClientHelloBody(FB.TlsRecordLayer.Tls12, _Random32, [], _Ciphers, [0],
+                _Rdata).Length);
         yield return static () => ("TlsRecordLayer.BuildSniExtensionBody", static () => FB.TlsRecordLayer.BuildSniExtensionBody("www.example.com").Length);
         yield return static () => ("DhcpV4Layer", static () => new FB.DhcpV4Layer(1, 0x12345678, _DhcpV4Options).HeaderSize);
         yield return static () => ("DhcpV6Layer", static () => new FB.DhcpV6Layer(1, 0x00ABCDEF, _DhcpV6Options).HeaderSize);
@@ -518,14 +525,16 @@ internal sealed class AllocationTests
 
     /// <summary>Same measurement as <see cref="_MeasureEmit"/> for packets of an open session.</summary>
     /// <typeparam name="TStack">Cons-list of the session.</typeparam>
-    /// <param name="session">Open session; its counters advance by <paramref name="warmup"/> + <paramref name="measured"/> packets.</param>
+    /// <param name="session">Open session; its counters advance by <paramref name="warmup"/> +
+    /// <paramref name="measured"/> packets.</param>
     /// <param name="payload">Payload of every packet.</param>
     /// <param name="buffer">Destination of every frame; large enough for one frame.</param>
     /// <param name="warmup">Packets built before the counter is read.</param>
     /// <param name="measured">Packets built between the two counter reads.</param>
     /// <returns>Bytes the calling thread allocated during the measured packets.</returns>
     private static long _MeasureSession<TStack>(
-        FB.Session<TStack, FB.NoTrailer, FB.NoInterceptor> session, byte[] payload, byte[] buffer, int warmup, int measured)
+        FB.Session<TStack, FB.NoTrailer, FB.NoInterceptor> session, byte[] payload, byte[] buffer, int warmup,
+            int measured)
         where TStack : struct, FB.IStackNode
     {
         _EmitPackets(session, payload, buffer, warmup);
@@ -535,13 +544,15 @@ internal sealed class AllocationTests
         return after - before;
     }
 
-    /// <summary>Builds <paramref name="count"/> packets of <paramref name="session"/>, each drained to its last frame.</summary>
+    /// <summary>Builds <paramref name="count"/> packets of <paramref name="session"/>, each drained to its last
+    /// frame.</summary>
     /// <typeparam name="TStack">Cons-list of the session.</typeparam>
     /// <param name="session">Open session.</param>
     /// <param name="payload">Payload of every packet.</param>
     /// <param name="buffer">Destination of every frame; the frames are discarded.</param>
     /// <param name="count">Number of packets.</param>
-    private static void _EmitPackets<TStack>(FB.Session<TStack, FB.NoTrailer, FB.NoInterceptor> session, byte[] payload, byte[] buffer, int count)
+    private static void _EmitPackets<TStack>(FB.Session<TStack, FB.NoTrailer, FB.NoInterceptor> session, byte[] payload,
+        byte[] buffer, int count)
         where TStack : struct, FB.IStackNode
     {
         for (int i = 0; i < count; i++)
@@ -566,7 +577,8 @@ internal sealed class AllocationTests
     /// <param name="measured">Builds run between the two counter reads.</param>
     /// <returns>Bytes the calling thread allocated during the measured builds.</returns>
     private static long _MeasureEmit(
-        in FB.CreatedStack<UdpStack, FB.NoTrailer, FB.NoInterceptor> stack, byte[] payload, byte[] buffer, int warmup, int measured)
+        in FB.CreatedStack<UdpStack, FB.NoTrailer, FB.NoInterceptor> stack, byte[] payload, byte[] buffer, int warmup,
+            int measured)
     {
         _Emit(in stack, payload, buffer, warmup);
         long before = GC.GetAllocatedBytesForCurrentThread();
@@ -591,14 +603,16 @@ internal sealed class AllocationTests
         return seq.Status;
     }
 
-    /// <summary>Runs <paramref name="count"/> builds of <paramref name="payload"/>, each drained to its last frame.</summary>
+    /// <summary>Runs <paramref name="count"/> builds of <paramref name="payload"/>, each drained to its last
+    /// frame.</summary>
     /// <typeparam name="TStack">Stateless cons-list of the created stack.</typeparam>
     /// <param name="stack">Created stack under test.</param>
     /// <param name="payload">Payload of every build.</param>
     /// <param name="buffer">Destination of every frame; the frames are discarded.</param>
     /// <param name="count">Number of builds.</param>
     private static void _Emit<TStack>(
-        in FB.CreatedStack<TStack, FB.NoTrailer, FB.NoInterceptor> stack, ReadOnlySpan<byte> payload, Span<byte> buffer, int count)
+        in FB.CreatedStack<TStack, FB.NoTrailer, FB.NoInterceptor> stack, ReadOnlySpan<byte> payload, Span<byte> buffer,
+            int count)
         where TStack : struct, FB.IStackNode, FB.IStatelessStack
     {
         for (int i = 0; i < count; i++)

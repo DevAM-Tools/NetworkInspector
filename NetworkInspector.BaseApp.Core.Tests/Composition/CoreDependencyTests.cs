@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
@@ -29,7 +30,8 @@ internal sealed class CoreDependencyTests
             }
         }
 
-        string[] offending = [.. referenced.Where(name => _Forbidden.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal))).Distinct()];
+        string[] offending = [.. referenced.Where(name => _Forbidden.Any(prefix => name.StartsWith(prefix,
+            StringComparison.Ordinal))).Distinct()];
         await Assert.That(offending).IsEmpty();
         await Assert.That(seen).Contains("NetworkInspector.Plugins.Loader");
     }

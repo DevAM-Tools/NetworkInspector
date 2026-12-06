@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Loader;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Plugins.Loader;
 public static class PluginFailures
 {
     /// <summary>One-line description of an exception: short type name and message.</summary>
-    /// <param name="exception">The exception to describe; thrown by plugin code or by the runtime on its behalf.</param>
+    /// <param name="exception">The exception to describe; thrown by plugin code or by the runtime on its
+    /// behalf.</param>
     /// <returns><c>TypeName: message</c>, with every control character of the message (line breaks included) written as
     /// <c>\uXXXX</c>; <c>TypeName: (the message could not be read)</c> when the message getter throws.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
@@ -17,11 +19,16 @@ public static class PluginFailures
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        // Type name (the short name, without namespace) and message only, never the stack trace: the reason is one line, and the
-        // plugin log contract appends no stack trace either. The message comes from foreign code and is treated as plain text.
-        // The getter is foreign code too and can throw: this method runs inside the catch blocks that contain plugin failures, so a
-        // throw here would carry the plugin's failure out of the containment boundary and end the load, start, or shutdown of every
-        // other plugin. The type name is always available, so the description falls back to it. A getter that answers null
+        // Type name (the short name, without namespace) and message only, never the stack trace: the reason is one
+        // line, and the
+        // plugin log contract appends no stack trace either. The message comes from foreign code and is treated as
+        // plain text.
+        // The getter is foreign code too and can throw: this method runs inside the catch blocks that contain plugin
+        // failures, so a
+        // throw here would carry the plugin's failure out of the containment boundary and end the load, start, or
+        // shutdown of every
+        // other plugin. The type name is always available, so the description falls back to it. A getter that answers
+        // null
         // describes as an empty message.
         string message;
         try
@@ -40,7 +47,8 @@ public static class PluginFailures
     /// <param name="message">The foreign message.</param>
     /// <returns>The message itself when it holds no control character, else the escaped copy.</returns>
     /// <remarks>
-    /// Security: the message is foreign text; a line break would split a plugin row and forge a further log line (OWASP A09).
+    /// Security: the message is foreign text; a line break would split a plugin row and forge a further log line (OWASP
+    /// A09).
     /// Rejected: the 64-character cut of <see cref="PluginIdentityRules"/> (a failure reason needs its whole message).
     /// Perf: an ordinary message is returned without a copy; only a message with a control character is rebuilt.
     /// </remarks>

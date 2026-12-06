@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -113,7 +114,8 @@ internal sealed class JobTests
     [Test]
     public async Task JobCancelAfterDisposeDoesNotThrow()
     {
-        // The session disposes a job at shutdown while callers still hold its JobInfo; cancelling a finished job is a no-op.
+        // The session disposes a job at shutdown while callers still hold its JobInfo; cancelling a finished job is a
+        // no-op.
         Job job = _CreateJob(static _ => { });
         job.Start();
         job.Join();
@@ -135,7 +137,8 @@ internal sealed class JobTests
     [Test]
     public async Task JobCompletingAfterDisposeStillReachesItsTerminalStatus()
     {
-        // Shutdown with a timeout disposes a job whose thread still runs. When that thread ends, publishing the terminal
+        // Shutdown with a timeout disposes a job whose thread still runs. When that thread ends, publishing the
+        // terminal
         // status (which sets the completion event) must not throw on the disposed event.
         using ManualResetEventSlim gate = new(false);
         Job job = _CreateJob(ct => gate.Wait(TimeSpan.FromSeconds(30), ct));
@@ -243,7 +246,8 @@ internal sealed class JobTests
     [Test]
     public async Task ACutBeforeASurrogatePairKeepsThePairOut()
     {
-        // The 199th character is the high surrogate of an emoji: the display copy keeps 198 characters, never half a pair.
+        // The 199th character is the high surrogate of an emoji: the display copy keeps 198 characters, never half a
+        // pair.
         string name = new string('n', 198) + "\U0001F600" + new string('m', 20);
         string? threadName = null;
         using Job job = _CreateLibraryJob(Job.CreateManager(), name, _ => threadName = Thread.CurrentThread.Name);
@@ -395,7 +399,8 @@ internal sealed class JobTests
         {
             _ = session.TryAddJob("bound", "old overload", ct => gate.Wait(_Timeout, ct), out JobInfo? bound, out _);
             _ = session.TryAddJob(
-                "free", "independent", JobStackBinding.Independent, context => gate.Wait(_Timeout, context.CancellationToken), out JobInfo? free, out _);
+                "free", "independent", JobStackBinding.Independent, context => gate.Wait(_Timeout, context.CancellationToken),
+                    out JobInfo? free, out _);
 
             await Assert.That(bound!.Binding).IsEqualTo(JobStackBinding.StackBound);
             await Assert.That(bound.Generation).IsEqualTo(session.Generation);
@@ -470,7 +475,8 @@ internal sealed class JobTests
         {
             _ = session.TryAddJob("completes", "ends by itself", static _ => { }, out JobInfo? completes, out _);
             _ = session.TryAddJob("user", "cancelled by a user", ct => gate.Wait(_Timeout, ct), out JobInfo? user, out _);
-            _ = session.TryAddJob("fails", "throws", static _ => throw new InvalidOperationException("boom"), out JobInfo? fails, out _);
+            _ = session.TryAddJob("fails", "throws", static _ => throw new InvalidOperationException("boom"), out JobInfo? fails,
+                out _);
             _ = session.TryAddJob(
                 "shutdown",
                 "ended by the shutdown",
@@ -491,10 +497,13 @@ internal sealed class JobTests
             shutdownJob!.Join(); // Non-null: the add succeeded.
 
             await Assert.That(unsubscribed).IsTrue();
-            await Assert.That((completes.Status, completes.EndReason)).IsEqualTo((JobStatus.Completed, JobEndReason.Completed));
-            await Assert.That((user!.Status, user.EndReason)).IsEqualTo((JobStatus.Cancelled, JobEndReason.UserCancelled));
+            await Assert.That((completes.Status, completes.EndReason)).IsEqualTo((JobStatus.Completed, JobEndReason
+                .Completed));
+            await Assert.That((user!.Status, user.EndReason)).IsEqualTo((JobStatus.Cancelled, JobEndReason
+                .UserCancelled));
             await Assert.That((fails.Status, fails.EndReason)).IsEqualTo((JobStatus.Failed, JobEndReason.Failed));
-            await Assert.That((shutdownJob.Status, shutdownJob.EndReason)).IsEqualTo((JobStatus.Cancelled, JobEndReason.SessionShutdown));
+            await Assert.That((shutdownJob.Status, shutdownJob.EndReason)).IsEqualTo((JobStatus.Cancelled, JobEndReason
+                .SessionShutdown));
         }
         finally
         {
@@ -522,7 +531,8 @@ internal sealed class JobTests
                     {
                         JobStatus status = job.Status;
                         JobEndReason reason = job.EndReason;
-                        if (status is JobStatus.Completed or JobStatus.Cancelled or JobStatus.Failed && reason == JobEndReason.None)
+                        if (status is JobStatus.Completed or JobStatus.Cancelled or JobStatus.Failed && reason
+                            == JobEndReason.None)
                         {
                             bad++;
                         }
@@ -536,7 +546,8 @@ internal sealed class JobTests
 
             for (int i = 0; i < 20; i++)
             {
-                _ = session.TryAddJob("quick" + i.ToString(CultureInfo.InvariantCulture), "ends at once", static _ => { }, out JobInfo? job, out _);
+                _ = session.TryAddJob("quick" + i.ToString(CultureInfo.InvariantCulture), "ends at once", static _ => { },
+                    out JobInfo? job, out _);
                 job!.Join(); // Non-null: the add succeeded.
             }
 
@@ -551,8 +562,10 @@ internal sealed class JobTests
         }
     }
 
-    /// <summary>Listener that inspects the job list on every <c>OnJobsChanged</c> with a caller-supplied check.</summary>
-    private sealed class ReasonListener(Func<IReadOnlyList<JobInfo>, int> check, Action<int> report, Action sawTerminal) : ISessionListener
+    /// <summary>Listener that inspects the job list on every <c>OnJobsChanged</c> with a caller-supplied
+    /// check.</summary>
+    private sealed class ReasonListener(Func<IReadOnlyList<JobInfo>, int> check, Action<int> report, Action sawTerminal)
+        : ISessionListener
     {
         public string UiName => "ReasonListener";
 

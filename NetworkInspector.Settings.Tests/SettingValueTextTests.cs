@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
-/// <summary>The one text form of setting values: parsing per type, formatting, round trips, and the problem messages.</summary>
+/// <summary>The one text form of setting values: parsing per type, formatting, round trips, and the problem
+/// messages.</summary>
 internal sealed class SettingValueTextTests
 {
     #region Helpers
@@ -172,12 +174,14 @@ internal sealed class SettingValueTextTests
     {
         await Assert.That(SettingValueText.Format(_Parse(SettingType.Bool), SettingValue.Bool(true))).IsEqualTo("true");
         await Assert.That(SettingValueText.Format(_Parse(SettingType.F64), SettingValue.F64(0.1))).IsEqualTo("0.1");
-        await Assert.That(SettingValueText.Format(_Parse(SettingType.Bytes), SettingValue.Bytes([0xA, 0xB]))).IsEqualTo("0A0B");
+        await Assert.That(SettingValueText.Format(_Parse(SettingType.Bytes), SettingValue.Bytes([0xA, 0xB]))).IsEqualTo(
+            "0A0B");
         await Assert.That(SettingValueText.Format(_Protocol(), SettingValue.Enum("TCP", 1))).IsEqualTo("tcp");
         await Assert.That(SettingValueText.Format(_Parse(SettingType.String), SettingValue.String(" x "))).IsEqualTo(" x ");
         await Assert.That(SettingValueText.Format(_Parse(SettingType.StringArray), SettingValue.StringArray(["a", "b'c"])))
             .IsEqualTo("""["a","b'c"]""");
-        await Assert.That(SettingValueText.Format(_Parse(SettingType.F64Array), SettingValue.F64Array([1.5, 2]))).IsEqualTo("[1.5,2]");
+        await Assert.That(SettingValueText.Format(_Parse(SettingType.F64Array), SettingValue.F64Array([1.5, 2])))
+            .IsEqualTo("[1.5,2]");
     }
 
     [Test]
@@ -355,7 +359,8 @@ internal sealed class SettingValueTextTests
                 }
 
                 // The only contract is "never throws"; a success must also validate against the setting.
-                bool parsed = SettingValueText.TryParse(setting, new string(chars), out SettingValue value, out SettingProblem? problem);
+                bool parsed = SettingValueText.TryParse(setting, new string(chars), out SettingValue value,
+                    out SettingProblem? problem);
                 await Assert.That(parsed == (problem is null)).IsTrue();
                 if (parsed)
                 {
@@ -370,9 +375,12 @@ internal sealed class SettingValueTextTests
     {
         Setting setting = _Parse(SettingType.Bool);
 
-        await Assert.That(() => SettingValueText.TryParse(setting, null!, out _, out _)).Throws<ArgumentNullException>(); // null! is the input under test
-        await Assert.That(() => SettingValueText.TryParse(null!, "x", out _, out _)).Throws<ArgumentNullException>(); // null! is the input under test
-        await Assert.That(() => SettingValueText.Format(null!, SettingValue.Bool(true))).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => SettingValueText.TryParse(setting, null!, out _, out _))
+            .Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => SettingValueText.TryParse(null!, "x", out _, out _))
+            .Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => SettingValueText.Format(null!, SettingValue.Bool(true)))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion
@@ -385,8 +393,10 @@ internal sealed class SettingValueTextTests
         Setting tags = Setting.StringArray("t.tags", "Tags", "t", []);
         LimitValue limit = LimitValue.Of(10);
 
-        bool atLimit = SettingValueText.TryParse(tags, new string('a', 10), limit, out SettingValue value, out SettingProblem? atLimitProblem);
-        bool above = SettingValueText.TryParse(tags, new string('a', 11), limit, out _, out SettingProblem? aboveProblem);
+        bool atLimit = SettingValueText.TryParse(tags, new string('a', 10), limit, out SettingValue value,
+            out SettingProblem? atLimitProblem);
+        bool above = SettingValueText.TryParse(tags, new string('a', 11), limit, out _,
+            out SettingProblem? aboveProblem);
 
         await Assert.That(atLimit).IsTrue();
         await Assert.That(atLimitProblem).IsNull();
@@ -405,7 +415,8 @@ internal sealed class SettingValueTextTests
         string longText = new('x', 1_048_577);
 
         bool byDefault = SettingValueText.TryParse(text, longText, out _, out SettingProblem? problem);
-        bool withoutLimit = SettingValueText.TryParse(text, longText, LimitValue.Off, out SettingValue value, out SettingProblem? offProblem);
+        bool withoutLimit = SettingValueText.TryParse(text, longText, LimitValue.Off, out SettingValue value,
+            out SettingProblem? offProblem);
 
         await Assert.That(byDefault).IsFalse();
         await Assert.That(problem!.Kind).IsEqualTo(SettingProblemKind.TextTooLong);
@@ -419,8 +430,10 @@ internal sealed class SettingValueTextTests
     {
         Setting text = Setting.String("t.text", "Text", "t", "");
 
-        await Assert.That(() => SettingValueText.TryParse(text, "x", LimitValue.Of(0), out _, out _)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => SettingValueText.TryParse(text, "x", default, out _, out _)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SettingValueText.TryParse(text, "x", LimitValue.Of(0), out _, out _))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SettingValueText.TryParse(text, "x", default, out _, out _))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     #endregion

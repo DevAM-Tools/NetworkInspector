@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -46,7 +47,8 @@ public readonly struct WebSocketLayer : IStreamProducer
     private const byte _MaxOpcode = 0x0F;
 
     /// <summary>Largest control frame payload (RFC 6455 §5.5); control frames never use an extended length.</summary>
-    /// <remarks>FACT: the RFC 6455 control frame bound; <see cref="WebSocketFrameOptions.AllowMalformedControlFrame"/> lifts it for tests.</remarks>
+    /// <remarks>FACT: the RFC 6455 control frame bound; <see cref="WebSocketFrameOptions.AllowMalformedControlFrame"/>
+    /// lifts it for tests.</remarks>
     private const int _MaxControlPayloadLength = 125;
 
     /// <summary>Caller-owned payload view; referenced, not copied.</summary>
@@ -92,7 +94,8 @@ public readonly struct WebSocketLayer : IStreamProducer
         // RFC 6455 §5.5: control frames carry at most 125 bytes and must not be fragmented. A parser test that needs
         // the malformed frame opts in explicitly.
         bool isControl = (opcode & 0x08) != 0;
-        if (isControl && !options.AllowMalformedControlFrame && (payload.Length > _MaxControlPayloadLength || !options.Fin))
+        if (isControl && !options.AllowMalformedControlFrame && (payload.Length > _MaxControlPayloadLength || !options
+            .Fin))
         {
             throw new ArgumentException(
                 Invariant($"WebSocket control frame (opcode 0x{opcode:X1}) needs FIN and at most 125 payload bytes, ")
@@ -223,7 +226,8 @@ public readonly struct WebSocketLayer : IStreamProducer
     /// so key[0] = bits 31-24, key[1] = bits 23-16, etc.
     /// </remarks>
     /// <param name="src">Unmasked payload.</param>
-    /// <param name="dst">Destination of at least <paramref name="src"/> length; must not overlap <paramref name="src"/>.</param>
+    /// <param name="dst">Destination of at least <paramref name="src"/> length; must not overlap
+    /// <paramref name="src"/>.</param>
     /// <param name="key">32-bit masking key in network byte order.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _ApplyMask(ReadOnlySpan<byte> src, Span<byte> dst, uint key)

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Parquet;
 
 /// <summary>
-/// Tests for the Parquet dataset on an <see cref="IExportTarget"/>: the entries equal the files of a directory export, a refused
-/// entry is an export error with the target's reason and leaves the other entries closed and readable, and an empty export opens
+/// Tests for the Parquet dataset on an <see cref="IExportTarget"/>: the entries equal the files of a directory export,
+/// a refused
+/// entry is an export error with the target's reason and leaves the other entries closed and readable, and an empty
+/// export opens
 /// nothing.
 /// </summary>
 [Category("Slow")]
@@ -12,11 +15,13 @@ internal sealed class ParquetTargetTests
 {
     #region Helpers
 
-    /// <summary>The fixed entries of a hierarchy export in open order: export info, protocols, packets, topology.</summary>
+    /// <summary>The fixed entries of a hierarchy export in open order: export info, protocols, packets,
+    /// topology.</summary>
     private const int _FixedEntryCount = 4;
 
     /// <summary>Content of a shape with frame bytes and buffers switched on.</summary>
-    /// <param name="selected"><see langword="true"/> for the selected-fields shape, <see langword="false"/> for the hierarchy.</param>
+    /// <param name="selected"><see langword="true"/> for the selected-fields shape, <see langword="false"/> for the
+    /// hierarchy.</param>
     /// <returns>The content.</returns>
     private static ExportContent _Content(bool selected) =>
         (selected
@@ -98,8 +103,10 @@ internal sealed class ParquetTargetTests
         Packet[] packets = PacketGenerators.CreateEthernetUdpPackets(3);
         MemoryExportTarget target = new(seekable: false);
 
-        _Export(ParquetExporter.CreateBuilder().ToTarget(target).WithContent(_Content(selected)).WithWriteMode(mode), packets);
-        _Export(ParquetExporter.CreateBuilder().ToDirectory(folder).WithContent(_Content(selected)).WithWriteMode(mode), packets);
+        _Export(ParquetExporter.CreateBuilder().ToTarget(target).WithContent(_Content(selected)).WithWriteMode(mode),
+            packets);
+        _Export(ParquetExporter.CreateBuilder().ToDirectory(folder).WithContent(_Content(selected)).WithWriteMode(mode),
+            packets);
 
         string[] files = Directory.GetFiles(folder, "*.parquet", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(folder, file).Replace('\\', '/'))
@@ -110,7 +117,8 @@ internal sealed class ParquetTargetTests
         await Assert.That(entries.Length).IsGreaterThan(_FixedEntryCount - 1);
         foreach (string entry in entries)
         {
-            byte[] fileBytes = await File.ReadAllBytesAsync(Path.Combine(folder, entry.Replace('/', Path.DirectorySeparatorChar)));
+            byte[] fileBytes = await File.ReadAllBytesAsync(Path.Combine(folder, entry.Replace('/', Path
+                .DirectorySeparatorChar)));
             await Assert.That(target.IsClosed(entry)).IsTrue();
             await Assert.That(await _SchemaAndRows(target.Bytes(entry))).IsEqualTo(await _SchemaAndRows(fileBytes));
             await Assert.That(target.Bytes(entry).AsSpan().SequenceEqual(fileBytes)).IsTrue();
@@ -253,8 +261,10 @@ internal sealed class ParquetTargetTests
         await File.WriteAllTextAsync(foreignField, "mine");
         await File.WriteAllTextAsync(foreignParquet, "mine");
 
-        // A flat shape writes no topology and no buffers, so a stale copy of those two can only vanish through the clean-up.
-        _Export(ParquetExporter.CreateBuilder().ToDirectory(folder).WithContent(ExportContents.Selected(new FieldRequest("ip.src"))),
+        // A flat shape writes no topology and no buffers, so a stale copy of those two can only vanish through the
+        // clean-up.
+        _Export(ParquetExporter.CreateBuilder().ToDirectory(folder).WithContent(ExportContents.Selected(
+            new FieldRequest("ip.src"))),
             PacketGenerators.CreateEthernetUdpPackets(2));
 
         await Assert.That(File.Exists(staleField)).IsFalse();

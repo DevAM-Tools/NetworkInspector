@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Dns;
 
@@ -75,7 +76,8 @@ internal static class DnsDisplayTables
         foreach ((ushort code, string name) in knownTypes)
         {
             names[code] = name;
-            // Invariant formatting: display texts must not depend on the culture of the thread that first touches this table.
+            // Invariant formatting: display texts must not depend on the culture of the thread that first touches this
+            // table.
             displayTexts[code] = string.Create(CultureInfo.InvariantCulture, $"{name} ({code})");
         }
 
@@ -116,7 +118,8 @@ internal static class DnsDisplayTables
 
     #region DNS Classes
 
-    /// <summary>Precomputed 5-entry display text table for DNS classes 0-4; class 255 (ANY) is handled separately.</summary>
+    /// <summary>Precomputed 5-entry display text table for DNS classes 0-4; class 255 (ANY) is handled
+    /// separately.</summary>
     private static readonly string[] _ClassDisplayTexts =
     [
         "Reserved (0)",   // 0

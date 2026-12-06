@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -23,7 +24,8 @@ internal sealed class CanFdTsharkTests
 
     #region Frame builders
 
-    private static byte[] _BuildFdFrame(uint canId, ReadOnlySpan<byte> data, bool extended = false, bool brs = false, bool esi = false)
+    private static byte[] _BuildFdFrame(uint canId, ReadOnlySpan<byte> data, bool extended = false, bool brs = false,
+        bool esi = false)
     {
         SocketCanFdLayer canFd = new(canId, data, extended: extended, brs: brs, errorStateIndicator: esi);
         return FrameStack.Start(canFd).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);

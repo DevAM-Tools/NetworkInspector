@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
-/// <summary>The list state: checked input, follow and keep on growth, the reference item on replace, selection, go-to.</summary>
+/// <summary>The list state: checked input, follow and keep on growth, the reference item on replace, selection,
+/// go-to.</summary>
 public sealed class ListControllerTests
 {
     /// <summary>Rows of 20 px in a view of 600 px: 30 rows visible.</summary>
@@ -36,7 +38,8 @@ public sealed class ListControllerTests
         await Assert.That(list.Position).IsEqualTo(beforeStale);
         await Assert.That(list.Acknowledged).IsEqualTo(6);
         await Assert.That(list.Selection).IsSameReferenceAs(ListSelection.None);
-        await Assert.That(source.Reads.TrueForAll(static read => read.First >= 0 && read.First + read.Length <= 1000)).IsTrue();
+        await Assert.That(source.Reads.TrueForAll(static read => read.First >= 0 && read.First + read.Length <= 1000))
+            .IsTrue();
     }
 
     [Test]
@@ -164,7 +167,8 @@ public sealed class ListControllerTests
 
         _Replace(list, source, 0, item => item == 6 ? null : find(item));
 
-        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(5, 5), new ListRowRange(7, 9), new ListRowRange(20, 20)]);
+        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(5, 5), new ListRowRange(7, 9),
+            new ListRowRange(20, 20)]);
         await Assert.That(list.Selection.Active).IsEqualTo(20);
         await Assert.That(list.SelectionLeft).IsEqualTo(1);
     }
@@ -237,7 +241,8 @@ public sealed class ListControllerTests
 
         _Replace(list, source, -6);
 
-        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(11, 12), new ListRowRange(14, 15), new ListRowRange(26, 26)]);
+        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(11, 12), new ListRowRange(14, 15),
+            new ListRowRange(26, 26)]);
         await Assert.That(list.SelectionLeft).IsEqualTo(0);
     }
 
@@ -282,7 +287,9 @@ public sealed class ListControllerTests
         _SelectFiveToNineAndTwenty(list);
         source.Failing = (0, long.MaxValue);
         Func<long, long?> find = _Find(source);
-        Action throwing = () => _Replace(list, source, 0, item => item == 7 ? throw new InvalidOperationException("owner bug") : find(item));
+        Action throwing = () => _Replace(list, source, 0, item => item == 7
+            ? throw new InvalidOperationException("owner bug")
+            : find(item));
         await Assert.That(throwing).Throws<InvalidOperationException>();
 
         _Replace(list, source, 0);
@@ -299,13 +306,16 @@ public sealed class ListControllerTests
         source.CountNow = 1003;
         _Replace(list, source, -3);
 
-        // The rows are read again with other items (a source that changed its values in place): the read item is what is found.
+        // The rows are read again with other items (a source that changed its values in place): the read item is what
+        // is found.
         source.Failing = null;
         source.ValueOffset = 97;
         list.Retry(8);
         bool readAgain = list.Cache.State(8) == RowSlot.Ready;
         source.GenerationNow++;
-        list.ApplyChange(new RowSourceChange(source.CountNow, source.GenerationNow, true), static item => item == 105 ? 500 : null);
+        list.ApplyChange(new RowSourceChange(source.CountNow, source.GenerationNow, true), static item => item == 105
+            ? 500
+            : null);
 
         await Assert.That(readAgain).IsTrue();
         await Assert.That(list.Selection.Contains(500)).IsTrue();
@@ -335,7 +345,8 @@ public sealed class ListControllerTests
 
         _Replace(list, source, 0, item => item == 7 ? 1000 : find(item));
 
-        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(5, 6), new ListRowRange(8, 9), new ListRowRange(20, 20)]);
+        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(5, 6), new ListRowRange(8, 9),
+            new ListRowRange(20, 20)]);
         await Assert.That(list.SelectionLeft).IsEqualTo(1);
     }
 
@@ -460,7 +471,9 @@ public sealed class ListControllerTests
         _SelectFiveToNineAndTwenty(list);
         Func<long, long?> find = _Find(source);
 
-        Action throwing = () => _Replace(list, source, 0, item => item == 7 ? throw new InvalidOperationException("owner bug") : find(item));
+        Action throwing = () => _Replace(list, source, 0, item => item == 7
+            ? throw new InvalidOperationException("owner bug")
+            : find(item));
 
         await Assert.That(throwing).Throws<InvalidOperationException>();
     }
@@ -523,7 +536,8 @@ public sealed class ListControllerTests
         long? anchor = list.Selection.Anchor;
         _ = list.Pick(5, "8", (int)ListModifiers.Shift);
 
-        await Assert.That(added).IsEquivalentTo([new ListRowRange(2, 2), new ListRowRange(4, 6)], CollectionOrdering.Matching);
+        await Assert.That(added).IsEquivalentTo([new ListRowRange(2, 2), new ListRowRange(4, 6)], CollectionOrdering
+            .Matching);
         await Assert.That(active).IsEqualTo(6);
         await Assert.That(anchor).IsEqualTo(4);
         await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(4, 8)]);
@@ -538,7 +552,8 @@ public sealed class ListControllerTests
 
         _ = list.Press(4, "Down", 2, (int)(ListModifiers.Toggle | ListModifiers.Shift));
 
-        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(2, 2), new ListRowRange(4, 6)], CollectionOrdering.Matching);
+        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(2, 2), new ListRowRange(4, 6)],
+            CollectionOrdering.Matching);
         await Assert.That(list.Selection.Active).IsEqualTo(6);
         await Assert.That(list.Selection.Anchor).IsEqualTo(4);
     }
@@ -556,8 +571,10 @@ public sealed class ListControllerTests
 
         _Replace(list, source, -6);
 
-        // Rows 8 to 12 and 23 keep their remembered items; the added rows 24 and 25 were never read, so they leave and are counted.
-        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(11, 15), new ListRowRange(26, 26)], CollectionOrdering.Matching);
+        // Rows 8 to 12 and 23 keep their remembered items; the added rows 24 and 25 were never read, so they leave and
+        // are counted.
+        await Assert.That(list.Selection.Ranges).IsEquivalentTo([new ListRowRange(11, 15), new ListRowRange(26, 26)],
+            CollectionOrdering.Matching);
         await Assert.That(list.SelectionLeft).IsEqualTo(2);
     }
 
@@ -682,7 +699,8 @@ public sealed class ListControllerTests
         await Assert.That(list.Selection.Active).IsEqualTo(900);
     }
 
-    /// <summary>A started list over a computed source with rows of 20 px in a 600 px view (sequence 1 reports the sizes).</summary>
+    /// <summary>A started list over a computed source with rows of 20 px in a 600 px view (sequence 1 reports the
+    /// sizes).</summary>
     /// <param name="count">The rows.</param>
     /// <returns>The list, its source, and its logger.</returns>
     private static (ListController<long> List, ComputedSource Source, RecordingLogger Logger) _Create(long count)
@@ -702,7 +720,8 @@ public sealed class ListControllerTests
         ? row
         : null;
 
-    /// <summary>Selects rows 5 to 9 by click and Shift-click, then row 20 by Ctrl-click; row 20 is the keyboard row.</summary>
+    /// <summary>Selects rows 5 to 9 by click and Shift-click, then row 20 by Ctrl-click; row 20 is the keyboard
+    /// row.</summary>
     /// <param name="list">The list (sequences 2 to 4).</param>
     private static void _SelectFiveToNineAndTwenty(ListController<long> list)
     {
@@ -716,7 +735,8 @@ public sealed class ListControllerTests
     /// <param name="source">The source.</param>
     /// <param name="offset">The new value offset.</param>
     /// <param name="find">The find function the list gets; null for the source's reverse index.</param>
-    private static void _Replace(ListController<long> list, ComputedSource source, long offset, Func<long, long?>? find = null)
+    private static void _Replace(ListController<long> list, ComputedSource source, long offset, Func<long,
+        long?>? find = null)
     {
         source.ValueOffset = offset;
         source.GenerationNow++;

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SignalMessage;
 
@@ -125,7 +126,8 @@ internal static class SignalMessageBits
     }
 
     /// <summary>
-    /// Computes <c>maxRaw = (1 &lt;&lt; bitLength) - 1</c> with a safe 64-bit special case: <c>1UL &lt;&lt; 64</c> would
+    /// Computes <c>maxRaw = (1 &lt;&lt; bitLength) - 1</c> with a safe 64-bit special case: <c>1UL &lt;&lt; 64</c>
+    /// would
     /// shift by 0 (the shift count is masked to 6 bits), so 64 bits is answered with <see cref="ulong.MaxValue"/>.
     /// Out-of-range lengths are clamped (0 for non-positive) instead of throwing, because callers validate first.
     /// </summary>
@@ -173,7 +175,8 @@ internal static class SignalMessageBits
     /// Integer values beyond ±2^53 are rounded when converted to <see cref="double"/>; a float NaN or infinity stays
     /// NaN or infinity.
     /// </summary>
-    /// <param name="raw">Raw bit pattern from <see cref="ExtractRawUnchecked"/> (only the low bit-length bits set).</param>
+    /// <param name="raw">Raw bit pattern from <see cref="ExtractRawUnchecked"/> (only the low bit-length bits
+    /// set).</param>
     /// <param name="signal">Signal descriptor providing value type, bit length, factor, and offset.</param>
     /// <remarks>
     /// Perf: one switch on a byte per signal; sign extension is two shifts and the float views are register moves,

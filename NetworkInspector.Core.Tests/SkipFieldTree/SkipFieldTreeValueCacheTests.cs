@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -166,7 +167,8 @@ internal sealed class SkipFieldTreeValueCacheTests
         }
 
         await Assert.That(skip.GetSeries<ulong>(portId).Count).IsEqualTo(build.GetSeries<ulong>(portId).Count);
-        await Assert.That(skip.GetSeries<IPv6Address>(ipv6SrcId).Count).IsEqualTo(build.GetSeries<IPv6Address>(ipv6SrcId).Count);
+        await Assert.That(skip.GetSeries<IPv6Address>(ipv6SrcId).Count).IsEqualTo(build.GetSeries<IPv6Address>(
+            ipv6SrcId).Count);
         await Assert.That(skip.GetSeries<ulong>(ethSrcId).Count).IsEqualTo(build.GetSeries<ulong>(ethSrcId).Count);
         await Assert.That(skip.GetSeries<ulong>(portId)[0].Value).IsEqualTo(build.GetSeries<ulong>(portId)[0].Value);
         await Assert.That(skip.Series.Count).IsEqualTo(build.Series.Count);

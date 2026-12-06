@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
 /// <summary>The counter kind's reset <c>sample.counter.restart</c>: it sets the sample counter to the counter's
 /// <c>sample.counter.resetValue</c>, and after it answers ok a reset value that waited takes effect.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process over its own settings folder and calls it over
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process over its own settings folder and
+/// calls it over
 /// loopback REST.</remarks>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class SampleRestartTests
@@ -14,7 +16,8 @@ public sealed class SampleRestartTests
     /// <param name="scope">The scope, for example <c>counter:1</c>.</param>
     /// <param name="key">The key.</param>
     /// <returns>The state and the value text.</returns>
-    private static async Task<(string? State, string? Value)> _RowAsync(InProcessSample sample, string scope, string key)
+    private static async Task<(string? State, string? Value)> _RowAsync(InProcessSample sample, string scope,
+        string key)
     {
         (_, JsonDocument read) = await sample.PostCommandAsync("settings.read",
             JsonSerializer.Serialize(new Dictionary<string, string> { ["scope"] = scope, ["key"] = key }));
@@ -36,7 +39,8 @@ public sealed class SampleRestartTests
         (_, JsonDocument set) = await sample.PostCommandAsync("settings.set",
             JsonSerializer.Serialize(new Dictionary<string, string> { ["scope"] = scope, ["key"] = key, ["value"] = value }));
         set.Dispose();
-        (_, JsonDocument applied) = await sample.PostCommandAsync("settings.apply", JsonSerializer.Serialize(new Dictionary<string, string> { ["scope"] = scope }));
+        (_, JsonDocument applied) = await sample.PostCommandAsync("settings.apply", JsonSerializer.Serialize(new Dictionary<string,
+            string> { ["scope"] = scope }));
         applied.Dispose();
     }
 

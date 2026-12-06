@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
 /// Writes a legacy libpcap file (not PCAPNG) from frames: 24-byte global header with the microsecond magic
-/// <c>0xA1B2C3D4</c> in little-endian byte order, version 2.4, link type Ethernet, then a 16-byte record header and the bytes
+/// <c>0xA1B2C3D4</c> in little-endian byte order, version 2.4, link type Ethernet, then a 16-byte record header and the
+/// bytes
 /// of every frame. Test helper; the Core exporters write PCAPNG only, so legacy files need a writer of their own.
 /// </summary>
 internal static class LegacyPcapWriter

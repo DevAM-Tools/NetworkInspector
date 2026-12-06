@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Eval;
 
@@ -7,15 +8,18 @@ namespace NetworkInspector.Filter.Eval;
 /// <summary>
 /// A test applied to one transformed field value.
 /// <para>
-/// Implementations are structs (readonly, except <see cref="CapturePredicate"/>, which records the value it sees) and are
-/// passed to <see cref="FilterEvalContext.AnyValueMatches{TPredicate}"/> by <c>ref</c> through a generic type parameter,
+/// Implementations are structs (readonly, except <see cref="CapturePredicate"/>, which records the value it sees) and
+/// are
+/// passed to <see cref="FilterEvalContext.AnyValueMatches{TPredicate}"/> by <c>ref</c> through a generic type
+/// parameter,
 /// so the runtime specializes the walk per predicate and the test inlines without boxing or a
 /// delegate call. A class or an interface-typed argument would put a virtual call (and a heap object) on the per-value
 /// path of every packet.
 /// </para>
 /// <para>
 /// Implementations hold no shared mutable state apart from <see cref="CapturePredicate"/> (a per-call stack value), so
-/// they are as thread-safe as the data they reference; a <see cref="MatchesPredicate"/> shares an immutable, thread-safe
+/// they are as thread-safe as the data they reference; a <see cref="MatchesPredicate"/> shares an immutable,
+/// thread-safe
 /// <see cref="Regex"/>.
 /// </para>
 /// </summary>
@@ -29,7 +33,8 @@ internal interface IValuePredicate
 
 #region Predicates
 
-/// <summary>A colon literal can denote bytes or an address. Prepare both readings once for aliases of mixed field types.</summary>
+/// <summary>A colon literal can denote bytes or an address. Prepare both readings once for aliases of mixed field
+/// types.</summary>
 internal readonly struct BoundLiteral
 {
     private readonly FieldValueData _Value;
@@ -81,7 +86,8 @@ internal readonly struct SetPredicate(FieldValueData[] values) : IValuePredicate
     /// <inheritdoc />
     public bool Test(in FieldValueData value)
     {
-        // Linear scan through FilterCompare, so membership follows exactly the coercion rules of "==" (cross-type numbers,
+        // Linear scan through FilterCompare, so membership follows exactly the coercion rules of "==" (cross-type
+        // numbers,
         // booleans against 0/1). A hash set would need a hash consistent with that cross-type equality; literal sets in
         // filter expressions are short, so the scan is the simple and correct choice.
         foreach (BoundLiteral candidate in _Values)
@@ -103,7 +109,8 @@ internal readonly struct RangePredicate(FieldValueData low, FieldValueData high)
 
     /// <inheritdoc />
     public bool Test(in FieldValueData value) =>
-        FilterCompare.Compare(value, _Low.For(value.Type)) >= 0 && FilterCompare.Compare(value, _High.For(value.Type)) <= 0;
+        FilterCompare.Compare(value, _Low.For(value.Type)) >= 0 && FilterCompare.Compare(value, _High.For(value.Type))
+            <= 0;
 }
 
 /// <summary>Ordinal substring test on string values.</summary>
@@ -119,7 +126,8 @@ internal readonly struct ContainsPredicate(string needle) : IValuePredicate
 }
 
 /// <summary>
-/// Regular-expression test on string values. A <see cref="RegexMatchTimeoutException"/> from a backtracking pattern is not
+/// Regular-expression test on string values. A <see cref="RegexMatchTimeoutException"/> from a backtracking pattern is
+/// not
 /// handled here; <see cref="FilterRuntime.Matches"/> catches it once around the whole value walk.
 /// </summary>
 internal readonly struct MatchesPredicate(Regex regex) : IValuePredicate

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -16,14 +17,16 @@ internal sealed class TcpLayerWithOptionsTests
     /// <summary>Source MAC of the outer Ethernet header (00:11:22:33:44:55).</summary>
     private static readonly MacAddress _Src = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
 
-    /// <summary>Ethernet layer every frame of this class starts with; 14 header bytes, so IPv4 starts at offset 14.</summary>
+    /// <summary>Ethernet layer every frame of this class starts with; 14 header bytes, so IPv4 starts at offset
+    /// 14.</summary>
     /// <remarks>Initialized after <see cref="_Dst"/> and <see cref="_Src"/>, which it reads; keep this order.</remarks>
     private static readonly EthernetLayer _Eth = new(_Dst, _Src);
 
     /// <summary>IPv4 source address 192.168.0.1; also the source of the TCP pseudo-header checked below.</summary>
     private static readonly IPv4Address _SrcIp = new(0xC0A80001); // 192.168.0.1
 
-    /// <summary>IPv4 destination address 192.168.0.2; also the destination of the TCP pseudo-header checked below.</summary>
+    /// <summary>IPv4 destination address 192.168.0.2; also the destination of the TCP pseudo-header checked
+    /// below.</summary>
     private static readonly IPv4Address _DstIp = new(0xC0A80002); // 192.168.0.2
 
     #endregion
@@ -230,7 +233,8 @@ internal sealed class TcpLayerWithOptionsTests
 
     #region MSS option encoding
 
-    /// <summary>An MSS of 1460 is written right after the fixed header as kind 2, length 4, value 1460 big-endian.</summary>
+    /// <summary>An MSS of 1460 is written right after the fixed header as kind 2, length 4, value 1460
+    /// big-endian.</summary>
     [Test]
     public async Task MssOptionValueEncodedCorrectly()
     {

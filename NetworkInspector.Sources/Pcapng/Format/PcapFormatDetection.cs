@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -24,7 +25,8 @@ internal enum FileFormat
 /// <param name="Format">Detected file format.</param>
 /// <param name="ByteSwapped">
 /// Whether the file is big-endian. "Native" in the magic constants means little-endian: detection reads the magic as
-/// little-endian whatever the host is. The flag is passed on to <c>EndianReader</c>, which interprets it relative to the
+/// little-endian whatever the host is. The flag is passed on to <c>EndianReader</c>, which interprets it relative to
+/// the
 /// machine byte order; the two readings coincide on little-endian hosts (every supported x64 and ARM64 target).
 /// </param>
 /// <param name="NanosecondTimestamps">Whether the file uses nanosecond timestamps (legacy PCAP only).</param>

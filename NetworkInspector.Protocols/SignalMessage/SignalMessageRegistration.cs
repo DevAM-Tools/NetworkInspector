@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SignalMessage;
 
@@ -67,7 +68,8 @@ public static class SignalMessageRegistration
     /// <param name="config">Deserialized config on success; otherwise <see langword="null"/>.</param>
     /// <param name="warning">Set when deserialization fails; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> when the JSON was deserialized successfully.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is
+    /// <see langword="null"/>.</exception>
     public static bool TryLoadConfig(
         Stream stream,
         [NotNullWhen(true)] out SignalMessagesConfig? config,

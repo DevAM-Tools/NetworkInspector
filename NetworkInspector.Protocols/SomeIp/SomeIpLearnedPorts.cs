@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp;
 
-/// <summary>Endpoint announcements on one capture interface. Only ordered ingestion reads or updates this cache.</summary>
+/// <summary>Endpoint announcements on one capture interface. Only ordered ingestion reads or updates this
+/// cache.</summary>
 internal sealed class SomeIpLearnedPorts(ReadOnlySpan<ushort> ignore, Limit? limit = null)
 {
-    internal readonly record struct Endpoint(int Interface, byte Family, IPv6Address Address, ushort Port, int Vlan = -1);
+    internal readonly record struct Endpoint(int Interface, byte Family, IPv6Address Address, ushort Port, int Vlan =
+        -1);
 
     private readonly SomeIpPortSet _Ignore = SomeIpPortSet.Create(ignore);
     private readonly HashSet<Endpoint> _Endpoints = [];

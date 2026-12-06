@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core;
 
@@ -22,16 +23,19 @@ public enum StartMode : byte
 /// <param name="Identity">Who the application is; checked by <see cref="CoreBuilder.BuildAsync"/>.</param>
 /// <param name="Mode">How the application runs.</param>
 /// <param name="SettingsPath">The settings folder of this run, or <see langword="null"/> for the platform default
-/// (<see cref="SettingsManagerFactory.ResolvePath"/> of the layout); a relative path is made absolute against the working
+/// (<see cref="SettingsManagerFactory.ResolvePath"/> of the layout); a relative path is made absolute against the
+/// working
 /// directory at build.</param>
 /// <param name="Profile">The profile to open, or <see langword="null"/> for the remembered one.</param>
 /// <param name="RunOverrides">The <c>--set key=value</c> values of this run in command-line order; never saved.</param>
-/// <param name="AcceptLicensesHash">The license hash a person accepted on the command line, or <see langword="null"/>.</param>
+/// <param name="AcceptLicensesHash">The license hash a person accepted on the command line, or
+/// <see langword="null"/>.</param>
 /// <seealso cref="RunOverride"/>
 public sealed record CoreOptions(ApplicationIdentity Identity, StartMode Mode, string? SettingsPath, string? Profile,
     IReadOnlyList<RunOverride> RunOverrides, string? AcceptLicensesHash);
 
 /// <summary>One <c>--set key=value</c> of the command line: a setting value for this run only, never saved.</summary>
 /// <param name="Key">The setting key.</param>
-/// <param name="ValueText">The value in the text form of the setting (for a limit: a number with a unit, or <c>off</c>).</param>
+/// <param name="ValueText">The value in the text form of the setting (for a limit: a number with a unit, or
+/// <c>off</c>).</param>
 public sealed record RunOverride(string Key, string ValueText);

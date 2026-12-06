@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>Copying selected rows puts their copy texts on the clipboard in row order, bounded by <c>ui.copyRows</c>.</summary>
+/// <summary>Copying selected rows puts their copy texts on the clipboard in row order, bounded by
+/// <c>ui.copyRows</c>.</summary>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 [NotInParallel("clipboard")] // The browser clipboard is the system clipboard: one test at a time.
 public sealed class ListCopyJourneyTests : JourneyTest
@@ -28,7 +30,10 @@ public sealed class ListCopyJourneyTests : JourneyTest
         string after = await _ClipboardAsync(Page);
 
         await Assert.That(five).IsEqualTo(string.Join('\n', Enumerable.Range(5, 5).Select(static n => CopyLine(n))))
-            .Because(Invariant($"[{five.Length}] {five.Replace("\t", " | ", StringComparison.Ordinal).Replace("\n", " NL ", StringComparison.Ordinal)}"));
+            .Because(Invariant(
+                $"[{five.Length}] "
+                + $"{five.Replace("\t", " | ", StringComparison.Ordinal)
+                    .Replace("\n", " NL ", StringComparison.Ordinal)}"));
         await Assert.That(hit).Contains("Copying 10,000,000,000 rows");
         await Assert.That(hit).Contains("Limit: 10000 (setting ui.copyRows)");
         await Assert.That(after).IsEqualTo(five);
@@ -82,9 +87,12 @@ public sealed class ListCopyJourneyTests : JourneyTest
     /// <param name="number">The 0-based number.</param>
     /// <returns>The line.</returns>
     internal static string CopyLine(long number) => Invariant(
-        $"{number + 1}\t{DateTime.UnixEpoch.AddMilliseconds(number).ToString("O", CultureInfo.InvariantCulture)}\t{40 + (number % 1460)}\tItem {number + 1:N0}");
+        $"{number + 1}\t"
+        + $"{DateTime.UnixEpoch.AddMilliseconds(number).ToString("O", CultureInfo.InvariantCulture)}\t"
+        + $"{40 + (number % 1460)}\tItem {number + 1:N0}");
 
-    /// <summary>Selects rows <paramref name="first"/> to <paramref name="last"/> by click and Shift-click, then focuses the list.</summary>
+    /// <summary>Selects rows <paramref name="first"/> to <paramref name="last"/> by click and Shift-click, then focuses
+    /// the list.</summary>
     /// <param name="page">The page.</param>
     /// <param name="first">The first row.</param>
     /// <param name="last">The last row.</param>
@@ -97,7 +105,8 @@ public sealed class ListCopyJourneyTests : JourneyTest
         await ListJourneys.FocusAsync(page);
     }
 
-    /// <summary>Reads the clipboard of the page; line endings become a line feed (the Windows clipboard stores CR LF).</summary>
+    /// <summary>Reads the clipboard of the page; line endings become a line feed (the Windows clipboard stores CR
+    /// LF).</summary>
     /// <param name="page">The page.</param>
     /// <returns>The text.</returns>
     private static async Task<string> _ClipboardAsync(IPage page) =>

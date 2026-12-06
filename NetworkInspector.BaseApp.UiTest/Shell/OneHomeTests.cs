@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>One home per function: every entry of the app menu, the page rail, the Exit control (once per band), and the base pages'
+/// <summary>One home per function: every entry of the app menu, the page rail, the Exit control (once per band), and
+/// the base pages'
 /// top rows has a label of its own; theme, UI scale, and language have no control outside the Settings page.</summary>
-/// <remarks>Sync: the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs and the class names and data-* hooks of
+/// <remarks>
+/// Sync: the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs and the class names and data-*
+/// hooks of
 /// AppMenu.razor, PageRail.razor, and PageTopRow.razor.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with a plugin, two bands, every base page.
 public sealed class OneHomeTests : JourneyTest
@@ -18,7 +22,8 @@ public sealed class OneHomeTests : JourneyTest
           .map((e) => [e.dataset.menu, e.querySelector('.ni-menu-item-label')?.textContent.trim() ?? ''])
         """;
 
-    /// <summary>The first shown, closed submenu of the app menu that is not in the list of opened keys, or null.</summary>
+    /// <summary>The first shown, closed submenu of the app menu that is not in the list of opened keys, or
+    /// null.</summary>
     private const string _NextClosed = """
         (opened) => [...document.querySelectorAll('.ni-app-menu [data-menu][aria-haspopup=menu][aria-expanded=false]')]
           .filter((e) => e.checkVisibility() && !opened.includes(e.dataset.menu)).map((e) => e.dataset.menu)[0] ?? null
@@ -30,8 +35,10 @@ public sealed class OneHomeTests : JourneyTest
           .map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim()).filter((label) => label.length > 0)
         """;
 
-    /// <summary>The shown controls of theme, UI scale, or language: a setting field of those keys, a theme switch, or a control
-    /// whose name says so. A setting field without a box of its own (a compact row is <c>display: contents</c>) shows through its
+    /// <summary>The shown controls of theme, UI scale, or language: a setting field of those keys, a theme switch, or a
+    /// control
+    /// whose name says so. A setting field without a box of its own (a compact row is <c>display: contents</c>) shows
+    /// through its
     /// children.</summary>
     private const string _AppearanceControls = """
         () => {
@@ -80,26 +87,32 @@ public sealed class OneHomeTests : JourneyTest
             // The rail starts collapsed to icons: expanded, its labels show (the drawer's copy is never collapsed).
             await Shells.ExpandRailAsync(sample, Page);
 
-            // The shell's entries: every branch of the app menu with the page rail (in the drawer on a phone). No app menu entry is
+            // The shell's entries: every branch of the app menu with the page rail (in the drawer on a phone). No app
+            // menu entry is
             // named like a rail page.
             (IReadOnlyList<string> menu, IReadOnlyList<string> rail) = await _AppMenuAndRailAsync(width < 744);
             railLabels += rail.Count;
-            pageNamed.AddRange(menu.Intersect(rail, StringComparer.Ordinal).Select(label => Invariant($"{band}: {label}")));
+            pageNamed.AddRange(menu.Intersect(rail, StringComparer.Ordinal).Select(label => Invariant(
+                $"{band}: {label}")));
 
             // The one Exit control at the foot of the rail or the drawer counts once among the shell's labels.
             string[] exit = await Page.EvaluateAsync<string[]>(_Labels, "[data-test=rail-exit]");
             exitLabels += exit.Length;
             List<string> shell = [.. menu, .. rail, .. exit];
-            appearance.AddRange((await Page.EvaluateAsync<string[]>(_AppearanceControls)).Select(control => Invariant($"{band} menu: {control}")));
+            appearance.AddRange((await Page.EvaluateAsync<string[]>(_AppearanceControls)).Select(control => Invariant(
+                $"{band} menu: {control}")));
             await _CloseMenusAsync(width < 744);
 
-            twice.AddRange(shell.GroupBy(static label => label, StringComparer.Ordinal).Where(static group => group.Count() > 1)
+            twice.AddRange(shell.GroupBy(static label => label, StringComparer.Ordinal).Where(static group => group
+                .Count() > 1)
                 .Select(group => Invariant($"{band} shell: {group.Key}")));
 
-            // The top row of every base page: its tools repeat no shell label and none of their own; appearance only on Settings.
+            // The top row of every base page: its tools repeat no shell label and none of their own; appearance only on
+            // Settings.
             foreach (string id in _BasePages)
             {
-                // Settings on its profile tab, searched for the ui keys, so the appearance rows show (the probe that the check sees them).
+                // Settings on its profile tab, searched for the ui keys, so the appearance rows show (the probe that
+                // the check sees them).
                 string parameters = id == "settings"
                     ? "{\"page\":\"settings\",\"parameters\":{\"tab\":\"profile\",\"search\":\"ui.\"}}"
                     : Invariant($"{{\"page\":\"{id}\"}}");
@@ -111,7 +124,8 @@ public sealed class OneHomeTests : JourneyTest
                 }
 
                 string[] tools = await Page.EvaluateAsync<string[]>(_Labels, "[data-test=top-row] [data-test=page-top] button, [data-test=top-row] [data-test=page-top] a");
-                twice.AddRange(tools.Concat(shell.Distinct(StringComparer.Ordinal)).GroupBy(static label => label, StringComparer.Ordinal)
+                twice.AddRange(tools.Concat(shell.Distinct(StringComparer.Ordinal)).GroupBy(static label => label,
+                    StringComparer.Ordinal)
                     .Where(static group => group.Count() > 1).Select(group => Invariant($"{band} {id}: {group.Key}")));
                 string[] controls = await Page.EvaluateAsync<string[]>(_AppearanceControls);
                 if (id == "settings")
@@ -133,9 +147,11 @@ public sealed class OneHomeTests : JourneyTest
         await Assert.That(settingsAppearance).IsGreaterThanOrEqualTo(6);
     }
 
-    /// <summary>Opens the app menu (the drawer on a phone), opens every branch in turn, and collects the label of every node once,
+    /// <summary>Opens the app menu (the drawer on a phone), opens every branch in turn, and collects the label of every
+    /// node once,
     /// and the page rail's labels.</summary>
-    /// <param name="phone">Whether the window is in the phone band: the drawer holds the menu, inline, and the pages.</param>
+    /// <param name="phone">Whether the window is in the phone band: the drawer holds the menu, inline, and the
+    /// pages.</param>
     /// <returns>The labels: one per node key of the app menu, and one per rail entry.</returns>
     private async Task<(IReadOnlyList<string> Menu, IReadOnlyList<string> Rail)> _AppMenuAndRailAsync(bool phone)
     {

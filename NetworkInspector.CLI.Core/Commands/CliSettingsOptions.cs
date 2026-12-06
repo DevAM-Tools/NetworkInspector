@@ -1,29 +1,41 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// Options for commands that load settings: <c>--profile</c>, <c>--settings-path</c>, and <c>--set &lt;key&gt;=&lt;value&gt;</c>
+/// Options for commands that load settings: <c>--profile</c>, <c>--settings-path</c>, and
+/// <c>--set &lt;key&gt;=&lt;value&gt;</c>
 /// (repeatable). Immutable.
 /// <para>
-/// <c>--set</c> overrides one setting for the current run only; nothing is written. The value uses the text form of the setting
-/// (a limit takes a number with a unit word such as <c>64MiB</c>, or <c>off</c>). The loader limits of the settings library
-/// (<c>settings.maxFileSize</c>, <c>settings.maxJsonDepth</c>, <c>settings.folderLockTimeout</c>, <c>settings.maxGroupFiles</c>,
-/// <c>settings.maxTextLength</c>) are in effect before the first settings file is read, so an override can let a run load a file
+/// <c>--set</c> overrides one setting for the current run only; nothing is written. The value uses the text form of the
+/// setting
+/// (a limit takes a number with a unit word such as <c>64MiB</c>, or <c>off</c>). The loader limits of the settings
+/// library
+/// (<c>settings.maxFileSize</c>, <c>settings.maxJsonDepth</c>, <c>settings.folderLockTimeout</c>,
+/// <c>settings.maxGroupFiles</c>,
+/// <c>settings.maxTextLength</c>) are in effect before the first settings file is read, so an override can let a run
+/// load a file
 /// that the stored limit would skip. A repeated key keeps its first position and takes the last value.
 /// </para>
 /// </summary>
-/// <param name="SettingsPath">Base folder of the settings, or <see langword="null"/> for the default of the platform.</param>
-/// <param name="Profile">Profile name, or <see langword="null"/> for <see cref="SettingsProfiles.DefaultProfile"/>.</param>
-/// <param name="Overrides">The <c>--set</c> pairs (key, text) in the order given, one per key; applied for this run only.</param>
-internal sealed record CliSettingsOptions(string? SettingsPath, string? Profile, IReadOnlyList<KeyValuePair<string, string>> Overrides)
+/// <param name="SettingsPath">Base folder of the settings, or <see langword="null"/> for the default of the
+/// platform.</param>
+/// <param name="Profile">Profile name, or <see langword="null"/> for
+/// <see cref="SettingsProfiles.DefaultProfile"/>.</param>
+/// <param name="Overrides">The <c>--set</c> pairs (key, text) in the order given, one per key; applied for this run
+/// only.</param>
+internal sealed record CliSettingsOptions(string? SettingsPath, string? Profile, IReadOnlyList<KeyValuePair<string,
+    string>> Overrides)
 {
-    /// <summary>The options when none is given: the platform default folder, the profile <c>default</c>, and no override.</summary>
+    /// <summary>The options when none is given: the platform default folder, the profile <c>default</c>, and no
+    /// override.</summary>
     internal static CliSettingsOptions Defaults { get; } = new(null, null, []);
 }
 
 /// <summary>
-/// Collects the settings options while a command walks its arguments; every command calls <see cref="TryConsume"/> first for
+/// Collects the settings options while a command walks its arguments; every command calls <see cref="TryConsume"/>
+/// first for
 /// each argument, so the options behave the same everywhere. Not thread-safe; used by one parser.
 /// </summary>
 internal sealed class CliSettingsOptionsBuilder
@@ -84,7 +96,8 @@ internal sealed class CliSettingsOptionsBuilder
 
     #region Override text
 
-    /// <summary>Adds one <c>--set</c> pair; a key that was given before keeps its position and takes the new value.</summary>
+    /// <summary>Adds one <c>--set</c> pair; a key that was given before keeps its position and takes the new
+    /// value.</summary>
     /// <param name="text">The argument after <c>--set</c>: <c>key=value</c>.</param>
     /// <exception cref="CliUsageException">The text has no <c>=</c> or an empty key.</exception>
     private void _AddOverride(string text)
@@ -120,7 +133,8 @@ internal sealed class CliSettingsOptionsBuilder
             : line[..64] + "…";
     }
 
-    /// <summary>The usage error for a flag that <c>--set</c> replaced; it names the replacement with the value the user gave.</summary>
+    /// <summary>The usage error for a flag that <c>--set</c> replaced; it names the replacement with the value the user
+    /// gave.</summary>
     /// <param name="args">All arguments of the command.</param>
     /// <param name="index">Position of the removed flag.</param>
     /// <param name="flag">The removed flag as the user types it.</param>

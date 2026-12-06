@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Dashboard;
 
@@ -12,21 +13,26 @@ public sealed class DetachedPageModelTests
 
     [Test]
     public async Task GateClosedShowsGate() =>
-        await Assert.That(DetachedPageModel.Decide(false, _Column(WidgetPlacement.Detached))).IsEqualTo(DetachedMode.Gate);
+        await Assert.That(DetachedPageModel.Decide(false, _Column(WidgetPlacement.Detached))).IsEqualTo(DetachedMode
+            .Gate);
 
     [Test]
-    public async Task MissingColumnShowsGone() => await Assert.That(DetachedPageModel.Decide(true, null)).IsEqualTo(DetachedMode.Gone);
+    public async Task MissingColumnShowsGone() => await Assert.That(DetachedPageModel.Decide(true, null)).IsEqualTo(
+        DetachedMode.Gone);
 
     [Test]
     public async Task DockedShowsNotice() =>
-        await Assert.That(DetachedPageModel.Decide(true, _Column(WidgetPlacement.Docked))).IsEqualTo(DetachedMode.Docked);
+        await Assert.That(DetachedPageModel.Decide(true, _Column(WidgetPlacement.Docked))).IsEqualTo(DetachedMode
+            .Docked);
 
     [Test]
     public async Task DetachedShowsWidget() =>
-        await Assert.That(DetachedPageModel.Decide(true, _Column(WidgetPlacement.Detached))).IsEqualTo(DetachedMode.Shown);
+        await Assert.That(DetachedPageModel.Decide(true, _Column(WidgetPlacement.Detached))).IsEqualTo(DetachedMode
+            .Shown);
 }
 
-/// <summary>The process-wide window counts: the last release returns the widget; reloads and the person's Return stay quiet.</summary>
+/// <summary>The process-wide window counts: the last release returns the widget; reloads and the person's Return stay
+/// quiet.</summary>
 public sealed class DetachedWindowsTests
 {
     /// <summary>The widget of the tests.</summary>
@@ -36,7 +42,8 @@ public sealed class DetachedWindowsTests
     public async Task LastReleaseReturnsWidget()
     {
         ConcurrentQueue<WidgetId> returned = new();
-        DetachedWindows windows = new(widget => { returned.Enqueue(widget); return Task.FromResult<CommandErrorCode?>(null); }, new Lists.RecordingLogger());
+        DetachedWindows windows = new(widget => { returned.Enqueue(widget); return Task.FromResult<CommandErrorCode?>(
+            null); }, new Lists.RecordingLogger());
         windows.Attach(_Widget);
         await windows.ReleaseAsync(_Widget, returnAtZero: true);
 
@@ -48,7 +55,8 @@ public sealed class DetachedWindowsTests
     public async Task ReleaseWithOtherWindowOpenKeepsDetached()
     {
         int returns = 0;
-        DetachedWindows windows = new(_ => { returns++; return Task.FromResult<CommandErrorCode?>(null); }, new Lists.RecordingLogger());
+        DetachedWindows windows = new(_ => { returns++; return Task.FromResult<CommandErrorCode?>(null); },
+            new Lists.RecordingLogger());
         windows.Attach(_Widget);
         windows.Attach(_Widget);
         await windows.ReleaseAsync(_Widget, returnAtZero: true);
@@ -83,7 +91,8 @@ public sealed class DetachedWindowsTests
     public async Task ReleaseWithoutReturnAtZeroRunsNoCommand()
     {
         int returns = 0;
-        DetachedWindows windows = new(_ => { returns++; return Task.FromResult<CommandErrorCode?>(null); }, new Lists.RecordingLogger());
+        DetachedWindows windows = new(_ => { returns++; return Task.FromResult<CommandErrorCode?>(null); },
+            new Lists.RecordingLogger());
         windows.Attach(_Widget);
         await windows.ReleaseAsync(_Widget, returnAtZero: false);
         await windows.ReleaseAsync(_Widget, returnAtZero: true);
@@ -125,8 +134,10 @@ public sealed class DetachLauncherTests
     {
         List<WidgetId> returned = [];
         List<string> warnings = [];
-        DetachLauncher launcher = new(new AnsweringScript(false), widget => { returned.Add(widget); return Task.CompletedTask; }, warnings.Add,
-            new FixedTexts(), new DesktopHostState(), static _ => Task.FromResult<CommandErrorCode?>(null), static _ => { }, "Test");
+        DetachLauncher launcher = new(new AnsweringScript(false), widget => { returned.Add(widget); return Task
+            .CompletedTask; }, warnings.Add,
+            new FixedTexts(), new DesktopHostState(), static _ => Task.FromResult<CommandErrorCode?>(null), static _ =>
+                { }, "Test");
         bool opened = await launcher.OpenAsync(new WidgetId(3), CancellationToken.None);
 
         await Assert.That(opened).IsFalse();
@@ -138,8 +149,10 @@ public sealed class DetachLauncherTests
     public async Task OpenedWindowKeepsTheWidgetDetached()
     {
         List<WidgetId> returned = [];
-        DetachLauncher launcher = new(new AnsweringScript(true), widget => { returned.Add(widget); return Task.CompletedTask; }, static _ => { },
-            new FixedTexts(), new DesktopHostState(), static _ => Task.FromResult<CommandErrorCode?>(null), static _ => { }, "Test");
+        DetachLauncher launcher = new(new AnsweringScript(true), widget => { returned.Add(widget); return Task
+            .CompletedTask; }, static _ => { },
+            new FixedTexts(), new DesktopHostState(), static _ => Task.FromResult<CommandErrorCode?>(null), static _ =>
+                { }, "Test");
         bool opened = await launcher.OpenAsync(new WidgetId(3), CancellationToken.None);
 
         await Assert.That(opened).IsTrue();
@@ -153,7 +166,8 @@ public sealed class DetachLauncherTests
         public BaseTexts Current { get; } = new();
     }
 
-    /// <summary>A script runtime whose module import answers a module that answers <c>openDetached</c> with a fixed result.</summary>
+    /// <summary>A script runtime whose module import answers a module that answers <c>openDetached</c> with a fixed
+    /// result.</summary>
     /// <param name="opened">The answer of <c>openDetached</c>.</param>
     private sealed class AnsweringScript(bool opened) : IJSRuntime, IJSObjectReference
     {
@@ -161,7 +175,8 @@ public sealed class DetachLauncherTests
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => _Answer<TValue>(identifier);
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             _Answer<TValue>(identifier);
 
         /// <inheritdoc/>

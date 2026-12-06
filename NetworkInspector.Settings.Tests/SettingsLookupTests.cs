@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -34,7 +35,8 @@ internal sealed class SettingsLookupTests
         await Assert.That(setting?.Name).IsEqualTo("tcp.max_tracked_streams");
         await Assert.That(otherCase).IsFalse();
         await Assert.That(none).IsNull();
-        await Assert.That(() => manager.TryGetSetting(null!, out _)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => manager.TryGetSetting(null!, out _))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion
@@ -103,7 +105,8 @@ internal sealed class SettingsLookupTests
         using SettingsManager manager = _Manager();
 
         await Assert.That(() => manager.FindSimilar("x", 0)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => manager.FindSimilar(null!, 1)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => manager.FindSimilar(null!, 1))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion

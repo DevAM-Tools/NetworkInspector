@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -113,11 +114,13 @@ internal sealed class SomeIpLayerTests
         }
     }
 
-    /// <summary>A manual offset of 0x10000000, one above the 28-bit field, throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A manual offset of 0x10000000, one above the 28-bit field, throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task SomeIpTpRejectsAnUnrepresentableManualOffset()
     {
-        await Assert.That(() => new SomeIpTpLayer(1, 2, tpOffsetIn16Bytes: 0x1000_0000)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new SomeIpTpLayer(1, 2, tpOffsetIn16Bytes: 0x1000_0000))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary>Service ID 0xABCD is written big-endian into bytes 0–1 of the SOME/IP header.</summary>
@@ -142,7 +145,8 @@ internal sealed class SomeIpLayerTests
         await Assert.That(methodId).IsEqualTo((ushort)0x8001);
     }
 
-    /// <summary>Message type <see cref="SomeIpMessageType.Response"/> is written into byte 14 of the SOME/IP header.</summary>
+    /// <summary>Message type <see cref="SomeIpMessageType.Response"/> is written into byte 14 of the SOME/IP
+    /// header.</summary>
     [Test]
     public async Task SomeIpLayerMessageTypeWrittenAtOffset14()
     {
@@ -170,7 +174,8 @@ internal sealed class SomeIpLayerTests
         await Assert.That(length).IsEqualTo(8u);
     }
 
-    /// <summary>With a 100-byte payload the Length field is 108 (8 header bytes after the field plus the payload).</summary>
+    /// <summary>With a 100-byte payload the Length field is 108 (8 header bytes after the field plus the
+    /// payload).</summary>
     [Test]
     public async Task SomeIpLayerLengthIsCorrectWithPayload()
     {

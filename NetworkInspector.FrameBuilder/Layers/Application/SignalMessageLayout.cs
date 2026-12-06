@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -51,7 +52,8 @@ public sealed class SignalMessageLayout
     }
 
     /// <summary>Static signals — always present in every emitted frame.</summary>
-    /// <exception cref="ArgumentException">A signal has an invalid start bit, width, byte order or numeric encoding.</exception>
+    /// <exception cref="ArgumentException">A signal has an invalid start bit, width, byte order or numeric
+    /// encoding.</exception>
     public ImmutableArray<SignalSpec> Signals
     {
         get;
@@ -73,7 +75,8 @@ public sealed class SignalMessageLayout
     }
 
     /// <summary>Multiplexer groups; only the group matching the active selector value is rendered.</summary>
-    /// <exception cref="ArgumentException">A group signal has an invalid start bit, width, byte order or numeric encoding.</exception>
+    /// <exception cref="ArgumentException">A group signal has an invalid start bit, width, byte order or numeric
+    /// encoding.</exception>
     public ImmutableArray<MuxGroupSpec> MuxGroups
     {
         get;
@@ -103,14 +106,18 @@ public sealed class SignalMessageLayout
 
     #region Geometry validation
 
-    /// <summary>Checks the finished layout against its declared length, after all init properties have been assigned.</summary>
+    /// <summary>Checks the finished layout against its declared length, after all init properties have been
+    /// assigned.</summary>
     /// <returns>The payload prefix that can contain signal bits. The remaining bytes are padding.</returns>
     /// <exception cref="ArgumentException">
-    /// The selector has an invalid start bit, width or byte order, or the signals need more than <see cref="ByteLength"/>.
+    /// The selector has an invalid start bit, width or byte order, or the signals need more than
+    /// <see cref="ByteLength"/>.
     /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">A <see cref="MuxGroupSpec.MuxValue"/> exceeds the selector width.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A <see cref="MuxGroupSpec.MuxValue"/> exceeds the selector
+    /// width.</exception>
     /// <remarks>
-    /// The mux group check runs here and not in the <see cref="MuxGroups"/> initializer: an object initializer may assign
+    /// The mux group check runs here and not in the <see cref="MuxGroups"/> initializer: an object initializer may
+    /// assign
     /// <see cref="Mux"/> after <see cref="MuxGroups"/>, so only the finished layout knows the selector width.
     /// </remarks>
     internal int GetRequiredBytes()
@@ -145,14 +152,16 @@ public sealed class SignalMessageLayout
         return required;
     }
 
-    /// <summary>Computes the exclusive end byte in Intel or Motorola bit order without adding widths to a potentially large start bit.</summary>
+    /// <summary>Computes the exclusive end byte in Intel or Motorola bit order without adding widths to a potentially
+    /// large start bit.</summary>
     /// <param name="name">Signal or selector name for diagnostics.</param>
     /// <param name="startBit">First wire bit according to the byte order.</param>
     /// <param name="width">Field width in bits.</param>
     /// <param name="endian">Wire byte order.</param>
     /// <returns>Number of payload bytes needed to include the last bit.</returns>
     /// <exception cref="ArgumentException">
-    /// <paramref name="startBit"/> is negative, <paramref name="width"/> is outside 1 to 64, or <paramref name="endian"/> is undefined.
+    /// <paramref name="startBit"/> is negative, <paramref name="width"/> is outside 1 to 64, or
+    /// <paramref name="endian"/> is undefined.
     /// </exception>
     private static int _EndByte(string name, int startBit, int width, SignalEndian endian)
     {
@@ -182,7 +191,8 @@ public sealed class SignalMessageLayout
                 throw new ArgumentException(Invariant($"Float signal '{signal.Name}' needs 32 or 64 bits, received {signal.BitLength}."), nameof(signals));
             }
 
-            if (signal.ValueEncoding is not (SignalValueEncoding.Unsigned or SignalValueEncoding.Signed or SignalValueEncoding.Float))
+            if (signal.ValueEncoding is not (SignalValueEncoding.Unsigned or SignalValueEncoding
+                .Signed or SignalValueEncoding.Float))
             {
                 throw new ArgumentException(Invariant($"Signal '{signal.Name}' has an unknown value encoding."), nameof(signals));
             }
@@ -206,7 +216,8 @@ public sealed class SignalMessageLayout
 /// The bit-numbering follows the dissector convention in <c>SignalMessageProtocol</c>:
 /// for big-endian, <see cref="StartBit"/> is the MSB position; for little-endian, it is the LSB position.
 /// </remarks>
-/// <param name="Name">Layout-local encoder key. The test JSON bridge writes the parser field name as <c>{message}.{Name}</c>.</param>
+/// <param name="Name">Layout-local encoder key. The test JSON bridge writes the parser field name as
+/// <c>{message}.{Name}</c>.</param>
 /// <param name="UiName">Human-readable signal UI name written into JSON <c>ui_name</c>.</param>
 /// <param name="StartBit">Bit position of the signal start (MSB for big-endian, LSB for little-endian).</param>
 /// <param name="BitLength">Number of bits to encode (1-64).</param>
@@ -217,7 +228,8 @@ public sealed class SignalMessageLayout
 /// </param>
 /// <param name="Offset">Linear scaling offset: physical = value * factor + offset. Finite.</param>
 /// <param name="Unit">Physical unit string (e.g. <c>"rpm"</c>, <c>"°C"</c>); pass-through to parser/UAT.</param>
-/// <exception cref="ArgumentOutOfRangeException"><paramref name="Factor"/> or <paramref name="Offset"/> is NaN or infinite.</exception>
+/// <exception cref="ArgumentOutOfRangeException"><paramref name="Factor"/> or <paramref name="Offset"/> is NaN or
+/// infinite.</exception>
 public readonly record struct SignalSpec(
     string Name,
     string UiName,
@@ -289,7 +301,8 @@ public readonly record struct SignalSpec(
 /// Multiplexer selector: a small bit-field within the same PDU that selects
 /// which <see cref="MuxGroupSpec"/> is currently active.
 /// </summary>
-/// <param name="Name">Layout-local mux encoder key. The test JSON bridge writes the parser field name as <c>{message}.{Name}</c>.</param>
+/// <param name="Name">Layout-local mux encoder key. The test JSON bridge writes the parser field name as
+/// <c>{message}.{Name}</c>.</param>
 /// <param name="UiName">Multiplexer UI name written into JSON <c>ui_name</c>.</param>
 /// <param name="StartBit">Bit position of the selector (same convention as <see cref="SignalSpec.StartBit"/>).</param>
 /// <param name="BitLength">Number of bits in the selector (1-64).</param>
@@ -310,10 +323,12 @@ public readonly record struct MuxGroupSpec(ulong MuxValue)
 {
     #region Construction and signals
 
-    /// <summary>Creates a group that renders <paramref name="signals"/> while the selector equals <paramref name="muxValue"/>.</summary>
+    /// <summary>Creates a group that renders <paramref name="signals"/> while the selector equals
+    /// <paramref name="muxValue"/>.</summary>
     /// <param name="muxValue">Selector value that activates this group.</param>
     /// <param name="signals">Signals of the group; empty for a group without signals.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="signals"/> is a default (uninitialized) array.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="signals"/> is a default (uninitialized)
+    /// array.</exception>
     /// <remarks>
     /// The layout validates each signal when the group is assigned to <see cref="SignalMessageLayout.MuxGroups"/>,
     /// so this constructor checks only that the array exists.
@@ -347,7 +362,8 @@ public readonly record struct MuxGroupSpec(ulong MuxValue)
 /// dispatch-table preferences: the same binding is emitted in three places
 /// to keep all consumers in lock-step.
 /// </remarks>
-/// <param name="Table">Dispatch-table name (e.g. <c>"can.id"</c>, <c>"pdu_transport.id"</c>, <c>"udp.port"</c>).</param>
+/// <param name="Table">Dispatch-table name (e.g. <c>"can.id"</c>, <c>"pdu_transport.id"</c>,
+/// <c>"udp.port"</c>).</param>
 /// <param name="Key">Key value at which this PDU is registered.</param>
 public readonly record struct DispatchBinding(string Table, ulong Key);
 
@@ -356,9 +372,13 @@ public readonly record struct DispatchBinding(string Table, ulong Key);
 #region Value encodings and byte orders
 
 /// <summary>
-/// How a <see cref="SignalSpec"/> carries its value in its bits; the counterpart of the parser's JSON <c>value_type</c>.
+/// How a <see cref="SignalSpec"/> carries its value in its bits; the counterpart of the parser's JSON
+/// <c>value_type</c>.
 /// </summary>
-/// <remarks>Sync: SignalMessageConfigBridge omits the unsigned default and writes <c>signed</c> or <c>float</c> for typed signals.</remarks>
+/// <remarks>
+/// Sync: SignalMessageConfigBridge omits the unsigned default and writes <c>signed</c> or <c>float</c> for typed
+/// signals.
+/// </remarks>
 public enum SignalValueEncoding : byte
 {
     /// <summary>Plain binary number (0 to 2^n − 1).</summary>

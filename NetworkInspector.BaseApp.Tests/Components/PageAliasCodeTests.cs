@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The alias <c>licenses</c> on the web side: the address the page host reads, the first HTML of <c>/licenses</c>, and
+/// <summary>The alias <c>licenses</c> on the web side: the address the page host reads, the first HTML of
+/// <c>/licenses</c>, and
 /// <c>ui.navigate</c> over REST, each landing on About at its licenses part.</summary>
 public sealed class PageAliasCodeTests
 {
     [Test]
     public async Task TheLicensesAddressReadsAsAboutAtItsLicensesPart()
     {
-        bool ok = PageHost.TryResolveAddress("licenses", string.Empty, out string? address, out string query, out string? problem);
+        bool ok = PageHost.TryResolveAddress("licenses", string.Empty, out string? address, out string query,
+            out string? problem);
         bool json = PageQuery.TryToJson("about", typeof(AboutPageParameters), query, out string? parameters, out _);
         _ = PageRegistry.TryResolveAlias(BasePages.LicensesId, out PageRef? alias);
 
@@ -39,7 +42,8 @@ public sealed class PageAliasCodeTests
     [Arguments("Licenses", "")]
     public async Task EveryOtherAddressStaysAsItIs(string? given, string givenQuery)
     {
-        bool ok = PageHost.TryResolveAddress(given, givenQuery, out string? address, out string query, out string? problem);
+        bool ok = PageHost.TryResolveAddress(given, givenQuery, out string? address, out string query,
+            out string? problem);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(problem).IsNull();

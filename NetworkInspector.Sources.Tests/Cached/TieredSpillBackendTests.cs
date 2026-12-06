@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Cached;
 
 /// <summary>
 /// Unit and fault-injection tests for <see cref="FileSpillStorage"/>, <see cref="SpillThreadMemo"/>, and
-/// <see cref="TieredSpillBackend"/> (RAM-first lazy spill, mixed/jumbo round-trip, 2Q scan resistance, KiB weights above
+/// <see cref="TieredSpillBackend"/> (RAM-first lazy spill, mixed/jumbo round-trip, 2Q scan resistance, KiB weights
+/// above
 /// 2 GiB, 0600 / exclusive permissions, CRC32C bit-flip fail-closed, disk-full capping, and cleanup).
 /// Thread-safety: stateless test fixture; each test uses its own <see cref="TestRunTemp"/> folder.
 /// </summary>
@@ -46,7 +48,8 @@ internal sealed class TieredSpillBackendTests
         return (registry, ifaceId);
     }
 
-    /// <summary>Fault-injecting wrapper over <see cref="ISpillStorage"/> for deterministic disk-full and bit-flip tests.</summary>
+    /// <summary>Fault-injecting wrapper over <see cref="ISpillStorage"/> for deterministic disk-full and bit-flip
+    /// tests.</summary>
     private sealed class FaultInjectingSpillStorage(ISpillStorage inner) : ISpillStorage
     {
         public bool FailNextAppendWithDiskFull { get; set; }
@@ -141,7 +144,8 @@ internal sealed class TieredSpillBackendTests
 
             Frame? last = backend.TryGet(499, registry, CancellationToken.None);
             await Assert.That(last).IsNotNull();
-            await Assert.That(last!.Value.Data.Span.SequenceEqual(_MakeFrame(499, 1_024, ifaceId, registry).Data.Span)).IsTrue();
+            await Assert.That(last!.Value.Data.Span.SequenceEqual(_MakeFrame(499, 1_024, ifaceId, registry).Data.Span))
+                .IsTrue();
         }
 
         await Assert.That(Directory.GetFileSystemEntries(dir)).IsEmpty();
@@ -151,7 +155,8 @@ internal sealed class TieredSpillBackendTests
 
     #region Disk spill and jumbo round-trip tests
 
-    /// <summary>Verifies mixed 0 B, 64 B, 1,518 B, 128 KiB, and 2 MiB (> MemoryBudget) frames spill and round-trip bit-for-bit.</summary>
+    /// <summary>Verifies mixed 0 B, 64 B, 1,518 B, 128 KiB, and 2 MiB (> MemoryBudget) frames spill and round-trip
+    /// bit-for-bit.</summary>
     [Test]
     public async Task MixedAndSuperJumboFramesSpillAndRoundTripBitIdentically()
     {
@@ -196,9 +201,11 @@ internal sealed class TieredSpillBackendTests
 
             await Assert.That(backend.IsSpillingToDisk).IsTrue();
             await Assert.That(backend.SpilledBytes).IsGreaterThan(0L);
-            await Assert.That(backend.ResidentPayloadBytes).IsLessThanOrEqualTo((1L << 20) + CachedFrameSourceOptions.DefaultSpillBlockSize);
+            await Assert.That(backend.ResidentPayloadBytes).IsLessThanOrEqualTo((1L << 20) + CachedFrameSourceOptions
+                .DefaultSpillBlockSize);
 
-            // Verify critical indices (empty, small, MTU, 128 KiB jumbo, mid-stream, 2 MiB super-jumbo, tail empty & MTU).
+            // Verify critical indices (empty, small, MTU, 128 KiB jumbo, mid-stream, 2 MiB super-jumbo, tail empty &
+            // MTU).
             int[] checkIds = [0, 1, 2, 3, 100, 2_500, lengths.Count - 3, lengths.Count - 2, lengths.Count - 1];
             for (int c = 0; c < checkIds.Length; c++)
             {
@@ -221,7 +228,8 @@ internal sealed class TieredSpillBackendTests
 
     #region 2Q scan resistance and >2 GiB KiB weighting tests
 
-    /// <summary>Verifies Am-promoted blocks survive a 2 MiB jumbo read + 10x cold linear scan, memo hits, and 8 GiB budget.</summary>
+    /// <summary>Verifies Am-promoted blocks survive a 2 MiB jumbo read + 10x cold linear scan, memo hits, and 8 GiB
+    /// budget.</summary>
     [Test]
     public async Task TwoQueuePromotedBlocksSurviveJumboAndColdScanAndLargeBudgetConstructs()
     {
@@ -281,7 +289,8 @@ internal sealed class TieredSpillBackendTests
             await Assert.That(backend.TryGet(hotIds[i], registry, CancellationToken.None)).IsNotNull();
         }
 
-        // Read the 2 MiB super-jumbo frame (must bypass 2Q without flushing A1in or Am) and scan cold frames across 10x MemoryBudget.
+        // Read the 2 MiB super-jumbo frame (must bypass 2Q without flushing A1in or Am) and scan cold frames across 10x
+        // MemoryBudget.
         await Assert.That(backend.TryGet(jumboFrameId, registry, CancellationToken.None)).IsNotNull();
         for (int id = 200; id < totalNormalFrames; id += 15)
         {
@@ -340,7 +349,8 @@ internal sealed class TieredSpillBackendTests
 
         await Assert.That(Directory.GetFileSystemEntries(dir)).IsEmpty();
 
-        // 2. Active spill file enforces Unix 0600 / Windows FileShare.None and detects single-bit corruption via CRC32C.
+        // 2. Active spill file enforces Unix 0600 / Windows FileShare.None and detects single-bit corruption via
+        // CRC32C.
         CachedFrameSourceOptions options = new()
         {
             EnableDiskSpill = true,
@@ -390,7 +400,8 @@ internal sealed class TieredSpillBackendTests
             faultStorage.CorruptReadOffset = null;
             Frame? intact = backend.TryGet(0, registry, CancellationToken.None);
             await Assert.That(intact).IsNotNull();
-            await Assert.That(intact!.Value.Data.Span.SequenceEqual(_MakeFrame(0, 1_000, ifaceId, registry).Data.Span)).IsTrue();
+            await Assert.That(intact!.Value.Data.Span.SequenceEqual(_MakeFrame(0, 1_000, ifaceId, registry).Data.Span))
+                .IsTrue();
 
             // Double dispose is idempotent.
             backend.Dispose();
@@ -406,7 +417,8 @@ internal sealed class TieredSpillBackendTests
             .Throws<ArgumentException>();
     }
 
-    /// <summary>Verifies simulated disk-full <see cref="IOException"/> caps capture cleanly while keeping earlier frames readable.</summary>
+    /// <summary>Verifies simulated disk-full <see cref="IOException"/> caps capture cleanly while keeping earlier
+    /// frames readable.</summary>
     [Test]
     public async Task DiskFullIoExceptionCapsBackendAndKeepsEarlierFramesReadable()
     {

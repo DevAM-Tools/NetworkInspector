@@ -1,18 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Plugin;
 
-/// <summary>The trust-boundary limits of the sample plugin: one declaration per limit, registered as application settings by the
-/// plugin (<see cref="SamplePlugin.Configure"/>) and read through their live holders. Immutable static data; thread-safe.</summary>
-/// <remarks>Every limit has a finite default for the reference machine (8 logical processors, 16 GB), a hard range, <c>off</c>
-/// allowed, and seven texts. The end user changes it on the Settings page (Limits, part Sample plugin), with the command
+/// <summary>The trust-boundary limits of the sample plugin: one declaration per limit, registered as application
+/// settings by the
+/// plugin (<see cref="SamplePlugin.Configure"/>) and read through their live holders. Immutable static data;
+/// thread-safe.</summary>
+/// <remarks>Every limit has a finite default for the reference machine (8 logical processors, 16 GB), a hard range,
+/// <c>off</c>
+/// allowed, and seven texts. The end user changes it on the Settings page (Limits, part Sample plugin), with the
+/// command
 /// <c>settings.set</c>, or for one run with <c>--set</c>.</remarks>
 public static class SamplePluginLimits
 {
     /// <summary>The longest text <c>sampleplugin.emit</c> accepts, in characters.</summary>
-    /// <remarks>Threat: an agent sends a huge text that becomes one message, which the Messages page, the log, and every agent that
-    /// reads the messages then carry. Value: 1,000 characters, 1 to 1,000,000, off allowed. Configurable by the end user (Settings
-    /// page, settings.set, --set). Secure by default: the text comes from agents and other clients. A hit refuses the command with
+    /// <remarks>Threat: an agent sends a huge text that becomes one message, which the Messages page, the log, and
+    /// every agent that
+    /// reads the messages then carry. Value: 1,000 characters, 1 to 1,000,000, off allowed. Configurable by the end
+    /// user (Settings
+    /// page, settings.set, --set). Secure by default: the text comes from agents and other clients. A hit refuses the
+    /// command with
     /// <c>LimitExceeded</c> and the hit sentence; nothing is emitted, nothing is cut.</remarks>
     public static LimitDefinition EmitTextSize { get; } = new("sampleplugin.emitTextSize", LimitUnits.Count, 1_000, 1, 1_000_000,
         new LimitTexts(

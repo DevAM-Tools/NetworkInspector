@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.TestPlugins;
 
-/// <summary>Adds a command, a subject kind, and two actions that name the command it adds itself: one for the base kind <c>job</c>,
+/// <summary>Adds a command, a subject kind, and two actions that name the command it adds itself: one for the base kind
+/// <c>job</c>,
 /// one for its own kind <c>thing</c>.</summary>
 [PluginEntry("Test.Action", "Action Plugin", "Adds actions for its own command.")]
 public sealed class ActionPlugin : ITestPlugin
@@ -71,12 +73,14 @@ public sealed class ActionBadIdPlugin : ITestPlugin
     public void Configure(TestPluginBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.AddAction(new ActionDefinition("Bad", LocalText.Fixed("Bad"), null, LocalText.Fixed("Bad"), null, AppCommands.Status.Name,
+        builder.AddAction(new ActionDefinition("Bad", LocalText.Fixed("Bad"), null, LocalText.Fixed("Bad"), null, AppCommands
+            .Status.Name,
             static _ => "{}"));
     }
 }
 
-/// <summary>Adds a command and an action that names a command nobody adds: its commit fails and publishes nothing.</summary>
+/// <summary>Adds a command and an action that names a command nobody adds: its commit fails and publishes
+/// nothing.</summary>
 [PluginEntry("Test.ActionMissingCommand", "Action Missing Command Plugin", "Names a command that does not exist.")]
 public sealed class ActionMissingCommandPlugin : ITestPlugin
 {

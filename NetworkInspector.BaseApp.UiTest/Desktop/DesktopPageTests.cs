@@ -1,17 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Desktop;
 
-/// <summary>The page side of the desktop window in headless Edge: a document opened with <c>host=desktop</c> turns off the browser keys
+/// <summary>The page side of the desktop window in headless Edge: a document opened with <c>host=desktop</c> turns off
+/// the browser keys
 /// and the context menu and talks to the clipboard through the bridge. A stand-in for the WebView's message channel
 /// (<c>invokeCSharpAction</c>) records the requests and answers them as the bridge does.</summary>
-/// <remarks>No desktop window opens: the shell's own side is proven on the headless platform (NetworkInspector.BaseApp.Desktop.Tests).
+/// <remarks>No desktop window opens: the shell's own side is proven on the headless platform
+/// (NetworkInspector.BaseApp.Desktop.Tests).
 /// Sync: NetworkInspector.BaseApp/wwwroot/js/desktop-host.js (request shape, <c>window.niDesktop.answer</c>).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class DesktopPageTests : JourneyTest
 {
     /// <summary>The stand-in channel: records each request and answers it like the bridge (a write ok, a read with
-    /// <c>window.__niPasteText ?? ''</c>, optional refusal via <c>window.__niPasteRefuse</c>, or oversized byte length via
+    /// <c>window.__niPasteText ?? ''</c>, optional refusal via <c>window.__niPasteRefuse</c>, or oversized byte length
+    /// via
     /// <c>window.__niPasteOversized</c>).</summary>
     private const string _Channel = """
         window.__niSent = [];
@@ -28,7 +32,8 @@ public sealed class DesktopPageTests : JourneyTest
         };
         """;
 
-    /// <summary>Records whether the last keydown and contextmenu were prevented (a bubbling listener runs after the guards).</summary>
+    /// <summary>Records whether the last keydown and contextmenu were prevented (a bubbling listener runs after the
+    /// guards).</summary>
     private const string _Probe = "() => { window.__prevented = {}; for (const type of ['keydown', 'contextmenu']) {"
         + " window.addEventListener(type, (e) => { window.__prevented[type] = e.defaultPrevented; }); } }";
 
@@ -105,7 +110,8 @@ public sealed class DesktopPageTests : JourneyTest
     {
         await using UiSample sample = await _OpenDesktopDocumentAsync();
 
-        // The settled list means the page rendered and attached its paste listener; the desktop marker stays in the cookie.
+        // The settled list means the page rendered and attached its paste listener; the desktop marker stays in the
+        // cookie.
         await Lists.ListJourneys.OpenAsync(Page, sample);
         _ = await Page.EvaluateAsync("() => { window.__niPasteText = 'x'.repeat(10000); }");
 

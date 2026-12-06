@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// The scan cache: what survives a round trip, which files and entries it refuses (another format version, a damaged entry, a
+/// The scan cache: what survives a round trip, which files and entries it refuses (another format version, a damaged
+/// entry, a
 /// null license field), what it never writes, and that concurrent writers leave a readable file.
 /// </summary>
 internal sealed class ScanCacheTests
@@ -23,7 +25,8 @@ internal sealed class ScanCacheTests
     /// <summary>Changes the written cache document and saves it back.</summary>
     private static void _Edit(string cacheFile, Action<System.Text.Json.Nodes.JsonNode> edit)
     {
-        System.Text.Json.Nodes.JsonNode document = Expect.NotNull(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cacheFile)));
+        System.Text.Json.Nodes.JsonNode document = Expect.NotNull(System.Text.Json.Nodes.JsonNode.Parse(File
+            .ReadAllText(cacheFile)));
         edit(document);
         File.WriteAllText(cacheFile, document.ToJsonString());
     }

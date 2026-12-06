@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -35,7 +36,8 @@ internal sealed class IcmpV4TimeExceededLayerTests
         await Assert.That(buf[0]).IsEqualTo((byte)11);
     }
 
-    /// <summary>A layer built without a code writes <see cref="IcmpV4TimeExceededLayer.CodeTtlExceeded"/> into byte 1.</summary>
+    /// <summary>A layer built without a code writes <see cref="IcmpV4TimeExceededLayer.CodeTtlExceeded"/> into byte
+    /// 1.</summary>
     [Test]
     public async Task WriteHeaderDefaultCodeIsTtlExceeded()
     {
@@ -88,7 +90,8 @@ internal sealed class IcmpV4TimeExceededLayerTests
         await Assert.That(buf[3]).IsEqualTo((byte)0).Because("checksum low byte must be 0 before PostFix");
     }
 
-    /// <summary>The <see cref="FixPhase.InnerChecksum"/> phase writes the one's-complement checksum 0xF4FF of the default header.</summary>
+    /// <summary>The <see cref="FixPhase.InnerChecksum"/> phase writes the one's-complement checksum 0xF4FF of the
+    /// default header.</summary>
     [Test]
     public async Task ApplyPostFixAutoChecksumComputesOnesComplementOverFullMessage()
     {
@@ -109,7 +112,8 @@ internal sealed class IcmpV4TimeExceededLayerTests
             .Because("one's complement of [0x0B00,0x0000,0x0000,0x0000] = 0xF4FF");
     }
 
-    /// <summary>A pinned checksum 0xDEAD is written verbatim in the checksum phase instead of the computed value.</summary>
+    /// <summary>A pinned checksum 0xDEAD is written verbatim in the checksum phase instead of the computed
+    /// value.</summary>
     [Test]
     public async Task ApplyPostFixExplicitChecksumWritesExplicitValueVerbatim()
     {

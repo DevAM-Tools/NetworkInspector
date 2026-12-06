@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests.Analysis;
 
@@ -65,7 +66,8 @@ internal sealed class PrunePlanTests
         return text.ToString();
     }
 
-    /// <summary>The materialized candidate set in the same notation (<c>n</c> for every id when it cannot prune).</summary>
+    /// <summary>The materialized candidate set in the same notation (<c>n</c> for every id when it cannot
+    /// prune).</summary>
     private static string _Materialized(Filter filter, PacketIndex index, int count)
     {
         if (!filter.TryBuildCandidates(index, out RoaringBitmap? candidates))
@@ -267,7 +269,8 @@ internal sealed class PrunePlanTests
 
     #region Retention
 
-    /// <summary>Builds an index, queries it through <paramref name="filter"/>, and returns only a weak handle to it.</summary>
+    /// <summary>Builds an index, queries it through <paramref name="filter"/>, and returns only a weak handle to
+    /// it.</summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static WeakReference _QueryTemporaryIndex(Stack stack, Filter filter, bool useView)
     {

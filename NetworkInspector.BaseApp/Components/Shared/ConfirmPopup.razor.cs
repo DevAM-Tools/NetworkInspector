@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>The view of <see cref="BasePopups.Confirm"/>: the statement and two buttons, Cancel first (it has the focus, so Enter
+/// <summary>The view of <see cref="BasePopups.Confirm"/>: the statement and two buttons, Cancel first (it has the
+/// focus, so Enter
 /// alone never confirms); a destructive confirm is marked and described as such.</summary>
 public partial class ConfirmPopup
 {
@@ -25,5 +27,6 @@ public partial class ConfirmPopup
 
     /// <summary>Confirms.</summary>
     /// <returns>A task.</returns>
-    private async Task _ConfirmAsync() => _Refusal = await AnswerAsync(BasePopups.ConfirmButton, new ConfirmResult(true)).ConfigureAwait(true);
+    private async Task _ConfirmAsync() => _Refusal = await AnswerAsync(BasePopups.ConfirmButton, new ConfirmResult(
+        true)).ConfigureAwait(true);
 }

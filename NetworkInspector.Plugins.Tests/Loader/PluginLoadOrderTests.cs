@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -30,7 +31,8 @@ public sealed class OrderBuiltInPlugin : IPlugin
     }
 }
 
-/// <summary>Load order: built-ins first, then files by path, entry types by name; the stop is the exact reverse of the start.</summary>
+/// <summary>Load order: built-ins first, then files by path, entry types by name; the stop is the exact reverse of the
+/// start.</summary>
 [Category("Slow")] // Slow by design: compiles two plugin assemblies (Roslyn).
 internal sealed class PluginLoadOrderTests
 {
@@ -64,7 +66,8 @@ internal sealed class PluginLoadOrderTests
         {
             if (!contexts.TryGetValue(record.Identity.Name, out PluginContext? context))
             {
-                context = new PluginContext(record.Identity.Name, log, data.FilePath(record.Identity.Name), application, profile);
+                context = new PluginContext(record.Identity.Name, log, data.FilePath(record.Identity.Name), application,
+                    profile);
                 contexts.Add(record.Identity.Name, context);
             }
 
@@ -72,7 +75,8 @@ internal sealed class PluginLoadOrderTests
         }
 
         PluginLoadReport loaded = await harness.LoadAsync([z, m], [typeof(OrderBuiltInPlugin)]);
-        PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, ContextFor, TimeSpan.FromSeconds(5),
+        PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, ContextFor,
+            TimeSpan.FromSeconds(5),
             LoaderHarness.Texts, CancellationToken.None);
         await PluginLifecycle.StopAsync(started, ContextFor, TimeSpan.FromSeconds(5), LoaderHarness.Texts);
         foreach (PluginContext context in contexts.Values)

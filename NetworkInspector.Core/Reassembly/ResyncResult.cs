@@ -1,9 +1,11 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Reassembly;
 
 /// <summary>
-/// The answer of an <see cref="IResyncHeuristic"/>: how many buffered bytes to discard to reach the next sync point, or a
+/// The answer of an <see cref="IResyncHeuristic"/>: how many buffered bytes to discard to reach the next sync point, or
+/// a
 /// failure when none was found. Build it with <see cref="Skip"/> or <see cref="Failure"/>; <c>default</c> is a success
 /// that skips 0 bytes, which makes no progress, so a heuristic never returns it.
 /// </summary>
@@ -15,7 +17,8 @@ public readonly record struct ResyncResult
     /// <summary>Whether resynchronization was successful.</summary>
     public bool IsSuccess => SkipBytes >= 0;
 
-    /// <summary>Creates a result with the given skip count; the factories are the only callers and pass -1 or a checked value.</summary>
+    /// <summary>Creates a result with the given skip count; the factories are the only callers and pass -1 or a checked
+    /// value.</summary>
     /// <param name="skipBytes">Bytes to skip (at least 0), or -1 for a failure.</param>
     private ResyncResult(int skipBytes) => SkipBytes = skipBytes;
 
@@ -23,7 +26,8 @@ public readonly record struct ResyncResult
     public static ResyncResult Failure => new(-1);
 
     /// <summary>Skip the given number of bytes to resynchronize.</summary>
-    /// <param name="bytes">Number of buffered bytes to discard, counted from the start of the data the heuristic saw; not negative.</param>
+    /// <param name="bytes">Number of buffered bytes to discard, counted from the start of the data the heuristic saw;
+    /// not negative.</param>
     /// <returns>A successful result that carries <paramref name="bytes"/>.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="bytes"/> is negative.</exception>
     public static ResyncResult Skip(int bytes)
@@ -43,7 +47,8 @@ public interface IResyncHeuristic
 {
     /// <summary>Returns the heuristic for a stream direction's resolved message budget.</summary>
     /// <param name="maximum">Effective maximum complete PDU size, including framing.</param>
-    /// <returns>This instance for size-independent heuristics. A size-sensitive heuristic can return an immutable snapshot.</returns>
+    /// <returns>This instance for size-independent heuristics. A size-sensitive heuristic can return an immutable
+    /// snapshot.</returns>
     /// <remarks>Called once when a stream direction opens, before processing its bytes.</remarks>
     IResyncHeuristic WithMaximumPdu(int maximum) => this;
 
@@ -51,7 +56,8 @@ public interface IResyncHeuristic
     /// <param name="data">The contiguous buffered bytes, starting at the position where detection failed.</param>
     /// <returns>
     /// The number of bytes to discard (counted from the start of <paramref name="data"/>), or a failure when no
-    /// sync point is found. A success should make progress: skipping 0 bytes would leave the same bytes in front and the same detection failure would recur.
+    /// sync point is found. A success should make progress: skipping 0 bytes would leave the same bytes in front and
+    /// the same detection failure would recur.
     /// </returns>
     ResyncResult Resync(ReadOnlySpan<byte> data);
 }

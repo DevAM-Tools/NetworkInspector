@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using FailingStream = NetworkInspector.Exporters.Tests.Helpers.TestStreams.FailingStream;
 
@@ -12,7 +13,8 @@ internal sealed class TextExporterTests
 {
     #region Offering packets
 
-    /// <summary>Offers a packet that the exporter must accept; a refusal ends the test here instead of leaving the checks below vacuous.</summary>
+    /// <summary>Offers a packet that the exporter must accept; a refusal ends the test here instead of leaving the
+    /// checks below vacuous.</summary>
     /// <param name="exporter">The exporter.</param>
     /// <param name="packet">The packet.</param>
     /// <exception cref="InvalidOperationException">The exporter refused the packet.</exception>
@@ -28,7 +30,8 @@ internal sealed class TextExporterTests
 
     #region Basic output
 
-    /// <summary>Proves that a single packet produces output that starts the packet with a numbered header line.</summary>
+    /// <summary>Proves that a single packet produces output that starts the packet with a numbered header
+    /// line.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task SinglePacketProducesOutput()
@@ -48,7 +51,8 @@ internal sealed class TextExporterTests
         await Assert.That(text.Contains("Packet 1", StringComparison.Ordinal)).IsTrue();
     }
 
-    /// <summary>Proves that several packets are all written, each with its numbered header, and counted as packets and as written.</summary>
+    /// <summary>Proves that several packets are all written, each with its numbered header, and counted as packets and
+    /// as written.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task MultiplePacketsAllWritten()
@@ -95,7 +99,8 @@ internal sealed class TextExporterTests
 
     #region Detail levels and escaped control characters
 
-    /// <summary>Proves that the Standard level separates packets with a blank line that comes after the packet's field tree.</summary>
+    /// <summary>Proves that the Standard level separates packets with a blank line that comes after the packet's field
+    /// tree.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task DetailLevelStandardContainsSeparatorBlankLine()
@@ -205,7 +210,8 @@ internal sealed class TextExporterTests
         await Assert.That(text).Contains("  Bytes: AA BB CC");
     }
 
-    /// <summary>Proves that the Standard and Summary levels leave out a raw-bytes leaf but keep its container; Summary also leaves out value fields.</summary>
+    /// <summary>Proves that the Standard and Summary levels leave out a raw-bytes leaf but keep its container; Summary
+    /// also leaves out value fields.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task StandardAndSummaryOmitARawBytesLeafButKeepTheContainer()
@@ -241,7 +247,8 @@ internal sealed class TextExporterTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>Proves that control characters in a value and in a custom text are written as visible escapes and cannot forge a packet header.</summary>
+    /// <summary>Proves that control characters in a value and in a custom text are written as visible escapes and
+    /// cannot forge a packet header.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AControlCharacterInAValueIsWrittenEscaped()
@@ -257,10 +264,12 @@ internal sealed class TextExporterTests
         await Assert.That(text.Contains('\u001b', StringComparison.Ordinal)).IsFalse();
         await Assert.That(text.Contains('\r', StringComparison.Ordinal)).IsFalse();
         await Assert.That(text.Contains("\nPacket 99", StringComparison.Ordinal)).IsFalse();
-        await Assert.That(text.Split('\n').Count(static line => line.StartsWith("Packet ", StringComparison.Ordinal))).IsEqualTo(1);
+        await Assert.That(text.Split('\n').Count(static line => line.StartsWith("Packet ", StringComparison.Ordinal))).IsEqualTo(
+            1);
     }
 
-    /// <summary>Proves that the selected-fields and all-fields shapes escape control characters the same way as the tree.</summary>
+    /// <summary>Proves that the selected-fields and all-fields shapes escape control characters the same way as the
+    /// tree.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AControlCharacterIsEscapedInTheFlatShapesToo()
@@ -310,7 +319,8 @@ internal sealed class TextExporterTests
     [Test]
     public async Task MaxTextLengthZeroDoesNotTruncate()
     {
-        // A string value of 1000 characters is far over the default limit of 256; with the limit 0 its line is written whole and
+        // A string value of 1000 characters is far over the default limit of 256; with the limit 0 its line is written
+        // whole and
         // without the ellipsis.
         using CustomFieldPacketFactory factory = new();
         string value = new('x', 1000);
@@ -324,7 +334,8 @@ internal sealed class TextExporterTests
 
         bool accepted = exporter.OnPacket(packet);
         exporter.OnFinish();
-        string line = Encoding.UTF8.GetString(ms.ToArray()).Split('\n').First(static l => l.StartsWith("  Text: ", StringComparison.Ordinal));
+        string line = Encoding.UTF8.GetString(ms.ToArray()).Split('\n').First(static l => l.StartsWith("  Text: ",
+            StringComparison.Ordinal));
 
         await Assert.That(accepted).IsTrue();
         await Assert.That(line).IsEqualTo("  Text: " + value);
@@ -358,7 +369,8 @@ internal sealed class TextExporterTests
 
     #region Counters and write errors
 
-    /// <summary>Proves that the packet and written counters follow the packets offered and that no skip or error is counted for them.</summary>
+    /// <summary>Proves that the packet and written counters follow the packets offered and that no skip or error is
+    /// counted for them.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task PacketCountTracksCorrectly()
@@ -382,7 +394,8 @@ internal sealed class TextExporterTests
         exporter.OnFinish();
     }
 
-    /// <summary>Proves that in tolerant mode every packet whose write fails is counted as skipped and raises the skipped event.</summary>
+    /// <summary>Proves that in tolerant mode every packet whose write fails is counted as skipped and raises the
+    /// skipped event.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task SkippedCountIncreasesOnTolerantError()
@@ -414,7 +427,8 @@ internal sealed class TextExporterTests
         await Assert.That(exporter.WrittenCount).IsEqualTo(0);
     }
 
-    /// <summary>Proves that a failed write of the output is reported as an I/O error and the export carries on with the next packet.</summary>
+    /// <summary>Proves that a failed write of the output is reported as an I/O error and the export carries on with the
+    /// next packet.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AFailedWriteOfTheOutputIsReportedAsAnIoError()
@@ -435,7 +449,8 @@ internal sealed class TextExporterTests
         await Assert.That(exporter.SkippedCount).IsEqualTo(1);
     }
 
-    /// <summary>Proves that a packet without a field tree is skipped with a serialization error event instead of an exception.</summary>
+    /// <summary>Proves that a packet without a field tree is skipped with a serialization error event instead of an
+    /// exception.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task APacketWithoutAFieldTreeIsSkippedAsASerializationErrorWithoutAnException()
@@ -445,7 +460,8 @@ internal sealed class TextExporterTests
         List<ExportErrorEventArgs> errors = [];
         exporter.ItemSkipped += (_, error) => errors.Add(error);
         ParseOptions noTree = new(FieldTreeMode.Skip);
-        Packet packet = TestHarness.ParseFrame(TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(8)), in noTree);
+        Packet packet = TestHarness.ParseFrame(TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(
+            8)), in noTree);
 
         bool goesOn = exporter.OnPacket(packet);
         exporter.OnFinish();
@@ -460,7 +476,8 @@ internal sealed class TextExporterTests
         await Assert.That(exporter.PacketCount).IsEqualTo(0);
     }
 
-    /// <summary>Proves that in strict mode a packet without a field tree stops the export and raises no skipped event.</summary>
+    /// <summary>Proves that in strict mode a packet without a field tree stops the export and raises no skipped
+    /// event.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task APacketWithoutAFieldTreeStopsAStrictExportWithoutAnEvent()
@@ -471,7 +488,8 @@ internal sealed class TextExporterTests
         int raised = 0;
         exporter.ItemSkipped += (_, _) => raised++;
         ParseOptions noTree = new(FieldTreeMode.Skip);
-        Packet packet = TestHarness.ParseFrame(TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(8)), in noTree);
+        Packet packet = TestHarness.ParseFrame(TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(
+            8)), in noTree);
 
         bool goesOn = exporter.OnPacket(packet);
 
@@ -481,7 +499,8 @@ internal sealed class TextExporterTests
         await Assert.That(raised).IsEqualTo(0);
     }
 
-    /// <summary>Proves that a text that fails while it is formatted is reported as a serialization error and leaves no partial packet.</summary>
+    /// <summary>Proves that a text that fails while it is formatted is reported as a serialization error and leaves no
+    /// partial packet.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AFaultyTextIsReportedAsASerializationErrorAndLeavesNoPartialPacket()
@@ -506,7 +525,8 @@ internal sealed class TextExporterTests
 
     #region Packet header
 
-    /// <summary>Proves that the packet header line ends with the timestamp in ISO 8601 form with nine fractional digits and the UTC marker.</summary>
+    /// <summary>Proves that the packet header line ends with the timestamp in ISO 8601 form with nine fractional digits
+    /// and the UTC marker.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task PacketHeaderContainsTimestamp()

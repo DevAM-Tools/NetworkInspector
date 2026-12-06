@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -39,11 +40,13 @@ internal sealed class FrameBuilderCustomInterceptorScenario : FrameBuilderScenar
         /// </summary>
         internal static long HeaderCalls;
         /// <summary>
-        /// Frame-complete callback count. `volatile` is illegal on long; every read/write must use <see cref="Interlocked"/>.
+        /// Frame-complete callback count. `volatile` is illegal on long; every read/write must use
+        /// <see cref="Interlocked"/>.
         /// </summary>
         internal static long FrameCalls;
         /// <summary>
-        /// First-byte accumulator to prevent DCE. `volatile` is illegal on long; every read/write must use <see cref="Interlocked"/>.
+        /// First-byte accumulator to prevent DCE. `volatile` is illegal on long; every read/write must use
+        /// <see cref="Interlocked"/>.
         /// </summary>
         internal static long ByteSum;
 

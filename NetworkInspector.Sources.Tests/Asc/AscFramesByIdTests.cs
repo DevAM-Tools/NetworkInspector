@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Asc;
 
@@ -37,11 +38,13 @@ internal sealed class AscFramesByIdTests
 
     #region Helpers
 
-    private static void _CollectMismatches(IRandomAccessFrameSource source, int frameCount, string label, List<string> mismatches)
+    private static void _CollectMismatches(IRandomAccessFrameSource source, int frameCount, string label,
+        List<string> mismatches)
     {
         foreach ((string name, FrameId first, int length) in RandomAccessEquivalence.BatchRanges(frameCount))
         {
-            string? mismatch = RandomAccessEquivalence.FindBatchMismatch(source, first, length, Invariant($"{label}/{name}"));
+            string? mismatch = RandomAccessEquivalence.FindBatchMismatch(source, first, length, Invariant(
+                $"{label}/{name}"));
             if (mismatch is not null)
             {
                 mismatches.Add(mismatch);

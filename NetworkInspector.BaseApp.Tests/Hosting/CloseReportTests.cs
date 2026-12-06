@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>What an agent learns from the dry run of <c>app.exit</c> over REST: the sections of what closing affects with counts and
-/// consequences, the unapplied edits per Settings tab, and the list of what is kept for the next start; a throwing close line of a
+/// <summary>What an agent learns from the dry run of <c>app.exit</c> over REST: the sections of what closing affects
+/// with counts and
+/// consequences, the unapplied edits per Settings tab, and the list of what is kept for the next start; a throwing
+/// close line of a
 /// plugin is left out with one Error.</summary>
-/// <remarks>Host effect: contained. The sample runs in this process on a loopback port with a fresh settings folder; the test plugin
-/// folder is a fresh copy; no window, no browser. Sync: the answer members of <c>AppExitResult</c> (<c>sections</c> with <c>kind</c>,
-/// <c>count</c>, <c>title</c>, <c>consequence</c>, <c>items</c>; <c>lost</c> with <c>tab</c>, <c>tabName</c>, <c>count</c>,
-/// <c>firstKey</c>; <c>saved</c>), the close question journeys of <c>CloseQuestionTests</c> (the same state on the page), and the test
+/// <remarks>Host effect: contained. The sample runs in this process on a loopback port with a fresh settings folder;
+/// the test plugin
+/// folder is a fresh copy; no window, no browser.
+/// Sync: the answer members of <c>AppExitResult</c> (<c>sections</c> with <c>kind</c>,
+/// <c>count</c>, <c>title</c>, <c>consequence</c>, <c>items</c>; <c>lost</c> with <c>tab</c>, <c>tabName</c>,
+/// <c>count</c>,
+/// <c>firstKey</c>; <c>saved</c>), the close question journeys of <c>CloseQuestionTests</c> (the same state on the
+/// page), and the test
 /// plugin <c>testplugins.throwingclose</c> (Throwing Close Plugin) of Sample.Application.TestPlugins.</remarks>
 [Category("Slow")] // Slow by design: starts the web host in process with a plugin folder.
 public sealed class CloseReportTests
@@ -60,8 +67,10 @@ public sealed class CloseReportTests
 
     #region State of the lost-edits question
 
-    /// <summary>Starts the sample with the test plugin folder and builds the state of the close question with lost edits: the count job
-    /// for counter 1, two open windows, one unapplied edit on the tab of counter 1 and two on Profile, and the throwing close line
+    /// <summary>Starts the sample with the test plugin folder and builds the state of the close question with lost
+    /// edits: the count job
+    /// for counter 1, two open windows, one unapplied edit on the tab of counter 1 and two on Profile, and the throwing
+    /// close line
     /// armed. Every step runs in process as the person, so the harness adds no agent connection.</summary>
     /// <returns>The running sample.</returns>
     private static async Task<InProcessSample> _StartLostStateAsync()
@@ -70,7 +79,8 @@ public sealed class CloseReportTests
         InProcessSample sample = await InProcessSample.StartAsync(null, null, null, "--set", plugins.Set);
         await sample.AcceptLicensesAsync();
 
-        // The sample's own plugin runs a warm-up job at its start: it ends first, so the one running job is the count job.
+        // The sample's own plugin runs a warm-up job at its start: it ends first, so the one running job is the count
+        // job.
         await sample.WaitJobsEndedAsync();
         (await AgentHttp.InProcessAsync(sample, "sample.job.count", "{\"to\":0,\"stepMilliseconds\":100,\"counter\":1}")).Dispose();
 
@@ -96,7 +106,8 @@ public sealed class CloseReportTests
     {
         await using InProcessSample sample = await _StartLostStateAsync();
 
-        // One agent: an MCP client whose single connection also carries the REST call, so the agent list holds exactly this client.
+        // One agent: an MCP client whose single connection also carries the REST call, so the agent list holds exactly
+        // this client.
         using HttpClient agent = AgentHttp.Client(sample, _AgentName);
         await using McpClient mcp = await McpHttp.ConnectAsync(sample, "close-report-agent", agent);
         _ = await mcp.ListToolsAsync();
@@ -106,7 +117,8 @@ public sealed class CloseReportTests
         JsonElement result = answer.RootElement.GetProperty("result");
         using JsonDocument messages = await AgentHttp.InProcessAsync(sample, "messages.list", "{\"pageSize\":1000}");
         int pluginErrors = messages.RootElement.GetProperty("entries").EnumerateArray()
-            .Count(static entry => entry.GetProperty("type").GetString() == "error" && entry.GetProperty("source").GetString() == _ThrowingSource);
+            .Count(static entry => entry.GetProperty("type").GetString() == "error" && entry.GetProperty("source").GetString()
+                == _ThrowingSource);
         JsonElement[]? sectionsOrNull = _Array(result, "sections");
         JsonElement[]? lostOrNull = _Array(result, "lost");
         JsonElement[]? savedOrNull = _Array(result, "saved");
@@ -117,7 +129,8 @@ public sealed class CloseReportTests
         await Assert.That(result.GetProperty("exiting").GetBoolean()).IsFalse();
         await Assert.That(sample.Run.IsCompleted).IsFalse();
 
-        // The sections in the order jobs, agents, windows, then the close-line groups; the throwing plugin's line is left out.
+        // The sections in the order jobs, agents, windows, then the close-line groups; the throwing plugin's line is
+        // left out.
         await Assert.That(sectionsOrNull).IsNotNull().Because(raw);
         JsonElement[] sections = sectionsOrNull ?? [];
         string[] kinds = [.. sections.Select(static section => _Text(section, "kind"))];

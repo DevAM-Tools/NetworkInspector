@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Http2;
 
@@ -6,32 +7,44 @@ namespace NetworkInspector.Protocols.Http2;
 /// HPACK header compression decoder (RFC 7541) with a dynamic table: one instance decodes the header blocks of ONE
 /// direction of ONE HTTP/2 connection, in order.
 /// <para>
-/// <b>Why an instance with state:</b> HPACK compresses headers against a table that both endpoints build up over the whole
-/// connection. After the first request, a browser or server refers to <c>:authority</c>, <c>user-agent</c>, cookies and most
-/// custom headers by index; a decoder that starts every block with an empty table can show only the static-table headers of
-/// the second and every later request. The decoder therefore keeps the dynamic table between blocks, applies the size updates
+/// <b>Why an instance with state:</b> HPACK compresses headers against a table that both endpoints build up over the
+/// whole
+/// connection. After the first request, a browser or server refers to <c>:authority</c>, <c>user-agent</c>, cookies and
+/// most
+/// custom headers by index; a decoder that starts every block with an empty table can show only the static-table
+/// headers of
+/// the second and every later request. The decoder therefore keeps the dynamic table between blocks, applies the size
+/// updates
 /// the encoder signals (RFC 7541 section 4.3) and evicts the oldest entries when the table is over its size
 /// (section 4.4), exactly as the endpoints do.
 /// </para>
 /// <para>
-/// <b>A passive observer can lack history:</b> a capture that starts mid-connection misses the blocks that built the table.
-/// An index that refers to an entry the decoder never saw is skipped (indexed header) or ends the block (literal with a name
+/// <b>A passive observer can lack history:</b> a capture that starts mid-connection misses the blocks that built the
+/// table.
+/// An index that refers to an entry the decoder never saw is skipped (indexed header) or ends the block (literal with a
+/// name
 /// index), and the decoder keeps going with the next block; later blocks that only use entries added after the capture
 /// started resolve normally. The decoder is a display aid, not a protocol enforcer: it does not check the size updates
 /// against the SETTINGS the endpoints exchanged (the SETTINGS frame may precede the capture) and does not report a
 /// compression error.
 /// </para>
 /// <para>
-/// <b>Limit - dynamic table size:</b> <see cref="MaxTableBytes"/>, 64 KiB per decoder. Threat: every tracked connection owns
-/// two decoders, and an endpoint may announce a table of up to 4 GiB; honoring that would let a peer make the dissector hold
-/// gigabytes of header strings. Constant (a memory bound of the dissector, not configurable), secure by default (typical
-/// tables are 4 KiB; the largest common value is 64 KiB). Exceeding it is not an error: a larger announced size is clipped to
-/// the limit, so entries are evicted earlier than the endpoints do, and a later index that refers to an evicted entry is
+/// <b>Limit - dynamic table size:</b> <see cref="MaxTableBytes"/>, 64 KiB per decoder. Threat: every tracked connection
+/// owns
+/// two decoders, and an endpoint may announce a table of up to 4 GiB; honoring that would let a peer make the dissector
+/// hold
+/// gigabytes of header strings. Constant (a memory bound of the dissector, not configurable), secure by default
+/// (typical
+/// tables are 4 KiB; the largest common value is 64 KiB). Exceeding it is not an error: a larger announced size is
+/// clipped to
+/// the limit, so entries are evicted earlier than the endpoints do, and a later index that refers to an evicted entry
+/// is
 /// skipped like an unseen one.
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> an instance is mutated by every <see cref="Decode"/> call and must be used by one thread at a
-/// time; the HTTP/2 protocol decodes on the ordered first parse only and replays recorded headers. The static and Huffman
+/// time; the HTTP/2 protocol decodes on the ordered first parse only and replays recorded headers. The static and
+/// Huffman
 /// tables are immutable. The cost is a handful of allocations per header (strings, a list per block, a
 /// <see cref="StringBuilder"/> per Huffman string). The output size is bounded by the input size (every representation
 /// consumes at least one byte and a Huffman string expands at most 8/5 times).
@@ -52,7 +65,8 @@ internal sealed class HpackDecoder
     private const int _InitialTableBytes = 4096;
 
     /// <summary>
-    /// Per-entry overhead of the dynamic table size accounting: an entry occupies the length of its name plus the length of
+    /// Per-entry overhead of the dynamic table size accounting: an entry occupies the length of its name plus the
+    /// length of
     /// its value plus 32 octets (RFC 7541 section 4.1). A protocol fact.
     /// </summary>
     private const int _EntryOverheadBytes = 32;
@@ -70,8 +84,10 @@ internal sealed class HpackDecoder
 
     /// <summary>
     /// The dynamic table in insertion order, oldest first; the live entries are <c>[_Head, Count)</c>. Index 62 of the
-    /// HPACK address space is the NEWEST entry (RFC 7541 section 2.3.3), so lookups count from the end. Appending at the end
-    /// keeps an insert O(1); the evicted prefix is released by advancing <see cref="_Head"/>, and the list is compacted only
+    /// HPACK address space is the NEWEST entry (RFC 7541 section 2.3.3), so lookups count from the end. Appending at
+    /// the end
+    /// keeps an insert O(1); the evicted prefix is released by advancing <see cref="_Head"/>, and the list is compacted
+    /// only
     /// when more than half of it is dead, so an eviction is O(1) amortized instead of an O(n) shift per entry.
     /// </summary>
     private readonly List<Header> _Entries = [];
@@ -81,7 +97,8 @@ internal sealed class HpackDecoder
     /// <summary>Sum of the sizes (name + value + 32) of the live entries, in octets.</summary>
     private int _TableBytes;
 
-    /// <summary>Current maximum size of the dynamic table, set by size updates (starts at <see cref="_InitialTableBytes"/>).</summary>
+    /// <summary>Current maximum size of the dynamic table, set by size updates (starts at
+    /// <see cref="_InitialTableBytes"/>).</summary>
     private int _MaxTableBytes = _InitialTableBytes;
 
     /// <summary>
@@ -95,7 +112,8 @@ internal sealed class HpackDecoder
     /// truncated block. An indexed header whose index refers to an entry the decoder never saw is skipped.
     /// </returns>
     /// <remarks>
-    /// The "never indexed" flag of a literal is not reported (it only matters to re-encoders). A malformed block can leave
+    /// The "never indexed" flag of a literal is not reported (it only matters to re-encoders). A malformed block can
+    /// leave
     /// the table with fewer entries than the encoder added; later indexes may then point at a different entry than the
     /// endpoints' tables would, which a display aid accepts.
     /// </remarks>
@@ -121,7 +139,8 @@ internal sealed class HpackDecoder
                 }
 
                 // An index into an entry the decoder never saw (the capture started mid-connection, or the entry was
-                // evicted by the size limit) does not resolve: skip the header and continue, unlike a literal with such a
+                // evicted by the size limit) does not resolve: skip the header and continue, unlike a literal with such
+                // a
                 // name index, which ends the block.
                 Header? header = _LookupIndex(index);
                 if (header is not null)
@@ -168,12 +187,14 @@ internal sealed class HpackDecoder
             else if ((b & 0xE0) == 0x20)
             {
                 // §6.3 Dynamic Table Size Update
-                // Bit pattern: 001xxxxx. The new maximum size takes effect immediately and evicts entries until the table
+                // Bit pattern: 001xxxxx. The new maximum size takes effect immediately and evicts entries until the
+                // table
                 // fits (RFC 7541 section 4.3). A value the decoder cannot represent ends the block as malformed.
                 int newSize = _DecodeInteger(data, ref offset, 5);
                 if (newSize < 0)
                 {
-                    // Truncated: the block ends here. A well-formed value too large to represent (above 2^24 - 1) has been
+                    // Truncated: the block ends here. A well-formed value too large to represent (above 2^24 - 1) has
+                    // been
                     // consumed completely; it is clipped to the decoder's limit like any other oversized request.
                     if (offset >= data.Length)
                     {
@@ -197,7 +218,8 @@ internal sealed class HpackDecoder
     }
 
     /// <summary>
-    /// Adds an entry at the newest position and evicts the oldest entries until the table fits (RFC 7541 section 4.4). An
+    /// Adds an entry at the newest position and evicts the oldest entries until the table fits (RFC 7541 section 4.4).
+    /// An
     /// entry larger than the whole table empties the table and is not added, as the RFC prescribes.
     /// </summary>
     private void _AddEntry(Header header)
@@ -241,7 +263,8 @@ internal sealed class HpackDecoder
     /// <param name="data">The header block.</param>
     /// <param name="offset">Read position; advanced past the field on success, unspecified on failure.</param>
     /// <param name="prefixBits">Width of the name index prefix: 6 with incremental indexing, 4 otherwise.</param>
-    /// <returns>The header, or <see langword="null"/> when the field is truncated or its name index is unknown.</returns>
+    /// <returns>The header, or <see langword="null"/> when the field is truncated or its name index is
+    /// unknown.</returns>
     private Header? _DecodeLiteralHeader(ReadOnlySpan<byte> data, ref int offset, int prefixBits)
     {
         int nameIndex = _DecodeInteger(data, ref offset, prefixBits);
@@ -288,7 +311,8 @@ internal sealed class HpackDecoder
     /// <param name="data">The header block.</param>
     /// <param name="offset">Read position; advanced past the integer (also on failure, as far as it was read).</param>
     /// <param name="prefixBits">Number of low bits of the first byte that hold the integer prefix (1 to 7).</param>
-    /// <returns>The value, or -1 when the integer is truncated, longer than five bytes, or larger than 2^24 - 1.</returns>
+    /// <returns>The value, or -1 when the integer is truncated, longer than five bytes, or larger than 2^24 -
+    /// 1.</returns>
     private static int _DecodeInteger(ReadOnlySpan<byte> data, ref int offset, int prefixBits)
     {
         if (offset >= data.Length)
@@ -306,7 +330,8 @@ internal sealed class HpackDecoder
         }
 
         // Multi-byte encoding: the prefix was saturated, so the value continues in 7-bit groups, least significant
-        // first, each with a continuation flag in bit 7. The fifth group (shift 28) is the last one accepted. The sum is
+        // first, each with a continuation flag in bit 7. The fifth group (shift 28) is the last one accepted. The sum
+        // is
         // kept in 64 bits: five groups plus the prefix need at most 35 bits, so it cannot overflow, whereas an int
         // would wrap for a large fifth group and the callers would see a negative or a too small number.
         long wide = value;
@@ -323,7 +348,8 @@ internal sealed class HpackDecoder
                 // Limit: a value above _MaxInteger is refused. Threat: a crafted length or index that overflows the
                 // bounds arithmetic of the callers. Constant (protocol fact): no string length, header index or
                 // table size that the decoder acts on can exceed one HTTP/2 frame, 2^24 - 1 octets (RFC 9113 section
-                // 4.2); a table size update is consumed and not applied, so a larger value is simply reported as invalid.
+                // 4.2); a table size update is consumed and not applied, so a larger value is simply reported as
+                // invalid.
                 // Secure by default (fixed). Residual risk: none, the decoder is a display aid.
                 return wide <= _MaxInteger
                     ? (int)wide
@@ -363,7 +389,8 @@ internal sealed class HpackDecoder
         bool huffmanEncoded = (data[offset] & 0x80) != 0;
         int length = _DecodeInteger(data, ref offset, 7);
 
-        // The declared length must lie inside the block: it comes from the wire and is never trusted for allocation. The
+        // The declared length must lie inside the block: it comes from the wire and is never trusted for allocation.
+        // The
         // comparison is written as a subtraction (offset <= data.Length here), so a huge length cannot wrap the sum.
         if (length < 0 || length > data.Length - offset)
         {
@@ -386,7 +413,8 @@ internal sealed class HpackDecoder
     /// Looks up a header by index in the combined static + dynamic table.
     /// Static table indices: 1-61, Dynamic table indices: 62+.
     /// </summary>
-    /// <returns>The entry, or <see langword="null"/> for index 0, a negative index, or an unknown dynamic index.</returns>
+    /// <returns>The entry, or <see langword="null"/> for index 0, a negative index, or an unknown dynamic
+    /// index.</returns>
     private Header? _LookupIndex(int index)
     {
         if (index >= 1 && index <= _StaticTable.Length)
@@ -394,7 +422,8 @@ internal sealed class HpackDecoder
             return _StaticTable[index - 1];
         }
 
-        // Dynamic table: index 62 = most recent entry. The list is in insertion order (oldest first), so count from the end;
+        // Dynamic table: index 62 = most recent entry. The list is in insertion order (oldest first), so count from the
+        // end;
         // the dead prefix before _Head holds evicted entries and is never addressed.
         int dynamicIndex = index - _StaticTable.Length - 1;
         int live = _Entries.Count - _Head;
@@ -411,7 +440,8 @@ internal sealed class HpackDecoder
     /// A simple table-scan decoder: for every symbol it tries each possible code length against the whole code table.
     /// </summary>
     /// <param name="data">The Huffman-coded octets of one string (without the length prefix).</param>
-    /// <returns>The decoded string. Never <see langword="null"/>; trailing bits that do not form a code are dropped.</returns>
+    /// <returns>The decoded string. Never <see langword="null"/>; trailing bits that do not form a code are
+    /// dropped.</returns>
     /// <remarks>
     /// Chosen for simplicity over speed: each symbol costs up to (code lengths tried) x 256 table comparisons. A
     /// 256-entry decoding tree or byte-wise state table would be faster; header blocks are small and this decoder is

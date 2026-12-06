@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -15,7 +16,8 @@ public sealed partial class Packet
     /// are materialized first so the returned value reflects the complete field count.
     /// </summary>
     /// <param name="materialize">
-    /// <see langword="true"/> to populate all pending lazy fields first (waits for populators running on other threads after
+    /// <see langword="true"/> to populate all pending lazy fields first (waits for populators running on other threads
+    /// after
     /// the seal); <see langword="false"/> to count only the fields linked so far.
     /// </param>
     /// <returns>
@@ -38,7 +40,8 @@ public sealed partial class Packet
     /// All stored <see cref="ushort"/> indices in <see cref="FieldBody"/>
     /// are storage indices.
     /// </summary>
-    /// <param name="index">Storage index of the slot; must be below the allocated count (not checked in Build mode).</param>
+    /// <param name="index">Storage index of the slot; must be below the allocated count (not checked in Build
+    /// mode).</param>
     /// <returns>A reference to the slot; stays valid because pages never move.</returns>
     /// <exception cref="InvalidOperationException">Skip mode and <paramref name="index"/> is not the root.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -67,8 +70,10 @@ public sealed partial class Packet
 
     #region Field cursors
 
-    /// <summary>Gets the root of the field tree. Navigate from here with Field parent/child/sibling APIs or iterators.</summary>
-    /// <returns>A read cursor on the root field (storage index 0); also valid on a Skip parse, where only the root exists.</returns>
+    /// <summary>Gets the root of the field tree. Navigate from here with Field parent/child/sibling APIs or
+    /// iterators.</summary>
+    /// <returns>A read cursor on the root field (storage index 0); also valid on a Skip parse, where only the root
+    /// exists.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Field RootField() => new(this, 0, Stack.RootFieldId);
 
@@ -79,7 +84,8 @@ public sealed partial class Packet
     /// <see cref="IterFieldsDfs"/> / <see cref="IterFieldsFlat"/>.
     /// </summary>
     /// <param name="index">Storage index of the field.</param>
-    /// <param name="field">The read cursor on success; <see langword="default"/> when the index is not published.</param>
+    /// <param name="field">The read cursor on success; <see langword="default"/> when the index is not
+    /// published.</param>
     /// <returns><see langword="true"/> when <paramref name="index"/> is below the reader-visible field count.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryGetFieldAt(ushort index, out Field field)
@@ -98,7 +104,8 @@ public sealed partial class Packet
     /// Raw iterator constructors are public, so they validate caller-supplied indices before any slot access.
     /// </summary>
     /// <param name="index">Candidate storage index.</param>
-    /// <returns><see langword="true"/> when the packet has a field tree and <paramref name="index"/> is published.</returns>
+    /// <returns><see langword="true"/> when the packet has a field tree and <paramref name="index"/> is
+    /// published.</returns>
     internal bool IsPublishedTreeSlot(ushort index) => _HasFieldTree && index < _FieldCount;
 
     /// <summary>Gets a mutable field reference to the root field for protocol parsing.</summary>
@@ -108,7 +115,8 @@ public sealed partial class Packet
 
     /// <summary>Tries to get a mutable field reference by index. Returns false if out of range.</summary>
     /// <param name="index">Storage index of the field.</param>
-    /// <param name="field">The write cursor on success; <see langword="default"/> when the index is not published.</param>
+    /// <param name="field">The write cursor on success; <see langword="default"/> when the index is not
+    /// published.</param>
     /// <returns><see langword="true"/> when <paramref name="index"/> is below the reader-visible field count.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryGetFieldMutAt(ushort index, out MutField field)
@@ -154,14 +162,19 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Searches the flat field array for the next occurrence of a field with the given ID, starting from the position encoded in
-    /// <paramref name="cookie"/>, and returns it as a <see cref="Field"/>: its value (<c>field.Value</c>, a reference to the
-    /// field's own storage) and its custom text are readable. Returns each occurrence on successive calls, enabling iteration over
+    /// Searches the flat field array for the next occurrence of a field with the given ID, starting from the position
+    /// encoded in
+    /// <paramref name="cookie"/>, and returns it as a <see cref="Field"/>: its value (<c>field.Value</c>, a reference
+    /// to the
+    /// field's own storage) and its custom text are readable. Returns each occurrence on successive calls, enabling
+    /// iteration over
     /// multi-occurrence fields (e.g., tunneled packets with inner and outer IP headers, repeated options).
     /// </summary>
     /// <remarks>
-    /// <para><b>Cookie semantics:</b> The cookie is an opaque continuation token. Use <see cref="FieldLookupCookie.Start"/> for the
-    /// first call. After each successful call it is updated so that the next call continues after the found field; after an
+    /// <para><b>Cookie semantics:</b> The cookie is an opaque continuation token. Use
+    /// <see cref="FieldLookupCookie.Start"/> for the
+    /// first call. After each successful call it is updated so that the next call continues after the found field;
+    /// after an
     /// unsuccessful call it is parked at the end of the searched range.</para>
     /// <para><b>Usage pattern:</b></para>
     /// <code>
@@ -172,17 +185,22 @@ public sealed partial class Packet
     /// }
     /// // Pass materialize: true when the lookup must wait for lazy containers.
     /// </code>
-    /// <para><b>Lazy materialization (when <c>materialize</c> is true):</b> If the field is not found among eagerly-populated
-    /// fields, search every pending container that can produce the requested id, including extension containers with unknown output,
-    /// so the common case (found eagerly) costs nothing extra. Materialization appends new fields at the end of the flat array, so
-    /// after the first scan only the newly appended fields are scanned after each step. Reading <see cref="_FieldCount"/>
+    /// <para><b>Lazy materialization (when <c>materialize</c> is true):</b> If the field is not found among
+    /// eagerly-populated
+    /// fields, search every pending container that can produce the requested id, including extension containers with
+    /// unknown output,
+    /// so the common case (found eagerly) costs nothing extra. Materialization appends new fields at the end of the
+    /// flat array, so
+    /// after the first scan only the newly appended fields are scanned after each step. Reading
+    /// <see cref="_FieldCount"/>
     /// in the loop bound also visits nested lazy containers appended by a concurrent non-descendant expansion.</para>
     /// </remarks>
     /// <seealso cref="TryGetFieldValue"/>
     /// <seealso cref="FieldLookupCookie"/>
     /// <param name="fieldId">The field ID to search for.</param>
     /// <param name="cookie">
-    /// Opaque continuation token. Use <see cref="FieldLookupCookie.Start"/> for the first call; do not modify it between calls.
+    /// Opaque continuation token. Use <see cref="FieldLookupCookie.Start"/> for the first call; do not modify it
+    /// between calls.
     /// </param>
     /// <param name="field">Receives the field wrapper if found.</param>
     /// <param name="materialize">
@@ -203,8 +221,10 @@ public sealed partial class Packet
         {
             if (HasUnpopulatedLazyFields && Stack.GetField(fieldId) is not null)
             {
-                // Re-read _FieldCount on every iteration: another thread expanding an outer container with descendants: false
-                // may append a nested lazy container at index >= count and finish the outer container before we reach it.
+                // Re-read _FieldCount on every iteration: another thread expanding an outer container with descendants:
+                // false
+                // may append a nested lazy container at index >= count and finish the outer container before we reach
+                // it.
                 for (int i = 0; i < _FieldCount && HasUnpopulatedLazyFields; i++)
                 {
                     ref FieldBody body = ref GetFieldRef(i);
@@ -226,10 +246,12 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Scans slots from <paramref name="cookie"/> up to <paramref name="end"/> for the next field matching <paramref name="fieldId"/>.
+    /// Scans slots from <paramref name="cookie"/> up to <paramref name="end"/> for the next field matching
+    /// <paramref name="fieldId"/>.
     /// </summary>
     /// <param name="fieldId">The field identifier to match.</param>
-    /// <param name="cookie">Continuation position, advanced past the match or parked at <paramref name="end"/> on miss.</param>
+    /// <param name="cookie">Continuation position, advanced past the match or parked at <paramref name="end"/> on
+    /// miss.</param>
     /// <param name="end">Exclusive upper storage index bound for this scan.</param>
     /// <param name="field">Receives the matching field cursor on success; <see langword="default"/> on miss.</param>
     /// <returns><see langword="true"/> when a matching field was found before <paramref name="end"/>.</returns>
@@ -254,7 +276,8 @@ public sealed partial class Packet
     /// When <paramref name="materialize"/> is true, lazy fields are materialized during traversal.
     /// </summary>
     /// <param name="materialize">
-    /// <see langword="true"/> to populate pending lazy fields as the walk reaches them; <see langword="false"/> to walk only
+    /// <see langword="true"/> to populate pending lazy fields as the walk reaches them; <see langword="false"/> to walk
+    /// only
     /// the fields linked so far.
     /// </param>
     /// <returns>An enumerable over the packet's fields as read cursors; allocation-free.</returns>
@@ -265,7 +288,8 @@ public sealed partial class Packet
     /// When <paramref name="materialize"/> is true, lazy fields are materialized as encountered.
     /// </summary>
     /// <param name="materialize">
-    /// <see langword="true"/> to populate pending lazy fields as the walk reaches them; <see langword="false"/> to walk only
+    /// <see langword="true"/> to populate pending lazy fields as the walk reaches them; <see langword="false"/> to walk
+    /// only
     /// the fields linked so far.
     /// </param>
     /// <returns>An enumerable over the packet's fields as read cursors; allocation-free.</returns>
@@ -298,9 +322,12 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Inserts a lazy container relative to <paramref name="anchor"/>, registering its callback and pending count before
-    /// publishing the slot or tree links so concurrent readers never observe a linked lazy container with a zero lazy index.
-    /// In <see cref="FieldTreeMode.Skip"/>, invokes <paramref name="callback"/> inline only when an observer, cache, or enclosing
+    /// Inserts a lazy container relative to <paramref name="anchor"/>, registering its callback and pending count
+    /// before
+    /// publishing the slot or tree links so concurrent readers never observe a linked lazy container with a zero lazy
+    /// index.
+    /// In <see cref="FieldTreeMode.Skip"/>, invokes <paramref name="callback"/> inline only when an observer, cache, or
+    /// enclosing
     /// expansion requests this container's contents.
     /// </summary>
     /// <param name="kind">Lazy insertion placement relative to <paramref name="anchor"/>.</param>
@@ -311,10 +338,12 @@ public sealed partial class Packet
     /// <param name="callback">Populator delegate invoked when the container is materialized.</param>
     /// <param name="input">Input value supplied via <see cref="LazyContext.Input"/>.</param>
     /// <param name="shared">Optional shared state supplied via <see cref="LazyContext.Shared"/>.</param>
-    /// <param name="useContainerValue"><see langword="true"/> to reuse the published container value as callback input.</param>
+    /// <param name="useContainerValue"><see langword="true"/> to reuse the published container value as callback
+    /// input.</param>
     /// <returns>Mutable cursor on the newly inserted lazy container.</returns>
     /// <exception cref="FieldAppendException">
-    /// <paramref name="callback"/> is null, the anchor is invalid for insert-after, field or lazy capacity is exhausted,
+    /// <paramref name="callback"/> is null, the anchor is invalid for insert-after, field or lazy capacity is
+    /// exhausted,
     /// the active cache is abandoned, or a post-seal insert falls outside the writer's claim.
     /// </exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -372,11 +401,13 @@ public sealed partial class Packet
         int slotIndex = _CheckSlot(_RegularFieldLimit);
         _Lazy.EnsureCapacityForOne(useContainerValue);
         ushort lazySlot = _Lazy.Add(callback, in input, shared, useContainerValue);
-        // Publish pending count and slot LazyIndex before _FieldCount or tree links expose the container to concurrent readers.
+        // Publish pending count and slot LazyIndex before _FieldCount or tree links expose the container to concurrent
+        // readers.
         Volatile.Write(ref _PendingLazyCount, _PendingLazyCount + 1);
         ushort index = kind == InsertKind.AppendLazy
             ? _PublishAppendedSlot(slotIndex, anchor, id, in value, text, lazySlot)
-            : _PublishInsertedTreeSlot(kind, slotIndex, anchor, parentForAfter, id, in value, text, lazySlot, notify: false);
+            : _PublishInsertedTreeSlot(kind, slotIndex, anchor, parentForAfter, id, in value, text, lazySlot,
+                notify: false);
         MutField container = new(this, index, id);
         if (_HasParseHooks)
         {
@@ -397,10 +428,13 @@ public sealed partial class Packet
     /// <param name="parentIndex">Storage index of the parent; the new field becomes its last child.</param>
     /// <param name="fieldId">The registered field to store.</param>
     /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="limit">Slot limit of this append: <c>_RegularFieldLimit</c> by default, <c>_MaxFieldCount</c> for an error record.</param>
-    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is stored.</returns>
+    /// <param name="limit">Slot limit of this append: <c>_RegularFieldLimit</c> by default, <c>_MaxFieldCount</c> for
+    /// an error record.</param>
+    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is
+    /// stored.</returns>
     /// <exception cref="FieldAppendException">The packet holds <paramref name="limit"/> fields.</exception>
-    internal ushort AppendChild(ushort parentIndex, FieldId fieldId, in FieldValue value, int limit = _RegularFieldLimit)
+    internal ushort AppendChild(ushort parentIndex, FieldId fieldId, in FieldValue value, int limit =
+        _RegularFieldLimit)
         => _InsertField(InsertKind.Append, parentIndex, fieldId, in value, default, limit);
 
     /// <summary>Appends a child field with custom display text (attached before the field is published).</summary>
@@ -408,9 +442,11 @@ public sealed partial class Packet
     /// <param name="fieldId">The registered field to store.</param>
     /// <param name="value">The value to store; copied into the packet.</param>
     /// <param name="customText">The display text; a default text means "no custom text".</param>
-    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is stored.</returns>
+    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is
+    /// stored.</returns>
     /// <exception cref="FieldAppendException">The packet holds the regular maximum of fields.</exception>
-    internal ushort AppendChildWithCustomText(ushort parentIndex, FieldId fieldId, in FieldValue value, LazyString customText)
+    internal ushort AppendChildWithCustomText(ushort parentIndex, FieldId fieldId, in FieldValue value,
+        LazyString customText)
         => _InsertField(InsertKind.Append, parentIndex, fieldId, in value, customText, _RegularFieldLimit);
 
     /// <summary>Prepends a child field with custom display text (attached before the field is published).</summary>
@@ -418,16 +454,19 @@ public sealed partial class Packet
     /// <param name="fieldId">The registered field to store.</param>
     /// <param name="value">The value to store; copied into the packet.</param>
     /// <param name="customText">The display text; a default text means "no custom text".</param>
-    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is stored.</returns>
+    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is
+    /// stored.</returns>
     /// <exception cref="FieldAppendException">The packet holds the regular maximum of fields.</exception>
-    internal ushort PrependChildWithCustomText(ushort parentIndex, FieldId fieldId, in FieldValue value, LazyString customText)
+    internal ushort PrependChildWithCustomText(ushort parentIndex, FieldId fieldId, in FieldValue value,
+        LazyString customText)
         => _InsertField(InsertKind.Prepend, parentIndex, fieldId, in value, customText, _RegularFieldLimit);
 
     /// <summary>Prepends a child field (inserts before all existing children).</summary>
     /// <param name="parentIndex">Storage index of the parent; the new field becomes its first child.</param>
     /// <param name="fieldId">The registered field to store.</param>
     /// <param name="value">The value to store; copied into the packet.</param>
-    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is stored.</returns>
+    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is
+    /// stored.</returns>
     /// <exception cref="FieldAppendException">The packet holds the regular maximum of fields.</exception>
     internal ushort PrependChild(ushort parentIndex, FieldId fieldId, in FieldValue value)
         => _InsertField(InsertKind.Prepend, parentIndex, fieldId, in value, default, _RegularFieldLimit);
@@ -440,9 +479,12 @@ public sealed partial class Packet
     /// <param name="fieldId">The registered field to store.</param>
     /// <param name="value">The value to store; copied into the packet.</param>
     /// <param name="customText">The display text; a default text means "no custom text".</param>
-    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is stored.</returns>
-    /// <exception cref="FieldAppendException">The anchor is the root, or the packet holds the regular maximum of fields.</exception>
-    internal ushort InsertAfterWithCustomText(ushort siblingIndex, FieldId fieldId, in FieldValue value, LazyString customText)
+    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is
+    /// stored.</returns>
+    /// <exception cref="FieldAppendException">The anchor is the root, or the packet holds the regular maximum of
+    /// fields.</exception>
+    internal ushort InsertAfterWithCustomText(ushort siblingIndex, FieldId fieldId, in FieldValue value,
+        LazyString customText)
     {
         _ThrowIfInsertAfterRoot(siblingIndex);
         return _InsertField(InsertKind.After, siblingIndex, fieldId, in value, customText, _RegularFieldLimit);
@@ -455,8 +497,10 @@ public sealed partial class Packet
     /// <param name="siblingIndex">Storage index of the anchor; the new field becomes its next sibling.</param>
     /// <param name="fieldId">The registered field to store.</param>
     /// <param name="value">The value to store; copied into the packet.</param>
-    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is stored.</returns>
-    /// <exception cref="FieldAppendException">The anchor is the root, or the packet holds the regular maximum of fields.</exception>
+    /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode, where nothing is
+    /// stored.</returns>
+    /// <exception cref="FieldAppendException">The anchor is the root, or the packet holds the regular maximum of
+    /// fields.</exception>
     internal ushort InsertAfter(ushort siblingIndex, FieldId fieldId, in FieldValue value)
     {
         _ThrowIfInsertAfterRoot(siblingIndex);
@@ -474,12 +518,14 @@ public sealed partial class Packet
     /// <param name="customText">The display text; default means none.</param>
     /// <param name="limit">Slot limit of this insert.</param>
     /// <returns>Storage index of the new field; <see cref="FieldBody.SkipStorageIndex"/> in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The limit is reached, or an insert-after anchor has no parent.</exception>
+    /// <exception cref="FieldAppendException">The limit is reached, or an insert-after anchor has no
+    /// parent.</exception>
     /// <remarks>
     /// After seal the expanding thread appends within its claimed subtree.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private ushort _InsertField(InsertKind kind, ushort anchorIndex, FieldId fieldId, in FieldValue value, LazyString customText, int limit)
+    private ushort _InsertField(InsertKind kind, ushort anchorIndex, FieldId fieldId, in FieldValue value,
+        LazyString customText, int limit)
     {
         if (_HasFieldTree)
         {
@@ -489,7 +535,8 @@ public sealed partial class Packet
             }
             if (kind is InsertKind.Append or InsertKind.AppendLazy)
             {
-                return _AppendField(anchorIndex, fieldId, in value, customText, limit, notify: kind == InsertKind.Append);
+                return _AppendField(anchorIndex, fieldId, in value, customText, limit, notify: kind == InsertKind
+                    .Append);
             }
             return _InsertTreeField(kind, anchorIndex, fieldId, in value, customText, limit);
         }
@@ -514,7 +561,8 @@ public sealed partial class Packet
         return index;
     }
 
-    /// <summary>Appends a child on the active writer. Consumers can reenter only after the child is complete and linked.</summary>
+    /// <summary>Appends a child on the active writer. Consumers can reenter only after the child is complete and
+    /// linked.</summary>
     /// <param name="parentIndex">Storage index of the parent.</param>
     /// <param name="fieldId">Field identifier to store.</param>
     /// <param name="value">Field value to store.</param>
@@ -536,7 +584,8 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Publishes an already-validated lazy container append at <paramref name="index"/> with <paramref name="lazyIndex"/>
+    /// Publishes an already-validated lazy container append at <paramref name="index"/> with
+    /// <paramref name="lazyIndex"/>
     /// already written before <see cref="_FieldCount"/> or tree links expose the slot.
     /// </summary>
     /// <param name="index">Validated target slot index.</param>
@@ -557,8 +606,10 @@ public sealed partial class Packet
         => _PublishAppendedSlotCore(index, parentIndex, fieldId, in value, customText, lazyIndex, notify: false);
 
     /// <summary>
-    /// Initializes and links an appended slot. Uses plain link writes before <see cref="Seal"/> (where <see cref="Seal"/>
-    /// supplies the release barrier) and <see cref="Volatile"/> link writes after <see cref="Seal"/> for concurrent readers.
+    /// Initializes and links an appended slot. Uses plain link writes before <see cref="Seal"/> (where
+    /// <see cref="Seal"/>
+    /// supplies the release barrier) and <see cref="Volatile"/> link writes after <see cref="Seal"/> for concurrent
+    /// readers.
     /// </summary>
     /// <param name="index">Validated target slot index.</param>
     /// <param name="parentIndex">Storage index of the parent.</param>
@@ -583,7 +634,8 @@ public sealed partial class Packet
         ref FieldBody parent = ref _Fields.Slot(parentIndex);
         if (_Finalized == 0)
         {
-            // Perf: before Seal, only the parse thread accesses this Packet; Seal's release fence publishes all slots at once.
+            // Perf: before Seal, only the parse thread accesses this Packet; Seal's release fence publishes all slots
+            // at once.
             ushort last = parent.LastChildUnordered();
             created.SetPrevUnordered(last);
             _FieldCount = index + 1;
@@ -620,7 +672,8 @@ public sealed partial class Packet
         return (ushort)index;
     }
 
-    /// <summary>After sealing only the claim holder may append to its container or the descendants it just created.</summary>
+    /// <summary>After sealing only the claim holder may append to its container or the descendants it just
+    /// created.</summary>
     private void _CheckClaimedAppend(InsertKind kind, ushort parent)
     {
         if (kind is not (InsertKind.Append or InsertKind.AppendLazy))
@@ -636,7 +689,8 @@ public sealed partial class Packet
 
     /// <summary>
     /// Returns whether <paramref name="parent"/> was created during the active post-seal writer claim.
-    /// Uses an O(1) index comparison when no nested expansion interleaved slots, falling back to a parent walk otherwise.
+    /// Uses an O(1) index comparison when no nested expansion interleaved slots, falling back to a parent walk
+    /// otherwise.
     /// </summary>
     /// <param name="parent">Candidate parent storage index.</param>
     /// <returns><see langword="true"/> when <paramref name="parent"/> belongs to the active claimed subtree.</returns>
@@ -751,7 +805,8 @@ public sealed partial class Packet
         return (ushort)index;
     }
 
-    /// <summary>The root has no siblings; checked before the skip-mode branch, so Build and Skip mode fail alike.</summary>
+    /// <summary>The root has no siblings; checked before the skip-mode branch, so Build and Skip mode fail
+    /// alike.</summary>
     /// <param name="siblingIndex">The anchor of an insert-after.</param>
     /// <exception cref="FieldAppendException"><paramref name="siblingIndex"/> is the root (index 0).</exception>
     private static void _ThrowIfInsertAfterRoot(ushort siblingIndex)
@@ -781,15 +836,18 @@ public sealed partial class Packet
 
     #region Error recording
 
-    /// <summary>Counts a parser error once and records its original message under the root while a diagnostic slot is available.</summary>
+    /// <summary>Counts a parser error once and records its original message under the root while a diagnostic slot is
+    /// available.</summary>
     internal void SetError(string message) => RecordCaughtError(0, message);
 
     /// <summary>
     /// Records an exception caught at a parse, observer, dispatch, or materialization boundary as a
     /// <c>packet.error</c> child of <paramref name="parentFieldIndex"/>. The append may use
-    /// the slot that <see cref="_RegularFieldLimit"/> keeps free. An abandoned cache is detached before recording the error.
+    /// the slot that <see cref="_RegularFieldLimit"/> keeps free. An abandoned cache is detached before recording the
+    /// error.
     /// </summary>
-    /// <param name="parentFieldIndex">Storage index of the field that receives the error as a child (0 for the root).</param>
+    /// <param name="parentFieldIndex">Storage index of the field that receives the error as a child (0 for the
+    /// root).</param>
     /// <param name="message">The error text stored in the field.</param>
     /// <remarks>Counted once in <see cref="ErrorCount"/>, even when no diagnostic slot remains.</remarks>
     internal void RecordCaughtError(ushort parentFieldIndex, string message)
@@ -823,7 +881,8 @@ public sealed partial class Packet
     /// <param name="parentFieldIndex">Storage index of the container that receives the error as a child.</param>
     /// <param name="message">The error text stored in the field.</param>
     /// <remarks>Counted exactly once even when all diagnostic storage is exhausted.</remarks>
-    internal void SetFieldError(ushort parentFieldIndex, string message) => RecordCaughtError(parentFieldIndex, message);
+    internal void SetFieldError(ushort parentFieldIndex, string message) => RecordCaughtError(parentFieldIndex,
+        message);
 
     #endregion
 }

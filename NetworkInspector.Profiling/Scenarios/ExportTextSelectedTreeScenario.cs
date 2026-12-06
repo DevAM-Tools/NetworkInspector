@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix with a field tree (build mode, no plan) and writes only <c>udp.srcport</c> and <c>udp.dstport</c> of every
+/// Parses the export mix with a field tree (build mode, no plan) and writes only <c>udp.srcport</c> and
+/// <c>udp.dstport</c> of every
 /// packet as one text line.
 /// <para>
-/// <b>Why:</b> the tree-packet counterpart of <c>export-text-selected</c>: the selected fields are read straight from the tree
+/// <b>Why:</b> the tree-packet counterpart of <c>export-text-selected</c>: the selected fields are read straight from
+/// the tree
 /// (see <c>export-json-selected-tree</c> for the reason). Compare with <c>export-text-hierarchy</c>.
 /// </para>
 /// </summary>

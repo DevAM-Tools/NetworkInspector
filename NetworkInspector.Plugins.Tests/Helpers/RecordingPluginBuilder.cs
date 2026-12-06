@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Test <see cref="IPluginBuilder"/> that stores every call, so that tests can inspect what a plugin contributed without a
+/// Test <see cref="IPluginBuilder"/> that stores every call, so that tests can inspect what a plugin contributed
+/// without a
 /// loader. Not thread-safe: tests configure a plugin on one thread.
 /// </summary>
 internal sealed class RecordingPluginBuilder : IPluginBuilder

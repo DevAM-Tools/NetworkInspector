@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Icmpv6;
 
@@ -66,7 +67,8 @@ internal static class Icmpv6NdpFlagsFormatter
     /// <param name="preference">The preference bits already shifted down to 0..3; higher bits are ignored.</param>
     internal static string RouterPreferenceText(byte preference) => _RouterPreferenceTable[preference & 0x03];
 
-    /// <summary>Builds the 256-entry Router Advertisement table; entry <c>i</c> is the text for flags byte <c>i</c>.</summary>
+    /// <summary>Builds the 256-entry Router Advertisement table; entry <c>i</c> is the text for flags byte
+    /// <c>i</c>.</summary>
     private static string[] _BuildRaFlagsTable()
     {
         string[] table = new string[256];
@@ -81,7 +83,8 @@ internal static class Icmpv6NdpFlagsFormatter
                 _ => string.Empty, // Medium is the default and stays out of the text
             };
             table[i] = _BuildFlagString(
-                [(i & 0x80) != 0, (i & 0x40) != 0, (i & 0x20) != 0, preferenceName.Length > 0, (i & 0x04) != 0, (i & 0x02) != 0],
+                [(i & 0x80) != 0, (i & 0x40) != 0, (i & 0x20) != 0, preferenceName.Length > 0, (i & 0x04) != 0, (i
+                    & 0x02) != 0],
                 ["M", "O", "H", preferenceName, "P", "S"]);
         }
         return table;
@@ -106,10 +109,12 @@ internal static class Icmpv6NdpFlagsFormatter
     /// <param name="router">Router flag (R).</param>
     /// <param name="solicited">Solicited flag (S).</param>
     /// <param name="overrideFlag">Override flag (O).</param>
-    internal static string FormatNa(bool router, bool solicited, bool overrideFlag) => _NaFlagsTable[NaKey(router, solicited, overrideFlag)];
+    internal static string FormatNa(bool router, bool solicited, bool overrideFlag) => _NaFlagsTable[NaKey(router,
+        solicited, overrideFlag)];
 
     /// <summary>
-    /// Packs the three Neighbor Advertisement flags into the table key: bit 0 is R, bit 1 is S, bit 2 is O. The key is only a
+    /// Packs the three Neighbor Advertisement flags into the table key: bit 0 is R, bit 1 is S, bit 2 is O. The key is
+    /// only a
     /// table index and not the wire layout.
     /// </summary>
     /// <param name="router">Router flag (R).</param>
@@ -143,7 +148,8 @@ internal static class Icmpv6NdpFlagsFormatter
     /// <param name="router">Router flag (R).</param>
     /// <param name="solicited">Solicited flag (S).</param>
     /// <param name="overrideFlag">Override flag (O).</param>
-    internal static string FormatNaInfo(bool router, bool solicited, bool overrideFlag) => _NaInfoTable[NaKey(router, solicited, overrideFlag)];
+    internal static string FormatNaInfo(bool router, bool solicited, bool overrideFlag) => _NaInfoTable[NaKey(router,
+        solicited, overrideFlag)];
 
     /// <summary>Builds the 8-entry Neighbor Advertisement table; entry <c>i</c> is the text for key <c>i</c>.</summary>
     private static string[] _BuildNaFlagsTable()

@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
 /// <summary>
-/// An in-memory <see cref="IExportTarget"/> for tests: records every entry in open order with its bytes and whether it was
-/// closed, and can refuse entries. The streams are <see cref="ForwardOnlyStream"/>s (the strictest case) or seekable memory
+/// An in-memory <see cref="IExportTarget"/> for tests: records every entry in open order with its bytes and whether it
+/// was
+/// closed, and can refuse entries. The streams are <see cref="ForwardOnlyStream"/>s (the strictest case) or seekable
+/// memory
 /// streams.
 /// <para>
-/// <b>Thread safety:</b> thread-safe: a <see cref="Lock"/> guards the entry list because the Parquet writer thread opens field
+/// <b>Thread safety:</b> thread-safe: a <see cref="Lock"/> guards the entry list because the Parquet writer thread
+/// opens field
 /// entries while the caller's thread opened the first ones.
 /// </para>
 /// </summary>
@@ -29,7 +33,8 @@ internal sealed class MemoryExportTarget : IExportTarget
     private readonly List<Entry> _Entries = [];
 
     /// <summary>Creates the target.</summary>
-    /// <param name="seekable"><see langword="false"/> hands out <see cref="ForwardOnlyStream"/>s; <see langword="true"/> seekable ones.</param>
+    /// <param name="seekable"><see langword="false"/> hands out <see cref="ForwardOnlyStream"/>s;
+    /// <see langword="true"/> seekable ones.</param>
     /// <param name="refuse">Returns the refusal reason for an entry, or <see langword="null"/> to open it.</param>
     internal MemoryExportTarget(bool seekable = false, Func<ExportEntryName, string?>? refuse = null)
     {
@@ -105,7 +110,8 @@ internal sealed class MemoryExportTarget : IExportTarget
 
     #region Opening
 
-    /// <summary>Opens an entry unless it is refused or was opened before; a refused or repeated open records nothing.</summary>
+    /// <summary>Opens an entry unless it is refused or was opened before; a refused or repeated open records
+    /// nothing.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="stream">The entry stream on success.</param>
     /// <param name="failure">The refusal reason or "already opened".</param>

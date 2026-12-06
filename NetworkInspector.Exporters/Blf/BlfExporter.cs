@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Blf;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Exporters.Blf;
 /// BLF frame exporter. Writes captured frames to a BLF file.
 /// <para>
 /// Implements <see cref="IFrameListener"/> for integration with the capture pipeline.
-/// Supports Ethernet (Type 120 raw frame), CAN classic (<see cref="LinkType.CanSocketcan"/>, <see cref="LinkType.Can20B"/>),
+/// Supports Ethernet (Type 120 raw frame), CAN classic (<see cref="LinkType.CanSocketcan"/>,
+/// <see cref="LinkType.Can20B"/>),
 /// CAN FD (Type 101), CAN XL (SocketCAN XLF on <see cref="LinkType.CanSocketcan"/>), FlexRay (Type 50),
 /// LIN data frames (Type 57), LIN errors (Types 58, 60, 61), LIN sleep (Type 20), and LIN wakeup (Type 62).
 /// Unsupported link types are skipped (counted in
@@ -23,24 +25,32 @@ namespace NetworkInspector.Exporters.Blf;
 /// </para>
 /// <para>
 /// <b>Write mode and streams:</b> in <see cref="ExportWriteMode.Background"/> (default) a writer thread named
-/// "BLF export writer" compresses (zlib) and writes each full container while the next one fills. zlib on a container of several
+/// "BLF export writer" compresses (zlib) and writes each full container while the next one fills. zlib on a container
+/// of several
 /// MiB is the most expensive single operation of any exporter; on the caller's thread the reader would stall for every
 /// container, with the writer thread both run at the same time. This also holds for <see cref="Builder.ToStream"/> and
-/// <see cref="Builder.ToStdout"/>: the caller must not read, write, seek or dispose that stream until <see cref="OnFinish"/>
-/// returned; <see cref="OnFinish"/> waits for every container before it patches the header, so the complete file is in the stream
+/// <see cref="Builder.ToStdout"/>: the caller must not read, write, seek or dispose that stream until
+/// <see cref="OnFinish"/>
+/// returned; <see cref="OnFinish"/> waits for every container before it patches the header, so the complete file is in
+/// the stream
 /// then. Use <see cref="ExportWriteMode.Synchronous"/> to keep all writes on the calling thread. Memory: two containers
-/// (<see cref="Builder.WithMaxContainerSize"/> each) in background mode, one in synchronous mode, plus the buffer for the
+/// (<see cref="Builder.WithMaxContainerSize"/> each) in background mode, one in synchronous mode, plus the buffer for
+/// the
 /// compressed output of one container (sized like a container, absent without compression).
 /// </para>
 /// <para>
-/// <b>Error timing:</b> in background mode a container is written after <see cref="OnFrame"/> returned for its last frame, so a
-/// failing container is reported by the next <see cref="OnFrame"/> call that finds it (at the latest by <see cref="OnFinish"/>); in
-/// synchronous mode by that very call. Its frames leave <see cref="WrittenCount"/> and count as skipped when it is reported.
+/// <b>Error timing:</b> in background mode a container is written after <see cref="OnFrame"/> returned for its last
+/// frame, so a
+/// failing container is reported by the next <see cref="OnFrame"/> call that finds it (at the latest by
+/// <see cref="OnFinish"/>); in
+/// synchronous mode by that very call. Its frames leave <see cref="WrittenCount"/> and count as skipped when it is
+/// reported.
 /// </para>
 /// <para>
 /// <b>Thread safety:</b> Not thread-safe. <see cref="OnFrame"/> and <see cref="OnFinish"/>
 /// must be called sequentially from a single thread. The caller is responsible for
-/// synchronization when driving this exporter from multiple threads. Internally the writer thread never touches the counters or
+/// synchronization when driving this exporter from multiple threads. Internally the writer thread never touches the
+/// counters or
 /// raises <see cref="ItemSkipped"/>, which stay on the caller's thread.
 /// </para>
 /// </summary>
@@ -59,16 +69,19 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// <summary>Cooperative cancellation; checked per frame.</summary>
     private readonly CancellationToken _CancellationToken;
 
-    /// <summary>zlib level of the log containers, mapped once from <see cref="BlfCompressionLevel"/> by the builder.</summary>
+    /// <summary>zlib level of the log containers, mapped once from <see cref="BlfCompressionLevel"/> by the
+    /// builder.</summary>
     private readonly CompressionLevel _Compression;
 
-    /// <summary>Uncompressed container size in bytes; also sizes the compressed-output buffer of the <see cref="BlfWriter"/>.</summary>
+    /// <summary>Uncompressed container size in bytes; also sizes the compressed-output buffer of the
+    /// <see cref="BlfWriter"/>.</summary>
     private readonly int _MaxContainerSize;
 
     /// <summary>Maximum number of frames to write; 0 means unlimited.</summary>
     private readonly int _TargetFrameCount;
 
-    /// <summary>Zone of the header start/end SYSTEMTIME fields; the reader must use the same zone to recover absolute times.</summary>
+    /// <summary>Zone of the header start/end SYSTEMTIME fields; the reader must use the same zone to recover absolute
+    /// times.</summary>
     private readonly TimeZoneInfo _TimestampTimeZone;
 
     /// <summary>
@@ -82,55 +95,68 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
     /// <summary>
     /// (interface, object type) pairs whose channel name was already judged by <see cref="_WriteChannelNameOnce"/>. The
-    /// verdict never changes for a pair, so later frames skip the default-name string it would otherwise build per frame.
+    /// verdict never changes for a pair, so later frames skip the default-name string it would otherwise build per
+    /// frame.
     /// </summary>
-    private readonly HashSet<(FrameInterfaceRegistry Registry, FrameInterfaceId Interface, uint ObjectType)> _JudgedInterfaces = [];
+    private readonly HashSet<(FrameInterfaceRegistry Registry, FrameInterfaceId Interface,
+        uint ObjectType)> _JudgedInterfaces = [];
 
     /// <summary>Output target. Cleared to <c>null</c> after disposal to prevent a double dispose.</summary>
     private ExportOutput? _Output;
 
-    /// <summary>Whether every accepted frame submits its container immediately for unbuffered streaming targets.</summary>
+    /// <summary>Whether every accepted frame submits its container immediately for unbuffered streaming
+    /// targets.</summary>
     private readonly bool _FlushPerFrame;
 
     /// <summary>Active writer. Created on lazy init; <c>null</c> before the first frame.</summary>
     private BlfWriter? _Writer;
 
     /// <summary>
-    /// The writer pipeline owns both open containers, the writer thread (or writes inline in synchronous mode), and the queue of
-    /// lost containers (see <see cref="BatchWriterPipeline{TBatch}"/>). Created in the constructor without I/O, containers, or a
-    /// thread; the exporter is its writer (explicit <see cref="IBatchWriter{TBatch}"/> implementation) and forwards to the
+    /// The writer pipeline owns both open containers, the writer thread (or writes inline in synchronous mode), and the
+    /// queue of
+    /// lost containers (see <see cref="BatchWriterPipeline{TBatch}"/>). Created in the constructor without I/O,
+    /// containers, or a
+    /// thread; the exporter is its writer (explicit <see cref="IBatchWriter{TBatch}"/> implementation) and forwards to
+    /// the
     /// <see cref="BlfWriter"/> that <see cref="_Start"/> creates.
     /// </summary>
     private readonly BatchWriterPipeline<BlfContainer> _Pipeline;
 
     /// <summary>
-    /// Objects appended to containers so far (frame objects and channel-name objects). The caller's thread counts them, so the
+    /// Objects appended to containers so far (frame objects and channel-name objects). The caller's thread counts them,
+    /// so the
     /// realign test and the early-timestamp advisory never read state that the writer thread changes.
     /// </summary>
     private int _ObjectsAppended;
 
     /// <summary>
-    /// Reusable payload buffer: every frame's object payload is built here and copied into the writer's container, so the
-    /// per-frame path allocates nothing. 4 KiB covers all common payloads; larger ones (jumbo Ethernet, CAN XL) grow it once.
+    /// Reusable payload buffer: every frame's object payload is built here and copied into the writer's container, so
+    /// the
+    /// per-frame path allocates nothing. 4 KiB covers all common payloads; larger ones (jumbo Ethernet, CAN XL) grow it
+    /// once.
     /// </summary>
     private readonly PooledBuffer _PayloadBuffer = new(4096);
 
-    /// <summary>AppText channel-name payloads; created on the first custom interface name (most exports never need it).</summary>
+    /// <summary>AppText channel-name payloads; created on the first custom interface name (most exports never need
+    /// it).</summary>
     private PooledBuffer? _AppTextBuffer;
 
     /// <summary>Timestamp (ns) that anchors the LOGG start_date; fixed when the writer is created.</summary>
     private long _FirstTimestampNs;
 
-    /// <summary>Running minimum of all offered frame timestamps; the writer anchor is realigned to it while still possible.</summary>
+    /// <summary>Running minimum of all offered frame timestamps; the writer anchor is realigned to it while still
+    /// possible.</summary>
     private long _MinTimestampNs = long.MaxValue;
 
     /// <summary>Largest timestamp of frames actually written; becomes the header end_date.</summary>
     private long _MaxTimestampNs = long.MinValue;
 
-    /// <summary>Set after the single "timestamp precedes the anchor" advisory event was raised (see <see cref="_HandleFrame"/>).</summary>
+    /// <summary>Set after the single "timestamp precedes the anchor" advisory event was raised (see
+    /// <see cref="_HandleFrame"/>).</summary>
     private bool _EarlyTsClampNotified;
 
-    /// <summary>Latched fatal state (start failure or Strict-mode error); every later <see cref="OnFrame"/> returns <c>false</c>.</summary>
+    /// <summary>Latched fatal state (start failure or Strict-mode error); every later <see cref="OnFrame"/> returns
+    /// <c>false</c>.</summary>
     private bool _HasError;
     private int _InputIndex = -1;
     private int _ContainerFirstIndex;
@@ -138,7 +164,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// <summary>Set once <see cref="_Start"/> ran, successful or not, so a failed start is never retried.</summary>
     private bool _Started;
 
-    /// <summary>Latch that makes <see cref="OnFinish"/> idempotent and stops <see cref="OnFrame"/> after the file is finalized.</summary>
+    /// <summary>Latch that makes <see cref="OnFinish"/> idempotent and stops <see cref="OnFrame"/> after the file is
+    /// finalized.</summary>
     private bool _Finished;
 
     /// <summary>Creates a new exporter (use <see cref="CreateBuilder"/> for construction).</summary>
@@ -162,7 +189,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         _MaxContainerSize = maxContainerSize;
         _TargetFrameCount = targetFrameCount;
         _TimestampTimeZone = timestampTimeZone;
-        _Pipeline = new BatchWriterPipeline<BlfContainer>("BLF", writeMode, () => new BlfContainer(maxContainerSize), this);
+        _Pipeline = new BatchWriterPipeline<BlfContainer>("BLF", writeMode, () => new BlfContainer(maxContainerSize),
+            this);
     }
 
     /// <summary>Creates a new builder for configuring the exporter.</summary>
@@ -240,7 +268,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             return false;
         }
 
-        // A container the writer failed to write since the last frame is accounted first, so the counters see what is really in the
+        // A container the writer failed to write since the last frame is accounted first, so the counters see what is
+        // really in the
         // file. In strict mode that failure ends the export here.
         if (_Pipeline.HasLost)
         {
@@ -275,7 +304,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         }
         else
         {
-            // Cheap per frame: the writer returns immediately unless this frame lowered the minimum below the anchor and
+            // Cheap per frame: the writer returns immediately unless this frame lowered the minimum below the anchor
+            // and
             // no object has been written yet (then it rewrites the 144-byte header in place on a seekable stream).
             // Its result is ignored on purpose: failing to realign only means the early frame is clamped and reported.
             _ = _Writer?.TryRealignStartEarlier(_MinTimestampNs, _ObjectsAppended > 0);
@@ -291,13 +321,16 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// </summary>
     /// <param name="frame">The frame to export.</param>
     /// <returns>
-    /// <see langword="true"/> when the exporter accepts further frames: the frame was written, or it was skipped in tolerant
-    /// mode. <see langword="false"/> when the driver must stop: the target count is reached, a skipped frame in strict mode, or
+    /// <see langword="true"/> when the exporter accepts further frames: the frame was written, or it was skipped in
+    /// tolerant
+    /// mode. <see langword="false"/> when the driver must stop: the target count is reached, a skipped frame in strict
+    /// mode, or
     /// a strict-mode write failure that surfaced during this call.
     /// </returns>
     private bool _HandleFrame(Frame frame)
     {
-        // Target reached: refuse the frame so the driver stops. IsFinished reports the same condition to polling callers.
+        // Target reached: refuse the frame so the driver stops. IsFinished reports the same condition to polling
+        // callers.
         if (_TargetFrameCount > 0 && FrameCount >= _TargetFrameCount)
         {
             return false;
@@ -406,9 +439,12 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
                     break;
                 }
 
-                // DLT_LIN classification: byte 4 bits 3-2 hold the message type, byte 7 the error flags. A plain data frame
-                // has type 0 and no error. Error flags select the error object in the order CRC, receive, send (the first
-                // match wins). Type 3 is a bus event whose code is in byte 11: 0x04 = wakeup, 0x01/0x02 = sleep reasons.
+                // DLT_LIN classification: byte 4 bits 3-2 hold the message type, byte 7 the error flags. A plain data
+                // frame
+                // has type 0 and no error. Error flags select the error object in the order CRC, receive, send (the
+                // first
+                // match wins). Type 3 is a bus event whose code is in byte 11: 0x04 = wakeup, 0x01/0x02 = sleep
+                // reasons.
                 // Anything else cannot be represented and is skipped as unsupported.
                 byte linMsgType = (byte)((data[4] >> 2) & 0x03);
                 byte linErrors = data[7];
@@ -481,7 +517,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         }
 
         // _Writer is guaranteed non-null after _Start() succeeds.
-        // Wrap the actual write so a failure degrades gracefully to a skipped frame in Tolerant mode rather than tearing down
+        // Wrap the actual write so a failure degrades gracefully to a skipped frame in Tolerant mode rather than
+        // tearing down
         // the pipeline.
         try
         {
@@ -506,7 +543,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             // frame of that channel so a reader names the interface before it registers it.
             if (target.ChannelName is { } channelName)
             {
-                _WriteChannelNameOnce((frame.Registry, frame.InterfaceId), objectType, channel, channelName, timestampNs);
+                _WriteChannelNameOnce((frame.Registry, frame.InterfaceId), objectType, channel, channelName,
+                    timestampNs);
             }
 
             // Only LIN_MESSAGE2 is written with object_version 1; every other object type is written with version 0.
@@ -529,7 +567,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             });
         }
 
-        // The frame is part of the open container from here on (the pipeline counts frames for the lost-container accounting).
+        // The frame is part of the open container from here on (the pipeline counts frames for the lost-container
+        // accounting).
         if (_Pipeline.Current.PacketCount == 0)
         {
             _ContainerFirstIndex = currentIndex;
@@ -552,15 +591,19 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             }
         }
 
-        // A synchronous write that failed inside _AppendObject latched the strict stop: report it in this very call, like the
+        // A synchronous write that failed inside _AppendObject latched the strict stop: report it in this very call,
+        // like the
         // other batching exporters, so a driver does not feed one more frame to an exporter that has stopped.
         return !_HasError;
     }
 
     /// <summary>
-    /// Names why a payload builder refused a frame. The builders return only <see langword="false"/>, so the two refusals that
-    /// are limits of the BLF format (a channel above 255 for the one-byte channel of Types 101 and 139, and more than 64 CAN FD
-    /// data bytes) are recognized here again to name the limit in the error; every other refusal is "too short or malformed".
+    /// Names why a payload builder refused a frame. The builders return only <see langword="false"/>, so the two
+    /// refusals that
+    /// are limits of the BLF format (a channel above 255 for the one-byte channel of Types 101 and 139, and more than
+    /// 64 CAN FD
+    /// data bytes) are recognized here again to name the limit in the error; every other refusal is "too short or
+    /// malformed".
     /// Runs only for a refused frame (cold path).
     /// </summary>
     /// <param name="linkType">Link type of the refused frame.</param>
@@ -568,7 +611,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// <param name="channel">BLF channel resolved for the frame's interface.</param>
     /// <param name="data">The frame bytes.</param>
     /// <returns>The error message for <see cref="ExportErrorKind.MalformedData"/>.</returns>
-    private static string _DescribeBuildFailure(LinkType linkType, uint objectType, ushort channel, ReadOnlySpan<byte> data)
+    private static string _DescribeBuildFailure(LinkType linkType, uint objectType, ushort channel,
+        ReadOnlySpan<byte> data)
     {
         if (channel > byte.MaxValue
             && objectType is BlfConstants.ObjTypeCanFdMessage64 or BlfConstants.ObjTypeCanXlChannelFrame)
@@ -592,8 +636,10 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// and returns false to abort in Strict mode (no event is raised then; the false return and
     /// <see cref="HasErrors"/> are the signal).
     /// </summary>
-    /// <param name="error">The reason the frame was skipped; raised through <see cref="ItemSkipped"/> in tolerant mode.</param>
-    /// <returns><see langword="true"/> in tolerant mode (go on with the next frame); <see langword="false"/> in strict mode.</returns>
+    /// <param name="error">The reason the frame was skipped; raised through <see cref="ItemSkipped"/> in tolerant
+    /// mode.</param>
+    /// <returns><see langword="true"/> in tolerant mode (go on with the next frame); <see langword="false"/> in strict
+    /// mode.</returns>
     private bool _HandleSkip(ExportErrorEventArgs error)
     {
         // Saturating counters: a multi-billion-frame export must not wrap into negative counts.
@@ -623,11 +669,13 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     #region Interface resolution
 
     /// <summary>
-    /// Resolves (once per interface) the BLF channel, the hardware channel, and the custom name of the frame's interface.
+    /// Resolves (once per interface) the BLF channel, the hardware channel, and the custom name of the frame's
+    /// interface.
     /// Frames without an interface use channel 1 and no name.
     /// </summary>
     /// <param name="frame">The frame whose interface is resolved.</param>
-    /// <returns>The channel facts of the frame's interface; cached, so later frames of the interface cost one lookup.</returns>
+    /// <returns>The channel facts of the frame's interface; cached, so later frames of the interface cost one
+    /// lookup.</returns>
     private InterfaceTarget _ResolveInterface(Frame frame)
     {
         if (!frame.HasInterface)
@@ -635,7 +683,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             return InterfaceTarget.Default;
         }
 
-        // Cache hit: no registry lookup and no property parsing per frame. Dictionary is safe here because the exporter is
+        // Cache hit: no registry lookup and no property parsing per frame. Dictionary is safe here because the exporter
+        // is
         // single-threaded (see the class remarks).
         if (_InterfaceTargets.TryGetValue((frame.Registry, frame.InterfaceId), out InterfaceTarget cached))
         {
@@ -647,8 +696,10 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         InterfaceTarget target = InterfaceTarget.Default;
         if (frame.Registry.TryGet(frame.InterfaceId, out FrameInterfaceInfo? info))
         {
-            InterfaceChannelLookup lookup = InterfaceChannelConverter.TryGetChannel(info, out int channel, out object? invalid);
-            ushort? hardwareChannel = info.Properties.TryGetValue(BlfInterfacePropertyKeys.HardwareChannel, out object? hardware)
+            InterfaceChannelLookup lookup = InterfaceChannelConverter.TryGetChannel(info, out int channel,
+                out object? invalid);
+            ushort? hardwareChannel = info.Properties.TryGetValue(BlfInterfacePropertyKeys.HardwareChannel,
+                out object? hardware)
                 && hardware is ushort hardwareValue
                     ? hardwareValue
                     : null;
@@ -705,7 +756,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// <param name="Channel">BLF channel written into every object of the interface.</param>
     /// <param name="HardwareChannel">Ethernet hardware channel, when the interface carries one.</param>
     /// <param name="ChannelName">Interface name, written as AppText unless it is the default name.</param>
-    /// <param name="InvalidChannelMessage">Non-null when the channel property is unusable; the frames are skipped.</param>
+    /// <param name="InvalidChannelMessage">Non-null when the channel property is unusable; the frames are
+    /// skipped.</param>
     private readonly record struct InterfaceTarget(
         ushort Channel, ushort? HardwareChannel, string? ChannelName, string? InvalidChannelMessage)
     {
@@ -718,7 +770,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     #region Container hand-off
 
     /// <summary>
-    /// Appends one object to the open container, handing the container to the writer first when the object does not fit. The
+    /// Appends one object to the open container, handing the container to the writer first when the object does not
+    /// fit. The
     /// timestamp is converted on the caller's thread.
     /// </summary>
     private void _AppendObject(uint objectType, ushort objectVersion, long timestampNs, ReadOnlySpan<byte> payload)
@@ -731,7 +784,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             // An empty container always takes the object (an oversized object gets a container of its own).
             _ = _Pipeline.Current.TryAppendObject(objectType, objectVersion, relative, payload);
 
-            // A synchronous write has already failed inside Submit: report it in this very call (uniform timing). In background
+            // A synchronous write has already failed inside Submit: report it in this very call (uniform timing). In
+            // background
             // mode the flag is rarely set yet; the per-frame check in OnFrame reports it later.
             if (_Pipeline.HasLost)
             {
@@ -743,7 +797,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     }
 
     /// <summary>
-    /// Accounts the containers the writer reported as lost: their frames leave <see cref="WrittenCount"/>, count as skipped, and
+    /// Accounts the containers the writer reported as lost: their frames leave <see cref="WrittenCount"/>, count as
+    /// skipped, and
     /// each container raises one error. Runs on the caller's thread only.
     /// </summary>
     /// <param name="reportAlways">
@@ -755,7 +810,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     {
         while (_Pipeline.TryTakeLost(out LostBatch lost))
         {
-            // The frames were counted as written when they were accepted; take them back so WrittenCount and SkippedCount
+            // The frames were counted as written when they were accepted; take them back so WrittenCount and
+            // SkippedCount
             // describe what is in the file.
             FrameCount = Math.Max(0, FrameCount - lost.PacketCount);
             SkippedCount = SkippedCount > int.MaxValue - lost.PacketCount
@@ -787,7 +843,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     }
 
     /// <summary>
-    /// Writer-thread entry (or caller entry in synchronous mode): forwards to the writer that <see cref="_Start"/> created. The
+    /// Writer-thread entry (or caller entry in synchronous mode): forwards to the writer that <see cref="_Start"/>
+    /// created. The
     /// writer is non-null here because a container is only handed over after a started export.
     /// </summary>
     void IBatchWriter<BlfContainer>.Write(BlfContainer batch) => _Writer!.Write(batch);
@@ -797,12 +854,16 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     #region Start and finish
 
     /// <summary>
-    /// Lazily initializes the output and writes the 144-byte file header (the <see cref="BlfWriter"/> constructor writes it
-    /// to the stream immediately, with placeholder statistics that <see cref="OnFinish"/> patches later). Runs at most once:
+    /// Lazily initializes the output and writes the 144-byte file header (the <see cref="BlfWriter"/> constructor
+    /// writes it
+    /// to the stream immediately, with placeholder statistics that <see cref="OnFinish"/> patches later). Runs at most
+    /// once:
     /// <see cref="_Started"/> is set before any failure can happen, so a failed start is never retried.
     /// </summary>
-    /// <returns>True if initialization succeeded. False when the output is gone (a disposed exporter: latched without an
-    /// error count, so no error loop starts), the output could not be opened, or the header write failed; the last two are
+    /// <returns>True if initialization succeeded. False when the output is gone (a disposed exporter: latched without
+    /// an
+    /// error count, so no error loop starts), the output could not be opened, or the header write failed; the last two
+    /// are
     /// counted and reported through <see cref="ItemSkipped"/>.</returns>
     private bool _Start()
     {
@@ -815,7 +876,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         _Started = true;
 
         // Opening the file is where a bad path, a missing directory, or a permission problem shows up. It is reported
-        // through the normal error path instead of escaping from OnFrame (a driver would see an unexpected exception for an
+        // through the normal error path instead of escaping from OnFrame (a driver would see an unexpected exception
+        // for an
         // ordinary I/O failure).
         if (!_Output.TryGetOrCreateUnderlyingStream(out Stream? underlyingStream, out string openFailure))
         {
@@ -827,7 +889,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         {
             // Writer ctor writes the file header — failures here must be reported
             // through the standard error pipeline rather than escaping to the caller.
-            _Writer = new BlfWriter(underlyingStream, _FirstTimestampNs, _MaxContainerSize, _Compression, _TimestampTimeZone);
+            _Writer = new BlfWriter(underlyingStream, _FirstTimestampNs, _MaxContainerSize, _Compression,
+                _TimestampTimeZone);
             BlfWriter writer = _Writer;
             _Pipeline.TrackOutput(() => BlfWriter.FileHeaderSize + writer.BytesWritten);
         }
@@ -840,7 +903,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         return true;
     }
 
-    /// <summary>Latches the fatal state for a failed start, counts it, and raises <see cref="ItemSkipped"/> as item 0.</summary>
+    /// <summary>Latches the fatal state for a failed start, counts it, and raises <see cref="ItemSkipped"/> as item
+    /// 0.</summary>
     private void _ReportStartFailure(string message)
     {
         _HasError = true;
@@ -866,8 +930,10 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         }
         _Finished = true;
 
-        // Shared finish sequence: finalize, then release every resource even when a step fails. Pooled buffers are returned
-        // first and the output last (the output close flushes and may throw); ExporterFinish runs every step regardless.
+        // Shared finish sequence: finalize, then release every resource even when a step fails. Pooled buffers are
+        // returned
+        // first and the output last (the output close flushes and may throw); ExporterFinish runs every step
+        // regardless.
         ExporterFinish.Run(
             "BLF",
             _FinalizeFile,
@@ -879,8 +945,10 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     }
 
     /// <summary>
-    /// Writes the remaining container, waits for the writer, accounts lost containers, and patches the file header (object count,
-    /// sizes, end_date). Starts the writer first when no frame ever arrived, so an empty export is still a valid BLF file
+    /// Writes the remaining container, waits for the writer, accounts lost containers, and patches the file header
+    /// (object count,
+    /// sizes, end_date). Starts the writer first when no frame ever arrived, so an empty export is still a valid BLF
+    /// file
     /// (header with zero containers).
     /// </summary>
     private void _FinalizeFile()
@@ -895,7 +963,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             _Start();
         }
 
-        // Last (possibly partial) container; Complete joins the writer thread, which makes everything it wrote visible here.
+        // Last (possibly partial) container; Complete joins the writer thread, which makes everything it wrote visible
+        // here.
         if (!_Pipeline.IsCompleted)
         {
             _Pipeline.Complete(firstItemIndex: _ContainerFirstIndex);
@@ -906,9 +975,11 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
         if (_Writer is not null)
         {
-            // Finish the writer and update the header (end_date from max timestamp). The header patch seeks, so it runs here,
+            // Finish the writer and update the header (end_date from max timestamp). The header patch seeks, so it runs
+            // here,
             // after the join, when no container write can be in flight. The header is only rewritten when the stream is
-            // seekable; otherwise the placeholder header stays, which readers tolerate because they count objects themselves
+            // seekable; otherwise the placeholder header stays, which readers tolerate because they count objects
+            // themselves
             // (see BlfWriter). TryGetExistingStream is used so finishing never creates a file as a side effect.
             long endNs = _MinTimestampNs == long.MaxValue
                 ? 0
@@ -930,7 +1001,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         output?.Dispose();
     }
 
-    /// <summary>Error channel of the finish sequence: marks the error, counts it, and raises <see cref="ItemSkipped"/>.</summary>
+    /// <summary>Error channel of the finish sequence: marks the error, counts it, and raises
+    /// <see cref="ItemSkipped"/>.</summary>
     private void _ReportFinishError(ExportErrorKind kind, string message)
     {
         _HasError = true;
@@ -955,10 +1027,12 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     #region Builder
 
     /// <summary>
-    /// Maps <see cref="BlfCompressionLevel"/> to <see cref="CompressionLevel"/> (zlib levels 0, 1, 6, 9; BlfWriter records
+    /// Maps <see cref="BlfCompressionLevel"/> to <see cref="CompressionLevel"/> (zlib levels 0, 1, 6, 9; BlfWriter
+    /// records
     /// the corresponding level byte in the file header).
     /// </summary>
-    /// <param name="level">A defined level; <see cref="Builder.WithCompressionLevel"/> refuses every other value.</param>
+    /// <param name="level">A defined level; <see cref="Builder.WithCompressionLevel"/> refuses every other
+    /// value.</param>
     /// <returns>The matching .NET compression level.</returns>
     private static CompressionLevel _MapCompression(BlfCompressionLevel level) => level switch
     {
@@ -971,9 +1045,12 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
     /// <summary>Fluent builder for constructing a <see cref="BlfExporter"/>.</summary>
     /// <remarks>
-    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last call before
-    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no resource.
-    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder, because a
+    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last
+    /// call before
+    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no
+    /// resource.
+    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder,
+    /// because a
     /// second <c>Build</c> hands both exporters the same output.
     /// </remarks>
     public sealed class Builder
@@ -1007,8 +1084,10 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
         /// <summary>
         /// Sets the zone in which the header <c>start_date</c> / <c>end_date</c> SYSTEMTIME fields are written.
-        /// Default: <see cref="TimeZoneInfo.Utc"/>, the same default as <c>BlfSourceOptions.TimestampTimeZone</c>, so files
-        /// this product writes and reads round-trip on any host. Use <see cref="TimeZoneInfo.Local"/> for tools that read
+        /// Default: <see cref="TimeZoneInfo.Utc"/>, the same default as <c>BlfSourceOptions.TimestampTimeZone</c>, so
+        /// files
+        /// this product writes and reads round-trip on any host. Use <see cref="TimeZoneInfo.Local"/> for tools that
+        /// read
         /// the dates as local civil time.
         /// </summary>
         /// <param name="zone">The zone of the header dates.</param>
@@ -1027,7 +1106,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         /// </summary>
         /// <param name="path">Path of the BLF file to create; an existing file is overwritten.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or contains invalid path characters.</exception>
+        /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or contains invalid path
+        /// characters.</exception>
         public Builder ToFile(string path)
         {
             _Output = ExportOutput.File(path);
@@ -1036,7 +1116,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
         /// <summary>
         /// Sets the output to an existing stream; the caller keeps ownership and the exporter does not dispose it.
-        /// A seekable stream positioned at its start allows the header to be patched with the final statistics on finish.
+        /// A seekable stream positioned at its start allows the header to be patched with the final statistics on
+        /// finish.
         /// </summary>
         /// <param name="stream">The writable stream that receives the file; not disposed by the exporter.</param>
         /// <returns>This builder.</returns>
@@ -1049,8 +1130,10 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         }
 
         /// <summary>
-        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its first frame
-        /// and never learns where it lands. A non-seekable entry keeps the placeholder header (the final statistics cannot be
+        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its
+        /// first frame
+        /// and never learns where it lands. A non-seekable entry keeps the placeholder header (the final statistics
+        /// cannot be
         /// patched in).
         /// </summary>
         /// <param name="target">The target; a refused entry becomes an export error of the first frame.</param>
@@ -1093,7 +1176,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             return this;
         }
 
-        /// <summary>Sets the token that stops the export: <see cref="OnFrame"/> returns <see langword="false"/> once it is cancelled.</summary>
+        /// <summary>Sets the token that stops the export: <see cref="OnFrame"/> returns <see langword="false"/> once it
+        /// is cancelled.</summary>
         /// <param name="token">The cancellation token.</param>
         /// <returns>This builder.</returns>
         public Builder WithCancellationToken(CancellationToken token)
@@ -1103,10 +1187,14 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         }
 
         /// <summary>
-        /// Chooses how full containers are written: <see cref="ExportWriteMode.Background"/> (default) compresses and writes on a
-        /// writer thread named "BLF export writer" while the next container fills; <see cref="ExportWriteMode.Synchronous"/> does
-        /// it inside the <see cref="OnFrame"/> call that completed the container. Background holds two containers in memory,
-        /// synchronous one. With a caller-owned stream (<see cref="ToStream"/>, <see cref="ToStdout"/>) the caller must not use
+        /// Chooses how full containers are written: <see cref="ExportWriteMode.Background"/> (default) compresses and
+        /// writes on a
+        /// writer thread named "BLF export writer" while the next container fills;
+        /// <see cref="ExportWriteMode.Synchronous"/> does
+        /// it inside the <see cref="OnFrame"/> call that completed the container. Background holds two containers in
+        /// memory,
+        /// synchronous one. With a caller-owned stream (<see cref="ToStream"/>, <see cref="ToStdout"/>) the caller must
+        /// not use
         /// the stream until <see cref="OnFinish"/> returned in background mode.
         /// </summary>
         /// <param name="mode">The write mode.</param>
@@ -1124,19 +1212,27 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         }
 
         /// <summary>
-        /// Sets the uncompressed size at which a log container is compressed and written. Larger containers compress slightly
-        /// better and hold more memory (two containers in background mode, plus the compressed-output buffer of the same size).
+        /// Sets the uncompressed size at which a log container is compressed and written. Larger containers compress
+        /// slightly
+        /// better and hold more memory (two containers in background mode, plus the compressed-output buffer of the
+        /// same size).
         /// </summary>
         /// <param name="bytes">Container size in bytes, 64 KiB to 64 MiB; default 10 MiB.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is outside the range; the message names it.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is outside the range; the message
+        /// names it.</exception>
         public Builder WithMaxContainerSize(long bytes)
         {
-            // Limit: container size 65 536 to 67 108 864 bytes, default 10 MiB (BlfConstants.MaxContainerBufferSize). Threat: memory
-            // exhaustion — a container is held uncompressed until it is compressed, twice in background mode, and the writer
-            // rents a compressed-output buffer of the same size. Configurable by the library caller and the CLI user (option
-            // containerSize). Posture: secure by default — the default bounds memory on any host; the upper bound keeps one zlib
-            // call and one PooledBuffer below sizes where a mistyped value would stall the export. Lower bound: below 64 KiB the
+            // Limit: container size 65 536 to 67 108 864 bytes, default 10 MiB (BlfConstants.MaxContainerBufferSize).
+            // Threat: memory
+            // exhaustion — a container is held uncompressed until it is compressed, twice in background mode, and the
+            // writer
+            // rents a compressed-output buffer of the same size. Configurable by the library caller and the CLI user
+            // (option
+            // containerSize). Posture: secure by default — the default bounds memory on any host; the upper bound keeps
+            // one zlib
+            // call and one PooledBuffer below sizes where a mistyped value would stall the export. Lower bound: below
+            // 64 KiB the
             // per-container headers and zlib setup dominate. Agreed by the owner.
             const long minimum = 64L * 1024;
             const long maximum = 64L * 1024 * 1024;

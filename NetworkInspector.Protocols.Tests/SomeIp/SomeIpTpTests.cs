@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// SOME/IP-TP at tree level: the TP word, the segment that delivers a payload (list, statistics, regions behind a gap), the
-/// diagnostics of every outcome, the limits as settings, and the guarantee that a packet shows the same tree on every parse. A
+/// SOME/IP-TP at tree level: the TP word, the segment that delivers a payload (list, statistics, regions behind a gap),
+/// the
+/// diagnostics of every outcome, the limits as settings, and the guarantee that a packet shows the same tree on every
+/// parse. A
 /// segment of the tests carries a recognizable fill byte, so a reassembled payload shows which bytes were kept.
 /// </summary>
 internal sealed class SomeIpTpTests
@@ -21,8 +24,10 @@ internal sealed class SomeIpTpTests
     private static T[] _Items<T>(params T[] values) => values;
 
     private static byte[] _Frame(
-        uint offset, byte[] data, bool more, ushort session = 1, byte messageType = 0xA0, ushort service = 0x1234, byte interfaceVersion = 1) =>
-        SomeIpFrames.TpFrame(offset, data, more, service: service, session: session, messageType: messageType, interfaceVersion: interfaceVersion);
+        uint offset, byte[] data, bool more, ushort session = 1, byte messageType = 0xA0, ushort service = 0x1234,
+            byte interfaceVersion = 1) =>
+        SomeIpFrames.TpFrame(offset, data, more, service: service, session: session, messageType: messageType,
+            interfaceVersion: interfaceVersion);
 
     #region TP word
 
@@ -34,7 +39,8 @@ internal sealed class SomeIpTpTests
     public async Task TheTpWordIsSplitIntoOffsetMoreAndReserved(uint word, ulong offset, bool more, ulong reserved)
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        byte[] message = SomeIpBytes.Message(0x1234, 0x0042, new SomeIpBytes().U32(word).Bytes(new byte[16]).ToArray(), messageType: 0x20);
+        byte[] message = SomeIpBytes.Message(0x1234, 0x0042, new SomeIpBytes().U32(word).Bytes(new byte[16]).ToArray(),
+            messageType: 0x20);
 
         Packet packet = s.Parse(SomeIpFrames.Udp(message));
 
@@ -64,7 +70,8 @@ internal sealed class SomeIpTpTests
         byte[] payload = _Fill(payloadLength, 1);
         Packet packet = s.Parse(SomeIpFrames.Udp(SomeIpBytes.Message(0x1234, 0x0042, payload, messageType: 0x20)));
 
-        // The bytes stay raw (none for an empty payload), the error names the shortfall, and nothing is decoded from them.
+        // The bytes stay raw (none for an empty payload), the error names the shortfall, and nothing is decoded from
+        // them.
         await Assert.That(s.Count(packet, "someip.tp")).IsEqualTo(0);
         int[] expectedRawLengths = payloadLength == 0
             ? []
@@ -107,7 +114,8 @@ internal sealed class SomeIpTpTests
     }
 
     private static (byte[] First, byte[] Second, byte[] Third) _ThreeSegments(ushort session = 1) =>
-        (_Frame(0, _Fill(16, 1), true, session), _Frame(16, _Fill(16, 2), true, session), _Frame(32, _Fill(8, 3), false, session));
+        (_Frame(0, _Fill(16, 1), true, session), _Frame(16, _Fill(16, 2), true, session), _Frame(32, _Fill(8, 3), false,
+            session));
 
     [Test]
     public async Task SegmentsArrivingTwoOneThreeDeliverTheMessageOnTheLastAndEarlierSegmentsShowOnlyTheirTpWord()
@@ -150,7 +158,8 @@ internal sealed class SomeIpTpTests
     }
 
     /// <summary>
-    /// Verifies that the segment list container carries no value: the key its populator uses to find the effect is internal
+    /// Verifies that the segment list container carries no value: the key its populator uses to find the effect is
+    /// internal
     /// and never reaches a filter or an export.
     /// </summary>
     [Test]
@@ -205,10 +214,13 @@ internal sealed class SomeIpTpTests
     public async Task ASegmentedDiscoveryMessageIsExpandedWhenItIsComplete()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        byte[] payload = new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3).Ipv4Option([192, 168, 1, 100], 17, 30512).BuildPayload();
+        byte[] payload = new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3).Ipv4Option([192, 168, 1, 100], 17, 30512)
+            .BuildPayload();
         int cut = 16 * ((payload.Length / 2) / 16);
-        Packet first = s.Parse(SomeIpFrames.Udp(SomeIpFrames.TpMessage(0, payload[..cut], true, service: 0xFFFF, method: 0x8100, messageType: 0x22)));
-        Packet last = s.Parse(SomeIpFrames.Udp(SomeIpFrames.TpMessage((uint)cut, payload[cut..], false, service: 0xFFFF, method: 0x8100, messageType: 0x22)));
+        Packet first = s.Parse(SomeIpFrames.Udp(SomeIpFrames.TpMessage(0, payload[..cut], true, service: 0xFFFF,
+            method: 0x8100, messageType: 0x22)));
+        Packet last = s.Parse(SomeIpFrames.Udp(SomeIpFrames.TpMessage((uint)cut, payload[cut..], false, service: 0xFFFF,
+            method: 0x8100, messageType: 0x22)));
 
         await Assert.That(s.Count(first, "someip_sd")).IsEqualTo(0);
         await Assert.That(s.Count(last, "someip_sd")).IsEqualTo(1);
@@ -321,7 +333,8 @@ internal sealed class SomeIpTpTests
     }
 
     [Test]
-    public async Task ASegmentBeyondTheMessageSizeLimitIsRefusedWithTheSettingNamedAndAMessageOfExactlyThatSizeCompletes()
+    public async Task
+        ASegmentBeyondTheMessageSizeLimitIsRefusedWithTheSettingNamedAndAMessageOfExactlyThatSizeCompletes()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(null, ("someip.tp_max_message_size", SettingValue.U64(1024)));
         Packet beyond = s.Parse(_Frame(1024, _Fill(16, 1), false, session: 1));
@@ -428,7 +441,8 @@ internal sealed class SomeIpTpTests
     public async Task WholeSequencesOfSegmentsReparseIdenticallyAndTheLastSegmentAloneToo()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        byte[][] frames = [_Frame(0, _Fill(1024, 1), true), _Frame(1024, _Fill(1024, 2), true), _Frame(2048, _Fill(952, 3), false)];
+        byte[][] frames = [_Frame(0, _Fill(1024, 1), true), _Frame(1024, _Fill(1024, 2), true), _Frame(2048, _Fill(952,
+            3), false)];
         Packet[] first = [.. frames.Select(s.Parse)];
 
         await Assert.That(s.ByteLengths(first[2], "someip.payload")).IsEquivalentTo(_Items(3000));
@@ -443,7 +457,8 @@ internal sealed class SomeIpTpTests
     [Test]
     public async Task SegmentsInsideReassembledIpv4DatagramsReplayTheirOutcome()
     {
-        // Each segment carries about 3,000 bytes, so each UDP datagram is cut into three IPv4 fragments and the SOME/IP unit lives in a
+        // Each segment carries about 3,000 bytes, so each UDP datagram is cut into three IPv4 fragments and the SOME/IP
+        // unit lives in a
         // buffer that the packet binds (buffer index 1): the layer key of the segment effect carries that index.
         using SomeIpTestStack s = SomeIpTestStack.Create();
         List<byte[]> frames = [];
@@ -542,7 +557,8 @@ internal sealed class SomeIpTpTests
             FrameInterfaceId captureInterface = flow == 4 ? second : first;
             Packet packet = s.ParseAt(wire, id, captureInterface);
             await ProtocolTestHelper.AssertBytesField(s.Stack, packet, "someip.payload", _Fill(17, (byte)(flow + 1)));
-            await PacketFieldComparer.AssertFieldIdentical(s.Stack, packet, s.ReparseAt(wire, id, id, captureInterface));
+            await PacketFieldComparer.AssertFieldIdentical(s.Stack, packet, s.ReparseAt(wire, id, id,
+                captureInterface));
         }
     }
 }

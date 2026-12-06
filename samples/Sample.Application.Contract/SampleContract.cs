@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Contract;
 
@@ -24,7 +25,8 @@ public sealed class SamplePluginBuilder : WebPluginBuilder
     /// <param name="core">The core handle.</param>
     /// <param name="web">The web handle.</param>
     /// <returns>The builder.</returns>
-    public static SamplePluginBuilder Create(PluginIdentity plugin, CoreBuilderAccess core, WebBuilderAccess web) => new(plugin, core, web);
+    public static SamplePluginBuilder Create(PluginIdentity plugin, CoreBuilderAccess core, WebBuilderAccess web) =>
+        new(plugin, core, web);
 }
 
 /// <summary>The owner text of the sample's declarations. Immutable.</summary>
@@ -39,7 +41,8 @@ public static class SampleOwner
 public sealed record CounterAddParameters(int Amount);
 
 /// <summary>Parameters of <c>sample.counter.reset</c>.</summary>
-/// <param name="Counter">The counter instance the reset is run for, for example <c>1</c>; it must exist. Every counter view shows the
+/// <param name="Counter">The counter instance the reset is run for, for example <c>1</c>; it must exist. Every counter
+/// view shows the
 /// one sample counter, so any counter resets that value. Null resets it without naming a counter.</param>
 public sealed record CounterResetParameters(string? Counter = null);
 
@@ -52,9 +55,11 @@ public sealed record CounterValue(long Value);
 public sealed record DemoStarted(long JobId);
 
 /// <summary>Parameters of <c>sample.page.add</c>.</summary>
-/// <param name="Id">The page id; one of the ids the sample registered a view for (<c>counter-2</c>, <c>long-title</c>).</param>
+/// <param name="Id">The page id; one of the ids the sample registered a view for (<c>counter-2</c>,
+/// <c>long-title</c>).</param>
 /// <param name="Title">The title, 1 to 200 characters.</param>
-/// <param name="Icon">The icon name, or null for <c>file-plus</c>; any name is passed through (the shell shows the neutral icon for an
+/// <param name="Icon">The icon name, or null for <c>file-plus</c>; any name is passed through (the shell shows the
+/// neutral icon for an
 /// unknown one).</param>
 public sealed record SamplePageAddParameters(string Id, string Title, string? Icon = null);
 
@@ -78,17 +83,20 @@ public static class SampleCommands
     public static CommandDefinition<NoParameters, Done> CounterFail { get; } = new("sample.counter.fail",
         "Fails on purpose to show how errors reach agents.", CommandKind.Change);
 
-    /// <summary><c>sample.counter.reset</c>: sets the counter to 0; the action <c>sample.counter.reset</c> of the subject kind
+    /// <summary><c>sample.counter.reset</c>: sets the counter to 0; the action <c>sample.counter.reset</c> of the
+    /// subject kind
     /// <c>counter</c> runs it with the counter of its subject.</summary>
     public static CommandDefinition<CounterResetParameters, CounterValue> CounterReset { get; } = new("sample.counter.reset",
         "Sets the sample counter to 0; counter names the counter instance it is run for (it must exist), for example 1.", CommandKind.Change,
-        validate: static parameters => parameters.Counter is null || TargetInstanceId.TryParse("counter:" + parameters.Counter, out _, out _)
+        validate: static parameters => parameters.Counter is null || TargetInstanceId.TryParse("counter:" + parameters.Counter,
+            out _, out _)
             ? null
             : new CommandError(CommandErrorCode.InvalidParameters,
                 "counter is not an instance text: 1 to 128 letters, digits, dots, dashes, or underscores.", "counter"),
         examples: [new CommandExample("Reset counter 1", "{\"counter\":\"1\"}")]);
 
-    /// <summary><c>sample.counter.burst</c>: changes the counter many times per second for a few seconds (a refresh-cost test hook).</summary>
+    /// <summary><c>sample.counter.burst</c>: changes the counter many times per second for a few seconds (a
+    /// refresh-cost test hook).</summary>
     public static CommandDefinition<CounterBurstParameters, CounterValue> CounterBurst { get; } = new("sample.counter.burst",
         "Adds 1 to the counter perSecond times per second for the given seconds; holds the application queue meanwhile.", CommandKind.Change,
         validate: static parameters => parameters switch
@@ -110,7 +118,8 @@ public static class SampleCommands
     public static CommandDefinition<SampleInstanceParameters, Done> InstanceEnd { get; } = new("sample.instance.end",
         "Ends the counter instance counter:<instance>; its settings scope ends with it.", CommandKind.Change);
 
-    /// <summary><c>sample.instance.step</c>: reads <c>sample.counter.step</c> straight from the sample's own settings manager of a
+    /// <summary><c>sample.instance.step</c>: reads <c>sample.counter.step</c> straight from the sample's own settings
+    /// manager of a
     /// counter (counter 2), not through the base; NotFound for a counter without one.</summary>
     public static CommandDefinition<SampleInstanceParameters, SampleInstanceStep> InstanceStep { get; } = new("sample.instance.step",
         "Reads the step of a counter from the sample's own settings manager (counter 2 has one): value and pending value.", CommandKind.Read);
@@ -120,9 +129,11 @@ public static class SampleCommands
         "Starts the job Demo, which counts one step every 100 ms until it is cancelled.", CommandKind.Change);
 }
 
-/// <summary>The commands of the Gallery's entry list: each runs on one entry, the target <c>entry:&lt;number&gt;</c> (1 to 100,000),
+/// <summary>The commands of the Gallery's entry list: each runs on one entry, the target <c>entry:&lt;number&gt;</c> (1
+/// to 100,000),
 /// so the command log names the entry. Immutable.</summary>
-/// <remarks>The Gallery adds an entry's target when one of its tools runs, not 100,000 targets at start. Both commands are demos
+/// <remarks>The Gallery adds an entry's target when one of its tools runs, not 100,000 targets at start. Both commands
+/// are demos
 /// that answer done; the entry stays in the list.</remarks>
 public static class SampleEntryCommands
 {
@@ -133,7 +144,8 @@ public static class SampleEntryCommands
     public static CommandDefinition<NoParameters, Done> Restart { get; } = new("sample.entry.restart",
         "Restarts the Gallery entry entry:<number> (a demo: answers done).", CommandKind.Change, targetKind: Kind);
 
-    /// <summary><c>sample.entry.remove</c>: removes one entry of the Gallery (a demo: answers done, the entry stays).</summary>
+    /// <summary><c>sample.entry.remove</c>: removes one entry of the Gallery (a demo: answers done, the entry
+    /// stays).</summary>
     public static CommandDefinition<NoParameters, Done> Remove { get; } = new("sample.entry.remove",
         "Removes the Gallery entry entry:<number> (a demo: answers done; the entry stays in the list).", CommandKind.Change, targetKind: Kind);
 }
@@ -157,7 +169,8 @@ public sealed record RenameParameters(string Name);
 public sealed record RenameResult(string Name);
 
 /// <summary>The answer of the <c>New counter</c> form; the parameters of <c>sample.counter.create</c>.
-/// Sync: the field keys <c>sample.counter.name</c> and <c>sample.counter.startValue</c> of the form's declarations.</summary>
+/// Sync: the field keys <c>sample.counter.name</c> and <c>sample.counter.startValue</c> of the form's declarations.
+/// </summary>
 /// <param name="Name">The counter's name.</param>
 /// <param name="StartValue">Its start value, 0 to 1,000,000.</param>
 public sealed record NewCounterResult(string Name, long StartValue);
@@ -177,7 +190,8 @@ public sealed record SampleImportResult(int Imported);
 /// <summary>Parameters of <c>sample.job.count</c>.</summary>
 /// <param name="To">The target, 1 to 1,000,000; 0 counts without a total until stopped.</param>
 /// <param name="StepMilliseconds">Time per step, 1 to 10,000 ms.</param>
-/// <param name="Counter">The counter the job counts for (its job and its message name the instance <c>counter:{n}</c>), 1 or more, or
+/// <param name="Counter">The counter the job counts for (its job and its message name the instance <c>counter:{n}</c>),
+/// 1 or more, or
 /// null for none.</param>
 public sealed record SampleCountParameters(int To, int StepMilliseconds, int? Counter = null);
 
@@ -221,7 +235,8 @@ public static class SamplePopupCommands
             _ => null,
         });
 
-    /// <summary><c>sample.job.longStatus</c>: starts a job whose status text has 1,000,000 characters, so a person sees how the Jobs
+    /// <summary><c>sample.job.longStatus</c>: starts a job whose status text has 1,000,000 characters, so a person sees
+    /// how the Jobs
     /// page, its details, and <c>jobs.list</c> keep a very long status within <c>jobs.textLength</c>.</summary>
     public static CommandDefinition<NoParameters, DemoStarted> JobLongStatus { get; } = new("sample.job.longStatus",
         "Starts the job 'Very long status', which reports a status of 1,000,000 characters for 5 s, then completes.", CommandKind.Change);
@@ -239,10 +254,12 @@ public sealed record SampleInstanceParameters(string Instance);
 /// <summary>Parameters of <c>sample.messages.emit</c>.</summary>
 /// <param name="Text">The text.</param>
 /// <param name="Count">How many, 1 to 100,000.</param>
-/// <param name="Distinct">False emits <paramref name="Text"/> again and again (one row, counted); true emits <c>text 1</c> … <c>text n</c>.</param>
+/// <param name="Distinct">False emits <paramref name="Text"/> again and again (one row, counted); true emits
+/// <c>text 1</c> … <c>text n</c>.</param>
 /// <param name="Type">The message type: <c>info</c> (the default), <c>warning</c>, or <c>error</c>.</param>
 /// <param name="Exception">Whether each message carries an exception (its text shows in the message's details).</param>
-public sealed record SampleMessagesEmitParameters(string Text, int Count, bool Distinct = false, string Type = "info", bool Exception = false);
+public sealed record SampleMessagesEmitParameters(string Text, int Count, bool Distinct = false, string Type = "info",
+    bool Exception = false);
 
 /// <summary>Parameters of <c>sample.secret.set</c>.</summary>
 /// <param name="Secret">The secret; the command log stores it masked.</param>

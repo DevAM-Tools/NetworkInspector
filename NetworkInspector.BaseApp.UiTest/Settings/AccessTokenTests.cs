@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>The access token from the Settings page: on, shown, entered in a second window, rotated twice, off, and never stored.</summary>
+/// <summary>The access token from the Settings page: on, shown, entered in a second window, rotated twice, off, and
+/// never stored.</summary>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and command-line runs.
 public sealed class AccessTokenTests : JourneyTest
 {
@@ -45,7 +47,8 @@ public sealed class AccessTokenTests : JourneyTest
         await other.Locator("button[type=submit]").ClickAsync();
         await other.Locator(JourneyTest.InteractiveShell).First.WaitForAsync();
 
-        // Rotate from this window: t2, the old token refused, the other context out, this window still in after a reload.
+        // Rotate from this window: t2, the old token refused, the other context out, this window still in after a
+        // reload.
         Task<string> rotated = sample.NextTokenAsync();
         await Page.Locator("[data-test=token-rotate]").ClickAsync();
         await Page.Locator("[data-test=confirm-ok]").ClickAsync();
@@ -115,7 +118,8 @@ public sealed class AccessTokenTests : JourneyTest
     /// <returns>The status.</returns>
     private static async Task<HttpStatusCode> _McpAsync(HttpClient http, string? token)
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, "mcp") { Content = new StringContent(_Initialize, Encoding.UTF8, "application/json") };
+        using HttpRequestMessage request = new(HttpMethod.Post, "mcp") { Content = new StringContent(_Initialize, Encoding
+            .UTF8, "application/json") };
         request.Headers.Accept.ParseAdd("application/json");
         request.Headers.Accept.ParseAdd("text/event-stream");
         if (token is not null)
@@ -146,15 +150,18 @@ public sealed class AccessTokenTests : JourneyTest
                 }
                 catch (IOException)
                 {
-                    // A log file still written by the process: read it shared. The attach folder is shared by every running sample:
-                    // a temporary file of another instance's atomic write is open exclusively for a moment or already renamed, and
+                    // A log file still written by the process: read it shared. The attach folder is shared by every
+                    // running sample:
+                    // a temporary file of another instance's atomic write is open exclusively for a moment or already
+                    // renamed, and
                     // the record it becomes is read by the next scan of that instance's test.
                     if (file.EndsWith(".tmp", StringComparison.Ordinal))
                     {
                         continue;
                     }
 
-                    using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare
+                        .Delete);
                     using StreamReader reader = new(stream);
                     text = reader.ReadToEnd();
                 }

@@ -1,5 +1,6 @@
 
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests;
 
@@ -18,7 +19,8 @@ internal sealed class FilterContractRegressionTests
         for (int id = 0; id < 2; id++)
         {
             byte[] data = FilterTestHelper.BuildUdpFrame((ushort)(id == 0 ? 99 : 53), 80, (byte)(64 - id));
-            Frame frame = Frame.Create(id, Timestamp.FromNanos(id), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            Frame frame = Frame.Create(id, Timestamp.FromNanos(id), data, LinkType.Ethernet, FrameInterfaceId.Invalid,
+                stack.FrameInterfaceRegistry).Value;
             await Assert.That(Packet.TryParse(id, stack, frame, in options, out _, out ParseFailure _)).IsTrue();
             await Assert.That(observer.TryReadMatch(out bool observed, out _)).IsTrue();
             bool expected = FilterTestHelper.MatchOrThrow(tree, FilterTestHelper.Parse(stack, data, id, id));
@@ -36,7 +38,8 @@ internal sealed class FilterContractRegressionTests
         protocol.RegisterFields(builder, protocolId);
         protocol.ValueId = protocol.ContainerId;
         using Stack stack = builder.Build();
-        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), new byte[4], LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), new byte[4], LinkType.Ethernet, FrameInterfaceId.Invalid,
+            stack.FrameInterfaceRegistry).Value;
         ParseOptions options = new(FieldTreeMode.Build, firstProtocol: protocolId);
         await Assert.That(Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _)).IsTrue();
         Filter filter = Filter.Compile("$lazy[1] { true }", stack).Value;
@@ -119,7 +122,8 @@ internal sealed class FilterContractRegressionTests
         byte[] data = FilterTestHelper.BuildUdpFrame(53, 80);
         Filter tree = Filter.Compile(expression, stack).Value;
         FilterObserver observer = Filter.Compile(expression, stack, FilterObserverOptions.Default).Value;
-        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+            .FrameInterfaceRegistry).Value;
         ParseObserver[] observers = [observer.ParseDemand.Observer];
         ParseOptions options = new(FieldTreeMode.Build, observers: observers);
         await Assert.That(Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _)).IsTrue();
@@ -197,7 +201,8 @@ internal sealed class FilterContractRegressionTests
         const string expression = "ipv6.src == 01:02:03:04:05:06:07:08";
         Filter tree = Filter.Compile(expression, stack).Value;
         FilterObserver observer = Filter.Compile(expression, stack, FilterObserverOptions.Default).Value;
-        Frame frame = Frame.Create(0, Timestamp.FromSecs(0), bytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromSecs(0), bytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+            .FrameInterfaceRegistry).Value;
         ParseObserver[] observers = [observer.ParseDemand.Observer];
         ParseOptions options = new(FieldTreeMode.Build, observers: observers);
         await Assert.That(Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _)).IsTrue();
@@ -223,7 +228,8 @@ internal sealed class FilterContractRegressionTests
         Filter filter = Filter.Compile("root", stack).Value;
         FilterObserver observer = Filter.Compile("root", stack, FilterObserverOptions.Default).Value;
         byte[] bytes = FilterTestHelper.BuildUdpFrame(53, 80);
-        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), bytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), bytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+            .FrameInterfaceRegistry).Value;
         ParseObserver[] observers = [observer.ParseDemand.Observer];
         ParseOptions options = new(FieldTreeMode.Skip, observers: observers);
         await Assert.That(Packet.TryParse(0, stack, frame, in options, out _, out ParseFailure _)).IsTrue();
@@ -264,7 +270,8 @@ internal sealed class FilterContractRegressionTests
     public async Task RecognizedNameSurvivesLexerFailure()
     {
         List<string> names = [];
-        FilterCompileOptions options = new() { OnFieldNameSpan = (expr, start, length, _) => names.Add(expr.Slice(start, length).ToString()) };
+        FilterCompileOptions options = new() { OnFieldNameSpan = (expr, start, length, _) => names.Add(expr.Slice(start,
+            length).ToString()) };
         await Assert.That(Filter.TryParse("udp.port == 53 && @", options)).IsFalse();
         await Assert.That(names.Contains("udp.port")).IsTrue();
     }

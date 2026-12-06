@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
-/// A read-only window of a fixed number of bytes over another stream, starting at its current position: reads return 0 once
-/// the window is read. It does not own the inner stream (Dispose leaves it open). Not thread-safe; allocation-free per read.
+/// A read-only window of a fixed number of bytes over another stream, starting at its current position: reads return 0
+/// once
+/// the window is read. It does not own the inner stream (Dispose leaves it open). Not thread-safe; allocation-free per
+/// read.
 /// </summary>
 /// <param name="inner">The stream to read from; positioned at the window's start.</param>
 /// <param name="length">The window length in bytes; at least 0.</param>

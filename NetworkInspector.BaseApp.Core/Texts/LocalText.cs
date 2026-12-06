@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Texts;
 
-/// <summary>A text that follows the language: a member of a text set, or a fixed text. Immutable; thread-safe.</summary>
+/// <summary>A text that follows the language: a member of a text set, or a fixed text. Immutable;
+/// thread-safe.</summary>
 /// <seealso cref="TextRegistry"/>
 public sealed class LocalText
 {

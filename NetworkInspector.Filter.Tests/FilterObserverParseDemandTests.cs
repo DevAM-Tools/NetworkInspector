@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests;
 
 /// <summary>
-/// The parse need of a tree-free filter: <see cref="FilterObserver.ParseDemand"/> and <see cref="FilterObserver.ExtractionWatch"/>.
-/// A pipeline combines the demand of the filter with the demand of its exporter into one parse plan, so a filter that can run
+/// The parse need of a tree-free filter: <see cref="FilterObserver.ParseDemand"/> and
+/// <see cref="FilterObserver.ExtractionWatch"/>.
+/// A pipeline combines the demand of the filter with the demand of its exporter into one parse plan, so a filter that
+/// can run
 /// without a field tree adds no tree to the run.
 /// </summary>
 internal sealed class FilterObserverParseDemandTests
@@ -60,7 +63,8 @@ internal sealed class FilterObserverParseDemandTests
             fields[stack.GetFieldId("ip.ttl")!.Value.Value].ProtocolId,
         ];
 
-        // The expected set is computed independently of the implementation: every field of an owning protocol, nothing else.
+        // The expected set is computed independently of the implementation: every field of an owning protocol, nothing
+        // else.
         FieldWatch watch = observer.ExtractionWatch;
         List<int> wrong = [];
         for (int raw = 0; raw < fields.Length; raw++)

@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Pages.Settings;
 
-/// <summary>The access-token row of the Settings page, shown only while the check is on: the token masked, the note that it exists
+/// <summary>The access-token row of the Settings page, shown only while the check is on: the token masked, the note
+/// that it exists
 /// only while the application runs, and Show, Copy, and Rotate.</summary>
-/// <remarks>Security: threat — the token on screen or in the DOM leaks to a screenshot or another extension. Mitigation — masked
-/// by default, revealed only on an explicit Show in this window, never put in an attribute, a file, or a log, dropped from
-/// component state on leave and on rotation; Rotate runs through <see cref="WindowSession.RunKeepingSessionAsync{T}"/>, so the
-/// rotation ends every session except this window's own. Rejected — showing it always, and a token file the page could read.
-/// Residual risk — a revealed token is visible while shown, and standard output may be captured by whoever started the process.</remarks>
+/// <remarks>Security: threat — the token on screen or in the DOM leaks to a screenshot or another extension. Mitigation
+/// — masked
+/// by default, revealed only on an explicit Show in this window, never put in an attribute, a file, or a log, dropped
+/// from
+/// component state on leave and on rotation; Rotate runs through <see cref="WindowSession.RunKeepingSessionAsync{T}"/>,
+/// so the
+/// rotation ends every session except this window's own. Rejected — showing it always, and a token file the page could
+/// read.
+/// Residual risk — a revealed token is visible while shown, and standard output may be captured by whoever started the
+/// process.</remarks>
 public partial class TokenRow : IDisposable
 {
     /// <summary>Runs commands with origin Ui.</summary>
@@ -76,7 +83,8 @@ public partial class TokenRow : IDisposable
     {
         BaseTexts t = _T;
         PopupOutcome<ConfirmResult> outcome = await _Popups.OpenAsync(BasePopups.Confirm,
-            new ConfirmParameters(t.RotateTokenTitle, t.RotateStatement, t.RotateToken, t.Cancel, Destructive: true), CancellationToken.None)
+            new ConfirmParameters(t.RotateTokenTitle, t.RotateStatement, t.RotateToken, t.Cancel, Destructive: true),
+                CancellationToken.None)
             .ConfigureAwait(true);
         if (outcome is not { Answered: true, Value.Confirmed: true })
         {

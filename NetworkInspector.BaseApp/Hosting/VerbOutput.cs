@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>Writes the results of command-line verbs: only results on standard output, sentences on standard error. Stateless.</summary>
-/// <remarks>Without <c>--json</c> the result is the same JSON indented: one form, stable for scripts and readable for people.</remarks>
+/// <summary>Writes the results of command-line verbs: only results on standard output, sentences on standard error.
+/// Stateless.</summary>
+/// <remarks>Without <c>--json</c> the result is the same JSON indented: one form, stable for scripts and readable for
+/// people.</remarks>
 internal static class VerbOutput
 {
     /// <summary>Writes a result.</summary>
@@ -25,7 +28,8 @@ internal static class VerbOutput
     {
         using JsonDocument document = JsonDocument.Parse(resultJson);
         ArrayBufferWriter<byte> buffer = new(resultJson.Length + 64);
-        JsonWriterOptions options = new() { Indented = !compact, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        JsonWriterOptions options = new() { Indented = !compact, Encoder = System.Text.Encodings.Web.JavaScriptEncoder
+            .UnsafeRelaxedJsonEscaping };
         using (Utf8JsonWriter writer = new(buffer, options))
         {
             document.RootElement.WriteTo(writer);
@@ -34,7 +38,8 @@ internal static class VerbOutput
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    /// <summary>The error line of a failed command: <c>{Code}: {message}</c> plus <c> (parameter {name})</c> when one is named.</summary>
+    /// <summary>The error line of a failed command: <c>{Code}: {message}</c> plus <c> (parameter {name})</c> when one
+    /// is named.</summary>
     /// <param name="error">The error.</param>
     /// <returns>The line.</returns>
     public static string ErrorLine(CommandError error) => error.Parameter is null

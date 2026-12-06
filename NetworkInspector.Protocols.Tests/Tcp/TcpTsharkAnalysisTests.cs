@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -53,7 +54,8 @@ internal sealed class TcpTsharkAnalysisTests
     /// <param name="Window">Advertised window.</param>
     /// <param name="Scale">Window scale shift to put into the options of a SYN, or null for no option.</param>
     private readonly record struct Seg(
-        long Ms, bool FromClient, uint Seq, uint Ack, byte Flags, int Length = 0, ushort Window = 65535, byte? Scale = null);
+        long Ms, bool FromClient, uint Seq, uint Ack, byte Flags, int Length = 0, ushort Window = 65535, byte? Scale =
+            null);
 
     private static byte[] _Build(Seg segment)
     {
@@ -76,16 +78,20 @@ internal sealed class TcpTsharkAnalysisTests
             TcpOptionsBuilder options = default;
             options.WindowScale(shift);
             TcpLayerWithOptions withOptions = new(
-                src, dst, options.Build(), seqNum: segment.Seq, ackNum: segment.Ack, flags: segment.Flags, windowSize: segment.Window);
+                src, dst, options.Build(), seqNum: segment.Seq, ackNum: segment.Ack, flags: segment.Flags,
+                    windowSize: segment.Window);
             return FrameStack.Start(eth).Then(ip).Then(withOptions).CreateWithFixedValues().EmitFrame(payload);
         }
 
-        TcpLayer tcp = new(src, dst, seqNum: segment.Seq, ackNum: segment.Ack, flags: segment.Flags, windowSize: segment.Window);
+        TcpLayer tcp = new(src, dst, seqNum: segment.Seq, ackNum: segment.Ack, flags: segment.Flags, windowSize: segment
+            .Window);
         return FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().EmitFrame(payload);
     }
 
-    // Handshake with a 10 ms round trip in each half: SYN at t, SYN-ACK at t+10, ACK at t+20 (initial round trip 20 ms).
-    private static List<Seg> _Handshake(long t, uint clientIsn = 1000, uint serverIsn = 2000, byte? clientScale = null, byte? serverScale = null) =>
+    // Handshake with a 10 ms round trip in each half: SYN at t, SYN-ACK at t+10, ACK at t+20 (initial round trip 20
+    // ms).
+    private static List<Seg> _Handshake(long t, uint clientIsn = 1000, uint serverIsn = 2000, byte? clientScale = null,
+        byte? serverScale = null) =>
     [
         new(t, true, clientIsn, 0, TcpFlags.Syn, Scale: clientScale),
         new(t + 10, false, serverIsn, clientIsn + 1, TcpFlags.SynAck, Scale: serverScale),
@@ -128,7 +134,8 @@ internal sealed class TcpTsharkAnalysisTests
     /// <summary>
     /// Dissects the scenario with both implementations and asserts that every compared field matches on every packet.
     /// </summary>
-    private static async Task _AssertMatchesTshark(string scenario, List<Seg> segments, string[]? extraNumberFields = null)
+    private static async Task _AssertMatchesTshark(string scenario, List<Seg> segments, string[]? extraNumberFields =
+        null)
     {
         TsharkVerifier.RequireAvailable();
 
@@ -138,16 +145,20 @@ internal sealed class TcpTsharkAnalysisTests
             ? _NumberFields
             : [.. _NumberFields, .. extraNumberFields];
 
-        // Debugging aid: with --test-parameter tshark-dump-folder=<folder>, the reference dissector's full TCP tree of the
-        // conversation is written to <folder>/<scenario>.txt, so a mismatch can be read next to the rule that produced it.
+        // Debugging aid: with --test-parameter tshark-dump-folder=<folder>, the reference dissector's full TCP tree of
+        // the
+        // conversation is written to <folder>/<scenario>.txt, so a mismatch can be read next to the rule that produced
+        // it.
         if (TestParameters.TryGet(TsharkParameters.DumpFolder, out string? dumpDirectory))
         {
             string tree = TsharkVerifier.RunOnTimedFrames(frames, micros, "-V -O tcp");
-            await File.WriteAllTextAsync(Path.Combine(dumpDirectory, Invariant($"{scenario}.txt")), tree).ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(dumpDirectory, Invariant($"{scenario}.txt")), tree).ConfigureAwait(
+                false);
         }
 
         // tshark: one invocation for the whole conversation. JSON keeps the presence of valueless fields, which the tab
-        // separated output cannot show. A field is present in a packet exactly when its key exists in the layers object.
+        // separated output cannot show. A field is present in a packet exactly when its key exists in the layers
+        // object.
         string fieldArguments = string.Join(" ",
             _PresenceFields.Concat(numberFields).Concat(_SecondsFields).Select(f => Invariant($"-e {f}")));
         string json = TsharkVerifier.RunOnTimedFrames(frames, micros, Invariant($"-T json {fieldArguments}"));
@@ -163,7 +174,8 @@ internal sealed class TcpTsharkAnalysisTests
             _CompareFrame(scenario, i, stack, packet, tshark[i], numberFields, mismatches);
         }
 
-        await Assert.That(mismatches).IsEmpty().Because(Environment.NewLine + string.Join(Environment.NewLine, mismatches));
+        await Assert.That(mismatches).IsEmpty().Because(Environment.NewLine + string.Join(Environment.NewLine,
+            mismatches));
     }
 
     private static void _CompareFrame(
@@ -242,7 +254,8 @@ internal sealed class TcpTsharkAnalysisTests
             && Math.Abs(a - b) < 1e-6;
     }
 
-    /// <summary>Reads the per-packet field map out of tshark's JSON output (first occurrence of a repeated field).</summary>
+    /// <summary>Reads the per-packet field map out of tshark's JSON output (first occurrence of a repeated
+    /// field).</summary>
     private static List<Dictionary<string, string>> _ParseTsharkJson(string json)
     {
         List<Dictionary<string, string>> packets = [];
@@ -276,7 +289,8 @@ internal sealed class TcpTsharkAnalysisTests
 
     #region Scenarios
 
-    /// <summary>A, C, B arrive in that order: C is a lost segment (gap), the late B is out-of-order, ACKs refer to the data.</summary>
+    /// <summary>A, C, B arrive in that order: C is a lost segment (gap), the late B is out-of-order, ACKs refer to the
+    /// data.</summary>
     [Test]
     public async Task ReorderedSegmentsMatchTshark()
     {
@@ -288,7 +302,8 @@ internal sealed class TcpTsharkAnalysisTests
         await _AssertMatchesTshark("reorder", s).ConfigureAwait(false);
     }
 
-    /// <summary>The same data again 200 ms later is a retransmission with its timeout; one fully acknowledged is spurious.</summary>
+    /// <summary>The same data again 200 ms later is a retransmission with its timeout; one fully acknowledged is
+    /// spurious.</summary>
     [Test]
     public async Task RetransmissionAndSpuriousRetransmissionMatchTshark()
     {
@@ -300,7 +315,8 @@ internal sealed class TcpTsharkAnalysisTests
         await _AssertMatchesTshark("retransmission", s).ConfigureAwait(false);
     }
 
-    /// <summary>A hole, three duplicate ACKs, then the retransmission of the hole within 20 ms: a fast retransmission.</summary>
+    /// <summary>A hole, three duplicate ACKs, then the retransmission of the hole within 20 ms: a fast
+    /// retransmission.</summary>
     [Test]
     public async Task DuplicateAcksAndFastRetransmissionMatchTshark()
     {
@@ -376,7 +392,8 @@ internal sealed class TcpTsharkAnalysisTests
         await _AssertMatchesTshark("keepalive", s).ConfigureAwait(false);
     }
 
-    /// <summary>A capture that starts in the middle of a connection: no SYN, so unknown scale, acknowledged unseen data.</summary>
+    /// <summary>A capture that starts in the middle of a connection: no SYN, so unknown scale, acknowledged unseen
+    /// data.</summary>
     [Test]
     public async Task MidStreamCaptureMatchesTshark()
     {
@@ -390,7 +407,8 @@ internal sealed class TcpTsharkAnalysisTests
         await _AssertMatchesTshark("midstream", s).ConfigureAwait(false);
     }
 
-    /// <summary>Scaled windows in both directions and a segment that reaches the right edge of the receiver's window.</summary>
+    /// <summary>Scaled windows in both directions and a segment that reaches the right edge of the receiver's
+    /// window.</summary>
     [Test]
     public async Task ScaledWindowAndWindowFullMatchTshark()
     {
@@ -406,7 +424,8 @@ internal sealed class TcpTsharkAnalysisTests
         await _AssertMatchesTshark("windowfull", s).ConfigureAwait(false);
     }
 
-    /// <summary>Scaling is only used when both sides offer it: the server's SYN-ACK without the option switches it off.</summary>
+    /// <summary>Scaling is only used when both sides offer it: the server's SYN-ACK without the option switches it
+    /// off.</summary>
     [Test]
     public async Task OneSidedWindowScaleIsNotUsedLikeTshark()
     {

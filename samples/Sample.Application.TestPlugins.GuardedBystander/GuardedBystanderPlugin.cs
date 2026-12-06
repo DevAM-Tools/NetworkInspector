@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins.GuardedBystander;
 
@@ -19,7 +20,8 @@ public sealed class GuardedBystanderPlugin : ISamplePlugin
             messages.Emit(MessageType.Info, string.Empty, "bystander ping");
             return ValueTask.FromResult(CommandResult.Ok<Done>(new()));
         });
-        builder.AddPage<BystanderPage>(new PageDeclaration("bystander", LocalText.Fixed("Bystander"), "user", MenuPlace.Application, 900, false, null,
+        builder.AddPage<BystanderPage>(new PageDeclaration("bystander", LocalText.Fixed("Bystander"), "user", MenuPlace.Application, 900,
+            false, null,
             "Guarded Bystander Plugin"));
     }
 }

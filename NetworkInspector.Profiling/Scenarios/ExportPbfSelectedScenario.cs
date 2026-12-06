@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix by plan and writes only <c>udp.srcport</c> and <c>udp.dstport</c> of every packet as compressed PBF (Standard).
+/// Parses the export mix by plan and writes only <c>udp.srcport</c> and <c>udp.dstport</c> of every packet as
+/// compressed PBF (Standard).
 /// <para>
-/// <b>Why:</b> the row-oriented counterpart of the selected-fields scenarios. The exporter demands a tree-free parse with an
-/// observer for two fields, so no field tree is built or walked. The reference is <c>export-pbf-hierarchy</c>, frozen as the baseline.
+/// <b>Why:</b> the row-oriented counterpart of the selected-fields scenarios. The exporter demands a tree-free parse
+/// with an
+/// observer for two fields, so no field tree is built or walked. The reference is <c>export-pbf-hierarchy</c>, frozen
+/// as the baseline.
 /// </para>
 /// </summary>
 [SuppressMessage("Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Instantiated via reflection in ScenarioDiscovery.Discover.")]

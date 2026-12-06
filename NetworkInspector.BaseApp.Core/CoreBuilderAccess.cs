@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core;
 
 /// <summary>
-/// What a plugin builder receives from the core: the composed registries and the plugin's contribution recorder. It has no
+/// What a plugin builder receives from the core: the composed registries and the plugin's contribution recorder. It has
+/// no
 /// public members; <see cref="BasePluginBuilder"/> reads it. One access per plugin and kind; immutable.
 /// </summary>
 public sealed class CoreBuilderAccess

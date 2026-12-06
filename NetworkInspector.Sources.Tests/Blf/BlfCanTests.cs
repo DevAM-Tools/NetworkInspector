@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -47,7 +48,8 @@ internal sealed class BlfCanTests
     [Test]
     public async Task CanClassicExtendedId_EffFlagSet()
     {
-        byte[] can = TestFrames.BuildSocketCanClassic(0x1234_5678, [0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA], extended: true);
+        byte[] can = TestFrames.BuildSocketCanClassic(0x1234_5678, [0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA],
+            extended: true);
 
         byte[] blfData = new BlfCaptureBuilder()
             .AddCanFrame(1, can, 1_000_000)

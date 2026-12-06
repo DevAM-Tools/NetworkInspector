@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
-/// <summary>The shutdown stage of the jobs: cooperative jobs are awaited within <c>jobs.stopWait</c>, a stubborn one is left and
+/// <summary>The shutdown stage of the jobs: cooperative jobs are awaited within <c>jobs.stopWait</c>, a stubborn one is
+/// left and
 /// named with the hit sentence, and <c>off</c> waits as long as a job takes.</summary>
 [Category("Slow")] // Slow by design: composes the core with a settings folder and waits for jobs.stopWait.
 [NotInParallel(nameof(CompositionShutdownTests))]
@@ -15,7 +17,8 @@ internal sealed class CompositionShutdownTests
     private static async Task<CoreComposition> _ComposeAsync(string folder, string stopWait)
     {
         ApplicationIdentity identity = new("Shutdown.App", "Shutdown App", "ShutdownApp", "1.0.0");
-        CoreBuilder builder = new(new CoreOptions(identity, StartMode.NoUi, folder, null, [new RunOverride("jobs.stopWait", stopWait)], null))
+        CoreBuilder builder = new(new CoreOptions(identity, StartMode.NoUi, folder, null, [new RunOverride("jobs.stopWait",
+            stopWait)], null))
         {
             ApplicationInventory = TestInventory.Stream,
         };
@@ -53,7 +56,8 @@ internal sealed class CompositionShutdownTests
     /// <param name="core">The composition.</param>
     /// <returns>The texts.</returns>
     private static string[] _JobWarnings(CoreComposition core) =>
-        [.. core.Messages.Read().Where(static entry => entry.Type == MessageType.Warning && entry.Source == "jobs").Select(static entry => entry.Text)];
+        [.. core.Messages.Read().Where(static entry => entry.Type == MessageType.Warning && entry.Source == "jobs").Select(
+            static entry => entry.Text)];
 
     /// <summary>Every line of the log files of a settings folder.</summary>
     /// <param name="folder">The settings folder.</param>
@@ -118,7 +122,8 @@ internal sealed class CompositionShutdownTests
 
         await Assert.That(_JobWarnings(first)).IsEmpty();
         await Assert.That(cooperativeTook).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(450));
-        await Assert.That(stubbornTook).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(900)).And.IsLessThan(TimeSpan.FromSeconds(5));
+        await Assert.That(stubbornTook).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(900)).And.IsLessThan(TimeSpan
+            .FromSeconds(5));
         await Assert.That(_LogLines(stubborn.Path).Any(static line => line.Contains("(Stubborn) did not end", StringComparison.Ordinal)
             && line.Contains("jobs.stopWait", StringComparison.Ordinal))).IsTrue();
         await Assert.That(_JobWarnings(third)).IsEmpty();

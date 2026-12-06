@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Tshark;
 
@@ -26,7 +27,8 @@ namespace NetworkInspector.Testing.Tshark;
 /// <see cref="AllowMissing"/> by the test project's session hook) downgrades the missing-tshark error to
 /// a skip — frame-extraction methods then return <see langword="null"/> / empty
 /// results so individual tests can opt-in to skipping with <see cref="TsharkAvailability.ShouldSkip"/>.
-/// A parameter and no environment variable: the owner ruled that environment variables play no role in test behavior, and a
+/// A parameter and no environment variable: the owner ruled that environment variables play no role in test behavior,
+/// and a
 /// parameter is visible on the command line of the run.</para>
 /// <para><b>Thread safety.</b> The type is fully static; the cached availability flag is
 /// written at most once, and the escape-hatch flag is volatile. Safe for concurrent use across parallel tests.</para>
@@ -34,27 +36,36 @@ namespace NetworkInspector.Testing.Tshark;
 public static class TsharkVerifier
 {
     /// <summary>
-    /// The test parameter that allows a missing tshark: <c>--test-parameter allow-missing-tshark=true</c>. Intended only for
+    /// The test parameter that allows a missing tshark: <c>--test-parameter allow-missing-tshark=true</c>. Intended
+    /// only for
     /// developer machines without tshark; CI and release runs never pass it.
     /// </summary>
-    /// <remarks>Sync: README.md § Cross-validation tests; NetworkInspector.Protocols.Tests/Infrastructure/TsharkParameters.cs.</remarks>
+    /// <remarks>
+    /// Sync: README.md § Cross-validation tests;
+    /// NetworkInspector.Protocols.Tests/Infrastructure/TsharkParameters.cs.
+    /// </remarks>
     public const string AllowMissingParameter = "allow-missing-tshark";
 
-    /// <summary>Whether a missing tshark downgrades to a skip (set once by <see cref="AllowMissing"/> before the first test).</summary>
+    /// <summary>Whether a missing tshark downgrades to a skip (set once by <see cref="AllowMissing"/> before the first
+    /// test).</summary>
     private static volatile bool _MissingAllowed;
 
     /// <summary>
     /// Time the availability probe may take. The probe runs once per test process, usually while every test module of a
     /// full solution run starts at the same moment, and its result is cached for the whole process: a probe that times
-    /// out under that load would fail every cross-validation test of the module as "tshark not found". The extraction calls
-    /// below allow 30 to 60 s, so the probe allows as much as the slowest common call; a missing tshark still fails at once
+    /// out under that load would fail every cross-validation test of the module as "tshark not found". The extraction
+    /// calls
+    /// below allow 30 to 60 s, so the probe allows as much as the slowest common call; a missing tshark still fails at
+    /// once
     /// (the process cannot be started), so the longer wait costs nothing when tshark is absent.
     /// </summary>
     private const int _ProbeTimeoutMs = 30_000;
 
     /// <summary>
-    /// Time one single-packet field or PDML extraction may take. Hundreds of such calls start while every test module of a
-    /// full solution run is busy, and a call that is killed on expiry fails its cross-validation test as "tshark did not emit
+    /// Time one single-packet field or PDML extraction may take. Hundreds of such calls start while every test module
+    /// of a
+    /// full solution run is busy, and a call that is killed on expiry fails its cross-validation test as "tshark did
+    /// not emit
     /// the field"; a healthy call takes well under a second, so the wait costs nothing when the machine is free.
     /// </summary>
     private const int _ExtractionTimeoutMs = 30_000;
@@ -68,7 +79,8 @@ public static class TsharkVerifier
     /// </summary>
     public static bool MissingTsharkAllowed => _MissingAllowed;
 
-    /// <summary>Sets the escape hatch from the run's test parameter; called by the session hook of the test project.</summary>
+    /// <summary>Sets the escape hatch from the run's test parameter; called by the session hook of the test
+    /// project.</summary>
     /// <param name="allowed">Whether a missing tshark downgrades to a skip.</param>
     public static void AllowMissing(bool allowed) => _MissingAllowed = allowed;
 
@@ -144,8 +156,10 @@ public static class TsharkVerifier
     /// <param name="frameData">Raw frame bytes for the link-layer type indicated by <paramref name="dlt"/>.</param>
     /// <param name="tsharkFieldName">tshark field name (for example <c>ip.src</c>, <c>tcp.dstport</c>).</param>
     /// <param name="dlt">libpcap link-type identifier (DLT). Default <c>1</c> = Ethernet.</param>
-    /// <param name="decodeAs">Optional <c>-d</c> argument forcing dissector selection (for example <c>tcp.port==8443,http2</c>).</param>
-    /// <param name="profileDir">Optional per-test tshark profile directory; passed through to <see cref="TsharkProcess.Run"/>.</param>
+    /// <param name="decodeAs">Optional <c>-d</c> argument forcing dissector selection (for example
+    /// <c>tcp.port==8443,http2</c>).</param>
+    /// <param name="profileDir">Optional per-test tshark profile directory; passed through to
+    /// <see cref="TsharkProcess.Run"/>.</param>
     public static string? GetFieldValue(
         byte[] frameData,
         string tsharkFieldName,
@@ -202,7 +216,8 @@ public static class TsharkVerifier
             string decodeArg = string.IsNullOrEmpty(decodeAs) ? string.Empty : Invariant($" -d {decodeAs}");
             string arguments = Invariant($"-r \"{tempFile}\"{decodeArg} -T fields {fieldArgs} -c 1");
 
-            (int exit, string output, string stderrOut, _) = TsharkProcess.Run(arguments, _ExtractionTimeoutMs, profileDir);
+            (int exit, string output, string stderrOut, _) = TsharkProcess.Run(arguments, _ExtractionTimeoutMs,
+                profileDir);
             if (exit != 0)
             {
                 bool rejectedDynamicFields =
@@ -218,7 +233,8 @@ public static class TsharkVerifier
 
             // Take the last non-empty line: user Lua plugins (when present) sometimes
             // print extra lines first. Lua plugins are normally suppressed via
-            // the tool's configuration directory override (TsharkProcess.ConfigDirVariable) but this is a defensive fallback.
+            // the tool's configuration directory override (TsharkProcess.ConfigDirVariable) but this is a defensive
+            // fallback.
             string[] lines = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
             string line = lines.Length > 0 ? lines[^1] : string.Empty;
             string[] parts = line.Split('\t');
@@ -379,7 +395,8 @@ public static class TsharkVerifier
             TsharkPcapWriter.Write(tempFile, frameData, dlt);
             string decodeArg = string.IsNullOrEmpty(decodeAs) ? string.Empty : Invariant($" -d {decodeAs}");
             string arguments = Invariant($"-r \"{tempFile}\"{decodeArg} -T pdml -c 1");
-            (int exit, string output, string stderrOut, _) = TsharkProcess.Run(arguments, _ExtractionTimeoutMs, profileDir);
+            (int exit, string output, string stderrOut, _) = TsharkProcess.Run(arguments, _ExtractionTimeoutMs,
+                profileDir);
             if (exit != 0)
             {
                 throw new InvalidOperationException(
@@ -575,11 +592,13 @@ public static class TsharkVerifier
         RunOnTimedFrames(frames, timestampsMicros: null, argumentsAfterReader, dlt, profileDir);
 
     /// <summary>
-    /// Like <see cref="RunOnFrames"/>, with an explicit capture time per frame. Needed for analyses that depend on the time
+    /// Like <see cref="RunOnFrames"/>, with an explicit capture time per frame. Needed for analyses that depend on the
+    /// time
     /// between packets (reordering window, retransmission timeout, fast retransmission).
     /// </summary>
     /// <param name="frames">Frames in wire order.</param>
-    /// <param name="timestampsMicros">Capture time of each frame in microseconds since the epoch, or <see langword="null"/> for 1 ms spacing.</param>
+    /// <param name="timestampsMicros">Capture time of each frame in microseconds since the epoch, or
+    /// <see langword="null"/> for 1 ms spacing.</param>
     /// <param name="argumentsAfterReader">tshark arguments appended after the implicit <c>-r &lt;file&gt;</c>.</param>
     /// <param name="dlt">DLT for the temporary capture.</param>
     /// <param name="profileDir">Optional per-test tshark profile directory.</param>
@@ -702,7 +721,8 @@ public static class TsharkVerifier
                     Invariant($"stderr: {stderr}"));
             }
 
-            if (!int.TryParse(trimmed[ranges[0]], NumberStyles.Integer, CultureInfo.InvariantCulture, out int frameNumber))
+            if (!int.TryParse(trimmed[ranges[0]], NumberStyles.Integer, CultureInfo.InvariantCulture,
+                out int frameNumber))
             {
                 // Non-numeric leading field → not a packet row (defensive: Lua plugins).
                 continue;

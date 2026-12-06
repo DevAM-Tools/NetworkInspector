@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -33,7 +34,8 @@ internal sealed class TlsBasicTests
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)
         {
-            await LazyRegistrationProbe.Check(packet, typeof(TlsProtocol), LazyRegistrationProbe.State.None, containerField: "tls");
+            await LazyRegistrationProbe.Check(packet, typeof(TlsProtocol), LazyRegistrationProbe.State.None,
+                containerField: "tls");
             await ProtocolTestHelper.AssertU64Field(stack, packet, "tls.record.content_type", 23).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, packet, "tls.record.version", 0x0303).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, packet, "tls.record.length", (ulong)body.Length).ConfigureAwait(false);

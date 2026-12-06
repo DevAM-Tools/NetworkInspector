@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Blf;
 
 /// <summary>
-/// Output-handling tests for <see cref="BlfExporter"/>: where the header patch lands in a caller-supplied stream, how start
+/// Output-handling tests for <see cref="BlfExporter"/>: where the header patch lands in a caller-supplied stream, how
+/// start
 /// failures are reported, and the per-frame allocation of custom interface names.
 /// </summary>
 internal sealed class BlfExporterOutputTests
@@ -126,7 +128,8 @@ internal sealed class BlfExporterOutputTests
 
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        // The default-name string of a frame is about 32 bytes: 2000 frames would allocate 64 KB if it were built per frame.
+        // The default-name string of a frame is about 32 bytes: 2000 frames would allocate 64 KB if it were built per
+        // frame.
         await Assert.That(allocated).IsLessThan(8_000L);
         exporter.OnFinish();
     }

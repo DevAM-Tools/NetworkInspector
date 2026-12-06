@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -22,11 +23,14 @@ public sealed class DashboardRulesTests
     {
         CounterWidgetState counter = new();
         UnwritableState unwritable = new(new IntPtr(1));
-        ArgumentException? width = Assert.Throws<ArgumentException>(() => _ = new WidgetType<CounterWidgetState>("test.wide", LocalText.Fixed("W"), 0,
+        ArgumentException? width = Assert.Throws<ArgumentException>(() => _ = new WidgetType<CounterWidgetState>("test.wide",
+            LocalText.Fixed("W"), 0,
             counter, "Test"));
         await Assert.That(width?.Message).Contains("1 to 200 rem");
-        _ = Assert.Throws<ArgumentException>(() => _ = new WidgetType<CounterWidgetState>("Bad Id", LocalText.Fixed("W"), 10, counter, "Test"));
-        ArgumentException? state = Assert.Throws<ArgumentException>(() => _ = new WidgetType<UnwritableState>("test.unwritable", LocalText.Fixed("W"), 10,
+        _ = Assert.Throws<ArgumentException>(() => _ = new WidgetType<CounterWidgetState>("Bad Id", LocalText.Fixed("W"), 10,
+            counter, "Test"));
+        ArgumentException? state = Assert.Throws<ArgumentException>(() => _ = new WidgetType<UnwritableState>("test.unwritable",
+            LocalText.Fixed("W"), 10,
             unwritable, "Test"));
         await Assert.That(state?.Message).Contains("cannot be written as JSON");
     }
@@ -49,15 +53,18 @@ public sealed class WidgetCommandTests
     /// <param name="answer">The answer.</param>
     /// <returns>The id.</returns>
     internal static long IdOf(JsonCommandAnswer answer) =>
-        Expect.NotNull(JsonSerializer.Deserialize<WidgetCreated>(Expect.NotNull(answer.ResultJson), BaseJson.Options)).Widget;
+        Expect.NotNull(JsonSerializer.Deserialize<WidgetCreated>(Expect.NotNull(answer.ResultJson), BaseJson.Options))
+            .Widget;
 
     [Test, Property("Card", "TEST-WIDGET-LIMIT-COUNT")]
     public async Task WidgetsAtOverOffAndDefaultWithoutIdReuse()
     {
         using TempFolder folder = new();
-        await using (CoreComposition three = await new SampleUi().OpenAsync(folder.Combine("three"), overrides: [new RunOverride(BaseAppLimits.UiWidgets.Key, "3")]))
+        await using (CoreComposition three = await new SampleUi().OpenAsync(folder.Combine("three"), overrides: [
+            new RunOverride(BaseAppLimits.UiWidgets.Key, "3")]))
         {
-            long[] ids = [IdOf(await CreateCounter(three)), IdOf(await CreateCounter(three)), IdOf(await CreateCounter(three))];
+            long[] ids = [IdOf(await CreateCounter(three)), IdOf(await CreateCounter(three)), IdOf(await CreateCounter(
+                three))];
             CommandError over = Expect.Error(await CreateCounter(three));
             await Assert.That(over.Code).IsEqualTo(CommandErrorCode.LimitExceeded);
             await Assert.That(over.Message).Contains(BaseAppLimits.UiWidgets.Key);
@@ -68,7 +75,8 @@ public sealed class WidgetCommandTests
             await Assert.That(IdOf(await CreateCounter(three))).IsEqualTo(4);
         }
 
-        await using (CoreComposition off = await new SampleUi().OpenAsync(folder.Combine("off"), overrides: [new RunOverride(BaseAppLimits.UiWidgets.Key, "off")]))
+        await using (CoreComposition off = await new SampleUi().OpenAsync(folder.Combine("off"), overrides: [
+            new RunOverride(BaseAppLimits.UiWidgets.Key, "off")]))
         {
             for (int i = 0; i < 70; i++)
             {
@@ -107,7 +115,8 @@ public sealed class DashboardCommandTests
     /// <summary>The widget ids in column order.</summary>
     /// <param name="core">The composition.</param>
     /// <returns>The ids.</returns>
-    private static long[] _Order(CoreComposition core) => [.. core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns.Select(static column => column.Widget.Value)];
+    private static long[] _Order(CoreComposition core) => [.. core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns.Select(
+        static column => column.Widget.Value)];
 
     [Test]
     public async Task ReadReportsTheStoredIndexThatMoveTakes()
@@ -121,16 +130,21 @@ public sealed class DashboardCommandTests
             """);
         await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, StartMode.Web);
 
-        DashboardReadResult read = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull((await core.Commands.Run("dashboard.read")).ResultJson),
+        DashboardReadResult read = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull(
+            (await core.Commands.Run("dashboard.read")).ResultJson),
             BaseJson.Options));
         bool moved = (await core.Commands.Run("dashboard.move", Invariant($"{{\"widget\":1,\"index\":{read.Widgets[1].Index}}}"))).Ok;
-        DashboardReadResult after = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull((await core.Commands.Run("dashboard.read")).ResultJson),
+        DashboardReadResult after = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull(
+            (await core.Commands.Run("dashboard.read")).ResultJson),
             BaseJson.Options));
 
-        await Assert.That(read.Widgets.Select(static widget => widget.Index)).IsEquivalentTo([0, 2], CollectionOrdering.Matching);
+        await Assert.That(read.Widgets.Select(static widget => widget.Index)).IsEquivalentTo([0, 2], CollectionOrdering
+            .Matching);
         await Assert.That(moved).IsTrue();
-        await Assert.That(after.Widgets.Select(static widget => widget.Widget)).IsEquivalentTo([3L, 1L], CollectionOrdering.Matching);
-        await Assert.That(after.Widgets.Select(static widget => widget.Index)).IsEquivalentTo([1, 2], CollectionOrdering.Matching);
+        await Assert.That(after.Widgets.Select(static widget => widget.Widget)).IsEquivalentTo([3L, 1L],
+            CollectionOrdering.Matching);
+        await Assert.That(after.Widgets.Select(static widget => widget.Index)).IsEquivalentTo([1, 2], CollectionOrdering
+            .Matching);
     }
 
     [Test, Property("Card", "TEST-WIDGET-PERSIST-MISSING")]
@@ -145,7 +159,8 @@ public sealed class DashboardCommandTests
             """);
         await using (CoreComposition first = await new SampleUi().OpenAsync(folder.Path, StartMode.Web))
         {
-            DashboardReadResult read = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull((await first.Commands.Run("dashboard.read")).ResultJson),
+            DashboardReadResult read = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull(
+                (await first.Commands.Run("dashboard.read")).ResultJson),
                 BaseJson.Options));
             await Assert.That(read.Widgets.Count).IsEqualTo(2);
             await Assert.That(read.KeptForMissingPlugins).IsEqualTo(1);
@@ -156,11 +171,15 @@ public sealed class DashboardCommandTests
             await Assert.That(saved).Contains("{\"needle\":42}");
         }
 
-        await using CoreComposition second = await new SampleUi().OpenAsync(folder.Path, StartMode.Web, withGauge: true);
-        DashboardReadResult all = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull((await second.Commands.Run("dashboard.read")).ResultJson),
+        await using CoreComposition second = await new SampleUi().OpenAsync(folder.Path, StartMode.Web,
+            withGauge: true);
+        DashboardReadResult all = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull(
+            (await second.Commands.Run("dashboard.read")).ResultJson),
             BaseJson.Options));
-        await Assert.That(all.Widgets.Select(static widget => widget.Widget)).IsEquivalentTo([3L, 1L, 2L], CollectionOrdering.Matching);
-        await Assert.That(all.Widgets.Single(static widget => widget.Type == "testplugins.gauge").State.GetProperty("needle").GetInt32()).IsEqualTo(42);
+        await Assert.That(all.Widgets.Select(static widget => widget.Widget)).IsEquivalentTo([3L, 1L, 2L],
+            CollectionOrdering.Matching);
+        await Assert.That(all.Widgets.Single(static widget => widget.Type == "testplugins.gauge").State.GetProperty("needle").GetInt32())
+            .IsEqualTo(42);
     }
 
     [Test]
@@ -204,7 +223,8 @@ public sealed class DashboardCommandTests
         // The palette bounds 1 and 10, then none; the read reports the color per widget.
         bool first = (await core.Commands.Run("widget.setColor", "{\"widget\":1,\"color\":1}")).Ok;
         bool last = (await core.Commands.Run("widget.setColor", "{\"widget\":2,\"color\":10}")).Ok;
-        DashboardReadResult read = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull((await core.Commands.Run("dashboard.read")).ResultJson),
+        DashboardReadResult read = Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull(
+            (await core.Commands.Run("dashboard.read")).ResultJson),
             BaseJson.Options));
         bool none = (await core.Commands.Run("widget.setColor", "{\"widget\":2,\"color\":null}")).Ok;
         IReadOnlyList<DashboardColumn> columns = core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns;
@@ -222,9 +242,11 @@ public sealed class DashboardCommandTests
 
         await Assert.That(first).IsTrue();
         await Assert.That(last).IsTrue();
-        await Assert.That(read.Widgets.Select(static widget => widget.Color)).IsEquivalentTo((int?[])[1, 10, null], CollectionOrdering.Matching);
+        await Assert.That(read.Widgets.Select(static widget => widget.Color)).IsEquivalentTo((int?[])[1, 10, null],
+            CollectionOrdering.Matching);
         await Assert.That(none).IsTrue();
-        await Assert.That(columns.Select(static column => column.Color)).IsEquivalentTo((int?[])[1, null, null], CollectionOrdering.Matching);
+        await Assert.That(columns.Select(static column => column.Color)).IsEquivalentTo((int?[])[1, null, null],
+            CollectionOrdering.Matching);
         await Assert.That(same).IsTrue();
         await Assert.That(versionAfterSame).IsEqualTo(version);
         await Assert.That(zero.Code).IsEqualTo(CommandErrorCode.InvalidParameters);
@@ -245,7 +267,8 @@ public sealed class DashboardCommandTests
         using TempFolder folder = new();
         await using CoreComposition core = await _ThreeAsync(folder.Path);
         await Assert.That((await core.Commands.Run("widget.detach", "{\"widget\":2}")).Ok).IsTrue();
-        await Assert.That(core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns[1].Placement).IsEqualTo(WidgetPlacement.Detached);
+        await Assert.That(core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns[1].Placement).IsEqualTo(WidgetPlacement
+            .Detached);
         await Assert.That(Expect.Error(await core.Commands.Run("widget.detach", "{\"widget\":2}")).Message).IsEqualTo("Widget 2 is already detached.");
         await Assert.That(Expect.Error(await core.Commands.Run("widget.return", "{\"widget\":1}")).Message).IsEqualTo("Widget 1 is not detached.");
         await Assert.That((await core.Commands.Run("widget.return", "{\"widget\":2}")).Ok).IsTrue();
@@ -257,10 +280,12 @@ public sealed class DashboardCommandTests
         using TempFolder folder = new();
         await using CoreComposition core = await _ThreeAsync(folder.Path);
         long version = core.Parts.Runtime.Ui.Dashboard.Part.Version;
-        JsonCommandAnswer dry = await core.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp, new CommandCallOptions(DryRun: true));
+        JsonCommandAnswer dry = await core.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp, new CommandCallOptions(
+            DryRun: true));
         await Assert.That(dry.Ok).IsTrue();
         await Assert.That(core.Parts.Runtime.Ui.Dashboard.Part.Version).IsEqualTo(version);
-        await Assert.That((await core.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp, new CommandCallOptions(Confirm: true))).Ok).IsTrue();
+        await Assert.That((await core.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp, new CommandCallOptions(Confirm: true)))
+            .Ok).IsTrue();
         await Assert.That(_Order(core).Length).IsEqualTo(0);
     }
 

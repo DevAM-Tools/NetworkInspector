@@ -1,19 +1,28 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Adjacent rows, menu entries, and cards are visibly apart: a line between them, a gap, or a background change, in both
+/// <summary>Adjacent rows, menu entries, and cards are visibly apart: a line between them, a gap, or a background
+/// change, in both
 /// themes and both bands.</summary>
-/// <remarks>Sync: Styles/lists.css (.ni-list-row; the entry list's cards: each .ni-entry has its frame and stands apart from the next
-/// inside its row), Styles/shell.css (.ni-menu-item), Styles/pages.css (.ni-license-entry; its inset shadow line).</remarks>
+/// <remarks>
+/// Sync: Styles/lists.css (.ni-list-row; the entry list's cards: each .ni-entry has its frame and stands apart from
+/// the next
+/// inside its row), Styles/shell.css (.ni-menu-item), Styles/pages.css (.ni-license-entry; its inset shadow
+/// line).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample, two themes, two bands.
 public sealed class ItemSeparationTests : JourneyTest
 {
-    /// <summary>Reads the first two shown items of a selector (an item without a box of its own, a table row of display contents,
+    /// <summary>Reads the first two shown items of a selector (an item without a box of its own, a table row of display
+    /// contents,
     /// stands for its first cell) and returns null when they are apart, else what the test saw.</summary>
-    /// <remarks>A dividing line is a border (the first item's bottom, the second's top) or an inset shadow line of at least 1 px
-    /// on the same edges: a vertical offset of at least 1 px toward the other item, or a spread of at least 1 px, in a color that is
-    /// not transparent. The computed shadow lists the color first, then the lengths x, y, blur, spread, then <c>inset</c>.</remarks>
+    /// <remarks>A dividing line is a border (the first item's bottom, the second's top) or an inset shadow line of at
+    /// least 1 px
+    /// on the same edges: a vertical offset of at least 1 px toward the other item, or a spread of at least 1 px, in a
+    /// color that is
+    /// not transparent. The computed shadow lists the color first, then the lengths x, y, blur, spread, then
+    /// <c>inset</c>.</remarks>
     private const string _Apart = """
         (selector) => {
           const box = (e) => getComputedStyle(e).display === 'contents' ? e.firstElementChild : e;
@@ -67,14 +76,16 @@ public sealed class ItemSeparationTests : JourneyTest
                 await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
                 await Assertions.Expect(Shells.Html(Page)).ToHaveAttributeAsync("data-theme", theme);
 
-                // Two adjacent rows of Messages: each row of the entry list shows its entry as a card, so the cards are what the eye
+                // Two adjacent rows of Messages: each row of the entry list shows its entry as a card, so the cards are
+                // what the eye
                 // separates (the row around a card only holds it).
                 _ = await Shells.RunAsync(sample, "ui.navigate", "{\"page\":\"messages\"}");
                 await Shells.ExpectShownAsync(Page, "messages");
                 await Page.Locator(".ni-list-row[data-index='1']").WaitForAsync();
                 together.Add(await _ApartAsync(where, ".ni-list-row[data-index='0'] .ni-entry, .ni-list-row[data-index='1'] .ni-entry"));
 
-                // Two adjacent app-menu entries: the profile default and Manage profiles under Profiles (in the drawer's tree on a
+                // Two adjacent app-menu entries: the profile default and Manage profiles under Profiles (in the
+                // drawer's tree on a
                 // phone, under its Menu node, which opens with its branches closed as the menu does).
                 if (width < 744)
                 {

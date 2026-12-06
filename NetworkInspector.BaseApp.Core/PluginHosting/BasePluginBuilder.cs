@@ -1,36 +1,60 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.PluginHosting;
 
 /// <summary>
 /// The base part of every application's plugin builder: stages the plugin's contributions and publishes them only in
-/// <see cref="Commit"/> (all or nothing). It is the only door through which plugin-supplied delegates reach the core, so it marks
-/// every one of them for the containment where it takes it. Not thread-safe: the loader calls one plugin's builder from one thread.
+/// <see cref="Commit"/> (all or nothing). It is the only door through which plugin-supplied delegates reach the core,
+/// so it marks
+/// every one of them for the containment where it takes it. Not thread-safe: the loader calls one plugin's builder from
+/// one thread.
 /// </summary>
 /// <remarks>
 /// Delegates a plugin supplies, where they run, and their guard (Sync: the guard rows of docs/plugins/guide.md § 10):
 /// <list type="bullet">
-/// <item>command handler (<see cref="AddCommand{TParameters, TResult}"/>): pipeline consumer, <c>RunTaskAsync</c> bounded by
+/// <item>
+/// command handler (<see cref="AddCommand{TParameters, TResult}"/>): pipeline consumer, <c>RunTaskAsync</c> bounded by
 /// <c>plugins.callTimeout</c>; a fault answers <c>Failed</c> and the queue goes on.</item>
-/// <item>command validator (<c>CommandDefinition.Validate</c>): pipeline before the queue, <c>RunAsync</c>; <c>Failed</c>.</item>
-/// <item>status field reader (<see cref="AddStatusField{T}"/>): <c>StatusRegistry.ReadAsync</c>, side by side, one busy flag per
+/// <item>
+/// command validator (<c>CommandDefinition.Validate</c>): pipeline before the queue, <c>RunAsync</c>; <c>Failed</c>.
+/// </item>
+/// <item>
+/// status field reader (<see cref="AddStatusField{T}"/>): <c>StatusRegistry.ReadAsync</c>, side by side, one busy flag
+/// per
 /// field; the field shows a problem.</item>
-/// <item>settings registration (<see cref="AddSettings"/>): on a scratch manager when staged (to record its groups; a throw is recorded,
-/// never raised) and at commit (a throw refuses the commit), then on each manager of the scope (a profile switch, a new instance); a
+/// <item>
+/// settings registration (<see cref="AddSettings"/>): on a scratch manager when staged (to record its groups; a throw
+/// is recorded,
+/// never raised) and at commit (a throw refuses the commit), then on each manager of the scope (a profile switch, a new
+/// instance); a
 /// throw there disables the plugin. Not bounded in time.</item>
-/// <item>settings applied handler (<c>IPluginContext.SettingsApplied</c>): <c>RunAsync</c>, fire and forget; one Error per fault.</item>
-/// <item>page availability (<see cref="AddPage"/>): <c>TryRead</c> on the caller's thread (exceptions only); the page is not
+/// <item>
+/// settings applied handler (<c>IPluginContext.SettingsApplied</c>): <c>RunAsync</c>, fire and forget; one Error per
+/// fault.
+/// </item>
+/// <item>
+/// page availability (<see cref="AddPage"/>): <c>TryRead</c> on the caller's thread (exceptions only); the page is not
 /// available with a reason.</item>
-/// <item>popup answer check (<see cref="AddPopupType"/>): <c>TryRead</c> on the handler thread (exceptions only); the answer
+/// <item>
+/// popup answer check (<see cref="AddPopupType"/>): <c>TryRead</c> on the handler thread (exceptions only); the answer
 /// answers <c>Failed</c> and the popup stays open.</item>
-/// <item>close-impact provider (<see cref="AddCloseImpact"/>): <c>RunAsync</c> side by side; left out of the list.</item>
-/// <item>closing work (<see cref="AddClosingWork"/>): first in the shutdown, one piece after another on a pool thread, bounded by
-/// <c>app.closingWait</c> (<see cref="ClosingWorkRegistry"/>); an overrun is one Warning, a throw one Error, the shutdown goes on; a
+/// <item>
+/// close-impact provider (<see cref="AddCloseImpact"/>): <c>RunAsync</c> side by side; left out of the list.
+/// </item>
+/// <item>
+/// closing work (<see cref="AddClosingWork"/>): first in the shutdown, one piece after another on a pool thread,
+/// bounded by
+/// <c>app.closingWait</c> (<see cref="ClosingWorkRegistry"/>); an overrun is one Warning, a throw one Error, the
+/// shutdown goes on; a
 /// disabled plugin's work is left out.</item>
-/// <item>action parameters and check (<see cref="AddAction"/>): <c>TryRead</c> on the caller's thread when the actions of a subject
+/// <item>
+/// action parameters and check (<see cref="AddAction"/>): <c>TryRead</c> on the caller's thread when the actions of a
+/// subject
 /// are read (exceptions only); the action is left out, reported once.</item>
 /// </list>
-/// A delegate that is not in this list does not exist in the API; a later member that adds one adds its row and its guard in the
+/// A delegate that is not in this list does not exist in the API; a later member that adds one adds its row and its
+/// guard in the
 /// same change.
 /// </remarks>
 /// <seealso cref="PluginKindRegistry"/>
@@ -77,8 +101,10 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
     /// <summary>The staged actions in definition order, owner the plugin's UI name.</summary>
     private readonly List<ActionEntry> _Actions = [];
 
-    /// <summary>The English text sets this plugin staged with <see cref="AddTexts{TTexts}"/>, so a <see cref="LocalText"/> of its own sets
-    /// has an English text at record time (the sets reach the application's registry only at commit); null until the first set.</summary>
+    /// <summary>The English text sets this plugin staged with <see cref="AddTexts{TTexts}"/>, so a
+    /// <see cref="LocalText"/> of its own sets
+    /// has an English text at record time (the sets reach the application's registry only at commit); null until the
+    /// first set.</summary>
     private TextRegistry? _StagedEnglish;
 
     /// <summary>Set after commit or discard.</summary>
@@ -108,29 +134,35 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
     /// <summary>The message hub; every message carries the source <c>plugin {UiName}</c>.</summary>
     public IMessageSink Messages { get; }
 
-    /// <summary>Runs commands with origin <see cref="CommandOrigin.Plugin"/>, whatever origin the caller passes.</summary>
+    /// <summary>Runs commands with origin <see cref="CommandOrigin.Plugin"/>, whatever origin the caller
+    /// passes.</summary>
     public ICommandRunner Commands { get; }
 
     /// <summary>The background jobs of the application.</summary>
     public JobManager Jobs => _Core.Parts.Jobs;
 
-    /// <summary>The agent file rule: a plugin command that reads or writes a path an agent gave checks it here first.</summary>
+    /// <summary>The agent file rule: a plugin command that reads or writes a path an agent gave checks it here
+    /// first.</summary>
     public AgentFileAccess Files => _Core.Parts.Runtime.Ui.Popups.Files!;
 
     #endregion
 
     #region Add
 
-    /// <summary>Stages a command whose handler and validator run through the plugin containment (a pool thread bounded by
-    /// <c>plugins.callTimeout</c>; a throwing or hanging handler answers <c>Failed</c> and its queue goes on).</summary>
+    /// <summary>Stages a command whose handler and validator run through the plugin containment (a pool thread bounded
+    /// by
+    /// <c>plugins.callTimeout</c>; a throwing or hanging handler answers <c>Failed</c> and its queue goes
+    /// on).</summary>
     /// <typeparam name="TParameters">The parameters record.</typeparam>
     /// <typeparam name="TResult">The result record.</typeparam>
     /// <param name="definition">The declaration.</param>
     /// <param name="handler">The handler.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <exception cref="InvalidOperationException">The name is taken, or a destructive command offers no dry run; the loader fails
+    /// <exception cref="InvalidOperationException">The name is taken, or a destructive command offers no dry run; the
+    /// loader fails
     /// the plugin.</exception>
-    public void AddCommand<TParameters, TResult>(CommandDefinition<TParameters, TResult> definition, CommandHandler<TParameters, TResult> handler)
+    public void AddCommand<TParameters, TResult>(CommandDefinition<TParameters, TResult> definition,
+        CommandHandler<TParameters, TResult> handler)
         where TParameters : class
         where TResult : class
     {
@@ -153,9 +185,12 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
             throw new InvalidOperationException(Invariant($"The destructive command {name} offers no dry run; declare supportsDryRun and handle CommandContext.DryRun."));
         }
 
-        // Security: the command carries the unique plugin name, so the pipeline runs its handler and validator through the
-        // containment. Threat: a hanging or throwing plugin handler would block its queue or reach the answer. Rejected: the owner
-        // text as the key (a display name may repeat). Residual risk: process-ending faults (see the plugin-in-process decision).
+        // Security: the command carries the unique plugin name, so the pipeline runs its handler and validator through
+        // the
+        // containment. Threat: a hanging or throwing plugin handler would block its queue or reach the answer.
+        // Rejected: the owner
+        // text as the key (a display name may repeat). Residual risk: process-ending faults (see the plugin-in-process
+        // decision).
         _Commands.Add(RegisteredCommand.ForPlugin(definition, handler, Plugin.UiName, _PluginName));
         _Core.Recorder.Record(new ContributionKind("command"), name, definition.Description);
     }
@@ -172,8 +207,10 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         string owner = Plugin.UiName;
         _Texts.Add(texts => texts.Add(english, owner));
 
-        // The staged copy answers the English text of the plugin's own LocalText titles until the commit publishes the set. A
-        // translation passed as the English set is left to the commit, which refuses it as before (the copy would throw now).
+        // The staged copy answers the English text of the plugin's own LocalText titles until the commit publishes the
+        // set. A
+        // translation passed as the English set is left to the commit, which refuses it as before (the copy would throw
+        // now).
         if (english.GetType() == typeof(TTexts))
         {
             _StagedEnglish ??= new();
@@ -200,7 +237,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
             Invariant($"{languageCode} texts of {typeof(TTexts).Name}"));
     }
 
-    /// <summary>Stages a status field whose reader runs bounded and side by side with the other plugin readers; a field that throws
+    /// <summary>Stages a status field whose reader runs bounded and side by side with the other plugin readers; a field
+    /// that throws
     /// or hangs shows as not available and counts as a fault of this plugin.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="name">The field name: dot-separated camel-case words.</param>
@@ -213,25 +251,31 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(read);
         _ThrowIfSealed();
-        if (!StatusRegistry.IsValidName(name) || _Fields.Exists(field => string.Equals(field.Name, name, StringComparison.Ordinal)))
+        if (!StatusRegistry.IsValidName(name) || _Fields.Exists(field => string.Equals(field.Name, name,
+            StringComparison.Ordinal)))
         {
             throw new InvalidOperationException(Invariant($"The status field name '{StrictParameters.Clip(name)}' of {Plugin.UiName} is invalid or added twice."));
         }
 
-        // Security: a plugin field; StatusRegistry.ReadAsync reads it through the containment (bounded, not restarted while busy).
+        // Security: a plugin field; StatusRegistry.ReadAsync reads it through the containment (bounded, not restarted
+        // while busy).
         string owner = Plugin.UiName;
         string plugin = _PluginName;
         _Fields.Add((name, status => status.AddPluginField(name, read, owner, plugin)));
 
-        // A status field declares no label or description of its own; the description names where it shows and its value type.
+        // A status field declares no label or description of its own; the description names where it shows and its
+        // value type.
         _Core.Recorder.Record(new ContributionKind("status"), name, Invariant($"Status value reported by app.status (type {typeof(T).Name})"));
     }
 
-    /// <summary>Stages settings of one scope kind; the commit checks them on a scratch manager first, so a throw or a key or group
+    /// <summary>Stages settings of one scope kind; the commit checks them on a scratch manager first, so a throw or a
+    /// key or group
     /// that exists already refuses the whole commit.</summary>
-    /// <param name="scope"><see cref="SettingScopeId.Application"/>, <see cref="SettingScopeId.Profile"/>, or a scope kind of the
+    /// <param name="scope"><see cref="SettingScopeId.Application"/>, <see cref="SettingScopeId.Profile"/>, or a scope
+    /// kind of the
     /// application.</param>
-    /// <param name="register">Registers the plugin's own group and settings; runs once per manager of the scope.</param>
+    /// <param name="register">Registers the plugin's own group and settings; runs once per manager of the
+    /// scope.</param>
     /// <exception cref="ArgumentNullException"><paramref name="register"/> is null.</exception>
     public void AddSettings(SettingScopeId scope, Action<SettingsRegistrar> register)
     {
@@ -241,13 +285,17 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         _RecordSettingsGroups(scope, register);
     }
 
-    /// <summary>Records one <c>settings</c> contribution per group the registration declares: the group's name and how many
+    /// <summary>Records one <c>settings</c> contribution per group the registration declares: the group's name and how
+    /// many
     /// settings it holds (<c>1 setting</c>, <c>3 settings</c>).</summary>
     /// <param name="scope">The scope kind, the name of the settings outside a group of their own.</param>
     /// <param name="register">The plugin's registration.</param>
-    /// <remarks>Runs the registration once on a scratch manager, as the commit check does (the declaration is built to run once per
-    /// manager). The default group is recorded only when it holds a setting, under the scope's name. A registration that throws is
-    /// recorded as one entry with the error; the commit check runs it again and refuses the commit with its sentence, as before.</remarks>
+    /// <remarks>Runs the registration once on a scratch manager, as the commit check does (the declaration is built to
+    /// run once per
+    /// manager). The default group is recorded only when it holds a setting, under the scope's name. A registration
+    /// that throws is
+    /// recorded as one entry with the error; the commit check runs it again and refuses the commit with its sentence,
+    /// as before.</remarks>
     private void _RecordSettingsGroups(SettingScopeId scope, Action<SettingsRegistrar> register)
     {
         ContributionKind kind = new("settings");
@@ -258,7 +306,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         }
         catch (Exception exception)
         {
-            // Plugin code: any exception is the plugin's. Recording must not change the outcome, so the commit check stays the one
+            // Plugin code: any exception is the plugin's. Recording must not change the outcome, so the commit check
+            // stays the one
             // place that refuses the declaration (SettingsService.CheckLate catches the same way).
             _Core.Recorder.Record(kind, scope.ToString(), Invariant($"Settings that cannot be registered: {SafeExceptionText.Message(exception)}"));
             return;
@@ -281,7 +330,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         }
     }
 
-    /// <summary>Stages a page; at commit its owner becomes the unique plugin name and its availability runs contained.</summary>
+    /// <summary>Stages a page; at commit its owner becomes the unique plugin name and its availability runs
+    /// contained.</summary>
     /// <param name="page">The declaration.</param>
     /// <exception cref="ArgumentNullException"><paramref name="page"/> is null.</exception>
     public void AddPage(PageDeclaration page)
@@ -314,7 +364,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         _Core.Recorder.Record(new ContributionKind("widget"), widget.Id, EnglishText(widget.Title, "A widget without an English title"));
     }
 
-    /// <summary>Stages a close-impact provider; it runs bounded through the containment when the application closes.</summary>
+    /// <summary>Stages a close-impact provider; it runs bounded through the containment when the application
+    /// closes.</summary>
     /// <param name="lines">The provider.</param>
     /// <exception cref="ArgumentNullException"><paramref name="lines"/> is null.</exception>
     public void AddCloseImpact(Func<IReadOnlyList<CloseImpactLine>> lines)
@@ -323,18 +374,23 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         _ThrowIfSealed();
         _CloseImpacts.Add(lines);
 
-        // The provider runs only when the application closes, so the description says what its lines are for, not what they say.
+        // The provider runs only when the application closes, so the description says what its lines are for, not what
+        // they say.
         _Core.Recorder.Record(new ContributionKind("closeimpact"), Invariant($"closeimpact{_CloseImpacts.Count}"),
             "Lines that say what closing the application would end");
     }
 
-    /// <summary>Stages closing work: it runs first when the application ends, on every exit, after the application's own closing work
+    /// <summary>Stages closing work: it runs first when the application ends, on every exit, after the application's
+    /// own closing work
     /// and one piece after another, while the jobs, the settings, and the UI state are still usable.</summary>
-    /// <param name="name">The name in log lines and in the line of a forced end: 1 to 64 characters, no control characters, unique
+    /// <param name="name">The name in log lines and in the line of a forced end: 1 to 64 characters, no control
+    /// characters, unique
     /// inside this plugin, for example <c>sampleplugin.save</c>.</param>
-    /// <param name="work">The work; its token is cancelled at the limit <c>app.closingWait</c>, after which the shutdown leaves it.</param>
+    /// <param name="work">The work; its token is cancelled at the limit <c>app.closingWait</c>, after which the
+    /// shutdown leaves it.</param>
     /// <exception cref="ArgumentNullException"><paramref name="work"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="name"/> breaks its rule or is staged twice; the loader fails the plugin.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> breaks its rule or is staged twice; the loader fails
+    /// the plugin.</exception>
     /// <example><code>builder.AddClosingWork("sampleplugin.save", cancel => SaveAsync(cancel));</code></example>
     public void AddClosingWork(string name, Func<CancellationToken, Task> work)
     {
@@ -354,12 +410,14 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         _Core.Recorder.Record(new ContributionKind("closingwork"), name, "Work that runs first when the application ends");
     }
 
-    /// <summary>Stages a subject kind of the plugin, so its actions and elements may name it; the commit refuses a kind that is
+    /// <summary>Stages a subject kind of the plugin, so its actions and elements may name it; the commit refuses a kind
+    /// that is
     /// declared already.</summary>
     /// <param name="kind">The kind: <c>[a-z][a-z0-9]*</c>, at most 64 characters.</param>
     /// <param name="uiName">The name a person reads for the kind.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <exception cref="InvalidOperationException">The kind breaks its rule or is staged twice; the plugin fails to load.</exception>
+    /// <exception cref="InvalidOperationException">The kind breaks its rule or is staged twice; the plugin fails to
+    /// load.</exception>
     public void AddSubjectKind(string kind, LocalText uiName)
     {
         ArgumentNullException.ThrowIfNull(kind);
@@ -379,14 +437,18 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         _Core.Recorder.Record(new ContributionKind("subjectkind"), kind, EnglishText(uiName, "A subject kind without an English name"));
     }
 
-    /// <summary>Stages an action of the plugin; the base shows it in the plugin's own submenu of a subject's context menu. The commit
-    /// refuses an id that is defined already (naming both owners), an undeclared subject kind, and a command that does not exist.</summary>
+    /// <summary>Stages an action of the plugin; the base shows it in the plugin's own submenu of a subject's context
+    /// menu. The commit
+    /// refuses an id that is defined already (naming both owners), an undeclared subject kind, and a command that does
+    /// not exist.</summary>
     /// <param name="action">The action; its command may be one this plugin adds.</param>
     /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
-    /// <exception cref="InvalidOperationException">The action breaks a rule of <see cref="ActionDefinition"/> or its id is staged twice;
+    /// <exception cref="InvalidOperationException">The action breaks a rule of <see cref="ActionDefinition"/> or its id
+    /// is staged twice;
     /// the plugin fails to load.</exception>
     /// <example><code>
-    /// builder.AddAction(new ActionDefinition("sample.plugin.greet", LocalText.Fixed("Say hello to this counter"), null,
+    /// builder.AddAction(new ActionDefinition("sample.plugin.greet", LocalText.Fixed("Say hello to this counter"),
+    /// null,
     ///     LocalText.Fixed("Greets this counter in Messages"), "counter", "sampleplugin.greet", parameters));
     /// </code></example>
     public void AddAction(ActionDefinition action)
@@ -403,12 +465,15 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
             throw new InvalidOperationException(Invariant($"The action {action.Id} is defined twice by {Plugin.UiName}."));
         }
 
-        // Security: the action carries the unique plugin name, so its parameters and check functions run through the containment.
-        // Threat: a throwing plugin function would break the menu of every window. Rejected: the owner text as the key (a display name
+        // Security: the action carries the unique plugin name, so its parameters and check functions run through the
+        // containment.
+        // Threat: a throwing plugin function would break the menu of every window. Rejected: the owner text as the key
+        // (a display name
         // may repeat). Residual risk: the synchronous call is not bounded in time.
         _Actions.Add(new ActionEntry(action, Plugin.UiName, _PluginName));
 
-        // Named as a person meets it in a menu (its label; the id when the label has no English text), described by its tooltip.
+        // Named as a person meets it in a menu (its label; the id when the label has no English text), described by its
+        // tooltip.
         _Core.Recorder.Record(new ContributionKind("action"), EnglishText(action.Label, action.Id),
             EnglishText(action.Tooltip, Invariant($"Runs the command {action.CommandName}")));
     }
@@ -420,14 +485,19 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
     /// <summary>The language code whose text a description takes: descriptions are recorded once, in English.</summary>
     private const string _EnglishCode = "en";
 
-    /// <summary>Records one named contribution of a kind a derived builder adds (the web package records <c>menuentry</c>,
-    /// <c>menusubmenu</c>, <c>statusitem</c>, and <c>welcome</c>), so the Plugins page and <c>plugins.list</c> list it beside the base's kinds.</summary>
+    /// <summary>Records one named contribution of a kind a derived builder adds (the web package records
+    /// <c>menuentry</c>,
+    /// <c>menusubmenu</c>, <c>statusitem</c>, and <c>welcome</c>), so the Plugins page and <c>plugins.list</c> list it
+    /// beside the base's kinds.</summary>
     /// <param name="kind">The kind id: one lower-case word, not one of the base's kinds unless it is that kind.</param>
-    /// <param name="name">The name of the contribution (an id, a path, a component name); plugin text, kept as written.</param>
+    /// <param name="name">The name of the contribution (an id, a path, a component name); plugin text, kept as
+    /// written.</param>
     /// <param name="description">What it is or does, in English; never the name or the id alone.</param>
-    /// <exception cref="ArgumentException"><paramref name="kind"/> or <paramref name="name"/> is null, empty, or white space.</exception>
+    /// <exception cref="ArgumentException"><paramref name="kind"/> or <paramref name="name"/> is null, empty, or white
+    /// space.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="description"/> is null.</exception>
-    /// <remarks>The record belongs to this plugin only (one recorder per plugin), so a builder cannot name another plugin's
+    /// <remarks>The record belongs to this plugin only (one recorder per plugin), so a builder cannot name another
+    /// plugin's
     /// contributions. Call it where the contribution is staged; a record after a discard is dropped.</remarks>
     /// <example><code>RecordContribution("statusitem", id, "Status item shown in the status bar");</code></example>
     /// <seealso cref="ContributionItem"/>
@@ -437,22 +507,30 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         _Core.Recorder.Record(new ContributionKind(kind), name, description);
     }
 
-    /// <summary>The English text of a plugin's <see cref="LocalText"/> now, for the name or the description of a contribution.</summary>
+    /// <summary>The English text of a plugin's <see cref="LocalText"/> now, for the name or the description of a
+    /// contribution.</summary>
     /// <param name="text">A fixed text, or a member of a text set that is published or that this plugin staged with
     /// <see cref="AddTexts{TTexts}"/>.</param>
-    /// <param name="fallback">What stands instead when the text names a set nobody added or is empty or white space.</param>
-    /// <returns>The English text exactly as the plugin wrote it (never trimmed or cut), or <paramref name="fallback"/>.</returns>
+    /// <param name="fallback">What stands instead when the text names a set nobody added or is empty or white
+    /// space.</param>
+    /// <returns>The English text exactly as the plugin wrote it (never trimmed or cut), or
+    /// <paramref name="fallback"/>.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <remarks>The text set's selector is plugin code and runs here, inside the plugin's configure call, which the loader bounds and
-    /// contains: an exception other than the one of a missing set fails the plugin like any exception of its configure call. A
-    /// missing set (<see cref="TextRegistry.Get{TTexts}"/> throws <see cref="InvalidOperationException"/>) gives the fallback, so a
-    /// description never fails a load. Cost: one lookup per registry, one string per call; a cold path, once per contribution.</remarks>
+    /// <remarks>The text set's selector is plugin code and runs here, inside the plugin's configure call, which the
+    /// loader bounds and
+    /// contains: an exception other than the one of a missing set fails the plugin like any exception of its configure
+    /// call. A
+    /// missing set (<see cref="TextRegistry.Get{TTexts}"/> throws <see cref="InvalidOperationException"/>) gives the
+    /// fallback, so a
+    /// description never fails a load. Cost: one lookup per registry, one string per call; a cold path, once per
+    /// contribution.</remarks>
     protected string EnglishText(LocalText text, string fallback)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(fallback);
 
-        // The application's registry answers the base, the application, and plugins committed before; this plugin's own sets are
+        // The application's registry answers the base, the application, and plugins committed before; this plugin's own
+        // sets are
         // published only at its commit, so its staged copy answers those.
         string? english = _TryEnglish(text, _Core.Parts.Texts);
         if (english is null && _StagedEnglish is { } staged)
@@ -468,7 +546,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
     /// <summary>The English text of <paramref name="text"/> in one registry.</summary>
     /// <param name="text">The text.</param>
     /// <param name="texts">The registry.</param>
-    /// <returns>The text; null when the registry does not hold its set (or the plugin's selector answered null).</returns>
+    /// <returns>The text; null when the registry does not hold its set (or the plugin's selector answered
+    /// null).</returns>
     private static string? _TryEnglish(LocalText text, TextRegistry texts)
     {
         try
@@ -477,7 +556,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         }
         catch (InvalidOperationException)
         {
-            // The set is not in this registry (TextRegistry.Get); the caller asks the next registry or takes the fallback.
+            // The set is not in this registry (TextRegistry.Get); the caller asks the next registry or takes the
+            // fallback.
             return null;
         }
     }
@@ -486,11 +566,16 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
 
     #region Commit and discard
 
-    /// <summary>Publishes what was staged: commands (all or nothing), subject kinds and actions, status fields, texts, settings, pages,
-    /// popups, widgets, close impact, closing work. The application calls it after every configure call of the plugin succeeded.</summary>
-    /// <exception cref="InvalidOperationException">A configure call of the plugin is running, the builder is sealed, a command, a
-    /// status field name, a settings key or group, an action id, or a subject kind is taken (the sentence names both owners), an
-    /// action names an undeclared subject kind or a command that does not exist, or a settings registration throws; nothing was
+    /// <summary>Publishes what was staged: commands (all or nothing), subject kinds and actions, status fields, texts,
+    /// settings, pages,
+    /// popups, widgets, close impact, closing work. The application calls it after every configure call of the plugin
+    /// succeeded.</summary>
+    /// <exception cref="InvalidOperationException">A configure call of the plugin is running, the builder is sealed, a
+    /// command, a
+    /// status field name, a settings key or group, an action id, or a subject kind is taken (the sentence names both
+    /// owners), an
+    /// action names an undeclared subject kind or a command that does not exist, or a settings registration throws;
+    /// nothing was
     /// published.</exception>
     public virtual void Commit()
     {
@@ -524,9 +609,11 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         UiRuntime ui = parts.Runtime.Ui;
         _CheckUiFree(ui);
 
-        // Actions: a taken id or kind, an undeclared kind, or a missing command (published or staged here) refuses the commit.
+        // Actions: a taken id or kind, an undeclared kind, or a missing command (published or staged here) refuses the
+        // commit.
         ActionRegistry actions = parts.Services.Actions;
-        if ((_SubjectKinds.Count > 0 || _Actions.Count > 0) && actions.CheckLate(_SubjectKinds, _Actions, _CommandExists) is { } refusedAction)
+        if ((_SubjectKinds.Count > 0 || _Actions.Count > 0) && actions.CheckLate(_SubjectKinds, _Actions,
+            _CommandExists) is { } refusedAction)
         {
             throw new InvalidOperationException(refusedAction);
         }
@@ -538,16 +625,19 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
 
         _Committed = true;
 
-        // After the commands, so an action never shows before its command exists. The loader commits on one thread, so the check
+        // After the commands, so an action never shows before its command exists. The loader commits on one thread, so
+        // the check
         // above still holds; a refusal here would be a bug, and the plugin is disabled rather than left half published.
-        if ((_SubjectKinds.Count > 0 || _Actions.Count > 0) && !actions.TryAddLate(_SubjectKinds, _Actions, _CommandExists, out string? actionProblem))
+        if ((_SubjectKinds.Count > 0 || _Actions.Count > 0) && !actions.TryAddLate(_SubjectKinds, _Actions,
+            _CommandExists, out string? actionProblem))
         {
             parts.Services.Containment.MarkDisabled(_PluginName, actionProblem);
         }
 
         PluginContainment containment = parts.Services.Containment;
         string pluginName = _PluginName;
-        SettingsDeclarationPlugin side = new(() => containment.IsDisabled(pluginName, out _), reason => containment.MarkDisabled(pluginName, reason));
+        SettingsDeclarationPlugin side = new(() => containment.IsDisabled(pluginName, out _), reason => containment
+            .MarkDisabled(pluginName, reason));
         foreach ((SettingScopeId scope, Action<SettingsRegistrar> register) in _Settings)
         {
             settings.AddLate(new SettingsDeclaration(scope, Plugin.UiName, register, side));
@@ -566,8 +656,10 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         }
     }
 
-    /// <summary>Drops what was staged and seals the builder. After a successful commit it withdraws what was published: the
-    /// containment disables the plugin, so its commands answer the disabled text and its status fields are left out.</summary>
+    /// <summary>Drops what was staged and seals the builder. After a successful commit it withdraws what was published:
+    /// the
+    /// containment disables the plugin, so its commands answer the disabled text and its status fields are left
+    /// out.</summary>
     /// <exception cref="InvalidOperationException">A configure call of the plugin is running.</exception>
     public virtual void Discard()
     {
@@ -584,7 +676,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         }
     }
 
-    /// <summary>Refuses the commit when a staged page, popup, or widget id is taken (checked before anything is published).</summary>
+    /// <summary>Refuses the commit when a staged page, popup, or widget id is taken (checked before anything is
+    /// published).</summary>
     /// <param name="ui">The UI parts.</param>
     /// <exception cref="InvalidOperationException">An id is taken.</exception>
     private void _CheckUiFree(UiRuntime ui)
@@ -614,20 +707,25 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         }
     }
 
-    /// <summary>Publishes the staged pages (owner = unique plugin name, guarded availability), popups (bound to the containment),
+    /// <summary>Publishes the staged pages (owner = unique plugin name, guarded availability), popups (bound to the
+    /// containment),
     /// widgets, close-impact providers, and closing work.</summary>
     /// <param name="ui">The UI parts.</param>
     /// <param name="parts">The composition.</param>
-    /// <remarks>Security: every plugin delegate of these contributions is marked here, where the core takes it. Threat: a throwing
-    /// availability, answer check, or provider breaks a page, a popup, or the exit. Rejected: calling the author's delegates raw.
-    /// Availability and answer checks run bounded by plugins.callTimeout (GuardedAvailability, PopupType.RunCheckAsync). Residual
+    /// <remarks>Security: every plugin delegate of these contributions is marked here, where the core takes it. Threat:
+    /// a throwing
+    /// availability, answer check, or provider breaks a page, a popup, or the exit. Rejected: calling the author's
+    /// delegates raw.
+    /// Availability and answer checks run bounded by plugins.callTimeout (GuardedAvailability,
+    /// PopupType.RunCheckAsync). Residual
     /// risk: an abandoned call keeps its pool thread until it returns.</remarks>
     private void _PublishUi(UiRuntime ui, CoreParts parts)
     {
         PluginContainment containment = parts.Services.Containment;
         foreach (PageDeclaration page in _Pages)
         {
-            Func<PageAvailability> availability = ui.Pages.Guarded(containment, _PluginName, page.Id, page.Availability);
+            Func<PageAvailability> availability = ui.Pages.Guarded(containment, _PluginName, page.Id, page
+                .Availability);
             PageDeclaration guarded = page with { Owner = _PluginName, Availability = availability };
             if (!ui.Pages.TryAdd(guarded, out string? problem))
             {
@@ -646,7 +744,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
 
         foreach (WidgetType widget in _Widgets)
         {
-            // The plugin's unique name travels with the type, so a layout export names the plugin a colleague needs for it.
+            // The plugin's unique name travels with the type, so a layout export names the plugin a colleague needs for
+            // it.
             if (!ui.Dashboard.Registry.TryAdd(widget, _PluginName, out string? problem))
             {
                 containment.MarkDisabled(_PluginName, problem);
@@ -658,7 +757,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
             parts.Runtime.CloseImpact.Add(lines, Plugin.UiName, _PluginName);
         }
 
-        // Security: the closing work carries the unique plugin name, so a disabled plugin's work is left out and its owner key never
+        // Security: the closing work carries the unique plugin name, so a disabled plugin's work is left out and its
+        // owner key never
         // collides with another plugin of the same UI name. Its own bound is app.closingWait (ClosingWorkRegistry).
         foreach ((string name, Func<CancellationToken, Task> work) in _ClosingWork)
         {
@@ -666,8 +766,10 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         }
     }
 
-    /// <summary>The sentence of something of this plugin (an app menu entry, a tool) that names an action which neither this plugin stages
-    /// nor anyone published, or whose subject is of another kind than the action's; derived builders check their own contributions with
+    /// <summary>The sentence of something of this plugin (an app menu entry, a tool) that names an action which neither
+    /// this plugin stages
+    /// nor anyone published, or whose subject is of another kind than the action's; derived builders check their own
+    /// contributions with
     /// it before <see cref="Commit"/>.</summary>
     /// <param name="id">The action id.</param>
     /// <param name="subjectKind">The kind of the referrer's subject, or null for none.</param>
@@ -727,8 +829,10 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
         /// <param name="text">The text.</param>
         /// <param name="instance">The instance <c>kind:instance</c>, or null.</param>
         /// <param name="exception">The exception, or null.</param>
-        /// <exception cref="ArgumentException"><paramref name="instance"/> is not of the form <c>kind:instance</c>.</exception>
-        public void Emit(MessageType type, string source1, string text, string? instance, Exception? exception = null) =>
+        /// <exception cref="ArgumentException"><paramref name="instance"/> is not of the form
+        /// <c>kind:instance</c>.</exception>
+        public void Emit(MessageType type, string source1, string text, string? instance, Exception? exception =
+            null) =>
             hub.Emit(type, _Source(source1), text, instance, exception);
 
         /// <summary>The plugin's source, followed by the source the plugin names.</summary>
@@ -744,7 +848,8 @@ public abstract class BasePluginBuilder : IPluginBuilderStage
     private sealed class PluginCommandRunner(BaseServices services) : ICommandRunner
     {
         /// <inheritdoc/>
-        public ValueTask<CommandResult<TResult>> RunAsync<TParameters, TResult>(CommandDefinition<TParameters, TResult> command, TParameters parameters,
+        public ValueTask<CommandResult<TResult>> RunAsync<TParameters, TResult>(CommandDefinition<TParameters,
+            TResult> command, TParameters parameters,
             CommandOrigin origin, CommandCallOptions options, CancellationToken cancellationToken)
             where TParameters : class
             where TResult : class =>

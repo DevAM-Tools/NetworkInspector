@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
@@ -10,7 +11,8 @@ internal sealed class DhcpLayerValidationTests
 {
     #region DhcpV4Layer — null options
 
-    /// <summary>A <c>null</c> option list passed to the DHCPv4 constructor throws <see cref="ArgumentNullException"/>.</summary>
+    /// <summary>A <c>null</c> option list passed to the DHCPv4 constructor throws
+    /// <see cref="ArgumentNullException"/>.</summary>
     [Test]
     public async Task DhcpV4LayerNullOptionsThrows() =>
         await Assert.That(() => new DhcpV4Layer(1, 0x12345678, null!)).Throws<ArgumentNullException>();
@@ -19,7 +21,8 @@ internal sealed class DhcpLayerValidationTests
 
     #region DhcpV4Layer — option data length
 
-    /// <summary>A DHCPv4 option with 256 data bytes (one above the 8-bit length field) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A DHCPv4 option with 256 data bytes (one above the 8-bit length field) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task DhcpV4LayerOptionDataExceeds255Throws()
     {
@@ -27,7 +30,8 @@ internal sealed class DhcpLayerValidationTests
         await Assert.That(() => new DhcpV4Layer(1, 0, [oversized])).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>A DHCPv4 option with exactly 255 data bytes (the 8-bit length maximum) constructs a layer with a header.</summary>
+    /// <summary>A DHCPv4 option with exactly 255 data bytes (the 8-bit length maximum) constructs a layer with a
+    /// header.</summary>
     [Test]
     public async Task DhcpV4LayerOptionDataMax255Succeeds()
     {
@@ -40,7 +44,8 @@ internal sealed class DhcpLayerValidationTests
 
     #region DhcpV6Layer — null options
 
-    /// <summary>A <c>null</c> option list passed to the DHCPv6 constructor throws <see cref="ArgumentNullException"/>.</summary>
+    /// <summary>A <c>null</c> option list passed to the DHCPv6 constructor throws
+    /// <see cref="ArgumentNullException"/>.</summary>
     [Test]
     public async Task DhcpV6LayerNullOptionsThrows() =>
         await Assert.That(() => new DhcpV6Layer(1, 0, null!)).Throws<ArgumentNullException>();
@@ -49,7 +54,8 @@ internal sealed class DhcpLayerValidationTests
 
     #region DhcpV6Layer — option data length
 
-    /// <summary>A DHCPv6 option with 65,536 data bytes (one above the 16-bit length field) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A DHCPv6 option with 65,536 data bytes (one above the 16-bit length field) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task DhcpV6LayerOptionDataExceeds65535Throws()
     {
@@ -57,7 +63,8 @@ internal sealed class DhcpLayerValidationTests
         await Assert.That(() => new DhcpV6Layer(1, 0, [oversized])).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>A DHCPv6 option with exactly 65,535 data bytes (the 16-bit length maximum) constructs a layer with a header.</summary>
+    /// <summary>A DHCPv6 option with exactly 65,535 data bytes (the 16-bit length maximum) constructs a layer with a
+    /// header.</summary>
     [Test]
     public async Task DhcpV6LayerOptionDataMax65535Succeeds()
     {
@@ -81,7 +88,8 @@ internal sealed class DhcpLayerValidationTests
         return Convert.ToHexString(message.AsSpan(240));
     }
 
-    /// <summary>Pad (0) and End (255) are single octets (RFC 2132 §3.1, §3.2); an explicit End is not repeated.</summary>
+    /// <summary>Pad (0) and End (255) are single octets (RFC 2132 §3.1, §3.2); an explicit End is not
+    /// repeated.</summary>
     [Test]
     [Arguments(new byte[] { 0 }, "00FF")]
     [Arguments(new byte[] { 0, 53, 0 }, "0035010100FF")]
@@ -117,11 +125,13 @@ internal sealed class DhcpLayerValidationTests
 
     #region Length overflow
 
-    /// <summary>A read-only list that returns the same item <paramref name="count"/> times without storing them.</summary>
+    /// <summary>A read-only list that returns the same item <paramref name="count"/> times without storing
+    /// them.</summary>
     /// <typeparam name="T">Item type.</typeparam>
     /// <param name="item">The item at every index.</param>
     /// <param name="count">The list length.</param>
-    /// <remarks>Lets an overflow test reach a sum above <see cref="int.MaxValue"/> without gigabytes of options.</remarks>
+    /// <remarks>Lets an overflow test reach a sum above <see cref="int.MaxValue"/> without gigabytes of
+    /// options.</remarks>
     private sealed class RepeatedList<T>(T item, int count) : IList<T>
     {
         /// <inheritdoc />
@@ -165,10 +175,12 @@ internal sealed class DhcpLayerValidationTests
         public void RemoveAt(int index) => throw new NotSupportedException();
 
         /// <inheritdoc />
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => throw new NotSupportedException();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() =>
+            throw new NotSupportedException();
     }
 
-    /// <summary>A DHCPv6 option list whose encoded length exceeds <see cref="int.MaxValue"/> throws instead of wrapping.</summary>
+    /// <summary>A DHCPv6 option list whose encoded length exceeds <see cref="int.MaxValue"/> throws instead of
+    /// wrapping.</summary>
     [Test]
     public async Task DhcpV6OptionLengthSumOverflowThrows()
     {
@@ -182,7 +194,8 @@ internal sealed class DhcpLayerValidationTests
 
     #region Writer twins
 
-    /// <summary>The DHCPv4 writer emits the constructor bytes, also into a writer whose buffer holds old bytes.</summary>
+    /// <summary>The DHCPv4 writer emits the constructor bytes, also into a writer whose buffer holds old
+    /// bytes.</summary>
     [Test]
     public async Task DhcpV4WriteMessageMatchesTheLayerBytesInADirtyBuffer()
     {
@@ -224,7 +237,8 @@ internal sealed class DhcpLayerValidationTests
 
         await Assert.That(() => DhcpV4Layer.WriteMessage(writer, 1, 0, padWithData)).Throws<ArgumentException>();
         await Assert.That(() => DhcpV4Layer.WriteMessage(writer, 1, 0, null!)).Throws<ArgumentNullException>();
-        await Assert.That(() => DhcpV6Layer.WriteMessage(writer, 1, 0x01000000, [])).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => DhcpV6Layer.WriteMessage(writer, 1, 0x01000000, []))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => DhcpV6Layer.WriteMessage(writer, 1, 0, null!)).Throws<ArgumentNullException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }

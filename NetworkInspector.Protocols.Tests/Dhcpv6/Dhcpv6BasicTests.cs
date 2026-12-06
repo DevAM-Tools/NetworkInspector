@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -13,7 +14,8 @@ internal sealed class Dhcpv6BasicTests
     public async Task Parse_Solicit_HeaderAndOptions()
     {
         // Build a SOLICIT (msg-type 1) with ClientID + ORO + Elapsed Time + Rapid Commit.
-        DhcpV6Option clientId = new(1, new byte[] { 0x00, 0x03, 0x00, 0x01, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF }); // DUID-LL
+        DhcpV6Option clientId = new(1, new byte[] { 0x00, 0x03, 0x00, 0x01, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE,
+            0xFF }); // DUID-LL
         DhcpV6Option oro = new(6, new byte[] { 0x00, 0x17, 0x00, 0x18 });   // Request DNS servers + domain list
         DhcpV6Option elapsed = new(8, new byte[] { 0x00, 0x64 });            // 100 → 1.0s
         DhcpV6Option rapidCommit = new(14, Array.Empty<byte>());

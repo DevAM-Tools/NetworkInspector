@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
-/// <summary>Position → container row resolution of <see cref="BlfFrameIndex"/>, including a reader's row cursor.</summary>
+/// <summary>Position → container row resolution of <see cref="BlfFrameIndex"/>, including a reader's row
+/// cursor.</summary>
 internal sealed class BlfFrameIndexTests
 {
     [Test]
@@ -52,7 +54,8 @@ internal sealed class BlfFrameIndexTests
     [Arguments(true)]
     public async Task RowLookupMatchesALinearScanAcrossEmptyContainersAndGroupEdges(bool complete)
     {
-        // Arrange: raw object, three empty containers, containers with 1, 64, and 65 objects (a spanning object at frame 63,
+        // Arrange: raw object, three empty containers, containers with 1, 64, and 65 objects (a spanning object at
+        // frame 63,
         // an empty container between the last two), and trailing raw objects.
         BlfFrameIndex index = new();
         List<BlfFrameLocation> expected = [];
@@ -133,8 +136,10 @@ internal sealed class BlfFrameIndexTests
 
     private const int _ObjectSize = 48;
 
-    /// <summary>Adds a container of <paramref name="objects"/> 48-byte objects; the object at <paramref name="spanningAt"/> is a spanning object.</summary>
-    private static void _AddContainer(BlfFrameIndex index, List<BlfFrameLocation> expected, long fileOffset, int objects, int spanningAt)
+    /// <summary>Adds a container of <paramref name="objects"/> 48-byte objects; the object at
+    /// <paramref name="spanningAt"/> is a spanning object.</summary>
+    private static void _AddContainer(BlfFrameIndex index, List<BlfFrameLocation> expected, long fileOffset,
+        int objects, int spanningAt)
     {
         int row = index.AddContainer(fileOffset, objects * _ObjectSize);
         for (int i = 0; i < objects; i++)

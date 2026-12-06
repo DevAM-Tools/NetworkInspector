@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Options of sources and exporters are Core settings: registration into a per-request manager and the Core validation of
+/// Options of sources and exporters are Core settings: registration into a per-request manager and the Core validation
+/// of
 /// typed values. The tests prove that no second validation path exists next to the Core one.
 /// </summary>
 internal sealed class OptionSettingsTests
@@ -32,7 +34,8 @@ internal sealed class OptionSettingsTests
         await Assert.That(count.MinValue).IsEqualTo(SettingValue.I64(0));
         await Assert.That(count.MaxValue).IsEqualTo(SettingValue.I64(int.MaxValue));
         await Assert.That(transport.Type).IsEqualTo(SettingType.Enum);
-        await Assert.That(Expect.NotNull(transport.EnumMetadata).AllowedValues.Select(static value => value.Name).ToArray())
+        await Assert.That(Expect.NotNull(transport.EnumMetadata).AllowedValues.Select(static value => value.Name)
+            .ToArray())
             .IsEquivalentTo(_TransportNames);
         await Assert.That(Expect.NotNull(manager.ReadOnly.GetEnumSetting("transport")).Name).IsEqualTo("udp");
         await Assert.That(port.DefaultValue).IsEqualTo(SettingValue.I64(40000));
@@ -94,7 +97,8 @@ internal sealed class OptionSettingsTests
     {
         using SettingsManager manager = OptionManager.Create(SampleSource.RegisterOptions);
 
-        await Assert.That(() => SampleSource.RegisterOptions(new SettingsRegistrar(manager))).Throws<DuplicateNameSettingsException>();
+        await Assert.That(() => SampleSource.RegisterOptions(new SettingsRegistrar(manager)))
+            .Throws<DuplicateNameSettingsException>();
     }
 
     [Test]
@@ -116,7 +120,8 @@ internal sealed class OptionSettingsTests
         OptionManager.Set(manager, "count", SettingValue.I64(5));
         OptionManager.Set(manager, "transport", SettingValue.Enum("tcp", 1));
 
-        bool created = SampleSource.Registration.Create(OptionManager.SourceRequest(manager), out IFrameSource? source, out PluginError? error);
+        bool created = SampleSource.Registration.Create(OptionManager.SourceRequest(manager), out IFrameSource? source,
+            out PluginError? error);
 
         await Assert.That(created).IsTrue();
         await Assert.That(error).IsNull();
@@ -145,7 +150,8 @@ internal sealed class OptionSettingsTests
     {
         using SettingsManager manager = OptionManager.Create(SampleSource.RegisterOptions);
 
-        await Assert.That(() => OptionManager.Set(manager, "port", SettingValue.I64(port))).Throws<ValidationSettingsException>();
+        await Assert.That(() => OptionManager.Set(manager, "port", SettingValue.I64(port)))
+            .Throws<ValidationSettingsException>();
 
         // The refused value must not change what readers see.
         await Assert.That(manager.ReadOnly.GetI64Setting("port")).IsEqualTo(40000L);
@@ -167,7 +173,8 @@ internal sealed class OptionSettingsTests
         }
         else
         {
-            await Assert.That(() => OptionManager.Set(manager, "count", SettingValue.I64(count))).Throws<ValidationSettingsException>();
+            await Assert.That(() => OptionManager.Set(manager, "count", SettingValue.I64(count)))
+                .Throws<ValidationSettingsException>();
             await Assert.That(manager.ReadOnly.GetI64Setting("count")).IsEqualTo(100L);
         }
     }
@@ -177,7 +184,8 @@ internal sealed class OptionSettingsTests
     {
         using SettingsManager manager = OptionManager.Create(SampleSource.RegisterOptions);
 
-        await Assert.That(() => OptionManager.Set(manager, "transport", SettingValue.Enum("sctp", 2))).Throws<ValidationSettingsException>();
+        await Assert.That(() => OptionManager.Set(manager, "transport", SettingValue.Enum("sctp", 2)))
+            .Throws<ValidationSettingsException>();
         await Assert.That(Expect.NotNull(manager.ReadOnly.GetEnumSetting("transport")).Name).IsEqualTo("udp");
     }
 
@@ -186,7 +194,8 @@ internal sealed class OptionSettingsTests
     {
         using SettingsManager manager = OptionManager.Create(SampleSource.RegisterOptions);
 
-        await Assert.That(() => OptionManager.Set(manager, "count", SettingValue.String("5"))).Throws<TypeMismatchSettingsException>();
+        await Assert.That(() => OptionManager.Set(manager, "count", SettingValue.String("5")))
+            .Throws<TypeMismatchSettingsException>();
         await Assert.That(manager.ReadOnly.GetI64Setting("count")).IsEqualTo(100L);
     }
 

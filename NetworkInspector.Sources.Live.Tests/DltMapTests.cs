@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
-/// <summary>Unit tests for <see cref="DltMap"/> translation of OS <c>DLT_*</c> codes into <see cref="LinkType"/>.</summary>
+/// <summary>Unit tests for <see cref="DltMap"/> translation of OS <c>DLT_*</c> codes into
+/// <see cref="LinkType"/>.</summary>
 internal sealed class DltMapTests
 {
-    /// <summary>Verifies native <c>pcap_dlt_to_linktype</c> precedence, <c>DLT_RAW</c> normalization, pass-through, and negative fallback.</summary>
+    /// <summary>Verifies native <c>pcap_dlt_to_linktype</c> precedence, <c>DLT_RAW</c> normalization, pass-through, and
+    /// negative fallback.</summary>
     [Test]
     public async Task TranslatesStandardDivergentCustomAndNegativeDltCodes()
     {

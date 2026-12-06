@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Asc;
 
 /// <summary>
-/// Robustness tests for <see cref="AscExporter"/> and its writer: invalid channels, start failures, out-of-range DLC codes,
+/// Robustness tests for <see cref="AscExporter"/> and its writer: invalid channels, start failures, out-of-range DLC
+/// codes,
 /// corrupt and cut CAN payload counts and LIN data lengths, and the classification of write failures.
 /// </summary>
 internal sealed class AscExporterRobustnessTests
@@ -11,7 +13,8 @@ internal sealed class AscExporterRobustnessTests
     private static Dictionary<string, object> _ChannelProperties(long channel) =>
         new() { [BlfInterfacePropertyKeys.Channel] = channel };
 
-    /// <summary>Builds a SocketCAN frame buffer with an explicit byte-4 count, flag byte, and the given number of data bytes.</summary>
+    /// <summary>Builds a SocketCAN frame buffer with an explicit byte-4 count, flag byte, and the given number of data
+    /// bytes.</summary>
     private static byte[] _CanBuffer(byte declaredCount, byte flags, int presentBytes)
     {
         byte[] data = new byte[8 + presentBytes];
@@ -27,7 +30,8 @@ internal sealed class AscExporterRobustnessTests
     }
 
     /// <summary>
-    /// Builds a DLT_LIN frame buffer with an explicit declared length (byte 4, bits 7-4), the classic checksum model, and the given
+    /// Builds a DLT_LIN frame buffer with an explicit declared length (byte 4, bits 7-4), the classic checksum model,
+    /// and the given
     /// number of data bytes (A0, A1, ...), independent of the declared length.
     /// </summary>
     private static byte[] _LinBuffer(int declaredLength, int presentBytes)
@@ -59,7 +63,8 @@ internal sealed class AscExporterRobustnessTests
         List<ExportErrorEventArgs> events = [];
         exporter.ItemSkipped += (_, args) => events.Add(args);
 
-        bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _CanBuffer(65, 0x04, 65), LinkType.CanSocketcan));
+        bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _CanBuffer(65, 0x04, 65), LinkType
+            .CanSocketcan));
         exporter.OnFinish();
 
         await Assert.That(accepted).IsTrue();
@@ -77,7 +82,8 @@ internal sealed class AscExporterRobustnessTests
     [Arguments(15, false)]
     [Arguments(127, false)]
     [Arguments(9, true)]
-    public async Task AClassicFrameThatDeclaresMoreThan8BytesIsSkippedAsMalformedAndNamesTheLimit(int declared, bool remote)
+    public async Task AClassicFrameThatDeclaresMoreThan8BytesIsSkippedAsMalformedAndNamesTheLimit(int declared,
+        bool remote)
     {
         byte[] data = _CanBuffer((byte)declared, 0, 8);
         if (remote)
@@ -109,7 +115,8 @@ internal sealed class AscExporterRobustnessTests
         using AscExporter exporter = AscExporter.CreateBuilder().ToStream(stream).Build();
         exporter.ErrorTolerance = ErrorToleranceMode.Strict;
 
-        bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _CanBuffer(65, 0x04, 65), LinkType.CanSocketcan));
+        bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _CanBuffer(65, 0x04, 65), LinkType
+            .CanSocketcan));
 
         await Assert.That(accepted).IsFalse();
         await Assert.That(exporter.HasErrors).IsTrue();
@@ -151,9 +158,12 @@ internal sealed class AscExporterRobustnessTests
         List<ExportErrorEventArgs> events = [];
         exporter.ItemSkipped += (_, args) => events.Add(args);
 
-        bool fdAccepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _CanBuffer(16, 0x04, 4), LinkType.CanSocketcan));
-        bool classicAccepted = exporter.OnFrame(TestHarness.CreateFrame(1, 1_000_000_001L, _CanBuffer(8, 0, 3), LinkType.CanSocketcan));
-        bool fdAgainAccepted = exporter.OnFrame(TestHarness.CreateFrame(2, 1_000_000_002L, _CanBuffer(64, 0x04, 0), LinkType.CanSocketcan));
+        bool fdAccepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _CanBuffer(16, 0x04, 4), LinkType
+            .CanSocketcan));
+        bool classicAccepted = exporter.OnFrame(TestHarness.CreateFrame(1, 1_000_000_001L, _CanBuffer(8, 0, 3), LinkType
+            .CanSocketcan));
+        bool fdAgainAccepted = exporter.OnFrame(TestHarness.CreateFrame(2, 1_000_000_002L, _CanBuffer(64, 0x04, 0),
+            LinkType.CanSocketcan));
         exporter.OnFinish();
 
         string content = Encoding.ASCII.GetString(stream.ToArray());
@@ -178,7 +188,8 @@ internal sealed class AscExporterRobustnessTests
         using AscExporter exporter = AscExporter.CreateBuilder().ToStream(stream).Build();
         exporter.ErrorTolerance = ErrorToleranceMode.Strict;
 
-        bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _CanBuffer(8, 0, 3), LinkType.CanSocketcan));
+        bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _CanBuffer(8, 0, 3), LinkType
+            .CanSocketcan));
 
         await Assert.That(accepted).IsTrue();
         await Assert.That(exporter.HasErrors).IsFalse();
@@ -215,7 +226,8 @@ internal sealed class AscExporterRobustnessTests
     }
 
     /// <summary>
-    /// Offers maximum-size Ethernet frames until the writer's 64 KiB output buffer must have been handed to the stream (each
+    /// Offers maximum-size Ethernet frames until the writer's 64 KiB output buffer must have been handed to the stream
+    /// (each
     /// line is about 3 KB), so a failing stream raises its exception inside one of the frame handlers.
     /// </summary>
     /// <param name="exporter">The exporter whose output stream fails.</param>
@@ -358,7 +370,8 @@ internal sealed class AscExporterRobustnessTests
         List<ExportErrorEventArgs> events = [];
         exporter.ItemSkipped += (_, args) => events.Add(args);
 
-        bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _LinBuffer(declared, 12), LinkType.Lin));
+        bool accepted = exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _LinBuffer(declared, 12), LinkType
+            .Lin));
         exporter.OnFinish();
 
         await Assert.That(accepted).IsTrue();
@@ -393,7 +406,8 @@ internal sealed class AscExporterRobustnessTests
         List<ExportErrorEventArgs> events = [];
         exporter.ItemSkipped += (_, args) => events.Add(args);
 
-        // Maximum length with exactly the declared bytes, a shorter frame, no data at all, and bytes after the declared length
+        // Maximum length with exactly the declared bytes, a shorter frame, no data at all, and bytes after the declared
+        // length
         // (a padded buffer): each is complete, and the bytes after the declared length are never written.
         exporter.OnFrame(TestHarness.CreateFrame(0, 1_000_000_000L, _LinBuffer(8, 8), LinkType.Lin));
         exporter.OnFrame(TestHarness.CreateFrame(1, 1_000_000_001L, _LinBuffer(3, 3), LinkType.Lin));
@@ -501,10 +515,12 @@ internal sealed class AscExporterRobustnessTests
     {
         using MemoryStream stream = new();
 
-        // Warm-up: the first throw of the exception type loads its machinery, which allocates once; the rounds below do not count it.
+        // Warm-up: the first throw of the exception type loads its machinery, which allocates once; the rounds below do
+        // not count it.
         _AttemptFailedConstructions(stream, 1);
 
-        // The smallest of up to five rounds of 50 attempts keeps the per-attempt cost and drops a round that a one-off inflated.
+        // The smallest of up to five rounds of 50 attempts keeps the per-attempt cost and drops a round that a one-off
+        // inflated.
         long allocated = long.MaxValue;
         for (int round = 0; round < 5 && allocated >= 500_000L; round++)
         {
@@ -513,12 +529,14 @@ internal sealed class AscExporterRobustnessTests
             allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
-        // Each failed construction used to rent a 64 KiB output buffer and never return it; 50 attempts would allocate over 3 MB.
+        // Each failed construction used to rent a 64 KiB output buffer and never return it; 50 attempts would allocate
+        // over 3 MB.
         await Assert.That(allocated).IsLessThan(500_000L);
     }
 
     /// <summary>
-    /// Calls the constructor with decimals 5, which it rejects, the given number of times and swallows each expected rejection.
+    /// Calls the constructor with decimals 5, which it rejects, the given number of times and swallows each expected
+    /// rejection.
     /// </summary>
     /// <param name="stream">The output stream passed to each constructor call.</param>
     /// <param name="attempts">The number of failing constructor calls.</param>

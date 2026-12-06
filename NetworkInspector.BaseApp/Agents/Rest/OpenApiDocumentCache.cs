@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents.Rest;
 
-/// <summary>Holds the OpenAPI document of the current catalog and rebuilds it when plugins republish the catalog.</summary>
-/// <remarks>Thread-safe: one immutable <see cref="Cached"/> published with a volatile write. Two concurrent rebuilds are harmless:
-/// both produce equal bytes from the same catalog. The document is reachable before acceptance (it lists only the committed
+/// <summary>Holds the OpenAPI document of the current catalog and rebuilds it when plugins republish the
+/// catalog.</summary>
+/// <remarks>Thread-safe: one immutable <see cref="Cached"/> published with a volatile write. Two concurrent rebuilds
+/// are harmless:
+/// both produce equal bytes from the same catalog. The document is reachable before acceptance (it lists only the
+/// committed
 /// catalog, no data).</remarks>
 /// <param name="composition">The composition whose catalog the document describes.</param>
 internal sealed class OpenApiDocumentCache(CoreComposition composition)

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
@@ -8,15 +9,18 @@ namespace NetworkInspector.BaseApp.Lists;
 /// <seealso cref="ListSelection"/>
 public readonly record struct ListRowRange(long First, long Last)
 {
-    /// <summary>Rows in the range; <c>Last − First + 1</c>, which cannot overflow because both are below the count.</summary>
+    /// <summary>Rows in the range; <c>Last − First + 1</c>, which cannot overflow because both are below the
+    /// count.</summary>
     public long Count => Last - First + 1;
 }
 
 /// <summary>
-/// An immutable selection of a list as sorted, disjoint, non-adjacent inclusive row ranges (0-based), plus the keyboard row and
+/// An immutable selection of a list as sorted, disjoint, non-adjacent inclusive row ranges (0-based), plus the keyboard
+/// row and
 /// the range anchor. Selecting all of 10^10 rows is one range, not 10^10 entries.
 /// </summary>
-/// <remarks>Thread safety: immutable. Cost: <see cref="Contains"/> is a binary search; <see cref="Toggle"/> copies the ranges
+/// <remarks>Thread safety: immutable. Cost: <see cref="Contains"/> is a binary search; <see cref="Toggle"/> copies the
+/// ranges
 /// once.</remarks>
 /// <seealso cref="VirtualList{TItem}"/>
 public sealed class ListSelection
@@ -48,7 +52,8 @@ public sealed class ListSelection
     /// <summary>The ranges in ascending order.</summary>
     public IReadOnlyList<ListRowRange> Ranges => _Ranges;
 
-    /// <summary>Selected rows; the sum of the range lengths (disjoint ranges below the count, so it cannot overflow).</summary>
+    /// <summary>Selected rows; the sum of the range lengths (disjoint ranges below the count, so it cannot
+    /// overflow).</summary>
     public long Count { get; }
 
     /// <summary>The keyboard row (0-based); null before the first selection.</summary>
@@ -67,7 +72,8 @@ public sealed class ListSelection
     /// <returns>The selection.</returns>
     internal static ListSelection Only(long row) => new([new ListRowRange(row, row)], row, row);
 
-    /// <summary>The rows from <paramref name="anchor"/> to <paramref name="row"/> in either order; the anchor stays, the keyboard
+    /// <summary>The rows from <paramref name="anchor"/> to <paramref name="row"/> in either order; the anchor stays,
+    /// the keyboard
     /// row is <paramref name="row"/>.</summary>
     /// <param name="anchor">The anchor.</param>
     /// <param name="row">The row.</param>
@@ -92,14 +98,17 @@ public sealed class ListSelection
         return new ListSelection([new ListRowRange(0, count - 1)], keep, keep);
     }
 
-    /// <summary>The selection of single rows in any order, for example the new rows of the selected items after a replace: neighbors
+    /// <summary>The selection of single rows in any order, for example the new rows of the selected items after a
+    /// replace: neighbors
     /// merge into one range and a row given twice counts once.</summary>
-    /// <param name="rows">The rows, each 0-based and below the list's count; sorted in place, so the caller's order is lost. The
+    /// <param name="rows">The rows, each 0-based and below the list's count; sorted in place, so the caller's order is
+    /// lost. The
     /// caller may reuse the list afterwards: the selection keeps no reference to it.</param>
     /// <param name="active">The keyboard row, which is also the anchor; null for none.</param>
     /// <returns><see cref="None"/> for no rows and no keyboard row, else the selection.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="rows"/> is null.</exception>
-    /// <remarks>Omitted validation: the rows are not checked against a count; the caller passes only rows its source found below
+    /// <remarks>Omitted validation: the rows are not checked against a count; the caller passes only rows its source
+    /// found below
     /// the count. Cost: one sort, O(n log n), and two arrays of at most n ranges.</remarks>
     internal static ListSelection OfRows(List<long> rows, long? active)
     {
@@ -109,7 +118,8 @@ public sealed class ListSelection
             return None;
         }
 
-        // Sorted single-row ranges without repeats are what _Merge expects (sorted and disjoint); it then joins the neighbors.
+        // Sorted single-row ranges without repeats are what _Merge expects (sorted and disjoint); it then joins the
+        // neighbors.
         rows.Sort();
         List<ListRowRange> single = new(rows.Count);
         foreach (long row in rows)
@@ -123,7 +133,8 @@ public sealed class ListSelection
         return new ListSelection(_Merge(single), active, active);
     }
 
-    /// <summary>Selects or deselects one row: a selected row splits its range, an unselected row joins its neighbors.</summary>
+    /// <summary>Selects or deselects one row: a selected row splits its range, an unselected row joins its
+    /// neighbors.</summary>
     /// <param name="row">The row; it becomes the keyboard row and the anchor.</param>
     /// <returns>The new selection.</returns>
     internal ListSelection Toggle(long row)
@@ -177,12 +188,15 @@ public sealed class ListSelection
         return new ListSelection(_Merge(ranges), row, row);
     }
 
-    /// <summary>Adds the rows from <paramref name="anchor"/> to <paramref name="row"/> in either order to the selected rows (Ctrl+Shift):
-    /// the union, with overlapping and neighboring ranges merged; the anchor stays, the keyboard row is <paramref name="row"/>.</summary>
+    /// <summary>Adds the rows from <paramref name="anchor"/> to <paramref name="row"/> in either order to the selected
+    /// rows (Ctrl+Shift):
+    /// the union, with overlapping and neighboring ranges merged; the anchor stays, the keyboard row is
+    /// <paramref name="row"/>.</summary>
     /// <param name="anchor">The anchor.</param>
     /// <param name="row">The row.</param>
     /// <returns>The new selection.</returns>
-    /// <remarks>Cost: one copy of the ranges. Omitted validation: both rows lie below the list's count (the caller read them so).</remarks>
+    /// <remarks>Cost: one copy of the ranges. Omitted validation: both rows lie below the list's count (the caller read
+    /// them so).</remarks>
     internal ListSelection WithSpan(long anchor, long row)
     {
         // Insert the span in the order of the first rows; _Merge then joins every range it overlaps or touches.
@@ -213,7 +227,8 @@ public sealed class ListSelection
     /// <returns>The selection.</returns>
     internal ListSelection WithActive(long row) => new(_Ranges, row, row);
 
-    /// <summary>Cuts the ranges at <paramref name="count"/>; a keyboard row or anchor at or above it is dropped.</summary>
+    /// <summary>Cuts the ranges at <paramref name="count"/>; a keyboard row or anchor at or above it is
+    /// dropped.</summary>
     /// <param name="count">The rows of the list now.</param>
     /// <returns>This selection when nothing changes, else the cut selection.</returns>
     internal ListSelection Within(long count)
@@ -248,7 +263,8 @@ public sealed class ListSelection
         List<ListRowRange> merged = new(ranges.Count);
         foreach (ListRowRange range in ranges)
         {
-            // Adjacent: the previous range ends one row before this one starts (Last + 1 cannot overflow: Last < count).
+            // Adjacent: the previous range ends one row before this one starts
+            // (Last + 1 cannot overflow: Last < count).
             if (merged.Count > 0 && merged[^1].Last + 1 >= range.First)
             {
                 merged[^1] = new ListRowRange(merged[^1].First, Math.Max(merged[^1].Last, range.Last));
@@ -262,7 +278,8 @@ public sealed class ListSelection
         return [.. merged];
     }
 
-    /// <summary>The index of the range that contains <paramref name="row"/>, or the bitwise complement of the insert index.</summary>
+    /// <summary>The index of the range that contains <paramref name="row"/>, or the bitwise complement of the insert
+    /// index.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The index.</returns>
     private int _IndexOf(long row)

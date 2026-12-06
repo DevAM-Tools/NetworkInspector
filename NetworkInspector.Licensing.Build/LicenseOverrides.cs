@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Build;
 
@@ -9,14 +10,16 @@ namespace NetworkInspector.Licensing.Build;
 /// <param name="Holder">The holder line, or <see langword="null"/>.</param>
 /// <param name="TextFile">The text file relative to the override file's folder, or <see langword="null"/>.</param>
 /// <param name="Link">The link, or <see langword="null"/>.</param>
-internal sealed record LicenseOverride(string Name, string Version, string? License, string? Holder, string? TextFile, string? Link);
+internal sealed record LicenseOverride(string Name, string Version, string? License, string? Holder, string? TextFile,
+    string? Link);
 
 /// <summary>The JSON document of <c>licenses.overrides.json</c>. Every member is required.</summary>
 /// <param name="FormatVersion">The format; 1.</param>
 /// <param name="Overrides">The overrides.</param>
 internal sealed record LicenseOverridesDocument(int FormatVersion, IReadOnlyList<LicenseOverride> Overrides);
 
-/// <summary>Source-generated strict serializer of the override file (camelCase, unknown and missing members refused, depth 8).</summary>
+/// <summary>Source-generated strict serializer of the override file (camelCase, unknown and missing members refused,
+/// depth 8).</summary>
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -41,8 +44,10 @@ internal sealed class LicenseOverrides(IReadOnlyList<LicenseOverride> Items)
     /// <param name="overrides">The overrides when the method returns <see langword="true"/>.</param>
     /// <param name="problem"><c>{file}: {problem}</c> when it returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> for a missing or valid file.</returns>
-    /// <remarks>The file is the project's own build input (trusted like the project file), so its size is not bounded.</remarks>
-    internal static bool TryRead(string? path, [NotNullWhen(true)] out LicenseOverrides? overrides, [NotNullWhen(false)] out string? problem)
+    /// <remarks>The file is the project's own build input (trusted like the project file), so its size is not
+    /// bounded.</remarks>
+    internal static bool TryRead(string? path, [NotNullWhen(true)] out LicenseOverrides? overrides, [NotNullWhen(
+        false)] out string? problem)
     {
         overrides = None;
         problem = null;
@@ -83,7 +88,8 @@ internal sealed class LicenseOverrides(IReadOnlyList<LicenseOverride> Items)
     {
         foreach (LicenseOverride item in Items)
         {
-            if (string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase) && string.Equals(item.Version, version, StringComparison.Ordinal))
+            if (string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase) && string.Equals(item.Version,
+                version, StringComparison.Ordinal))
             {
                 return item;
             }
@@ -92,7 +98,8 @@ internal sealed class LicenseOverrides(IReadOnlyList<LicenseOverride> Items)
         return null;
     }
 
-    /// <summary>The first problem of a document: version, empty name or version, a name and version stated twice.</summary>
+    /// <summary>The first problem of a document: version, empty name or version, a name and version stated
+    /// twice.</summary>
     /// <param name="path">The file, for the message.</param>
     /// <param name="document">The document.</param>
     /// <returns>The problem, or <see langword="null"/>.</returns>

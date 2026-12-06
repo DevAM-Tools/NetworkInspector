@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces;
 
 /// <summary>
-/// A PCAPNG trace of Ethernet/IPv4/UDP frames (destination port 6001) whose timestamps run backwards at fixed positions: each
-/// frame is 1 ms after its predecessor, except frame <c>i</c> with <c>i % 7 == 6</c>, which is 5 ms before it. The payload is
+/// A PCAPNG trace of Ethernet/IPv4/UDP frames (destination port 6001) whose timestamps run backwards at fixed
+/// positions: each
+/// frame is 1 ms after its predecessor, except frame <c>i</c> with <c>i % 7 == 6</c>, which is 5 ms before it. The
+/// payload is
 /// the frame index as eight big-endian bytes. Immutable; thread-safe.
 /// </summary>
 public sealed class OutOfOrderRecipe : TraceRecipe
@@ -17,7 +20,8 @@ public sealed class OutOfOrderRecipe : TraceRecipe
     /// <summary>Forward step between two frames: 1 ms in nanoseconds.</summary>
     private const long _StepNanos = 1_000_000;
 
-    /// <summary>Backward step of an out-of-order frame: 5 ms in nanoseconds, subtracted from the time of its predecessor.</summary>
+    /// <summary>Backward step of an out-of-order frame: 5 ms in nanoseconds, subtracted from the time of its
+    /// predecessor.</summary>
     private const long _BackwardNanos = 5_000_000;
 
     /// <summary>Remainder of the frame index (modulo <c>_BackwardPeriod</c>) that marks a backward frame.</summary>
@@ -97,7 +101,8 @@ public sealed class OutOfOrderRecipe : TraceRecipe
             cancellationToken.ThrowIfCancellationRequested();
 
             // The timestamp is relative to the previous frame, not to the index: a backward frame is 5 ms before its
-            // predecessor, and the following frame continues from the backward time. The offset never drops below 0 because
+            // predecessor, and the following frame continues from the backward time. The offset never drops below 0
+            // because
             // at least five forward steps (5 ms) precede every backward step (5 ms).
             if (i > 0)
             {

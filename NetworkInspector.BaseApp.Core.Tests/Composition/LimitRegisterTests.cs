@@ -1,9 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
-/// <summary>The limit register: one row per limit key with its threat, default, range, and posture; stable output.</summary>
-/// <remarks>Sync: NetworkInspector.BaseApp.LimitRegisterTool/Program.cs (the catalog and the title of docs/limits/base-app.md).</remarks>
+/// <summary>The limit register: one row per limit key with its threat, default, range, and posture; stable
+/// output.</summary>
+/// <remarks>
+/// Sync: NetworkInspector.BaseApp.LimitRegisterTool/Program.cs (the catalog and the title of
+/// docs/limits/base-app.md).
+/// </remarks>
 public sealed class LimitRegisterTests
 {
     /// <summary>The title the tool writes.</summary>
@@ -15,7 +20,8 @@ public sealed class LimitRegisterTests
     /// <summary>The table rows of a register.</summary>
     /// <param name="text">The register.</param>
     /// <returns>The lines that start a limit row.</returns>
-    private static string[] _Rows(string text) => [.. text.Split('\n').Where(static line => line.StartsWith("| `", StringComparison.Ordinal))];
+    private static string[] _Rows(string text) => [.. text.Split('\n').Where(static line => line.StartsWith("| `",
+        StringComparison.Ordinal))];
 
     /// <summary>A text as a register cell holds it.</summary>
     /// <param name="text">The text.</param>
@@ -51,7 +57,8 @@ public sealed class LimitRegisterTests
 
     [Test, Property("Card", "TEST-DOC-LIMITS")]
     public async Task RenderingTwiceIsEqual() =>
-        await Assert.That(LimitRegister.Render(_Title, BaseAppLimits.All)).IsEqualTo(LimitRegister.Render(_Title, BaseAppLimits.All));
+        await Assert.That(LimitRegister.Render(_Title, BaseAppLimits.All)).IsEqualTo(LimitRegister.Render(_Title,
+            BaseAppLimits.All));
 
     [Test]
     public async Task PipeIsEscaped()

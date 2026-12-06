@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
@@ -170,7 +171,8 @@ internal sealed class PcapngSourceRobustnessTests
 
     #region Helpers
 
-    /// <summary>Frames 0 and 1 on interface 0, one EPB on undeclared interface 7, then frame 2 on interface 0.</summary>
+    /// <summary>Frames 0 and 1 on interface 0, one EPB on undeclared interface 7, then frame 2 on interface
+    /// 0.</summary>
     private static byte[] _BuildCaptureWithUndeclaredInterface()
     {
         using PcapngCaptureBuilder writer = new();

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Cached;
 
@@ -10,7 +11,8 @@ internal sealed class SpillBlockFormatTests
 {
     #region CRC32C tests
 
-    /// <summary>Verifies RFC 3720 standard test vector (<c>"123456789"</c> → <c>0xE3069283</c>) on both paths.</summary>
+    /// <summary>Verifies RFC 3720 standard test vector (<c>"123456789"</c> → <c>0xE3069283</c>) on both
+    /// paths.</summary>
     [Test]
     public async Task Crc32CMatchesRfc3720StandardVectorOnIntrinsicAndScalarPaths()
     {
@@ -23,7 +25,8 @@ internal sealed class SpillBlockFormatTests
         await Assert.That(scalar).IsEqualTo(0xE306_9283u);
     }
 
-    /// <summary>Verifies empty, tail-aligned (1..15 bytes), and large buffers match between intrinsic and scalar CRC32C.</summary>
+    /// <summary>Verifies empty, tail-aligned (1..15 bytes), and large buffers match between intrinsic and scalar
+    /// CRC32C.</summary>
     [Test]
     [Arguments(0)]
     [Arguments(1)]
@@ -51,7 +54,8 @@ internal sealed class SpillBlockFormatTests
 
     #region SpillBlockFormat tests
 
-    /// <summary>Verifies round-trip encoding and decoding of empty, standard, custom-LinkType, and invalid-interface frames.</summary>
+    /// <summary>Verifies round-trip encoding and decoding of empty, standard, custom-LinkType, and invalid-interface
+    /// frames.</summary>
     [Test]
     public async Task WriteSealVerifyAndReadFramesRoundTripsExactly()
     {
@@ -61,10 +65,13 @@ internal sealed class SpillBlockFormatTests
         FrameInterfaceId iface0 = registry.Register(sourceId, "eth0", linkType: LinkType.Ethernet);
 
         byte[] payload1 = [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02];
-        Frame frame0 = Frame.Create(0, new Timestamp(1_700_000_000_000_000_001L), ReadOnlyMemory<byte>.Empty, LinkType.Ethernet, iface0, registry).Value;
-        Frame frame1 = Frame.Create(1, new Timestamp(-42L), payload1, (LinkType)70_001, FrameInterfaceId.Invalid, registry).Value;
+        Frame frame0 = Frame.Create(0, new Timestamp(1_700_000_000_000_000_001L), ReadOnlyMemory<byte>.Empty, LinkType
+            .Ethernet, iface0, registry).Value;
+        Frame frame1 = Frame.Create(1, new Timestamp(-42L), payload1, (LinkType)70_001, FrameInterfaceId.Invalid,
+            registry).Value;
 
-        byte[] block = new byte[SpillBlockFormat.HeaderSize + SpillBlockFormat.RecordSize(0) + SpillBlockFormat.RecordSize(payload1.Length)];
+        byte[] block = new byte[SpillBlockFormat.HeaderSize + SpillBlockFormat.RecordSize(0) + SpillBlockFormat
+            .RecordSize(payload1.Length)];
         int offset0 = SpillBlockFormat.HeaderSize;
         int offset1 = SpillBlockFormat.WriteRecord(block, offset0, in frame0);
         int end = SpillBlockFormat.WriteRecord(block, offset1, in frame1);
@@ -88,12 +95,14 @@ internal sealed class SpillBlockFormatTests
         await Assert.That(read1.Data.Span.SequenceEqual(payload1)).IsTrue();
     }
 
-    /// <summary>Verifies that header corruption, truncation, bad magic, or any payload bit flip fails <see cref="SpillBlockFormat.TryVerifyBlock"/>.</summary>
+    /// <summary>Verifies that header corruption, truncation, bad magic, or any payload bit flip fails
+    /// <see cref="SpillBlockFormat.TryVerifyBlock"/>.</summary>
     [Test]
     public async Task TryVerifyBlockRejectsCorruptedHeaderPayloadAndTruncation()
     {
         FrameInterfaceRegistry registry = new();
-        Frame frame = Frame.Create(0, new Timestamp(100), new byte[] { 1, 2, 3, 4 }, LinkType.Ethernet, FrameInterfaceId.Invalid, registry).Value;
+        Frame frame = Frame.Create(0, new Timestamp(100), new byte[] { 1, 2, 3, 4 }, LinkType.Ethernet, FrameInterfaceId
+            .Invalid, registry).Value;
 
         byte[] block = new byte[SpillBlockFormat.HeaderSize + SpillBlockFormat.RecordSize(4)];
         int end = SpillBlockFormat.WriteRecord(block, SpillBlockFormat.HeaderSize, in frame);
@@ -128,14 +137,20 @@ internal sealed class SpillBlockFormatTests
     public async Task GuardsRejectInvalidArgumentsAndCorruptRecords()
     {
         FrameInterfaceRegistry registry = new();
-        Frame frame = Frame.Create(0, new Timestamp(1), new byte[] { 9 }, LinkType.Ethernet, FrameInterfaceId.Invalid, registry).Value;
+        Frame frame = Frame.Create(0, new Timestamp(1), new byte[] { 9 }, LinkType.Ethernet, FrameInterfaceId.Invalid,
+            registry).Value;
 
         await Assert.That(() => SpillBlockFormat.RecordSize(-1)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => SpillBlockFormat.WriteRecord(new byte[32], 0, in frame)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => SpillBlockFormat.WriteRecord(new byte[32], SpillBlockFormat.HeaderSize, in frame)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => SpillBlockFormat.SealBlockHeader(new byte[16], -1, 0)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => SpillBlockFormat.SealBlockHeader(new byte[16], 0, -1)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => SpillBlockFormat.SealBlockHeader(new byte[16], 1, 0)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SpillBlockFormat.WriteRecord(new byte[32], 0, in frame))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SpillBlockFormat.WriteRecord(new byte[32], SpillBlockFormat.HeaderSize, in frame))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SpillBlockFormat.SealBlockHeader(new byte[16], -1, 0))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SpillBlockFormat.SealBlockHeader(new byte[16], 0, -1))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => SpillBlockFormat.SealBlockHeader(new byte[16], 1, 0))
+            .Throws<ArgumentOutOfRangeException>();
 
         byte[] shortBlock = new byte[SpillBlockFormat.HeaderSize + SpillBlockFormat.RecordHeaderSize];
         await Assert.That(SpillBlockFormat.TryReadFrame(shortBlock, 0, 0, registry, out _)).IsFalse();
@@ -143,16 +158,19 @@ internal sealed class SpillBlockFormatTests
 
         // Negative data length in record header
         BinaryPrimitives.WriteInt32LittleEndian(shortBlock.AsSpan(SpillBlockFormat.HeaderSize + 16, 4), -5);
-        await Assert.That(SpillBlockFormat.TryReadFrame(shortBlock, SpillBlockFormat.HeaderSize, 0, registry, out _)).IsFalse();
+        await Assert.That(SpillBlockFormat.TryReadFrame(shortBlock, SpillBlockFormat.HeaderSize, 0, registry, out _))
+            .IsFalse();
 
         // Invalid interface id (-2)
         BinaryPrimitives.WriteInt32LittleEndian(shortBlock.AsSpan(SpillBlockFormat.HeaderSize + 16, 4), 0);
         BinaryPrimitives.WriteInt32LittleEndian(shortBlock.AsSpan(SpillBlockFormat.HeaderSize + 8, 4), -2);
-        await Assert.That(SpillBlockFormat.TryReadFrame(shortBlock, SpillBlockFormat.HeaderSize, 0, registry, out _)).IsFalse();
+        await Assert.That(SpillBlockFormat.TryReadFrame(shortBlock, SpillBlockFormat.HeaderSize, 0, registry, out _))
+            .IsFalse();
 
         // Unregistered valid interface id (99)
         BinaryPrimitives.WriteInt32LittleEndian(shortBlock.AsSpan(SpillBlockFormat.HeaderSize + 8, 4), 99);
-        await Assert.That(SpillBlockFormat.TryReadFrame(shortBlock, SpillBlockFormat.HeaderSize, 0, registry, out _)).IsFalse();
+        await Assert.That(SpillBlockFormat.TryReadFrame(shortBlock, SpillBlockFormat.HeaderSize, 0, registry, out _))
+            .IsFalse();
     }
 
     #endregion

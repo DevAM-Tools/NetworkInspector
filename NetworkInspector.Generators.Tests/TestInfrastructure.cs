@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators.Tests;
 
@@ -440,7 +441,8 @@ internal static class TestInfrastructure
         ProtocolGenerator generator = new();
         return CSharpGeneratorDriver.Create(
             [generator.AsSourceGenerator()],
-            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
     }
 
     public static bool HasDiagnostic(GeneratorDriverRunResult result, string id) =>

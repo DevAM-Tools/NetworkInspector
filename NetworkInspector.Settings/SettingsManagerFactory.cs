@@ -1,9 +1,11 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
 /// <summary>
-/// Factory helpers for creating <see cref="SettingsManager"/> instances with one profile-path resolution for every front end
+/// Factory helpers for creating <see cref="SettingsManager"/> instances with one profile-path resolution for every
+/// front end
 /// of an application (command line, service, desktop application).
 ///
 /// <para>
@@ -36,7 +38,8 @@ public static class SettingsManagerFactory
     /// <param name="layout">The file names and the application folder name of the application.</param>
     /// <param name="settingsPath">
     /// Explicit base directory for settings storage.
-    /// Pass <see langword="null"/> to use the platform default (the application folder of the layout under the application data folder).
+    /// Pass <see langword="null"/> to use the platform default (the application folder of the layout under the
+    /// application data folder).
     /// </param>
     /// <param name="profileName">
     /// Optional profile name. When provided, settings are stored in a sub-directory
@@ -52,8 +55,10 @@ public static class SettingsManagerFactory
     /// <see cref="SettingsManager.Limits"/>.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="profileName"/> breaks the syntax rules (see <see cref="ResolvePath"/>).</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A value of <paramref name="limits"/> is outside the range of its definition.</exception>
+    /// <exception cref="ArgumentException"><paramref name="profileName"/> breaks the syntax rules (see
+    /// <see cref="ResolvePath"/>).</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value of <paramref name="limits"/> is outside the range of its
+    /// definition.</exception>
     public static SettingsManager Create(
         SettingsStorageLayout layout,
         string? settingsPath = null,
@@ -74,20 +79,26 @@ public static class SettingsManagerFactory
     /// Explicit base directory. Pass <see langword="null"/> to use the platform default.
     /// </param>
     /// <param name="profileName">
-    /// Optional profile name that becomes a sub-directory of the base directory (its storage name, see <see cref="StorageNames"/>).
-    /// The syntax rules of <see cref="ProfileNames.TryValidateSyntax"/> apply: 1 to 256 ASCII letters, digits, spaces, dots,
+    /// Optional profile name that becomes a sub-directory of the base directory (its storage name, see
+    /// <see cref="StorageNames"/>).
+    /// The syntax rules of <see cref="ProfileNames.TryValidateSyntax"/> apply: 1 to 256 ASCII letters, digits, spaces,
+    /// dots,
     /// dashes, and underscores, no leading or trailing space or dot, and no device name.
     /// </param>
     /// <returns>
-    /// The storage path: <paramref name="settingsPath"/> (as given, not made absolute) or the platform default, followed by
-    /// the storage name of the profile when one is given. Absolute whenever <paramref name="settingsPath"/> is absolute or null.
+    /// The storage path: <paramref name="settingsPath"/> (as given, not made absolute) or the platform default,
+    /// followed by
+    /// the storage name of the profile when one is given. Absolute whenever <paramref name="settingsPath"/> is absolute
+    /// or null.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// Thrown when <paramref name="profileName"/> breaks the syntax rules of <see cref="ProfileNames.TryValidateSyntax"/>
+    /// Thrown when <paramref name="profileName"/> breaks the syntax rules of
+    /// <see cref="ProfileNames.TryValidateSyntax"/>
     /// (path separators, traversal sequences, and every other character outside the allowed set included).
     /// </exception>
-    public static string ResolvePath(SettingsStorageLayout layout, string? settingsPath = null, string? profileName = null)
+    public static string ResolvePath(SettingsStorageLayout layout, string? settingsPath = null, string? profileName =
+        null)
     {
         ArgumentNullException.ThrowIfNull(layout);
 
@@ -102,15 +113,21 @@ public static class SettingsManagerFactory
             return basePath;
         }
 
-        // Security: the profile name becomes a folder name under the base directory, so it is a path-traversal vector. The
-        // syntax rule is an allow-list (ASCII letters, digits, space, dot, dash, underscore; no separators and no leading dot,
-        // so no ".." segment; no device names), and a name that breaks it is refused with an exception rather than altered.
-        // One rule for every caller; reserved names stay allowed here because the front ends open the "application" folder
-        // through this method. User-given names are checked with ProfileNames.TryValidate before they get here. The folder is
+        // Security: the profile name becomes a folder name under the base directory, so it is a path-traversal vector.
+        // The
+        // syntax rule is an allow-list (ASCII letters, digits, space, dot, dash, underscore; no separators and no
+        // leading dot,
+        // so no ".." segment; no device names), and a name that breaks it is refused with an exception rather than
+        // altered.
+        // One rule for every caller; reserved names stay allowed here because the front ends open the "application"
+        // folder
+        // through this method. User-given names are checked with ProfileNames.TryValidate before they get here. The
+        // folder is
         // the storage name, so long names stay valid folder names.
         if (!ProfileNames.TryValidateSyntax(profileName, out string? error))
         {
-            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Profile name '{profileName}': {error}."), nameof(profileName));
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Profile name '{profileName}': {error}."), nameof(
+                profileName));
         }
 
         return Path.Combine(basePath, StorageNames.ToStorageName(profileName));

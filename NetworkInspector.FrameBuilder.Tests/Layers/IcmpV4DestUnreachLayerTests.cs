@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -35,7 +36,8 @@ internal sealed class IcmpV4DestUnreachLayerTests
         await Assert.That(buf[0]).IsEqualTo((byte)3);
     }
 
-    /// <summary>A layer built without a code writes <see cref="IcmpV4DestUnreachLayer.CodePortUnreachable"/> into byte 1.</summary>
+    /// <summary>A layer built without a code writes <see cref="IcmpV4DestUnreachLayer.CodePortUnreachable"/> into byte
+    /// 1.</summary>
     [Test]
     public async Task WriteHeaderDefaultCodeIsPortUnreachable()
     {

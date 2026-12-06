@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Sources.Blf.Format;
 /// <remarks>
 /// Stateless; all members are thread-safe. Link-compiled into the exporter assembly, where the BLF exporter uses the
 /// same names to decide which interfaces need an AppText channel-name object. Because of that link, this file may only
-/// depend on types the Exporters assembly also compiles (<see cref="BlfConstants"/>, <see cref="BlfInterfacePropertyKeys"/>)
+/// depend on types the Exporters assembly also compiles (<see cref="BlfConstants"/>,
+/// <see cref="BlfInterfacePropertyKeys"/>)
 /// and must not reference other types of the Sources assembly.
 /// </remarks>
 internal static class BlfInterfaceNaming
@@ -54,7 +56,8 @@ internal static class BlfInterfaceNaming
     {
         BlfConstants.ObjTypeEthernetFrame or BlfConstants.ObjTypeEthernetFrameEx
             or BlfConstants.ObjTypeEthernetFrameForwarded or BlfConstants.ObjTypeEthernetErrorEx
-            or BlfConstants.ObjTypeEthernetErrorForwarded or BlfConstants.ObjTypeEthernetRxError => BlfConstants.BusTypeEthernet,
+            or BlfConstants.ObjTypeEthernetErrorForwarded or BlfConstants.ObjTypeEthernetRxError => BlfConstants
+                .BusTypeEthernet,
 
         BlfConstants.ObjTypeCanMessage or BlfConstants.ObjTypeCanError
             or BlfConstants.ObjTypeCanOverload or BlfConstants.ObjTypeCanErrorExt
@@ -102,7 +105,8 @@ internal static class BlfInterfaceNaming
         return Invariant($"{BusName(objectType)} {channel}");
     }
 
-    /// <summary>Interface properties: channel, object type, bus type, and the Ethernet hardware channel when present.</summary>
+    /// <summary>Interface properties: channel, object type, bus type, and the Ethernet hardware channel when
+    /// present.</summary>
     internal static Dictionary<string, object> BuildProperties(uint objectType, ushort channel, ushort? hardwareChannel)
     {
         // Capacity 4 is the maximum key count (three always, the hardware channel optionally), so the dictionary never

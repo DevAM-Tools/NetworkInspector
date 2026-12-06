@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// The payload decoder for sequential parameter lists: base types and their byte order, lookup names, strings in every length
-/// form and encoding, padding, arrays, structures, aliases, the request and response direction, the switches and the two limits.
-/// Every test builds a small service description in JSON, sends one UDP datagram and reads the typed fields back by their
+/// The payload decoder for sequential parameter lists: base types and their byte order, lookup names, strings in every
+/// length
+/// form and encoding, padding, arrays, structures, aliases, the request and response direction, the switches and the
+/// two limits.
+/// Every test builds a small service description in JSON, sends one UDP datagram and reads the typed fields back by
+/// their
 /// registered names, so each test states the description, the wire bytes and the names a filter would use.
 /// </summary>
 internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
@@ -206,24 +210,37 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
     [Test]
     public async Task TheTextDecoderEscapesControlCharactersLoneSurrogatesAndStripsFraming()
     {
-        // Control characters would let a payload rewrite the display of a terminal; they are shown as the bytes they are.
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0x1B, 0x5B, 0x32, 0x4A }, SomeIpStringEncoding.Utf8)).IsEqualTo("\\x1B[2J");
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0x0A, 0x7F }, SomeIpStringEncoding.Ascii)).IsEqualTo("\\x0A\\x7F");
+        // Control characters would let a payload rewrite the display of a terminal; they are shown as the bytes they
+        // are.
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0x1B, 0x5B, 0x32, 0x4A }, SomeIpStringEncoding.Utf8))
+            .IsEqualTo("\\x1B[2J");
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0x0A, 0x7F }, SomeIpStringEncoding.Ascii)).IsEqualTo(
+            "\\x0A\\x7F");
 
         // One terminating NUL and a byte order mark are framing, not text.
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xEF, 0xBB, 0xBF, 0x41, 0x00 }, SomeIpStringEncoding.Utf8)).IsEqualTo("A");
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xFE, 0xFF, 0x00, 0x41, 0x00, 0x00 }, SomeIpStringEncoding.Utf16BigEndian)).IsEqualTo("A");
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xFF, 0xFE, 0x41, 0x00 }, SomeIpStringEncoding.Utf16LittleEndian)).IsEqualTo("A");
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xEF, 0xBB, 0xBF, 0x41, 0x00 }, SomeIpStringEncoding
+            .Utf8)).IsEqualTo("A");
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xFE, 0xFF, 0x00, 0x41, 0x00, 0x00 },
+            SomeIpStringEncoding.Utf16BigEndian)).IsEqualTo("A");
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xFF, 0xFE, 0x41, 0x00 }, SomeIpStringEncoding
+            .Utf16LittleEndian)).IsEqualTo("A");
 
-        // A lone surrogate is shown as the unit it is; a valid pair is one character; an interior NUL is a control character.
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xD8, 0x00, 0x00, 0x41 }, SomeIpStringEncoding.Utf16BigEndian)).IsEqualTo("\\uD800A");
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xD8, 0x3D, 0xDE, 0x00 }, SomeIpStringEncoding.Utf16BigEndian)).IsEqualTo("\U0001F600");
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0x41, 0x00, 0x42 }, SomeIpStringEncoding.Utf8)).IsEqualTo("A\\x00B");
+        // A lone surrogate is shown as the unit it is; a valid pair is one character; an interior NUL is a control
+        // character.
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xD8, 0x00, 0x00, 0x41 }, SomeIpStringEncoding
+            .Utf16BigEndian)).IsEqualTo("\\uD800A");
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xD8, 0x3D, 0xDE, 0x00 }, SomeIpStringEncoding
+            .Utf16BigEndian)).IsEqualTo("\U0001F600");
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0x41, 0x00, 0x42 }, SomeIpStringEncoding.Utf8))
+            .IsEqualTo("A\\x00B");
 
         // A truncated multi-byte sequence escapes its bytes one by one and the text behind it survives.
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xE2, 0x82, 0x41 }, SomeIpStringEncoding.Utf8)).IsEqualTo("\\xE2\\x82A");
-        await Assert.That(SomeIpTextDecoder.Decode(ReadOnlyMemory<byte>.Empty, SomeIpStringEncoding.Utf8)).IsEqualTo(string.Empty);
-        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0x00 }, SomeIpStringEncoding.Utf8)).IsEqualTo(string.Empty);
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0xE2, 0x82, 0x41 }, SomeIpStringEncoding.Utf8))
+            .IsEqualTo("\\xE2\\x82A");
+        await Assert.That(SomeIpTextDecoder.Decode(ReadOnlyMemory<byte>.Empty, SomeIpStringEncoding.Utf8)).IsEqualTo(
+            string.Empty);
+        await Assert.That(SomeIpTextDecoder.Decode(new byte[] { 0x00 }, SomeIpStringEncoding.Utf8)).IsEqualTo(string
+            .Empty);
     }
 
     #endregion
@@ -552,7 +569,8 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, types));
 
         Packet array = s.Parse(UdpFrame(new SomeIpBytes().U32(100).Fill(7, 10).ToArray(), methodId: 1));
-        Packet text = s.Parse(UdpFrame(new SomeIpBytes().U32(50).Bytes([0x41, 0x1B, 0x42, 0xFF]).ToArray(), methodId: 2));
+        Packet text = s.Parse(UdpFrame(new SomeIpBytes().U32(50).Bytes([0x41, 0x1B, 0x42, 0xFF]).ToArray(),
+            methodId: 2));
         Packet empty = s.Parse(UdpFrame([], methodId: 3));
 
         await Assert.That(s.Count(array, InName("arr", "v.item"))).IsEqualTo(10);
@@ -740,7 +758,8 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
     }
 
     /// <summary>
-    /// Parses a SOME/IP message that is larger than one Ethernet frame: the datagram travels as IPv4 fragments and the last
+    /// Parses a SOME/IP message that is larger than one Ethernet frame: the datagram travels as IPv4 fragments and the
+    /// last
     /// fragment completes it, so the packet that holds the message is the last one.
     /// </summary>
     private static Packet _ParseDatagram(SomeIpTestStack s, byte[] payload)
@@ -761,7 +780,8 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
         foreach (Field field in packet.IterFieldsDfs(materialize: true))
         {
             FieldInfo? info = s.Stack.GetField(field.FieldId);
-            if (info is not null && info.FieldType == FieldType.None && info.Name.StartsWith(prefix, StringComparison.Ordinal))
+            if (info is not null && info.FieldType == FieldType.None && info.Name.StartsWith(prefix, StringComparison
+                .Ordinal))
             {
                 count++;
             }
@@ -793,14 +813,16 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
     public async Task TheFieldPrefixSettingPutsTextInFrontOfEveryFilterNameButNotOfTheGroupNames()
     {
         string methods = Method(1, "m", Sites(Site("a", "uint8")), "[]");
-        using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods), (SomeIpRegistration.FieldPrefixSetting, SettingValue.String("acme.car")));
+        using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods), (SomeIpRegistration.FieldPrefixSetting,
+            SettingValue.String("acme.car")));
 
         Packet packet = s.Parse(UdpFrame([4]));
 
         FieldId prefixed = s.Stack.GetFieldId("acme.car." + InName("m", "a"))!.Value;
         await Assert.That(s.Stack.GetFieldId(InName("m", "a"))).IsNull();
         await Assert.That(s.U64s(packet, "acme.car." + InName("m", "a"))).IsEquivalentTo(One(4UL));
-        await Assert.That(s.Stack.GetIndexGroup(s.Stack.GetFieldIndexGroup(prefixed))?.Name).IsEqualTo(GroupPrefix + "m.req");
+        await Assert.That(s.Stack.GetIndexGroup(s.Stack.GetFieldIndexGroup(prefixed))?.Name).IsEqualTo(GroupPrefix
+            + "m.req");
         await Assert.That(s.Warnings).IsEmpty();
     }
 
@@ -812,9 +834,11 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
     public async Task AnInvalidFieldPrefixWarnsOnceAndTheNamesCarryNoPrefix(string prefix)
     {
         string methods = Method(1, "m", Sites(Site("a", "uint8")), "[]");
-        using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods), (SomeIpRegistration.FieldPrefixSetting, SettingValue.String(prefix)));
+        using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods), (SomeIpRegistration.FieldPrefixSetting,
+            SettingValue.String(prefix)));
 
-        await Assert.That(s.Warnings.Count(static w => w.SettingName == SomeIpRegistration.FieldPrefixSetting)).IsEqualTo(1);
+        await Assert.That(s.Warnings.Count(static w => w.SettingName == SomeIpRegistration.FieldPrefixSetting))
+            .IsEqualTo(1);
         await Assert.That(s.Stack.GetFieldId(InName("m", "a"))).IsNotNull();
         await Assert.That(s.Stack.GetFieldId(prefix + "." + InName("m", "a"))).IsNull();
     }
@@ -888,7 +912,8 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
         await Assert.That(s.U64s(packet, InName("bits", "flags"))).IsEquivalentTo(One(9UL));
         await Assert.That(Bools(s, packet, InName("bits", "flags.ready"))).IsEquivalentTo(One(true));
         await Assert.That(Bools(s, packet, InName("bits", "flags.fault"))).IsEquivalentTo(One(true));
-        await Assert.That(s.Stack.Fields.ToArray().Count(static f => f.Name.EndsWith("is-ok", StringComparison.Ordinal))).IsEqualTo(0);
+        await Assert.That(s.Stack.Fields.ToArray().Count(static f => f.Name.EndsWith("is-ok", StringComparison.Ordinal)))
+            .IsEqualTo(0);
     }
 
     #endregion
@@ -931,7 +956,8 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
         await Assert.That(shown!.UiName).IsEqualTo("Target Temperature (Celsius)");
         await Assert.That(plain!.UiName).IsEqualTo("zone");
         await Assert.That(plain.Name).IsEqualTo(InName("name", "request.zone"));
-        await Assert.That(s.Stack.GetIndexGroup(s.Stack.GetFieldIndexGroup(plain.Id))?.Name).IsEqualTo(GroupPrefix + "name.req");
+        await Assert.That(s.Stack.GetIndexGroup(s.Stack.GetFieldIndexGroup(plain.Id))?.Name).IsEqualTo(GroupPrefix
+            + "name.req");
     }
 
     [Test]
@@ -1004,7 +1030,8 @@ internal sealed class SomeIpPayloadTests : SomeIpPayloadKit
         string types = StructType("rec", Site("a", "uint16"));
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, types));
 
-        // Two bytes cannot hold the four-byte length field of the structure: no parameter exists, but the message is a message of
+        // Two bytes cannot hold the four-byte length field of the structure: no parameter exists, but the message is a
+        // message of
         // this member, so the index offers it as a candidate and the filter finds no field on the tree.
         Packet packet = s.ParseIndexed(UdpFrame([1, 2]), out PacketIndex index);
 

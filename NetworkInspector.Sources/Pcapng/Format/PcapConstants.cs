@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -11,7 +12,8 @@ internal static class PcapConstants
     #region Block type constants (PCAPNG)
 
     /// <summary>
-    /// Section Header Block — marks the start of a new section. The value is a byte palindrome (0A 0D 0D 0A), so it reads
+    /// Section Header Block — marks the start of a new section. The value is a byte palindrome (0A 0D 0D 0A), so it
+    /// reads
     /// the same in either byte order; that is why the block can be recognised before the section's byte order is known
     /// (the byte-order magic inside the block then tells it).
     /// </summary>
@@ -175,7 +177,8 @@ internal static class PcapConstants
     /// readers (<c>PcapngBlockLayout.TryValidateLegacyInclLen</c>).
     /// </summary>
     /// <remarks>
-    /// Sync: <c>NetworkInspector.Exporters/Pcapng/PcapngExporter.cs</c> (default snap length): the writer default stays at or
+    /// Sync: <c>NetworkInspector.Exporters/Pcapng/PcapngExporter.cs</c> (default snap length): the writer default
+    /// stays at or
     /// below the reader default, so a file the product writes is read with the default settings.
     /// </remarks>
     internal const uint DefaultSnapLength = 262_144;
@@ -199,17 +202,21 @@ internal static class PcapConstants
 
     /// <summary>
     /// 2 147 483 644 bytes: the largest PCAPNG block length the readers can handle, a multiple of 4 that fits an
-    /// <see cref="int"/> together with its padding (<see cref="PcapPadding"/>, <c>PcapOptionIterator</c>, and the spans of the
-    /// backends rely on it). The upper end of <c>pcapng.maxBlockSize</c> and the bound that remains when it is <c>off</c>.
+    /// <see cref="int"/> together with its padding (<see cref="PcapPadding"/>, <c>PcapOptionIterator</c>, and the spans
+    /// of the
+    /// backends rely on it). The upper end of <c>pcapng.maxBlockSize</c> and the bound that remains when it is
+    /// <c>off</c>.
     /// </summary>
     internal const uint MaxBlockSize = (uint)DefaultMaxBlockSize;
 
     internal const uint MaxBlockSizeCeiling = int.MaxValue & ~3u;
 
-    /// <summary>SHB fixed size before options: type(4) + len(4) + magic(4) + ver(4) + section_len(8) + trailing_len(4) = 28 bytes.</summary>
+    /// <summary>SHB fixed size before options: type(4) + len(4) + magic(4) + ver(4) + section_len(8) + trailing_len(4)
+    /// = 28 bytes.</summary>
     internal const int ShbFixedSize = 28;
 
-    /// <summary>IDB fixed size before options: type(4) + len(4) + linktype(2) + reserved(2) + snaplen(4) + trailing_len(4) = 20 bytes.</summary>
+    /// <summary>IDB fixed size before options: type(4) + len(4) + linktype(2) + reserved(2) + snaplen(4) +
+    /// trailing_len(4) = 20 bytes.</summary>
     internal const int IdbFixedSize = 20;
 
     /// <summary>EPB fixed size before data: type(4) + len(4) + iface(4) + ts_hi(4) + ts_lo(4)

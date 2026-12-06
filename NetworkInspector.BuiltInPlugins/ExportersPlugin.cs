@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// Registers the nine export formats: three frame exporters (BLF, PCAPNG, ASC) and six packet exporters (CSV, JSON, Text,
+/// Registers the nine export formats: three frame exporters (BLF, PCAPNG, ASC) and six packet exporters (CSV, JSON,
+/// Text,
 /// PBF, Parquet, DuckDB). Stateless; thread-safe.
 /// </summary>
 [PluginEntry("NetworkInspector.Exporters", "Exporters", "Writes frames as BLF, PCAPNG, or ASC and parsed packets as CSV, JSON, text, PBF, Parquet, or DuckDB.")]

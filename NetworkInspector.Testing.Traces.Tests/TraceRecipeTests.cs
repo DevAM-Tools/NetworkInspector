@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces.Tests;
 
@@ -12,20 +13,24 @@ internal sealed class TraceRecipeTests
     {
         await Assert.That(() => new MixedEthernetRecipe(0, 1)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new MixedEthernetRecipe(-1, 1)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new MixedEthernetRecipe(TraceRecipe.MaxFrames + 1, 1)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new MixedEthernetRecipe(TraceRecipe.MaxFrames + 1, 1))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new CanSignalsRecipe(0)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new CanSignalsRecipe(TraceRecipe.MaxFrames + 1)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new JumboFramesRecipe(0, 9000)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new JumboFramesRecipe(10, 1_499)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new JumboFramesRecipe(10, 65_001)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new OutOfOrderRecipe(0)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new RepeatedFailureRecipe(TraceRecipe.MaxFrames + 1)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RepeatedFailureRecipe(TraceRecipe.MaxFrames + 1))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new SampleProtocolRecipe(10, 0)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new SampleProtocolRecipe(0, 40000)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LargeRandomRecipe(0, 1, RandomFrameMode.UdpIPv4)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LargeRandomRecipe(0, 1, RandomFrameMode.UdpIPv4))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new LargeRandomRecipe(LargeRandomRecipe.MaxLargeFrames + 1, 1, RandomFrameMode.UdpIPv4))
             .Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LargeRandomRecipe(10, 1, (RandomFrameMode)999)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LargeRandomRecipe(10, 1, (RandomFrameMode)999))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => OutOfOrderRecipe.BackwardIndices(-1)).Throws<ArgumentOutOfRangeException>();
     }
 
@@ -45,7 +50,8 @@ internal sealed class TraceRecipeTests
     public async Task TheMixedTraceHasEachFrameKindAndTheDatagramsHaveTheirFixedSize()
     {
         using TempFolder folder = new("recipe-mixed");
-        TraceFile trace = await new TraceKit(folder.Path).GetAsync(new MixedEthernetRecipe(500, 4), CancellationToken.None);
+        TraceFile trace = await new TraceKit(folder.Path).GetAsync(new MixedEthernetRecipe(500, 4), CancellationToken
+            .None);
         using Stack stack = TraceReading.BuildStack(withSample: false);
 
         List<TraceReading.ParsedFrame> frames = TraceReading.ReadAndParse(trace.Path, stack);
@@ -57,7 +63,8 @@ internal sealed class TraceRecipeTests
         Timestamp previous = default;
         foreach (TraceReading.ParsedFrame parsed in frames)
         {
-            // The kind of a packet is told by the fields of its protocols: a protocol that did not take part has no fields.
+            // The kind of a packet is told by the fields of its protocols: a protocol that did not take part has no
+            // fields.
             await Assert.That(TraceReading.Text(stack, parsed.Packet, "packet.error")).IsNull();
             if (TraceReading.U64(stack, parsed.Packet, "dns.id") is not null)
             {
@@ -74,7 +81,8 @@ internal sealed class TraceRecipeTests
             else if (TraceReading.U64(stack, parsed.Packet, "udp.dstport") == MixedEthernetRecipe.DatagramPort)
             {
                 datagrams++;
-                await Assert.That(TraceReading.U64(stack, parsed.Packet, "udp.length")).IsEqualTo(8UL + MixedEthernetRecipe.DatagramPayloadBytes);
+                await Assert.That(TraceReading.U64(stack, parsed.Packet, "udp.length")).IsEqualTo(8UL + MixedEthernetRecipe
+                    .DatagramPayloadBytes);
             }
 
             if (parsed.Frame.Id.Value > 0)
@@ -107,12 +115,14 @@ internal sealed class TraceRecipeTests
         // The configuration loads without a warning and describes the three signals with their value names.
         using (FileStream stream = File.OpenRead(configPath))
         {
-            await Assert.That(SignalMessageRegistration.TryLoadConfig(stream, out SignalMessagesConfig? config, out SettingsLoadWarning? warning)).IsTrue();
+            await Assert.That(SignalMessageRegistration.TryLoadConfig(stream, out SignalMessagesConfig? config,
+                out SettingsLoadWarning? warning)).IsTrue();
             await Assert.That(warning).IsNull();
             SignalMessageConfig message = config!.Messages.Single();
             await Assert.That(message.Name).IsEqualTo(CanSignalTrace.MessageName);
             SignalFieldConfig gear = message.Signals.Single(static signal => signal.Name == CanSignalTrace.GearField);
-            await Assert.That(gear.ValueNames!.OrderBy(static pair => pair.Key, StringComparer.Ordinal).Select(static pair => pair.Value).ToArray())
+            await Assert.That(gear.ValueNames!.OrderBy(static pair => pair.Key, StringComparer.Ordinal).Select(
+                static pair => pair.Value).ToArray())
                 .IsEquivalentTo(["P", "R", "N", "D", "S"], CollectionOrdering.Matching);
         }
 
@@ -136,7 +146,8 @@ internal sealed class TraceRecipeTests
         await Assert.That(speeds.Contains(254UL)).IsTrue();
         await Assert.That(speeds.Contains(255UL)).IsTrue();
         await Assert.That(speeds.Count(static value => value <= 253)).IsGreaterThan(100);
-        await Assert.That(gears.OrderBy(static value => value).ToArray()).IsEquivalentTo([0UL, 1UL, 2UL, 3UL, 4UL], CollectionOrdering.Matching);
+        await Assert.That(gears.OrderBy(static value => value).ToArray()).IsEquivalentTo([0UL, 1UL, 2UL, 3UL, 4UL],
+            CollectionOrdering.Matching);
         await Assert.That(stack.GetFieldId(CanSignalTrace.WheelSpeedField)).IsNotNull();
     }
 
@@ -154,7 +165,8 @@ internal sealed class TraceRecipeTests
         {
             await Assert.That(parsed.Packet.TryGetFieldValue(wheel, out FieldValue value, materialize: true)).IsTrue();
             await Assert.That(value.Data.TryGetAsF64(out double physical)).IsTrue();
-            await Assert.That(physical).IsEqualTo(CanSignalsRecipe.RawWheelSpeedFor((int)parsed.Frame.Id.Value) * 0.01).Within(1e-9);
+            await Assert.That(physical).IsEqualTo(CanSignalsRecipe.RawWheelSpeedFor((int)parsed.Frame.Id.Value) * 0.01)
+                .Within(1e-9);
         }
     }
 
@@ -166,7 +178,8 @@ internal sealed class TraceRecipeTests
     public async Task JumboFramesReopenIntact()
     {
         using TempFolder folder = new("recipe-jumbo");
-        TraceFile trace = await new TraceKit(folder.Path).GetAsync(new JumboFramesRecipe(20, 9000), CancellationToken.None);
+        TraceFile trace = await new TraceKit(folder.Path).GetAsync(new JumboFramesRecipe(20, 9000), CancellationToken
+            .None);
         using Stack stack = TraceReading.BuildStack(withSample: false);
 
         List<TraceReading.ParsedFrame> frames = TraceReading.ReadAndParse(trace.Path, stack);
@@ -214,7 +227,8 @@ internal sealed class TraceRecipeTests
         }
 
         await Assert.That(frames.Count).IsEqualTo(100);
-        await Assert.That(OutOfOrderRecipe.BackwardIndices(100).ToArray()).IsEquivalentTo(backward.ToArray(), CollectionOrdering.Matching);
+        await Assert.That(OutOfOrderRecipe.BackwardIndices(100).ToArray()).IsEquivalentTo(backward.ToArray(),
+            CollectionOrdering.Matching);
         await Assert.That(OutOfOrderRecipe.BackwardIndices(100).Count).IsEqualTo(14);
     }
 
@@ -222,7 +236,8 @@ internal sealed class TraceRecipeTests
     public async Task EveryPacketOfTheFailureTraceFailsWithTheSameText()
     {
         using TempFolder folder = new("recipe-failure");
-        TraceFile trace = await new TraceKit(folder.Path).GetAsync(new RepeatedFailureRecipe(50), CancellationToken.None);
+        TraceFile trace = await new TraceKit(folder.Path).GetAsync(new RepeatedFailureRecipe(50), CancellationToken
+            .None);
         using Stack stack = TraceReading.BuildStack(withSample: false);
 
         List<TraceReading.ParsedFrame> frames = TraceReading.ReadAndParse(trace.Path, stack);
@@ -248,8 +263,10 @@ internal sealed class TraceRecipeTests
         TraceFile udp = await kit.GetAsync(new SampleProtocolRecipe(30, 40000), CancellationToken.None);
         TraceFile tcp = await kit.GetAsync(new SampleProtocolRecipe(30, 41234, tcp: true), CancellationToken.None);
 
-        // One stack per trace: both traces number their packets from 0, and a stack treats an id it has already parsed as a
-        // replay of the first parse, so the TCP segments would be shown as recorded (no payload dispatch) instead of parsed.
+        // One stack per trace: both traces number their packets from 0, and a stack treats an id it has already parsed
+        // as a
+        // replay of the first parse, so the TCP segments would be shown as recorded (no payload dispatch) instead of
+        // parsed.
         using Stack stack = TraceReading.BuildStack(withSample: true);
         using Stack tcpStack = TraceReading.BuildStack(withSample: true);
 
@@ -262,12 +279,15 @@ internal sealed class TraceRecipeTests
         {
             byte gear = (byte)(i % 5);
             await Assert.That(udpFrames[i].Frame.Data.ToArray())
-                .IsEquivalentTo(SampleFrameWriter.Write((ulong)i, gear, SampleFrameWriter.SpeedFor(i), 40000), CollectionOrdering.Matching);
+                .IsEquivalentTo(SampleFrameWriter.Write((ulong)i, gear, SampleFrameWriter.SpeedFor(i), 40000),
+                    CollectionOrdering.Matching);
             await Assert.That(tcpFrames[i].Frame.Data.ToArray())
-                .IsEquivalentTo(SampleFrameWriter.WriteTcp((ulong)i, gear, SampleFrameWriter.SpeedFor(i), 41234, (uint)(1 + (14 * i))),
+                .IsEquivalentTo(SampleFrameWriter.WriteTcp((ulong)i, gear, SampleFrameWriter.SpeedFor(i), 41234,
+                    (uint)(1 + (14 * i))),
                     CollectionOrdering.Matching);
             await Assert.That(TraceReading.U64(stack, udpFrames[i].Packet, "sample.counter")).IsEqualTo((ulong)i);
-            await Assert.That(TraceReading.U64(stack, udpFrames[i].Packet, "sample.speed")).IsEqualTo((ulong)SampleFrameWriter.SpeedFor(i));
+            await Assert.That(TraceReading.U64(stack, udpFrames[i].Packet, "sample.speed")).IsEqualTo((ulong)SampleFrameWriter
+                .SpeedFor(i));
             await Assert.That(TraceReading.U64(tcpStack, tcpFrames[i].Packet, "sample.counter")).IsEqualTo((ulong)i);
         }
     }
@@ -276,7 +296,8 @@ internal sealed class TraceRecipeTests
     public async Task TheSampleSpeedPatternHasItsSpecialValues()
     {
         using TempFolder folder = new("recipe-sample-speed");
-        TraceFile trace = await new TraceKit(folder.Path).GetAsync(new SampleProtocolRecipe(200, 40000), CancellationToken.None);
+        TraceFile trace = await new TraceKit(folder.Path).GetAsync(new SampleProtocolRecipe(200, 40000),
+            CancellationToken.None);
         using Stack stack = TraceReading.BuildStack(withSample: true);
 
         List<TraceReading.ParsedFrame> frames = TraceReading.ReadAndParse(trace.Path, stack);
@@ -293,7 +314,8 @@ internal sealed class TraceRecipeTests
             await Assert.That(TraceReading.U64(stack, frames[index].Packet, "sample.speed")).IsEqualTo(255UL);
         }
 
-        await Assert.That(Enumerable.Range(0, 200).All(index => SampleProtocolRecipe.SpeedFor(index) == SampleFrameWriter.SpeedFor(index))).IsTrue();
+        await Assert.That(Enumerable.Range(0, 200).All(index => SampleProtocolRecipe.SpeedFor(index)
+            == SampleFrameWriter.SpeedFor(index))).IsTrue();
     }
 
     #endregion
@@ -309,7 +331,8 @@ internal sealed class TraceRecipeTests
 
         TraceFile a = await new TraceKit(first.Path).GetAsync(recipe, CancellationToken.None);
         TraceFile b = await new TraceKit(second.Path).GetAsync(recipe, CancellationToken.None);
-        TraceFile other = await new TraceKit(first.Path).GetAsync(new LargeRandomRecipe(10_000, 10, RandomFrameMode.UdpIPv4), CancellationToken.None);
+        TraceFile other = await new TraceKit(first.Path).GetAsync(new LargeRandomRecipe(10_000, 10, RandomFrameMode
+            .UdpIPv4), CancellationToken.None);
 
         await Assert.That(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(a.Path))))
             .IsEqualTo(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(b.Path))));

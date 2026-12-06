@@ -1,24 +1,34 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Every text the base cuts with an ellipsis shows its full value as tooltip, bounded to 600 characters and 12 lines; the
-/// copy of a row stays whole. The browser's clipboard is the in-page stand-in (<see cref="PageClipboard"/>), so the person's
+/// <summary>Every text the base cuts with an ellipsis shows its full value as tooltip, bounded to 600 characters and 12
+/// lines; the
+/// copy of a row stays whole. The browser's clipboard is the in-page stand-in (<see cref="PageClipboard"/>), so the
+/// person's
 /// clipboard stays untouched.</summary>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and one tooltip delay per cut text.
 public sealed class TooltipTests : JourneyTest
 {
-    /// <summary>The note at the end of a bounded tooltip, in English. Sync: <c>BaseTexts.TooltipContinues</c>.</summary>
+    /// <summary>
+    /// The note at the end of a bounded tooltip, in English. Sync: <c>BaseTexts.TooltipContinues</c>.
+    /// </summary>
     private const string _Note = "… the text continues.";
 
-    /// <summary>The most characters a tooltip shows before the note. Sync: <c>TooltipBound.Characters</c> and <c>tipChars</c> of
+    /// <summary>
+    /// The most characters a tooltip shows before the note. Sync: <c>TooltipBound.Characters</c> and <c>tipChars</c> of
     /// shell.js.</summary>
     private const int _Characters = 600;
 
-    /// <summary>The most lines a tooltip shows before the note. Sync: <c>TooltipBound.Lines</c> and <c>tipLines</c> of shell.js.</summary>
+    /// <summary>
+    /// The most lines a tooltip shows before the note. Sync: <c>TooltipBound.Lines</c> and <c>tipLines</c> of
+    /// shell.js.
+    /// </summary>
     private const int _Lines = 12;
 
-    /// <summary>A failing walk stops after this many misses, so a broken layer reports in bounded time instead of one assertion wait
+    /// <summary>A failing walk stops after this many misses, so a broken layer reports in bounded time instead of one
+    /// assertion wait
     /// per cut text.</summary>
     private const int _MaxProblems = 5;
 
@@ -29,9 +39,12 @@ public sealed class TooltipTests : JourneyTest
           && [...document.querySelectorAll('.ni-dash')].every((dash) => dash.dataset.measured === 'true')
         """;
 
-    /// <summary>Marks every visible element whose text is cut with an ellipsis (<c>data-cut-probe</c> = its number) and answers
-    /// one entry per element: its class, a unit separator, its full text, a unit separator, and the tooltip the element declares itself
-    /// (<c>data-tip</c>) when that tooltip starts with the full text and adds to it (a Settings description adds the default and the
+    /// <summary>Marks every visible element whose text is cut with an ellipsis (<c>data-cut-probe</c> = its number) and
+    /// answers
+    /// one entry per element: its class, a unit separator, its full text, a unit separator, and the tooltip the element
+    /// declares itself
+    /// (<c>data-tip</c>) when that tooltip starts with the full text and adds to it (a Settings description adds the
+    /// default and the
     /// range), else nothing. An element counts only where a person can point at it:
     /// inside the window and inside its scroll region, its center not covered.</summary>
     private const string _CollectScript = """
@@ -74,8 +87,10 @@ public sealed class TooltipTests : JourneyTest
         }
         """;
 
-    /// <summary>Focuses the closest keyboard-focusable element of every marked cut text (itself or an ancestor), once each, and
-    /// answers a line for each whose tooltip does not show the full text of a cut text it holds. Runs synchronously in the page: the
+    /// <summary>Focuses the closest keyboard-focusable element of every marked cut text (itself or an ancestor), once
+    /// each, and
+    /// answers a line for each whose tooltip does not show the full text of a cut text it holds. Runs synchronously in
+    /// the page: the
     /// focus path of the tooltip layer shows at once, so no hover timer can interleave.</summary>
     private const string _FocusScript = """
         () => {
@@ -115,9 +130,12 @@ public sealed class TooltipTests : JourneyTest
         }
         """;
 
-    /// <summary>Focuses every visible element styled to ellipsize whose text is not cut (and that holds no cut text and sits in none)
-    /// and answers a line for each whose tooltip shows its own text; an ancestor's explicit tooltip of the same words is no miss.
-    /// Each element gets <c>tabindex=-1</c> for the moment of its focus. Runs synchronously in the page, like the focus walk.</summary>
+    /// <summary>Focuses every visible element styled to ellipsize whose text is not cut (and that holds no cut text and
+    /// sits in none)
+    /// and answers a line for each whose tooltip shows its own text; an ancestor's explicit tooltip of the same words
+    /// is no miss.
+    /// Each element gets <c>tabindex=-1</c> for the moment of its focus. Runs synchronously in the page, like the focus
+    /// walk.</summary>
     private const string _UncutScript = """
         () => {
           const tip = document.getElementById('ni-tip');
@@ -163,8 +181,10 @@ public sealed class TooltipTests : JourneyTest
         }
         """;
 
-    /// <summary>True once the clipboard stand-in holds a text: each call starts a read and answers what the previous read found.
-    /// Before a copy the test empties the stand-in and the stored answer, so an earlier copy cannot end the wait.</summary>
+    /// <summary>True once the clipboard stand-in holds a text: each call starts a read and answers what the previous
+    /// read found.
+    /// Before a copy the test empties the stand-in and the stored answer, so an earlier copy cannot end the
+    /// wait.</summary>
     private const string _CopiedScript = """
         () => {
           navigator.clipboard.readText().then((text) => { window.__tipCopied = text; });
@@ -183,7 +203,8 @@ public sealed class TooltipTests : JourneyTest
         await using UiSample sample = await Shells.StartAcceptedAsync();
         await Shells.WaitSamplePluginStartedAsync(sample);
         string message = string.Concat(Enumerable.Repeat("A long message the list shortens; its tooltip shows it whole. ", 3)).TrimEnd();
-        _ = await Shells.RunAsync(sample, "sample.messages.emit", JsonSerializer.Serialize(new { text = message, count = 3, distinct = true }));
+        _ = await Shells.RunAsync(sample, "sample.messages.emit", JsonSerializer.Serialize(new { text = message, count = 3, distinct =
+            true }));
         _ = await Shells.RunAsync(sample, "sample.job.count", "{\"to\":0,\"stepMilliseconds\":50}");
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         ILocator tip = Page.Locator("#ni-tip");
@@ -202,7 +223,8 @@ public sealed class TooltipTests : JourneyTest
                 string[] found = await Page.EvaluateAsync<string[]>(_CollectScript);
                 string where = Invariant($"{id} at {width}");
 
-                // Hover: each cut text shows its full text (bounded) once the pointer rests; a text whose own tooltip starts with the
+                // Hover: each cut text shows its full text (bounded) once the pointer rests; a text whose own tooltip
+                // starts with the
                 // full text and adds to it shows exactly that tooltip.
                 for (int index = 0; index < found.Length && problems.Count < _MaxProblems; index++)
                 {
@@ -224,9 +246,12 @@ public sealed class TooltipTests : JourneyTest
                     }
                 }
 
-                // Keyboard focus on the element or its focusable ancestor, and no tooltip of its own text on an uncut element.
-                problems.AddRange((await Page.EvaluateAsync<string[]>(_FocusScript)).Select(problem => where + ": " + problem));
-                problems.AddRange((await Page.EvaluateAsync<string[]>(_UncutScript)).Select(problem => where + ": " + problem));
+                // Keyboard focus on the element or its focusable ancestor, and no tooltip of its own text on an uncut
+                // element.
+                problems.AddRange((await Page.EvaluateAsync<string[]>(_FocusScript)).Select(problem => where + ": "
+                    + problem));
+                problems.AddRange((await Page.EvaluateAsync<string[]>(_UncutScript)).Select(problem => where + ": "
+                    + problem));
                 if (problems.Count >= _MaxProblems)
                 {
                     break;
@@ -253,7 +278,8 @@ public sealed class TooltipTests : JourneyTest
         List<string> tips = [];
         float tallest = 0;
 
-        // Per row: copy it through the row's copy action (Ctrl+C on the selected row), then rest the pointer on its cut text.
+        // Per row: copy it through the row's copy action (Ctrl+C on the selected row), then rest the pointer on its cut
+        // text.
         for (int row = 0; row < 4; row++)
         {
             ILocator text = list.Locator(Invariant($".ni-list-row[data-index='{row}'] .ni-list-text"));
@@ -263,7 +289,8 @@ public sealed class TooltipTests : JourneyTest
             _ = await Page.EvaluateAsync("() => { window.__tipCopied = ''; }");
             await Page.Keyboard.PressAsync("Control+C");
 
-            // The wait's predicate must answer synchronously (a promise would count as true at once): each poll starts a read and
+            // The wait's predicate must answer synchronously (a promise would count as true at once): each poll starts
+            // a read and
             // answers the text the previous read stored.
             _ = await Page.WaitForFunctionAsync(_CopiedScript);
             string copy = (await PageClipboard.ReadAsync(Page)).ReplaceLineEndings("\n");
@@ -272,7 +299,8 @@ public sealed class TooltipTests : JourneyTest
             await away.HoverAsync();
             await text.HoverAsync();
 
-            // Text and height in one read of the shown tooltip: under load a re-render under the pointer may hide it for a moment
+            // Text and height in one read of the shown tooltip: under load a re-render under the pointer may hide it
+            // for a moment
             // between two separate reads.
             string expected = _Bounded(copy);
             IJSHandle height = await Page.WaitForFunctionAsync(
@@ -283,7 +311,8 @@ public sealed class TooltipTests : JourneyTest
             tallest = Math.Max(tallest, await height.JsonValueAsync<float>());
         }
 
-        await Assert.That(copies.Select(static copy => copy.Length)).IsEquivalentTo([600, 601, 5000, copies[3].Length], CollectionOrdering.Matching);
+        await Assert.That(copies.Select(static copy => copy.Length)).IsEquivalentTo([600, 601, 5000, copies[3].Length],
+            CollectionOrdering.Matching);
         await Assert.That(copies[3].Split('\n').Length).IsEqualTo(13);
         await Assert.That(tips[0]).IsEqualTo(copies[0]);
         await Assert.That(tips[1]).IsEqualTo(copies[1][.._Characters] + "\n" + _Note);
@@ -329,7 +358,8 @@ public sealed class TooltipTests : JourneyTest
         double[] box = await tip.EvaluateAsync<double[]>(
             "e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom, b.width, parseFloat(getComputedStyle(e).maxWidth)]; }");
 
-        // The list of 100,000 rows with a row tooltip: one attribute on the list, none and no listener on any row before the
+        // The list of 100,000 rows with a row tooltip: one attribute on the list, none and no listener on any row
+        // before the
         // pointer rests; then the row under the pointer shows its tooltip.
         await Page.SetViewportSizeAsync(1280, 900);
         await NetworkInspector.BaseApp.UiTest.Lists.ListJourneys.OpenAsync(Page, sample);
@@ -390,7 +420,8 @@ public sealed class TooltipTests : JourneyTest
         List<string> shown = [];
         List<double[]> boxes = [];
 
-        // A message text, a job's name, and a tool tooltip of the test plugin's page: each shows its characters as text.
+        // A message text, a job's name, and a tool tooltip of the test plugin's page: each shows its characters as
+        // text.
         await NetworkInspector.BaseApp.UiTest.Pages.BasePages.ShowAsync(sample, Page, "messages");
         await Page.Locator(".ni-list-row .ni-entry-title", new() { HasText = "onerror=alert(1)" }).First.HoverAsync();
         shown.Add(await ShownAsync(Page, Markup));
@@ -404,9 +435,12 @@ public sealed class TooltipTests : JourneyTest
         boxes.Add(await _TipBoxAsync(tip));
         int tipElements = await tip.EvaluateAsync<int>("e => e.children.length");
 
-        // A throwing source shows nothing, twice, and the tooltip keeps working. Every text the tooltip shows from here is recorded.
-        // First the pointer rests on it until its Error is listed (its answer is then back); then keyboard focus asks it once more,
-        // and a working source asked after it shows: one window's calls are answered in order, so both throwing calls have run.
+        // A throwing source shows nothing, twice, and the tooltip keeps working. Every text the tooltip shows from here
+        // is recorded.
+        // First the pointer rests on it until its Error is listed (its answer is then back); then keyboard focus asks
+        // it once more,
+        // and a working source asked after it shows: one window's calls are answered in order, so both throwing calls
+        // have run.
         _ = await Page.EvaluateAsync("""
             () => {
               const tip = document.getElementById('ni-tip');
@@ -438,17 +472,20 @@ public sealed class TooltipTests : JourneyTest
 
         await Assert.That(recorded.Distinct()).IsEquivalentTo(["Working tooltip"]).Because(string.Join(" | ", recorded));
         await Assert.That(afterOne.Count).IsEqualTo(1);
-        await Assert.That(afterTwo.Count).IsEqualTo(1).Because(string.Join(Environment.NewLine, afterTwo.Select(static m => m.Source + ": " + m.Text)));
+        await Assert.That(afterTwo.Count).IsEqualTo(1).Because(string.Join(Environment.NewLine, afterTwo.Select(
+            static m => m.Source + ": " + m.Text)));
     }
 
-    /// <summary>Waits until the run lists at least one Error of the test plugin's throwing tooltip, then answers all of them;
+    /// <summary>Waits until the run lists at least one Error of the test plugin's throwing tooltip, then answers all of
+    /// them;
     /// bounded, 15 s.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>The Errors whose text names the owner.</returns>
     private static Task<IReadOnlyList<ListedMessage>> _OwnerErrorsAsync(UiSample sample) =>
         ErrorsAsync(sample, "Tooltip of Tooltip Test Plugin failed:");
 
-    /// <summary>Waits until the run lists at least one Error whose text starts with <paramref name="start"/>, then answers all of
+    /// <summary>Waits until the run lists at least one Error whose text starts with <paramref name="start"/>, then
+    /// answers all of
     /// them; bounded, 15 s (then answers none).</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="start">The start of the Error text.</param>
@@ -471,8 +508,10 @@ public sealed class TooltipTests : JourneyTest
         }
     }
 
-    /// <summary>Waits until the tooltip is shown with a text that starts with <paramref name="start"/> and answers that text, read
-    /// in the same moment (a hidden tooltip keeps its last text, so a text check alone could match the previous tooltip).</summary>
+    /// <summary>Waits until the tooltip is shown with a text that starts with <paramref name="start"/> and answers that
+    /// text, read
+    /// in the same moment (a hidden tooltip keeps its last text, so a text check alone could match the previous
+    /// tooltip).</summary>
     /// <param name="page">The page.</param>
     /// <param name="start">The expected start of the text.</param>
     /// <returns>The shown text.</returns>
@@ -491,7 +530,8 @@ public sealed class TooltipTests : JourneyTest
     private static Task<double[]> _TipBoxAsync(ILocator tip) => tip.EvaluateAsync<double[]>(
         "e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom, parseFloat(getComputedStyle(e).maxWidth)]; }");
 
-    /// <summary>Counts the event listeners on the elements of <paramref name="selector"/> and their descendants.</summary>
+    /// <summary>Counts the event listeners on the elements of <paramref name="selector"/> and their
+    /// descendants.</summary>
     /// <param name="cdp">A session of the page.</param>
     /// <param name="selector">The elements.</param>
     /// <returns>The listener count.</returns>
@@ -506,7 +546,8 @@ public sealed class TooltipTests : JourneyTest
         JsonElement? properties = await cdp.SendAsync("Runtime.getProperties",
             new Dictionary<string, object> { ["objectId"] = arrayId, ["ownProperties"] = true });
         int count = 0;
-        foreach (JsonElement property in properties!.Value.GetProperty("result").EnumerateArray()) // Non-null: the call answers a result.
+        foreach (JsonElement property in properties!.Value.GetProperty("result")
+            .EnumerateArray()) // Non-null: the call answers a result.
         {
             if (!int.TryParse(property.GetProperty("name").GetString(), CultureInfo.InvariantCulture, out _)
                 || !property.GetProperty("value").TryGetProperty("objectId", out JsonElement id))
@@ -522,7 +563,8 @@ public sealed class TooltipTests : JourneyTest
         return count;
     }
 
-    /// <summary>The tooltip a person should read for a full text: the text itself up to <see cref="_Characters"/> characters and
+    /// <summary>The tooltip a person should read for a full text: the text itself up to <see cref="_Characters"/>
+    /// characters and
     /// <see cref="_Lines"/> lines, else the first of them, a line break, and <see cref="_Note"/>.</summary>
     /// <param name="text">The full text.</param>
     /// <returns>The expected tooltip.</returns>

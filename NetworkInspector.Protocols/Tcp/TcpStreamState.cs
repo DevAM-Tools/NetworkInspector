@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -21,7 +22,8 @@ internal sealed class TcpStreamState
         get;
     }
 
-    /// <summary>Gets the reverse direction segment buffer (traffic from the higher endpoint of the normalized key).</summary>
+    /// <summary>Gets the reverse direction segment buffer (traffic from the higher endpoint of the normalized
+    /// key).</summary>
     internal SegmentBuffer Reverse
     {
         get;
@@ -76,7 +78,8 @@ internal sealed class TcpStreamState
     /// <summary>Clears both direction buffers and any per-stream detector state.</summary>
     internal void Clear()
     {
-        // Order matters: a stream-aware detector is told to drop its per-stream state before the buffered bytes go away.
+        // Order matters: a stream-aware detector is told to drop its per-stream state before the buffered bytes go
+        // away.
         Forward.ResetDetector(StreamId);
         Reverse.ResetDetector(StreamId);
         Forward.Clear();

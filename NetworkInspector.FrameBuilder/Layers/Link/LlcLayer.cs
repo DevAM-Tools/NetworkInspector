@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -100,7 +101,8 @@ public readonly struct LlcLayer :
     /// <param name="oui">
     /// 3-byte OUI (organization code, 0..0xFFFFFF), default 0x000000 for generic Ethernet types.
     /// </param>
-    /// <param name="etherType">EtherType value; use <see cref="Auto.Compute"/> (default) to auto-fill from the inner layer.</param>
+    /// <param name="etherType">EtherType value; use <see cref="Auto.Compute"/> (default) to auto-fill from the inner
+    /// layer.</param>
     /// <returns>The SNAP layer.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="oui"/> does not fit 24 bits.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -114,8 +116,10 @@ public readonly struct LlcLayer :
 
     /// <summary>Creates the SNAP variant: DSAP/SSAP <see cref="SnapSap"/>, control <see cref="SnapControl"/>.</summary>
     /// <param name="oui">24-bit OUI, already checked by <see cref="CreateSnap"/>.</param>
-    /// <param name="etherType">Pinned EtherType; meaningful only when <paramref name="etherTypeIsExplicit"/> is <c>true</c>.</param>
-    /// <param name="etherTypeIsExplicit"><c>true</c> when <paramref name="etherType"/> is pinned; <c>false</c> to patch it from the inner layer.</param>
+    /// <param name="etherType">Pinned EtherType; meaningful only when <paramref name="etherTypeIsExplicit"/> is
+    /// <c>true</c>.</param>
+    /// <param name="etherTypeIsExplicit"><c>true</c> when <paramref name="etherType"/> is pinned; <c>false</c> to patch
+    /// it from the inner layer.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private LlcLayer(uint oui, ushort etherType, bool etherTypeIsExplicit)
     {
@@ -187,7 +191,8 @@ public readonly struct LlcLayer :
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -195,7 +200,8 @@ public readonly struct LlcLayer :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed.
     }

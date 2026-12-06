@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Targets;
 
 /// <summary>
-/// Tests for <see cref="FileExportTarget"/>: the lazy file, the one-open rule, the refusal of named entries, and the failure of a
+/// Tests for <see cref="FileExportTarget"/>: the lazy file, the one-open rule, the refusal of named entries, and the
+/// failure of a
 /// path whose folder is missing.
 /// </summary>
 internal sealed class FileExportTargetTests

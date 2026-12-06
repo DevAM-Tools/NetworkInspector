@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
 /// <summary>
-/// Maps names of 1–256 characters to portable file and folder names (profiles, presets, data folders of components). A name of at
-/// most <see cref="MaxDirectLength"/> characters that is not a device name is its own storage name. Any other name becomes
-/// its first 100 characters (lower case, trailing spaces and dots removed), <c>~</c>, and 16 lower-case hex digits of the
-/// 64-bit FNV-1a hash of its upper-invariant UTF-16 form; <c>~</c> is not a name character, so a mapped and a direct name
-/// never collide, and names that differ only in case map to the same storage name. A mapped entry keeps its full name in the
-/// sidecar file <c>&lt;storage name&gt;.name</c> next to it. Stateless; thread-safe; sidecar writes are atomic (temporary
+/// Maps names of 1–256 characters to portable file and folder names (profiles, presets, data folders of components). A
+/// name of at
+/// most <see cref="MaxDirectLength"/> characters that is not a device name is its own storage name. Any other name
+/// becomes
+/// its first 100 characters (lower case, trailing spaces and dots removed), <c>~</c>, and 16 lower-case hex digits of
+/// the
+/// 64-bit FNV-1a hash of its upper-invariant UTF-16 form; <c>~</c> is not a name character, so a mapped and a direct
+/// name
+/// never collide, and names that differ only in case map to the same storage name. A mapped entry keeps its full name
+/// in the
+/// sidecar file <c>&lt;storage name&gt;.name</c> next to it. Stateless; thread-safe; sidecar writes are atomic
+/// (temporary
 /// file, then move).
 /// </summary>
 public static class StorageNames
@@ -18,7 +25,8 @@ public static class StorageNames
     /// <summary>Most characters of a name (profiles, presets, sessions, components, kinds, formats, labels).</summary>
     public const int MaxNameLength = 256;
 
-    /// <summary>Longest name used as storage name unchanged; leaves room for suffixes such as <c>.json</c> and <c>.creating</c>.</summary>
+    /// <summary>Longest name used as storage name unchanged; leaves room for suffixes such as <c>.json</c> and
+    /// <c>.creating</c>.</summary>
     public const int MaxDirectLength = 120;
 
     /// <summary>Extension of the sidecar file that holds the full name of a mapped entry.</summary>
@@ -31,11 +39,16 @@ public static class StorageNames
     private const int _HashDigits = 16;
 
     /// <summary>
-    /// Most bytes read from a sidecar; a larger file is not a name file. Threat: the sidecar sits in a folder the user (or
-    /// another program) can write, so a replaced or garbage file must not make the reader load an unbounded amount. A name
-    /// has at most <see cref="MaxNameLength"/> UTF-16 code units and every code unit takes at most 3 UTF-8 bytes (a surrogate
-    /// pair takes 4 bytes for 2 units), so the longest valid sidecar is 768 bytes and 1,024 leaves a margin. Constant, not
-    /// configurable: it follows from the format fact above, not from the application. Secure by default; nothing to loosen.
+    /// Most bytes read from a sidecar; a larger file is not a name file. Threat: the sidecar sits in a folder the user
+    /// (or
+    /// another program) can write, so a replaced or garbage file must not make the reader load an unbounded amount. A
+    /// name
+    /// has at most <see cref="MaxNameLength"/> UTF-16 code units and every code unit takes at most 3 UTF-8 bytes (a
+    /// surrogate
+    /// pair takes 4 bytes for 2 units), so the longest valid sidecar is 768 bytes and 1,024 leaves a margin. Constant,
+    /// not
+    /// configurable: it follows from the format fact above, not from the application. Secure by default; nothing to
+    /// loosen.
     /// </summary>
     private const int _MaxSidecarBytes = 1024;
 
@@ -53,7 +66,8 @@ public static class StorageNames
     /// <param name="name">The name, 1–256 characters.</param>
     /// <returns>The file or folder name to use under the parent folder.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or longer than <see cref="MaxNameLength"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or longer than
+    /// <see cref="MaxNameLength"/>.</exception>
     public static string ToStorageName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -68,16 +82,21 @@ public static class StorageNames
             return name;
         }
 
-        // Prefix: readable start of the name in lower case, so that names differing only in case share one storage name. The
+        // Prefix: readable start of the name in lower case, so that names differing only in case share one storage
+        // name. The
         // trailing spaces and dots are cut because Windows strips them from a file or folder name, which would silently
         // change the storage name the caller asked for.
         string prefix = name[..Math.Min(name.Length, _MappedPrefixLength)].ToLowerInvariant().TrimEnd(' ', '.');
 
-        // Hash of the whole name in upper-invariant form, so that the case-insensitive uniqueness of names also holds for the
+        // Hash of the whole name in upper-invariant form, so that the case-insensitive uniqueness of names also holds
+        // for the
         // storage name. FNV-1a has a fixed definition, so the storage name of a name is the same in every run, on every
-        // platform, and in every runtime version (string.GetHashCode is randomized per process and could not be used). It is
-        // not collision resistant: a crafted pair of names can collide. That is accepted because the sidecar comparison in
-        // TryWriteNameFile refuses a colliding name instead of letting it share the folder. Each UTF-16 code unit is fed as
+        // platform, and in every runtime version (string.GetHashCode is randomized per process and could not be used).
+        // It is
+        // not collision resistant: a crafted pair of names can collide. That is accepted because the sidecar comparison
+        // in
+        // TryWriteNameFile refuses a colliding name instead of letting it share the folder. Each UTF-16 code unit is
+        // fed as
         // two bytes, low byte first; changing the byte order or the case form would orphan every existing mapped entry.
         // Residual risk: a deliberately colliding name cannot be created.
         ulong hash = _FnvOffsetBasis;
@@ -133,29 +152,36 @@ public static class StorageNames
         }
 
         return stem.Length == 4
-            && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
+            && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("LPT", StringComparison
+                .OrdinalIgnoreCase))
             && stem[3] is >= '1' and <= '9';
     }
 
     /// <summary>
-    /// Writes the sidecar of a mapped name when it is missing or does not hold a name that maps to the same storage name. A
+    /// Writes the sidecar of a mapped name when it is missing or does not hold a name that maps to the same storage
+    /// name. A
     /// direct name needs no sidecar and succeeds without writing.
     /// </summary>
     /// <param name="parentDirectory">The folder that holds the entry and its sidecar; it must exist.</param>
     /// <param name="name">The full name.</param>
     /// <param name="problem">Why the sidecar was not written; <see langword="null"/> on success.</param>
-    /// <returns><see langword="false"/> when the sidecar names a different name with the same storage name (a collision) or
+    /// <returns><see langword="false"/> when the sidecar names a different name with the same storage name (a
+    /// collision) or
     /// the file cannot be written.</returns>
-    /// <exception cref="ArgumentException"><paramref name="parentDirectory"/> is empty, or <paramref name="name"/> is not 1–256 characters.</exception>
-    public static bool TryWriteNameFile(string parentDirectory, string name, [NotNullWhen(false)] out string? problem) =>
+    /// <exception cref="ArgumentException"><paramref name="parentDirectory"/> is empty, or <paramref name="name"/> is
+    /// not 1–256 characters.</exception>
+    public static bool TryWriteNameFile(string parentDirectory, string name, [NotNullWhen(
+        false)] out string? problem) =>
         TryWriteNameFile(parentDirectory, name, ToStorageName, overwriteCaseOnlyDifference: true, out problem);
 
     /// <summary>The mapping is a parameter so that tests can force two names onto one storage name.</summary>
     /// <param name="parentDirectory">The folder that holds the entry and its sidecar; it must exist.</param>
     /// <param name="name">The full name.</param>
-    /// <param name="toStorageName">The name-to-storage-name mapping; production code passes <see cref="ToStorageName"/>.</param>
+    /// <param name="toStorageName">The name-to-storage-name mapping; production code passes
+    /// <see cref="ToStorageName"/>.</param>
     /// <param name="overwriteCaseOnlyDifference">
-    /// Whether a sidecar that holds the same name in another letter case is rewritten with <paramref name="name"/>. A rename
+    /// Whether a sidecar that holds the same name in another letter case is rewritten with <paramref name="name"/>. A
+    /// rename
     /// passes <see langword="true"/> (a case-only rename changes the spelling on purpose); a creator passes
     /// <see langword="false"/>, so the loser of a race for one name never changes what the winner wrote.
     /// </param>
@@ -174,9 +200,12 @@ public static class StorageNames
             return true;
         }
 
-        // A sidecar that holds another name for the same storage name is a hash collision (FNV-1a is not collision resistant,
-        // see ToStorageName). Sharing the folder would mix the data of two entries, so refusing is the only safe answer. A
-        // sidecar that differs only in case is the same name: a rename rewrites it (a case-only rename), a creator leaves it.
+        // A sidecar that holds another name for the same storage name is a hash collision (FNV-1a is not collision
+        // resistant,
+        // see ToStorageName). Sharing the folder would mix the data of two entries, so refusing is the only safe
+        // answer. A
+        // sidecar that differs only in case is the same name: a rename rewrites it (a case-only rename), a creator
+        // leaves it.
         if (TryReadName(parentDirectory, storageName, toStorageName, out string? existing))
         {
             if (!string.Equals(existing, name, StringComparison.OrdinalIgnoreCase))
@@ -186,16 +215,20 @@ public static class StorageNames
                 return false;
             }
 
-            // The name belongs to whoever wrote it first; nothing to write when it is the same or when this call may not rewrite.
+            // The name belongs to whoever wrote it first; nothing to write when it is the same or when this call may
+            // not rewrite.
             if (!overwriteCaseOnlyDifference || string.Equals(existing, name, StringComparison.Ordinal))
             {
                 return true;
             }
         }
 
-        // Write to a uniquely named temporary file and move it over the sidecar, so a reader sees the old or the new complete
-        // name, never a half-written one, and a crash leaves only a stray .tmp file. The unique name keeps two writers from
-        // sharing a temporary file. No byte-order mark: the reader decodes strictly and a mark would be part of the name.
+        // Write to a uniquely named temporary file and move it over the sidecar, so a reader sees the old or the new
+        // complete
+        // name, never a half-written one, and a crash leaves only a stray .tmp file. The unique name keeps two writers
+        // from
+        // sharing a temporary file. No byte-order mark: the reader decodes strictly and a mark would be part of the
+        // name.
         string path = Path.Combine(parentDirectory, storageName + NameFileExtension);
         string temporary = path + "." + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".tmp";
         try
@@ -205,7 +238,8 @@ public static class StorageNames
             {
                 File.Move(temporary, path, overwrite: existing is not null);
             }
-            catch (IOException) when (existing is null && TryReadName(parentDirectory, storageName, toStorageName, out string? winner)
+            catch (IOException) when (existing is null && TryReadName(parentDirectory, storageName, toStorageName,
+                out string? winner)
                 && string.Equals(winner, name, StringComparison.OrdinalIgnoreCase))
             {
                 if (overwriteCaseOnlyDifference && !string.Equals(winner, name, StringComparison.Ordinal))
@@ -228,7 +262,8 @@ public static class StorageNames
     }
 
     /// <summary>
-    /// Reads the full name of a mapped entry from its sidecar: at most 1,024 bytes of UTF-8, accepted only when the content is a
+    /// Reads the full name of a mapped entry from its sidecar: at most 1,024 bytes of UTF-8, accepted only when the
+    /// content is a
     /// valid name that maps back to <paramref name="storageName"/>.
     /// </summary>
     /// <param name="parentDirectory">The folder that holds the entry and its sidecar.</param>
@@ -241,7 +276,8 @@ public static class StorageNames
     /// <summary>The mapping is a parameter so that tests can force two names onto one storage name.</summary>
     /// <param name="parentDirectory">The folder that holds the entry and its sidecar.</param>
     /// <param name="storageName">The storage name of the entry.</param>
-    /// <param name="toStorageName">The name-to-storage-name mapping; production code passes <see cref="ToStorageName"/>.</param>
+    /// <param name="toStorageName">The name-to-storage-name mapping; production code passes
+    /// <see cref="ToStorageName"/>.</param>
     /// <param name="name">The full name; <see langword="null"/> when there is no usable sidecar.</param>
     /// <returns><see langword="true"/> when <paramref name="name"/> is set.</returns>
     internal static bool TryReadName(string parentDirectory, string storageName, Func<string, string> toStorageName,
@@ -253,12 +289,14 @@ public static class StorageNames
         string path = Path.Combine(parentDirectory, storageName + NameFileExtension);
         try
         {
-            // Full sharing (including delete), so that a concurrent TryWriteNameFile can still move a new sidecar over this one
+            // Full sharing (including delete), so that a concurrent TryWriteNameFile can still move a new sidecar over
+            // this one
             // while it is being read. A missing file ends in the catch block below like any other unusable sidecar.
             using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
             // Read at most one byte more than the limit: that extra byte is how an oversized file is recognized without
-            // reading the rest of it. A single Read may return less than asked for, hence the loop. The buffer is not a hot
+            // reading the rest of it. A single Read may return less than asked for, hence the loop. The buffer is not a
+            // hot
             // path allocation: sidecars are read while listing entries, not per frame.
             byte[] buffer = new byte[_MaxSidecarBytes + 1];
             int length = 0;
@@ -273,11 +311,15 @@ public static class StorageNames
                 return false;
             }
 
-            // Strict decoding: invalid UTF-8 is not a name (the decoder throws a DecoderFallbackException, an ArgumentException,
-            // which the catch block below turns into "no usable sidecar"). The content is trusted only when it maps back to this
+            // Strict decoding: invalid UTF-8 is not a name (the decoder throws a DecoderFallbackException, an
+            // ArgumentException,
+            // which the catch block below turns into "no usable sidecar"). The content is trusted only when it maps
+            // back to this
             // very storage name: a sidecar copied or edited by hand cannot claim a folder that belongs to another name.
-            string content = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(buffer, 0, length);
-            if (content.Length > MaxNameLength || !string.Equals(toStorageName(content), storageName, StringComparison.Ordinal))
+            string content = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)
+                .GetString(buffer, 0, length);
+            if (content.Length > MaxNameLength || !string.Equals(toStorageName(content), storageName, StringComparison
+                .Ordinal))
             {
                 return false;
             }
@@ -291,7 +333,8 @@ public static class StorageNames
         }
     }
 
-    /// <summary>Deletes the sidecar of a mapped entry; a missing sidecar or a failed delete is ignored (a leftover sidecar is harmless).</summary>
+    /// <summary>Deletes the sidecar of a mapped entry; a missing sidecar or a failed delete is ignored (a leftover
+    /// sidecar is harmless).</summary>
     /// <param name="parentDirectory">The folder that holds the entry and its sidecar.</param>
     /// <param name="storageName">The storage name of the entry.</param>
     public static void DeleteNameFile(string parentDirectory, string storageName)

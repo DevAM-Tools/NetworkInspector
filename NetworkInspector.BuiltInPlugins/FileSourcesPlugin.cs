@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -18,7 +19,8 @@ public sealed class FileSourcesPlugin : IPlugin
         builder.AddSource(AscSourceRegistration.Create());
         builder.AddSettings(Core.Settings.SettingScope.Profile, static settings =>
         {
-            foreach (IReadOnlyList<LimitDefinition> group in new[] { SourcesLimits.Asc, SourcesLimits.Blf, SourcesLimits.Cache, SourcesLimits.Pcapng })
+            foreach (IReadOnlyList<LimitDefinition> group in new[] { SourcesLimits.Asc, SourcesLimits.Blf, SourcesLimits
+                .Cache, SourcesLimits.Pcapng })
             {
                 foreach (LimitDefinition definition in group)
                 {

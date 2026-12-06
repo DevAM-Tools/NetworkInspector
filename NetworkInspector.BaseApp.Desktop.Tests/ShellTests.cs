@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop.Tests;
 
-/// <summary>The desktop shell's windows on the headless platform: layout, navigation guard, further windows, close hold, the end of
+/// <summary>The desktop shell's windows on the headless platform: layout, navigation guard, further windows, close
+/// hold, the end of
 /// the run. No native window, no WebView process.</summary>
 [NotInParallel("avalonia-headless")] // One headless UI thread for the process: one shell run at a time.
 public sealed class ShellTests
@@ -15,7 +17,8 @@ public sealed class ShellTests
     {
         await using HeadlessRun run = await HeadlessRun.StartAsync();
 
-        (WindowState state, string? title) = await HeadlessDesktopPlatform.OnUiAsync(() => (run.Main.Window!.WindowState, run.Main.Window.Title));
+        (WindowState state, string? title) = await HeadlessDesktopPlatform.OnUiAsync(() => (run.Main.Window!
+            .WindowState, run.Main.Window.Title));
         Uri first = await HeadlessDesktopPlatform.OnUiAsync(() => run.Main.Navigated[0]);
 
         await Assert.That(state).IsEqualTo(WindowState.Maximized);
@@ -52,7 +55,8 @@ public sealed class ShellTests
 
         await using HeadlessRun second = await HeadlessRun.StartAsync();
 
-        await Assert.That(await HeadlessDesktopPlatform.OnUiAsync(() => second.Main.Window!.WindowState)).IsEqualTo(WindowState.Maximized);
+        await Assert.That(await HeadlessDesktopPlatform.OnUiAsync(() => second.Main.Window!.WindowState)).IsEqualTo(
+            WindowState.Maximized);
     }
 
     [Test, Property("Card", "TEST-APP-DESKTOP")]
@@ -182,7 +186,8 @@ public sealed class ShellTests
     /// <summary>Waits until a condition holds that another thread makes true; bounded, 10 s.</summary>
     /// <param name="condition">The condition.</param>
     /// <returns>A task.</returns>
-    /// <remarks>Polls: the shell runs the close question and the close callback on the pool and offers no event to await.</remarks>
+    /// <remarks>Polls: the shell runs the close question and the close callback on the pool and offers no event to
+    /// await.</remarks>
     private static async Task _WaitAsync(Func<bool> condition)
     {
         DateTime end = DateTime.UtcNow.AddSeconds(10);

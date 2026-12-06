@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -11,7 +12,8 @@ namespace NetworkInspector.Core.Index;
 /// backed by a freshly computed <see cref="RoaringBitmap"/> without touching the original.
 /// Exception: when an operand is <see cref="Empty"/> and the result equals the other operand
 /// (<see cref="Or"/> and <see cref="Xor"/> with either operand empty, <see cref="AndNot"/> with an empty right-hand
-/// side), that operand's view is returned as is, without a copy. That result is still a live view of the original bitmap, not a snapshot.
+/// side), that operand's view is returned as is, without a copy. That result is still a live view of the original
+/// bitmap, not a snapshot.
 /// Set operations read both operands without the seqlock, so neither may be appended to while one runs.
 /// </para>
 /// <para>
@@ -137,16 +139,19 @@ public readonly struct ReadOnlyRoaringBitmap
 
     #region Queries
 
-    /// <summary>Returns whether <paramref name="value"/> is present in the bitmap. Safe while a single writer appends to the viewed bitmap.</summary>
+    /// <summary>Returns whether <paramref name="value"/> is present in the bitmap. Safe while a single writer appends
+    /// to the viewed bitmap.</summary>
     /// <param name="value">The value to look up.</param>
-    /// <returns><see langword="true"/> when the bitmap holds <paramref name="value"/>; always <see langword="false"/> for <see cref="Empty"/>.</returns>
+    /// <returns><see langword="true"/> when the bitmap holds <paramref name="value"/>; always <see langword="false"/>
+    /// for <see cref="Empty"/>.</returns>
     public bool Contains(uint value) => _Inner is not null && _Inner.Contains(value);
 
     /// <summary>
     /// Returns the number of values ≤ <paramref name="value"/> in the bitmap.
     /// </summary>
     /// <param name="value">The upper bound, inclusive; it need not be present in the bitmap.</param>
-    /// <returns>The count of stored values that are less than or equal to <paramref name="value"/>; 0 for <see cref="Empty"/>.</returns>
+    /// <returns>The count of stored values that are less than or equal to <paramref name="value"/>; 0 for
+    /// <see cref="Empty"/>.</returns>
     public long Rank(uint value) => _Inner?.Rank(value)
         ?? 0L;
 
@@ -155,7 +160,8 @@ public readonly struct ReadOnlyRoaringBitmap
     /// or <see langword="null"/> if fewer than (<paramref name="position"/> + 1) values exist.
     /// </summary>
     /// <param name="position">The 0-based position in ascending order; a negative position selects nothing.</param>
-    /// <returns>The value at <paramref name="position"/>, or <see langword="null"/> when no such value exists.</returns>
+    /// <returns>The value at <paramref name="position"/>, or <see langword="null"/> when no such value
+    /// exists.</returns>
     public uint? Select(long position) => _Inner?.Select(position);
 
     #endregion
@@ -180,7 +186,8 @@ public readonly struct ReadOnlyRoaringBitmap
     /// <see cref="ReadOnlyRoaringBitmap"/>. Neither operand is modified.
     /// </summary>
     /// <param name="other">The bitmap to intersect with.</param>
-    /// <returns>A view of a new bitmap that holds the values present in both operands; <see cref="Empty"/> when either is empty.</returns>
+    /// <returns>A view of a new bitmap that holds the values present in both operands; <see cref="Empty"/> when either
+    /// is empty.</returns>
     public ReadOnlyRoaringBitmap And(ReadOnlyRoaringBitmap other)
     {
         // x AND empty is empty: skip the merge and allocate nothing.
@@ -198,7 +205,8 @@ public readonly struct ReadOnlyRoaringBitmap
     /// </summary>
     /// <param name="other">The bitmap to unite with.</param>
     /// <returns>
-    /// A view of a new bitmap that holds the values present in either operand; when one operand is empty, the other operand's
+    /// A view of a new bitmap that holds the values present in either operand; when one operand is empty, the other
+    /// operand's
     /// live view without a copy.
     /// </returns>
     public ReadOnlyRoaringBitmap Or(ReadOnlyRoaringBitmap other)
@@ -224,7 +232,8 @@ public readonly struct ReadOnlyRoaringBitmap
     /// <param name="other">The bitmap whose values are removed from this one.</param>
     /// <returns>
     /// A view of a new bitmap that holds the values of this bitmap that are absent from <paramref name="other"/>;
-    /// <see cref="Empty"/> when this bitmap is empty, this live view without a copy when <paramref name="other"/> is empty.
+    /// <see cref="Empty"/> when this bitmap is empty, this live view without a copy when <paramref name="other"/> is
+    /// empty.
     /// </returns>
     public ReadOnlyRoaringBitmap AndNot(ReadOnlyRoaringBitmap other)
     {
@@ -248,7 +257,8 @@ public readonly struct ReadOnlyRoaringBitmap
     /// </summary>
     /// <param name="other">The bitmap to combine with.</param>
     /// <returns>
-    /// A view of a new bitmap that holds the values present in exactly one operand; when one operand is empty, the other
+    /// A view of a new bitmap that holds the values present in exactly one operand; when one operand is empty, the
+    /// other
     /// operand's live view without a copy.
     /// </returns>
     public ReadOnlyRoaringBitmap Xor(ReadOnlyRoaringBitmap other)

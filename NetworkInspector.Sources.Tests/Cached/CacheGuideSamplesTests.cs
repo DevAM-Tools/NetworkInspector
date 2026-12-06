@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Cached;
 
@@ -11,7 +12,8 @@ internal sealed class CacheGuideSamplesTests
 {
     #region Helpers
 
-    /// <summary>Builds a small in-memory PCAPNG stream with 80 synthetic Ethernet frames for documentation samples.</summary>
+    /// <summary>Builds a small in-memory PCAPNG stream with 80 synthetic Ethernet frames for documentation
+    /// samples.</summary>
     private static MemoryStream _BuildSamplePcapngStream(int frameCount = 80)
     {
         byte[] payload = new byte[128];

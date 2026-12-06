@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests that a TCP stream reports the bytes it skipped to resynchronize, on the packet that carried them, and repeats the
+/// Tests that a TCP stream reports the bytes it skipped to resynchronize, on the packet that carried them, and repeats
+/// the
 /// report on a re-parse.
 /// </summary>
 internal sealed class TcpResyncReportTests
@@ -44,7 +46,8 @@ internal sealed class TcpResyncReportTests
         CountingProbeProtocol.BuildStack(
             _Port,
             out probe,
-            new StreamReassemblyConfig { BoundaryDetector = new FourByteFrameDetector(), ResyncHeuristic = new SkipSevenResync() });
+            new StreamReassemblyConfig { BoundaryDetector = new FourByteFrameDetector(), ResyncHeuristic =
+                new SkipSevenResync() });
 
     [Test]
     public async Task SkippedBytesAreShownOnThePacketThatCarriedThemAndTheNextMessageIsDispatched()
@@ -53,7 +56,8 @@ internal sealed class TcpResyncReportTests
         TcpTestConversation conversation = new(_Port);
         conversation.Handshake();
 
-        // Seven garbage bytes (first byte 0xFF) followed by one valid message; the stream resynchronizes while it frames the
+        // Seven garbage bytes (first byte 0xFF) followed by one valid message; the stream resynchronizes while it
+        // frames the
         // first segment and delivers the message it finds behind the garbage together with the next segment's message.
         byte[] payload = [0xFF, 1, 2, 3, 4, 5, 6, 0xA0, 0xA1, 0xA2, 0xA3];
         conversation.ClientSend(payload);
@@ -63,7 +67,8 @@ internal sealed class TcpResyncReportTests
 
         Packet carrier = packets[3];
         await ProtocolTestHelper.AssertStringFieldContains(stack, carrier, "tcp.error.resync", "7 bytes skipped");
-        await Assert.That(probe.ParseCount).IsEqualTo(2).Because(Invariant($"calls {probe.ParseCount}, lengths {string.Join(",", probe.Lengths)}"));
+        await Assert.That(probe.ParseCount).IsEqualTo(2).Because(Invariant(
+            $"calls {probe.ParseCount}, lengths {string.Join(",", probe.Lengths)}"));
         await Assert.That(probe.Lengths[0]).IsEqualTo(4);
         await Assert.That(probe.Lengths[1]).IsEqualTo(4);
         await ProtocolTestHelper.AssertFieldNotPresent(stack, packets[^1], "tcp.error.resync");

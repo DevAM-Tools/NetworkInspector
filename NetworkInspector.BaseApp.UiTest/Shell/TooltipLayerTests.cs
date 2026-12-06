@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The branches of the tooltip layer in <c>shell.js</c> that the walk over the pages does not reach: the bound at a
-/// surrogate pair and at exactly twelve lines, the note before the window sets it and per language, the depth of the cut-text
-/// detection, and focus that a pointer press moves. Each test adds its own elements to the page (<c>#tip-fixture</c>) and reads
+/// <summary>The branches of the tooltip layer in <c>shell.js</c> that the walk over the pages does not reach: the bound
+/// at a
+/// surrogate pair and at exactly twelve lines, the note before the window sets it and per language, the depth of the
+/// cut-text
+/// detection, and focus that a pointer press moves. Each test adds its own elements to the page (<c>#tip-fixture</c>)
+/// and reads
 /// the layer's answer through keyboard focus, which shows at once, so no tooltip delay is waited for.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class TooltipLayerTests : JourneyTest
@@ -21,7 +25,8 @@ public sealed class TooltipLayerTests : JourneyTest
         }
         """;
 
-    /// <summary>Focuses the element with the id (after a blur, so focusin fires) and answers what the tooltip shows; empty when
+    /// <summary>Focuses the element with the id (after a blur, so focusin fires) and answers what the tooltip shows;
+    /// empty when
     /// it is hidden.</summary>
     private const string _FocusAndRead = """
         (id) => {
@@ -71,7 +76,8 @@ public sealed class TooltipLayerTests : JourneyTest
         _ = await Shells.RunAsync(sample, "ui.language.set", "{\"value\":\"de\"}");
         await Assertions.Expect(tip).ToHaveAttributeAsync("data-more", "… der Text geht weiter.");
 
-        // Count every write of the note from here on (a write of the same value counts too): a theme and a UI scale change write
+        // Count every write of the note from here on (a write of the same value counts too): a theme and a UI scale
+        // change write
         // none, the language change back to English writes one.
         await Page.EvaluateAsync("""
             () => {
@@ -107,13 +113,16 @@ public sealed class TooltipLayerTests : JourneyTest
             <div id="whole" tabindex="0" style="{Cut};width:auto">short</div>
             """));
 
-        // Focus inside a cut text three levels down shows it; four levels down is beyond the detection (and holds no cut text).
+        // Focus inside a cut text three levels down shows it; four levels down is beyond the detection (and holds no
+        // cut text).
         string atThree = await Page.EvaluateAsync<string>(_FocusAndRead, "three");
         string atFour = await Page.EvaluateAsync<string>(_FocusAndRead, "four");
         string atWhole = await Page.EvaluateAsync<string>(_FocusAndRead, "whole");
 
-        // A press that moves focus into the box shows nothing (the pointer, not a descendant, names the target). Focus that script
-        // moves after that press shows nothing either (the browser does not show it as keyboard focus); Shift+Tab from the next
+        // A press that moves focus into the box shows nothing (the pointer, not a descendant, names the target). Focus
+        // that script
+        // moves after that press shows nothing either (the browser does not show it as keyboard focus); Shift+Tab from
+        // the next
         // focusable element brings keyboard focus to the same box and shows its cut child.
         await Page.EvaluateAsync("() => document.activeElement?.blur?.()");
         await Page.Locator("#plain").ClickAsync();
@@ -141,7 +150,8 @@ public sealed class TooltipLayerTests : JourneyTest
         await using UiSample sample = await Shells.StartAcceptedAsync();
         await Page.SetViewportSizeAsync(1280, 900);
 
-        // A list with a row tooltip: the pointer picks row 1 (the list has registered the pick before the keys) and is parked
+        // A list with a row tooltip: the pointer picks row 1 (the list has registered the pick before the keys) and is
+        // parked
         // outside the list; each Arrow Down shows the next row's tooltip.
         await NetworkInspector.BaseApp.UiTest.Lists.ListJourneys.OpenAsync(Page, sample);
         ILocator first = NetworkInspector.BaseApp.UiTest.Lists.ListJourneys.Row(Page, 0);
@@ -184,13 +194,15 @@ public sealed class TooltipLayerTests : JourneyTest
         await first.ClickAsync();
         await Assertions.Expect(first).ToHaveAttributeAsync("aria-selected", "true");
 
-        // The pointer rests on row 7 (its own tooltip shows); then a key moves the active row and its tooltip takes over.
+        // The pointer rests on row 7 (its own tooltip shows); then a key moves the active row and its tooltip takes
+        // over.
         await NetworkInspector.BaseApp.UiTest.Lists.ListJourneys.Row(Page, 6).Locator(".ni-list-cell").First.HoverAsync();
         _ = await TooltipTests.ShownAsync(Page, "Row 7 ");
         await Page.Keyboard.PressAsync("ArrowDown");
         string keyboard = await TooltipTests.ShownAsync(Page, "Row 2 ");
 
-        // The row under the resting pointer re-renders: its cell is replaced, as a render replaces an element. The browser then
+        // The row under the resting pointer re-renders: its cell is replaced, as a render replaces an element. The
+        // browser then
         // sends pointerover without a move; once it has, the keyboard tooltip must still show.
         _ = await Page.EvaluateAsync("""
             () => {
@@ -259,7 +271,8 @@ public sealed class TooltipLayerTests : JourneyTest
             }
             """);
 
-        // Focus asks the stale source and moves on before the answer can arrive; the working source asked after it shows, so the
+        // Focus asks the stale source and moves on before the answer can arrive; the working source asked after it
+        // shows, so the
         // stale answer (answered first: one window's calls are answered in order) has arrived and was dropped.
         _ = await Page.EvaluateAsync(
             "() => { document.querySelector('[data-test=tip-stale]').focus(); document.querySelector('[data-test=tip-plain]').focus(); }");

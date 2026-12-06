@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>App menu entries the application adds and removes while it runs: the sample's branch Sample ▸ Counters follows its
-/// counters in every window without a reload, and a plugin that tries to add an entry while running is refused.</summary>
-/// <remarks>Contained: a headless browser with two pages of one context (windows A and B) and the in-process sample with its own
-/// settings folder. Sync: the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, the sample's Counters branch
+/// <summary>App menu entries the application adds and removes while it runs: the sample's branch Sample ▸ Counters
+/// follows its
+/// counters in every window without a reload, and a plugin that tries to add an entry while running is
+/// refused.</summary>
+/// <remarks>Contained: a headless browser with two pages of one context (windows A and B) and the in-process sample
+/// with its own
+/// settings folder.
+/// Sync: the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, the sample's Counters branch
 /// (samples/Sample.Application/Shell/SampleCountersMenu.cs), and the test plugin's page
 /// (samples/Sample.Application.TestPlugins/MenuTestPlugins.cs, data-test=menu-live-refusal).</remarks>
 [Category("Slow")] // Slow by design: a browser with two pages and an in-process sample with the test plugins.
@@ -33,7 +38,8 @@ public sealed class AppMenuLiveTests : JourneyTest
             await Assertions.Expect(_Branch(window)).ToHaveCountAsync(0);
         }
 
-        // Counter 1, then Counter 2: both windows show them in creation order, without opening the menu again (the menu's markup
+        // Counter 1, then Counter 2: both windows show them in creation order, without opening the menu again (the
+        // menu's markup
         // holds the closed submenus, so the count proves the live update and not a rebuild on opening).
         _ = await Shells.RunAsync(sample, "sample.counter.create", "{\"name\":\"Counter 1\",\"startValue\":0}");
         foreach (IPage window in windows)
@@ -71,7 +77,8 @@ public sealed class AppMenuLiveTests : JourneyTest
             await Assertions.Expect(_Branch(window)).ToHaveCountAsync(0);
         }
 
-        // A plugin that resolves the runtime entries from the services and adds one under its own name is refused with a sentence.
+        // A plugin that resolves the runtime entries from the services and adds one under its own name is refused with
+        // a sentence.
         await Shells.OpenFromRailAsync(Page, "menu-live");
         string refusal = (await Page.Locator("[data-test=menu-live-refusal]").InnerTextAsync()).Trim();
 

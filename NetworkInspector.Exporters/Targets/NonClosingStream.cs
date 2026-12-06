@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
 /// <summary>
-/// Forwards every member to a caller's stream and leaves that stream open when it is disposed. An exporter disposes the entry
+/// Forwards every member to a caller's stream and leaves that stream open when it is disposed. An exporter disposes the
+/// entry
 /// stream it opened; for a stream the caller owns, that dispose must only flush. Forwarding <see cref="Position"/> and
-/// <see cref="Seek"/> keeps the BLF header patch working on a seekable caller stream that started at a non-zero position.
+/// <see cref="Seek"/> keeps the BLF header patch working on a seekable caller stream that started at a non-zero
+/// position.
 /// <para>
 /// <b>Thread safety:</b> not thread-safe, like the stream it wraps.
 /// </para>
@@ -86,14 +89,16 @@ internal sealed class NonClosingStream : Stream
     }
 
     /// <inheritdoc/>
-    public override System.Threading.Tasks.Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    public override System.Threading.Tasks.Task WriteAsync(byte[] buffer, int offset, int count,
+        CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_Disposed, this);
         return _Inner.WriteAsync(buffer, offset, count, cancellationToken);
     }
 
     /// <inheritdoc/>
-    public override System.Threading.Tasks.ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    public override System.Threading.Tasks.ValueTask WriteAsync(ReadOnlyMemory<byte> buffer,
+        CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_Disposed, this);
         return _Inner.WriteAsync(buffer, cancellationToken);
@@ -133,7 +138,8 @@ internal sealed class NonClosingStream : Stream
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Flushes the caller's stream so the bytes the exporter wrote reach it, then ends this entry. The caller's stream stays
+    /// Flushes the caller's stream so the bytes the exporter wrote reach it, then ends this entry. The caller's stream
+    /// stays
     /// open: its owner closes it. A second dispose does nothing.
     /// </remarks>
     protected override void Dispose(bool disposing)

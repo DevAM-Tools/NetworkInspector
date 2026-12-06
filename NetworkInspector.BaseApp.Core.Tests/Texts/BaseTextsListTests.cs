@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
-/// <summary>The counted texts of the lists in English and German: the toast after a list copy names one row in the singular and every
-/// other count in the plural; the column titles that head the list tables; the tooltips of the details field names, per page.</summary>
+/// <summary>The counted texts of the lists in English and German: the toast after a list copy names one row in the
+/// singular and every
+/// other count in the plural; the column titles that head the list tables; the tooltips of the details field names, per
+/// page.</summary>
 public sealed class BaseTextsListTests
 {
     [Test]
@@ -11,7 +14,8 @@ public sealed class BaseTextsListTests
     [Arguments(1L, "Copied 1 row.", "1 Zeile kopiert.")]
     [Arguments(2L, "Copied 2 rows.", "2 Zeilen kopiert.")]
     [Arguments(1_000L, "Copied 1,000 rows.", "1,000 Zeilen kopiert.")]
-    public async Task ListCopiedNamesOneRowInTheSingularAndEveryOtherCountInThePlural(long count, string english, string german)
+    public async Task ListCopiedNamesOneRowInTheSingularAndEveryOtherCountInThePlural(long count, string english,
+        string german)
     {
         string shownEnglish = new BaseTexts().ListCopied(count);
         string shownGerman = new BaseTextsGerman().ListCopied(count);
@@ -25,7 +29,8 @@ public sealed class BaseTextsListTests
     [Arguments("job", "Job", "Auftrag")]
     [Arguments("state", "State", "Zustand")]
     [Arguments("unknown", "unknown", "unknown")]
-    public async Task ColumnTitlesHeadTheMainColumnsOfTheListTablesInBothLanguages(string column, string english, string german)
+    public async Task ColumnTitlesHeadTheMainColumnsOfTheListTablesInBothLanguages(string column, string english,
+        string german)
     {
         string shownEnglish = new BaseTexts().Column(column);
         string shownGerman = new BaseTextsGerman().Column(column);
@@ -44,7 +49,8 @@ public sealed class BaseTextsListTests
     [Arguments("plugins", "origin",
         "Where the plugin came from: built into the application, an application plugin folder, or the setting plugins.paths",
         "Woher das Plugin kam: in die Anwendung eingebaut, ein Plugin-Ordner der Anwendung oder die Einstellung plugins.paths")]
-    public async Task FieldTipSaysWhatTheValueMeansOnItsPageInBothLanguages(string page, string field, string english, string german)
+    public async Task FieldTipSaysWhatTheValueMeansOnItsPageInBothLanguages(string page, string field, string english,
+        string german)
     {
         string? shownEnglish = new BaseTexts().FieldTip(page, field);
         string? shownGerman = new BaseTextsGerman().FieldTip(page, field);

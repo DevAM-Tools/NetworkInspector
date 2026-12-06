@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.BaseApp.Desktop;
 /// <param name="State">Maximized for the main window, Normal for a further window.</param>
 /// <param name="Width">Client width in device-independent pixels.</param>
 /// <param name="Height">Client height in device-independent pixels.</param>
-/// <remarks>Owner rule: the main window always starts maximized; no window state is remembered across starts. Immutable.</remarks>
+/// <remarks>Owner rule: the main window always starts maximized; no window state is remembered across starts.
+/// Immutable.</remarks>
 internal readonly record struct ShellWindowLayout(WindowState State, double Width, double Height)
 {
     /// <summary>Restore width of the main window; fits a 1366 × 768 notebook.</summary>

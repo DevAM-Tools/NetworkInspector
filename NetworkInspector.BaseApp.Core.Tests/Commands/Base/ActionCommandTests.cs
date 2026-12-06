@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands.Base;
 
-/// <summary><c>actions.list</c>: the rows with English texts, the kind filter and its refusals, and the cursor that belongs to one
+/// <summary><c>actions.list</c>: the rows with English texts, the kind filter and its refusals, and the cursor that
+/// belongs to one
 /// filter and one version of the list.</summary>
 internal sealed class ActionCommandTests
 {
-    /// <summary>Builds the base commands over the fixture kind <c>counter</c> with two counter actions and one without a kind.</summary>
+    /// <summary>Builds the base commands over the fixture kind <c>counter</c> with two counter actions and one without
+    /// a kind.</summary>
     /// <param name="harness">The harness.</param>
     /// <returns>The pipeline.</returns>
     private static CommandPipeline _Build(CoreHarness harness)
@@ -27,8 +30,10 @@ internal sealed class ActionCommandTests
         CommandPipeline pipeline = _Build(harness);
 
         CommandResult<ReadPage<ActionItem>> all = await pipeline.Run(ActionCommands.List, new());
-        CommandResult<ReadPage<ActionItem>> counters = await pipeline.Run(ActionCommands.List, new ActionListParameters("counter"));
-        CommandResult<ReadPage<ActionItem>> jobs = await pipeline.Run(ActionCommands.List, new ActionListParameters("job"));
+        CommandResult<ReadPage<ActionItem>> counters = await pipeline.Run(ActionCommands.List, new ActionListParameters(
+            "counter"));
+        CommandResult<ReadPage<ActionItem>> jobs = await pipeline.Run(ActionCommands.List, new ActionListParameters(
+            "job"));
 
         await Assert.That(all.Value!.Entries).IsEquivalentTo(
             [
@@ -36,7 +41,8 @@ internal sealed class ActionCommandTests
                 new ActionItem("test.greet", "Greet", "Greets it", "app.status", "Base", "counter"),
                 new ActionItem("test.status", "Status", "Reads the status", "app.status", "Harness App", null),
             ], CollectionOrdering.Matching);
-        await Assert.That(counters.Value!.Entries.Select(static item => item.Id)).IsEquivalentTo(["test.reset", "test.greet"], CollectionOrdering.Matching);
+        await Assert.That(counters.Value!.Entries.Select(static item => item.Id)).IsEquivalentTo(["test.reset", "test.greet"],
+            CollectionOrdering.Matching);
         await Assert.That(jobs.Value!.Entries).IsEmpty();
     }
 
@@ -46,8 +52,10 @@ internal sealed class ActionCommandTests
         await using CoreHarness harness = new();
         CommandPipeline pipeline = _Build(harness);
 
-        CommandResult<ReadPage<ActionItem>> unknown = await pipeline.Run(ActionCommands.List, new ActionListParameters("nosuch"));
-        CommandResult<ReadPage<ActionItem>> broken = await pipeline.Run(ActionCommands.List, new ActionListParameters("Bad kind"));
+        CommandResult<ReadPage<ActionItem>> unknown = await pipeline.Run(ActionCommands.List, new ActionListParameters(
+            "nosuch"));
+        CommandResult<ReadPage<ActionItem>> broken = await pipeline.Run(ActionCommands.List, new ActionListParameters(
+            "Bad kind"));
 
         await Assert.That(unknown.Error).IsEqualTo(new CommandError(CommandErrorCode.NotFound,
             "Subject kind nosuch is not declared. actions.list without kind lists every action.", "kind"));
@@ -61,14 +69,18 @@ internal sealed class ActionCommandTests
         await using CoreHarness harness = new();
         CommandPipeline pipeline = _Build(harness);
 
-        CommandResult<ReadPage<ActionItem>> first = await pipeline.Run(ActionCommands.List, new ActionListParameters(PageSize: 1));
+        CommandResult<ReadPage<ActionItem>> first = await pipeline.Run(ActionCommands.List, new ActionListParameters(
+            PageSize: 1));
         string cursor = first.Value!.Cursor!; // Three actions, page size 1: a cursor follows.
-        CommandResult<ReadPage<ActionItem>> second = await pipeline.Run(ActionCommands.List, new ActionListParameters(PageSize: 1, Cursor: cursor));
+        CommandResult<ReadPage<ActionItem>> second = await pipeline.Run(ActionCommands.List, new ActionListParameters(
+            PageSize: 1, Cursor: cursor));
         CommandResult<ReadPage<ActionItem>> otherKind = await pipeline.Run(ActionCommands.List,
             new ActionListParameters("counter", PageSize: 1, Cursor: cursor));
-        _ = harness.Actions.TryAddLate([], [new ActionEntry(new ActionDefinition("test.late", LocalText.Fixed("Late"), null, LocalText.Fixed("Late"),
+        _ = harness.Actions.TryAddLate([], [new ActionEntry(new ActionDefinition("test.late", LocalText.Fixed("Late"), null,
+            LocalText.Fixed("Late"),
             "counter", AppCommands.Status.Name, static _ => "{}"), "Plugin", "Test.Plugin")], static _ => true, out _);
-        CommandResult<ReadPage<ActionItem>> stale = await pipeline.Run(ActionCommands.List, new ActionListParameters(PageSize: 1, Cursor: cursor));
+        CommandResult<ReadPage<ActionItem>> stale = await pipeline.Run(ActionCommands.List, new ActionListParameters(
+            PageSize: 1, Cursor: cursor));
 
         await Assert.That(first.Value.Entries.Single().Id).IsEqualTo("test.reset");
         await Assert.That(second.Value!.Entries.Single().Id).IsEqualTo("test.greet");

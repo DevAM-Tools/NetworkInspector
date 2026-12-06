@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Styling;
 
@@ -32,7 +33,8 @@ internal enum TokenRole : byte
     /// <summary>A strong fill that carries on-fill text.</summary>
     Fill,
 
-    /// <summary>A data palette color: marks, badges, series, and the stripe on a widget frame's top edge, between the page and the
+    /// <summary>A data palette color: marks, badges, series, and the stripe on a widget frame's top edge, between the
+    /// page and the
     /// widget's panel.</summary>
     Mark,
 }
@@ -55,11 +57,15 @@ internal readonly record struct StyleValue(string Name, string Value);
 /// <param name="Minimum">The contrast floor: 4.5 for text, 3 for lines and focus rings.</param>
 internal readonly record struct ContrastPair(string Foreground, string Background, double Minimum);
 
-/// <summary>The style values of the base: the one home of every color, length, duration, and layer the base sheet uses.</summary>
+/// <summary>The style values of the base: the one home of every color, length, duration, and layer the base sheet
+/// uses.</summary>
 /// <remarks>
-/// Immutable after the type initializer; thread-safe. Sync: NetworkInspector.BaseApp/README.md § Style values (token table);
-/// Styles/*.css (every <c>var(--…)</c> name must exist here). Breakpoints are literal in CSS container queries against the window
-/// container on <c>body</c>, in rem (layout px ÷ 16), so the band follows the UI scale (custom properties cannot drive a query);
+/// Immutable after the type initializer; thread-safe.
+/// Sync: NetworkInspector.BaseApp/README.md § Style values (token table);
+/// Styles/*.css (every <c>var(--…)</c> name must exist here). Breakpoints are literal in CSS container queries against
+/// the window
+/// container on <c>body</c>, in rem (layout px ÷ 16), so the band follows the UI scale (custom properties cannot drive
+/// a query);
 /// Sync: the band constants below ↔ the <c>@container ni-window (min-width: …rem)</c> of Styles/*.css ↔ <c>BANDS</c> in
 /// wwwroot/shell.js (which also holds the notebook band, 1280).
 /// </remarks>
@@ -68,14 +74,19 @@ internal static class StyleValues
     #region Breakpoints and UI scale
 
     /// <summary>Tablet band start in layout px (window px ÷ UI scale). Sync: Styles/*.css
-    /// <c>@container ni-window (min-width: 46.5rem)</c> and the tablet entry of <c>BANDS</c> in wwwroot/shell.js.</summary>
+    /// <c>@container ni-window (min-width: 46.5rem)</c> and the tablet entry of <c>BANDS</c> in
+    /// wwwroot/shell.js.</summary>
     internal const int TabletMinWidth = 744;
 
-    /// <summary>Desktop band start in layout px. Sync: <c>@container ni-window (min-width: 120rem)</c> of the sample's ten-lists page
+    /// <summary>
+    /// Desktop band start in layout px. Sync: <c>@container ni-window (min-width: 120rem)</c> of the sample's
+    /// ten-lists page
     /// and the desktop entry of <c>BANDS</c> in wwwroot/shell.js.</summary>
     internal const int DesktopMinWidth = 1920;
 
-    /// <summary>Ultrawide band start in layout px. Sync: the ultrawide entry of <c>BANDS</c> in wwwroot/shell.js.</summary>
+    /// <summary>
+    /// Ultrawide band start in layout px. Sync: the ultrawide entry of <c>BANDS</c> in wwwroot/shell.js.
+    /// </summary>
     internal const int UltrawideMinWidth = 2560;
 
     /// <summary>Monospace stack: the bundled face first, then platform monospace faces (no network font).</summary>
@@ -116,8 +127,10 @@ internal static class StyleValues
         new("scrim", "rgba(0, 0, 0, 0.5)", "rgba(0, 0, 0, 0.5)", TokenRole.Overlay),
         new("shadow", "0 0.5rem 1.5rem rgba(0, 0, 0, 0.45)", "0 0.5rem 1.5rem rgba(0, 0, 0, 0.15)", TokenRole.Overlay),
 
-        // The data palette in its order (blue, green, yellow, orange, red, purple, teal, gray, pink, olive): color n is data-n, for
-        // marks, badges, series, and the top edge of a widget frame with the class ni-widget-c{n}. The dark values are muted (see
+        // The data palette in its order (blue, green, yellow, orange, red, purple, teal, gray, pink, olive): color n is
+        // data-n, for
+        // marks, badges, series, and the top edge of a widget frame with the class ni-widget-c{n}. The dark values are
+        // muted (see
         // MutedChecked). Sync: DataPalette.Count (the number of colors), PaletteColors.All (the names, in this order),
         // Styles/dashboard.css (the frame and swatch classes).
         new("data-1", "#7cb7e8", "#1f63a6", TokenRole.Mark),
@@ -132,10 +145,14 @@ internal static class StyleValues
         new("data-10", "#b4c86e", "#5b6e14", TokenRole.Mark),
     ];
 
-    /// <summary>The dark tokens that must be muted against the dark panel (<see cref="PaletteColors.CheckMuted"/>): every state
-    /// color, the accent text, and every data palette color. Their light values must reach 4.5:1 on the light panel.</summary>
-    /// <remarks>The neutral grays (text, muted, line, …) and the fills behind on-fill text are not on the list: they have no spread
-    /// to glare with, or carry their own text. The unit tests of the palette fail when a chromatic text, line, or palette token is
+    /// <summary>The dark tokens that must be muted against the dark panel (<see cref="PaletteColors.CheckMuted"/>):
+    /// every state
+    /// color, the accent text, and every data palette color. Their light values must reach 4.5:1 on the light
+    /// panel.</summary>
+    /// <remarks>The neutral grays (text, muted, line, …) and the fills behind on-fill text are not on the list: they
+    /// have no spread
+    /// to glare with, or carry their own text. The unit tests of the palette fail when a chromatic text, line, or
+    /// palette token is
     /// left out. Sync: NetworkInspector.BaseApp/README.md § Style values (the checked colors).</remarks>
     internal static ImmutableArray<string> MutedChecked { get; } =
     [
@@ -143,8 +160,10 @@ internal static class StyleValues
         "data-1", "data-2", "data-3", "data-4", "data-5", "data-6", "data-7", "data-8", "data-9", "data-10",
     ];
 
-    /// <summary>Every text, line, and focus-ring token with each background it is drawn on, and the floor of that pair: 4.5 for
-    /// text, 3 for lines and focus rings (the contrast floors of both themes; the contrast test walks this list).</summary>
+    /// <summary>Every text, line, and focus-ring token with each background it is drawn on, and the floor of that pair:
+    /// 4.5 for
+    /// text, 3 for lines and focus rings (the contrast floors of both themes; the contrast test walks this
+    /// list).</summary>
     internal static ImmutableArray<ContrastPair> ContrastPairs { get; } = _BuildPairs();
 
     #endregion
@@ -173,7 +192,8 @@ internal static class StyleValues
         // Control and region sizes (scale with the UI scale).
         new("control", "1.75rem"), new("menu-entry", "1.75rem"), new("toolbar", "2.5rem"), new("statusbar", "1.5rem"),
 
-        // The state dot of a status bar item and a widget status line: half the line's text, so it follows the UI scale.
+        // The state dot of a status bar item and a widget status line: half the line's text, so it follows the UI
+        // scale.
         new("status-dot", "0.5em"),
 
         // The cap of the page top row (44 px at 100 %: the chrome stays small); `toolbar` is its least height.
@@ -186,39 +206,51 @@ internal static class StyleValues
         // The least width of an agent client's name on the Welcome agent card before it is cut (twelve characters).
         new("agent-name-min", "12ch"),
 
-        // The widest display name beside an instance badge before it is cut with an ellipsis (the tooltip holds it whole): a
+        // The widest display name beside an instance badge before it is cut with an ellipsis (the tooltip holds it
+        // whole): a
         // name of up to 64 characters never widens a Settings tab or a list cell.
         new("instance-name-max", "12rem"),
 
         // The virtual list: one-line row and an entry with a second line, fine and coarse pointer (the token sheet's
-        // StyleSheetWriter.CoarsePointerBlock switches them). Sync: ListController.DefaultRowPx (list-row in px at 100 %).
+        // StyleSheetWriter.CoarsePointerBlock switches them).
+        // Sync: ListController.DefaultRowPx (list-row in px at 100 %).
         new("list-row", "1.5rem"), new("list-row-coarse", "2.25rem"), new("list-entry", "2.5rem"), new("list-entry-coarse", "3rem"),
         // Smallest list height, scroll bar track (fine and coarse pointer), thumb floor, go-to input width.
         new("list-min", "8rem"), new("list-track", "0.75rem"), new("list-track-coarse", "1.25rem"),
         new("list-thumb", "1.5rem"), new("list-goto", "12rem"),
-        // An entry's progress bar: its width when the line has room and the least width it shrinks to before its percent text is
+        // An entry's progress bar: its width when the line has room and the least width it shrinks to before its
+        // percent text is
         // cut (the text keeps its whole width). Sync: Styles/lists.css (.ni-entry-progress progress).
         new("progress-bar", "5rem"), new("progress-bar-min", "2rem"),
-        // The base pages' entry alignment in the card (the mockup's item cards): the width of a Jobs state word and of a Messages
-        // type, so the main texts start in line. Sync: Styles/lists.css (.ni-entry-state of jobs-page and messages-page).
+        // The base pages' entry alignment in the card (the mockup's item cards): the width of a Jobs state word and of
+        // a Messages
+        // type, so the main texts start in line.
+        // Sync: Styles/lists.css (.ni-entry-state of jobs-page and messages-page).
         new("entry-state-jobs", "5.5rem"), new("entry-state-messages", "4.5rem"),
-        // The narrowing's text field: the width it starts from in the wrapping row and the widest it grows to, so a wide window
+        // The narrowing's text field: the width it starts from in the wrapping row and the widest it grows to, so a
+        // wide window
         // keeps room for the facets beside it. Sync: Styles/lists.css (.ni-narrow-text).
         new("narrow-text-basis", "12rem"), new("narrow-text-max", "24rem"),
 
-        // The least height of an open details panel at every width: its header (a control at the touch floor of the pointer), one line
-        // of the details (a list row), and the panel's paddings (2 × space-4 around the header, space-8 below the body). Sync:
-        // Styles/listpages.css (.ni-details-head and .ni-details-body paddings; the grid row of .ni-details-panel), DetailsPanel.
+        // The least height of an open details panel at every width: its header (a control at the touch floor of the
+        // pointer), one line
+        // of the details (a list row), and the panel's paddings (2 × space-4 around the header, space-8 below the
+        // body). Sync:
+        // Styles/listpages.css (.ni-details-head and .ni-details-body paddings; the grid row of .ni-details-panel),
+        // DetailsPanel.
         new("details-min", "calc(max(var(--control), var(--target)) + var(--list-row) + var(--space-16))"),
 
-        // The dashboard: the widget header (fine and coarse pointer) and the least width of a widget title (four characters). The
-        // header's fold width (24rem) is literal in its container query, as breakpoints are (Styles/dashboard.css § Header).
+        // The dashboard: the widget header (fine and coarse pointer) and the least width of a widget title (four
+        // characters). The
+        // header's fold width (24rem) is literal in its container query, as breakpoints are (Styles/dashboard.css §
+        // Header).
         new("widget-head", "2.125rem"), new("widget-head-coarse", "2.5rem"), new("widget-title-min", "4ch"),
 
         // The viewport box: the shell is exactly one dynamic viewport high, and overlays never pass its width.
         new("viewport-height", "100dvh"), new("viewport-width", "100vw"),
 
-        // Non-scaling widths: borders and focus ring stay one and two CSS px at every UI scale. `divider` is the layout width of
+        // Non-scaling widths: borders and focus ring stay one and two CSS px at every UI scale. `divider` is the layout
+        // width of
         // the gap between two dashboard columns; its hit area is the touch floor below.
         new("border", "1px"), new("focus-width", "2px"), new("stripe", "3px"), new("divider", "8px"), new("drop-marker", "4px"),
 
@@ -228,12 +260,18 @@ internal static class StyleValues
         // Durations.
         new("tip-delay", "350ms"), new("long-press", "500ms"), new("toast-time", "2600ms"), new("pulse-time", "1.2s"),
 
-        // Layers (z-index numbers), bottom to top; the one home of the layer order, which the system never breaks: page and widget
-        // content; a widget's panel over its content (the block panel); widget popups; popovers and menus of the toolbar and the
-        // status bar; page popups (over the page area only); the drawer and the phone app-menu button (the phone form of the page
-        // rail and the app menu, which a page popup never covers); the application-wide gates (the loading screen, the close
-        // question, then the license popup); the context menu; tooltips, toasts, and the reconnect notice (`layer-notice`). A
-        // popover opened inside a popup draws inside that popup's layer. Each gate lies above every page popup and the drawer, so
+        // Layers (z-index numbers), bottom to top; the one home of the layer order, which the system never breaks: page
+        // and widget
+        // content; a widget's panel over its content (the block panel); widget popups; popovers and menus of the
+        // toolbar and the
+        // status bar; page popups (over the page area only); the drawer and the phone app-menu button (the phone form
+        // of the page
+        // rail and the app menu, which a page popup never covers); the application-wide gates (the loading screen, the
+        // close
+        // question, then the license popup); the context menu; tooltips, toasts, and the reconnect notice
+        // (`layer-notice`). A
+        // popover opened inside a popup draws inside that popup's layer. Each gate lies above every page popup and the
+        // drawer, so
         // nothing of a page hides a gate. Sync: the UI tests (Shell/LayerOrderTests), README § Popups.
         new("layer-content", "0"), new("layer-widget-panel", "10"), new("layer-widget-popup", "20"),
         new("layer-toolbar-popover", "66"), new("layer-status-popover", "75"), new("layer-popup", "80"),
@@ -243,8 +281,10 @@ internal static class StyleValues
 
     #endregion
 
-    /// <summary>Builds <see cref="ContrastPairs"/> from the token roles: every Text token on the backgrounds it is drawn on (4.5),
-    /// the state lines and the focus ring on every Background and Surface token except the selection (3), each data palette color on
+    /// <summary>Builds <see cref="ContrastPairs"/> from the token roles: every Text token on the backgrounds it is
+    /// drawn on (4.5),
+    /// the state lines and the focus ring on every Background and Surface token except the selection (3), each data
+    /// palette color on
     /// the page and the panel it separates (3); decorative lines (line, tip-line) have no floor.</summary>
     /// <returns>The pairs in token order.</returns>
     private static ImmutableArray<ContrastPair> _BuildPairs()
@@ -252,7 +292,8 @@ internal static class StyleValues
         ImmutableArray<ContrastPair>.Builder pairs = ImmutableArray.CreateBuilder<ContrastPair>();
         foreach (ThemeToken foreground in Colors)
         {
-            // A data palette color is, among others, the frame's top edge: it lies between the page (bg) and the widget's panel, so it
+            // A data palette color is, among others, the frame's top edge: it lies between the page (bg) and the
+            // widget's panel, so it
             // must stand out from both, as a non-text mark does (3).
             if (foreground.Role == TokenRole.Mark)
             {
@@ -261,8 +302,10 @@ internal static class StyleValues
                 continue;
             }
 
-            // Decorative separators (line, tip-line) mark no control and need no contrast floor; the state lines and the focus
-            // ring do. None is drawn on the selection: a selected, focused row shows its focus in --sel-fg (the list's rule).
+            // Decorative separators (line, tip-line) mark no control and need no contrast floor; the state lines and
+            // the focus
+            // ring do. None is drawn on the selection: a selected, focused row shows its focus in --sel-fg (the list's
+            // rule).
             if (foreground.Role is TokenRole.Line or TokenRole.FocusRing)
             {
                 if (foreground.Name is "line" or "tip-line")

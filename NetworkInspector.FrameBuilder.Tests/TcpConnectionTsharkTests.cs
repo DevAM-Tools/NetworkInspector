@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
@@ -60,7 +61,8 @@ internal sealed class TcpConnectionTsharkTests
     /// Builds the full conversation deterministically (handshake, request, response, FIN close) and returns the
     /// wire frames in emission order.
     /// </summary>
-    /// <param name="mss">Maximum segment size; <c>null</c> uses 1460, a small value splits each message into several segments.</param>
+    /// <param name="mss">Maximum segment size; <c>null</c> uses 1460, a small value splits each message into several
+    /// segments.</param>
     /// <returns>One Ethernet/IPv4/TCP frame per emitted segment.</returns>
     private static List<byte[]> _BuildConversation(ushort? mss = null)
     {
@@ -69,8 +71,10 @@ internal sealed class TcpConnectionTsharkTests
         EthernetLayer ethS = new(_ClientMac, _ServerMac);
         IPv4Layer ipS = new(_ServerIp, _ClientIp);
 
-        StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> clientCarrier = FrameStack.Start(ethC).Then(ipC);
-        StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> serverCarrier = FrameStack.Start(ethS).Then(ipS);
+        StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> clientCarrier = FrameStack.Start(ethC).Then(
+            ipC);
+        StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> serverCarrier = FrameStack.Start(ethS).Then(
+            ipS);
 
         TcpConnectionOptions options = new(
             ClientIsn: _ClientIsn,

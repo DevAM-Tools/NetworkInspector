@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs.Tests;
 
-/// <summary>The job manager: start, states, cancel, failure, retention, removal, reads, events, stop, and dispose.</summary>
+/// <summary>The job manager: start, states, cancel, failure, retention, removal, reads, events, stop, and
+/// dispose.</summary>
 internal sealed class JobManagerTests
 {
     #region Helpers
@@ -11,7 +13,8 @@ internal sealed class JobManagerTests
     private static readonly AsyncLocal<string?> _StarterValue = new();
 
     /// <summary>A live <c>jobs.endedKept</c> at a value, or at its default.</summary>
-    /// <param name="value">The value; <see langword="null"/> for the default; <see cref="long.MinValue"/> for off.</param>
+    /// <param name="value">The value; <see langword="null"/> for the default; <see cref="long.MinValue"/> for
+    /// off.</param>
     /// <returns>The writer that owns the live value.</returns>
     private static LimitWriter _EndedKept(long? value = null)
     {
@@ -41,7 +44,8 @@ internal sealed class JobManagerTests
     /// <returns>The handle of the ended job.</returns>
     private static async Task<JobHandle> _RunShortAsync(JobManager jobs, string name = "Job")
     {
-        if (!jobs.TryStart(_Request(name), static _ => ValueTask.CompletedTask, out JobHandle? job, out JobFailure? failure))
+        if (!jobs.TryStart(_Request(name), static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out JobFailure? failure))
         {
             throw new InvalidOperationException(failure.Value.Message);
         }
@@ -63,7 +67,8 @@ internal sealed class JobManagerTests
         Dictionary<long, List<JobState>> states = [];
         TaskCompletionSource secondEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        // Changed runs on the starting thread and on job threads, so the record is guarded; the last Changed of a job comes
+        // Changed runs on the starting thread and on job threads, so the record is guarded; the last Changed of a job
+        // comes
         // after its Completion, so the test waits for the record of the second job's end itself.
         jobs.Changed += (_, _) =>
         {
@@ -106,8 +111,10 @@ internal sealed class JobManagerTests
 
         JobSnapshot first = import.Read();
         JobSnapshot second = export.Read();
-        await Assert.That(states[1]).IsEquivalentTo([JobState.Pending, JobState.Running, JobState.Completed], CollectionOrdering.Matching);
-        await Assert.That(states[2]).IsEquivalentTo([JobState.Pending, JobState.Running, JobState.Completed], CollectionOrdering.Matching);
+        await Assert.That(states[1]).IsEquivalentTo([JobState.Pending, JobState.Running, JobState.Completed],
+            CollectionOrdering.Matching);
+        await Assert.That(states[2]).IsEquivalentTo([JobState.Pending, JobState.Running, JobState.Completed],
+            CollectionOrdering.Matching);
         await Assert.That(first.Id).IsEqualTo(new JobId(1));
         await Assert.That(second.Id).IsEqualTo(new JobId(2));
         await Assert.That(first.Started).IsEqualTo(start);
@@ -133,7 +140,8 @@ internal sealed class JobManagerTests
     {
         LimitDefinition canonical = JobsLimits.EndedKept;
         LimitDefinition other = new(canonical.Key, LimitUnits.Bytes, 1, 0, 2, canonical.Texts);
-        await Assert.That(() => new JobManager(TimeProvider.System, new LimitWriter(other).Limit)).Throws<ArgumentException>();
+        await Assert.That(() => new JobManager(TimeProvider.System, new LimitWriter(other).Limit))
+            .Throws<ArgumentException>();
     }
 
     [Test]
@@ -161,7 +169,8 @@ internal sealed class JobManagerTests
         }, out JobHandle? first, out _);
         jobs.TryStart(_Request(), async context =>
         {
-            using CancellationTokenRegistration callback = context.Cancellation.Register(() => signalled.TrySetResult());
+            using CancellationTokenRegistration callback = context.Cancellation.Register(() => signalled
+                .TrySetResult());
             secondReady.SetResult();
             await releaseWork.Task;
         }, out JobHandle? second, out _);
@@ -169,7 +178,8 @@ internal sealed class JobManagerTests
         try
         {
             await Task.WhenAll(ready.Task, secondReady.Task).WaitAsync(watchdog);
-            IReadOnlyList<JobSnapshot> left = await Task.Run(async () => await jobs.StopAllAsync(TimeSpan.Zero)).WaitAsync(watchdog);
+            IReadOnlyList<JobSnapshot> left = await Task.Run(async () => await jobs.StopAllAsync(TimeSpan.Zero))
+                .WaitAsync(watchdog);
             await Task.WhenAll(signalled.Task, callbackStarted.Task).WaitAsync(watchdog);
             await Assert.That(left.Count).IsEqualTo(2);
             await Assert.That(left.All(static job => job.State == JobState.Running)).IsTrue();
@@ -301,9 +311,11 @@ internal sealed class JobManagerTests
     {
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
 
-        await Assert.That(() => jobs.TryStart(null!, static _ => ValueTask.CompletedTask, out _, out _)).Throws<ArgumentNullException>();
+        await Assert.That(() => jobs.TryStart(null!, static _ => ValueTask.CompletedTask, out _, out _))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => jobs.TryStart(_Request(), null!, out _, out _)).Throws<ArgumentNullException>();
-        await Assert.That(() => jobs.TryStartBlocking(null!, static _ => { }, out _, out _)).Throws<ArgumentNullException>();
+        await Assert.That(() => jobs.TryStartBlocking(null!, static _ => { }, out _, out _))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => jobs.TryStartBlocking(_Request(), null!, out _, out _)).Throws<ArgumentNullException>();
     }
 
@@ -326,7 +338,8 @@ internal sealed class JobManagerTests
     [Arguments("CountUnit", 201, "The count unit must have 1 to 200 characters.")]
     public async Task ARequestWithAnEmptyOrTooLongNameIsRefused(string field, int length, string? expected)
     {
-        // Length -1 stands for one space: refused for the names, accepted for the count unit (only its length is bounded).
+        // Length -1 stands for one space: refused for the names, accepted for the count unit (only its length is
+        // bounded).
         string value = length < 0
             ? " "
             : new string('a', length);
@@ -339,7 +352,8 @@ internal sealed class JobManagerTests
         };
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
 
-        bool started = jobs.TryStart(request, static _ => ValueTask.CompletedTask, out JobHandle? job, out JobFailure? failure);
+        bool started = jobs.TryStart(request, static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out JobFailure? failure);
         if (job is not null)
         {
             await job.Completion;
@@ -358,8 +372,10 @@ internal sealed class JobManagerTests
     {
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
 
-        bool refused = !jobs.TryStart(_Request() with { Description = null! }, static _ => ValueTask.CompletedTask, out _, out JobFailure? failure);
-        bool accepted = jobs.TryStart(_Request() with { CountUnit = null }, static _ => ValueTask.CompletedTask, out JobHandle? job, out _);
+        bool refused = !jobs.TryStart(_Request() with { Description = null! }, static _ => ValueTask.CompletedTask,
+            out _, out JobFailure? failure);
+        bool accepted = jobs.TryStart(_Request() with { CountUnit = null }, static _ => ValueTask.CompletedTask,
+            out JobHandle? job, out _);
         await job!.Completion;
 
         await Assert.That(refused).IsTrue();
@@ -374,7 +390,8 @@ internal sealed class JobManagerTests
         _ = await jobs.StopAllAsync(TimeSpan.Zero);
 
         bool started = jobs.TryStart(_Request(), static _ => ValueTask.CompletedTask, out _, out JobFailure? failure);
-        bool startedBlocking = jobs.TryStartBlocking(_Request(), static _ => { }, out _, out JobFailure? blockingFailure);
+        bool startedBlocking = jobs.TryStartBlocking(_Request(), static _ => { }, out _,
+            out JobFailure? blockingFailure);
 
         await Assert.That(started).IsFalse();
         await Assert.That(startedBlocking).IsFalse();
@@ -428,7 +445,8 @@ internal sealed class JobManagerTests
         long[] ids = [.. handles.SelectMany(static list => list).Select(static job => job.Id.Value).Order()];
         await Task.WhenAll(handles.SelectMany(static list => list).Select(static job => job.Completion));
 
-        await Assert.That(ids).IsEquivalentTo(Enumerable.Range(1, 800).Select(static id => (long)id), CollectionOrdering.Matching);
+        await Assert.That(ids).IsEquivalentTo(Enumerable.Range(1, 800).Select(static id => (long)id), CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -436,7 +454,8 @@ internal sealed class JobManagerTests
     {
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
 
-        // An invalid request is refused before an id is issued; a refusal of a stopping manager takes an id and nothing else.
+        // An invalid request is refused before an id is issued; a refusal of a stopping manager takes an id and nothing
+        // else.
         _ = jobs.TryStart(_Request() with { UiName = "" }, static _ => ValueTask.CompletedTask, out _, out _);
         JobHandle first = await _RunShortAsync(jobs);
         _ = await jobs.StopAllAsync(TimeSpan.Zero);
@@ -480,7 +499,8 @@ internal sealed class JobManagerTests
             seenAsync = _StarterValue.Value;
             return ValueTask.CompletedTask;
         }, out JobHandle? asyncJob, out _);
-        _ = jobs.TryStartBlocking(_Request(), _ => seenBlocking = _StarterValue.Value, out JobHandle? blockingJob, out _);
+        _ = jobs.TryStartBlocking(_Request(), _ => seenBlocking = _StarterValue.Value, out JobHandle? blockingJob,
+            out _);
         await asyncJob!.Completion;
         await blockingJob!.Completion;
 
@@ -566,7 +586,8 @@ internal sealed class JobManagerTests
     [Test]
     public async Task TheFirstCancelReasonWins()
     {
-        // The work ignores its token until both cancels are in. A work that ended on the first cancel would let the second
+        // The work ignores its token until both cancels are in. A work that ended on the first cancel would let the
+        // second
         // cancel read AlreadyEnded whenever the job finished first, which depends on thread timing under load.
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
         using ManualResetEventSlim bothCancelsIn = new();
@@ -598,7 +619,8 @@ internal sealed class JobManagerTests
     [Category("Slow")]
     public async Task ACancelRacingAOneInstructionJobNeverCorruptsTheEndedSnapshot()
     {
-        // Slow by design: 10,000 rounds of a start racing a cancel from a second thread, so both orders of the claim occur.
+        // Slow by design: 10,000 rounds of a start racing a cancel from a second thread, so both orders of the claim
+        // occur.
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
         const int rounds = 10_000;
         using Barrier barrier = new(2);
@@ -674,7 +696,8 @@ internal sealed class JobManagerTests
         await other.CancelAsync();
         CancellationToken foreign = other.Token;
 
-        _ = jobs.TryStart(_Request(), _ => throw new OperationCanceledException("Stopped elsewhere.", foreign), out JobHandle? job, out _);
+        _ = jobs.TryStart(_Request(), _ => throw new OperationCanceledException("Stopped elsewhere.", foreign), out JobHandle? job,
+            out _);
         await job!.Completion;
         JobSnapshot snapshot = job.Read();
 
@@ -692,13 +715,15 @@ internal sealed class JobManagerTests
 
         _ = jobs.TryStart(_Request("Async"), async context =>
         {
-            using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(context.Cancellation, timeout.Token);
+            using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(context.Cancellation,
+                timeout.Token);
             _ = started.Release();
             await Task.Delay(Timeout.Infinite, linked.Token);
         }, out JobHandle? asyncJob, out _);
         _ = jobs.TryStartBlocking(_Request("Blocking"), context =>
         {
-            using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(context.Cancellation, timeout.Token);
+            using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(context.Cancellation,
+                timeout.Token);
             _ = started.Release();
             linked.Token.WaitHandle.WaitOne();
             linked.Token.ThrowIfCancellationRequested();
@@ -731,8 +756,10 @@ internal sealed class JobManagerTests
     {
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
 
-        _ = jobs.TryStart(_Request("Async"), static _ => throw new HostileMessageException(), out JobHandle? asyncJob, out _);
-        _ = jobs.TryStartBlocking(_Request("Blocking"), static _ => throw new HostileMessageException(), out JobHandle? blockingJob, out _);
+        _ = jobs.TryStart(_Request("Async"), static _ => throw new HostileMessageException(), out JobHandle? asyncJob,
+            out _);
+        _ = jobs.TryStartBlocking(_Request("Blocking"), static _ => throw new HostileMessageException(),
+            out JobHandle? blockingJob, out _);
         await asyncJob!.Completion.WaitAsync(TimeSpan.FromSeconds(10));
         await blockingJob!.Completion.WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -745,7 +772,8 @@ internal sealed class JobManagerTests
     [NotInParallel("unobserved-task-exceptions")]
     public async Task AThrowingJobEndsFailedWithAOneLineReasonAndTheManagerGoesOn()
     {
-        // NotInParallel: the test subscribes the process-wide UnobservedTaskException and forces a collection, so another
+        // NotInParallel: the test subscribes the process-wide UnobservedTaskException and forces a collection, so
+        // another
         // test's unobserved exception would be counted here.
         int unobserved = 0;
         EventHandler<UnobservedTaskExceptionEventArgs> handler = (_, _) => Interlocked.Increment(ref unobserved);
@@ -759,7 +787,8 @@ internal sealed class JobManagerTests
                 await Task.Yield();
                 throw new IOException("disk full");
             }, out JobHandle? asyncJob, out _);
-            _ = jobs.TryStartBlocking(_Request("Blocking"), static _ => throw new IOException("disk\r\nfull"), out JobHandle? blockingJob, out _);
+            _ = jobs.TryStartBlocking(_Request("Blocking"), static _ => throw new IOException("disk\r\nfull"), out JobHandle? blockingJob,
+                out _);
             await asyncJob!.Completion;
             await blockingJob!.Completion;
             GC.Collect();
@@ -1094,7 +1123,8 @@ internal sealed class JobManagerTests
         jobs.HandlerFailed += (_, exception) => failures.Add(exception);
         jobs.Changed += static (_, _) => throw new InvalidOperationException("handler broke");
 
-        // The second handler runs although the first threw, and it can read the manager: the change is already published.
+        // The second handler runs although the first threw, and it can read the manager: the change is already
+        // published.
         // The end's Changed follows the Completion, so the test waits for the third one itself.
         jobs.Changed += (_, _) =>
         {
@@ -1151,7 +1181,8 @@ internal sealed class JobManagerTests
             Task check = job!.Completion.ContinueWith(
                 completed =>
                 {
-                    bool listedEnded = jobs.TryRead(job.Id, out JobSnapshot? snapshot) && snapshot.State == JobState.Completed;
+                    bool listedEnded = jobs.TryRead(job.Id, out JobSnapshot? snapshot) && snapshot.State == JobState
+                        .Completed;
                     if (job.State != JobState.Completed || !listedEnded)
                     {
                         _ = Interlocked.Increment(ref early);
@@ -1212,7 +1243,8 @@ internal sealed class JobManagerTests
     {
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
 
-        await Assert.That(async () => await jobs.StopAllAsync(TimeSpan.FromMilliseconds(-2))).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(async () => await jobs.StopAllAsync(TimeSpan.FromMilliseconds(-2)))
+            .Throws<ArgumentOutOfRangeException>();
         IReadOnlyList<JobSnapshot> infinite = await jobs.StopAllAsync(Timeout.InfiniteTimeSpan);
 
         await Assert.That(infinite).IsEmpty();
@@ -1226,7 +1258,8 @@ internal sealed class JobManagerTests
 
         await Assert.That(async () => await jobs.StopAllAsync(maximum + TimeSpan.FromMilliseconds(1)))
             .Throws<ArgumentOutOfRangeException>();
-        bool startedAfterRefusal = jobs.TryStart(_Request(), static _ => ValueTask.CompletedTask, out JobHandle? job, out _);
+        bool startedAfterRefusal = jobs.TryStart(_Request(), static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out _);
         await job!.Completion;
         IReadOnlyList<JobSnapshot> atMaximum = await jobs.StopAllAsync(maximum);
 

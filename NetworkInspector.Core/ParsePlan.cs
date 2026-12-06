@@ -1,23 +1,31 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
 /// <summary>
-/// One parse configuration for all consumers of a run: the deepest demanded depth, every observer in demand order, at most one
+/// One parse configuration for all consumers of a run: the deepest demanded depth, every observer in demand order, at
+/// most one
 /// value cache and one index.
 /// <para>
-/// <b>Why one plan:</b> each packet is parsed once whatever the number of consumers; observers see the same parse, and no
-/// consumer forces more work than the deepest one needs (no field tree unless a consumer demands it). <b>Observer order</b>
-/// is the demand order: a pipeline lists its filter before its exporter so the exporter's staging can be committed or discarded
+/// <b>Why one plan:</b> each packet is parsed once whatever the number of consumers; observers see the same parse, and
+/// no
+/// consumer forces more work than the deepest one needs (no field tree unless a consumer demands it). <b>Observer
+/// order</b>
+/// is the demand order: a pipeline lists its filter before its exporter so the exporter's staging can be committed or
+/// discarded
 /// after the filter verdict. <b>Allocation:</b> the observer array is created once here and reused by every parse.
 /// </para>
 /// <para>
-/// <b>Why in Core:</b> <see cref="ParseOptions"/> is Core, and every pipeline — the command line, sessions, library users —
+/// <b>Why in Core:</b> <see cref="ParseOptions"/> is Core, and every pipeline — the command line, sessions, library
+/// users —
 /// must combine needs the same way; a helper in one pipeline would leave the others to re-invent it.
 /// </para>
 /// <para>
-/// <b>Thread-safety:</b> immutable after creation. The options reference observers that are not thread-safe: use one plan per
-/// parse thread and per stack (the observers have no stack, so the plan cannot check that; a cache of another stack is refused).
+/// <b>Thread-safety:</b> immutable after creation. The options reference observers that are not thread-safe: use one
+/// plan per
+/// parse thread and per stack (the observers have no stack, so the plan cannot check that; a cache of another stack is
+/// refused).
 /// </para>
 /// </summary>
 public sealed class ParsePlan
@@ -25,7 +33,8 @@ public sealed class ParsePlan
     #region Configuration and state
 
     /// <summary>
-    /// Number of distinct requested field ids over all watches; -1 when a watch accepts everything. Describes the plan for
+    /// Number of distinct requested field ids over all watches; -1 when a watch accepts everything. Describes the plan
+    /// for
     /// <see cref="ToString"/> only; the parse itself reads <see cref="Options"/>.
     /// </summary>
     private readonly int _RequestedFieldCount;
@@ -39,14 +48,16 @@ public sealed class ParsePlan
     /// <summary>Whether <see cref="Options"/> carries a packet index; read by <see cref="ToString"/>.</summary>
     private readonly bool _HasIndex;
 
-    /// <summary>Creates a plan from the combined result of <see cref="TryCreate"/>; nothing is validated here.</summary>
+    /// <summary>Creates a plan from the combined result of <see cref="TryCreate"/>; nothing is validated
+    /// here.</summary>
     /// <param name="depth">The combined depth.</param>
     /// <param name="options">The options every parse of the run uses.</param>
     /// <param name="observerCount">Number of observers in <paramref name="options"/>.</param>
     /// <param name="requestedFieldCount">Distinct requested field ids, or -1 when a watch accepts everything.</param>
     /// <param name="hasCache">Whether <paramref name="options"/> carries a value cache.</param>
     /// <param name="hasIndex">Whether <paramref name="options"/> carries a packet index.</param>
-    private ParsePlan(ParseDepth depth, ParseOptions options, int observerCount, int requestedFieldCount, bool hasCache, bool hasIndex)
+    private ParsePlan(ParseDepth depth, ParseOptions options, int observerCount, int requestedFieldCount, bool hasCache,
+        bool hasIndex)
     {
         Depth = depth;
         Options = options;
@@ -63,8 +74,10 @@ public sealed class ParsePlan
     public bool NeedsParse => Depth != ParseDepth.None;
 
     /// <summary>
-    /// Options for every parse of the run: build mode for <see cref="ParseDepth.FieldTree"/>, skip mode otherwise; the cache, the
-    /// index, and the observers in demand order. A property returning a struct: copy it once and pass it with <c>in</c>.
+    /// Options for every parse of the run: build mode for <see cref="ParseDepth.FieldTree"/>, skip mode otherwise; the
+    /// cache, the
+    /// index, and the observers in demand order. A property returning a struct: copy it once and pass it with
+    /// <c>in</c>.
     /// </summary>
     public ParseOptions Options { get; }
 
@@ -73,7 +86,8 @@ public sealed class ParsePlan
     #region Combining demands
 
     /// <summary>
-    /// Combines <paramref name="demands"/>. Expected failures (two different caches or indexes, a cache of another stack, a
+    /// Combines <paramref name="demands"/>. Expected failures (two different caches or indexes, a cache of another
+    /// stack, a
     /// watch without observer, an undefined depth, one observer instance in two demands) are returned as
     /// <paramref name="error"/>; no plan is created then.
     /// </summary>
@@ -97,7 +111,8 @@ public sealed class ParsePlan
         PacketIndex? index = null;
         int observerCount = 0;
 
-        // Pass 1: validate and size. A demand with an observer, cache, or index needs at least a packet parse. Every refusal
+        // Pass 1: validate and size. A demand with an observer, cache, or index needs at least a packet parse. Every
+        // refusal
         // names the demand index or the conflict, so a caller with many consumers knows which one to fix.
         for (int i = 0; i < demands.Length; i++)
         {
@@ -114,7 +129,8 @@ public sealed class ParsePlan
 
             bool hasObserver = demand.Observer.Observer is not null;
 
-            // One observer instance is not thread-safe and keeps per-packet state; two entries would interleave its calls.
+            // One observer instance is not thread-safe and keeps per-packet state; two entries would interleave its
+            // calls.
             // Quadratic over the demands of one run (a handful), paid once per plan.
             for (int j = 0; hasObserver && j < i; j++)
             {
@@ -137,7 +153,8 @@ public sealed class ParsePlan
 
             if (demand.Cache is { } demandCache)
             {
-                // The same instance in two demands is fine (two consumers of one cache); a second instance is a conflict.
+                // The same instance in two demands is fine (two consumers of one cache); a second instance is a
+                // conflict.
                 if (!ReferenceEquals(demandCache.Stack, stack))
                 {
                     error = new ParsePlanError(
@@ -190,7 +207,8 @@ public sealed class ParsePlan
                 : 0;
         }
 
-        // Pass 2: the observer array, in demand order, created once for every parse of the run. The requested field count
+        // Pass 2: the observer array, in demand order, created once for every parse of the run. The requested field
+        // count
         // is the number of distinct ids over all watches (-1 as soon as one watch accepts everything).
         ParseObserver[] observers = observerCount == 0
             ? []
@@ -239,12 +257,16 @@ public sealed class ParsePlan
 
     /// <summary>
     /// One line for verbose output: <c>none</c>, <c>fields only, no tree (2 fields, 1 observer)</c>,
-    /// <c>fields only, no tree (all fields, 1 observer)</c>, <c>packet only, no tree</c> (depth Packet without observer:
-    /// packet-level data such as the info text and the frame length, a value cache, or an index), <c>field tree (1 observer)</c>
-    /// (<c>field tree</c> when no observer exists), followed by <c>, value cache</c> and <c>, index</c> when present. The field
+    /// <c>fields only, no tree (all fields, 1 observer)</c>, <c>packet only, no tree</c> (depth Packet without
+    /// observer:
+    /// packet-level data such as the info text and the frame length, a value cache, or an index),
+    /// <c>field tree (1 observer)</c>
+    /// (<c>field tree</c> when no observer exists), followed by <c>, value cache</c> and <c>, index</c> when present.
+    /// The field
     /// count is the number of requested fields (before the extraction watch widens them), distinct over all observers.
     /// </summary>
-    /// <returns>The description line; allocates a few small strings, so it belongs to verbose output, not to a per-packet path.</returns>
+    /// <returns>The description line; allocates a few small strings, so it belongs to verbose output, not to a
+    /// per-packet path.</returns>
     public override string ToString()
     {
         if (Depth == ParseDepth.None)

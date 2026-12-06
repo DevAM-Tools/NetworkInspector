@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp;
 
 /// <summary>
 /// The identity of one segmented message: the key under which its segments are collected.
 /// <para>
-/// The six parts are what the specification says identifies a transfer plus two that keep unrelated transfers apart: the base type
-/// (a segmented request and its segmented response share client and session id, and must not be mixed into one message) and the
-/// interface version (two generations of a service share the rest). The message type is the <em>base</em> type, so the TP and ACK
+/// The six parts are what the specification says identifies a transfer plus two that keep unrelated transfers apart:
+/// the base type
+/// (a segmented request and its segmented response share client and session id, and must not be mixed into one message)
+/// and the
+/// interface version (two generations of a service share the rest). The message type is the <em>base</em> type, so the
+/// TP and ACK
 /// flags do not split one transfer into several.
 /// </para>
 /// <para><b>Thread-safety:</b> immutable value type.</para>
@@ -39,11 +43,14 @@ internal enum SomeIpCarrier : byte
     Udp = 17
 }
 
-/// <summary>Directional transport endpoints active during synchronous SOME/IP dispatch, independent of the field tree.</summary>
+/// <summary>Directional transport endpoints active during synchronous SOME/IP dispatch, independent of the field
+/// tree.</summary>
 internal readonly record struct SomeIpFlow(
-    byte Family, SomeIpCarrier Transport, IPv6Address Source, ushort SourcePort, IPv6Address Destination, ushort DestinationPort, int Vlan = -1)
+    byte Family, SomeIpCarrier Transport, IPv6Address Source, ushort SourcePort, IPv6Address Destination,
+        ushort DestinationPort, int Vlan = -1)
 {
-    internal bool HasEndpoints => Family != 0 && Transport != SomeIpCarrier.Unknown && (SourcePort != 0 || DestinationPort != 0);
+    internal bool HasEndpoints => Family != 0 && Transport != SomeIpCarrier.Unknown && (SourcePort != 0
+        || DestinationPort != 0);
     /// <summary>Returns the identity in request direction when pairing a response.</summary>
     internal SomeIpFlow Reverse() => new(Family, Transport, Destination, DestinationPort, Source, SourcePort, Vlan);
 
@@ -52,7 +59,8 @@ internal readonly record struct SomeIpFlow(
     /// per-thread state (<see cref="EnclosingIp.TryGetActive"/>, <see cref="TransportPorts"/>).
     /// </summary>
     /// <param name="packet">The packet this thread is parsing.</param>
-    /// <returns>The flow; <see cref="HasEndpoints"/> is <see langword="false"/> when IP layer or ports are unknown.</returns>
+    /// <returns>The flow; <see cref="HasEndpoints"/> is <see langword="false"/> when IP layer or ports are
+    /// unknown.</returns>
     internal static SomeIpFlow From(Packet packet)
     {
         byte family = 0;

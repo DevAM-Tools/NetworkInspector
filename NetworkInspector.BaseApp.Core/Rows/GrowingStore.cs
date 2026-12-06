@@ -1,20 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Rows;
 
 /// <summary>
-/// An append-only list of up to 2^48 values: one writer appends, any number of readers read below <see cref="Count"/>. Values never
+/// An append-only list of up to 2^48 values: one writer appends, any number of readers read below <see cref="Count"/>.
+/// Values never
 /// move once written. Thread-safe for one writer and many readers without any lock.
 /// </summary>
 /// <typeparam name="T">The value type.</typeparam>
-/// <remarks>Layout: chunks of 65,536 values; a directory block holds 65,536 chunk references; the top array holds 65,536 directory
+/// <remarks>Layout: chunks of 65,536 values; a directory block holds 65,536 chunk references; the top array holds
+/// 65,536 directory
 /// blocks. Every array is allocated on demand by the writer (an empty store holds no array).
-/// <para>Invariant: the writer stores the value (and any new block or chunk reference) first, then publishes the count with
+/// <para>Invariant: the writer stores the value (and any new block or chunk reference) first, then publishes the count
+/// with
 /// <c>Volatile.Write</c>; a reader loads the count with <c>Volatile.Read</c> and reads only
 /// below it, so it never sees an unwritten or torn value, also for structs larger than a word.</para>
-/// <para>Perf: an append is one array store and one volatile store; a read copies whole chunk spans. The count lives on its own
+/// <para>Perf: an append is one array store and one volatile store; a read copies whole chunk spans. The count lives on
+/// its own
 /// cache line (a 128-byte padded struct), so readers that poll it do not slow the writer's other fields.</para>
-/// <para>Omitted validation: a second concurrent writer is not detected (an interlocked check per append would cost every append);
+/// <para>Omitted validation: a second concurrent writer is not detected (an interlocked check per append would cost
+/// every append);
 /// the caller guarantees one writer.</para>
 /// <para>Architecture: docs/architecture.md § BaseApp.Core (rows).</para></remarks>
 /// <seealso cref="GrowingStoreRowSource{T}"/>
@@ -22,7 +28,8 @@ public sealed class GrowingStore<T>
 {
     #region State
 
-    /// <summary>The bits of an offset inside a chunk, of a slot inside a block, and of a block in the top array.</summary>
+    /// <summary>The bits of an offset inside a chunk, of a slot inside a block, and of a block in the top
+    /// array.</summary>
     private const int _Bits = 16;
 
     /// <summary>Values per chunk, chunks per block, blocks in the top array.</summary>
@@ -37,10 +44,12 @@ public sealed class GrowingStore<T>
     /// <summary>The published count, alone on its cache line.</summary>
     private PaddedCount _Count;
 
-    /// <summary>The top array of directory blocks, or null while empty. Written by the writer before the count that needs it.</summary>
+    /// <summary>The top array of directory blocks, or null while empty. Written by the writer before the count that
+    /// needs it.</summary>
     private T[][]?[]? _Top;
 
-    /// <summary>The writer's current chunk (where the next value goes), so an append does not walk the directory.</summary>
+    /// <summary>The writer's current chunk (where the next value goes), so an append does not walk the
+    /// directory.</summary>
     private T[]? _Current;
 
     /// <summary>The writer's own count (the next index); published to readers through <see cref="_Count"/>.</summary>
@@ -108,7 +117,8 @@ public sealed class GrowingStore<T>
         Volatile.Write(ref _Count.Value, index);
     }
 
-    /// <summary>Allocates the chunk of <paramref name="index"/> (and its block and the top array when missing) and makes it current.</summary>
+    /// <summary>Allocates the chunk of <paramref name="index"/> (and its block and the top array when missing) and
+    /// makes it current.</summary>
     /// <param name="index">The first index of the chunk.</param>
     /// <returns>The chunk.</returns>
     /// <exception cref="InvalidOperationException">The index is at the capacity.</exception>
@@ -134,7 +144,8 @@ public sealed class GrowingStore<T>
     /// <summary>Copies values from <paramref name="first"/> on (readers).</summary>
     /// <param name="first">The first index.</param>
     /// <param name="destination">Where the values go.</param>
-    /// <returns>min(destination length, Count − first); 0 when <paramref name="first"/> is at or above the count.</returns>
+    /// <returns>min(destination length, Count − first); 0 when <paramref name="first"/> is at or above the
+    /// count.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="first"/> is negative.</exception>
     public int Read(long first, Span<T> destination)
     {
@@ -191,7 +202,8 @@ public sealed class GrowingStore<T>
     #endregion
 }
 
-/// <summary>A count alone on its cache line (outside the generic store: a generic type cannot have an explicit layout).</summary>
+/// <summary>A count alone on its cache line (outside the generic store: a generic type cannot have an explicit
+/// layout).</summary>
 [StructLayout(LayoutKind.Explicit, Size = 128)]
 internal struct PaddedCount
 {

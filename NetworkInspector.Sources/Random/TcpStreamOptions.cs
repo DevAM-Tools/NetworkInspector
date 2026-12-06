@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Random;
 
@@ -16,10 +17,12 @@ public sealed class TcpStreamOptions
 {
     #region Constants
 
-    /// <summary>Largest payload per segment over IPv4: 65 535 (16-bit total length) minus the IP header (20) and the TCP header (20).</summary>
+    /// <summary>Largest payload per segment over IPv4: 65 535 (16-bit total length) minus the IP header (20) and the
+    /// TCP header (20).</summary>
     internal const int MaxPayloadSizeIPv4 = ushort.MaxValue - 20 - 20;
 
-    /// <summary>Largest payload per segment over IPv6: 65 535 (16-bit payload length) minus the TCP header (20).</summary>
+    /// <summary>Largest payload per segment over IPv6: 65 535 (16-bit payload length) minus the TCP header
+    /// (20).</summary>
     internal const int MaxPayloadSizeIPv6 = ushort.MaxValue - 20;
 
     #endregion
@@ -42,14 +45,17 @@ public sealed class TcpStreamOptions
     public int MinPayloadSize { get; init; } = 20; // bytes
 
     /// <summary>
-    /// Maximum payload size per data segment. Not negative. The upper bound is a fact of the IP header: the 16-bit length
-    /// field holds the TCP segment (20 header bytes plus payload) plus, for IPv4, the 20-byte IP header, so the payload may
+    /// Maximum payload size per data segment. Not negative. The upper bound is a fact of the IP header: the 16-bit
+    /// length
+    /// field holds the TCP segment (20 header bytes plus payload) plus, for IPv4, the 20-byte IP header, so the payload
+    /// may
     /// be at most 65,495 bytes for <see cref="RandomFrameMode.TcpStreamIPv4"/> and 65,515 bytes for
     /// <see cref="RandomFrameMode.TcpStreamIPv6"/>. A larger value is rejected when the source is created.
     /// </summary>
     public int MaxPayloadSize { get; init; } = 1400; // bytes
 
-    /// <summary>Whether to include the 3-way handshake (SYN, SYN-ACK, ACK). Without it, data starts at ISN + 1 as in a mid-stream capture.</summary>
+    /// <summary>Whether to include the 3-way handshake (SYN, SYN-ACK, ACK). Without it, data starts at ISN + 1 as in a
+    /// mid-stream capture.</summary>
     public bool IncludeHandshake { get; init; } = true;
 
     /// <summary>Whether to include the teardown sequence (FIN-ACK, ACK, FIN-ACK, ACK: four frames).</summary>

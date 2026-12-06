@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The <c>SampleText</c> exporter created through its registration: lines, statistics, option, target rules, lifecycle.</summary>
+/// <summary>The <c>SampleText</c> exporter created through its registration: lines, statistics, option, target rules,
+/// lifecycle.</summary>
 internal sealed class SampleTextExporterTests
 {
     #region Constants
@@ -40,7 +42,8 @@ internal sealed class SampleTextExporterTests
 
     private static IPacketListener _Create(IExportTarget target, Stack stack, SettingsManager options)
     {
-        if (!SampleTextExporter.Registration.Creation.TryGetForStreams(out StreamExporterCreate<IPacketListener>? create))
+        if (!SampleTextExporter.Registration.Creation.TryGetForStreams(
+            out StreamExporterCreate<IPacketListener>? create))
         {
             throw new InvalidOperationException("The sample exporter writes through streams.");
         }

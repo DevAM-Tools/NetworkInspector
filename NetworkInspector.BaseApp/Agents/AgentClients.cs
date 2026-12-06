@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents;
 
@@ -17,33 +18,50 @@ public enum AgentSurface
 
 /// <summary>One connected agent client as agents read it.</summary>
 /// <param name="Surface">Where the client talks to the application.</param>
-/// <param name="Name">The name the client states (User-Agent header, or the MCP client name of a stdio session); at most 100
-/// characters, control and format characters replaced; <c>(not stated)</c> when absent. Untrusted: the client chooses it.</param>
+/// <param name="Name">The name the client states (User-Agent header, or the MCP client name of a stdio session); at
+/// most 100
+/// characters, control and format characters replaced; <c>(not stated)</c> when absent. Untrusted: the client chooses
+/// it.</param>
 /// <param name="ConnectedSince">When the first agent request of the connection arrived.</param>
 /// <param name="LastRequest">When its latest agent request arrived.</param>
 /// <param name="Requests">Agent requests served on this connection so far, the current one included.</param>
-public sealed record AgentClientItem(AgentSurface Surface, [property: UntrustedText] string Name, DateTimeOffset ConnectedSince,
+public sealed record AgentClientItem(AgentSurface Surface, [property: UntrustedText] string Name,
+    DateTimeOffset ConnectedSince,
     DateTimeOffset LastRequest, long Requests);
 
 /// <summary>The connected agent clients of this run.</summary>
 /// <remarks>
-/// Thread safety: a ConcurrentDictionary keyed by connection id (requests of many connections arrive in parallel; adds and
+/// Thread safety: a ConcurrentDictionary keyed by connection id (requests of many connections arrive in parallel; adds
+/// and
 /// removals are rare against reads of one row per request); per row the count and the last time change with Interlocked
-/// (count) and a compare-exchange maximum (ticks), so a request costs one dictionary read and two atomics, no lock and no
-/// allocation after the row exists. Adds, removals, the connection items mark, and the unlisted count change under one Lock
-/// (<see cref="_RowsLock"/>) with a short section (no I/O, no callback), because the check against agent.clientsListed and the
-/// add must be one step (else two connections could both take the last free row); a connection takes it at most a few times in
-/// its life. Version moves on every add, remove, and unlisted change; Changed is raised on those only (never per request), each
+/// (count) and a compare-exchange maximum (ticks), so a request costs one dictionary read and two atomics, no lock and
+/// no
+/// allocation after the row exists. Adds, removals, the connection items mark, and the unlisted count change under one
+/// Lock
+/// (<see cref="_RowsLock"/>) with a short section (no I/O, no callback), because the check against agent.clientsListed
+/// and the
+/// add must be one step (else two connections could both take the last free row); a connection takes it at most a few
+/// times in
+/// its life. Version moves on every add, remove, and unlisted change; Changed is raised on those only (never per
+/// request), each
 /// handler in its own try, outside any lock.
 /// <para>Security: a local client could open many connections to grow the list (memory). Mitigation: the limit
-/// agent.clientsListed (default 1,000 rows of about 200 bytes; end user in Settings, settings.set, --set; secure by default: any
-/// local process can open connections). A connection over it is served but gets no row: its connection items carry an unlisted
-/// mark, the count Unlisted rises, and the first refusal of a run of refusals emits one Warning with the hit sentence; the mark
-/// is cleared, and the row added, at the connection's next request once a row is free; a close lowers Unlisted. A name is cut to
-/// 100 characters. Rejected: no limit (the list would grow with every connection a local process keeps open); evicting the
-/// oldest row (it would hide a client that is still connected while the list claims to be complete). Residual risk: below the
-/// limit the list memory follows the open connections. The name is attacker-chosen: control and format characters (Unicode
-/// categories Cc and Cf, among them U+202E) become U+FFFD, so it cannot forge lines or reverse the text around it, and agents
+/// agent.clientsListed (default 1,000 rows of about 200 bytes; end user in Settings, settings.set, --set; secure by
+/// default: any
+/// local process can open connections). A connection over it is served but gets no row: its connection items carry an
+/// unlisted
+/// mark, the count Unlisted rises, and the first refusal of a run of refusals emits one Warning with the hit sentence;
+/// the mark
+/// is cleared, and the row added, at the connection's next request once a row is free; a close lowers Unlisted. A name
+/// is cut to
+/// 100 characters. Rejected: no limit (the list would grow with every connection a local process keeps open); evicting
+/// the
+/// oldest row (it would hide a client that is still connected while the list claims to be complete). Residual risk:
+/// below the
+/// limit the list memory follows the open connections. The name is attacker-chosen: control and format characters
+/// (Unicode
+/// categories Cc and Cf, among them U+202E) become U+FFFD, so it cannot forge lines or reverse the text around it, and
+/// agents
 /// see it marked untrusted.</para>
 /// </remarks>
 /// <param name="time">The clock of the times.</param>
@@ -68,10 +86,12 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
     /// <summary>Rows by connection id (or a session key).</summary>
     private readonly ConcurrentDictionary<string, Row> _Rows = new(StringComparer.Ordinal);
 
-    /// <summary>Guards the limit check with the add, removals, the marks, <see cref="_HttpRows"/>, and <see cref="_Unlisted"/>.</summary>
+    /// <summary>Guards the limit check with the add, removals, the marks, <see cref="_HttpRows"/>, and
+    /// <see cref="_Unlisted"/>.</summary>
     private readonly Lock _RowsLock = new();
 
-    /// <summary>HTTP rows listed (sessions excluded: they never count against the limit). Written under the lock.</summary>
+    /// <summary>HTTP rows listed (sessions excluded: they never count against the limit). Written under the
+    /// lock.</summary>
     private int _HttpRows;
 
     /// <summary>Open connections with the unlisted mark. Written under the lock, read with Volatile.</summary>
@@ -90,7 +110,8 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
 
     #region Reads
 
-    /// <summary>Open agent connections that carry the unlisted mark: served, but over <c>agent.clientsListed</c>.</summary>
+    /// <summary>Open agent connections that carry the unlisted mark: served, but over
+    /// <c>agent.clientsListed</c>.</summary>
     public int Unlisted => Volatile.Read(ref _Unlisted);
 
     /// <summary>Rows listed now (sessions included).</summary>
@@ -99,25 +120,32 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
     /// <summary>Moves on every add and remove and every unlisted change; the version of the paged read.</summary>
     public long Version => Interlocked.Read(ref _Version);
 
-    /// <summary>Raised after a row was added or removed, or <see cref="Unlisted"/> changed; never per request.</summary>
+    /// <summary>Raised after a row was added or removed, or <see cref="Unlisted"/> changed; never per
+    /// request.</summary>
     public event EventHandler? Changed;
 
     /// <summary>The rows, oldest connection first, as a snapshot.</summary>
     /// <returns>A new list.</returns>
-    public IReadOnlyList<AgentClientItem> Read() => [.. _Rows.Values.OrderBy(static row => row.Order).Select(static row => row.ToItem())];
+    public IReadOnlyList<AgentClientItem> Read() => [.. _Rows.Values.OrderBy(static row => row.Order).Select(
+        static row => row.ToItem())];
 
     #endregion
 
     #region HTTP connections
 
-    /// <summary>Records an agent request on connection <paramref name="connectionId"/>: adds its row at the first request
-    /// (surface and name taken from this request) when fewer than <c>agent.clientsListed</c> rows are listed, else marks the
-    /// connection unlisted in <paramref name="connectionItems"/>; raises the count and the last time of a listed row.</summary>
+    /// <summary>Records an agent request on connection <paramref name="connectionId"/>: adds its row at the first
+    /// request
+    /// (surface and name taken from this request) when fewer than <c>agent.clientsListed</c> rows are listed, else
+    /// marks the
+    /// connection unlisted in <paramref name="connectionItems"/>; raises the count and the last time of a listed
+    /// row.</summary>
     /// <param name="connectionId">The connection id.</param>
-    /// <param name="connectionItems">The items of the connection, which hold the unlisted mark until the connection closes.</param>
+    /// <param name="connectionItems">The items of the connection, which hold the unlisted mark until the connection
+    /// closes.</param>
     /// <param name="surface">The surface of this request.</param>
     /// <param name="statedName">The User-Agent value, or null.</param>
-    public void Touch(string connectionId, IDictionary<object, object?> connectionItems, AgentSurface surface, string? statedName)
+    public void Touch(string connectionId, IDictionary<object, object?> connectionItems, AgentSurface surface,
+        string? statedName)
     {
         ArgumentNullException.ThrowIfNull(connectionId);
         ArgumentNullException.ThrowIfNull(connectionItems);
@@ -184,7 +212,8 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
         }
     }
 
-    /// <summary>Removes the row of a closed connection, or lowers <see cref="Unlisted"/> when the items carry the unlisted mark;
+    /// <summary>Removes the row of a closed connection, or lowers <see cref="Unlisted"/> when the items carry the
+    /// unlisted mark;
     /// no-op when the connection carried no agent request.</summary>
     /// <param name="connectionId">The connection id.</param>
     /// <param name="connectionItems">The items of the connection.</param>
@@ -193,7 +222,8 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
         ArgumentNullException.ThrowIfNull(connectionId);
         ArgumentNullException.ThrowIfNull(connectionItems);
 
-        // Fast path for every connection that carried no agent request (the window, its files): no lock. The connection's
+        // Fast path for every connection that carried no agent request (the window, its files): no lock. The
+        // connection's
         // requests have ended when Kestrel calls this, so its items are not touched concurrently.
         if (!_Rows.ContainsKey(connectionId) && !connectionItems.ContainsKey(_UnlistedMark))
         {
@@ -230,8 +260,10 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
 
     #region Sessions
 
-    /// <summary>Lists a stdio session while the returned handle is not disposed; <paramref name="name"/> is read at each list
-    /// read (the MCP client name is known only after the session's initialize call). Sessions never count against the limit.</summary>
+    /// <summary>Lists a stdio session while the returned handle is not disposed; <paramref name="name"/> is read at
+    /// each list
+    /// read (the MCP client name is known only after the session's initialize call). Sessions never count against the
+    /// limit.</summary>
     /// <param name="surface">The surface.</param>
     /// <param name="name">Reads the stated name.</param>
     /// <returns>The handle; dispose it when the session ends.</returns>
@@ -286,8 +318,10 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
 
     #region Rules
 
-    /// <summary>Whether the request carries exactly one <c>X-Ni-Client</c> value equal to <c>cli</c> (ordinal): a label, never a
-    /// proof (the access gate still applies). One home of the rule for the surface here and the command origin (<see cref="CommandOrigin.Cli"/>).</summary>
+    /// <summary>Whether the request carries exactly one <c>X-Ni-Client</c> value equal to <c>cli</c> (ordinal): a
+    /// label, never a
+    /// proof (the access gate still applies). One home of the rule for the surface here and the command origin
+    /// (<see cref="CommandOrigin.Cli"/>).</summary>
     /// <param name="request">The request.</param>
     /// <returns><see langword="true"/> for the command-line label.</returns>
     internal static bool IsCliLabel(HttpRequest request)
@@ -297,7 +331,8 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
         return label.Count == 1 && string.Equals(label[0], "cli", StringComparison.Ordinal);
     }
 
-    /// <summary>The shown name of a stated client name: Cc and Cf characters → U+FFFD, at most 100 UTF-16 code units without
+    /// <summary>The shown name of a stated client name: Cc and Cf characters → U+FFFD, at most 100 UTF-16 code units
+    /// without
     /// splitting a surrogate pair, <c>(not stated)</c> when null or empty.</summary>
     /// <param name="statedName">The name as stated.</param>
     /// <returns>The shown name.</returns>
@@ -329,7 +364,8 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
 
     #endregion
 
-    /// <summary>Raises <see cref="Changed"/>, each handler in its own try; a failing handler is one Error message.</summary>
+    /// <summary>Raises <see cref="Changed"/>, each handler in its own try; a failing handler is one Error
+    /// message.</summary>
     private void _RaiseChanged()
     {
         if (Changed is not { } handlers)
@@ -391,7 +427,8 @@ internal sealed class AgentClients(TimeProvider time, IMessageSink messages, Lim
         /// <summary>The item agents read.</summary>
         /// <returns>The item.</returns>
         public AgentClientItem ToItem() => new(surface, sessionName is null ? name : CleanName(sessionName()),
-            new DateTimeOffset(_First, TimeSpan.Zero), new DateTimeOffset(Volatile.Read(ref _LastTicks), TimeSpan.Zero), Interlocked.Read(ref _Requests));
+            new DateTimeOffset(_First, TimeSpan.Zero), new DateTimeOffset(Volatile.Read(ref _LastTicks), TimeSpan.Zero),
+                Interlocked.Read(ref _Requests));
     }
 
     /// <summary>The handle of a listed stdio session.</summary>

@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 
-/// <summary>The clipboard of the test browser as an in-page stand-in: <c>navigator.clipboard.writeText</c> and <c>readText</c> keep
-/// their text in the origin's <c>localStorage</c>, shared by every page of the browser context, so a journey never writes the
+/// <summary>The clipboard of the test browser as an in-page stand-in: <c>navigator.clipboard.writeText</c> and
+/// <c>readText</c> keep
+/// their text in the origin's <c>localStorage</c>, shared by every page of the browser context, so a journey never
+/// writes the
 /// person's clipboard.</summary>
-/// <remarks>Why: the headless browser writes the operating system clipboard, which overwrote what the person copied during a run. The
-/// stand-in keeps the page's own rule: the base still reads only inside a user action (<c>navigator.userActivation</c> is the real
+/// <remarks>Why: the headless browser writes the operating system clipboard, which overwrote what the person copied
+/// during a run. The
+/// stand-in keeps the page's own rule: the base still reads only inside a user action (<c>navigator.userActivation</c>
+/// is the real
 /// one). Stateless; thread-safe.</remarks>
 internal static class PageClipboard
 {
@@ -47,7 +52,8 @@ internal static class PageClipboard
     /// <see cref="WriteAsync"/> and clicked a tool that copies).</summary>
     /// <param name="page">A page of the context.</param>
     /// <returns>The text.</returns>
-    /// <remarks>Why a synchronous check of the storage: an async predicate returns a promise, which the wait may take as true at
+    /// <remarks>Why a synchronous check of the storage: an async predicate returns a promise, which the wait may take
+    /// as true at
     /// once, so the read could come before the page's own write and return the emptied text under load.</remarks>
     public static async Task<string> WaitForTextAsync(IPage page)
     {

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>One bounded call into plugin code: values, failures, timeouts, the abandoned-call accounting, and argument checks.</summary>
+/// <summary>One bounded call into plugin code: values, failures, timeouts, the abandoned-call accounting, and argument
+/// checks.</summary>
 internal sealed class PluginCallsTests
 {
     #region Helpers
@@ -21,7 +23,8 @@ internal sealed class PluginCallsTests
         return writer.Limit;
     }
 
-    /// <summary>Waits until the count of a plugin is the expected value (a bounded poll of one counter, not a sleep).</summary>
+    /// <summary>Waits until the count of a plugin is the expected value (a bounded poll of one counter, not a
+    /// sleep).</summary>
     private static bool _CountIs(PluginCalls calls, string plugin, int expected) =>
         SpinWait.SpinUntil(() => calls.AbandonedCount(plugin) == expected, TimeSpan.FromSeconds(5));
 
@@ -32,7 +35,8 @@ internal sealed class PluginCallsTests
     [Test]
     public async Task AValueIsReturned()
     {
-        PluginCallResult<int> result = await new PluginCalls().RunAsync("Test.Value", static () => 42, TimeSpan.FromSeconds(5), _Texts.CallTimeout);
+        PluginCallResult<int> result = await new PluginCalls().RunAsync("Test.Value", static () => 42, TimeSpan.FromSeconds(5),
+            _Texts.CallTimeout);
 
         await Assert.That(result).IsEqualTo(new PluginCallResult<int>(true, false, false, 42, null));
     }
@@ -40,7 +44,8 @@ internal sealed class PluginCallsTests
     [Test]
     public async Task AThrowIsAFailureWithTypeAndMessage()
     {
-        PluginCallResult result = await new PluginCalls().RunAsync("Test.Throws", static () => throw new InvalidOperationException("boom"),
+        PluginCallResult result = await new PluginCalls().RunAsync("Test.Throws", static () => throw new InvalidOperationException(
+            "boom"),
             TimeSpan.FromSeconds(5), _Texts.CallTimeout);
 
         await Assert.That(result).IsEqualTo(new PluginCallResult(false, false, false, "InvalidOperationException: boom"));
@@ -70,7 +75,8 @@ internal sealed class PluginCallsTests
     [Test]
     public async Task AnInfiniteTimeoutWaitsForTheCall()
     {
-        PluginCallResult result = await new PluginCalls().RunTaskAsync("Test.Slow", static () => Task.Delay(50), Timeout.InfiniteTimeSpan,
+        PluginCallResult result = await new PluginCalls().RunTaskAsync("Test.Slow", static () => Task.Delay(50), Timeout
+            .InfiniteTimeSpan,
             _Texts.CallTimeout);
 
         await Assert.That(result.Succeeded).IsTrue();
@@ -100,11 +106,14 @@ internal sealed class PluginCallsTests
 
         await Assert.That(async () => await calls.RunAsync("Test.Zero", static () => { }, TimeSpan.Zero, _Texts.CallTimeout))
             .Throws<ArgumentOutOfRangeException>();
-        await Assert.That(async () => await calls.RunAsync(" ", static () => { }, TimeSpan.FromSeconds(1), _Texts.CallTimeout))
+        await Assert.That(async () => await calls.RunAsync(" ", static () => { }, TimeSpan.FromSeconds(1), _Texts
+            .CallTimeout))
             .Throws<ArgumentException>();
-        await Assert.That(async () => await calls.RunAsync("Test.Null", null!, TimeSpan.FromSeconds(1), _Texts.CallTimeout)) // deliberate null
+        await Assert.That(async () => await calls.RunAsync("Test.Null", null!, TimeSpan.FromSeconds(1), _Texts
+            .CallTimeout)) // deliberate null
             .Throws<ArgumentNullException>();
-        await Assert.That(async () => await calls.RunAsync("Test.Null", static () => { }, TimeSpan.FromSeconds(1), null!)) // deliberate null
+        await Assert.That(async () => await calls.RunAsync("Test.Null", static () => { }, TimeSpan.FromSeconds(1),
+            null!)) // deliberate null
             .Throws<ArgumentNullException>();
     }
 
@@ -114,7 +123,8 @@ internal sealed class PluginCallsTests
 
     [Test]
     public async Task AWrongLimitDefinitionIsRefused() =>
-        await Assert.That(() => new PluginCalls(new LimitWriter(PluginLimits.CallTimeout).Limit, _Texts)).Throws<ArgumentException>();
+        await Assert.That(() => new PluginCalls(new LimitWriter(PluginLimits.CallTimeout).Limit, _Texts))
+            .Throws<ArgumentException>();
 
     #endregion
 
@@ -129,7 +139,8 @@ internal sealed class PluginCallsTests
         try
         {
             _ = await calls.RunTaskAsync("Test.Refused", () => gate.Task, _Short, _Texts.CallTimeout);
-            PluginCallResult refused = await calls.RunAsync("Test.Refused", () => { _ = Interlocked.Increment(ref started); }, _Short, _Texts.CallTimeout);
+            PluginCallResult refused = await calls.RunAsync("Test.Refused", () => { _ = Interlocked.Increment(ref started); },
+                _Short, _Texts.CallTimeout);
 
             await Assert.That(refused.Refused).IsTrue();
             await Assert.That(Volatile.Read(ref started)).IsEqualTo(0);
@@ -196,8 +207,10 @@ internal sealed class PluginCallsTests
             _ = await calls.RunTaskAsync("Test.A", () => gate.Task, _Short, _Texts.CallTimeout);
             _ = await calls.RunAsync("TEST.A", static () => { }, _Short, _Texts.CallTimeout);
             _ = await calls.RunAsync("test.a", static () => { }, _Short, _Texts.CallTimeout);
-            // The other plugin's call gets a generous limit: it proves that Test.B is not refused, not how fast the pool is.
-            PluginCallResult other = await calls.RunAsync("Test.B", static () => { }, TimeSpan.FromSeconds(30), _Texts.CallTimeout);
+            // The other plugin's call gets a generous limit: it proves that Test.B is not refused, not how fast the
+            // pool is.
+            PluginCallResult other = await calls.RunAsync("Test.B", static () => { }, TimeSpan.FromSeconds(30), _Texts
+                .CallTimeout);
 
             await Assert.That(faulted).IsEquivalentTo(["TEST.A"]);
             await Assert.That(calls.AbandonedCount("test.A")).IsEqualTo(1);

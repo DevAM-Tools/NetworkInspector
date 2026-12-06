@@ -1,20 +1,31 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest;
 
-/// <summary>Every state-changing control of the base pages is exactly one command with origin <c>ui</c>; looking, hovering, and
+/// <summary>Every state-changing control of the base pages is exactly one command with origin <c>ui</c>; looking,
+/// hovering, and
 /// dragging in between add none.</summary>
-/// <remarks>The view-only list names the controls that change only what this window shows (with the reason); the test fails
-/// on a control with zero entries that is not listed, on two or more entries, on a name the catalog does not list, and on a
-/// listed name no page shows any more (a stale list). The controls of a narrow bar (its chips, whose names carry the list's values,
-/// and its clear tool) count as view-only by their place: the narrowing lives in this window's session storage only. The sweep
-/// operates buttons, switches, tabs, and selects of the page area and the page's own top row; text inputs and the row actions that
-/// need a selection are proven by the page journeys (Settings, Messages, Jobs). Controls of one list that share their accessible name
+/// <remarks>The view-only list names the controls that change only what this window shows (with the reason); the test
+/// fails
+/// on a control with zero entries that is not listed, on two or more entries, on a name the catalog does not list, and
+/// on a
+/// listed name no page shows any more (a stale list). The controls of a narrow bar (its chips, whose names carry the
+/// list's values,
+/// and its clear tool) count as view-only by their place: the narrowing lives in this window's session storage only.
+/// The sweep
+/// operates buttons, switches, tabs, and selects of the page area and the page's own top row; text inputs and the row
+/// actions that
+/// need a selection are proven by the page journeys (Settings, Messages, Jobs). Controls of one list that share their
+/// accessible name
 /// and their hook (each license entry's expander, <c>data-test=entry-expand</c> named Show details; each entry's More,
 /// <c>data-test=list-more</c>) are one kind of control: the first of the
-/// list is operated and checked like any other, the rest are counted as seen, so a list of dozens of entries does not stretch the
-/// walk past its bounded waits; so is the entry the walk opened that way when a list growing at its top moves it to a later place
-/// (its expander then reads Hide details). Every other control is operated. The claim stays: each kind of control runs exactly one command or
+/// list is operated and checked like any other, the rest are counted as seen, so a list of dozens of entries does not
+/// stretch the
+/// walk past its bounded waits; so is the entry the walk opened that way when a list growing at its top moves it to a
+/// later place
+/// (its expander then reads Hide details). Every other control is operated. The claim stays: each kind of control runs
+/// exactly one command or
 /// is listed as view-only. Sync: the hook data-test=narrow-bar of Components/Shared/NarrowBar.razor.</remarks>
 [Category("Slow")] // Slow by design: an in-process sample, every base page, and one operation per control.
 [NotInParallel] // One operation per control with bounded waits: journeys beside it make those waits miss.
@@ -51,13 +62,17 @@ public sealed class UiParityTests : JourneyTest
     private const string _Controls =
         ":is(.ni-page-host, .ni-page-top) :is(button, [role=switch], [role=tab], select):visible:not([disabled]):not([aria-disabled=true])";
 
-    /// <summary>The list a control belongs to as one of several controls with its accessible name and its hook: <c>L|{hook}|{list id}</c>,
-    /// where the hook is the control's <c>data-test</c> (such as the More every entry of a base list page carries), or <c>tool:</c> and its
+    /// <summary>The list a control belongs to as one of several controls with its accessible name and its hook:
+    /// <c>L|{hook}|{list id}</c>,
+    /// where the hook is the control's <c>data-test</c> (such as the More every entry of a base list page carries), or
+    /// <c>tool:</c> and its
     /// <c>data-tool</c> (an entry's tool
     /// of an application's list), and the list is the nearest element that holds every control of the page area
     /// with that name and hook (marked once with <c>data-parity-list</c>); <c>O|{hook}</c> for a lone opened expander
-    /// (<c>aria-expanded=true</c>): the entry the walk opened through its list's first control, which a list that grows at its top
-    /// moves to a later place; null for a control without a hook or a name, and for any other control without such a sibling.</summary>
+    /// (<c>aria-expanded=true</c>): the entry the walk opened through its list's first control, which a list that grows
+    /// at its top
+    /// moves to a later place; null for a control without a hook or a name, and for any other control without such a
+    /// sibling.</summary>
     private const string _ListOf = "e => { const hookOf = (o) => o.getAttribute('data-test')"
         + " ?? (o.hasAttribute('data-tool') ? 'tool:' + o.getAttribute('data-tool') : null);"
         + " const hook = hookOf(e), name = e.getAttribute('aria-label');"
@@ -72,14 +87,17 @@ public sealed class UiParityTests : JourneyTest
         + " list.dataset.parityList ??= String(document.querySelectorAll('[data-parity-list]').length + 1);"
         + " return 'L|' + hook + '|' + list.dataset.parityList; }";
 
-    /// <summary>The <c>ui</c> entries of the command log after <paramref name="after"/>, without the Messages page's own seen mark.</summary>
+    /// <summary>The <c>ui</c> entries of the command log after <paramref name="after"/>, without the Messages page's
+    /// own seen mark.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="after">The last sequence already seen.</param>
     /// <returns>The entries, oldest first.</returns>
     private static async Task<List<(long Sequence, string Name)>> _UiEntriesAsync(UiSample sample, long after)
     {
-        // messages.markSeen is the Messages page's own mark while it shows unseen Warnings or Errors (at most once per second), not
-        // the answer to a control: a loaded machine emits Warnings during the walk, and the mark would land in whichever control's
+        // messages.markSeen is the Messages page's own mark while it shows unseen Warnings or Errors (at most once per
+        // second), not
+        // the answer to a control: a loaded machine emits Warnings during the walk, and the mark would land in
+        // whichever control's
         // window is open. Sync: MessagesPage._MarkSeenAsync.
         using JsonDocument log = JsonDocument.Parse(await Shells.RunAsync(sample, "commands.log", "{\"pageSize\":1000}"));
         return [.. log.RootElement.GetProperty("entries").EnumerateArray()
@@ -99,15 +117,18 @@ public sealed class UiParityTests : JourneyTest
             .DefaultIfEmpty(0).Max();
     }
 
-    /// <summary>Reads one fact of a control; a read that times out while the control is still there is tried once more with a longer
-    /// wait (a loaded machine), a control that is gone (the page rendered again) is skipped at once. Every skip is written to the test
+    /// <summary>Reads one fact of a control; a read that times out while the control is still there is tried once more
+    /// with a longer
+    /// wait (a loaded machine), a control that is gone (the page rendered again) is skipped at once. Every skip is
+    /// written to the test
     /// output, so a name reported as stale shows whether its control was skipped.</summary>
     /// <typeparam name="T">The fact's type.</typeparam>
     /// <param name="control">The control.</param>
     /// <param name="what">The fact and place, for the output.</param>
     /// <param name="read">The read, given its timeout in milliseconds.</param>
     /// <returns>Whether the read succeeded, and its value.</returns>
-    private static async Task<(bool Ok, T? Value)> _TryReadAsync<T>(ILocator control, string what, Func<float, Task<T>> read)
+    private static async Task<(bool Ok, T? Value)> _TryReadAsync<T>(ILocator control, string what, Func<float,
+        Task<T>> read)
     {
         foreach (float timeout in (float[])[5_000, 15_000])
         {
@@ -146,7 +167,8 @@ public sealed class UiParityTests : JourneyTest
         _ = await Shells.RunAsync(sample, "sample.job.count", "{\"to\":0,\"stepMilliseconds\":100}");
         _ = await Shells.RunAsync(sample, "profiles.create", "{\"name\":\"second\"}");
 
-        // A widget's Close closes at once, as one widget.close: with the question on, it would open a widget popup (ui.popup.open,
+        // A widget's Close closes at once, as one widget.close: with the question on, it would open a widget popup
+        // (ui.popup.open,
         // also one command) and keep the detached widget, whose dashboard controls then shift into the walk.
         await sample.SetSettingAsync("widgets.confirmClose", "false");
         await Page.SetViewportSizeAsync(1280, 900);
@@ -161,11 +183,13 @@ public sealed class UiParityTests : JourneyTest
 
         foreach (string pageId in _Pages)
         {
-            // Over REST (origin rest): some base pages sit in a collapsed menu group, and the count below is of ui entries only.
+            // Over REST (origin rest): some base pages sit in a collapsed menu group, and the count below is of ui
+            // entries only.
             await _ShowAsync(sample, pageId);
             if (pageId == "messages")
             {
-                // The list loads its rows a moment after the page shows; until then Copy all is disabled and the row has no Copy, so a
+                // The list loads its rows a moment after the page shows; until then Copy all is disabled and the row
+                // has no Copy, so a
                 // loaded machine would count the controls before them and report the view-only names as stale.
                 await Page.Locator("[data-tool=messages-copy-all]:not([aria-disabled=true])").WaitForAsync(new() { Timeout = 15_000 });
                 await Page.Locator(".ni-list-row").First.WaitForAsync(new() { Timeout = 15_000 });
@@ -182,8 +206,10 @@ public sealed class UiParityTests : JourneyTest
 
                 // The page may re-render after the last operation: a control that is gone is skipped.
                 ILocator indexed = control;
-                (bool named, string? label) = await _TryReadAsync(indexed, Invariant($"{pageId} #{index}: name"), async timeout =>
-                    await indexed.GetAttributeAsync("aria-label", new() { Timeout = timeout }) ?? await indexed.InnerTextAsync(new() { Timeout = timeout }));
+                (bool named, string? label) = await _TryReadAsync(indexed, Invariant($"{pageId} #{index}: name"),
+                    async timeout =>
+                    await indexed.GetAttributeAsync("aria-label", new() { Timeout = timeout }) ?? await indexed.InnerTextAsync(
+                        new() { Timeout = timeout }));
                 if (!named)
                 {
                     continue;
@@ -191,8 +217,10 @@ public sealed class UiParityTests : JourneyTest
 
                 string name = label!.Trim().Split('\n')[0].Trim(); // Non-null: the read succeeded.
 
-                // Pin the element whose name was read: a re-render between the read and the click (a widget popup leaving, a widget
-                // returning from its window) shifts the index, and the click would then reach another control than the one named.
+                // Pin the element whose name was read: a re-render between the read and the click (a widget popup
+                // leaving, a widget
+                // returning from its window) shifts the index, and the click would then reach another control than the
+                // one named.
                 string pin = Invariant($"{pageId}-{index}");
                 (bool pinned, _) = await _TryReadAsync(indexed, Invariant($"{pageId} '{name}': pin"), async timeout =>
                 {
@@ -213,8 +241,10 @@ public sealed class UiParityTests : JourneyTest
                     continue;
                 }
 
-                // A further control of a list whose kind (name and hook) was operated on this page already, or the entry the walk opened
-                // through that list (now named Hide details, moved down by a list that grew at its top): counted as seen.
+                // A further control of a list whose kind (name and hook) was operated on this page already, or the
+                // entry the walk opened
+                // through that list (now named Hide details, moved down by a list that grew at its top): counted as
+                // seen.
                 (bool listed, string? list) = await _TryReadAsync(target, Invariant($"{pageId} '{name}': list"), timeout =>
                     target.EvaluateAsync<string?>(_ListOf, null, new() { Timeout = timeout }));
                 if (!listed)
@@ -242,7 +272,8 @@ public sealed class UiParityTests : JourneyTest
 
                 long mark = await _MarkAsync(sample);
 
-                // Hovering adds nothing. A control the pointer cannot reach in time (a popover or an animation still covers it on a
+                // Hovering adds nothing. A control the pointer cannot reach in time (a popover or an animation still
+                // covers it on a
                 // loaded machine) is operated by keyboard instead: the count of commands is the same proof.
                 bool byKeyboard = false;
                 try
@@ -264,7 +295,8 @@ public sealed class UiParityTests : JourneyTest
                 {
                     if (await control.EvaluateAsync<string>("e => e.tagName", null, new() { Timeout = 10_000 }) == "SELECT")
                     {
-                        _ = await control.SelectOptionAsync(new SelectOptionValue { Index = 1 }, new() { Timeout = 10_000 });
+                        _ = await control.SelectOptionAsync(new SelectOptionValue { Index = 1 }, new() { Timeout =
+                            10_000 });
                     }
                     else if (byKeyboard)
                     {
@@ -278,8 +310,10 @@ public sealed class UiParityTests : JourneyTest
                 }
                 catch (TimeoutException)
                 {
-                    // The page rendered again and this control is gone; the next ones are counted. The floor below keeps a page
-                    // that loses all its controls from passing. A control that is still there and does not answer is a problem.
+                    // The page rendered again and this control is gone; the next ones are counted. The floor below
+                    // keeps a page
+                    // that loses all its controls from passing. A control that is still there and does not answer is a
+                    // problem.
                     if (await control.CountAsync() != 0)
                     {
                         problems.Add(Invariant($"{pageId} '{name}': does not react"));
@@ -300,14 +334,17 @@ public sealed class UiParityTests : JourneyTest
                     entries = await _UiEntriesAsync(sample, mark);
                 }
 
-                // A chip or the clear tool of a narrow bar narrows this window's list only, so it adds no entry and needs no name in
+                // A chip or the clear tool of a narrow bar narrows this window's list only, so it adds no entry and
+                // needs no name in
                 // the view-only list (its chips are named by the list's values).
                 bool viewOnly = entries.Count == 0 && (narrowing || _ViewOnly.ContainsKey(name));
                 if (entries.Count != 0 && _ViewOnly.ContainsKey(name))
                 {
-                    // A listed view-only control with an entry in its window: the output names the entry, so a stale report of this
+                    // A listed view-only control with an entry in its window: the output names the entry, so a stale
+                    // report of this
                     // name shows whether the control ran it or a late command of the window landed in its window.
-                    Console.WriteLine(Invariant($"PARITY {pageId} '{name}' is listed view-only and saw {string.Join(", ", entries.Select(static e => e.Name))}"));
+                    Console.WriteLine(Invariant(
+                        $"PARITY {pageId} '{name}' is listed view-only and saw {string.Join(", ", entries.Select(static e => e.Name))}"));
                 }
 
                 if (viewOnly && !narrowing)
@@ -316,7 +353,8 @@ public sealed class UiParityTests : JourneyTest
                 }
                 else if (!viewOnly && entries.Count != 1)
                 {
-                    problems.Add(Invariant($"{pageId} '{name}': {entries.Count} ui entries ({string.Join(", ", entries.Select(static e => e.Name))})"));
+                    problems.Add(Invariant(
+                        $"{pageId} '{name}': {entries.Count} ui entries ({string.Join(", ", entries.Select(static e => e.Name))})"));
                 }
                 else if (!viewOnly && !catalog.Contains(Invariant($"\"{entries[0].Name}\""), StringComparison.Ordinal))
                 {
@@ -329,7 +367,8 @@ public sealed class UiParityTests : JourneyTest
                     await Page.Locator(".ni-popup").First.WaitForAsync(new() { Timeout = 5_000 });
                 }
 
-                // An opened popup is closed over REST (origin rest, not counted); a popover closes with Escape; the page is shown again.
+                // An opened popup is closed over REST (origin rest, not counted); a popover closes with Escape; the
+                // page is shown again.
                 await Page.Keyboard.PressAsync("Escape");
                 ILocator popover = Page.Locator(".ni-popover:visible");
                 if (await popover.CountAsync() > 0)

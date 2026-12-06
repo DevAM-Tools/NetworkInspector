@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -18,7 +19,8 @@ namespace NetworkInspector.Core;
 /// result, which is why it is a startup cost and not a per-packet one.
 /// </para>
 /// <para>
-/// <b>Single-protocol keys only:</b> a key that maps to zero or to several protocols is left out of every cache. Several
+/// <b>Single-protocol keys only:</b> a key that maps to zero or to several protocols is left out of every cache.
+/// Several
 /// protocols for one key need the full table dispatch (it decides among them), so the caller must keep that fallback
 /// for keys the cache does not contain.
 /// </para>
@@ -114,7 +116,8 @@ public static class DispatchCacheHelper
     /// <param name="stack">The stack that owns the protocol table.</param>
     /// <param name="tableId">U64 protocol table to cache. An unknown id yields an empty array.</param>
     /// <returns>
-    /// Pairs of key and delegate for every single-protocol key whose protocol has a parse delegate; empty when the table
+    /// Pairs of key and delegate for every single-protocol key whose protocol has a parse delegate; empty when the
+    /// table
     /// does not exist. Not sorted by key; look up by linear scan.
     /// </returns>
     public static (ulong Key, ParseDelegate Parse)[] BuildU64SparseDelegateCache(
@@ -127,7 +130,8 @@ public static class DispatchCacheHelper
             return [];
         }
 
-        // The result size is unknown up front (only single-protocol keys qualify), so collect in a list and freeze once.
+        // The result size is unknown up front (only single-protocol keys qualify), so collect in a list and freeze
+        // once.
         List<(ulong Key, ParseDelegate Parse)> result = [];
         foreach (KeyValuePair<ulong, ReadOnlyMemory<ProtocolId>> kvp in entries)
         {
@@ -141,7 +145,8 @@ public static class DispatchCacheHelper
         return [.. result];
     }
 
-    /// <summary>Binds the immutable match at startup. Each invocation supplies its actual caller and dispatch depth.</summary>
+    /// <summary>Binds the immutable match at startup. Each invocation supplies its actual caller and dispatch
+    /// depth.</summary>
     /// <param name="stack">The stack whose table was inspected.</param>
     /// <param name="tableId">Table of the cached match.</param>
     /// <param name="key">Key of the cached match.</param>
@@ -218,7 +223,8 @@ public static class DispatchCacheHelper
     /// </summary>
     /// <param name="stack">The stack that owns the protocol table.</param>
     /// <param name="tableId">U64 protocol table to cache.</param>
-    /// <returns>Pairs of key and protocol id for every single-protocol key; empty when the table does not exist.</returns>
+    /// <returns>Pairs of key and protocol id for every single-protocol key; empty when the table does not
+    /// exist.</returns>
     public static (ulong Key, ProtocolId Id)[] BuildU64SparseIdCache(
         this Stack stack, ProtocolTableId tableId)
     {
@@ -259,7 +265,8 @@ public static class DispatchCacheHelper
     /// <see cref="ArgumentOutOfRangeException"/> instead of an array-ctor overflow or OOM.
     /// </summary>
     /// <param name="domainSize">Requested dense array length.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="domainSize"/> is not in <c>[1, 65536]</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="domainSize"/> is not in
+    /// <c>[1, 65536]</c>.</exception>
     private static void _ValidateDenseDomainSize(int domainSize)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(domainSize);

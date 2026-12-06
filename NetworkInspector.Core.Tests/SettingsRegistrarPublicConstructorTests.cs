@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// The public constructor of <see cref="SettingsRegistrar"/> and the <see cref="SettingScope"/> enumeration. Plugins create a
-/// registrar over a manager they own, so the constructor must validate and a <c>default</c> registrar must fail clearly.
+/// The public constructor of <see cref="SettingsRegistrar"/> and the <see cref="SettingScope"/> enumeration. Plugins
+/// create a
+/// registrar over a manager they own, so the constructor must validate and a <c>default</c> registrar must fail
+/// clearly.
 /// </summary>
 internal sealed class SettingsRegistrarPublicConstructorTests
 {
@@ -75,19 +78,31 @@ internal sealed class SettingsRegistrarPublicConstructorTests
             .WithMessage("The registrar was not created with a settings manager.");
         await Assert.That(() => default(SettingsRegistrar).RegisterSetting(Setting.Bool("a.b", "B", "a", true)))
             .Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterBoolSetting("a.c", "C", "a", true)).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterStringSetting("a.d", "D", "a", "x")).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterF64Setting("a.e", "E", "a", 1.5)).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterU64Setting("a.f", "F", "a", 1)).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterI64Setting("a.g", "G", "a", 1)).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterBytesSetting("a.h", "H", "a", [1])).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterEnumSetting("a.i", "I", "a", 0, EnumSettingMetadata.FromPairs([("x", 0)])))
+        await Assert.That(() => default(SettingsRegistrar).RegisterBoolSetting("a.c", "C", "a", true))
             .Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterBoolArraySetting("a.j", "J", "a", [])).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterStringArraySetting("a.k", "K", "a", [])).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterF64ArraySetting("a.l", "L", "a", [])).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterU64ArraySetting("a.m", "M", "a", [])).Throws<InvalidOperationException>();
-        await Assert.That(() => default(SettingsRegistrar).RegisterI64ArraySetting("a.n", "N", "a", [])).Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterStringSetting("a.d", "D", "a", "x"))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterF64Setting("a.e", "E", "a", 1.5))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterU64Setting("a.f", "F", "a", 1))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterI64Setting("a.g", "G", "a", 1))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterBytesSetting("a.h", "H", "a", [1]))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterEnumSetting("a.i", "I", "a", 0, EnumSettingMetadata
+            .FromPairs([("x", 0)])))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterBoolArraySetting("a.j", "J", "a", []))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterStringArraySetting("a.k", "K", "a", []))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterF64ArraySetting("a.l", "L", "a", []))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterU64ArraySetting("a.m", "M", "a", []))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => default(SettingsRegistrar).RegisterI64ArraySetting("a.n", "N", "a", []))
+            .Throws<InvalidOperationException>();
     }
 
     #endregion

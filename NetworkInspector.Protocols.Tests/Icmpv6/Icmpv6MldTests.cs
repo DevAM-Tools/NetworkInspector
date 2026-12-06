@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -19,7 +20,8 @@ internal sealed class Icmpv6MldTests
     /// <summary>Source address 2001:db8::2.</summary>
     private static readonly byte[] _SourceB = [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x02];
 
-    /// <summary>Builds an MLDv1 body: maximum response delay, reserved, multicast address (20 bytes after the ICMPv6 header).</summary>
+    /// <summary>Builds an MLDv1 body: maximum response delay, reserved, multicast address (20 bytes after the ICMPv6
+    /// header).</summary>
     private static byte[] _V1Body(ushort delayMs)
     {
         byte[] body = new byte[20];
@@ -28,8 +30,10 @@ internal sealed class Icmpv6MldTests
         return body;
     }
 
-    /// <summary>Builds an MLDv2 query body: response code, reserved, address, flags, QQIC, source count and sources.</summary>
-    private static byte[] _V2QueryBody(ushort responseCode, byte flags, byte qqic, ushort declaredSources, params byte[][] sources)
+    /// <summary>Builds an MLDv2 query body: response code, reserved, address, flags, QQIC, source count and
+    /// sources.</summary>
+    private static byte[] _V2QueryBody(ushort responseCode, byte flags, byte qqic, ushort declaredSources,
+        params byte[][] sources)
     {
         byte[] body = new byte[24 + (16 * sources.Length)];
         BinaryPrimitives.WriteUInt16BigEndian(body.AsSpan(0, 2), responseCode);
@@ -45,7 +49,8 @@ internal sealed class Icmpv6MldTests
         return body;
     }
 
-    /// <summary>Appends one multicast address record (type, auxiliary words, sources, auxiliary data) to <paramref name="records"/>.</summary>
+    /// <summary>Appends one multicast address record (type, auxiliary words, sources, auxiliary data) to
+    /// <paramref name="records"/>.</summary>
     private static void _AppendRecord(List<byte> records, byte type, byte[][] sources, byte[] auxData)
     {
         records.Add(type);

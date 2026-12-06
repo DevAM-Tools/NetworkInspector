@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -21,10 +22,12 @@ internal sealed class IPv6ExtensionLayerTests
     private static readonly EthernetLayer _Eth = new(_Dst, _Src);
 
     /// <summary>IPv6 source address 2001:db8::1.</summary>
-    private static readonly IPv6Address _SrcIp6 = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _SrcIp6 = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 1]);
 
     /// <summary>IPv6 destination address 2001:db8::2.</summary>
-    private static readonly IPv6Address _DstIp6 = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+    private static readonly IPv6Address _DstIp6 = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 2]);
 
     #endregion
 
@@ -38,7 +41,8 @@ internal sealed class IPv6ExtensionLayerTests
         await Assert.That(hbh.HeaderSize).IsEqualTo(8);
     }
 
-    /// <summary>The Hop-by-Hop layer reports protocol number 0, the value its outer layer's Next Header receives.</summary>
+    /// <summary>The Hop-by-Hop layer reports protocol number 0, the value its outer layer's Next Header
+    /// receives.</summary>
     [Test]
     public async Task HopByHopEmptyProtocolTypeIs0()
     {
@@ -112,8 +116,10 @@ internal sealed class IPv6ExtensionLayerTests
         byte[] buf = new byte[_Eth.HeaderSize + ip6.HeaderSize + hbh.HeaderSize + udp.HeaderSize];
         buf.AsSpan().Fill(0xFF);
 
-        bool first = FB.FrameStack.Start(_Eth).Then(ip6).Then(hbh).Then(udp).CreateWithFixedValues().Build([]).MoveNext(buf, out _);
-        bool second = FB.FrameStack.Start(_Eth).Then(ip6).Then(hbh).Then(udp).CreateWithFixedValues().Build([]).MoveNext(buf, out _);
+        bool first = FB.FrameStack.Start(_Eth).Then(ip6).Then(hbh).Then(udp).CreateWithFixedValues().Build([]).MoveNext(
+            buf, out _);
+        bool second = FB.FrameStack.Start(_Eth).Then(ip6).Then(hbh).Then(udp).CreateWithFixedValues().Build([])
+            .MoveNext(buf, out _);
 
         int hbhOffset = 14 + WireSizes.IPv6;
         await Assert.That(first).IsTrue();
@@ -123,7 +129,8 @@ internal sealed class IPv6ExtensionLayerTests
         await Assert.That(buf.AsSpan(hbhOffset + 5, 3).SequenceEqual(new byte[3])).IsTrue();
     }
 
-    /// <summary>One option byte above <see cref="IPv6HopByHopLayer.MaxOptionBytes"/> throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>One option byte above <see cref="IPv6HopByHopLayer.MaxOptionBytes"/> throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task HopByHopOptionsAbove2046Throws()
     {
@@ -132,7 +139,8 @@ internal sealed class IPv6ExtensionLayerTests
         await Assert.That(() => new IPv6HopByHopLayer(options)).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>Exactly <see cref="IPv6HopByHopLayer.MaxOptionBytes"/> option bytes give a 2048-byte header with HdrExtLen 255.</summary>
+    /// <summary>Exactly <see cref="IPv6HopByHopLayer.MaxOptionBytes"/> option bytes give a 2048-byte header with
+    /// HdrExtLen 255.</summary>
     [Test]
     public async Task HopByHopOptionsAt2046BuildWithMaximumHdrExtLen()
     {
@@ -255,7 +263,8 @@ internal sealed class IPv6ExtensionLayerTests
         await Assert.That(header.AsSpan(4, 4).SequenceEqual(new byte[4])).IsTrue();
     }
 
-    /// <summary>2045 type-specific data bytes, one above the 2044 that fit a 2048-byte header, throw <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>2045 type-specific data bytes, one above the 2044 that fit a 2048-byte header, throw
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task RoutingDataAboveMaximumThrows()
     {
@@ -559,7 +568,8 @@ internal sealed class IPv6ExtensionLayerTests
         await Assert.That(nextHeader).IsEqualTo((byte)60); // Destination Options
     }
 
-    /// <summary>The Next Header byte of the Destination Options header is patched to TCP (6) when TCP follows it.</summary>
+    /// <summary>The Next Header byte of the Destination Options header is patched to TCP (6) when TCP follows
+    /// it.</summary>
     [Test]
     public async Task DestinationOptionsNextHeaderPatchedToTcpInExtensionHeader()
     {
@@ -610,7 +620,8 @@ internal sealed class IPv6ExtensionLayerTests
         await Assert.That(rtNextHeader).IsEqualTo(IpProtocols.Udp);
     }
 
-    /// <summary>A TCP segment behind a Destination Options header carries a checksum that verifies to 0 over the IPv6 pseudo-header.</summary>
+    /// <summary>A TCP segment behind a Destination Options header carries a checksum that verifies to 0 over the IPv6
+    /// pseudo-header.</summary>
     [Test]
     public async Task DestinationOptionsThenTcpTcpChecksumIsValid()
     {
@@ -620,7 +631,8 @@ internal sealed class IPv6ExtensionLayerTests
         byte[] payload = [0x01, 0x02, 0x03, 0x04];
 
         byte[] buf = new byte[_Eth.HeaderSize + ip6.HeaderSize + dst.HeaderSize + tcp.HeaderSize + payload.Length];
-        FB.FrameStack.Start(_Eth).Then(ip6).Then(dst).Then(tcp).CreateWithFixedValues().Build(payload).MoveNext(buf, out _);
+        FB.FrameStack.Start(_Eth).Then(ip6).Then(dst).Then(tcp).CreateWithFixedValues().Build(payload).MoveNext(buf,
+            out _);
 
         // Verify TCP checksum (should be 0 after verification = valid)
         int tcpOffset = 14 + WireSizes.IPv6 + dst.HeaderSize;
@@ -650,7 +662,8 @@ internal sealed class IPv6ExtensionLayerTests
         await Assert.That(frag.ProtocolType).IsEqualTo((ushort)44);
     }
 
-    /// <summary><see cref="IPv6FragmentExtensionLayer.PatchFragmentHeader"/> with <c>moreFragments: true</c> sets the M bit (bit 0 of byte 3).</summary>
+    /// <summary><see cref="IPv6FragmentExtensionLayer.PatchFragmentHeader"/> with <c>moreFragments: true</c> sets the M
+    /// bit (bit 0 of byte 3).</summary>
     [Test]
     public async Task FragmentExtMFlagSetInWireFormat()
     {

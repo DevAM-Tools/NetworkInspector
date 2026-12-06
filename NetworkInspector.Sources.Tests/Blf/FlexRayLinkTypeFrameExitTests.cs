@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -96,7 +97,8 @@ internal sealed class FlexRayLinkTypeFrameExitTests
     [Test]
     public async Task TryParseDataFrameBufferTooShortReturnsFalse()
     {
-        bool ok = FlexRayLinkTypeFrame.TryParseDataFrame(new byte[FlexRayLinkTypeFrame.MinHeaderSize - 1], out _, out _);
+        bool ok = FlexRayLinkTypeFrame.TryParseDataFrame(new byte[FlexRayLinkTypeFrame.MinHeaderSize - 1], out _,
+            out _);
         await Assert.That(ok).IsFalse();
     }
 

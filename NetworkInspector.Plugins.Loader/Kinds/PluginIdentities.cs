@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Loader;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Plugins.Loader;
 internal static class PluginIdentities
 {
     /// <summary>
-    /// The identity of a row without a plugin identity (a missing path, a directly named file that is no plugin assembly):
+    /// The identity of a row without a plugin identity (a missing path, a directly named file that is no plugin
+    /// assembly):
     /// the last path segment as name and UI name, empty version, description, and entry type, no kinds, not built in.
     /// </summary>
     /// <param name="path">The configured or found path.</param>
@@ -23,6 +25,7 @@ internal static class PluginIdentities
             name = path;
         }
 
-        return new PluginIdentity(name, name, string.Empty, string.Empty, string.Empty, [], path, string.Empty, BuiltIn: false);
+        return new PluginIdentity(name, name, string.Empty, string.Empty, string.Empty, [], path, string.Empty,
+            BuiltIn: false);
     }
 }

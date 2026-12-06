@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
@@ -19,7 +20,8 @@ internal sealed class SignalMessageEncodingTests
     [Arguments(-1d, ulong.MaxValue)]
     public async Task Unsigned64PhysicalValuesKeepTheirWireBits(double physical, ulong expected)
     {
-        SignalMessageLayout layout = new() { ByteLength = 8, Signals = [new("v", "V", 0, 64, SignalEndian.Little, 1, 0, "")] };
+        SignalMessageLayout layout = new() { ByteLength = 8, Signals = [new("v", "V", 0, 64, SignalEndian.Little, 1, 0,
+            "")] };
         SignalMessageValueSet values = SignalMessageValueSet.For(layout).Set("v", physical);
         byte[] bytes = new byte[8];
         new SignalMessageLayer(layout, values).WriteHeader(bytes);
@@ -43,9 +45,11 @@ internal sealed class SignalMessageEncodingTests
     [Arguments(SignalEndian.Big, 7, 32, "FFFFFFFF")]
     [Arguments(SignalEndian.Little, 7, 64, "80FFFFFFFFFFFFFF7F")]
     [Arguments(SignalEndian.Big, 0, 64, "01FFFFFFFFFFFFFFFE")]
-    public async Task SignalFitsExactlyAndOneByteShortIsRejected(SignalEndian endian, int startBit, int width, string wireHex)
+    public async Task SignalFitsExactlyAndOneByteShortIsRejected(SignalEndian endian, int startBit, int width,
+        string wireHex)
     {
-        SignalSpec signal = new("v", "V", startBit, width, endian, 1, 0, "") { ValueEncoding = SignalValueEncoding.Float };
+        SignalSpec signal = new("v", "V", startBit, width, endian, 1, 0, "") { ValueEncoding = SignalValueEncoding
+            .Float };
         int length = wireHex.Length / 2;
         SignalMessageLayout layout = new() { Signals = [signal], ByteLength = length };
         SignalMessageLayer layer = new(layout, SignalMessageValueSet.For(layout).SetRaw("v", ulong.MaxValue));
@@ -54,7 +58,8 @@ internal sealed class SignalMessageEncodingTests
         await Assert.That(Convert.ToHexString(bytes)).IsEqualTo(wireHex);
 
         SignalMessageLayout shortLayout = new() { ByteLength = length - 1, Signals = [signal] };
-        await Assert.That(() => new SignalMessageLayer(shortLayout, SignalMessageValueSet.For(shortLayout))).Throws<ArgumentException>();
+        await Assert.That(() => new SignalMessageLayer(shortLayout, SignalMessageValueSet.For(shortLayout)))
+            .Throws<ArgumentException>();
     }
 
     /// <summary>
@@ -84,7 +89,8 @@ internal sealed class SignalMessageEncodingTests
     }
 
     /// <summary>
-    /// A constant signal (factor 0, offset 5) rejects any other physical value with <see cref="InvalidOperationException"/>,
+    /// A constant signal (factor 0, offset 5) rejects any other physical value with
+    /// <see cref="InvalidOperationException"/>,
     /// encodes its offset 5 as raw 0, and writes an explicit raw value unchanged, for every value encoding.
     /// </summary>
     /// <param name="encoding">Value encoding of the 32-bit signal.</param>
@@ -114,7 +120,8 @@ internal sealed class SignalMessageEncodingTests
     [Test]
     public async Task LayersOwnTheirBytesAcrossParallelWritesAndCallerUpdates()
     {
-        SignalMessageLayout layout = new() { ByteLength = 2, Signals = [new("v", "V", 0, 8, SignalEndian.Little, 1, 0, "")] };
+        SignalMessageLayout layout = new() { ByteLength = 2, Signals = [new("v", "V", 0, 8, SignalEndian.Little, 1, 0,
+            "")] };
         SignalMessageValueSet values = SignalMessageValueSet.For(layout).SetRaw("v", 255);
         SignalMessageLayer original = new(layout, values);
         SignalMessageLayer updated = new(layout, values.SetRaw("v", 2));
@@ -142,7 +149,8 @@ internal sealed class SignalMessageEncodingTests
 
     #region Mux group construction
 
-    /// <summary>A group built with the two-argument constructor keeps its value and signals and renders them for its selector.</summary>
+    /// <summary>A group built with the two-argument constructor keeps its value and signals and renders them for its
+    /// selector.</summary>
     [Test]
     public async Task MuxGroupConstructorSignalsRenderWhenTheSelectorMatches()
     {
@@ -156,7 +164,8 @@ internal sealed class SignalMessageEncodingTests
         };
         byte[] bytes = [0xAA, 0xAA];
 
-        new SignalMessageLayer(layout, SignalMessageValueSet.For(layout).SetRaw("m", 1).SetRaw("v", 0x5C)).WriteHeader(bytes);
+        new SignalMessageLayer(layout, SignalMessageValueSet.For(layout).SetRaw("m", 1).SetRaw("v", 0x5C)).WriteHeader(
+            bytes);
 
         await Assert.That(group.MuxValue).IsEqualTo(1UL);
         await Assert.That(group.Signals.Length).IsEqualTo(1);
@@ -191,9 +200,11 @@ internal sealed class SignalMessageEncodingTests
     /// <param name="factor">Scaling factor.</param>
     /// <returns>A layout of 8 bytes.</returns>
     private static SignalMessageLayout _OneSignal(int width, SignalValueEncoding encoding, double factor = 1)
-        => new() { ByteLength = 8, Signals = [new("v", "V", 0, width, SignalEndian.Little, factor, 0, "") { ValueEncoding = encoding }] };
+        => new() { ByteLength = 8, Signals = [new("v", "V", 0, width, SignalEndian.Little, factor, 0,
+            "") { ValueEncoding = encoding }] };
 
-    /// <summary>Encodes <paramref name="physical"/> into <paramref name="layout"/> and returns the 64-bit little-endian wire value.</summary>
+    /// <summary>Encodes <paramref name="physical"/> into <paramref name="layout"/> and returns the 64-bit little-endian
+    /// wire value.</summary>
     /// <param name="layout">Layout with a signal named <c>v</c>.</param>
     /// <param name="physical">Physical value of <c>v</c>.</param>
     /// <returns>The first 8 payload bytes as a little-endian number.</returns>
@@ -204,7 +215,8 @@ internal sealed class SignalMessageEncodingTests
         return BinaryPrimitives.ReadUInt64LittleEndian(bytes);
     }
 
-    /// <summary>NaN and both infinities are rejected for every encoding, with the signal named, before any cast.</summary>
+    /// <summary>NaN and both infinities are rejected for every encoding, with the signal named, before any
+    /// cast.</summary>
     [Test]
     [Arguments(double.NaN, SignalValueEncoding.Unsigned)]
     [Arguments(double.PositiveInfinity, SignalValueEncoding.Signed)]
@@ -215,12 +227,14 @@ internal sealed class SignalMessageEncodingTests
     {
         SignalMessageLayout layout = _OneSignal(64, encoding);
 
-        ArgumentOutOfRangeException? error = await Assert.That(() => _EncodeOne(layout, physical)).Throws<ArgumentOutOfRangeException>();
+        ArgumentOutOfRangeException? error = await Assert.That(() => _EncodeOne(layout, physical))
+            .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(error?.Message).Contains("Signal 'v' value must be finite.");
     }
 
-    /// <summary>A finite value whose inverse scaling overflows to an infinity is rejected instead of being cast.</summary>
+    /// <summary>A finite value whose inverse scaling overflows to an infinity is rejected instead of being
+    /// cast.</summary>
     [Test]
     [Arguments(SignalValueEncoding.Unsigned, 64)]
     [Arguments(SignalValueEncoding.Float, 64)]
@@ -229,7 +243,8 @@ internal sealed class SignalMessageEncodingTests
     {
         SignalMessageLayout layout = _OneSignal(width, encoding, factor: 1e-300);
 
-        ArgumentOutOfRangeException? error = await Assert.That(() => _EncodeOne(layout, 1e300)).Throws<ArgumentOutOfRangeException>();
+        ArgumentOutOfRangeException? error = await Assert.That(() => _EncodeOne(layout, 1e300))
+            .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(error?.Message).Contains("'v'");
     }
@@ -253,7 +268,8 @@ internal sealed class SignalMessageEncodingTests
     [Arguments(SignalValueEncoding.Unsigned, 8, 254.5d, 0xFFUL)]
     [Arguments(SignalValueEncoding.Unsigned, 8, -128d, 0x80UL)]
     [Arguments(SignalValueEncoding.Unsigned, 64, -9223372036854775808d, 0x8000000000000000UL)]
-    public async Task IntegerAtItsWidthLimitBuilds(SignalValueEncoding encoding, int width, double physical, ulong expected)
+    public async Task IntegerAtItsWidthLimitBuilds(SignalValueEncoding encoding, int width, double physical,
+        ulong expected)
     {
         ulong mask = width == 64
             ? ulong.MaxValue
@@ -264,7 +280,8 @@ internal sealed class SignalMessageEncodingTests
         await Assert.That(wire & mask).IsEqualTo(expected);
     }
 
-    /// <summary>A value one step outside the signal width, or outside the 64-bit range, is rejected instead of being masked.</summary>
+    /// <summary>A value one step outside the signal width, or outside the 64-bit range, is rejected instead of being
+    /// masked.</summary>
     [Test]
     [Arguments(SignalValueEncoding.Signed, 8, 128d, "exceeds 8-bit range")]
     [Arguments(SignalValueEncoding.Signed, 8, -129d, "exceeds 8-bit range")]
@@ -275,11 +292,13 @@ internal sealed class SignalMessageEncodingTests
     [Arguments(SignalValueEncoding.Unsigned, 8, -129d, "exceeds 8-bit range")]
     [Arguments(SignalValueEncoding.Unsigned, 64, 18446744073709551616d, "exceeds 64-bit range")]
     [Arguments(SignalValueEncoding.Unsigned, 64, -1e19, "exceeds 64-bit range")]
-    public async Task IntegerBeyondItsWidthIsRejected(SignalValueEncoding encoding, int width, double physical, string reason)
+    public async Task IntegerBeyondItsWidthIsRejected(SignalValueEncoding encoding, int width, double physical,
+        string reason)
     {
         SignalMessageLayout layout = _OneSignal(width, encoding);
 
-        ArgumentOutOfRangeException? error = await Assert.That(() => _EncodeOne(layout, physical)).Throws<ArgumentOutOfRangeException>();
+        ArgumentOutOfRangeException? error = await Assert.That(() => _EncodeOne(layout, physical))
+            .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(error?.Message).Contains("'v'");
         await Assert.That(error?.Message).Contains(reason);
@@ -289,7 +308,8 @@ internal sealed class SignalMessageEncodingTests
 
     #region Scaling parameters
 
-    /// <summary>A NaN or infinite factor or offset is rejected when the spec is created or changed with <c>with</c>.</summary>
+    /// <summary>A NaN or infinite factor or offset is rejected when the spec is created or changed with
+    /// <c>with</c>.</summary>
     [Test]
     [Arguments(double.NaN, 0d, "Factor")]
     [Arguments(double.PositiveInfinity, 0d, "Factor")]
@@ -297,7 +317,8 @@ internal sealed class SignalMessageEncodingTests
     [Arguments(1d, double.NegativeInfinity, "Offset")]
     public async Task NonFiniteScalingIsRejectedAtConstruction(double factor, double offset, string paramName)
     {
-        ArgumentOutOfRangeException? created = await Assert.That(() => new SignalSpec("v", "V", 0, 8, SignalEndian.Little, factor, offset, ""))
+        ArgumentOutOfRangeException? created = await Assert.That(() => new SignalSpec("v", "V", 0, 8, SignalEndian.Little,
+            factor, offset, ""))
             .Throws<ArgumentOutOfRangeException>();
         SignalSpec valid = new("v", "V", 0, 8, SignalEndian.Little, 1, 0, "");
         ArgumentOutOfRangeException? changed = await Assert.That(() => valid with { Factor = factor, Offset = offset })
@@ -307,7 +328,8 @@ internal sealed class SignalMessageEncodingTests
         await Assert.That(changed?.ParamName).IsEqualTo(paramName);
     }
 
-    /// <summary>Finite scaling, the constant factor zero included, is kept unchanged by construction and <c>with</c>.</summary>
+    /// <summary>Finite scaling, the constant factor zero included, is kept unchanged by construction and
+    /// <c>with</c>.</summary>
     [Test]
     public async Task FiniteScalingIsKept()
     {
@@ -324,7 +346,8 @@ internal sealed class SignalMessageEncodingTests
 
     #region Mux selector width
 
-    /// <summary>Builds a layout with a 2-bit selector at bit 0 and one group per value in <paramref name="groupValues"/>.</summary>
+    /// <summary>Builds a layout with a 2-bit selector at bit 0 and one group per value in
+    /// <paramref name="groupValues"/>.</summary>
     /// <param name="width">Selector width in bits.</param>
     /// <param name="groupValues">Selector values of the groups.</param>
     /// <returns>A layout of 8 bytes.</returns>
@@ -346,7 +369,8 @@ internal sealed class SignalMessageEncodingTests
         byte[] bytes = new byte[8];
 
         new SignalMessageLayer(fits, SignalMessageValueSet.For(fits).SetRaw("m", 3)).WriteHeader(bytes);
-        ArgumentOutOfRangeException? error = await Assert.That(() => new SignalMessageLayer(tooWide, SignalMessageValueSet.For(tooWide).SetRaw("m", 0)))
+        ArgumentOutOfRangeException? error = await Assert.That(() => new SignalMessageLayer(tooWide,
+            SignalMessageValueSet.For(tooWide).SetRaw("m", 0)))
             .Throws<ArgumentOutOfRangeException>();
         await Assert.That(bytes[0]).IsEqualTo((byte)0x03);
         await Assert.That(error?.ParamName).IsEqualTo("MuxGroups");
@@ -356,20 +380,23 @@ internal sealed class SignalMessageEncodingTests
         await Assert.That(BinaryPrimitives.ReadUInt64LittleEndian(bytes)).IsEqualTo(ulong.MaxValue);
     }
 
-    /// <summary>A raw selector value wider than the selector is rejected instead of being masked onto another group.</summary>
+    /// <summary>A raw selector value wider than the selector is rejected instead of being masked onto another
+    /// group.</summary>
     [Test]
     public async Task RawSelectorValueMustFitTheSelectorWidth()
     {
         SignalMessageLayout layout = _MuxLayout(2, 0);
 
-        ArgumentOutOfRangeException? error = await Assert.That(() => new SignalMessageLayer(layout, SignalMessageValueSet.For(layout).SetRaw("m", 4)))
+        ArgumentOutOfRangeException? error = await Assert.That(() => new SignalMessageLayer(layout,
+            SignalMessageValueSet.For(layout).SetRaw("m", 4)))
             .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(error?.ParamName).IsEqualTo("values");
         await Assert.That(error?.Message).Contains("Multiplexer selector 'm' value 4 exceeds its 2-bit maximum 3.");
     }
 
-    /// <summary>A physical selector value rounds half away from zero and must be finite, non-negative and fit the width.</summary>
+    /// <summary>A physical selector value rounds half away from zero and must be finite, non-negative and fit the
+    /// width.</summary>
     [Test]
     [Arguments(2.5d, true)]
     [Arguments(3d, true)]
@@ -391,7 +418,8 @@ internal sealed class SignalMessageEncodingTests
         }
         else
         {
-            ArgumentOutOfRangeException? error = await Assert.That(() => new SignalMessageLayer(layout, values)).Throws<ArgumentOutOfRangeException>();
+            ArgumentOutOfRangeException? error = await Assert.That(() => new SignalMessageLayer(layout, values))
+                .Throws<ArgumentOutOfRangeException>();
             await Assert.That(error?.Message).Contains("Multiplexer selector 'm'");
         }
     }

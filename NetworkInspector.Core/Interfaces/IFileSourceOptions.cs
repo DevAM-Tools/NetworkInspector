@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Interfaces;
 
@@ -18,9 +19,11 @@ public interface IFileSourceOptions
 
     /// <summary>
     /// Maximum file size in bytes for in-memory preloading.
-    /// Files larger than this are not loaded into memory: PCAPNG and BLF memory-map them, ASC reads its lines from disk.
+    /// Files larger than this are not loaded into memory: PCAPNG and BLF memory-map them, ASC reads its lines from
+    /// disk.
     /// <see langword="null"/> means never preload (always the memory-mapped or disk-backed path).
-    /// The shipped implementations reject a negative value with <see cref="ArgumentOutOfRangeException"/> when the option
+    /// The shipped implementations reject a negative value with <see cref="ArgumentOutOfRangeException"/> when the
+    /// option
     /// is set, so a negative budget never reaches a source.
     /// </summary>
     long? PreloadBudget

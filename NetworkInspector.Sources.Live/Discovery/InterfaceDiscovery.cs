@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Discovery;
 
@@ -20,13 +21,15 @@ internal static class InterfaceDiscovery
 
     #region Discovery and correlation
 
-    /// <summary>Enumerates and correlates local capture interfaces while enforcing <see cref="LiveLimits.MaxInterfaces"/>.</summary>
+    /// <summary>Enumerates and correlates local capture interfaces while enforcing
+    /// <see cref="LiveLimits.MaxInterfaces"/>.</summary>
     /// <param name="native">Native capture abstraction (real or test double).</param>
     /// <param name="osProvider">Operating-system adapter metadata provider.</param>
     /// <param name="options">Live source options supplying <see cref="LiveSourceOptions.MaxInterfaces"/>.</param>
     /// <param name="interfaces">Correlated interface snapshots when returning <see langword="true"/>.</param>
     /// <param name="error">Structured error when returning <see langword="false"/>.</param>
-    /// <returns><see langword="true"/> on success (including zero interfaces); <see langword="false"/> on driver, permission, or limit error.</returns>
+    /// <returns><see langword="true"/> on success (including zero interfaces); <see langword="false"/> on driver,
+    /// permission, or limit error.</returns>
     internal static bool TryList(
         IPcapNative native,
         IOsNetworkInterfaceProvider osProvider,
@@ -52,7 +55,8 @@ internal static class InterfaceDiscovery
             ? int.MaxValue - 1
             : (int)Math.Min(maxIfLimit.Ceiling, int.MaxValue - 1);
 
-        if (!native.TryFindAllDevs(maxCount, out List<NativePcapDevice>? rawDevices, out string? nativeError, out bool limitExceeded))
+        if (!native.TryFindAllDevs(maxCount, out List<NativePcapDevice>? rawDevices, out string? nativeError,
+            out bool limitExceeded))
         {
             if (limitExceeded)
             {
@@ -130,7 +134,8 @@ internal static class InterfaceDiscovery
         return new LiveCaptureError(LiveCaptureErrorCode.ActivationFailed, clean);
     }
 
-    /// <summary>Correlates one raw <see cref="NativePcapDevice"/> against OS adapters by GUID, device name, or unicast IP.</summary>
+    /// <summary>Correlates one raw <see cref="NativePcapDevice"/> against OS adapters by GUID, device name, or unicast
+    /// IP.</summary>
     /// <param name="raw">Native device entry from <c>pcap_findalldevs</c>.</param>
     /// <param name="osAdapters">Snapshot of OS adapters.</param>
     /// <returns>Matching <see cref="OsAdapterSnapshot"/>, or <see langword="null"/> when none matches.</returns>
@@ -201,7 +206,8 @@ internal static class InterfaceDiscovery
         return null;
     }
 
-    /// <summary>Merges a raw native device entry with an optional correlated OS adapter into a sanitized <see cref="LiveInterfaceInfo"/>.</summary>
+    /// <summary>Merges a raw native device entry with an optional correlated OS adapter into a sanitized
+    /// <see cref="LiveInterfaceInfo"/>.</summary>
     /// <param name="raw">Native device entry.</param>
     /// <param name="osMatch">Optional correlated OS adapter.</param>
     /// <param name="index">Zero-based index used for fallback UI naming.</param>

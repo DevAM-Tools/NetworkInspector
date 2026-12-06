@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Protocols;
 
@@ -38,10 +39,12 @@ public readonly struct DispatchContext
     // The runtime may reorder fields (LayoutKind.Auto for managed structs), but the
     // total size remains 32 bytes regardless of ordering.
 
-    /// <summary>The reference-typed key: the <see cref="string"/> of a string dispatch, the backing array of a bytes dispatch, otherwise null.</summary>
+    /// <summary>The reference-typed key: the <see cref="string"/> of a string dispatch, the backing array of a bytes
+    /// dispatch, otherwise null.</summary>
     private readonly object? _RefKey;
 
-    /// <summary>The numeric key: the value of a <see cref="ulong"/> dispatch, 0 or 1 for a bool dispatch, otherwise 0.</summary>
+    /// <summary>The numeric key: the value of a <see cref="ulong"/> dispatch, 0 or 1 for a bool dispatch, otherwise
+    /// 0.</summary>
     private readonly ulong _NumericKey;
 
     /// <summary>
@@ -49,13 +52,18 @@ public readonly struct DispatchContext
     /// the invariant <c>Kind != None ⇔ TableId.IsValid</c> is enforced in one place.
     /// </summary>
     /// <param name="kind">The key type of the dispatch; <see cref="DispatchKeyKind.None"/> for no dispatch.</param>
-    /// <param name="tableId">The dispatch table; invalid exactly when <paramref name="kind"/> is <see cref="DispatchKeyKind.None"/>.</param>
+    /// <param name="tableId">The dispatch table; invalid exactly when <paramref name="kind"/> is
+    /// <see cref="DispatchKeyKind.None"/>.</param>
     /// <param name="numericKey">The numeric key, or 0 when the key is not numeric.</param>
     /// <param name="refKey">The reference-typed key, or null when the key is not a string or byte sequence.</param>
-    /// <param name="callerProtocolId">The protocol that triggered the dispatch, or <see cref="ProtocolId.Invalid"/>.</param>
-    /// <exception cref="ArgumentException"><paramref name="kind"/> is <see cref="DispatchKeyKind.None"/> but the table id is valid.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not <see cref="DispatchKeyKind.None"/> but the table id is invalid.</exception>
-    private DispatchContext(DispatchKeyKind kind, ProtocolTableId tableId, ulong numericKey, object? refKey, ProtocolId callerProtocolId)
+    /// <param name="callerProtocolId">The protocol that triggered the dispatch, or
+    /// <see cref="ProtocolId.Invalid"/>.</param>
+    /// <exception cref="ArgumentException"><paramref name="kind"/> is <see cref="DispatchKeyKind.None"/> but the table
+    /// id is valid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not <see cref="DispatchKeyKind.None"/>
+    /// but the table id is invalid.</exception>
+    private DispatchContext(DispatchKeyKind kind, ProtocolTableId tableId, ulong numericKey, object? refKey,
+        ProtocolId callerProtocolId)
     {
         if (kind == DispatchKeyKind.None)
         {
@@ -200,7 +208,8 @@ public readonly struct DispatchContext
     /// <summary>
     /// Retrieves the dispatch key as a <see cref="string"/>.
     /// </summary>
-    /// <param name="key">The string key; null when <see cref="Kind"/> is not <see cref="DispatchKeyKind.String"/>.</param>
+    /// <param name="key">The string key; null when <see cref="Kind"/> is not
+    /// <see cref="DispatchKeyKind.String"/>.</param>
     /// <returns><see langword="true"/> when <see cref="Kind"/> is <see cref="DispatchKeyKind.String"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetString([NotNullWhen(true)] out string? key)
@@ -234,7 +243,8 @@ public readonly struct DispatchContext
     /// <summary>
     /// Retrieves the dispatch key as a <see cref="bool"/>.
     /// </summary>
-    /// <param name="key">The bool key; <see langword="false"/> when <see cref="Kind"/> is not <see cref="DispatchKeyKind.Bool"/>.</param>
+    /// <param name="key">The bool key; <see langword="false"/> when <see cref="Kind"/> is not
+    /// <see cref="DispatchKeyKind.Bool"/>.</param>
     /// <returns><see langword="true"/> when <see cref="Kind"/> is <see cref="DispatchKeyKind.Bool"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetBool(out bool key)

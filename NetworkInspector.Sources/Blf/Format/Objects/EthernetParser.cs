@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format.Objects;
 
@@ -19,7 +20,8 @@ namespace NetworkInspector.Sources.Blf.Format.Objects;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Stateless and thread-safe; the only mutable object is the optional <see cref="FrameSlabAllocator"/> argument, which is
+/// Stateless and thread-safe; the only mutable object is the optional <see cref="FrameSlabAllocator"/> argument, which
+/// is
 /// not thread-safe and must be confined to the calling reader thread.
 /// </para>
 /// <para>
@@ -27,7 +29,8 @@ namespace NetworkInspector.Sources.Blf.Format.Objects;
 /// addresses, EtherType and VLAN tag separately), so it always writes a new buffer. Types 120 and 102 store the raw
 /// frame verbatim, so without a slab allocator they can alias the already decompressed container instead of copying
 /// (zero copy per frame; see <c>_SliceOrCopyEthernet</c>); with a slab allocator they copy into a slab so a held frame
-/// cannot pin a whole container. All header fields are read with sequential little-endian reads, never a struct overlay.
+/// cannot pin a whole container. All header fields are read with sequential little-endian reads, never a struct
+/// overlay.
 /// </para>
 /// </remarks>
 internal static class EthernetParser
@@ -102,7 +105,8 @@ internal static class EthernetParser
     /// <param name="frame">Ethernet bytes on success; empty on failure.</param>
     /// <param name="channel">Channel from the header (u16 LE at offset 6).</param>
     internal static bool TryParseType71(ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseType71(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseType71(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseType71(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -120,8 +124,10 @@ internal static class EthernetParser
             return false;
         }
 
-        // Header fields. The MAC addresses stay as spans over the input (no copy until they are written into the frame);
-        // EtherType, TPID and TCI are little-endian in the BLF struct and are converted to wire order when written below.
+        // Header fields. The MAC addresses stay as spans over the input (no copy until they are written into the
+        // frame);
+        // EtherType, TPID and TCI are little-endian in the BLF struct and are converted to wire order when written
+        // below.
         ReadOnlySpan<byte> srcMac = payload[0..6];
         channel = BinaryPrimitives.ReadUInt16LittleEndian(payload[6..]);
         ReadOnlySpan<byte> dstMac = payload[8..14];
@@ -139,7 +145,8 @@ internal static class EthernetParser
         // Vector writes tpid = 0 when the frame carried no tag. A tag with TCI 0 (priority 0, VID 0) is a real
         // 802.1Q tag and must survive, so only the TPID decides.
         bool hasVlan = tpid != 0;
-        // Wire layout: dst(6) + src(6) + [TPID(2) + TCI(2)] + EtherType(2) + payload. The BLF header stores src before dst,
+        // Wire layout: dst(6) + src(6) + [TPID(2) + TCI(2)] + EtherType(2) + payload. The BLF header stores src before
+        // dst,
         // so the order is swapped here. Every byte of the frame is written below.
         int frameLen = 12 + (hasVlan ? 4 : 0) + 2 + payloadLen;
         Memory<byte> buffer = FrameSlabAllocator.RentZeroed(slabs, frameLen);
@@ -163,7 +170,8 @@ internal static class EthernetParser
         offset += 2;
         innerPayload.CopyTo(ethernet[offset..]);
 
-        // frameLen is at least 14 (two MACs plus EtherType) by construction, so this size check currently always passes;
+        // frameLen is at least 14 (two MACs plus EtherType) by construction, so this size check currently always
+        // passes;
         // it mirrors the minimum frame size enforced for Types 120 and 102.
         frame = buffer;
         return frameLen >= _MinEthernetFrameSize;
@@ -279,7 +287,8 @@ internal static class EthernetParser
 
     /// <summary>
     /// Parses a Type 102 payload. Memory rules as for
-    /// <see cref="TryParseType120(ReadOnlySpan{byte}, ReadOnlyMemory{byte}, FrameSlabAllocator?, out ReadOnlyMemory{byte}, out ushort)"/>.
+    /// <see cref="TryParseType120(ReadOnlySpan{byte}, ReadOnlyMemory{byte}, FrameSlabAllocator?,
+    /// out ReadOnlyMemory{byte}, out ushort)"/>.
     /// </summary>
     internal static bool TryParseType102(
         ReadOnlySpan<byte> payload,
@@ -314,7 +323,8 @@ internal static class EthernetParser
 
     /// <summary>
     /// Reads Type 71 channel without reconstructing the Ethernet frame (used by the index scan, which builds no frame
-    /// bytes). The size check equals the one in <see cref="TryParseType71(ReadOnlySpan{byte}, out byte[], out ushort)"/>.
+    /// bytes). The size check equals the one in
+    /// <see cref="TryParseType71(ReadOnlySpan{byte}, out byte[], out ushort)"/>.
     /// </summary>
     internal static bool TryGetChannelType71(ReadOnlySpan<byte> payload, out ushort channel)
     {
@@ -330,7 +340,8 @@ internal static class EthernetParser
 
     /// <summary>
     /// Reads the channel of Type 120 (and 121–123) without reconstructing the Ethernet frame. Only the header size is
-    /// checked, not frame_length, so an object with a bad frame_length is still indexed here and fails later in the full
+    /// checked, not frame_length, so an object with a bad frame_length is still indexed here and fails later in the
+    /// full
     /// parse.
     /// </summary>
     internal static bool TryGetChannelType120(ReadOnlySpan<byte> payload, out ushort channel)
@@ -415,8 +426,10 @@ internal static class EthernetParser
     /// </summary>
     /// <remarks>
     /// Trade-off: aliasing avoids one copy and one allocation per frame, but every frame that is held keeps the whole
-    /// decompressed container array alive. The sequential reader therefore passes slabs when the slab option is set (copy
-    /// into a bounded slab); without slabs, and on random access (<c>FrameById</c> passes none) for objects that live in
+    /// decompressed container array alive. The sequential reader therefore passes slabs when the slab option is set
+    /// (copy
+    /// into a bounded slab); without slabs, and on random access (<c>FrameById</c> passes none) for objects that live
+    /// in
     /// a decompressed container, the frame aliases the container. The caller has already checked that
     /// <c>headerSize + actualLen</c> lies inside <paramref name="payload"/>.
     /// </remarks>
@@ -436,7 +449,8 @@ internal static class EthernetParser
             return region;
         }
 
-        // A span cannot be compared to a memory for identity; equal length is the contract that the caller passed a memory
+        // A span cannot be compared to a memory for identity; equal length is the contract that the caller passed a
+        // memory
         // over the same bytes as the span (BlfObjectInfo builds both from one buffer, or leaves the memory empty).
         if (payloadMemory.Length == payload.Length && payloadMemory.Length >= headerSize + actualLen)
         {

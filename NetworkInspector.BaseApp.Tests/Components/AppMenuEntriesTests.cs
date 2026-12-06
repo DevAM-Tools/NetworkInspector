@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The application's app menu entries while it runs: add and the handle's removal, the change event, concurrent adds, the
+/// <summary>The application's app menu entries while it runs: add and the handle's removal, the change event,
+/// concurrent adds, the
 /// path rule, the owner check, and the node key check against the build-time and the other runtime entries.</summary>
 public sealed class AppMenuEntriesTests
 {
@@ -57,7 +59,8 @@ public sealed class AppMenuEntriesTests
         await Task.WhenAll(adders);
 
         await Assert.That(menu.Current.Length).IsEqualTo(200);
-        await Assert.That(menu.Current.Select(static entry => entry.Entry.Path).Distinct(StringComparer.Ordinal).Count()).IsEqualTo(200);
+        await Assert.That(menu.Current.Select(static entry => entry.Entry.Path).Distinct(StringComparer.Ordinal)
+            .Count()).IsEqualTo(200);
     }
 
     [Test]
@@ -88,7 +91,8 @@ public sealed class AppMenuEntriesTests
 
     [Test]
     public async Task ANullEntryIsRefused() =>
-        await Assert.That(() => new AppMenuEntries(new(), static () => null).Add(null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => new AppMenuEntries(new(), static () => null).Add(null!))
+            .Throws<ArgumentNullException>();
 
     [Test]
     public async Task NullArgumentsOfTheConstructorAreRefused()
@@ -103,7 +107,8 @@ public sealed class AppMenuEntriesTests
     [Arguments("Sample/More/Deep", "Sample/more", "The app menu path 'Sample/more' is an entry, and the path 'Sample/More/Deep' makes it a submenu; "
         + "give one of them another name. (Parameter 'entry')")]
     [Arguments("Sample/Entry", "sample/ENTRY", "The app menu path 'sample/ENTRY' names the same entry as the path 'Sample/Entry'. (Parameter 'entry')")]
-    public async Task ARuntimePathOnTheNodeOfABuildTimeEntryIsRefusedNamingBoth(string built, string added, string message)
+    public async Task ARuntimePathOnTheNodeOfABuildTimeEntryIsRefusedNamingBoth(string built, string added,
+        string message)
     {
         ShellContributions shell = new();
         shell.Add([], [new MenuContribution(_Entry(built), "Sample Application", FromPlugin: false)], [], raise: false);

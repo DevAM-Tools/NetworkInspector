@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Protocols;
 /// Decodes the plaintext record layer of DTLS 1.0 / 1.2 (13-byte record header, 12-byte handshake header); DTLS 1.3
 /// records with the unified header (RFC 9147) are rejected because their first byte is not a content type.
 /// Handshake headers are decoded only for records of epoch 0; later epochs are normally encrypted, so their record
-/// header is shown without handshake fields. A connection ID record (content type 25, RFC 9146) has a header of variable
+/// header is shown without handshake fields. A connection ID record (content type 25, RFC 9146) has a header of
+/// variable
 /// length: its first four header fields are shown, its length field is not, and the record walk ends there.
 /// Payloads are never decrypted or reassembled.
 /// <para>Field tree structure:</para>
@@ -118,11 +120,14 @@ public sealed partial class DtlsProtocol : IProtocol
 
     #region Populators
 
-    // Pre-allocated delegate; wired once in _OnStartCustom (build phase, not per packet). Converting the instance method
+    // Pre-allocated delegate; wired once in _OnStartCustom (build phase, not per packet). Converting the instance
+    // method
     // group to a delegate allocates on every conversion, so doing it per packet would add garbage on the parse path.
-    private LazyPopulator _Populator = null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
+    private LazyPopulator _Populator =
+        null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
@@ -166,7 +171,8 @@ public sealed partial class DtlsProtocol : IProtocol
         context.RecordProtocolPresence(_ProtocolId);
         context.RecordGroupPresence(_DtlsGroupId);
 
-        // Build summary from first record (the packet info and container title name only the first record of the datagram)
+        // Build summary from first record (the packet info and container title name only the first record of the
+        // datagram)
         string ctText = _GetContentTypeText(firstRecord.ContentType);
         string verText = _GetDtlsVersionText(firstRecord.Version);
 
@@ -210,7 +216,8 @@ public sealed partial class DtlsProtocol : IProtocol
     /// <see cref="_PopulateDtls"/> and <see cref="_ParseHandshake"/>, otherwise the index and the tree disagree.
     /// Work is bounded by the datagram size: every iteration advances by at least the 13-byte record header.
     /// </summary>
-    private static void _DetectHandshakeGroups(ReadOnlySpan<byte> span, out bool hasHandshake, out bool hasHandshakeFragment)
+    private static void _DetectHandshakeGroups(ReadOnlySpan<byte> span, out bool hasHandshake,
+        out bool hasHandshakeFragment)
     {
         hasHandshake = false;
         hasHandshakeFragment = false;
@@ -223,7 +230,8 @@ public sealed partial class DtlsProtocol : IProtocol
                 break;
             }
 
-            // A connection ID record has a different header, so its length field and the following record boundaries are
+            // A connection ID record has a different header, so its length field and the following record boundaries
+            // are
             // unknown; the walk ends here exactly as in _PopulateDtls.
             if (!record.IsValidContentType() || record.ContentType == _ContentTypeConnectionId)
             {
@@ -310,8 +318,10 @@ public sealed partial class DtlsProtocol : IProtocol
             recordContainer.Append(_EpochFieldId, FieldValue.NewU64(record.Epoch));
             recordContainer.Append(_SeqNumFieldId, FieldValue.NewU64(record.SequenceNumber));
 
-            // A connection ID record (RFC 9146) has a connection ID of negotiated length between the sequence number and
-            // the length field, so the 13-byte layout does not apply: the two bytes read as "length" would be part of the
+            // A connection ID record (RFC 9146) has a connection ID of negotiated length between the sequence number
+            // and
+            // the length field, so the 13-byte layout does not apply: the two bytes read as "length" would be part of
+            // the
             // connection ID. The fields before it are valid, the length is not shown, and the walk ends because neither
             // the end of this record nor the start of the next one can be found without the negotiated length.
             if (record.ContentType == _ContentTypeConnectionId)
@@ -325,7 +335,8 @@ public sealed partial class DtlsProtocol : IProtocol
             int recordEnd = Math.Min(recordStart + record.Length, span.Length);
 
             // Only a record of epoch 0 is plaintext. From the first key change on (epoch 1 and later) the record
-            // payload is encrypted, so its first bytes are ciphertext and decoding them as a handshake header would show
+            // payload is encrypted, so its first bytes are ciphertext and decoding them as a handshake header would
+            // show
             // meaningless fields. The record header is still shown.
             if (record.ContentType == _ContentTypeHandshake && record.Epoch == 0 && recordEnd > recordStart)
             {
@@ -351,7 +362,8 @@ public sealed partial class DtlsProtocol : IProtocol
     /// </summary>
     private void _ParseHandshake(in MutField container, ReadOnlySpan<byte> hsData)
     {
-        // DTLS handshake header: type(1) + length(3) + message_seq(2) + fragment_offset(3) + fragment_length(3) = 12 bytes
+        // DTLS handshake header: type(1) + length(3) + message_seq(2) + fragment_offset(3) + fragment_length(3) = 12
+        // bytes
         if (hsData.Length < 12)
         {
             return;

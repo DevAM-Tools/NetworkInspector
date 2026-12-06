@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
@@ -9,10 +10,14 @@ namespace NetworkInspector.Exporters.Tests.Helpers;
 internal readonly record struct BufferRow(int PacketId, int Index, byte[] Bytes);
 
 /// <summary>
-/// Reads the additional packet buffers back from the output of every packet exporter, with a reader per format that states the
-/// format's layout itself (a table, a Parquet file, a packet field, a column, a key, a cell, a dump) and never shares code or field
-/// number constants with the exporter, so a change of the writer fails a test instead of the reader following it. Every reader
-/// returns <see langword="null"/> when the output has no buffer content at all (no table, file, field, column, key, or dump), and
+/// Reads the additional packet buffers back from the output of every packet exporter, with a reader per format that
+/// states the
+/// format's layout itself (a table, a Parquet file, a packet field, a column, a key, a cell, a dump) and never shares
+/// code or field
+/// number constants with the exporter, so a change of the writer fails a test instead of the reader following it. Every
+/// reader
+/// returns <see langword="null"/> when the output has no buffer content at all (no table, file, field, column, key, or
+/// dump), and
 /// otherwise the rows in the order the format stores them.
 /// </summary>
 /// <remarks>Thread safety: stateless; every method works on its own file or text.</remarks>
@@ -20,7 +25,8 @@ internal static class BufferReaders
 {
     #region DuckDB and Parquet
 
-    /// <summary>Reads the table <c>packet_buffers(packet_id, buffer_index, bytes)</c> of a DuckDB export in stored order.</summary>
+    /// <summary>Reads the table <c>packet_buffers(packet_id, buffer_index, bytes)</c> of a DuckDB export in stored
+    /// order.</summary>
     /// <param name="path">The <c>.duckdb</c> file; the export must be finished.</param>
     /// <returns>The rows; <see langword="null"/> when the file has no such table.</returns>
     internal static List<BufferRow>? ReadDuckDb(string path)
@@ -39,7 +45,8 @@ internal static class BufferReaders
         return _ReadRows(connection, "SELECT packet_id, buffer_index, bytes FROM packet_buffers");
     }
 
-    /// <summary>Reads <c>packet_buffers.parquet</c> of a Parquet dataset in stored order, through an in-memory DuckDB.</summary>
+    /// <summary>Reads <c>packet_buffers.parquet</c> of a Parquet dataset in stored order, through an in-memory
+    /// DuckDB.</summary>
     /// <param name="directory">The dataset directory; the export must be finished.</param>
     /// <returns>The rows; <see langword="null"/> when the dataset has no such file.</returns>
     internal static List<BufferRow>? ReadParquet(string directory)
@@ -55,7 +62,8 @@ internal static class BufferReaders
         return _ReadRows(connection, Invariant($"SELECT packet_id, buffer_index, bytes FROM read_parquet('{file}')"));
     }
 
-    /// <summary>Reads <c>packet_buffers.parquet</c> of a Parquet dataset held in memory in stored order, without a database.</summary>
+    /// <summary>Reads <c>packet_buffers.parquet</c> of a Parquet dataset held in memory in stored order, without a
+    /// database.</summary>
     /// <param name="target">The target after the export; the export must be finished.</param>
     /// <returns>The rows; <see langword="null"/> when the dataset has no such entry.</returns>
     internal static async Task<List<BufferRow>?> ReadParquetAsync(MemoryExportTarget target)
@@ -73,14 +81,16 @@ internal static class BufferReaders
         List<BufferRow> rows = new(packetIds.Length);
         for (int i = 0; i < packetIds.Length; i++)
         {
-            // A NULL buffer would be an absent buffer: an empty buffer is an empty array, so a NULL is read as a failure of the writer.
+            // A NULL buffer would be an absent buffer: an empty buffer is an empty array, so a NULL is read as a
+            // failure of the writer.
             rows.Add(new BufferRow(packetIds[i], indexes[i], bytes[i] ?? throw new InvalidOperationException("A buffer row has no bytes.")));
         }
 
         return rows;
     }
 
-    /// <summary>Runs a query of three columns (packet id, buffer index, bytes) and returns its rows in result order.</summary>
+    /// <summary>Runs a query of three columns (packet id, buffer index, bytes) and returns its rows in result
+    /// order.</summary>
     /// <param name="connection">The open connection to query.</param>
     /// <param name="sql">The query; it selects the packet id, the buffer index, and the bytes, in that order.</param>
     /// <returns>The rows in result order.</returns>
@@ -92,7 +102,8 @@ internal static class BufferReaders
         List<BufferRow> rows = [];
         while (reader.Read())
         {
-            // A NULL BLOB would be an absent buffer: an empty buffer is an empty BLOB, so a NULL is read as a failure of the writer.
+            // A NULL BLOB would be an absent buffer: an empty buffer is an empty BLOB, so a NULL is read as a failure
+            // of the writer.
             using Stream stream = reader.GetStream(2);
             using MemoryStream copy = new();
             stream.CopyTo(copy);
@@ -110,7 +121,8 @@ internal static class BufferReaders
     #region PBF
 
     /// <summary>
-    /// Reads the repeated packet field 7 of every packet of a standard PBF file: a sub-message with the index (sub-field 1, varint)
+    /// Reads the repeated packet field 7 of every packet of a standard PBF file: a sub-message with the index
+    /// (sub-field 1, varint)
     /// and the bytes (sub-field 2). The packet id is the packet's field 1.
     /// </summary>
     /// <param name="file">The bytes of the PBF file written without compression.</param>
@@ -146,8 +158,10 @@ internal static class BufferReaders
     }
 
     /// <summary>
-    /// Reads the field 16 of every columnar block of a PBF file: a sub-message of three parallel columns. Sub-field 1 holds the packet
-    /// ids as a base value (its sub-field 1) and differences (its sub-field 2), both zigzag varints; sub-field 2 repeats the index as a
+    /// Reads the field 16 of every columnar block of a PBF file: a sub-message of three parallel columns. Sub-field 1
+    /// holds the packet
+    /// ids as a base value (its sub-field 1) and differences (its sub-field 2), both zigzag varints; sub-field 2
+    /// repeats the index as a
     /// varint; sub-field 3 repeats the bytes.
     /// </summary>
     /// <param name="file">The bytes of the PBF file written without compression.</param>
@@ -198,7 +212,8 @@ internal static class BufferReaders
     #region JSON, CSV, Text
 
     /// <summary>
-    /// Reads the <c>buffers</c> key of every packet object of a JSON document in any style: an array of <c>{"index":n,"bytes":"…"}</c>
+    /// Reads the <c>buffers</c> key of every packet object of a JSON document in any style: an array of
+    /// <c>{"index":n,"bytes":"…"}</c>
     /// records with standard Base64. The packet id is the key <c>id</c> (the compact style spells it <c>ID</c>).
     /// </summary>
     /// <param name="text">The JSON document.</param>
@@ -224,7 +239,8 @@ internal static class BufferReaders
             foreach (JsonElement buffer in buffers.EnumerateArray())
             {
                 rows.Add(new BufferRow(
-                    packetId, buffer.GetProperty("index").GetInt32(), Convert.FromBase64String(buffer.GetProperty("bytes").GetString()!)));
+                    packetId, buffer.GetProperty("index").GetInt32(), Convert.FromBase64String(buffer.GetProperty("bytes")
+                        .GetString()!)));
             }
         }
 
@@ -234,8 +250,10 @@ internal static class BufferReaders
     }
 
     /// <summary>
-    /// Reads the <c>buffers</c> column of a CSV written with comma delimiters and the packet number (<c>No.</c>) as its first column:
-    /// the cell is <c>&lt;index&gt;:&lt;HEX&gt;</c> records joined by <c>;</c>, empty for a packet without additional buffers.
+    /// Reads the <c>buffers</c> column of a CSV written with comma delimiters and the packet number (<c>No.</c>) as its
+    /// first column:
+    /// the cell is <c>&lt;index&gt;:&lt;HEX&gt;</c> records joined by <c>;</c>, empty for a packet without additional
+    /// buffers.
     /// </summary>
     /// <param name="text">The CSV text without a byte order mark.</param>
     /// <returns>The rows; <see langword="null"/> when the header has no <c>buffers</c> column.</returns>
@@ -249,7 +267,8 @@ internal static class BufferReaders
             return null;
         }
 
-        // The packet columns come first and hold no comma, so the cells up to the buffers column split safely; the field columns
+        // The packet columns come first and hold no comma, so the cells up to the buffers column split safely; the
+        // field columns
         // after them (texts) may hold commas and are not read.
         List<BufferRow> rows = [];
         foreach (string line in lines.Skip(1))
@@ -277,14 +296,18 @@ internal static class BufferReaders
     }
 
     /// <summary>
-    /// Reads the <c>Buffer i (n):</c> blocks of a text export: the title line, then one line per 16 bytes (offset, two spaces, hex
-    /// pairs). Checks the length in each title against the bytes it read. The text does not write the packet id, so the packet of a
+    /// Reads the <c>Buffer i (n):</c> blocks of a text export: the title line, then one line per 16 bytes (offset, two
+    /// spaces, hex
+    /// pairs). Checks the length in each title against the bytes it read. The text does not write the packet id, so the
+    /// packet of a
     /// block is the one whose <c>Packet N</c> header line precedes it (N is the 1-based position in the export).
     /// </summary>
     /// <param name="text">The text export.</param>
-    /// <param name="firstPacketId">The id of the first exported packet; the packet at position N has the id firstPacketId + N - 1.</param>
+    /// <param name="firstPacketId">The id of the first exported packet; the packet at position N has the id
+    /// firstPacketId + N - 1.</param>
     /// <returns>The rows; <see langword="null"/> when the text has no such block.</returns>
-    /// <exception cref="InvalidOperationException">The length in a block's title differs from the number of bytes of its dump.</exception>
+    /// <exception cref="InvalidOperationException">The length in a block's title differs from the number of bytes of
+    /// its dump.</exception>
     internal static List<BufferRow>? ReadText(string text, int firstPacketId)
     {
         string[] lines = text.Split('\n');
@@ -295,7 +318,8 @@ internal static class BufferReaders
             string line = lines[i];
             if (line.StartsWith("Packet ", StringComparison.Ordinal) && line.Contains("  [", StringComparison.Ordinal))
             {
-                packetId = firstPacketId + int.Parse(line.AsSpan(7, line.IndexOf(' ', 7) - 7), CultureInfo.InvariantCulture) - 1;
+                packetId = firstPacketId + int.Parse(line.AsSpan(7, line.IndexOf(' ', 7) - 7), CultureInfo
+                    .InvariantCulture) - 1;
                 continue;
             }
 
@@ -308,13 +332,15 @@ internal static class BufferReaders
 
             int open = line.IndexOf('(', StringComparison.Ordinal);
             int index = int.Parse(line.AsSpan(7, line.IndexOf(' ', 7) - 7), CultureInfo.InvariantCulture);
-            int declared = int.Parse(line.AsSpan(open + 1, line.IndexOf(')', StringComparison.Ordinal) - open - 1), CultureInfo.InvariantCulture);
+            int declared = int.Parse(line.AsSpan(open + 1, line.IndexOf(')', StringComparison.Ordinal) - open - 1),
+                CultureInfo.InvariantCulture);
             List<byte> bytes = [];
             while (i + 1 < lines.Length && IsDumpLine(lines[i + 1]))
             {
                 i++;
                 int split = lines[i].IndexOf("  ", StringComparison.Ordinal);
-                bytes.AddRange(_FromUpperHex(lines[i][(split + 2)..].Replace(" ", string.Empty, StringComparison.Ordinal)));
+                bytes.AddRange(_FromUpperHex(lines[i][(split + 2)..].Replace(" ", string.Empty, StringComparison
+                    .Ordinal)));
             }
 
             if (declared != bytes.Count)
@@ -331,7 +357,8 @@ internal static class BufferReaders
     }
 
     /// <summary>
-    /// Decodes hex digits like <see cref="Convert.FromHexString(string)"/> but only upper-case ones: the formats pin upper-case hex, and
+    /// Decodes hex digits like <see cref="Convert.FromHexString(string)"/> but only upper-case ones: the formats pin
+    /// upper-case hex, and
     /// the framework decoder would accept a writer that switched to lower case.
     /// </summary>
     /// <param name="hex">The digits, without separators.</param>
@@ -347,9 +374,11 @@ internal static class BufferReaders
         return Convert.FromHexString(hex);
     }
 
-    /// <summary>Whether a line is a dump line: an offset of four or more upper-case hex digits, two spaces, and hex pairs.</summary>
+    /// <summary>Whether a line is a dump line: an offset of four or more upper-case hex digits, two spaces, and hex
+    /// pairs.</summary>
     /// <param name="line">The text line.</param>
-    /// <returns><see langword="true"/> when the line has the shape of a dump line; otherwise <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the line has the shape of a dump line; otherwise
+    /// <see langword="false"/>.</returns>
     internal static bool IsDumpLine(string line)
     {
         int split = line.IndexOf("  ", StringComparison.Ordinal);

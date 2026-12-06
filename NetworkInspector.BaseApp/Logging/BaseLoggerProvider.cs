@@ -1,13 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Logging;
 
-/// <summary>Writes .NET log output of the host, the application, and plugins to the application's log file at the level of
+/// <summary>Writes .NET log output of the host, the application, and plugins to the application's log file at the level
+/// of
 /// <c>log.level</c>.</summary>
-/// <remarks>Thread safety: the level is one int written with <c>Volatile.Write</c> and read with <c>Volatile.Read</c>; the file
-/// reference is published once with <c>Volatile.Write</c> when the composition exists (before that, nothing is written).
+/// <remarks>Thread safety: the level is one int written with <c>Volatile.Write</c> and read with <c>Volatile.Read</c>;
+/// the file
+/// reference is published once with <c>Volatile.Write</c> when the composition exists (before that, nothing is
+/// written).
 /// <c>LogFile.Write</c> never blocks.
-/// <para>Security: every line passes the <see cref="SecretRedactor"/>, so a token or start key that a framework logs (a request URL
+/// <para>Security: every line passes the <see cref="SecretRedactor"/>, so a token or start key that a framework logs (a
+/// request URL
 /// with <c>/start?key=…</c>) is replaced by <c>***</c> before it reaches the disk.</para></remarks>
 /// <param name="time">The clock of the lines.</param>
 /// <param name="redactor">The redactor of the live secrets.</param>
@@ -33,7 +38,8 @@ internal sealed class BaseLoggerProvider(TimeProvider time, SecretRedactor redac
     /// <param name="log">The log file, or null when none could be opened.</param>
     public void Attach(LogFile? log) => Volatile.Write(ref _File, log);
 
-    /// <summary>Creates a logger for <paramref name="categoryName"/>; the category is written as the line's source.</summary>
+    /// <summary>Creates a logger for <paramref name="categoryName"/>; the category is written as the line's
+    /// source.</summary>
     /// <param name="categoryName">The category.</param>
     /// <returns>The logger.</returns>
     public ILogger CreateLogger(string categoryName) => new BaseLogger(this, categoryName);
@@ -41,7 +47,8 @@ internal sealed class BaseLoggerProvider(TimeProvider time, SecretRedactor redac
     /// <summary>Stops writing; the log file is owned by the composition and not disposed here.</summary>
     public void Dispose() => Volatile.Write(ref _File, null);
 
-    /// <summary>The level of <c>log.level</c>: <c>off</c> 0, <c>error</c> 1, <c>warning</c> 2, <c>information</c> 3, <c>debug</c> 4.</summary>
+    /// <summary>The level of <c>log.level</c>: <c>off</c> 0, <c>error</c> 1, <c>warning</c> 2, <c>information</c> 3,
+    /// <c>debug</c> 4.</summary>
     /// <param name="name">The enumeration name.</param>
     /// <returns>The .NET level.</returns>
     internal static LogLevel LevelOf(string? name) => name switch
@@ -76,11 +83,14 @@ internal sealed class BaseLoggerProvider(TimeProvider time, SecretRedactor redac
             where TState : notnull => null;
 
         /// <inheritdoc/>
-        public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None && (int)logLevel >= Volatile.Read(ref provider._Minimum)
-            && Volatile.Read(ref provider._Minimum) != (int)LogLevel.None && Volatile.Read(ref provider._File) is { Enabled: true };
+        public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None && (int)logLevel >= Volatile.Read(
+            ref provider._Minimum)
+            && Volatile.Read(ref provider._Minimum) != (int)LogLevel.None && Volatile.Read(ref provider
+                ._File) is { Enabled: true };
 
         /// <inheritdoc/>
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState,
+            Exception?, string> formatter)
         {
             ArgumentNullException.ThrowIfNull(formatter);
             LogFile? file = Volatile.Read(ref provider._File);
@@ -89,7 +99,8 @@ internal sealed class BaseLoggerProvider(TimeProvider time, SecretRedactor redac
                 return;
             }
 
-            // No stack trace in the line: the type and message say what failed; the hub keeps a full exception a component emits.
+            // No stack trace in the line: the type and message say what failed; the hub keeps a full exception a
+            // component emits.
             string text = formatter(state, exception);
             if (exception is not null)
             {

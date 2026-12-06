@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -59,7 +60,8 @@ internal sealed class FootprintSessionScenario : FootprintScenarioBase
         _Paths = new string[sources];
         for (int s = 0; s < sources; s++)
         {
-            _Paths[s] = CaptureWorkloads.CreateFile(CaptureWorkload.PcapngImix, perSource, _Stack, Invariant($"{Name}-{s}.pcapng"));
+            _Paths[s] = CaptureWorkloads.CreateFile(CaptureWorkload.PcapngImix, perSource, _Stack, Invariant(
+                $"{Name}-{s}.pcapng"));
             CaptureWorkloads.Verify(Name, CaptureWorkload.PcapngImix, _Paths[s], perSource);
         }
     }
@@ -84,7 +86,8 @@ internal sealed class FootprintSessionScenario : FootprintScenarioBase
         Session session = new(_Stack!);
         foreach (string path in _Paths)
         {
-            IRandomAccessFrameSource source = CaptureWorkloads.Open(CaptureWorkload.PcapngImix, path, blfCacheBudget: 0);
+            IRandomAccessFrameSource source = CaptureWorkloads.Open(CaptureWorkload.PcapngImix, path,
+                blfCacheBudget: 0);
             if (!session.TryAddFrameSource(source, out _, out SessionFailure? addFailure))
             {
                 source.Dispose();

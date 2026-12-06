@@ -1,16 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// SOME/IP service discovery: the container, the entries and options with their names and annotations, every diagnostic, the
+/// SOME/IP service discovery: the container, the entries and options with their names and annotations, every
+/// diagnostic, the
 /// packet summary, and the guarantee that the eager index agrees with the lazily expanded tree.
 /// </summary>
 internal sealed class SomeIpSdTests
 {
-    /// <summary>The full shipped example: service 0xF232 version 2 "ClimateControl" with the eventgroup 1 "ClimateEvents".</summary>
+    /// <summary>The full shipped example: service 0xF232 version 2 "ClimateControl" with the eventgroup 1
+    /// "ClimateEvents".</summary>
     private static string _FullExample => File.ReadAllText(ShippedConfigFixture.ExamplePath("someip", "full_service.json"));
 
     private static readonly byte[] _Ipv4 = [192, 168, 1, 100];
@@ -29,7 +32,8 @@ internal sealed class SomeIpSdTests
     public async Task ADiscoveryMessageIsExpandedLazilyAndHasNoRawPayloadField()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 30512).BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 30512)
+            .BuildFrame());
 
         await Assert.That(s.Count(packet, "someip_sd")).IsEqualTo(1);
         await Assert.That(s.Count(packet, "someip.payload")).IsEqualTo(0);
@@ -39,7 +43,8 @@ internal sealed class SomeIpSdTests
     public async Task TheContainerShowsTheFixedPartAndBothArraysWithTheirLengths()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 30512).BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 30512)
+            .BuildFrame());
 
         await Assert.That(s.U64s(packet, "someip_sd.flags")).IsEquivalentTo(_Items(0xC0UL));
         await Assert.That(s.U64s(packet, "someip_sd.reserved")).IsEquivalentTo(_Items(0UL));
@@ -56,10 +61,12 @@ internal sealed class SomeIpSdTests
     [Arguments((byte)0x00, false, false, false)]
     [Arguments((byte)0x1F, false, false, false)]
     [Arguments((byte)0x40, false, true, false)]
-    public async Task TheFlagsByteIsSplitIntoRebootUnicastAndInitialEvents(byte flags, bool reboot, bool unicast, bool initial)
+    public async Task TheFlagsByteIsSplitIntoRebootUnicastAndInitialEvents(byte flags, bool reboot, bool unicast,
+        bool initial)
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder { Flags = flags }.Offer(0x1234, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 30512).BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder { Flags = flags }.Offer(0x1234, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp,
+            30512).BuildFrame());
 
         await Assert.That(s.U64s(packet, "someip_sd.flags")[0]).IsEqualTo(flags);
         await ProtocolTestHelper.AssertBoolField(s.Stack, packet, "someip_sd.flags.reboot", reboot);
@@ -73,7 +80,8 @@ internal sealed class SomeIpSdTests
     public async Task IdenticalDiscoveryBytesShowTheActualIpDestinationInBothLabels(bool ipv6)
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        byte[] message = new SomeIpSdBuilder { Flags = 0x40 }.Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1).BuildMessage();
+        byte[] message = new SomeIpSdBuilder { Flags = 0x40 }.Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1)
+            .BuildMessage();
         byte[] unicastFrame = ipv6
             ? SomeIpFrames.UdpTo(message, new IPv6Address(0xFE80_0000_0000_0000, 2), 30490)
             : SomeIpFrames.UdpTo(message, new IPv4Address(0xC0A8_0102), 30490);
@@ -105,7 +113,8 @@ internal sealed class SomeIpSdTests
     public async Task EntryTypesAreNamedAndATtlOfZeroTurnsThemIntoStops(byte type, uint ttl, string expected)
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder().Entry(type, 0x1234, 1, 1, ttl, 0, count1: 1).Ipv4Option(_Ipv4, _Udp, 1).BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder().Entry(type, 0x1234, 1, 1, ttl, 0, count1: 1).Ipv4Option(_Ipv4,
+            _Udp, 1).BuildFrame());
 
         await ProtocolTestHelper.AssertDisplayText(s.Stack, packet, "someip_sd.entry.type", expected);
         await Assert.That(s.Count(packet, "someip_sd.error.entry_unknown")).IsEqualTo(0);
@@ -126,7 +135,8 @@ internal sealed class SomeIpSdTests
     public async Task EveryEntryFieldMatchesItsBytes()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder().Entry(0x01, 0x1234, 2, 3, 0x010203, 5, index1: 3, index2: 5, count1: 2, count2: 1)
+        Packet packet = s.Parse(new SomeIpSdBuilder().Entry(0x01, 0x1234, 2, 3, 0x010203, 5, index1: 3, index2: 5,
+            count1: 2, count2: 1)
             .Ipv4Option(_Ipv4, _Udp, 1).BuildFrame());
 
         await Assert.That(s.U64s(packet, "someip_sd.entry.index1")).IsEquivalentTo(_Items(3UL));
@@ -162,10 +172,12 @@ internal sealed class SomeIpSdTests
     [Arguments((byte)0, (byte)0, (byte)5, (byte)2, "5-6")]
     [Arguments((byte)0, (byte)0, (byte)0, (byte)0, "None")]
     [Arguments((byte)4, (byte)1, (byte)0, (byte)0, "4-4")]
-    public async Task TheOptionsAnEntryReferencesAreShownAsRuns(byte index1, byte count1, byte index2, byte count2, string expected)
+    public async Task TheOptionsAnEntryReferencesAreShownAsRuns(byte index1, byte count1, byte index2, byte count2,
+        string expected)
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder().Entry(0x00, 1, 1, 1, 3, 0, index1: index1, index2: index2, count1: count1, count2: count2).BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder().Entry(0x00, 1, 1, 1, 3, 0, index1: index1, index2: index2,
+            count1: count1, count2: count2).BuildFrame());
 
         await Assert.That(s.Strings(packet, "someip_sd.entry.options_referenced")).IsEquivalentTo(_Items(expected));
     }
@@ -176,7 +188,8 @@ internal sealed class SomeIpSdTests
         using SomeIpTestStack s = SomeIpTestStack.Create(_FullExample);
         Packet offer = s.Parse(new SomeIpSdBuilder().Offer(0xF232, 1, 2, 0, 3).Ipv4Option(_Ipv4, _Udp, 1).BuildFrame());
         Packet subscribe = s.Parse(new SomeIpSdBuilder().Subscribe(0xF232, 1, 2, 3, 1).BuildFrame());
-        Packet unknown = s.Parse(new SomeIpSdBuilder().Offer(0x2222, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1).BuildFrame());
+        Packet unknown = s.Parse(new SomeIpSdBuilder().Offer(0x2222, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1)
+            .BuildFrame());
 
         await ProtocolTestHelper.AssertDisplayText(s.Stack, offer, "someip_sd.entry.serviceid", "0xF232 (Climate Control)");
         await Assert.That(s.Strings(offer, "someip_sd.entry.service.name")).IsEquivalentTo(_Items("Climate Control"));
@@ -221,7 +234,8 @@ internal sealed class SomeIpSdTests
     public async Task OptionsHaveExactBoundariesAndLeaveNoBytesBehind()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3, count1: 2).Ipv4Option(_Ipv4, _Udp, 30512).ConfigurationOption("a=1").BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3, count1: 2).Ipv4Option(_Ipv4, _Udp, 30512)
+            .ConfigurationOption("a=1").BuildFrame());
 
         await Assert.That(s.ByteLengths(packet, "someip_sd.option")).IsEquivalentTo(_Items(12, 9));
         await Assert.That(s.Count(packet, "someip_sd.error.options_bytes_left")).IsEqualTo(0);
@@ -259,7 +273,8 @@ internal sealed class SomeIpSdTests
     public async Task AnUnknownOptionTypeShowsItsBytesAndTheNextOptionStillDecodes()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3, count1: 2).Option(0x7F, 9, 8, 7).Ipv4Option(_Ipv4, _Udp, 30512).BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3, count1: 2).Option(0x7F, 9, 8, 7).Ipv4Option(
+            _Ipv4, _Udp, 30512).BuildFrame());
 
         await ProtocolTestHelper.AssertDisplayText(s.Stack, packet, "someip_sd.option.type", "0x7F");
         await Assert.That(s.Count(packet, "someip_sd.option.data")).IsEqualTo(1);
@@ -272,7 +287,8 @@ internal sealed class SomeIpSdTests
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
         Packet v4 = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 30512).BuildFrame());
-        Packet v6 = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv6Option(_Ipv6, _Tcp, 30600, 0x26).BuildFrame());
+        Packet v6 = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv6Option(_Ipv6, _Tcp, 30600, 0x26)
+            .BuildFrame());
 
         await ProtocolTestHelper.AssertIPv4Field(s.Stack, v4, "someip_sd.option.ipv4", "192.168.1.100");
         await ProtocolTestHelper.AssertDisplayText(s.Stack, v4, "someip_sd.option.proto", "UDP (17)");
@@ -318,7 +334,8 @@ internal sealed class SomeIpSdTests
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
 
-        // Byte 13 is 0xF5: initial events (bit 7), reserved (bits 4-6) all set, counter 5. The option has 0x01 before the protocol.
+        // Byte 13 is 0xF5: initial events (bit 7), reserved (bits 4-6) all set, counter 5. The option has 0x01 before
+        // the protocol.
         Packet packet = s.Parse(new SomeIpSdBuilder().Entry(0x06, 0x1234, 1, 1, 3, 0x00F51234)
             .Option(0x04, 192, 168, 1, 100, 0x01, _Udp, 0x77, 0x30).BuildFrame());
 
@@ -379,7 +396,8 @@ internal sealed class SomeIpSdTests
         using SomeIpTestStack s = SomeIpTestStack.Create();
         foreach (byte flags in new byte[] { 0x00, 0x80, 0x85 })
         {
-            Packet packet = s.Parse(new SomeIpSdBuilder().Find(1, 1, 1, 1, 3).RawOptions(0, 2, type, flags, 0).BuildFrame());
+            Packet packet = s.Parse(new SomeIpSdBuilder().Find(1, 1, 1, 1, 3).RawOptions(0, 2, type, flags, 0)
+                .BuildFrame());
             await ProtocolTestHelper.AssertBoolField(s.Stack, packet, "someip_sd.option.discardable", (flags & 0x80) != 0);
             await Assert.That(s.U64s(packet, "someip_sd.option.reserved")).IsEquivalentTo(_Items((ulong)(flags & 0x7F)));
         }
@@ -391,7 +409,8 @@ internal sealed class SomeIpSdTests
         using SomeIpTestStack s = SomeIpTestStack.Create();
 
         // Option: length 4, type 1, reserved 0, then an item announcing 9 bytes while only 2 follow.
-        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).RawOptions(0x00, 0x04, 0x01, 0x00, 0x09, 0x41, 0x42).BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).RawOptions(0x00, 0x04, 0x01, 0x00, 0x09,
+            0x41, 0x42).BuildFrame());
 
         await Assert.That(s.Count(packet, "someip_sd.error.config_malformed")).IsEqualTo(1);
         await Assert.That(s.Count(packet, "someip_sd.option.config.item")).IsEqualTo(0);
@@ -401,7 +420,8 @@ internal sealed class SomeIpSdTests
     public async Task ALoadBalancingOptionShowsPriorityAndWeight()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).LoadBalancingOption(0x0102, 0x0304).BuildFrame());
+        Packet packet = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).LoadBalancingOption(0x0102, 0x0304)
+            .BuildFrame());
 
         await Assert.That(s.U64s(packet, "someip_sd.option.lb_priority")).IsEquivalentTo(_Items(258UL));
         await Assert.That(s.U64s(packet, "someip_sd.option.lb_weight")).IsEquivalentTo(_Items(772UL));
@@ -471,11 +491,16 @@ internal sealed class SomeIpSdTests
     public async Task AnAdjacentStopAndSubscribePreserveBothEntriesWithoutAnError()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet same = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Subscribe(0x1234, 1, 1, 3, 2).BuildFrame());
-        Packet counter = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Subscribe(0x1234, 1, 1, 3, 2, counter: 1).BuildFrame());
-        Packet major = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Subscribe(0x1234, 1, 2, 3, 2).BuildFrame());
-        Packet other = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Subscribe(0x1234, 1, 1, 3, 3).BuildFrame());
-        Packet apart = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Offer(0x1234, 1, 1, 0, 3).Subscribe(0x1234, 1, 1, 3, 2)
+        Packet same = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Subscribe(0x1234, 1, 1, 3, 2)
+            .BuildFrame());
+        Packet counter = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Subscribe(0x1234, 1, 1, 3, 2,
+            counter: 1).BuildFrame());
+        Packet major = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Subscribe(0x1234, 1, 2, 3, 2)
+            .BuildFrame());
+        Packet other = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Subscribe(0x1234, 1, 1, 3, 3)
+            .BuildFrame());
+        Packet apart = s.Parse(new SomeIpSdBuilder().Subscribe(0x1234, 1, 1, 0, 2).Offer(0x1234, 1, 1, 0, 3).Subscribe(
+            0x1234, 1, 1, 3, 2)
             .Ipv4Option(_Ipv4, _Udp, 1).BuildFrame());
 
         await Assert.That(s.U64s(same, "someip_sd.entry.ttl")).IsEquivalentTo(_Items(0UL, 3UL));
@@ -491,8 +516,10 @@ internal sealed class SomeIpSdTests
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
         Packet wrongLength = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Option(0x04, 1, 2, 3, 4).BuildFrame());
-        Packet multicastTcp = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Tcp, 1, 0x14).BuildFrame());
-        Packet bytesLeft = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1).RawOptions(1, 2).BuildFrame());
+        Packet multicastTcp = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Tcp, 1, 0x14)
+            .BuildFrame());
+        Packet bytesLeft = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1).RawOptions(1,
+            2).BuildFrame());
 
         await Assert.That(s.Count(wrongLength, "someip_sd.error.option_wrong_length")).IsEqualTo(1);
         await Assert.That(s.Count(wrongLength, "someip_sd.option.data")).IsEqualTo(1);
@@ -504,7 +531,8 @@ internal sealed class SomeIpSdTests
     [Test]
     [Arguments(271, 271, false)]
     [Arguments(272, 271, true)]
-    public async Task OptionsBeyondWhatAnEntryCanReferenceAreRawAndFlagged(int optionCount, int expectedDecoded, bool flagged)
+    public async Task OptionsBeyondWhatAnEntryCanReferenceAreRawAndFlagged(int optionCount, int expectedDecoded,
+        bool flagged)
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
         SomeIpSdBuilder builder = new();
@@ -546,8 +574,10 @@ internal sealed class SomeIpSdTests
     public async Task ThePacketInfoListsTheKindsOfTheEntries()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet offers = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Offer(2, 1, 1, 0, 3).Find(3, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1).BuildFrame());
-        Packet stops = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 0, count1: 0).SubscribeAck(1, 1, 1, 0, 2).BuildFrame());
+        Packet offers = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Offer(2, 1, 1, 0, 3).Find(3, 1, 1, 0, 3)
+            .Ipv4Option(_Ipv4, _Udp, 1).BuildFrame());
+        Packet stops = s.Parse(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 0, count1: 0).SubscribeAck(1, 1, 1, 0, 2)
+            .BuildFrame());
 
         await Assert.That(offers.Info).IsEqualTo("SOME/IP-SD [Find] [Offer] (unicast)");
         await Assert.That(stops.Info).IsEqualTo("SOME/IP-SD [StopOffer] [SubscribeNack] (unicast)");
@@ -557,7 +587,8 @@ internal sealed class SomeIpSdTests
     public async Task TheSubtreeIsBuiltOnDemandAndTheIndexAnswersWithoutIt()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet packet = s.ParseIndexed(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3, count1: 0).BuildFrame(), out PacketIndex index);
+        Packet packet = s.ParseIndexed(new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3, count1: 0).BuildFrame(),
+            out PacketIndex index);
 
         // Nothing was expanded yet, but the index already knows the diagnostic.
         await Assert.That(packet.HasUnpopulatedLazyFields).IsTrue();
@@ -593,19 +624,26 @@ internal sealed class SomeIpSdTests
 
     public static IEnumerable<Func<(string, byte[])>> IndexCorpus()
     {
-        yield return static () => ("container", new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 30512).BuildFrame());
+        yield return static () => ("container", new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 30512)
+            .BuildFrame());
         yield return static () => ("offer-without-endpoint", new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3, count1: 0).BuildFrame());
         yield return static () => ("entries-truncated",
-            new SomeIpSdBuilder { EntriesLengthOverride = 64, OmitOptions = true }.Offer(1, 1, 1, 0, 3, count1: 0).RawEntries(1, 2, 3).BuildFrame());
+            new SomeIpSdBuilder { EntriesLengthOverride = 64, OmitOptions = true }.Offer(1, 1, 1, 0, 3, count1: 0)
+                .RawEntries(1, 2, 3).BuildFrame());
         yield return static () => ("entries-malformed",
-            new SomeIpSdBuilder { OmitOptions = true }.Offer(1, 1, 1, 0, 3, count1: 0).RawEntries(9, 9, 9, 9).BuildFrame());
+            new SomeIpSdBuilder { OmitOptions = true }.Offer(1, 1, 1, 0, 3, count1: 0).RawEntries(9, 9, 9, 9)
+                .BuildFrame());
         yield return static () => ("entries-empty", new SomeIpSdBuilder().BuildFrame());
         yield return static () => ("options-anomalies",
-            new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Option(0x04, 1, 2, 3, 4).Ipv4Option(_Ipv4, _Tcp, 1, 0x14).Option(0x7F, 1).RawOptions(1, 2).BuildFrame());
+            new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Option(0x04, 1, 2, 3, 4).Ipv4Option(_Ipv4, _Tcp, 1, 0x14).Option(
+                0x7F, 1).RawOptions(1, 2).BuildFrame());
         yield return static () => ("options-truncated",
-            new SomeIpSdBuilder { OptionsLengthOverride = 1000 }.Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1).RawOptions(0, 50, 4).BuildFrame());
-        yield return static () => ("subscribe-after-stop", new SomeIpSdBuilder().Subscribe(1, 1, 1, 0, 2).Subscribe(1, 1, 1, 3, 2).BuildFrame());
-        yield return static () => ("short-payload", FrameBuilderTestExtensions.WrapRawUdp(SomeIpBytes.Message(0xFFFF, 0x8100, [1, 2, 3], messageType: 0x02), 30490, 30490));
+            new SomeIpSdBuilder { OptionsLengthOverride = 1000 }.Offer(1, 1, 1, 0, 3).Ipv4Option(_Ipv4, _Udp, 1)
+                .RawOptions(0, 50, 4).BuildFrame());
+        yield return static () => ("subscribe-after-stop", new SomeIpSdBuilder().Subscribe(1, 1, 1, 0, 2).Subscribe(1, 1, 1, 3, 2)
+            .BuildFrame());
+        yield return static () => ("short-payload", FrameBuilderTestExtensions.WrapRawUdp(SomeIpBytes.Message(0xFFFF, 0x8100, [1, 2,
+            3], messageType: 0x02), 30490, 30490));
     }
 
     [Test]
@@ -613,7 +651,8 @@ internal sealed class SomeIpSdTests
     public async Task TheEagerIndexEqualsTheGroupsOfTheMaterializedTree(string name, byte[] frame)
     {
         _ = name;
-        await Index.EagerIndexGroupRegistrationTests.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
+        await Index.EagerIndexGroupRegistrationTests.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(
+            false);
     }
 
     #endregion

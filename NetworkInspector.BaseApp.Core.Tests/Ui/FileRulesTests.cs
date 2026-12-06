@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -29,14 +30,16 @@ public sealed class FileBrowserRulesTests
             (open, [Path.Combine(folder.Path, "x.json")], Invariant($"{Path.Combine(folder.Path, "x.json")} does not exist.")),
             (new FileBrowserParameters(FileBrowserMode.Save), [Path.Combine(folder.Path, "missing", "y.json")],
                 Invariant($"The folder of {Path.Combine(folder.Path, "missing", "y.json")} does not exist.")),
-            (new FileBrowserParameters(FileBrowserMode.Folder), [Path.Combine(folder.Path, "nope")], Invariant($"{Path.Combine(folder.Path, "nope")} does not exist.")),
+            (new FileBrowserParameters(FileBrowserMode.Folder), [Path.Combine(folder.Path, "nope")], Invariant(
+                $"{Path.Combine(folder.Path, "nope")} does not exist.")),
             (open, [a, b], null),
             (new FileBrowserParameters(FileBrowserMode.Save), [Path.Combine(folder.Path, "new.json")], null),
             (new FileBrowserParameters(FileBrowserMode.Folder), [sub], null),
         ];
         foreach ((FileBrowserParameters? parameters, string[] paths, string? problem) in cases)
         {
-            CommandError? error = FileBrowserRules.Check(parameters, new FileBrowserResult(paths), CommandOrigin.Rest, files);
+            CommandError? error = FileBrowserRules.Check(parameters, new FileBrowserResult(paths), CommandOrigin.Rest,
+                files);
             // Long paths are clipped in the sentence: the start of each sentence is compared.
             await Assert.That(error is null).IsEqualTo(problem is null).Because(string.Join(";", paths));
             if (problem is not null)
@@ -70,7 +73,8 @@ public sealed class AgentFileAccessTests
         using TempFolder folder = new();
         await using (CoreComposition open = await _ComposeAsync(folder.Path, false))
         {
-            await Assert.That(open.Files.TryCheckRead(Path.Combine(folder.Path, "x"), CommandOrigin.Rest, "path", out _)).IsTrue();
+            await Assert.That(open.Files.TryCheckRead(Path.Combine(folder.Path, "x"), CommandOrigin.Rest, "path", out _))
+                .IsTrue();
         }
 
         using TempFolder second = new();
@@ -78,7 +82,8 @@ public sealed class AgentFileAccessTests
         string anywhere = Path.Combine(second.Path, "x");
         await Assert.That(core.Files.TryCheckRead(anywhere, CommandOrigin.Ui, "path", out _)).IsTrue();
         await Assert.That(core.Files.TryCheckRead(anywhere, CommandOrigin.Plugin, "path", out _)).IsTrue();
-        foreach (CommandOrigin origin in (CommandOrigin[])[CommandOrigin.Rest, CommandOrigin.Mcp, CommandOrigin.Cli, CommandOrigin.Replay])
+        foreach (CommandOrigin origin in (CommandOrigin[])[CommandOrigin.Rest, CommandOrigin.Mcp, CommandOrigin.Cli,
+            CommandOrigin.Replay])
         {
             bool allowed = core.Files.TryCheckRead(anywhere, origin, "path", out CommandError? error);
             await Assert.That(allowed).IsFalse().Because(origin.ToString());
@@ -98,10 +103,14 @@ public sealed class AgentFileAccessTests
         await using CoreComposition core = await _ComposeAsync(settings.Path, true, allowed);
 
         await Assert.That(core.Files.TryCheckRead(allowed, CommandOrigin.Rest, "path", out _)).IsTrue();
-        await Assert.That(core.Files.TryCheckRead(Path.Combine(allowed, "sub", "f.json"), CommandOrigin.Rest, "path", out _)).IsTrue();
-        await Assert.That(core.Files.TryCheckRead(Path.Combine(folder.Path, "allowedX"), CommandOrigin.Rest, "path", out _)).IsFalse();
-        await Assert.That(core.Files.TryCheckRead(Path.Combine(allowed, "..", "secret"), CommandOrigin.Rest, "path", out _)).IsFalse();
-        await Assert.That(core.Files.TryCheckWrite(Path.Combine(allowed, "new.json"), CommandOrigin.Rest, "path", out CommandError? write)).IsFalse();
+        await Assert.That(core.Files.TryCheckRead(Path.Combine(allowed, "sub", "f.json"), CommandOrigin.Rest, "path", out _))
+            .IsTrue();
+        await Assert.That(core.Files.TryCheckRead(Path.Combine(folder.Path, "allowedX"), CommandOrigin.Rest, "path", out _))
+            .IsFalse();
+        await Assert.That(core.Files.TryCheckRead(Path.Combine(allowed, "..", "secret"), CommandOrigin.Rest, "path", out _))
+            .IsFalse();
+        await Assert.That(core.Files.TryCheckWrite(Path.Combine(allowed, "new.json"), CommandOrigin.Rest, "path",
+            out CommandError? write)).IsFalse();
         await Assert.That(write!.Value.Message).Contains("access.agentWriteFolders");
         bool caseRule = core.Files.TryCheckRead(allowed.ToUpperInvariant(), CommandOrigin.Rest, "path", out _);
         await Assert.That(caseRule).IsEqualTo(!OperatingSystem.IsLinux());
@@ -161,19 +170,23 @@ public sealed class FileListingTests
         FilesListResult first = _Read(await core.Commands.Run("files.list", _Json(folder.Path, null, pageSize: 2)));
         FilesListResult next = _Read(await core.Commands.Run("files.list", _Json(folder.Path, null, first.Cursor, 2)));
         CommandError foreign = Expect.Error(await core.Commands.Run("files.list", _Json(empty, null, first.Cursor)));
-        CommandError tampered = Expect.Error(await core.Commands.Run("files.list", _Json(folder.Path, null, first.Cursor![..^2] + "AA")));
-        CommandError tooLarge = Expect.Error(await core.Commands.Run("files.list", _Json(folder.Path, null, pageSize: 100_000_000)));
+        CommandError tampered = Expect.Error(await core.Commands.Run("files.list", _Json(folder.Path, null, first.Cursor![..^2]
+            + "AA")));
+        CommandError tooLarge = Expect.Error(await core.Commands.Run("files.list", _Json(folder.Path, null,
+            pageSize: 100_000_000)));
 
         await Assert.That(relative.Parameter).IsEqualTo("path");
         await Assert.That(missing.Parameter).IsEqualTo("path");
         await Assert.That(none.Entries).IsEmpty();
         await Assert.That(none.Total).IsEqualTo(0);
-        await Assert.That(filtered.Entries.Select(static entry => entry.Name)).IsEquivalentTo(["empty", "Zeta", "A.json", "b.json"], CollectionOrdering.Matching);
+        await Assert.That(filtered.Entries.Select(static entry => entry.Name)).IsEquivalentTo(["empty", "Zeta", "A.json", "b.json"],
+            CollectionOrdering.Matching);
         await Assert.That(filtered.Entries.Single(static entry => entry.Name == "A.json").Size).IsEqualTo(3);
         await Assert.That(filtered.Entries.Single(static entry => entry.Name == "Zeta").Size).IsNull();
         await Assert.That(first.Entries.Count).IsEqualTo(2);
         await Assert.That(first.Total).IsEqualTo(5);
-        await Assert.That(next.Entries.Select(static entry => entry.Name)).IsEquivalentTo(["A.json", "b.json"], CollectionOrdering.Matching);
+        await Assert.That(next.Entries.Select(static entry => entry.Name)).IsEquivalentTo(["A.json", "b.json"], CollectionOrdering
+            .Matching);
         await Assert.That(foreign.Parameter).IsEqualTo("cursor");
         await Assert.That(tampered.Parameter).IsEqualTo("cursor");
         await Assert.That(tooLarge.Parameter).IsEqualTo("pageSize");
@@ -191,7 +204,8 @@ public sealed class FileListingTests
             await File.WriteAllTextAsync(Path.Combine(folder.Path, name), "x");
         }
 
-        // A sub-folder always shows; a hidden file is skipped by the listing before the filter, so neither counts as left out.
+        // A sub-folder always shows; a hidden file is skipped by the listing before the filter, so neither counts as
+        // left out.
         _ = Directory.CreateDirectory(Path.Combine(folder.Path, "sub"));
         string hidden = Path.Combine(folder.Path, ".hidden.txt");
         await File.WriteAllTextAsync(hidden, "x");
@@ -209,7 +223,8 @@ public sealed class FileListingTests
             CollectionOrdering.Matching);
         await Assert.That(everyFile.FilteredOut).IsEqualTo(0);
         await Assert.That(dll.FilteredOut).IsEqualTo(3);
-        await Assert.That(dll.Entries.Select(static entry => entry.Name)).IsEquivalentTo(["sub", "a.dll"], CollectionOrdering.Matching);
+        await Assert.That(dll.Entries.Select(static entry => entry.Name)).IsEquivalentTo(["sub", "a.dll"], CollectionOrdering
+            .Matching);
         await Assert.That(two.FilteredOut).IsEqualTo(2);
         await Assert.That(first.FilteredOut).IsEqualTo(3);
         await Assert.That(second.FilteredOut).IsEqualTo(3);
@@ -229,5 +244,6 @@ public sealed class FileListingTests
     /// <param name="answer">The answer.</param>
     /// <returns>The result.</returns>
     internal static FilesListResult _Read(JsonCommandAnswer answer) =>
-        Expect.NotNull(JsonSerializer.Deserialize<FilesListResult>(Expect.NotNull(answer.ResultJson), BaseJson.Options));
+        Expect.NotNull(JsonSerializer.Deserialize<FilesListResult>(Expect.NotNull(answer.ResultJson), BaseJson
+            .Options));
 }

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.TestRun;
 
-/// <summary>The temporary folders of the test run: a claimed run folder survives the sweep, an ended one is removed, and the
+/// <summary>The temporary folders of the test run: a claimed run folder survives the sweep, an ended one is removed,
+/// and the
 /// folders of one process never share a name.</summary>
 public sealed class TestRunTempTests
 {
@@ -62,7 +64,8 @@ public sealed class TestRunTempTests
 
         await Assert.That(second.FullName).IsNotEqualTo(first.FullName);
         await Assert.That(first.Name).StartsWith("ni-same-");
-        await Assert.That(first.Parent!.FullName).IsEqualTo(TestRunTemp.Root); // CreateFolder always creates below the root.
+        await Assert.That(first.Parent!.FullName).IsEqualTo(TestRunTemp
+            .Root); // CreateFolder always creates below the root.
         await Assert.That(bare.Exists).IsTrue();
         await Assert.That(Directory.EnumerateFileSystemEntries(first.FullName).Any()).IsFalse();
     }
@@ -89,8 +92,10 @@ public sealed class TestRunTempTests
     [Test]
     public async Task ConcurrentFoldersAreAllNew()
     {
-        DirectoryInfo[] folders = await Task.WhenAll(Enumerable.Range(0, 64).Select(static _ => Task.Run(() => TestRunTemp.CreateFolder("ni-parallel-"))));
+        DirectoryInfo[] folders = await Task.WhenAll(Enumerable.Range(0, 64).Select(static _ => Task.Run(() =>
+            TestRunTemp.CreateFolder("ni-parallel-"))));
 
-        await Assert.That(folders.Select(static folder => folder.FullName).Distinct(StringComparer.Ordinal).Count()).IsEqualTo(64);
+        await Assert.That(folders.Select(static folder => folder.FullName).Distinct(StringComparer.Ordinal).Count())
+            .IsEqualTo(64);
     }
 }

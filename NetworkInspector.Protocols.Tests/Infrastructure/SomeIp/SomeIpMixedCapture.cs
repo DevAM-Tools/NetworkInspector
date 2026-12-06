@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure.SomeIp;
 
 /// <summary>
-/// A synthetic capture of 2,000 frames from a fixed seed that exercises every feature of the SOME/IP parser at once: service
-/// discovery with port learning, segmented messages in order, reordered, restarted, overlapping, filled late and evicted, request and
-/// response pairs for timing, a unit that only the content-based detection accepts, TCP streams with a lost position, messages inside
+/// A synthetic capture of 2,000 frames from a fixed seed that exercises every feature of the SOME/IP parser at once:
+/// service
+/// discovery with port learning, segmented messages in order, reordered, restarted, overlapping, filled late and
+/// evicted, request and
+/// response pairs for timing, a unit that only the content-based detection accepts, TCP streams with a lost position,
+/// messages inside
 /// reassembled IP datagrams, payloads of every category, and a protected member with a verified checksum.
 /// <para>
-/// Every frame carries a fixed capture time, and the generator draws from one seeded random source, so the capture is the same on
-/// every run and on every machine. The settings that the capture needs are part of it (<see cref="Settings"/>), so a test builds the
+/// Every frame carries a fixed capture time, and the generator draws from one seeded random source, so the capture is
+/// the same on
+/// every run and on every machine. The settings that the capture needs are part of it (<see cref="Settings"/>), so a
+/// test builds the
 /// stack from the capture and nothing else.
 /// </para>
 /// <para><b>Thread-safety:</b> the capture is built once and then read-only.</para>
@@ -21,7 +27,8 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
 
     private const long _Millisecond = 1_000_000;
 
-    /// <summary>The size of the SOME/IP header in bytes (the test project sees two types of that name, so the constant is spelled out).</summary>
+    /// <summary>The size of the SOME/IP header in bytes (the test project sees two types of that name, so the constant
+    /// is spelled out).</summary>
     private const int _HeaderSize = 16;
 
     private readonly Random _Random = new(20260101);
@@ -66,7 +73,8 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
 
     private static string _BuildConfig() => Json(
         Join(
-            Method(1, "seq", Sites(Site("a", "uint8"), Site("b", "i16le"), Site("c", "state_t"), Site("d", "words_t"), Site("e", "rec"), Site("f", "string")), Sites(Site("r", "uint8"))),
+            Method(1, "seq", Sites(Site("a", "uint8"), Site("b", "i16le"), Site("c", "state_t"), Site("d", "words_t"), Site("e", "rec"), Site("f", "string")),
+                Sites(Site("r", "uint8"))),
             Method(2, "tlv", "[]", "{\"1\":{\"name\":\"t1\",\"type_reference\":\"uint8\"},\"2\":{\"name\":\"t2\",\"type_reference\":\"string\"},\"3\":{\"name\":\"t3\",\"type_reference\":\"uint16\"}}"),
             Method(3, "uni", "[]", Sites(Site("u", "union_t"), Site("flags", "flags_t"))),
             Method(5, "prot", Sites(Site("a", "uint8"), Site("b", "uint16")), "[]", ",\"e2e_profile\":\"04\""),
@@ -85,7 +93,8 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
 
     private void _Generate()
     {
-        // Each round appends one scenario; a scenario is a small, self-contained exchange. The mix is drawn from the seeded source so
+        // Each round appends one scenario; a scenario is a small, self-contained exchange. The mix is drawn from the
+        // seeded source so
         // that scenarios interleave in the same way on every run, and the loop ends exactly at the frame count.
         while (_Frames.Count < FrameCount)
         {
@@ -136,11 +145,13 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
     private void _Add(byte[] frame) => _Frames.Add(frame);
 
     private static byte[] _Udp(byte[] message, ushort source = 40000, ushort destination = 30490) =>
-        FrameBuilderTestExtensions.WrapRawUdp(message, source, destination, reverse: message.Length >= 16 && (message[14] & 0x80) != 0);
+        FrameBuilderTestExtensions.WrapRawUdp(message, source, destination, reverse: message.Length >= 16 && (message[
+            14] & 0x80) != 0);
 
     private void _Discovery()
     {
-        // An offer that announces a UDP endpoint: the learned port decodes the data frames that follow, and not the ones before.
+        // An offer that announces a UDP endpoint: the learned port decodes the data frames that follow, and not the
+        // ones before.
         _Add(new SomeIpSdBuilder()
             .Offer(0x4001, 0x0001, 1, 0, 3)
             .Ipv4Option([10, 0, 0, 5], 0x11, 30512)
@@ -152,12 +163,15 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
     }
 
     private void _LearnedData() =>
-        // With the content-based detection on, a plausible header is decoded on any port, so the learned-port marker never shows in this
-        // capture; the ports are learned all the same, and the unit still exercises the decision that a replay has to repeat.
+        // With the content-based detection on, a plausible header is decoded on any port, so the learned-port marker
+        // never shows in this
+        // capture; the ports are learned all the same, and the unit still exercises the decision that a replay has to
+        // repeat.
         _Add(_Udp(SomeIpBytes.Message(ServiceId, 4, [(byte)_Random.Next(256)], 1, _NextSession(), 0x02), 40000, 30512));
 
     private void _Heuristic() =>
-        _Add(_Udp(SomeIpBytes.Message(0x1234, (ushort)_Random.Next(1, 100), _RandomBytes(_Random.Next(0, 12)), 1, _NextSession()), 41000, 41001));
+        _Add(_Udp(SomeIpBytes.Message(0x1234, (ushort)_Random.Next(1, 100), _RandomBytes(_Random.Next(0, 12)), 1,
+            _NextSession()), 41000, 41001));
 
     private byte[] _RandomBytes(int length)
     {
@@ -221,7 +235,8 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
                     value = [value[0], 0x01];
                 }
 
-                byte[] union = new SomeIpBytes().U32((uint)value.Length).U32(selector).Bytes(value).U8((byte)_Random.Next(256)).ToArray();
+                byte[] union = new SomeIpBytes().U32((uint)value.Length).U32(selector).Bytes(value).U8((byte)_Random
+                    .Next(256)).ToArray();
                 _Add(_Udp(SomeIpBytes.Message(ServiceId, 3, [], 7, session)));
                 _Add(_Udp(SomeIpBytes.Message(ServiceId, 3, union, 7, session, 0x80)));
                 break;
@@ -235,7 +250,8 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
         byte[] inner = [(byte)_Random.Next(256), 0x01, 0x02];
         byte[] head = new SomeIpBytes().U16(15).U16((ushort)_Random.Next(65536)).U32(9).ToArray();
         ushort session = _NextSession();
-        byte[] message = SomeIpBytes.Message(ServiceId, 5, new SomeIpBytes().Bytes(head).U32(0).Bytes(inner).ToArray(), 7, session);
+        byte[] message = SomeIpBytes.Message(ServiceId, 5, new SomeIpBytes().Bytes(head).U32(0).Bytes(inner).ToArray(),
+            7, session);
         ulong region = BinaryPrimitives.ReadUInt64BigEndian(message.AsSpan(8, 8));
         uint crc = SomeIpE2e.ComputeProfile04(region, message.AsSpan(_HeaderSize));
         BinaryPrimitives.WriteUInt32BigEndian(message.AsSpan(_HeaderSize + 8, 4), crc);
@@ -276,7 +292,8 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
                 _Add(Segment(16, a, more: false));
                 break;
             case 3:
-                // An overlap: the second segment covers bytes that the first already holds, with different content; the first arrival wins.
+                // An overlap: the second segment covers bytes that the first already holds, with different content; the
+                // first arrival wins.
                 _Add(Segment(0, _RandomBytes(32), more: true));
                 _Add(Segment(16, b, more: true));
                 _Add(Segment(32, last, more: false));
@@ -291,7 +308,8 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
                 // Sessions that never complete, so the session limit (4) evicts the least recently used.
                 for (int i = 0; i < 6; i++)
                 {
-                    _Add(SomeIpFrames.TpFrame(0, a, more: true, service: ServiceId, method: 1, client: 9, session: _NextSession(), messageType: 0x20));
+                    _Add(SomeIpFrames.TpFrame(0, a, more: true, service: ServiceId, method: 1, client: 9,
+                        session: _NextSession(), messageType: 0x20));
                 }
 
                 break;
@@ -300,7 +318,8 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
 
     private void _TcpStream()
     {
-        // A stream on the well-known port: two messages split over several segments, then bytes that are no header (the position is
+        // A stream on the well-known port: two messages split over several segments, then bytes that are no header (the
+        // position is
         // lost and found again), then one more message.
         TcpTestConversation conversation = new(30490, clientPort: (ushort)_Random.Next(50000, 60000));
         conversation.Handshake();

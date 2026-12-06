@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
 /// <summary>
 /// Zero-allocation read-only view over a <see cref="ValueCacheSeries{T}"/>.
 /// <para>For the compatibility byte-array series, the array payloads are shared with other readers. Use
-/// <see cref="IReadOnlyValueCache.TryGetBytes"/> for a read-only view of a byte row and copy it when mutable ownership is needed.</para>
+/// <see cref="IReadOnlyValueCache.TryGetBytes"/> for a read-only view of a byte row and copy it when mutable ownership
+/// is needed.</para>
 /// <para>
 /// When the compile-time type is this struct, accessors can inline to the owner.
 /// Consume it through generic methods constrained to <see cref="IReadOnlyValueCacheSeries{T}"/>
@@ -24,7 +26,8 @@ namespace NetworkInspector.Core.ValueCaches;
 /// <typeparam name="T">Payload type selected from the stack <see cref="FieldType"/>.</typeparam>
 public readonly struct ReadOnlyValueCacheSeries<T> : IReadOnlyValueCacheSeries<T>
 {
-    /// <summary>The series this view reads. Non-null for any view made with the public constructor; a <c>default</c> view has none.</summary>
+    /// <summary>The series this view reads. Non-null for any view made with the public constructor; a <c>default</c>
+    /// view has none.</summary>
     private readonly ValueCacheSeries<T> _Owner;
 
     /// <summary>Creates a view over <paramref name="owner"/>.</summary>

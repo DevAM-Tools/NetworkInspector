@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CoreComposition = NetworkInspector.BaseApp.Core.CoreComposition;
 using DashboardJourneys = NetworkInspector.BaseApp.UiTest.Dashboard.DashboardJourneys;
@@ -13,7 +14,8 @@ namespace NetworkInspector.BaseApp.UiTest.Popups;
 /// <param name="Page">The page it belongs to, or null for an application-wide gate.</param>
 internal sealed record ListedPopup(long Id, string Type, string? Page);
 
-/// <summary>Page popups: the page each popup belongs to, the default page of an open without one, and the cancel of a removed
+/// <summary>Page popups: the page each popup belongs to, the default page of an open without one, and the cancel of a
+/// removed
 /// page's popups.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class PagePopupTests : JourneyTest
@@ -37,7 +39,8 @@ public sealed class PagePopupTests : JourneyTest
         long secondId = second.RootElement.GetProperty("id").GetInt64();
         IReadOnlyList<ListedPopup> agents = await PopupsAsync(sample);
 
-        // The person on Messages opens the New counter form from the app menu: it belongs to the page that window shows.
+        // The person on Messages opens the New counter form from the app menu: it belongs to the page that window
+        // shows.
         await Shells.PickAppMenuAsync(Page, "app/sample", "app/sample/new counter");
         await Assertions.Expect(Page.Locator("[data-popup-type='sample.counter.new']")).ToBeVisibleAsync();
         IReadOnlyList<ListedPopup> all = await PopupsAsync(sample);
@@ -55,7 +58,8 @@ public sealed class PagePopupTests : JourneyTest
     public async Task RemovedPageCancelsItsPopups()
     {
         TaskCompletionSource<CoreComposition> composed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using UiSample sample = await UiSample.StartAsync(builder => builder.Core.Composed += composition => composed.TrySetResult(composition));
+        await using UiSample sample = await UiSample.StartAsync(builder => builder.Core.Composed += composition =>
+            composed.TrySetResult(composition));
         await sample.AcceptLicensesAsync();
         CoreComposition core = await composed.Task.WaitAsync(TimeSpan.FromSeconds(30));
         await Page.SetViewportSizeAsync(1280, 900);
@@ -100,7 +104,8 @@ public sealed class PagePopupTests : JourneyTest
         await OpenInteractiveAsync(Page, new Uri(sample.Root, "counter").AbsoluteUri);
         await Shells.ExpectShownAsync(Page, "counter");
 
-        // The import's file browser on Counter: inside the page area; the rail, the app-menu button, and the status bar stay on top.
+        // The import's file browser on Counter: inside the page area; the rail, the app-menu button, and the status bar
+        // stay on top.
         await Page.Locator("[data-test=open-import]").ClickAsync();
         ILocator browser = Page.Locator("[data-popup-type='base.fileBrowser']");
         await Assertions.Expect(browser.Locator("[data-test=file-list]")).ToBeVisibleAsync();
@@ -161,7 +166,8 @@ public sealed class PagePopupTests : JourneyTest
         ILocator name = Page.Locator("[data-test=rename-name]");
         await Assertions.Expect(name).ToBeFocusedAsync();
 
-        // On Messages the hidden popup holds no trap: Tab moves on from the rail entry. The release is a script call after the
+        // On Messages the hidden popup holds no trap: Tab moves on from the rail entry. The release is a script call
+        // after the
         // render that hid the frame, so a few bounded tries wait for it; a trap that stays makes every try fail.
         ILocator messages = Shells.Entry(Page, "messages");
         await messages.ClickAsync();
@@ -194,7 +200,8 @@ public sealed class PagePopupTests : JourneyTest
         LayerProbe probe = new();
         await using UiSample sample = await UiSample.StartAsync(probe.Register);
         await sample.AcceptLicensesAsync();
-        IReadOnlyList<(long Id, string Type, double Share, string State)> widgets = await DashboardJourneys.ReadAsync(sample);
+        IReadOnlyList<(long Id, string Type, double Share, string State)> widgets = await DashboardJourneys.ReadAsync(
+            sample);
         await Page.SetViewportSizeAsync(1280, 900);
         await OpenInteractiveAsync(Page, new Uri(sample.Root, Invariant($"detached/{widgets[0].Id}")).AbsoluteUri);
 
@@ -220,13 +227,15 @@ public sealed class PagePopupTests : JourneyTest
         await Page.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(Page, sample);
 
-        // The person chooses Reset layout on the Dashboard: the confirmation opens; each band is measured with the same confirm open.
+        // The person chooses Reset layout on the Dashboard: the confirmation opens; each band is measured with the same
+        // confirm open.
         await Page.Locator("[data-tool=dash-menu]").ClickAsync();
         await Page.Locator("[data-test=dash-reset]").ClickAsync();
         ILocator confirm = Page.Locator("[data-popup-type='base.confirm']");
         await Assertions.Expect(confirm).ToBeVisibleAsync();
         List<string> problems = [];
-        foreach ((int width, int height, bool card) in ((int, int, bool)[])[(744, 900, true), (1920, 1080, true), (743, 900, false), (390, 844, false)])
+        foreach ((int width, int height, bool card) in ((int, int, bool)[])[(744, 900, true), (1920, 1080, true), (743,
+            900, false), (390, 844, false)])
         {
             await Page.SetViewportSizeAsync(width, height);
             await Assertions.Expect(confirm).ToBeVisibleAsync();
@@ -237,8 +246,10 @@ public sealed class PagePopupTests : JourneyTest
             string at = Invariant($"{width} × {height}: box {box.X:0.#},{box.Y:0.#} {box.Width:0.#}×{box.Height:0.#}, ")
                 + Invariant($"area {area.Left:0.#},{area.Top:0.#}–{area.Right:0.#},{area.Bottom:0.#}");
             bool ok = card
-                ? box.Width < area.Right - area.Left && Math.Abs(leftGap - rightGap) <= 1 && box.Y >= area.Top - 1 && box.Y <= area.Bottom
-                : Math.Abs(leftGap) <= 1 && Math.Abs(rightGap) <= 1 && Math.Abs(box.Y - area.Top) <= 1 && Math.Abs(box.Y + box.Height - area.Bottom) <= 1;
+                ? box.Width < area.Right - area.Left && Math.Abs(leftGap - rightGap) <= 1 && box.Y >= area.Top - 1
+                    && box.Y <= area.Bottom
+                : Math.Abs(leftGap) <= 1 && Math.Abs(rightGap) <= 1 && Math.Abs(box.Y - area.Top) <= 1 && Math.Abs(box.Y
+                    + box.Height - area.Bottom) <= 1;
             if (!ok)
             {
                 problems.Add(at);
@@ -250,7 +261,8 @@ public sealed class PagePopupTests : JourneyTest
         await Assert.That(problems).IsEmpty();
     }
 
-    /// <summary>At 390 px the bottom line of the app-menu button's cell is the top row's bottom line, and with a page popup open the
+    /// <summary>At 390 px the bottom line of the app-menu button's cell is the top row's bottom line, and with a page
+    /// popup open the
     /// popup header's bottom line (one seam across the window's top).</summary>
     [Test]
     public async Task PhoneButtonCellLinesUpWithTopRowAndPopupHeader()
@@ -270,8 +282,10 @@ public sealed class PagePopupTests : JourneyTest
         double headerBottom = await _BottomAsync(header);
         await ShotAsync(Page, "popup-390-phone-cell-line");
 
-        await Assert.That(Math.Abs(cellBottom - topBottom)).IsLessThanOrEqualTo(1).Because(Invariant($"cell {cellBottom}, top row {topBottom}"));
-        await Assert.That(Math.Abs(cellWithPopup - headerBottom)).IsLessThanOrEqualTo(1).Because(Invariant($"cell {cellWithPopup}, header {headerBottom}"));
+        await Assert.That(Math.Abs(cellBottom - topBottom)).IsLessThanOrEqualTo(1).Because(Invariant(
+            $"cell {cellBottom}, top row {topBottom}"));
+        await Assert.That(Math.Abs(cellWithPopup - headerBottom)).IsLessThanOrEqualTo(1).Because(Invariant(
+            $"cell {cellWithPopup}, header {headerBottom}"));
     }
 
     /// <summary>The bottom edge of an element's box.</summary>
@@ -287,7 +301,8 @@ public sealed class PagePopupTests : JourneyTest
 
     #region Reads
 
-    /// <summary>The page's area of a window: from the top of the top row to the bottom of the page area, across the page column.</summary>
+    /// <summary>The page's area of a window: from the top of the top row to the bottom of the page area, across the
+    /// page column.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The box in CSS pixels.</returns>
     internal static async Task<(double Left, double Top, double Right, double Bottom)> PageAreaAsync(IPage page)
@@ -328,7 +343,8 @@ public sealed class PagePopupTests : JourneyTest
             string? page = entry.TryGetProperty("page", out JsonElement value) && value.ValueKind == JsonValueKind.String
                 ? value.GetString()
                 : null;
-            popups.Add(new ListedPopup(number, entry.GetProperty("typeId").GetString()!, page)); // ui.state always names the type.
+            popups.Add(new ListedPopup(number, entry.GetProperty("typeId").GetString()!,
+                page)); // ui.state always names the type.
         }
 
         return popups;

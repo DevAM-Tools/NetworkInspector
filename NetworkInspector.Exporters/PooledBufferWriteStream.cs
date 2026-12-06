@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
@@ -14,10 +15,12 @@ namespace NetworkInspector.Exporters;
 /// </summary>
 internal sealed class PooledBufferWriteStream : Stream
 {
-    /// <summary>The buffer that receives every written byte; owned by the caller of the constructor, never returned by this stream.</summary>
+    /// <summary>The buffer that receives every written byte; owned by the caller of the constructor, never returned by
+    /// this stream.</summary>
     private readonly PooledBuffer _Buffer;
 
-    /// <summary>Creates a stream that writes into <paramref name="buffer"/>. Parameter validation is omitted: callers are internal.</summary>
+    /// <summary>Creates a stream that writes into <paramref name="buffer"/>. Parameter validation is omitted: callers
+    /// are internal.</summary>
     /// <param name="buffer">The buffer that receives all written bytes; must not be <see langword="null"/>.</param>
     internal PooledBufferWriteStream(PooledBuffer buffer)
     {

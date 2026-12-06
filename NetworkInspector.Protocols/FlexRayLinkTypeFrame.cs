@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -27,7 +28,8 @@ namespace NetworkInspector.Protocols;
 /// (<see cref="BuildFrame"/> and the flag mappers) and by the exporters that read such frames back
 /// (<see cref="TryParseDataFrame"/>), so that both directions of the bit layout live in one place.
 /// <c>FlexRayProtocol</c> only uses <see cref="EncodeDispatchKey"/>: it decodes the header with its own copy of the
-/// bit layout and, unlike <see cref="TryParseDataFrame"/>, tolerates a payload that is shorter than the header declares.
+/// bit layout and, unlike <see cref="TryParseDataFrame"/>, tolerates a payload that is shorter than the header
+/// declares.
 /// </para>
 /// </summary>
 /// <remarks>
@@ -153,7 +155,8 @@ internal static class FlexRayLinkTypeFrame
     /// <param name="channelB"><see langword="true"/> for channel B.</param>
     /// <param name="cycle">Cycle count, at most 63 (6 bits).</param>
     /// <returns>The dispatch key.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameId"/> or <paramref name="cycle"/> exceeds its bit width.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameId"/> or <paramref name="cycle"/> exceeds its
+    /// bit width.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ulong EncodeDispatchKey(ushort frameId, bool channelB, byte cycle)
     {
@@ -277,7 +280,8 @@ internal static class FlexRayLinkTypeFrame
         frame[1] = errorFlags;
 
         // ISO 17458-2 header, bytes 2-6: indicators + frame ID high bits, frame ID low byte, payload words (7 bits)
-        // + CRC bit 10, CRC bits 9..2, CRC bits 1..0 + cycle (6 bits). Must stay the exact inverse of TryParseDataFrame.
+        // + CRC bit 10, CRC bits 9..2, CRC bits 1..0 + cycle (6 bits). Must stay the exact inverse of
+        // TryParseDataFrame.
         frame[2] = (byte)(
             (ppi ? _PpiBitMask : 0)
             | (nfi ? _NfiBitMask : 0)

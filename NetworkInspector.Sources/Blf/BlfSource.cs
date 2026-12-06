@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf;
 
@@ -13,11 +14,13 @@ namespace NetworkInspector.Sources.Blf;
 ///   by a 1-byte <c>LOBJ</c> scan, not by adding a computed pad to the skip
 /// - Incomplete inner objects at a container tail are carried into the next decompressed blob
 /// - Absolute timestamps = file start offset (from BlfDate) + relative timestamp
-/// - Compact frame index (<see cref="BlfFrameIndex"/>): only where each frame object starts (a virtual position inside the
+/// - Compact frame index (<see cref="BlfFrameIndex"/>): only where each frame object starts (a virtual position
+///   inside the
 ///   decompressed containers, or a file offset for raw objects). Type, channel, length, and timestamp are re-read from
 ///   the object header with the scanner's parser, so the index costs about 0.7 B per CAN frame and a changed file fails
 ///   closed (<see cref="CaptureFileGuard"/>).
-/// - Random reads (<see cref="FrameById"/>, <see cref="FramesById"/>) run inside a <see cref="ReaderGate"/> section; the
+/// - Random reads (<see cref="FrameById"/>, <see cref="FramesById"/>) run inside a <see cref="ReaderGate"/> section;
+///   the
 ///   sequential <see cref="NextFrame"/> holds a view lease so a <see cref="FrameSkipped"/> handler may dispose.
 /// - A reading thread remembers the last container it used (see the container memo), so ids read one after another
 ///   skip the row search and the cache lock.
@@ -28,27 +31,37 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     #region Limits
 
     /// <summary>
-    /// The largest BLF file that is read into memory as one array (key <c>blf.maxPreloadSize</c>, default 256 MiB, range 0 to
-    /// <see cref="Array.MaxLength"/> bytes); larger files are memory-mapped. Limit record: <see cref="PreloadDecision.DeclareLimit"/>.
+    /// The largest BLF file that is read into memory as one array (key <c>blf.maxPreloadSize</c>, default 256 MiB,
+    /// range 0 to
+    /// <see cref="Array.MaxLength"/> bytes); larger files are memory-mapped. Limit record:
+    /// <see cref="PreloadDecision.DeclareLimit"/>.
     /// </summary>
     public static LimitDefinition MaxPreloadSizeLimit { get; } = PreloadDecision.DeclareLimit("blf", "BLF", "are memory-mapped");
 
     /// <summary>
-    /// The largest uncompressed size of one BLF log container (key <c>blf.maxContainerSize</c>); it also bounds every BLF
+    /// The largest uncompressed size of one BLF log container (key <c>blf.maxContainerSize</c>); it also bounds every
+    /// BLF
     /// object through <see cref="MaxObjectSizeFor"/>.
     /// </summary>
     /// <remarks>
-    /// Limit record: 128 MiB, range 64 KiB to <see cref="Array.MaxLength"/> bytes, <c>off</c> allowed · threat: the container
-    /// header declares its own uncompressed size (an untrusted u32), so a forged value would make every decompression allocate
-    /// up to 4 GiB, and a carried object tail joined with the next container would grow the same way · INPUT, configurable by
+    /// Limit record: 128 MiB, range 64 KiB to <see cref="Array.MaxLength"/> bytes, <c>off</c> allowed · threat: the
+    /// container
+    /// header declares its own uncompressed size (an untrusted u32), so a forged value would make every decompression
+    /// allocate
+    /// up to 4 GiB, and a carried object tail joined with the next container would grow the same way · INPUT,
+    /// configurable by
     /// every front end (settings file, <c>ni settings set</c>, <c>--set</c>) and by library callers through
-    /// <see cref="BlfSourceOptions.MaxContainerSize"/> · secure by default: 128 MiB is twice the largest container the own
+    /// <see cref="BlfSourceOptions.MaxContainerSize"/> · secure by default: 128 MiB is twice the largest container the
+    /// own
     /// writer can produce (64 MiB) and more than 12 times its default (10 MiB), and with
-    /// <see cref="MaxParallelDecompressionsLimit"/> it keeps the peak at 1 GiB on the reference machine · read once when the
-    /// source opens. A hit skips the container (Tolerant) or stops the read (Strict) with the hit sentence; it never throws.
+    /// <see cref="MaxParallelDecompressionsLimit"/> it keeps the peak at 1 GiB on the reference machine · read once
+    /// when the
+    /// source opens. A hit skips the container (Tolerant) or stops the read (Strict) with the hit sentence; it never
+    /// throws.
     /// <c>off</c> leaves only the array bound: about 2 GiB per container, times the parallel decompressions.
     /// <para>Sync: <c>NetworkInspector.Exporters/Blf/BlfExporter.cs</c> (writer container size, at most 64 MiB) and
-    /// <c>NetworkInspector.BuiltInPlugins/Exporters/BlfExporterRegistration.cs</c>: the writer maximum must stay at or below this
+    /// <c>NetworkInspector.BuiltInPlugins/Exporters/BlfExporterRegistration.cs</c>: the writer maximum must stay at or
+    /// below this
     /// default, or files the product writes are refused with the default settings.</para>
     /// </remarks>
     public static LimitDefinition MaxContainerSizeLimit { get; } = new(
@@ -72,11 +85,16 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     /// <c>blf.containerCacheSize</c>).
     /// </summary>
     /// <remarks>
-    /// Limit record: 32 MiB, range 0 to <see cref="Array.MaxLength"/> bytes, <c>off</c> allowed; <c>0</c> is a value (keep
-    /// nothing) · threat: containers decoded for <see cref="FrameById"/> stay in memory as long as the source is open · RESOURCE,
-    /// configurable by every front end and through <see cref="BlfSourceOptions.ContainerCacheSize"/> · secure by default: three
-    /// containers of the own writer's 10 MiB fit, so reads by id near each other hit the cache · read once when the source
-    /// opens; not a refusal, so it has no hit sentence: a container larger than the budget is simply not kept. <c>off</c> keeps
+    /// Limit record: 32 MiB, range 0 to <see cref="Array.MaxLength"/> bytes, <c>off</c> allowed; <c>0</c> is a value
+    /// (keep
+    /// nothing) · threat: containers decoded for <see cref="FrameById"/> stay in memory as long as the source is open ·
+    /// RESOURCE,
+    /// configurable by every front end and through <see cref="BlfSourceOptions.ContainerCacheSize"/> · secure by
+    /// default: three
+    /// containers of the own writer's 10 MiB fit, so reads by id near each other hit the cache · read once when the
+    /// source
+    /// opens; not a refusal, so it has no hit sentence: a container larger than the budget is simply not kept.
+    /// <c>off</c> keeps
     /// containers up to the largest weight the cache type holds (about 2 GiB per source).
     /// </remarks>
     public static LimitDefinition ContainerCacheSizeLimit { get; } = new(
@@ -100,9 +118,11 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     /// </summary>
     /// <remarks>
     /// Limit record: 8, range 1 to 4,096, <c>off</c> allowed · threat: each decompression holds a buffer of up to
-    /// <see cref="MaxContainerSizeLimit"/>, so many reading threads that miss the cache at once multiply that memory · RESOURCE,
+    /// <see cref="MaxContainerSizeLimit"/>, so many reading threads that miss the cache at once multiply that memory ·
+    /// RESOURCE,
     /// configurable by every front end and through <see cref="BlfSourceOptions.MaxParallelDecompressions"/> · secure by
-    /// default: the 8 logical processors of the reference machine, a fixed number instead of the processor count of the host
+    /// default: the 8 logical processors of the reference machine, a fixed number instead of the processor count of the
+    /// host
     /// (the same file then behaves the same on every machine); 8 × 128 MiB = 1 GiB peak · read at each use. Not a
     /// refusal: a thread above it waits for a free slot. <c>off</c> lets every reading thread decompress at once.
     /// </remarks>
@@ -121,14 +141,19 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
             LargerValues: "More memory at peak: 64 allows 64 × 128 MiB = 8 GiB of container buffers at once.",
             OffEffect: "Every reading thread decompresses at once, and the memory grows with the number of threads times the container limit."));
 
-    /// <summary>The longest AppText channel name, in characters, that names an interface (key <c>blf.maxChannelNameLength</c>).</summary>
+    /// <summary>The longest AppText channel name, in characters, that names an interface (key
+    /// <c>blf.maxChannelNameLength</c>).</summary>
     /// <remarks>
-    /// Limit record: 256 characters, range 16 to 65,536, <c>off</c> allowed · threat: the name comes from the file and can be as
-    /// long as its object, up to 65,536 names per file (one per bus type and channel), and every interface keeps its name for the
+    /// Limit record: 256 characters, range 16 to 65,536, <c>off</c> allowed · threat: the name comes from the file and
+    /// can be as
+    /// long as its object, up to 65,536 names per file (one per bus type and channel), and every interface keeps its
+    /// name for the
     /// life of the session · INPUT, configurable by every front end and through
-    /// <see cref="BlfSourceOptions.MaxChannelNameLength"/> · secure by default: ordinary names have at most 64 characters, four
+    /// <see cref="BlfSourceOptions.MaxChannelNameLength"/> · secure by default: ordinary names have at most 64
+    /// characters, four
     /// times that is kept · read at each use. A hit keeps the default name (<c>CAN 1</c>) and reports one event
-    /// with the hit sentence (Strict stops there, like every other report). <c>off</c> keeps names as long as their object.
+    /// with the hit sentence (Strict stops there, like every other report). <c>off</c> keeps names as long as their
+    /// object.
     /// </remarks>
     public static LimitDefinition MaxChannelNameLengthLimit { get; } = new(
         "blf.maxChannelNameLength",
@@ -146,14 +171,19 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
             LargerValues: "Longer names are kept: 4096 keeps a 4000-character name on the interface of every frame of that channel.",
             OffEffect: "Names of any length are used, up to the size of their object, and a file can carry 65536 of them."));
 
-    /// <summary>How many problems the scan of one file keeps to report one by one (key <c>blf.maxReportedSkips</c>).</summary>
+    /// <summary>How many problems the scan of one file keeps to report one by one (key
+    /// <c>blf.maxReportedSkips</c>).</summary>
     /// <remarks>
-    /// Limit record: 100,000, range 1 to <see cref="int.MaxValue"/>, <c>off</c> allowed · threat: the scan keeps every problem
-    /// it finds (about 48 bytes each) until the frames in front of it are read, and a container of nothing but broken objects
+    /// Limit record: 100,000, range 1 to <see cref="int.MaxValue"/>, <c>off</c> allowed · threat: the scan keeps every
+    /// problem
+    /// it finds (about 48 bytes each) until the frames in front of it are read, and a container of nothing but broken
+    /// objects
     /// yields millions of them · RETENTION, configurable by every front end and through
-    /// <see cref="BlfSourceOptions.MaxReportedSkips"/> · secure by default: a healthy file has none, a damaged one a few
+    /// <see cref="BlfSourceOptions.MaxReportedSkips"/> · secure by default: a healthy file has none, a damaged one a
+    /// few
     /// hundred; 100,000 keeps about 5 MB · read at each use. After the hit the problems are still counted
-    /// (<see cref="SkippedFrameCount"/>, <see cref="ErrorCount"/> at the end of the file) and one summary event carries the hit
+    /// (<see cref="SkippedFrameCount"/>, <see cref="ErrorCount"/> at the end of the file) and one summary event carries
+    /// the hit
     /// sentence. <c>off</c> keeps every report.
     /// </remarks>
     public static LimitDefinition MaxReportedSkipsLimit { get; } = new(
@@ -172,16 +202,20 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
             LargerValues: "More memory for broken files: 10000000 can keep about 500 MB of pending reports.",
             OffEffect: "Every problem is kept until it is reported, and a file made of broken objects can fill the memory."));
 
-    /// <summary>Bytes a BLF object may carry beyond the container limit: the largest <c>header_size</c> (64 KiB) plus 32.</summary>
+    /// <summary>Bytes a BLF object may carry beyond the container limit: the largest <c>header_size</c> (64 KiB) plus
+    /// 32.</summary>
     /// <remarks>
-    /// The 32 bytes are the 16-byte block header and the 16-byte container header in front of a method-0 payload, so a container
+    /// The 32 bytes are the 16-byte block header and the 16-byte container header in front of a method-0 payload, so a
+    /// container
     /// exactly at the container limit still fits one object.
     /// </remarks>
     private const long _ObjectOverhead = (64L << 10) + 32;
 
     /// <summary>
-    /// The largest BLF object the readers accept under the container limit <paramref name="maxContainerSize"/>: the limit plus
-    /// <see cref="_ObjectOverhead"/>, or <see cref="Array.MaxLength"/> when the limit is off. Objects have no key of their own:
+    /// The largest BLF object the readers accept under the container limit <paramref name="maxContainerSize"/>: the
+    /// limit plus
+    /// <see cref="_ObjectOverhead"/>, or <see cref="Array.MaxLength"/> when the limit is off. Objects have no key of
+    /// their own:
     /// the largest legitimate object is an uncompressed container, so one value bounds both.
     /// </summary>
     /// <param name="maxContainerSize">The value of <see cref="MaxContainerSizeLimit"/> in effect.</param>
@@ -233,7 +267,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
 
     private static TwoQueueCache<long, byte[]> _CreateCache(int budget) => budget == 0
         ? TwoQueueCache.Create2Q<long, byte[]>(0, ContainerWeigher.Instance)
-        : TwoQueueCache.Create2QCustom<long, byte[]>(budget, a1InMaxWeight: budget, ghostMaxWeight: budget / 2, ContainerWeigher.Instance);
+        : TwoQueueCache.Create2QCustom<long, byte[]>(budget, a1InMaxWeight: budget, ghostMaxWeight: budget / 2,
+            ContainerWeigher.Instance);
 
     /// <summary>
     /// Synchronises every <see cref="_ContainerCache"/> access. The cache implementation
@@ -244,12 +279,14 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     private readonly Lock _ContainerCacheLock = new();
 
     // Scanner for lazy/incremental scanning. Declared volatile so a null write from
-    // Dispose() is observed promptly by sequential / random-access paths. It is also set to null by the NextFrame thread
+    // Dispose() is observed promptly by sequential / random-access paths. It is also set to null by the NextFrame
+    // thread
     // once the scan is exhausted (channel names and failure marks are moved to the source first), which releases the
     // scanner's carry buffers; null therefore means "full scan finished, disposed, or never created" (full scan mode).
     private volatile BlfIncrementalScanner? _Scanner;
 
-    /// <summary>True once the index is complete (a full scan at open, or the lazy scan reached the end of the file).</summary>
+    /// <summary>True once the index is complete (a full scan at open, or the lazy scan reached the end of the
+    /// file).</summary>
     private volatile bool _FullyScanned;
 
     // Interface registration. _SourceId and _Registry are set once by Start (before any read); _Registry is volatile
@@ -257,20 +294,24 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     private FrameSourceId _SourceId;
     private volatile FrameInterfaceRegistry? _Registry;
 
-    /// <summary>Interface key (object type, channel, hardware channel) to registry id. Guarded by <see cref="_InterfaceLock"/>.</summary>
-    private readonly Dictionary<(uint ObjectType, ushort Channel, bool HasHardwareChannel, ushort HardwareChannel), FrameInterfaceId> _InterfaceMap = new();
+    /// <summary>Interface key (object type, channel, hardware channel) to registry id. Guarded by
+    /// <see cref="_InterfaceLock"/>.</summary>
+    private readonly Dictionary<(uint ObjectType, ushort Channel, bool HasHardwareChannel, ushort HardwareChannel),
+        FrameInterfaceId> _InterfaceMap = new();
 
     /// <summary>
     /// Immutable copy of <see cref="_InterfaceMap"/>, replaced (never mutated) under <see cref="_InterfaceLock"/> after
     /// every registration. Readers on any thread look an interface up here without the lock; only a miss takes it.
     /// Interfaces are few, so the copy on registration costs nothing measurable.
     /// </summary>
-    private volatile Dictionary<(uint ObjectType, ushort Channel, bool HasHardwareChannel, ushort HardwareChannel), FrameInterfaceId>
+    private volatile Dictionary<(uint ObjectType, ushort Channel, bool HasHardwareChannel, ushort HardwareChannel),
+        FrameInterfaceId>
         _InterfaceSnapshot = new();
 
     /// <summary>
     /// Synchronises registrations of <see cref="_GetOrRegisterInterface"/> that arrive via the thread-safe
-    /// <see cref="FrameById"/> path. All reads and writes of <see cref="_InterfaceMap"/> are guarded by this lock; lookups
+    /// <see cref="FrameById"/> path. All reads and writes of <see cref="_InterfaceMap"/> are guarded by this lock;
+    /// lookups
     /// that hit read <see cref="_InterfaceSnapshot"/> without it.
     /// </summary>
     private readonly Lock _InterfaceLock = new();
@@ -293,7 +334,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
 
     /// <summary>
     /// Container row of the last frame the sequential path resolved
-    /// (<see cref="BlfFrameIndex.TryGetLocation(int, ref BlfRowCursor, out BlfFrameLocation)"/>). NextFrame thread only.
+    /// (<see cref="BlfFrameIndex.TryGetLocation(int, ref BlfRowCursor, out BlfFrameLocation)"/>). NextFrame thread
+    /// only.
     /// </summary>
     private BlfRowCursor _SequentialRow = BlfRowCursor.Empty;
 
@@ -303,10 +345,12 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     /// </summary>
     private (uint ObjectType, ushort Channel, ushort? HardwareChannel) _SequentialInterfaceKey;
 
-    /// <summary>Registry id that belongs to <see cref="_SequentialInterfaceKey"/>; invalid when nothing is cached.</summary>
+    /// <summary>Registry id that belongs to <see cref="_SequentialInterfaceKey"/>; invalid when nothing is
+    /// cached.</summary>
     private FrameInterfaceId _SequentialInterfaceId = FrameInterfaceId.Invalid;
 
-    /// <summary>Frame slab allocator of the sequential path; null when <see cref="BlfSourceOptions.FrameSlabSize"/> is 0.</summary>
+    /// <summary>Frame slab allocator of the sequential path; null when <see cref="BlfSourceOptions.FrameSlabSize"/> is
+    /// 0.</summary>
     private FrameSlabAllocator? _Slabs;
 
     // Sequential read state
@@ -324,7 +368,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     private int _UnreportedSkips;
 
     /// <summary>
-    /// The scanner's failure marks in file order (<see cref="BlfIncrementalScanner.Marks"/>), each with the number of frames
+    /// The scanner's failure marks in file order (<see cref="BlfIncrementalScanner.Marks"/>), each with the number of
+    /// frames
     /// indexed before it; <see cref="NextFrame"/> replays them before the frame they precede
     /// (<see cref="_ReplayPendingDiagnosticsBefore"/>). Set once after a full scan, re-read after every lazy scan step
     /// (the list only grows; the cursor stays valid). Null when nothing failed or everything was replayed so far.
@@ -349,11 +394,13 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     /// <summary>Process-unique key of this source in the per-thread <see cref="ContainerMemo"/>.</summary>
     private readonly long _MemoOwner = Interlocked.Increment(ref _LastMemoOwner);
 
-    /// <summary>The calling thread's memo of the last container it read by id (see <see cref="_GetContainerDataMemoized"/>).</summary>
+    /// <summary>The calling thread's memo of the last container it read by id (see
+    /// <see cref="_GetContainerDataMemoized"/>).</summary>
     [ThreadStatic]
     private static ContainerMemo? _Memo;
 
-    /// <summary>Counts silent random-access failures (decompression errors, OOM) that would otherwise be invisible to callers.</summary>
+    /// <summary>Counts silent random-access failures (decompression errors, OOM) that would otherwise be invisible to
+    /// callers.</summary>
     private long _RandomAccessFailureCount;
 
     /// <summary>
@@ -424,7 +471,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
 
     #region Constructors
 
-    private BlfSource(BlfDataBackend backend, CaptureFileGuard? guard, BlfFileInfo fileInfo, BlfSourceOptions options, string uiName)
+    private BlfSource(BlfDataBackend backend, CaptureFileGuard? guard, BlfFileInfo fileInfo, BlfSourceOptions options,
+        string uiName)
     {
         _Backend = backend;
         _Guard = guard;
@@ -446,7 +494,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
 
     #region Properties
 
-    /// <summary>The file guard (lock and change detection) of a file-backed source; <see langword="null"/> in memory. Tests, diagnostics.</summary>
+    /// <summary>The file guard (lock and change detection) of a file-backed source; <see langword="null"/> in memory.
+    /// Tests, diagnostics.</summary>
     internal CaptureFileGuard? FileGuard => _Guard;
 
     /// <inheritdoc/>
@@ -493,7 +542,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     public long RandomAccessFailureCount => Volatile.Read(ref _RandomAccessFailureCount);
 
     /// <summary>
-    /// Containers the source decompressed itself, outside the scanner. Diagnostic for tests: a sequential read reuses the
+    /// Containers the source decompressed itself, outside the scanner. Diagnostic for tests: a sequential read reuses
+    /// the
     /// scanner's blob, so this stays 0 until a cache miss forces a second inflate.
     /// </summary>
     internal long SourceDecompressionCount => Interlocked.Read(ref _SourceDecompressionCount);
@@ -593,13 +643,15 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     /// </summary>
     /// <exception cref="BlfException">The file header is missing or corrupt.</exception>
     /// <exception cref="IOException">The guarded file changed during a full scan.</exception>
-    private static BlfSource _OpenFromBackend(BlfDataBackend backend, CaptureFileGuard? guard, string uiName, BlfSourceOptions options)
+    private static BlfSource _OpenFromBackend(BlfDataBackend backend, CaptureFileGuard? guard, string uiName,
+        BlfSourceOptions options)
     {
         // TryParse reads the 144-byte minimum file header only; the rest of a longer header is skipped by the scanner.
         ReadOnlySpan<byte> header = backend.GetSpan(0, BlfConstants.FileHeaderMinSize);
 
         if (!BlfFileInfo.TryParse(header, options.TimestampTimeZone, out BlfFileInfo? fileInfo)
-            || fileInfo.HeaderSize > backend.FileSize || (long)fileInfo.HeaderSize - BlfConstants.FileHeaderMinSize > options.MaxObjectSize)
+            || fileInfo.HeaderSize > backend.FileSize || (long)fileInfo.HeaderSize - BlfConstants.FileHeaderMinSize
+                > options.MaxObjectSize)
         {
             backend.Dispose();
             guard?.Dispose();
@@ -624,7 +676,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
                 source._InitializeLazyScanner();
             }
 
-            // A preloaded copy is never read from the file again. Once it is verified unchanged, the monitor can stop; a
+            // A preloaded copy is never read from the file again. Once it is verified unchanged, the monitor can stop;
+            // a
             // changed file keeps its latch, so the source fails closed as before.
             if (guard is not null && backend.IsInMemory && guard.IsUnchanged())
             {
@@ -670,7 +723,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     /// This method is <b>not</b> thread-safe. It must be called from a single thread only.
     /// For thread-safe random access, use <see cref="FrameById"/> instead.
     /// A <see cref="Dispose"/> on another thread is safe: a call already reading finishes its frame on the still-mapped
-    /// view; a call that starts after disposal began returns <c>null</c> or throws <see cref="ObjectDisposedException"/>.
+    /// view; a call that starts after disposal began returns <c>null</c> or throws
+    /// <see cref="ObjectDisposedException"/>.
     /// </remarks>
     public Frame? NextFrame(CancellationToken cancellationToken = default)
     {
@@ -687,9 +741,12 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
         }
 
         // The sequential path reads the mapped view without the reader gate (FrameSkipped handlers run inside this
-        // call and may call Dispose, which would wait for a gate section of its own thread). One view lease per call keeps
-        // the pages mapped while this call reads, also when Dispose runs concurrently (a session shutdown with a timeout
-        // disposes sources whose read loop may still be inside NextFrame). Disposed before the lease: nothing more is read.
+        // call and may call Dispose, which would wait for a gate section of its own thread). One view lease per call
+        // keeps
+        // the pages mapped while this call reads, also when Dispose runs concurrently (a session shutdown with a
+        // timeout
+        // disposes sources whose read loop may still be inside NextFrame). Disposed before the lease: nothing more is
+        // read.
         if (!_Backend.TryAcquireScanLease())
         {
             return null;
@@ -830,7 +887,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     }
 
     /// <summary>
-    /// Sequential change check (see <see cref="CaptureFileGuard.HasChangedAt"/> for when the file is asked and when only
+    /// Sequential change check (see <see cref="CaptureFileGuard.HasChangedAt"/> for when the file is asked and when
+    /// only
     /// the latch is read). <see cref="FrameById"/> reads only that latch. A change raises
     /// <see cref="FrameReadErrorKind.SourceFileChanged"/> once and stops sequential reading in every tolerance mode.
     /// Returns false when reading must stop.
@@ -847,7 +905,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
         return false;
     }
 
-    /// <summary>Raises <see cref="FrameReadErrorKind.SourceFileChanged"/> once and stops sequential reading regardless of the tolerance mode.</summary>
+    /// <summary>Raises <see cref="FrameReadErrorKind.SourceFileChanged"/> once and stops sequential reading regardless
+    /// of the tolerance mode.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _ReportFileChanged(int frameIndex)
     {
@@ -879,7 +938,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
             return true;
         }
 
-        while (_PendingScanDiagnosticsCursor < marks.Count && marks[_PendingScanDiagnosticsCursor].FrameIndex <= frameIndex)
+        while (_PendingScanDiagnosticsCursor < marks.Count && marks[_PendingScanDiagnosticsCursor].FrameIndex
+            <= frameIndex)
         {
             BlfScanDiagnosticsMark mark = marks[_PendingScanDiagnosticsCursor++];
             _HandleSkip(new FrameReadErrorEventArgs
@@ -932,7 +992,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
 
         try
         {
-            // Dispose sets the latch before it closes the gate, so a section entered in between still sees the latch and
+            // Dispose sets the latch before it closes the gate, so a section entered in between still sees the latch
+            // and
             // does not start reading from a source that is being torn down.
             if (_Disposed != 0)
             {
@@ -969,9 +1030,11 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Thread-safe like <see cref="FrameById"/>. Reads the range forward in chunks of 64 ids, each inside one gate section
+    /// Thread-safe like <see cref="FrameById"/>. Reads the range forward in chunks of 64 ids, each inside one gate
+    /// section
     /// (a concurrent <see cref="Dispose"/> waits for at most one chunk; later chunks throw
-    /// <see cref="ObjectDisposedException"/>). Consecutive ids walk the container rows with one cursor, and the ids of one
+    /// <see cref="ObjectDisposedException"/>). Consecutive ids walk the container rows with one cursor, and the ids of
+    /// one
     /// container share its bytes.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The source has not been started.</exception>
@@ -982,7 +1045,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
             throw new InvalidOperationException("BlfSource has not been started.");
         }
 
-        // One state for the whole range: the row cursor and the current container bytes carry over from id to id (and across
+        // One state for the whole range: the row cursor and the current container bytes carry over from id to id (and
+        // across
         // chunks), which is the point of the batch API compared with calling FrameById in a loop. The state is local to
         // this call, so concurrent FramesById calls share nothing.
         BlfReadState state = BlfReadState.Empty;
@@ -1051,7 +1115,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
 
         try
         {
-            // Running FrameById sections on other threads finish first (they consume mmap spans); none starts afterwards.
+            // Running FrameById sections on other threads finish first (they consume mmap spans); none starts
+            // afterwards.
             _Gate.Close();
 
             // Release this thread's memo of a container of this source; other threads drop theirs at their next lookup.
@@ -1136,7 +1201,8 @@ public sealed partial class BlfSource : IRandomAccessFrameSource, IErrorTolerant
     {
         /// <summary>
         /// Signalled by the winner once <see cref="Error"/> and the cache entry are committed.
-        /// <see cref="ManualResetEventSlim"/> is used instead of <see cref="System.Threading.Tasks.TaskCompletionSource{TResult}"/>
+        /// <see cref="ManualResetEventSlim"/> is used instead of
+        /// <see cref="System.Threading.Tasks.TaskCompletionSource{TResult}"/>
         /// to avoid blocking thread-pool threads and to support cooperative cancellation via
         /// <see cref="ManualResetEventSlim.Wait(CancellationToken)"/>.
         /// <para>

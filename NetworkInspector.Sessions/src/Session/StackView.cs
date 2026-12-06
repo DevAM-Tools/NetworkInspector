@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -9,16 +10,22 @@ namespace NetworkInspector.Sessions;
 /// the caller decides when to take the next one.
 ///
 /// <para>
-/// <b>Why a value and not a forwarding proxy:</b> a proxy that re-points to the new stack would make a field id resolved on
-/// the old stack silently valid against the new one (ids are dense counters per stack, so id 17 names another field after a
-/// restart) and would reintroduce a time-of-check/time-of-use gap between <c>GetFieldId</c> and <c>GetField</c>. An immutable
-/// pair cannot drift. Lookups on <see cref="Stack"/> stay valid after the stack was disposed (its tables are immutable); a
+/// <b>Why a value and not a forwarding proxy:</b> a proxy that re-points to the new stack would make a field id
+/// resolved on
+/// the old stack silently valid against the new one (ids are dense counters per stack, so id 17 names another field
+/// after a
+/// restart) and would reintroduce a time-of-check/time-of-use gap between <c>GetFieldId</c> and <c>GetField</c>. An
+/// immutable
+/// pair cannot drift. Lookups on <see cref="Stack"/> stay valid after the stack was disposed (its tables are
+/// immutable); a
 /// parse needs the session's lease, see
-/// <see cref="ISessionReader.TryGetPacket(PacketId, in ParseOptions, StackView, Packet?, out Packet?, out SessionFailure?)"/>.
+/// <see cref="ISessionReader.TryGetPacket(PacketId, in ParseOptions, StackView,
+/// Packet?, out Packet?, out SessionFailure?)"/>.
 /// </para>
 ///
 /// <para>
-/// <b>Residual risk:</b> a caller that keeps a view for a long time and parses with its stack outside the session holds no
+/// <b>Residual risk:</b> a caller that keeps a view for a long time and parses with its stack outside the session holds
+/// no
 /// lease; the stack may be disposed once a restart replaced it. The view documents that; it does not prevent it.
 /// </para>
 ///
@@ -37,7 +44,8 @@ public readonly record struct StackView(Stack Stack, int Generation)
 
     /// <summary>
     /// Whether this view still is the current generation of <paramref name="session"/>: the session's current stack and
-    /// generation (one volatile load of its holder, no allocation) equal this view's. A default view, and a view that was taken
+    /// generation (one volatile load of its holder, no allocation) equal this view's. A default view, and a view that
+    /// was taken
     /// from another session, are never current: each Session includes its own identity in its views (two sessions
     /// both start at generation 0).
     /// </summary>

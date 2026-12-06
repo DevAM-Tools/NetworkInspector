@@ -1,18 +1,25 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
 /// <summary>
-/// Where the base shows an instance: its id in a pill of its palette color, its display name beside it where room allows, and a
-/// tooltip naming kind, id, and name (<c>Counter 1 · Front door</c>). A rename or a color change shows in every window within one
+/// Where the base shows an instance: its id in a pill of its palette color, its display name beside it where room
+/// allows, and a
+/// tooltip naming kind, id, and name (<c>Counter 1 · Front door</c>). A rename or a color change shows in every window
+/// within one
 /// refresh interval (at most ten per second), without a reload.
 /// </summary>
 /// <remarks>
-/// Render mode: rendered inside the interactive shell; it follows <see cref="TargetRegistry.Changed"/> after its first interactive
-/// render through a <see cref="RefreshCoalescer"/>, so a burst of renames costs at most ten renders per second per badge. An
+/// Render mode: rendered inside the interactive shell; it follows <see cref="TargetRegistry.Changed"/> after its first
+/// interactive
+/// render through a <see cref="RefreshCoalescer"/>, so a burst of renames costs at most ten renders per second per
+/// badge. An
 /// instance that does not exist (it ended) shows its id in the neutral pill and a tooltip with kind and id only.
-/// Security: the name is shown as text (Blazor encodes it), and the color class is built from the registry's checked number, never
-/// from caller text. Sync: <see cref="TargetRegistry"/> (the face), the classes <c>ni-swatch-c1</c> to <c>ni-swatch-c10</c> of
+/// Security: the name is shown as text (Blazor encodes it), and the color class is built from the registry's checked
+/// number, never
+/// from caller text.
+/// Sync: <see cref="TargetRegistry"/> (the face), the classes <c>ni-swatch-c1</c> to <c>ni-swatch-c10</c> of
 /// Styles/dashboard.css and <c>ni-badge-instance*</c> of Styles/shell.css.
 /// </remarks>
 /// <seealso cref="TargetRegistry"/>
@@ -52,21 +59,24 @@ public partial class InstanceBadge : IDisposable
 
     /// <summary>The face now, or null when the instance does not exist.</summary>
     /// <returns>The face.</returns>
-    private InstanceFace? _ReadFace() => Instance.Kind is not null && _Composition.Targets.TryGetFace(Instance, out InstanceFace? face)
+    private InstanceFace? _ReadFace() => Instance.Kind is not null && _Composition.Targets.TryGetFace(Instance,
+        out InstanceFace? face)
         ? face
         : null;
 
     /// <summary>The tooltip: <c>{kind name} {id} · {name}</c>, or <c>{kind name} {id}</c> without a face.</summary>
     private string _Tip => TipOf(_Composition, _View?.Language ?? "en", Instance, _Face);
 
-    /// <summary>The tooltip of an instance in a language, as the badge shows it; the Settings tab carries the same text so focus
+    /// <summary>The tooltip of an instance in a language, as the badge shows it; the Settings tab carries the same text
+    /// so focus
     /// shows it too.</summary>
     /// <param name="composition">The composition.</param>
     /// <param name="language">The language code of the kind name.</param>
     /// <param name="instance">The instance.</param>
     /// <param name="face">Its face, or null when it does not exist.</param>
     /// <returns>The text; the kind text stands for the kind name of a kind nobody registered.</returns>
-    internal static string TipOf(CoreComposition composition, string language, TargetInstanceId instance, InstanceFace? face)
+    internal static string TipOf(CoreComposition composition, string language, TargetInstanceId instance,
+        InstanceFace? face)
     {
         ArgumentNullException.ThrowIfNull(composition);
         string kind = instance.Kind ?? string.Empty;
@@ -102,7 +112,8 @@ public partial class InstanceBadge : IDisposable
             return;
         }
 
-        _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnRefresh), 10, _Session, _Composition.Messages);
+        _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnRefresh), 10, _Session, _Composition
+            .Messages);
         _Composition.Targets.Changed += _OnChanged;
         _Refresh.Signal();
     }

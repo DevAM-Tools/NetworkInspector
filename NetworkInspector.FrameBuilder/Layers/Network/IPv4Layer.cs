@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -66,7 +67,8 @@ public readonly struct IPv4Layer :
     /// <summary>Caller-supplied IP Identification (stateless: caller picks; default 0).</summary>
     private readonly ushort _Identification;
 
-    /// <summary>Explicit Protocol value when the user pinned one; meaningful only when <see cref="_ProtocolIsExplicit"/> is <c>true</c>.</summary>
+    /// <summary>Explicit Protocol value when the user pinned one; meaningful only when
+    /// <see cref="_ProtocolIsExplicit"/> is <c>true</c>.</summary>
     private readonly byte _ExplicitProtocol;
 
     /// <summary><c>true</c> when the caller supplied an explicit Protocol via <see cref="Auto.Explicit"/>.</summary>
@@ -186,15 +188,18 @@ public readonly struct IPv4Layer :
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
-    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader | FixPhaseMask.OuterChecksum;
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader
+        | FixPhaseMask.OuterChecksum;
 
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         switch (phase)
         {
@@ -238,7 +243,8 @@ public readonly struct IPv4Layer :
     /// <param name="myLength">Bytes from this header's start to the end of the IP datagram.</param>
     /// <param name="ctx">Context that receives the addresses, the protocol and the transport segment bounds.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void _PublishPseudoHeader(scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    private static void _PublishPseudoHeader(scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // Source and destination address copies for the pseudo-header.
         frame.Slice(myOffset + _SrcAddrOffset, 4).CopyTo(ctx.PseudoSrcIp);
@@ -268,7 +274,8 @@ public readonly struct IPv4Layer :
     /// re-runs over each fragment.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset, bool moreFragments)
+    public void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset,
+        bool moreFragments)
     {
         _ = myLength; // Only TotalLength uses it; that field is repatched by FixPhase.Length.
         ushort fragField = (ushort)((fragmentPayloadOffset >> 3) & _FragmentOffsetMask);

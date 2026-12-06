@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Blf;
 
 /// <summary>
 /// Static helpers that build BLF object payloads from raw frame data.
 /// Each method resets the provided <see cref="PooledBuffer"/>, writes the
-/// payload, and returns <c>true</c> on success. After a <c>false</c> return the buffer content is unspecified and must not
-/// be used. The builders write directly into the caller's reusable buffer with <see cref="PooledBuffer.Reserve"/> so that
+/// payload, and returns <c>true</c> on success. After a <c>false</c> return the buffer content is unspecified and must
+/// not
+/// be used. The builders write directly into the caller's reusable buffer with <see cref="PooledBuffer.Reserve"/> so
+/// that
 /// no per-frame array is allocated.
 /// All methods are stateless and thread-safe as long as each thread uses its own buffer.
 /// <para>
@@ -47,7 +50,8 @@ internal static class BlfObjectPayloads
     internal static bool TryBuildEthernetFrameExPayload(
         ReadOnlySpan<byte> frame, ushort channel, PooledBuffer output, ushort? hardwareChannel = null)
     {
-        // 14 bytes = dst + src + ethertype. The upper bound is the u16 frame_length field of the header: a longer frame is
+        // 14 bytes = dst + src + ethertype. The upper bound is the u16 frame_length field of the header: a longer frame
+        // is
         // rejected (reported as malformed by the caller) instead of being written with a truncated length.
         if (frame.Length < 14 || frame.Length > ushort.MaxValue)
         {
@@ -103,7 +107,8 @@ internal static class BlfObjectPayloads
 
         uint canId = BinaryPrimitives.ReadUInt32BigEndian(socketCanFrame);
 
-        // Bus DLC: len8_dlc (byte 7) when it holds 9-15, else the payload count in byte 4 (the requested count for RTR).
+        // Bus DLC: len8_dlc (byte 7) when it holds 9-15, else the payload count in byte 4 (the requested count for
+        // RTR).
         byte dlc = BlfConstants.ClassicCanDlc(socketCanFrame);
 
         // BLF stores the 29-bit ID plus EFF in bit 31 (not as a flags-byte bit).
@@ -120,7 +125,8 @@ internal static class BlfObjectPayloads
         }
 
         // Data length: the bus DLC (0-15) maps to at most 8 bytes for classic CAN. It is clamped to the bytes actually
-        // present (a remote frame or truncated capture carries none) and to 8, so the copy below cannot run past the input.
+        // present (a remote frame or truncated capture carries none) and to 8, so the copy below cannot run past the
+        // input.
         byte dataLen = BlfConstants.CanDlcToLength[Math.Min(dlc, (byte)15)];
         int dataAvailable = Math.Max(0, socketCanFrame.Length - 8);
         int actualDataLen = Math.Min(dataLen, Math.Min(dataAvailable, 8));
@@ -176,7 +182,8 @@ internal static class BlfObjectPayloads
     /// <para>
     /// SocketCAN XL: <c>[0]=0, vcid, priority(2 BE), flags, sdu, dataLength(2 LE), acceptance(4 LE), data</c>.
     /// BLF Type 139 header is 104 bytes (see <see cref="BlfConstants.CanXlChannelFrameHeaderSize"/>);
-    /// payload follows at offset 104. The object stores the channel in a single byte, so channels 0–255 are written and a
+    /// payload follows at offset 104. The object stores the channel in a single byte, so channels 0–255 are written and
+    /// a
     /// higher channel is refused. Direction is 0 (RX) — see class remarks on direction loss.
     /// </para>
     /// </summary>
@@ -184,14 +191,16 @@ internal static class BlfObjectPayloads
     /// <param name="channel">BLF channel number, 0–255 (the object stores one byte).</param>
     /// <param name="output">Buffer to write the payload into (reset before use).</param>
     /// <returns>
-    /// <c>true</c> if the payload was built; <c>false</c> if the channel is above 255, the frame is shorter than 12 bytes,
+    /// <c>true</c> if the payload was built; <c>false</c> if the channel is above 255, the frame is shorter than 12
+    /// bytes,
     /// XLF is clear, or the declared dataLength exceeds the remaining bytes.
     /// </returns>
     internal static bool TryBuildCanXlChannelFramePayload(
         ReadOnlySpan<byte> socketCanFrame, ushort channel,
         PooledBuffer output)
     {
-        // Security: the Type 139 object stores the channel in one byte. A larger channel cannot be represented; writing its
+        // Security: the Type 139 object stores the channel in one byte. A larger channel cannot be represented; writing
+        // its
         // low byte would move the frame to another bus, so the frame is refused (the exporter reports it as malformed).
         const int SocketCanXlHeaderSize = 12;
         if (socketCanFrame.Length < SocketCanXlHeaderSize || channel > byte.MaxValue)
@@ -259,7 +268,8 @@ internal static class BlfObjectPayloads
     #region CAN FD
 
     /// <summary>
-    /// Largest data length of a CAN FD frame in bytes (a fact of the CAN FD format, not a configurable limit). A frame that
+    /// Largest data length of a CAN FD frame in bytes (a fact of the CAN FD format, not a configurable limit). A frame
+    /// that
     /// declares more is corrupt and is refused by <see cref="TryBuildCanFdMessage64Payload"/>.
     /// </summary>
     internal const int MaxCanFdDataLength = 64;
@@ -283,21 +293,24 @@ internal static class BlfObjectPayloads
     /// <param name="channel">BLF channel number, 0–255 (the object stores one byte).</param>
     /// <param name="output">Buffer to write the payload into (reset before use).</param>
     /// <returns>
-    /// <c>true</c> if the payload was built; <c>false</c> if the channel is above 255, the frame is shorter than 8 bytes, or
+    /// <c>true</c> if the payload was built; <c>false</c> if the channel is above 255, the frame is shorter than 8
+    /// bytes, or
     /// the frame declares more than <see cref="MaxCanFdDataLength"/> data bytes.
     /// </returns>
     internal static bool TryBuildCanFdMessage64Payload(
         ReadOnlySpan<byte> socketCanFrame, ushort channel,
         PooledBuffer output)
     {
-        // Security: the Type 101 object stores the channel in one byte. A larger channel cannot be represented; writing its
+        // Security: the Type 101 object stores the channel in one byte. A larger channel cannot be represented; writing
+        // its
         // low byte would move the frame to another bus, so the frame is refused (the exporter reports it as malformed).
         if (socketCanFrame.Length < 8 || channel > byte.MaxValue)
         {
             return false;
         }
 
-        // Security: SocketCAN FD carries at most 64 data bytes (format fact). A larger count is a corrupt frame; it is refused
+        // Security: SocketCAN FD carries at most 64 data bytes (format fact). A larger count is a corrupt frame; it is
+        // refused
         // (reported as malformed) rather than repaired, so a broken capture never turns into a plausible 64-byte frame.
         byte payloadByteCount = socketCanFrame[4];
         if (payloadByteCount > MaxCanFdDataLength)
@@ -334,7 +347,8 @@ internal static class BlfObjectPayloads
             flags |= BlfConstants.CanFd64FlagEsi;
         }
 
-        // The minimum is taken in int before narrowing: casting the available byte count to byte first would wrap a buffer of
+        // The minimum is taken in int before narrowing: casting the available byte count to byte first would wrap a
+        // buffer of
         // 256 or more bytes to a small number and silently shorten (or drop) the data of a valid 64-byte frame.
         int dataAvailable = Math.Max(0, socketCanFrame.Length - 8);
         byte validDataBytes = checked((byte)Math.Min((int)payloadByteCount, dataAvailable));
@@ -380,7 +394,8 @@ internal static class BlfObjectPayloads
 
         output.Reset();
 
-        // The LINKTYPE_FLEXRAY frame is parsed by the shared protocol helper; BLF wants the channel as a mask (A = 1, B = 2).
+        // The LINKTYPE_FLEXRAY frame is parsed by the shared protocol helper; BLF wants the channel as a mask (A = 1, B
+        // = 2).
         byte flexRaySubChannel = fields.ChannelB
             ? (byte)1
             : (byte)0;
@@ -424,7 +439,8 @@ internal static class BlfObjectPayloads
 
         BinaryPrimitives.WriteUInt16LittleEndian(header, channel);                          // channel
         // header[2..4]  = version (0)
-        BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(4), channelMask);            // channelMask: bit0=A, bit1=B
+        BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(4),
+            channelMask);            // channelMask: bit0=A, bit1=B
         // Vector BLF_DIR_RX is 0. Do not write 1 — that is BLF_DIR_TX.
         BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(6), 0);
         // header[8..12]  = clientIndex (0)
@@ -490,8 +506,10 @@ internal static class BlfObjectPayloads
         // Extract 6-bit frame ID from PID (strip parity bits)
         byte id = (byte)(pid & 0x3F);
 
-        // The declared DLC is a 4-bit field (0-15), but a LIN frame carries 8 data bytes at most and a truncated capture can
-        // hold fewer bytes than it declares. The data length is the smallest of the three, and the dlc field below states
+        // The declared DLC is a 4-bit field (0-15), but a LIN frame carries 8 data bytes at most and a truncated
+        // capture can
+        // hold fewer bytes than it declares. The data length is the smallest of the three, and the dlc field below
+        // states
         // that length: a DLC above 8 or above the stored data would make a reader invent bytes (zero padding) that the
         // capture never held.
         int dataLength = Math.Min(Math.Min((int)dlc, _MaxLinDataLength), dltLinFrame.Length - 8);
@@ -540,8 +558,10 @@ internal static class BlfObjectPayloads
         // configuredNodeAddress(36) = 0
         payload[37] = id;           // id (6-bit frame id)
         payload[38] = (byte)dataLength; // dlc (at most 8, equal to the data bytes copied below)
-        // DLT byte 4 bits 1-0: 1 = classic → model 0, 2 = enhanced → model 1. A frame that does not state a model (0) is
-        // written as model 0 (classic), which is also how the LIN protocol validates such a frame. The ASC exporter writes
+        // DLT byte 4 bits 1-0: 1 = classic → model 0, 2 = enhanced → model 1. A frame that does not state a model (0)
+        // is
+        // written as model 0 (classic), which is also how the LIN protocol validates such a frame. The ASC exporter
+        // writes
         // "enhanced" for it; the two defaults are deliberately left as they are until the owner picks one.
         byte checksumTypeBits = (byte)(dltLinFrame[4] & 0x03);
         payload[39] = checksumTypeBits == 2

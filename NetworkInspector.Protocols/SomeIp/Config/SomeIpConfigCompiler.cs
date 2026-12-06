@@ -1,23 +1,31 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp.Config;
 
 /// <summary>
-/// Compiles a deserialized SOME/IP service description into the immutable <see cref="SomeIpCompiledModel"/>: validation,
+/// Compiles a deserialized SOME/IP service description into the immutable <see cref="SomeIpCompiledModel"/>:
+/// validation,
 /// duplicate handling, cycle detection, the filter names and the per-usage expansion of the type graph. It runs once at
 /// registration; the parse path never checks configuration consistency again.
 /// <para>
 /// <b>Failure model.</b> The compiler never throws for configuration content. Every defect is exactly one
-/// <see cref="SettingsLoadWarning"/> that names the node (service, member, type, position) and the rule, and a defect never
-/// aborts the rest of the file: a defective node is skipped or marked unavailable, everything else compiles. A runtime miss
+/// <see cref="SettingsLoadWarning"/> that names the node (service, member, type, position) and the rule, and a defect
+/// never
+/// aborts the rest of the file: a defective node is skipped or marked unavailable, everything else compiles. A runtime
+/// miss
 /// (an unconfigured service, a dangling reference met while decoding) is not a load warning.
 /// </para>
 /// <para>
 /// <b>Passes per service version.</b> (1) register the type names, (2) validate every definition once and collect its
-/// references, (3) detect reference cycles with an iterative depth-first search (the graph may be large, so no recursion),
-/// (4) build the type infos, (5) compile the members and expand the type graph per usage so that every occurrence gets its
-/// own registered name. Names are used exactly as configured (see <see cref="SomeIpNameTokens"/>); an entry whose name is
-/// invalid, or repeats the name of an earlier sibling, is refused with one warning and is never renamed: first in the file wins.
+/// references, (3) detect reference cycles with an iterative depth-first search (the graph may be large, so no
+/// recursion),
+/// (4) build the type infos, (5) compile the members and expand the type graph per usage so that every occurrence gets
+/// its
+/// own registered name. Names are used exactly as configured (see <see cref="SomeIpNameTokens"/>); an entry whose name
+/// is
+/// invalid, or repeats the name of an earlier sibling, is refused with one warning and is never renamed: first in the
+/// file wins.
 /// </para>
 /// <para><b>Thread-safety:</b> stateless entry point; every call uses its own state.</para>
 /// </summary>
@@ -27,17 +35,22 @@ internal static class SomeIpConfigCompiler
 
     /// <summary>
     /// Sites one service may expand to. Threat: a configuration that nests a large shared type in many members expands
-    /// combinatorially (every usage is its own subtree), which stalls registration and exhausts memory. A guard constant and
-    /// not a setting: it is far above any real interface and protects only against generated or hostile files. A service that
-    /// hits it is refused with one warning that names this number (the service count and type count limits cannot bound the
+    /// combinatorially (every usage is its own subtree), which stalls registration and exhausts memory. A guard
+    /// constant and
+    /// not a setting: it is far above any real interface and protects only against generated or hostile files. A
+    /// service that
+    /// hits it is refused with one warning that names this number (the service count and type count limits cannot bound
+    /// the
     /// expansion, because the expansion multiplies them). Posture: secure by default; the author splits the service.
     /// </summary>
     private const int _MaxSitesPerService = 1_000_000;
 
     /// <summary>
     /// Nesting depth of the per-usage expansion. Threat: a long acyclic chain of structures (each member the next
-    /// structure) would recurse as deep as the chain. The value equals the largest allowed <c>someip.max_type_depth</c>,
-    /// because a deeper nesting could never be decoded anyway. A site beyond it is unavailable and the service gets one warning.
+    /// structure) would recurse as deep as the chain. The value equals the largest allowed
+    /// <c>someip.max_type_depth</c>,
+    /// because a deeper nesting could never be decoded anyway. A site beyond it is unavailable and the service gets one
+    /// warning.
     /// </summary>
     private const int _MaxExpansionDepth = 128;
 
@@ -49,7 +62,8 @@ internal static class SomeIpConfigCompiler
     #region Static tables
 
     /// <summary>The wire primitives by their configured names.</summary>
-    private static readonly FrozenDictionary<string, SomeIpPrimitive> _Primitives = new Dictionary<string, SomeIpPrimitive>(StringComparer.Ordinal)
+    private static readonly FrozenDictionary<string, SomeIpPrimitive> _Primitives = new Dictionary<string,
+        SomeIpPrimitive>(StringComparer.Ordinal)
     {
         ["uint8"] = SomeIpPrimitive.UInt8,
         ["uint16"] = SomeIpPrimitive.UInt16,
@@ -77,11 +91,13 @@ internal static class SomeIpConfigCompiler
     /// <param name="config">The deserialized description.</param>
     /// <param name="fieldPrefix">
     /// The text put in front of every filter name; empty for none. It must already be a valid prefix
-    /// (<see cref="SomeIpNameTokens.IsValidPrefix"/>): the registration validates the setting and reports an invalid value.
+    /// (<see cref="SomeIpNameTokens.IsValidPrefix"/>): the registration validates the setting and reports an invalid
+    /// value.
     /// </param>
     /// <param name="warnings">Receives one warning per defect, in file order.</param>
     /// <returns>The model; possibly with fewer services than the file.</returns>
-    internal static SomeIpCompiledModel Compile(SomeIpConfig config, string fieldPrefix, ICollection<SettingsLoadWarning> warnings)
+    internal static SomeIpCompiledModel Compile(SomeIpConfig config, string fieldPrefix,
+        ICollection<SettingsLoadWarning> warnings)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(fieldPrefix);
@@ -94,10 +110,13 @@ internal static class SomeIpConfigCompiler
     #region Compilation
 
     /// <summary>
-    /// A usage site before it is expanded. Segment is the resolved name (the configured name or its default); Defect is the
-    /// diagnostic when the entry is broken (invalid or repeated name), and then the site is never expanded or registered.
+    /// A usage site before it is expanded. Segment is the resolved name (the configured name or its default); Defect is
+    /// the
+    /// diagnostic when the entry is broken (invalid or repeated name), and then the site is never expanded or
+    /// registered.
     /// </summary>
-    private readonly record struct SiteSpec(string Segment, string? UiName, string Reference, int PadTo, uint Key, string Describe, string? Defect);
+    private readonly record struct SiteSpec(string Segment, string? UiName, string Reference, int PadTo, uint Key,
+        string Describe, string? Defect);
 
     /// <summary>A type definition during compilation.</summary>
     private sealed class Def(SomeIpDataTypeConfig config, int position)
@@ -114,7 +133,8 @@ internal static class SomeIpConfigCompiler
 
         public bool IsAlias => Config is SomeIpAliasTypeConfig;
 
-        /// <summary>The validated child specs of a structure, TLV structure, union, bitfield or array (empty otherwise).</summary>
+        /// <summary>The validated child specs of a structure, TLV structure, union, bitfield or array (empty
+        /// otherwise).</summary>
         public List<SiteSpec> Children { get; } = [];
 
         /// <summary>True when the children are addressed by key (TLV id, union selector, bit number).</summary>
@@ -138,7 +158,8 @@ internal static class SomeIpConfigCompiler
         private readonly Dictionary<string, Def> _DefByName = new(StringComparer.Ordinal);
         private readonly List<SomeIpMemberInfo> _Members = [];
 
-        // Member segment to the position text of the member that holds it: two members of one service cannot share a filter name.
+        // Member segment to the position text of the member that holds it: two members of one service cannot share a
+        // filter name.
         private readonly Dictionary<string, string> _MemberSegments = new(StringComparer.Ordinal);
         private string _Where = "";
         private string _ServicePath = "";
@@ -155,11 +176,14 @@ internal static class SomeIpConfigCompiler
             ushort[] tls = _CompilePorts(config.TlsPorts, "tls_ports");
             ushort[] dtls = _CompilePorts(config.DtlsPorts, "dtls_ports");
 
-            // First definition of a (service id, major version) wins: a later duplicate is skipped with one warning that names
-            // both positions, so the result never depends on which of two definitions the reader happens to look at first.
+            // First definition of a (service id, major version) wins: a later duplicate is skipped with one warning
+            // that names
+            // both positions, so the result never depends on which of two definitions the reader happens to look at
+            // first.
             Dictionary<uint, int> firstByKey = [];
 
-            // The filter name of a service is its name and major version; two services with the same name and version would
+            // The filter name of a service is its name and major version; two services with the same name and version
+            // would
             // yield the same filter names, so the first in the file keeps them (nothing is renamed).
             Dictionary<string, int> firstByPath = new(StringComparer.Ordinal);
             for (int i = 0; i < config.Services.Length; i++)
@@ -297,9 +321,11 @@ internal static class SomeIpConfigCompiler
 
         private void _CompileService(SomeIpServiceConfig service, string path)
         {
-            _Where = string.Create(CultureInfo.InvariantCulture, $"Service 0x{service.ServiceId:X4} v{service.MajorVersion} ('{service.Name}')");
+            _Where = string.Create(CultureInfo.InvariantCulture,
+                $"Service 0x{service.ServiceId:X4} v{service.MajorVersion} ('{service.Name}')");
 
-            // The filter name carries the optional prefix; the index group name never does, so groups cannot meet the groups
+            // The filter name carries the optional prefix; the index group name never does, so groups cannot meet the
+            // groups
             // of other components whatever the user configures.
             _ServicePath = SomeIpNameTokens.Join(fieldPrefix, path);
             _GroupBase = SomeIpNameTokens.Child(SomeIpNameTokens.GroupPrefix, path);
@@ -457,8 +483,10 @@ internal static class SomeIpConfigCompiler
 
             _CheckPad(b.PadTo, where);
             bool isString = primitive == SomeIpPrimitive.String;
-            bool multiByteNumeric = primitive is SomeIpPrimitive.UInt16 or SomeIpPrimitive.UInt32 or SomeIpPrimitive.UInt64
-                or SomeIpPrimitive.Int16 or SomeIpPrimitive.Int32 or SomeIpPrimitive.Int64 or SomeIpPrimitive.Float or SomeIpPrimitive.Double;
+            bool multiByteNumeric = primitive is SomeIpPrimitive.UInt16 or SomeIpPrimitive.UInt32 or SomeIpPrimitive
+                .UInt64
+                or SomeIpPrimitive.Int16 or SomeIpPrimitive.Int32 or SomeIpPrimitive.Int64 or SomeIpPrimitive
+                    .Float or SomeIpPrimitive.Double;
             if (b.ByteOrder is not null && !multiByteNumeric)
             {
                 _Warn(string.Create(
@@ -523,7 +551,8 @@ internal static class SomeIpConfigCompiler
 
             _LinkReference(def, a.TypeReference, where, "element type");
 
-            // The element segment is a constant of the format, so it can never be a defect; it goes through the same helper
+            // The element segment is a constant of the format, so it can never be a defect; it goes through the same
+            // helper
             // so that every site is built one way.
             def.Children.Add(_Spec(
                 SomeIpNameTokens.ArrayElement, null, SomeIpNameTokens.ArrayElement, a.TypeReference, 0, 0, "array element", []));
@@ -554,7 +583,8 @@ internal static class SomeIpConfigCompiler
                 _CheckPad(member.PadTo, memberWhere);
                 _LinkReference(def, member.TypeReference, memberWhere, "type");
                 def.Children.Add(_Spec(
-                    member.Name, member.UiName, member.TypeReference, member.TypeReference, member.PadTo ?? 0, (uint)i, memberWhere, siblings));
+                    member.Name, member.UiName, member.TypeReference, member.TypeReference, member.PadTo ?? 0, (uint)i,
+                        memberWhere, siblings));
             }
         }
 
@@ -607,7 +637,8 @@ internal static class SomeIpConfigCompiler
                     continue;
                 }
 
-                if (!uint.TryParse(member.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint bit) || bit >= bf.Bits)
+                if (!uint.TryParse(member.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint bit) || bit
+                    >= bf.Bits)
                 {
                     _Warn(string.Create(
                         CultureInfo.InvariantCulture,
@@ -618,7 +649,8 @@ internal static class SomeIpConfigCompiler
                 bits.Add(new KeyValuePair<uint, SomeIpBitMemberConfig>(bit, member.Value));
             }
 
-            // A bit with an invalid or repeated name is left out of the bitfield: unlike a value, a bit takes no bytes, so
+            // A bit with an invalid or repeated name is left out of the bitfield: unlike a value, a bit takes no bytes,
+            // so
             // leaving it out cannot move the position of anything that follows (and is not a decode-stopping defect).
             bits.Sort(static (x, y) => x.Key.CompareTo(y.Key));
             Dictionary<string, string> siblings = new(StringComparer.Ordinal);
@@ -643,12 +675,15 @@ internal static class SomeIpConfigCompiler
                 }
 
                 siblings[bitName] = bitWhere;
-                def.Children.Add(new SiteSpec(bitName, _UiName(bit.Value.UiName, bitWhere), "bool", 0, bit.Key, bitWhere, null));
+                def.Children.Add(new SiteSpec(bitName, _UiName(bit.Value.UiName, bitWhere), "bool", 0, bit.Key, bitWhere,
+                    null));
             }
         }
 
-        /// <summary>Validates keyed members (TLV id, union selector), links their references and adds their specs in key order.</summary>
-        private void _CollectKeyed(Def def, Dictionary<string, SomeIpUsageSiteConfig> members, string where, uint minimum, uint maximum, string keyKind)
+        /// <summary>Validates keyed members (TLV id, union selector), links their references and adds their specs in
+        /// key order.</summary>
+        private void _CollectKeyed(Def def, Dictionary<string, SomeIpUsageSiteConfig> members, string where,
+            uint minimum, uint maximum, string keyKind)
         {
             List<KeyValuePair<uint, SomeIpUsageSiteConfig>> sorted = [];
             foreach (KeyValuePair<string, SomeIpUsageSiteConfig> member in members)
@@ -659,7 +694,8 @@ internal static class SomeIpConfigCompiler
                     continue;
                 }
 
-                if (!uint.TryParse(member.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint key) || key < minimum || key > maximum)
+                if (!uint.TryParse(member.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint key) || key
+                    < minimum || key > maximum)
                 {
                     _Warn(string.Create(
                         CultureInfo.InvariantCulture,
@@ -670,7 +706,8 @@ internal static class SomeIpConfigCompiler
                 sorted.Add(new KeyValuePair<uint, SomeIpUsageSiteConfig>(key, member.Value));
             }
 
-            // Ascending key order makes "later" well defined: when a named member and a default name meet, the higher key is refused.
+            // Ascending key order makes "later" well defined: when a named member and a default name meet, the higher
+            // key is refused.
             sorted.Sort(static (x, y) => x.Key.CompareTo(y.Key));
             Dictionary<string, string> siblings = new(StringComparer.Ordinal);
             foreach (KeyValuePair<uint, SomeIpUsageSiteConfig> member in sorted)
@@ -679,19 +716,24 @@ internal static class SomeIpConfigCompiler
                 _LinkReference(def, member.Value.TypeReference, memberWhere, "type");
                 _CheckTlvFixedString(member.Value.TypeReference, memberWhere, keyKind == "TLV id");
 
-                // A TLV member without a name is member_<id>; a union alternative without a name is named after its type.
+                // A TLV member without a name is member_<id>; a union alternative without a name is named after its
+                // type.
                 string defaultSegment = keyKind == "TLV id"
                     ? SomeIpNameTokens.TlvDefault(member.Key)
                     : member.Value.TypeReference;
                 def.Children.Add(_Spec(
-                    member.Value.Name, member.Value.UiName, defaultSegment, member.Value.TypeReference, 0, member.Key, memberWhere, siblings));
+                    member.Value.Name, member.Value.UiName, defaultSegment, member.Value.TypeReference, 0, member.Key,
+                        memberWhere, siblings));
             }
         }
 
         /// <summary>
-        /// Resolves the segment of one entry (the configured name, else the default), checks it against the segment rule and the
-        /// segments of the earlier siblings, and validates the display name. A broken entry becomes a defect with one warning; a
-        /// valid one claims its segment in <paramref name="siblings"/>. Runs once per type definition or parameter list, so a
+        /// Resolves the segment of one entry (the configured name, else the default), checks it against the segment
+        /// rule and the
+        /// segments of the earlier siblings, and validates the display name. A broken entry becomes a defect with one
+        /// warning; a
+        /// valid one claims its segment in <paramref name="siblings"/>. Runs once per type definition or parameter
+        /// list, so a
         /// type that is used many times warns once.
         /// </summary>
         /// <param name="name">The configured name, or null.</param>
@@ -701,7 +743,8 @@ internal static class SomeIpConfigCompiler
         /// <param name="padTo">The alignment after the value.</param>
         /// <param name="key">The key (position, TLV id, selector) of the site.</param>
         /// <param name="where">The position text for warnings.</param>
-        /// <param name="siblings">The segments already taken in this container, with the position text of their holder.</param>
+        /// <param name="siblings">The segments already taken in this container, with the position text of their
+        /// holder.</param>
         private SiteSpec _Spec(
             string? name, string? uiName, string defaultSegment, string reference, int padTo, uint key, string where,
             Dictionary<string, string> siblings)
@@ -733,7 +776,8 @@ internal static class SomeIpConfigCompiler
             return new SiteSpec(segment, _UiName(uiName, where), reference, padTo, key, where, defect);
         }
 
-        /// <summary>The configured display name when it is valid display text; otherwise null (the name is shown) and one warning.</summary>
+        /// <summary>The configured display name when it is valid display text; otherwise null (the name is shown) and
+        /// one warning.</summary>
         private string? _UiName(string? uiName, string where)
         {
             if (uiName is null || NameValidation.IsValidUiName(uiName))
@@ -747,7 +791,8 @@ internal static class SomeIpConfigCompiler
             return null;
         }
 
-        /// <summary>Records a reference edge when the reference names a definition, or warns when it names nothing.</summary>
+        /// <summary>Records a reference edge when the reference names a definition, or warns when it names
+        /// nothing.</summary>
         private void _LinkReference(Def def, string reference, string where, string role)
         {
             if (_Primitives.ContainsKey(reference))
@@ -777,7 +822,8 @@ internal static class SomeIpConfigCompiler
         }
 
         /// <summary>
-        /// A fixed-length string under a TLV tag has two competing extents (the type says how many bytes, the tag may supply
+        /// A fixed-length string under a TLV tag has two competing extents (the type says how many bytes, the tag may
+        /// supply
         /// a length); the format forbids the combination.
         /// </summary>
         private void _CheckTlvFixedString(string reference, string where, bool isTlv)
@@ -814,7 +860,8 @@ internal static class SomeIpConfigCompiler
 
         private (SomeIpPrimitive Primitive, int FixedLength)? _ResolveBase(string reference)
         {
-            if (_ResolveBaseConfig(reference) is { } b && _Primitives.TryGetValue(b.TypeReference, out SomeIpPrimitive primitive))
+            if (_ResolveBaseConfig(reference) is { } b && _Primitives.TryGetValue(b.TypeReference,
+                out SomeIpPrimitive primitive))
             {
                 return (primitive, b.FixedLength ?? 0);
             }
@@ -827,8 +874,10 @@ internal static class SomeIpConfigCompiler
         #region Cycles
 
         /// <summary>
-        /// Marks every type on a reference cycle unavailable, one warning per cycle, then lets unavailability flow through
-        /// aliases and arrays (an alias of, or an array of, an unavailable type is unavailable too). Iterative depth-first
+        /// Marks every type on a reference cycle unavailable, one warning per cycle, then lets unavailability flow
+        /// through
+        /// aliases and arrays (an alias of, or an array of, an unavailable type is unavailable too). Iterative
+        /// depth-first
         /// search with an explicit stack: the graph can be large and a recursive walk would end the process.
         /// </summary>
         private void _DetectCycles()
@@ -1012,7 +1061,8 @@ internal static class SomeIpConfigCompiler
         }
 
         /// <summary>
-        /// The size in bytes of the length field or the type selector of a union; the specification default of 4 when unset
+        /// The size in bytes of the length field or the type selector of a union; the specification default of 4 when
+        /// unset
         /// or not 1, 2 or 4.
         /// </summary>
         private static byte _UnionFieldSize(int? configured)
@@ -1038,7 +1088,8 @@ internal static class SomeIpConfigCompiler
             }
 
             string where = _TypeWhere(def);
-            if (primitive is SomeIpPrimitive.Float or SomeIpPrimitive.Double or SomeIpPrimitive.String or SomeIpPrimitive.Uuid)
+            if (primitive is SomeIpPrimitive.Float or SomeIpPrimitive.Double or SomeIpPrimitive
+                .String or SomeIpPrimitive.Uuid)
             {
                 _Warn(string.Create(
                     CultureInfo.InvariantCulture,
@@ -1046,7 +1097,8 @@ internal static class SomeIpConfigCompiler
                 return null;
             }
 
-            bool signed = primitive is SomeIpPrimitive.Int8 or SomeIpPrimitive.Int16 or SomeIpPrimitive.Int32 or SomeIpPrimitive.Int64;
+            bool signed = primitive is SomeIpPrimitive.Int8 or SomeIpPrimitive.Int16 or SomeIpPrimitive
+                .Int32 or SomeIpPrimitive.Int64;
             Dictionary<long, string> lookup = [];
             foreach (KeyValuePair<string, string> entry in b.LookupValues)
             {
@@ -1091,7 +1143,8 @@ internal static class SomeIpConfigCompiler
         {
             if (!_PrimitiveTypes.TryGetValue(name, out int index))
             {
-                index = _AddType(new SomeIpTypeInfo { Category = SomeIpTypeCategory.Base, Name = name, Primitive = _Primitives[name] });
+                index = _AddType(new SomeIpTypeInfo { Category = SomeIpTypeCategory.Base, Name = name, Primitive =
+                    _Primitives[name] });
                 _PrimitiveTypes[name] = index;
             }
 
@@ -1102,7 +1155,8 @@ internal static class SomeIpConfigCompiler
         {
             if (_UnavailableType < 0)
             {
-                _UnavailableType = _AddType(new SomeIpTypeInfo { Category = SomeIpTypeCategory.Unavailable, Name = "unavailable" });
+                _UnavailableType = _AddType(new SomeIpTypeInfo { Category = SomeIpTypeCategory.Unavailable, Name =
+                    "unavailable" });
             }
 
             return _UnavailableType;
@@ -1122,8 +1176,10 @@ internal static class SomeIpConfigCompiler
         {
             string where = string.Create(CultureInfo.InvariantCulture, $"{_Where}, methods[{position}] ('{member.Name}')");
 
-            // The name of a method, event or field is a filter segment; an eventgroup name is display text for service discovery
-            // only. A member with an invalid name is not registered at all: its messages show the member as not configured.
+            // The name of a method, event or field is a filter segment; an eventgroup name is display text for service
+            // discovery
+            // only. A member with an invalid name is not registered at all: its messages show the member as not
+            // configured.
             if (member is not SomeIpEventGroupConfig && !SomeIpNameTokens.IsValidSegment(member.Name))
             {
                 _Warn(string.Create(
@@ -1132,7 +1188,8 @@ internal static class SomeIpConfigCompiler
                 return;
             }
 
-            // One display name per configured member (a field shares it between getter, setter and notifier), validated once.
+            // One display name per configured member (a field shares it between getter, setter and notifier), validated
+            // once.
             string uiName = _UiName(member.UiName, where) ?? member.Name;
             switch (member)
             {
@@ -1203,7 +1260,8 @@ internal static class SomeIpConfigCompiler
         }
 
         private void _CompileField(
-            int position, SomeIpFieldConfig field, string where, string uiName, Dictionary<ushort, int> memberById, Dictionary<ushort, int> idPosition)
+            int position, SomeIpFieldConfig field, string where, string uiName, Dictionary<ushort, int> memberById,
+                Dictionary<ushort, int> idPosition)
         {
             if (field.GetId is null && field.SetId is null && field.NotifierId is null)
             {
@@ -1213,12 +1271,14 @@ internal static class SomeIpConfigCompiler
                 return;
             }
 
-            // The three accessors of a field are members of their own: the field name plus _get, _set or _notifier. They are checked
+            // The three accessors of a field are members of their own: the field name plus _get, _set or _notifier.
+            // They are checked
             // against the other members one by one, so a method named like an accessor refuses only that accessor.
             string getSegment = field.Name + "_get";
             string setSegment = field.Name + "_set";
             string notifierSegment = field.Name + "_notifier";
-            if (field.GetId is { } getId && _TryClaimMember(getSegment, getId, position, where + " get_id", idPosition, out ushort get))
+            if (field.GetId is { } getId && _TryClaimMember(getSegment, getId, position, where + " get_id", idPosition,
+                out ushort get))
             {
                 _AddMember(
                     get,
@@ -1235,7 +1295,8 @@ internal static class SomeIpConfigCompiler
                     direction: true);
             }
 
-            if (field.SetId is { } setId && _TryClaimMember(setSegment, setId, position, where + " set_id", idPosition, out ushort set))
+            if (field.SetId is { } setId && _TryClaimMember(setSegment, setId, position, where + " set_id", idPosition,
+                out ushort set))
             {
                 _AddMember(
                     set,
@@ -1275,11 +1336,14 @@ internal static class SomeIpConfigCompiler
             new() { Sequential = [new SomeIpUsageSiteConfig { TypeReference = reference }] };
 
         /// <summary>
-        /// Claims the filter segment and the wire id of one member. The segment is checked first and committed last, so a member
-        /// that fails either check holds neither: a repeated segment keeps the first member in the file and warns with both
+        /// Claims the filter segment and the wire id of one member. The segment is checked first and committed last, so
+        /// a member
+        /// that fails either check holds neither: a repeated segment keeps the first member in the file and warns with
+        /// both
         /// positions, and the refused member's id stays unconfigured.
         /// </summary>
-        private bool _TryClaimMember(string segment, int id, int position, string where, Dictionary<ushort, int> idPosition, out ushort claimed)
+        private bool _TryClaimMember(string segment, int id, int position, string where, Dictionary<ushort,
+            int> idPosition, out ushort claimed)
         {
             claimed = 0;
             if (_MemberSegments.TryGetValue(segment, out string? first))
@@ -1299,8 +1363,10 @@ internal static class SomeIpConfigCompiler
             return true;
         }
 
-        /// <summary>Checks a wire id and claims it; a repeated id keeps the first definition and warns with both positions.</summary>
-        private bool _ClaimId(int id, int position, string where, Dictionary<ushort, int> idPosition, out ushort claimed)
+        /// <summary>Checks a wire id and claims it; a repeated id keeps the first definition and warns with both
+        /// positions.</summary>
+        private bool _ClaimId(int id, int position, string where, Dictionary<ushort, int> idPosition,
+            out ushort claimed)
         {
             claimed = 0;
             if (id is < 0 or > 65535)
@@ -1340,11 +1406,14 @@ internal static class SomeIpConfigCompiler
         {
             int memberIndex = _Members.Count;
 
-            // The member segment is the configured name; a field's accessors append _get, _set and _notifier to the field's name.
+            // The member segment is the configured name; a field's accessors append _get, _set and _notifier to the
+            // field's name.
             string memberPath = SomeIpNameTokens.Child(_ServicePath, segment);
 
-            // The request direction first (empty for getters, events and notifiers), then the response direction. Their sites
-            // are expanded into separate ranges because the same type at the request and the response is two fields; the direction
+            // The request direction first (empty for getters, events and notifiers), then the response direction. Their
+            // sites
+            // are expanded into separate ranges because the same type at the request and the response is two fields;
+            // the direction
             // segment keeps both filterable when they carry the same name with different types.
             string inPath = direction
                 ? SomeIpNameTokens.Child(memberPath, SomeIpNameTokens.Request)
@@ -1355,7 +1424,8 @@ internal static class SomeIpConfigCompiler
             SomeIpParameterList inList = inConfig is null
                 ? new SomeIpParameterList(false, _Sites.Count, 0, null)
                 : _CompileList(inConfig, inPath, memberIndex, isOut: false, string.Concat(where, " in"));
-            SomeIpParameterList outList = _CompileList(outConfig, outPath, memberIndex, isOut: true, string.Concat(where, " out"));
+            SomeIpParameterList outList = _CompileList(outConfig, outPath, memberIndex, isOut: true, string.Concat(
+                where, " out"));
 
             SomeIpE2eProfile profile = e2eText switch
             {
@@ -1430,7 +1500,8 @@ internal static class SomeIpConfigCompiler
 
         #region Sites
 
-        private SomeIpParameterList _CompileList(SomeIpParameterListConfig list, string path, int memberIndex, bool isOut, string where)
+        private SomeIpParameterList _CompileList(SomeIpParameterListConfig list, string path, int memberIndex,
+            bool isOut, string where)
         {
             List<SiteSpec> specs = [];
 
@@ -1448,7 +1519,8 @@ internal static class SomeIpConfigCompiler
                         continue;
                     }
 
-                    if (!uint.TryParse(member.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint key) || key > 4095)
+                    if (!uint.TryParse(member.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint key) || key
+                        > 4095)
                     {
                         _Warn(string.Create(
                             CultureInfo.InvariantCulture,
@@ -1499,12 +1571,14 @@ internal static class SomeIpConfigCompiler
                 }
             }
 
-            _Expand(specs, path, memberIndex, isOut, depth: 0, topLevel: true, tlv, out int start, out int count, out FrozenDictionary<uint, int>? byKey);
+            _Expand(specs, path, memberIndex, isOut, depth: 0, topLevel: true, tlv, out int start, out int count,
+                out FrozenDictionary<uint, int>? byKey);
             return new SomeIpParameterList(tlv, start, count, byKey);
         }
 
         /// <summary>
-        /// Expands specs into usage sites: reserves the child range first so that the sites of one list are contiguous, then
+        /// Expands specs into usage sites: reserves the child range first so that the sites of one list are contiguous,
+        /// then
         /// fills each site, expanding its own children (the children of site i are appended after the whole range).
         /// </summary>
         private void _Expand(
@@ -1560,7 +1634,8 @@ internal static class SomeIpConfigCompiler
             {
                 SiteSpec spec = specs[i];
 
-                // A defect is a site without a field and without children: the decoder stops at it (it cannot know where the
+                // A defect is a site without a field and without children: the decoder stops at it (it cannot know
+                // where the
                 // value ends without trusting a broken entry), and the registration skips it.
                 if (spec.Defect is not null)
                 {
@@ -1631,7 +1706,8 @@ internal static class SomeIpConfigCompiler
         }
 
         /// <summary>
-        /// Follows an alias chain to the type that decodes. Returns -1 for a dangling reference. An alias keeps its own name for
+        /// Follows an alias chain to the type that decodes. Returns -1 for a dangling reference. An alias keeps its own
+        /// name for
         /// display and as the default segment, which the caller takes from the reference, not from the target.
         /// </summary>
         private (int TypeIndex, Def? Concrete) _ResolveConcrete(string reference)
@@ -1668,7 +1744,8 @@ internal static class SomeIpConfigCompiler
 
         #endregion
 
-        /// <summary>The expanded sites as an array; every reserved slot was filled by the expansion that reserved it.</summary>
+        /// <summary>The expanded sites as an array; every reserved slot was filled by the expansion that reserved
+        /// it.</summary>
         private SomeIpUsageSite[] _SiteArray()
         {
             SomeIpUsageSite[] result = new SomeIpUsageSite[_Sites.Count];
@@ -1681,7 +1758,8 @@ internal static class SomeIpConfigCompiler
         }
 
         private void _Warn(string message) =>
-            warnings.Add(new SettingsLoadWarning(SettingsLoadWarningKind.DeserializationError, _Group, _Setting, message));
+            warnings.Add(new SettingsLoadWarning(SettingsLoadWarningKind.DeserializationError, _Group, _Setting,
+                message));
     }
 
     #endregion

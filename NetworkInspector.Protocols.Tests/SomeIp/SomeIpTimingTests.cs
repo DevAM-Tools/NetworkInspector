@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// Method timing: a response is paired with the latest pending request of its key and shows the request's packet and the delay; a
-/// request shows nothing; a re-parse reproduces the first parse; the pending limit forgets the oldest request and says so. Every
+/// Method timing: a response is paired with the latest pending request of its key and shows the request's packet and
+/// the delay; a
+/// request shows nothing; a re-parse reproduces the first parse; the pending limit forgets the oldest request and says
+/// so. Every
 /// packet carries an explicit capture time, because a delay is the difference of two of them.
 /// </summary>
 internal sealed class SomeIpTimingTests : SomeIpPayloadKit
@@ -19,15 +22,18 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
         SomeIpTestStack.Create(_Config, [("someip.method_timing", SettingValue.Bool(true)), .. settings]);
 
     /// <summary>A UDP frame with one message of the test service; client and session identify the request.</summary>
-    private static byte[] _Message(byte messageType, ushort session, ushort client = 2, ushort method = 1, byte[]? payload = null) =>
-        FrameBuilderTestExtensions.WrapRawUdp(SomeIpBytes.Message(ServiceId, method, payload ?? [1], client, session, messageType), 40000, 30490,
+    private static byte[] _Message(byte messageType, ushort session, ushort client = 2, ushort method = 1,
+        byte[]? payload = null) =>
+        FrameBuilderTestExtensions.WrapRawUdp(SomeIpBytes.Message(ServiceId, method, payload ?? [1], client, session,
+            messageType), 40000, 30490,
             reverse: (messageType & 0x80) != 0);
 
     private static long _At(double seconds) => (long)(seconds * _Second);
 
     /// <summary>A 16-byte segment of a segmented message of the test service (client 2, session 3).</summary>
     private static byte[] _Segment(uint offset, bool more, byte messageType) =>
-        FrameBuilderTestExtensions.WrapRawUdp(SomeIpFrames.TpMessage(offset, new byte[16], more, ServiceId, 1, 2, 3, messageType), 40000, 30490,
+        FrameBuilderTestExtensions.WrapRawUdp(SomeIpFrames.TpMessage(offset, new byte[16], more, ServiceId, 1, 2, 3,
+            messageType), 40000, 30490,
             reverse: (messageType & 0x80) != 0);
 
     #region Opt-in
@@ -54,7 +60,8 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
         // Nothing but the timing subtree differs between the two responses.
         List<string> without = _Names(off, offResponse);
         List<string> with = _Names(on, onResponse);
-        await Assert.That(with.Where(static n => !n.StartsWith("someip.timing", StringComparison.Ordinal)).ToList()).IsEquivalentTo(without);
+        await Assert.That(with.Where(static n => !n.StartsWith("someip.timing", StringComparison.Ordinal)).ToList()).IsEquivalentTo(
+            without);
     }
 
     private static List<string> _Names(SomeIpTestStack s, Packet packet)
@@ -77,7 +84,8 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
     #region Pairing
 
     /// <summary>
-    /// Verifies that the timing container carries no value: the key its populator uses to find the effect is internal and
+    /// Verifies that the timing container carries no value: the key its populator uses to find the effect is internal
+    /// and
     /// never reaches a filter or an export.
     /// </summary>
     [Test]
@@ -97,7 +105,8 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
     {
         using SomeIpTestStack s = _Stack();
         Packet request = s.ParseAt(_Message(0x00, 3), _At(1));
-        Packet rejected = s.ParseAt(SomeIpFrames.Udp(SomeIpFrames.TpMessage(0, [1], true, ServiceId, 1, 2, 3, 0x20)), _At(2));
+        Packet rejected = s.ParseAt(SomeIpFrames.Udp(SomeIpFrames.TpMessage(0, [1], true, ServiceId, 1, 2, 3, 0x20)),
+            _At(2));
         Packet response = s.ParseAt(_Message(0x80, 3), _At(3));
         Packet next = s.ParseAt(_Message(0x80, 3), _At(4));
 
@@ -125,7 +134,8 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
         await Assert.That(s.Count(lone, "someip.timing.delay")).IsEqualTo(0);
         await Assert.That(s.Count(lone, "someip.timing.error")).IsEqualTo(0);
 
-        // The request was final before its response existed: parsing the response changed nothing in the request's tree.
+        // The request was final before its response existed: parsing the response changed nothing in the request's
+        // tree.
         Packet again = s.ReparseAt(requestFrame, 0, _At(1.0));
         await PacketFieldComparer.AssertFieldIdentical(s.Stack, request, again);
     }
@@ -250,12 +260,14 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
 
         // The newest three are pending; a forgotten key is remembered only while its memory lasts.
         SomeIpTimingKey newest = new(1, 1, 1, 19, 1, 0);
-        await Assert.That(tracker.TryPairResponse(in newest, 100, out int packet, out long delay, out bool forgotten)).IsTrue();
+        await Assert.That(tracker.TryPairResponse(in newest, 100, out int packet, out long delay, out bool forgotten))
+            .IsTrue();
         await Assert.That(packet).IsEqualTo(19);
         await Assert.That(delay).IsEqualTo(81L);
         await Assert.That(forgotten).IsFalse();
         SomeIpTimingKey recentlyForgotten = new(1, 1, 1, 16, 1, 0);
-        await Assert.That(tracker.TryPairResponse(in recentlyForgotten, 100, out _, out _, out bool remembered)).IsFalse();
+        await Assert.That(tracker.TryPairResponse(in recentlyForgotten, 100, out _, out _, out bool remembered))
+            .IsFalse();
         await Assert.That(remembered).IsTrue();
         SomeIpTimingKey longForgotten = new(1, 1, 1, 0, 1, 0);
         await Assert.That(tracker.TryPairResponse(in longForgotten, 100, out _, out _, out bool dropped)).IsFalse();
@@ -333,12 +345,15 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
     [Test]
     public async Task AUnitOfFifteenHundredResponsesInsideAReassembledDatagramReplaysEveryPair()
     {
-        // Both units are cut into IPv4 fragments, so every message lives in a buffer that the packet binds (buffer index 1) and has
+        // Both units are cut into IPv4 fragments, so every message lives in a buffer that the packet binds (buffer
+        // index 1) and has
         // its own effect key; a key that overflowed or aliased would give two responses the same pair or lose one.
         using SomeIpTestStack s = _Stack(("someip.max_messages_per_unit", SettingValue.U64(2000)));
         const int count = 1500;
-        byte[][] requests = [.. Enumerable.Range(1, count).Select(static i => SomeIpBytes.Message(ServiceId, 1, [1], 2, (ushort)i, 0x00))];
-        byte[][] responses = [.. Enumerable.Range(1, count).Select(static i => SomeIpBytes.Message(ServiceId, 1, [1], 2, (ushort)i, 0x80))];
+        byte[][] requests = [.. Enumerable.Range(1, count).Select(static i => SomeIpBytes.Message(ServiceId, 1, [1], 2,
+            (ushort)i, 0x00))];
+        byte[][] responses = [.. Enumerable.Range(1, count).Select(static i => SomeIpBytes.Message(ServiceId, 1, [1], 2,
+            (ushort)i, 0x80))];
         List<byte[]> frames = [.. SomeIpFrames.FragmentedUdp(SomeIpBytes.Concat(requests), 40000, 30490)];
         int requestFragments = frames.Count;
         frames.AddRange(SomeIpFrames.FragmentedUdp(SomeIpBytes.Concat(responses), 40000, 30490, reverse: true));
@@ -356,7 +371,8 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
         await Assert.That(pairs.All(p => p == (ulong)(requestFragments - 1))).IsTrue();
         for (int i = 0; i < frames.Count; i++)
         {
-            await PacketFieldComparer.AssertFieldIdentical(s.Stack, first[i], s.ReparseAt(frames[i], i, _At(1.0 + (i * 0.001))));
+            await PacketFieldComparer.AssertFieldIdentical(s.Stack, first[i], s.ReparseAt(frames[i], i, _At(1.0 + (i
+                * 0.001))));
         }
     }
 

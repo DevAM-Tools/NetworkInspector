@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -265,8 +266,10 @@ internal sealed class TcpTsharkTests
     #region Flags word, checksum status and option fields
 
     /// <summary>
-    /// The flags word is twelve bits wide: the accurate-ECN bit (bit 8, formerly the nonce sum) sits in the data-offset byte
-    /// and the three reserved bits above it. The frame builder only writes the low eight bits, so the test sets bit 8 in the
+    /// The flags word is twelve bits wide: the accurate-ECN bit (bit 8, formerly the nonce sum) sits in the data-offset
+    /// byte
+    /// and the three reserved bits above it. The frame builder only writes the low eight bits, so the test sets bit 8
+    /// in the
     /// emitted frame (the checksum is then stale, which this test does not compare).
     /// </summary>
     [Test]

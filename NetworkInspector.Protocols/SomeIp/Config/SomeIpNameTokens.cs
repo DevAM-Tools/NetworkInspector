@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp.Config;
 
 /// <summary>
-/// The naming rules of the SOME/IP description: every name of the description is used unchanged as one segment of a filter name
-/// (<c>[prefix.]Service.v2.Method[.req|.resp].path</c>). Nothing is rewritten: a name that breaks the segment rule is refused by the
-/// compiler, because a rewritten name is a name the author never wrote and cannot find. Index group names are internal and always
-/// start with <see cref="GroupPrefix"/>, so they never meet the groups of other components whatever the field prefix is.
+/// The naming rules of the SOME/IP description: every name of the description is used unchanged as one segment of a
+/// filter name
+/// (<c>[prefix.]Service.v2.Method[.req|.resp].path</c>). Nothing is rewritten: a name that breaks the segment rule is
+/// refused by the
+/// compiler, because a rewritten name is a name the author never wrote and cannot find. Index group names are internal
+/// and always
+/// start with <see cref="GroupPrefix"/>, so they never meet the groups of other components whatever the field prefix
+/// is.
 /// <para><b>Thread-safety:</b> stateless.</para>
 /// </summary>
 internal static class SomeIpNameTokens
@@ -35,7 +40,8 @@ internal static class SomeIpNameTokens
     /// <summary>The service segment, <c>{name}.v{major}</c>.</summary>
     /// <param name="name">The configured service name (already a valid segment).</param>
     /// <param name="major">The interface major version.</param>
-    internal static string Service(string name, byte major) => string.Create(CultureInfo.InvariantCulture, $"{name}.v{major}");
+    internal static string Service(string name, byte major) => string.Create(CultureInfo.InvariantCulture,
+        $"{name}.v{major}");
 
     /// <summary>Puts the optional prefix in front of a path.</summary>
     /// <param name="prefix">The validated prefix; empty means none.</param>

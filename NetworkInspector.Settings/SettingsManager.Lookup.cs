@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -26,8 +27,10 @@ public sealed partial class SettingsManager
     /// <summary>
     /// Up to <paramref name="max"/> registered names that are similar to <paramref name="name"/>, for "did you mean"
     /// suggestions. Order: names that start with the query (ignoring case) first; then names within the edit distance
-    /// max(2, length / 4) of the query (ignoring case), nearest first; then names whose last segment (after the last dot)
-    /// contains the last segment of the query (ignoring case). Ties go by ordinal name. A name appears once, at its best rank.
+    /// max(2, length / 4) of the query (ignoring case), nearest first; then names whose last segment (after the last
+    /// dot)
+    /// contains the last segment of the query (ignoring case). Ties go by ordinal name. A name appears once, at its
+    /// best rank.
     /// </summary>
     /// <param name="name">The mistyped name.</param>
     /// <param name="max">Largest number of names to return; at least 1.</param>
@@ -39,8 +42,10 @@ public sealed partial class SettingsManager
         ArgumentNullException.ThrowIfNull(name);
         ArgumentOutOfRangeException.ThrowIfLessThan(max, 1);
 
-        // Copy the names under the lock and do the ranking after releasing it: the edit-distance work is proportional to
-        // the number of settings and must not hold the lock. This runs on error paths ("did you mean"), not on a read path, so the
+        // Copy the names under the lock and do the ranking after releasing it: the edit-distance work is proportional
+        // to
+        // the number of settings and must not hold the lock. This runs on error paths ("did you mean"), not on a read
+        // path, so the
         // copies and the per-candidate row arrays in _EditDistance are accepted.
         string[] names;
         _ThrowIfDisposed();
@@ -75,7 +80,8 @@ public sealed partial class SettingsManager
             }
         }
 
-        // Sort by the full key, ending in the ordinal name: List.Sort is not stable, and the tie-break makes the result the same
+        // Sort by the full key, ending in the ordinal name: List.Sort is not stable, and the tie-break makes the result
+        // the same
         // on every run and platform (callers print the list and tests compare it).
         ranked.Sort(static (left, right) =>
         {
@@ -116,7 +122,8 @@ public sealed partial class SettingsManager
     }
 
     /// <summary>
-    /// Levenshtein distance ignoring case, with an early exit: the result is only exact up to <paramref name="limit"/>; a larger
+    /// Levenshtein distance ignoring case, with an early exit: the result is only exact up to <paramref name="limit"/>;
+    /// a larger
     /// distance may be reported as <c>limit + 1</c>. Names are short, so two rows of integers are enough.
     /// </summary>
     /// <param name="left">The first name.</param>
@@ -125,14 +132,17 @@ public sealed partial class SettingsManager
     /// <returns>The edit distance, or <c>limit + 1</c> when it is larger than <paramref name="limit"/>.</returns>
     private static int _EditDistance(string left, string right, int limit)
     {
-        // The distance is at least the difference of the lengths, so such a pair is rejected without touching a character.
+        // The distance is at least the difference of the lengths, so such a pair is rejected without touching a
+        // character.
         if (Math.Abs(left.Length - right.Length) > limit)
         {
             return limit + 1;
         }
 
-        // Classic two-row dynamic programming (memory O(right.Length) instead of a full matrix); the rows swap each iteration.
-        // Case is ignored per character with the invariant lower-case mapping; no strings are allocated for the comparison.
+        // Classic two-row dynamic programming (memory O(right.Length) instead of a full matrix); the rows swap each
+        // iteration.
+        // Case is ignored per character with the invariant lower-case mapping; no strings are allocated for the
+        // comparison.
         int[] previous = new int[right.Length + 1];
         int[] current = new int[right.Length + 1];
         for (int j = 0; j <= right.Length; j++)

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary>Export and convert through registered formats: CSV, plugin kinds and formats, overwrite, and the frame/packet split.</summary>
+/// <summary>Export and convert through registered formats: CSV, plugin kinds and formats, overwrite, and the
+/// frame/packet split.</summary>
 internal sealed class CliExportFormatTests
 {
     #region CSV
@@ -74,7 +76,8 @@ internal sealed class CliExportFormatTests
     #region Frame bytes
 
     /// <summary>
-    /// Through the command line, JSON, Text, and CSV carry no frame bytes by default and one frame record per packet with
+    /// Through the command line, JSON, Text, and CSV carry no frame bytes by default and one frame record per packet
+    /// with
     /// <c>frames=true</c>; the CSV frame column comes last after the default columns.
     /// </summary>
     [Test]
@@ -105,7 +108,8 @@ internal sealed class CliExportFormatTests
     }
 
     /// <summary>
-    /// A CSV long layout cannot hold the frame column, so <c>csv:shape=all,frames=true</c> exits with one usage error line and
+    /// A CSV long layout cannot hold the frame column, so <c>csv:shape=all,frames=true</c> exits with one usage error
+    /// line and
     /// creates no file.
     /// </summary>
     [Test]
@@ -128,7 +132,8 @@ internal sealed class CliExportFormatTests
     #region Additional buffers
 
     /// <summary>
-    /// JSON, Text, and CSV accept <c>buffers=true</c> on a capture where no packet has an additional buffer: JSON and Text then
+    /// JSON, Text, and CSV accept <c>buffers=true</c> on a capture where no packet has an additional buffer: JSON and
+    /// Text then
     /// write no buffer record, and the CSV adds the <c>buffers</c> column with an empty cell in every row.
     /// </summary>
     [Test]
@@ -146,7 +151,8 @@ internal sealed class CliExportFormatTests
             await sandbox.RunAsync("export", "random:count=5,seed=5,mode=udp4", "-o", csv, "-f", "csv:buffers=true"),
         ];
 
-        // Random UDP frames are neither fragmented nor reassembled, so no packet has an additional buffer: the option is valid and
+        // Random UDP frames are neither fragmented nor reassembled, so no packet has an additional buffer: the option
+        // is valid and
         // the JSON and the text have no buffer record, while the CSV has the column with an empty cell in every row.
         await Assert.That(results.All(static result => result.Exit == 0)).IsTrue();
         await Assert.That(File.ReadAllText(json).Contains("buffers", StringComparison.Ordinal)).IsFalse();
@@ -155,8 +161,10 @@ internal sealed class CliExportFormatTests
     }
 
     /// <summary>
-    /// The requirement end to end through the command line: a capture whose IPv4 datagram arrives in two fragments exports a buffer
-    /// record with index 1 whose bytes are the reassembled datagram with `buffers=true`, and no buffer record without it.
+    /// The requirement end to end through the command line: a capture whose IPv4 datagram arrives in two fragments
+    /// exports a buffer
+    /// record with index 1 whose bytes are the reassembled datagram with `buffers=true`, and no buffer record without
+    /// it.
     /// </summary>
     [Test]
     public async Task TheBuffersOptionExportsTheReassembledDatagramOfAFragmentedCaptureAndNothingWithoutIt()
@@ -186,11 +194,13 @@ internal sealed class CliExportFormatTests
         await Assert.That(record.GetProperty("bytes").GetString()).IsEqualTo(Convert.ToBase64String(datagram));
         await Assert.That(File.ReadAllText(jsonOff).Contains("buffers", StringComparison.Ordinal)).IsFalse();
         await Assert.That(File.ReadAllText(textOn).Contains("Buffer 1 (32):", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(File.ReadAllLines(csvOn)[2].EndsWith(",1:" + Convert.ToHexString(datagram), StringComparison.Ordinal)).IsTrue();
+        await Assert.That(File.ReadAllLines(csvOn)[2].EndsWith(",1:" + Convert.ToHexString(datagram), StringComparison
+            .Ordinal)).IsTrue();
     }
 
     /// <summary>
-    /// A CSV long layout cannot hold the buffers column, so <c>csv:shape=all,buffers=true</c> exits with one usage error line and
+    /// A CSV long layout cannot hold the buffers column, so <c>csv:shape=all,buffers=true</c> exits with one usage
+    /// error line and
     /// creates no file.
     /// </summary>
     [Test]
@@ -213,7 +223,8 @@ internal sealed class CliExportFormatTests
     #region DuckDB storage version
 
     /// <summary>
-    /// The real command line: <c>storageVersion=v1.2.0</c> writes a file that DuckDB reports with that format, the default writes
+    /// The real command line: <c>storageVersion=v1.2.0</c> writes a file that DuckDB reports with that format, the
+    /// default writes
     /// <c>v1.5.0</c>, and <c>storageVersion=v9</c> is a usage error that lists the six values and leaves no file.
     /// </summary>
     [Test]
@@ -239,17 +250,22 @@ internal sealed class CliExportFormatTests
         await Assert.That(File.Exists(bad)).IsFalse();
     }
 
-    /// <summary>Reads the storage version tag DuckDB reports for a finished file (the oldest version with the file's format, plus <c>+</c>).</summary>
+    /// <summary>Reads the storage version tag DuckDB reports for a finished file (the oldest version with the file's
+    /// format, plus <c>+</c>).</summary>
     /// <param name="path">The finished <c>.duckdb</c> file.</param>
     /// <returns>The reported tag text.</returns>
-    /// <remarks>Sync: <c>ExportContentOptionsTests._ReportedStorageVersion</c> in NetworkInspector.Plugins.Tests (the same query).</remarks>
+    /// <remarks>
+    /// Sync: <c>ExportContentOptionsTests._ReportedStorageVersion</c> in NetworkInspector.Plugins.Tests (the same
+    /// query).
+    /// </remarks>
     private static string _ReportedStorageVersion(string path)
     {
         using DuckDB.NET.Data.DuckDBConnection connection = new(Invariant($"Data Source={path};access_mode=READ_ONLY"));
         connection.Open();
         using DuckDB.NET.Data.DuckDBCommand command = connection.CreateCommand();
         command.CommandText = "SELECT tags['storage_version'] FROM duckdb_databases() WHERE NOT internal";
-        return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture)!; // Invariant: the file is the only user database.
+        return Convert.ToString(command.ExecuteScalar(), CultureInfo
+            .InvariantCulture)!; // Invariant: the file is the only user database.
     }
 
     #endregion
@@ -283,14 +299,18 @@ internal sealed class CliExportFormatTests
         await Assert.That(Directory.Exists(bad)).IsFalse();
     }
 
-    /// <summary>Reads the distinct codecs DuckDB reports for every column chunk of every Parquet file of a dataset directory.</summary>
+    /// <summary>Reads the distinct codecs DuckDB reports for every column chunk of every Parquet file of a dataset
+    /// directory.</summary>
     /// <param name="directory">The dataset directory.</param>
     /// <returns>The codec names, sorted.</returns>
-    /// <remarks>Sync: <c>ExportContentOptionsTests._ReportedCodecs</c> in NetworkInspector.Plugins.Tests (the same query).</remarks>
+    /// <remarks>
+    /// Sync: <c>ExportContentOptionsTests._ReportedCodecs</c> in NetworkInspector.Plugins.Tests (the same query).
+    /// </remarks>
     private static string[] _ReportedCodecs(string directory)
     {
         string[] files = Directory.GetFiles(directory, "*.parquet", SearchOption.AllDirectories);
-        string list = string.Join(", ", files.Select(static file => "'" + file.Replace('\\', '/').Replace("'", "''", StringComparison.Ordinal) + "'"));
+        string list = string.Join(", ", files.Select(static file => "'" + file.Replace('\\', '/').Replace("'", "''",
+            StringComparison.Ordinal) + "'"));
         using DuckDB.NET.Data.DuckDBConnection connection = new("Data Source=:memory:");
         connection.Open();
         using DuckDB.NET.Data.DuckDBCommand command = connection.CreateCommand();
@@ -335,7 +355,8 @@ internal sealed class CliExportFormatTests
 
         await Assert.That(tcpRun.Exit).IsEqualTo(0);
         ExportedPackets tcpPackets = ExportedPackets.Read(tcp);
-        await Assert.That(Enumerable.Range(0, tcpPackets.Count).All(i => tcpPackets.Number(i, "sample.counter") is not null)).IsTrue();
+        await Assert.That(Enumerable.Range(0, tcpPackets.Count).All(i => tcpPackets.Number(i, "sample.counter") is not null))
+            .IsTrue();
         await Assert.That(textRun.Exit).IsEqualTo(0);
         await Assert.That(File.ReadAllLines(text).Length).IsEqualTo(11);
         await Assert.That(noHeaderRun.Exit).IsEqualTo(0);
@@ -400,7 +421,8 @@ internal sealed class CliExportFormatTests
         CliResult export = await sandbox.RunAsync("export", "random:count=5", "-o", sandbox.Combine("part.json"), "--split-count", "2");
         CliResult convert = await sandbox.RunAsync("convert", "random:count=5", "-o", sandbox.Combine("part.pcapng"), "--split-count", "2");
 
-        // The file that exists is the first split file, not the base name the user typed (which is never written in a split run).
+        // The file that exists is the first split file, not the base name the user typed (which is never written in a
+        // split run).
         await Assert.That(export.Exit).IsEqualTo(1);
         await Assert.That(export.ErrorMessages).IsEquivalentTo(
             [Invariant($"Error: Output '{exportFirst}' exists; pass --overwrite to replace it.")], CollectionOrdering.Matching);
@@ -510,9 +532,12 @@ internal sealed class CliExportFormatTests
         List<IFrameSource> sources = [source];
         int packetId = 0;
 
-        // First stop signal cancels input reading after packet 1 and calls OnFinish so the 1-packet output is finalized and kept.
-        int count = ExportCommand.RunExportLoop(sources, _ => listener, new SplitOutputManager(output, maxSize: 0, maxCount: 0), stack,
-            filter: null, maxPackets: 0, progressInterval: 0, tolerant: false, TextWriter.Null, ref packetId, cts.Token, out int outputsWritten, out _);
+        // First stop signal cancels input reading after packet 1 and calls OnFinish so the 1-packet output is finalized
+        // and kept.
+        int count = ExportCommand.RunExportLoop(sources, _ => listener, new SplitOutputManager(output, maxSize: 0,
+            maxCount: 0), stack,
+            filter: null, maxPackets: 0, progressInterval: 0, tolerant: false, TextWriter.Null, ref packetId, cts.Token,
+                out int outputsWritten, out _);
 
         await Assert.That(listener.WasOpenWhenCancelled).IsTrue();
         await Assert.That(listener.Finished).IsTrue();
@@ -536,8 +561,10 @@ internal sealed class CliExportFormatTests
         await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    // Writes its output with the first packet, then triggers graceful input stop: the loop stops reading and calls OnFinish.
-    private sealed class CancelAfterFirstPacketListener(string path, CancellationTokenSource cancel) : IPacketListener, IDisposable
+    // Writes its output with the first packet, then triggers graceful input stop: the loop stops reading and calls
+    // OnFinish.
+    private sealed class CancelAfterFirstPacketListener(string path, CancellationTokenSource cancel) : IPacketListener,
+        IDisposable
     {
         public string UiName => "cancel after first packet";
 

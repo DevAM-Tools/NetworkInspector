@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Styling;
 
@@ -6,9 +7,11 @@ namespace NetworkInspector.BaseApp.Styling;
 /// <param name="Overrides">The tokens the application replaced, with both values.</param>
 /// <param name="ExtraSheets">Unlayered sheets linked after the base sheet, in order.</param>
 /// <param name="Replacement">The sheet linked instead of the base component sheet, or null.</param>
-internal sealed record StyleChoices(ImmutableArray<ThemeToken> Overrides, ImmutableArray<string> ExtraSheets, string? Replacement);
+internal sealed record StyleChoices(ImmutableArray<ThemeToken> Overrides, ImmutableArray<string> ExtraSheets,
+    string? Replacement);
 
-/// <summary>Lets the application adopt, adjust, or replace the base look before <see cref="BaseApplicationBuilder.Build"/>.</summary>
+/// <summary>Lets the application adopt, adjust, or replace the base look before
+/// <see cref="BaseApplicationBuilder.Build"/>.</summary>
 /// <remarks>Not thread-safe: use from <c>Main</c> before <c>Build</c>; every call after <c>Build</c> throws
 /// <see cref="InvalidOperationException"/>. Sync: README.md § Style values.</remarks>
 public sealed class StyleBuilder
@@ -38,12 +41,16 @@ public sealed class StyleBuilder
 
     /// <summary>Replaces the value of one base token in both themes.</summary>
     /// <param name="token">A token name of the README table without dashes, for example <c>accent</c>.</param>
-    /// <param name="dark">CSS value in the dark theme; 1..200 characters, no <c>;{}&lt;&gt;</c>, no comment, no line break.</param>
+    /// <param name="dark">CSS value in the dark theme; 1..200 characters, no <c>;{}&lt;&gt;</c>, no comment, no line
+    /// break.</param>
     /// <param name="light">CSS value in the light theme; same rule.</param>
-    /// <exception cref="ArgumentException">Unknown token, or a value outside the rule (a bug in the application).</exception>
+    /// <exception cref="ArgumentException">Unknown token, or a value outside the rule (a bug in the
+    /// application).</exception>
     /// <exception cref="InvalidOperationException">Called after <c>Build</c>.</exception>
-    /// <remarks>Security: an override value could close the declaration and inject rules into the first-frame sheet. Mitigation:
-    /// the closed character rule above plus a name check against the base tokens. Rejected: escaping (a CSS value has no safe
+    /// <remarks>Security: an override value could close the declaration and inject rules into the first-frame sheet.
+    /// Mitigation:
+    /// the closed character rule above plus a name check against the base tokens. Rejected: escaping (a CSS value has
+    /// no safe
     /// escape for every context). Residual risk: none, the values come from the application's own code.</remarks>
     public void Override(string token, string dark, string light)
     {
@@ -70,8 +77,10 @@ public sealed class StyleBuilder
     }
 
     /// <summary>Adds an unlayered stylesheet linked after the base sheet; its rules win over every base rule.</summary>
-    /// <param name="path">Site-relative path of a static asset of the application, for example <c>sample.css</c>.</param>
-    /// <exception cref="ArgumentException">An absolute URL, <c>..</c>, a backslash, a query, or no <c>.css</c> end.</exception>
+    /// <param name="path">Site-relative path of a static asset of the application, for example
+    /// <c>sample.css</c>.</param>
+    /// <exception cref="ArgumentException">An absolute URL, <c>..</c>, a backslash, a query, or no <c>.css</c>
+    /// end.</exception>
     /// <exception cref="InvalidOperationException">Called after <c>Build</c>.</exception>
     public void AddStylesheet(string path)
     {
@@ -106,7 +115,8 @@ public sealed class StyleBuilder
     private static void _CheckValue(string value, string parameter)
     {
         ArgumentNullException.ThrowIfNull(value, parameter);
-        if (value.Length is < 1 or > _MaxValue || value.AsSpan().IndexOfAny(_Forbidden) >= 0 || value.Contains("/*", StringComparison.Ordinal))
+        if (value.Length is < 1 or > _MaxValue || value.AsSpan().IndexOfAny(_Forbidden) >= 0 || value.Contains("/*",
+            StringComparison.Ordinal))
         {
             throw new ArgumentException(
                 Invariant($"A token value has 1 to {_MaxValue} characters without ; {{ }} < > a comment or a line break."), parameter);
@@ -119,7 +129,8 @@ public sealed class StyleBuilder
     private static void _CheckPath(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        bool absolute = path.StartsWith('/') || path.Contains("://", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal);
+        bool absolute = path.StartsWith('/') || path.Contains("://", StringComparison.Ordinal) || path.StartsWith("//",
+            StringComparison.Ordinal);
         if (absolute || path.Contains("..", StringComparison.Ordinal) || path.Contains('\\', StringComparison.Ordinal)
             || path.Contains('?', StringComparison.Ordinal) || !path.EndsWith(".css", StringComparison.Ordinal))
         {
@@ -138,22 +149,26 @@ public sealed class StyleBuilder
     }
 }
 
-/// <summary>Writes the token sheet <c>/_base/tokens.css</c> from <see cref="StyleValues"/> and the application's overrides.</summary>
+/// <summary>Writes the token sheet <c>/_base/tokens.css</c> from <see cref="StyleValues"/> and the application's
+/// overrides.</summary>
 /// <remarks>Pure function; thread-safe. Runs once per application start.</remarks>
 internal static class StyleSheetWriter
 {
     /// <summary>Writes the sheet: the two font faces, <c>:root</c> with every value and the dark colors, then
-    /// <c>:root[data-theme="light"]</c> with the light colors, then <see cref="CoarsePointerBlock"/>; an override replaces the
+    /// <c>:root[data-theme="light"]</c> with the light colors, then <see cref="CoarsePointerBlock"/>; an override
+    /// replaces the
     /// base value in its block.</summary>
     /// <param name="choices">The frozen choices.</param>
     /// <returns>The CSS text, about 4 KB.</returns>
     internal static string WriteTokens(StyleChoices choices)
     {
         ArgumentNullException.ThrowIfNull(choices);
-        Dictionary<string, ThemeToken> overrides = choices.Overrides.ToDictionary(static token => token.Name, StringComparer.Ordinal);
+        Dictionary<string, ThemeToken> overrides = choices.Overrides.ToDictionary(static token => token.Name,
+            StringComparer.Ordinal);
         StringBuilder css = new(8192);
 
-        // The bundled face: block display, because it comes from loopback and the first frame must not show a fallback face.
+        // The bundled face: block display, because it comes from loopback and the first frame must not show a fallback
+        // face.
         foreach ((int weight, string file) in ((int, string)[])[(400, "Regular"), (700, "Bold")])
         {
             _ = css.Append(CultureInfo.InvariantCulture, $"@font-face {{ font-family: \"JetBrains Mono\"; font-weight: {weight}; font-display: block;\n");
@@ -195,15 +210,23 @@ internal static class StyleSheetWriter
         return css.ToString();
     }
 
-    /// <summary>The last block of the token sheet: on a coarse pointer the one-line row and the two-line entry take their touch
+    /// <summary>The last block of the token sheet: on a coarse pointer the one-line row and the two-line entry take
+    /// their touch
     /// values. The density follows the pointer, never the window width.</summary>
-    /// <remarks>Why here and not in the base sheet: these two are tokens of this unlayered sheet, and an unlayered declaration beats
-    /// every normal declaration of the base sheet's <c>@layer ni-base</c>, so the switch must be unlayered too; coming after the
-    /// <c>:root</c> blocks in source order, it wins on a coarse pointer at the same specificity. An application keeps overriding
-    /// the touch value through its own token (<c>list-row-coarse</c>, <c>list-entry-coarse</c>), which the block reads. Rejected:
-    /// <c>!important</c> in the base sheet (an application could no longer win against it by an ordinary rule). Residual: a
-    /// light-theme override of <c>list-row</c> itself that differs from its dark value sits in the more specific light block and
-    /// wins over the touch value; override <c>list-row-coarse</c> as well. Sync: Styles/foundation.css (the <c>--target</c> pointer
+    /// <remarks>Why here and not in the base sheet: these two are tokens of this unlayered sheet, and an unlayered
+    /// declaration beats
+    /// every normal declaration of the base sheet's <c>@layer ni-base</c>, so the switch must be unlayered too; coming
+    /// after the
+    /// <c>:root</c> blocks in source order, it wins on a coarse pointer at the same specificity. An application keeps
+    /// overriding
+    /// the touch value through its own token (<c>list-row-coarse</c>, <c>list-entry-coarse</c>), which the block reads.
+    /// Rejected:
+    /// <c>!important</c> in the base sheet (an application could no longer win against it by an ordinary rule).
+    /// Residual: a
+    /// light-theme override of <c>list-row</c> itself that differs from its dark value sits in the more specific light
+    /// block and
+    /// wins over the touch value; override <c>list-row-coarse</c> as well.
+    /// Sync: Styles/foundation.css (the <c>--target</c> pointer
     /// rule) and NetworkInspector.BaseApp/README.md § Style values.</remarks>
     internal const string CoarsePointerBlock =
         "@media (pointer: coarse) {\n  :root {\n    --list-row: var(--list-row-coarse);\n    --list-entry: var(--list-entry-coarse);\n  }\n}\n";

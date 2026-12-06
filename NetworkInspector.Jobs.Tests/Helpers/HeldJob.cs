@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs.Tests.Helpers;
 
 /// <summary>
-/// A blocking job that stays Running until the test releases it (it then completes) or cancels it (it then ends Cancelled).
-/// It hands its <see cref="JobContext"/> to the test, so the test can act as the one progress writer while the work waits.
+/// A blocking job that stays Running until the test releases it (it then completes) or cancels it (it then ends
+/// Cancelled).
+/// It hands its <see cref="JobContext"/> to the test, so the test can act as the one progress writer while the work
+/// waits.
 /// Thread-safe for one test: the work thread only waits; the test thread releases.
 /// </summary>
 internal sealed class HeldJob : IDisposable
@@ -13,7 +16,8 @@ internal sealed class HeldJob : IDisposable
     private readonly ManualResetEventSlim _Release = new();
 
     /// <summary>Completed by the work with its context once it runs.</summary>
-    private readonly TaskCompletionSource<JobContext> _Context = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<JobContext> _Context = new(TaskCreationOptions
+        .RunContinuationsAsynchronously);
 
     /// <summary>Creates the holder; only <see cref="StartAsync"/> calls it and starts its job.</summary>
     private HeldJob()
@@ -56,7 +60,8 @@ internal sealed class HeldJob : IDisposable
         await Handle.Completion;
     }
 
-    /// <summary>Releases the work; disposes the event once the job has ended (a thread may still wait on it before).</summary>
+    /// <summary>Releases the work; disposes the event once the job has ended (a thread may still wait on it
+    /// before).</summary>
     public void Dispose()
     {
         _Release.Set();

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -83,8 +84,10 @@ internal sealed class TcpBasicTests
             await ProtocolTestHelper.AssertBoolField(stack, packet, "tcp.flags.syn", true).ConfigureAwait(false);
             await ProtocolTestHelper.AssertBoolField(stack, packet, "tcp.flags.ack", true).ConfigureAwait(false);
 
-            // The acknowledgement number is shown relative: a SYN-ACK acknowledges the peer's SYN, so the peer's base is the
-            // acknowledged number minus one and the acknowledgement reads 1. The wire value stays available as tcp.ack_raw.
+            // The acknowledgement number is shown relative: a SYN-ACK acknowledges the peer's SYN, so the peer's base
+            // is the
+            // acknowledged number minus one and the acknowledgement reads 1. The wire value stays available as
+            // tcp.ack_raw.
             await ProtocolTestHelper.AssertU64Field(stack, packet, "tcp.ack", 1).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, packet, "tcp.ack_raw", 5000).ConfigureAwait(false);
         }
@@ -123,7 +126,8 @@ internal sealed class TcpBasicTests
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(truncated);
         using (stack)
         {
-            await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThanOrEqualTo(1); // materialize: false — current materialized count only
+            await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThanOrEqualTo(
+                1); // materialize: false — current materialized count only
         }
     }
 

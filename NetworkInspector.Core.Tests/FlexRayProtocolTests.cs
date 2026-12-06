@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -318,19 +319,24 @@ internal sealed class FlexRayProtocolTests
             await Assert.That(fcrcField).IsNotNull();
 
             // All error flags should be false
-            packet.TryGetFieldValue(fcrcField!.Value, out FieldValue v1, materialize: true); // materialize: true — need complete field tree for assertion
+            packet.TryGetFieldValue(fcrcField!.Value, out FieldValue v1,
+                materialize: true); // materialize: true — need complete field tree for assertion
             v1.Data.TryGetAsBool(out bool boolVal);
             await Assert.That(boolVal).IsFalse();
-            packet.TryGetFieldValue(hcrcField!.Value, out FieldValue v2, materialize: true); // materialize: true — need complete field tree for assertion
+            packet.TryGetFieldValue(hcrcField!.Value, out FieldValue v2,
+                materialize: true); // materialize: true — need complete field tree for assertion
             v2.Data.TryGetAsBool(out bool boolVal2);
             await Assert.That(boolVal2).IsFalse();
-            packet.TryGetFieldValue(fesField!.Value, out FieldValue v3, materialize: true); // materialize: true — need complete field tree for assertion
+            packet.TryGetFieldValue(fesField!.Value, out FieldValue v3,
+                materialize: true); // materialize: true — need complete field tree for assertion
             v3.Data.TryGetAsBool(out bool boolVal3);
             await Assert.That(boolVal3).IsFalse();
-            packet.TryGetFieldValue(codField!.Value, out FieldValue v4, materialize: true); // materialize: true — need complete field tree for assertion
+            packet.TryGetFieldValue(codField!.Value, out FieldValue v4,
+                materialize: true); // materialize: true — need complete field tree for assertion
             v4.Data.TryGetAsBool(out bool boolVal4);
             await Assert.That(boolVal4).IsFalse();
-            packet.TryGetFieldValue(tssField!.Value, out FieldValue v5, materialize: true); // materialize: true — need complete field tree for assertion
+            packet.TryGetFieldValue(tssField!.Value, out FieldValue v5,
+                materialize: true); // materialize: true — need complete field tree for assertion
             v5.Data.TryGetAsBool(out bool boolVal5);
             await Assert.That(boolVal5).IsFalse();
         }
@@ -360,12 +366,14 @@ fidValue.Data.TryGetAsU64(out ulong u64Val);
 
             // All indicators true
             FieldId? nfiField = stack.GetFieldId("flexray.nfi");
-            packet.TryGetFieldValue(nfiField!.Value, out FieldValue nfiValue, materialize: true); // materialize: true — need complete field tree for assertion
+            packet.TryGetFieldValue(nfiField!.Value, out FieldValue nfiValue,
+                materialize: true); // materialize: true — need complete field tree for assertion
             nfiValue.Data.TryGetAsBool(out bool boolVal);
             await Assert.That(boolVal).IsTrue();
 
             FieldId? sfiField = stack.GetFieldId("flexray.sfi");
-            packet.TryGetFieldValue(sfiField!.Value, out FieldValue sfiValue, materialize: true); // materialize: true — need complete field tree for assertion
+            packet.TryGetFieldValue(sfiField!.Value, out FieldValue sfiValue,
+                materialize: true); // materialize: true — need complete field tree for assertion
             sfiValue.Data.TryGetAsBool(out bool boolVal2);
             await Assert.That(boolVal2).IsTrue();
 
@@ -376,7 +384,8 @@ fidValue.Data.TryGetAsU64(out ulong u64Val);
             await Assert.That(boolVal3).IsTrue();
 
             FieldId? ppiField = stack.GetFieldId("flexray.ppi");
-            packet.TryGetFieldValue(ppiField!.Value, out FieldValue ppiValue, materialize: true); // materialize: true — need complete field tree for assertion
+            packet.TryGetFieldValue(ppiField!.Value, out FieldValue ppiValue,
+                materialize: true); // materialize: true — need complete field tree for assertion
             ppiValue.Data.TryGetAsBool(out bool boolVal4);
             await Assert.That(boolVal4).IsTrue();
 
@@ -463,7 +472,8 @@ fidValue.Data.TryGetAsU64(out ulong u64Val);
         {
             FieldId? frameIdField = stack.GetFieldId("flexray.frame_id");
             await Assert.That(frameIdField).IsNotNull();
-            bool has = packet.TryGetFieldValue(frameIdField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool has = packet.TryGetFieldValue(frameIdField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(has).IsFalse();
         }
     }
@@ -704,7 +714,8 @@ fidValue.Data.TryGetAsU64(out ulong u64Val);
             return field.CustomText.ToString();
         }
 
-        foreach (Field child in field.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+        foreach (Field child in field.Children(
+            materialize: true)) // materialize: true — navigate/populate children including lazy
         {
             string? result = _FindCustomText(child, fieldId);
             if (result is not null)

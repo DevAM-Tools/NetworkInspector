@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>Shared steps of the Settings journeys: open a tab, search, read and edit a row, apply, and read over REST.</summary>
+/// <summary>Shared steps of the Settings journeys: open a tab, search, read and edit a row, apply, and read over
+/// REST.</summary>
 /// <remarks>Stateless; thread-safe. Sync: the class names and data-* hooks of <c>Components/Pages/Settings</c> and of
 /// <c>SettingEditor</c>.</remarks>
 internal static class SettingsJourneys
@@ -15,7 +17,8 @@ internal static class SettingsJourneys
     /// <returns>A task.</returns>
     internal static async Task OpenAsync(IPage page, ISampleRun sample, string tab = "application", string? search = null)
     {
-        // The search travels in the address: a deep link may build the page view again after the first interactive render.
+        // The search travels in the address: a deep link may build the page view again after the first interactive
+        // render.
         string query = search is null
             ? Invariant($"settings?tab={tab}")
             : Invariant($"settings?tab={tab}&search={Uri.EscapeDataString(search)}");

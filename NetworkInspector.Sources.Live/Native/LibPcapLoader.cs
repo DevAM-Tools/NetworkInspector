@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Native;
 
@@ -26,7 +27,8 @@ internal static class LibPcapLoader
     private static readonly string[] _MacOsCandidates = ["/usr/lib/libpcap.A.dylib", "libpcap.A.dylib", "libpcap.dylib"];
 
     /// <summary>Computes the full trusted Windows Npcap DLL path below <paramref name="system32Directory"/>.</summary>
-    /// <param name="system32Directory">Absolute Windows <c>System32</c> folder (from <see cref="Environment.SpecialFolder.System"/>).</param>
+    /// <param name="system32Directory">Absolute Windows <c>System32</c> folder (from
+    /// <see cref="Environment.SpecialFolder.System"/>).</param>
     /// <returns>The normalized path <c>&lt;System32&gt;\Npcap\wpcap.dll</c>.</returns>
     /// <exception cref="ArgumentException"><paramref name="system32Directory"/> is null or whitespace.</exception>
     internal static string GetWindowsNpcapDllPath(string system32Directory)
@@ -37,8 +39,10 @@ internal static class LibPcapLoader
 
     /// <summary>Returns the ordered Windows trusted probe specification for unit-test verification.</summary>
     /// <param name="system32Directory">Absolute Windows <c>System32</c> folder.</param>
-    /// <returns>Ordered candidate entries (<c>PathOrName</c>, <c>SearchPath</c>) excluding the working directory.</returns>
-    internal static IReadOnlyList<(string PathOrName, DllImportSearchPath? SearchPath)> GetWindowsProbeOrder(string system32Directory)
+    /// <returns>Ordered candidate entries (<c>PathOrName</c>, <c>SearchPath</c>) excluding the working
+    /// directory.</returns>
+    internal static IReadOnlyList<(string PathOrName, DllImportSearchPath? SearchPath)> GetWindowsProbeOrder(
+        string system32Directory)
     {
         string npcapPath = GetWindowsNpcapDllPath(system32Directory);
         return
@@ -50,16 +54,20 @@ internal static class LibPcapLoader
 
     /// <summary>Attempts to load the host capture library strictly from trusted OS locations.</summary>
     /// <param name="handle">Loaded native library handle when returning <see langword="true"/>.</param>
-    /// <param name="unavailableReason">Actionable OS-specific installation hint when returning <see langword="false"/>.</param>
-    /// <returns><see langword="true"/> when a native library handle was loaded; <see langword="false"/> otherwise.</returns>
+    /// <param name="unavailableReason">Actionable OS-specific installation hint when returning
+    /// <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when a native library handle was loaded; <see langword="false"/>
+    /// otherwise.</returns>
     internal static bool TryLoad(out nint handle, [NotNullWhen(false)] out string? unavailableReason)
     {
         handle = 0;
 
-        // Security: Threat = DLL planting (CWE-427) via untrusted wpcap.dll / libpcap.so in the current working directory.
+        // Security: Threat = DLL planting (CWE-427) via untrusted wpcap.dll / libpcap.so in the current working
+        // directory.
         // Mitigation = on Windows probe only <System32>\Npcap\wpcap.dll (absolute path) and wpcap.dll with
         // DllImportSearchPath.System32; on Linux/macOS probe only OS system library paths. Rejected alternative = plain
-        // DllImport("wpcap") (searches application/CWD folders). Residual risk = a local administrator modifying System32.
+        // DllImport("wpcap") (searches application/CWD folders). Residual risk = a local administrator modifying
+        // System32.
         if (OperatingSystem.IsWindows())
         {
             string system32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
@@ -68,7 +76,8 @@ internal static class LibPcapLoader
                 foreach ((string pathOrName, DllImportSearchPath? searchPath) in GetWindowsProbeOrder(system32))
                 {
                     bool loaded = searchPath.HasValue
-                        ? NativeLibrary.TryLoad(pathOrName, typeof(LibPcapLoader).Assembly, searchPath.Value, out handle)
+                        ? NativeLibrary.TryLoad(pathOrName, typeof(LibPcapLoader).Assembly, searchPath.Value,
+                            out handle)
                         : File.Exists(pathOrName) && NativeLibrary.TryLoad(pathOrName, out handle);
                     if (loaded)
                     {
@@ -88,7 +97,8 @@ internal static class LibPcapLoader
         {
             foreach (string candidate in _MacOsCandidates)
             {
-                if (NativeLibrary.TryLoad(candidate, typeof(LibPcapLoader).Assembly, DllImportSearchPath.SafeDirectories, out handle))
+                if (NativeLibrary.TryLoad(candidate, typeof(LibPcapLoader).Assembly, DllImportSearchPath
+                    .SafeDirectories, out handle))
                 {
                     unavailableReason = null;
                     return true;
@@ -103,7 +113,8 @@ internal static class LibPcapLoader
 
         foreach (string candidate in _LinuxCandidates)
         {
-            if (NativeLibrary.TryLoad(candidate, typeof(LibPcapLoader).Assembly, DllImportSearchPath.SafeDirectories, out handle))
+            if (NativeLibrary.TryLoad(candidate, typeof(LibPcapLoader).Assembly, DllImportSearchPath.SafeDirectories,
+                out handle))
             {
                 unavailableReason = null;
                 return true;

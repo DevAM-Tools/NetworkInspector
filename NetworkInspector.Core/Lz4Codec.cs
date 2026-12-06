@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -78,7 +79,8 @@ public static class Lz4Codec
     /// <summary>Number of hash table entries (<c>1 &lt;&lt; _HashLog</c>).</summary>
     private const int _HashSize = 1 << _HashLog;
 
-    /// <summary>Largest input of one block: 2 113 929 216 bytes, the LZ4_MAX_INPUT_SIZE of the reference implementation.</summary>
+    /// <summary>Largest input of one block: 2 113 929 216 bytes, the LZ4_MAX_INPUT_SIZE of the reference
+    /// implementation.</summary>
     private const int _MaxInputSizePerBlock = 0x7E000000;
 
     /// <summary>Block format: the last match must start at least 12 bytes before the end of the block.</summary>
@@ -88,9 +90,12 @@ public static class Lz4Codec
     private const int _LastLiterals = 5;
 
     /// <summary>
-    /// The per-thread hash table of <see cref="Compress"/>; null until the thread first compresses. A thread-static array
-    /// avoids a 256 KB stackalloc that would exhaust the default 1 MB thread stack in deeply nested async state machines.
-    /// Trade-offs against <c>ArrayPool&lt;int&gt;</c>: no rent/return ceremony and no pool contention, because each thread owns
+    /// The per-thread hash table of <see cref="Compress"/>; null until the thread first compresses. A thread-static
+    /// array
+    /// avoids a 256 KB stackalloc that would exhaust the default 1 MB thread stack in deeply nested async state
+    /// machines.
+    /// Trade-offs against <c>ArrayPool&lt;int&gt;</c>: no rent/return ceremony and no pool contention, because each
+    /// thread owns
     /// its array exclusively; the cost is that the array stays alive until the thread exits (one 256 KB array per pool
     /// thread). Thread-affine, which is safe because <see cref="Compress"/> is fully synchronous.
     /// </summary>
@@ -157,8 +162,10 @@ public static class Lz4Codec
         int matchLimit = inputLength - _MFlimit;
 
         // Too short for any match, so the only possible block is all literals, and that is always larger than the input
-        // (token byte plus the payload). The answer is therefore -1 whether or not such a block would fit into the output.
-        // Rejected: encoding it first, which would write bytes into the caller's buffer that nobody can use and clear the
+        // (token byte plus the payload). The answer is therefore -1 whether or not such a block would fit into the
+        // output.
+        // Rejected: encoding it first, which would write bytes into the caller's buffer that nobody can use and clear
+        // the
         // hash table for nothing. Nothing is written to the output for such an input.
         if (inputLength < _MFlimit)
         {
@@ -176,12 +183,14 @@ public static class Lz4Codec
         int anchor = 0; // first byte of the current unmatched literal run
         int inputPos = 0;
 
-        // Start at position 1: the table is zero-filled and 0 means "empty slot", so position 0 can never be stored as a
+        // Start at position 1: the table is zero-filled and 0 means "empty slot", so position 0 can never be stored as
+        // a
         // match candidate. (Byte 0 simply becomes part of the first literal run.)
         inputPos++;
         int step = 1;
 
-        // Main match loop. Invariant: bytes [anchor, inputPos) are not yet emitted. Stops at matchLimit because the block
+        // Main match loop. Invariant: bytes [anchor, inputPos) are not yet emitted. Stops at matchLimit because the
+        // block
         // format forbids a match starting in the last 12 bytes; the tail is flushed as literals after the loop.
         while (inputPos < matchLimit)
         {

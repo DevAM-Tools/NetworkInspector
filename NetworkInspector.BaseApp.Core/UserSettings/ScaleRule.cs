@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.UserSettings;
 
-/// <summary>The one home of the UI scale rule: 90 to 200 percent in steps of 10, offered as a list of choices.</summary>
-/// <remarks>Pure; thread-safe. The range is the requirement's value (a display rule, not a trust-boundary limit): 200 % keeps a
-/// shared 4K screen readable from a distance, 90 % keeps a dense view on a small screen. <see cref="BaseSettings.RegisterProfile"/>
+/// <summary>The one home of the UI scale rule: 90 to 200 percent in steps of 10, offered as a list of
+/// choices.</summary>
+/// <remarks>Pure; thread-safe. The range is the requirement's value (a display rule, not a trust-boundary limit): 200 %
+/// keeps a
+/// shared 4K screen readable from a distance, 90 % keeps a dense view on a small screen.
+/// <see cref="BaseSettings.RegisterProfile"/>
 /// declares the choices; <see cref="UiCommands.SetScale"/> checks <c>ui.scale.set</c> with <see cref="TryRead"/> and
 /// <see cref="Refusal"/> before anything is pending. Sync: <c>NetworkInspector.BaseApp/Styling/StyleAssets.cs</c>
 /// <c>Appearance.ToPercent</c> repeats the range (the web package sees no internal of the core).</remarks>
@@ -27,7 +31,8 @@ internal static class ScaleRule
     /// <summary>The scale of a fresh profile.</summary>
     internal const long Default = 100;
 
-    /// <summary>The choices in rising order: the name a person sees (<c>120 %</c>) and the number stored and sent by agents.</summary>
+    /// <summary>The choices in rising order: the name a person sees (<c>120 %</c>) and the number stored and sent by
+    /// agents.</summary>
     internal static IReadOnlyList<(string Name, ulong Value)> Choices { get; } = _BuildChoices();
 
     /// <summary>Builds the twelve choices once.</summary>
@@ -58,7 +63,8 @@ internal static class ScaleRule
     /// <param name="value">The value an agent sent.</param>
     /// <param name="percent">The scale when the method returns <see langword="true"/>; undefined otherwise.</param>
     /// <returns><see langword="true"/> for a JSON number that is a whole number and one of the choices.</returns>
-    /// <remarks>A string, a fraction, <c>null</c>, or a number beyond the 64-bit range is refused, never converted: an agent learns
+    /// <remarks>A string, a fraction, <c>null</c>, or a number beyond the 64-bit range is refused, never converted: an
+    /// agent learns
     /// the rule instead of getting a value it did not send.</remarks>
     internal static bool TryRead(JsonElement value, out long percent)
     {

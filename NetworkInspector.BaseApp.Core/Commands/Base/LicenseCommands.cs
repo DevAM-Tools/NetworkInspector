@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
-/// <summary>One entry of the license inventory. Every text is marked untrusted: inventory texts come from package metadata and
+/// <summary>One entry of the license inventory. Every text is marked untrusted: inventory texts come from package
+/// metadata and
 /// plugin files, and one rule per type forgets no entry kind.</summary>
 /// <param name="Kind">Application, component, runtime, asset, or plugin.</param>
 /// <param name="Name">The package or plugin name.</param>
@@ -11,8 +13,10 @@ namespace NetworkInspector.BaseApp.Core.Commands.Base;
 /// <param name="Holder">The copyright holder.</param>
 /// <param name="Link">The project or license page, or null.</param>
 /// <param name="RequiredBy">The direct reference that brought it in, or null.</param>
-public sealed record LicenseItem(LicenseEntryKind Kind, [property: UntrustedText] string Name, [property: UntrustedText] string Version,
-    [property: UntrustedText] string License, [property: UntrustedText] string Holder, [property: UntrustedText] string? Link,
+public sealed record LicenseItem(LicenseEntryKind Kind, [property: UntrustedText] string Name,
+    [property: UntrustedText] string Version,
+    [property: UntrustedText] string License, [property: UntrustedText] string Holder,
+        [property: UntrustedText] string? Link,
     [property: UntrustedText] string? RequiredBy);
 
 /// <summary>The answer of <c>license.read</c>.</summary>
@@ -20,10 +24,12 @@ public sealed record LicenseItem(LicenseEntryKind Kind, [property: UntrustedText
 /// <param name="HashShort">The short form for people.</param>
 /// <param name="State">The gate state.</param>
 /// <param name="BrokenReason">Why nothing can be accepted, or null.</param>
-/// <param name="Entries">One page of the inventory entries without their full texts (read them with <c>license.text</c>).</param>
+/// <param name="Entries">One page of the inventory entries without their full texts (read them with
+/// <c>license.text</c>).</param>
 /// <param name="Cursor">Pass it back to read the next page of entries; <see langword="null"/> on the last page.</param>
 /// <param name="Cut">Why the page ended early, or <see langword="null"/>.</param>
-public sealed record LicenseReadResult(string Hash, string HashShort, LicenseGateState State, string? BrokenReason, IReadOnlyList<LicenseItem> Entries,
+public sealed record LicenseReadResult(string Hash, string HashShort, LicenseGateState State, string? BrokenReason,
+    IReadOnlyList<LicenseItem> Entries,
     string? Cursor, string? Cut);
 
 /// <summary>Parameters of <c>license.text</c>.</summary>
@@ -74,29 +80,36 @@ internal sealed class LicenseCommandHandlers(BaseServices services)
     /// <param name="parameters">The page.</param>
     /// <param name="context">The call.</param>
     /// <returns>The gate facts with one page of entries, or the refusal of the page size or the cursor.</returns>
-    /// <remarks>The list version is the first 8 bytes of the hash: a different inventory has a different hash, so a cursor of
+    /// <remarks>The list version is the first 8 bytes of the hash: a different inventory has a different hash, so a
+    /// cursor of
     /// the old inventory is refused.</remarks>
     internal ValueTask<CommandResult<LicenseReadResult>> ReadAsync(PageParameters parameters, CommandContext context)
     {
         LicenseGate gate = services.Gate;
         string hash = gate.Hash;
-        LicenseItem[] items = [.. gate.Inventory.Entries.Select(static entry => new LicenseItem(entry.Kind, entry.Name, entry.Version, entry.License,
+        LicenseItem[] items = [.. gate.Inventory.Entries.Select(static entry => new LicenseItem(entry.Kind, entry.Name,
+            entry.Version, entry.License,
             entry.Holder, entry.Link, entry.RequiredBy))];
-        if (!services.Paging.TryPage("licenses", _VersionOf(hash), items, parameters.PageSize, parameters.Cursor, out ReadPage<LicenseItem>? page,
+        if (!services.Paging.TryPage("licenses", _VersionOf(hash), items, parameters.PageSize, parameters.Cursor,
+            out ReadPage<LicenseItem>? page,
             out CommandError? error))
         {
             return ValueTask.FromResult(CommandResult.Fail<LicenseReadResult>(error.Value));
         }
 
-        return ValueTask.FromResult(CommandResult.Ok(new LicenseReadResult(hash, LicenseHash.Short(hash), gate.State, gate.BrokenReason, page.Entries,
+        return ValueTask.FromResult(CommandResult.Ok(new LicenseReadResult(hash, LicenseHash.Short(hash), gate.State,
+            gate.BrokenReason, page.Entries,
             page.Cursor, page.Cut)));
     }
 
-    /// <summary>The list version of an inventory: the first 16 hexadecimal characters of its hash as a number.</summary>
+    /// <summary>The list version of an inventory: the first 16 hexadecimal characters of its hash as a
+    /// number.</summary>
     /// <param name="hash">The hash.</param>
-    /// <returns>The version; 0 for a hash that is not hexadecimal (a broken inventory has no entries to page).</returns>
+    /// <returns>The version; 0 for a hash that is not hexadecimal (a broken inventory has no entries to
+    /// page).</returns>
     private static long _VersionOf(string hash) =>
-        hash.Length >= 16 && long.TryParse(hash.AsSpan(0, 16), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out long version)
+        hash.Length >= 16 && long.TryParse(hash.AsSpan(0, 16), NumberStyles.AllowHexSpecifier, CultureInfo
+            .InvariantCulture, out long version)
             ? version
             : 0;
 
@@ -104,10 +117,12 @@ internal sealed class LicenseCommandHandlers(BaseServices services)
     /// <param name="parameters">Name and version.</param>
     /// <param name="context">The call.</param>
     /// <returns>The text, or NotFound naming name and version.</returns>
-    internal ValueTask<CommandResult<LicenseTextResult>> TextAsync(LicenseTextParameters parameters, CommandContext context)
+    internal ValueTask<CommandResult<LicenseTextResult>> TextAsync(LicenseTextParameters parameters,
+        CommandContext context)
     {
         LicenseEntry? entry = services.Gate.Inventory.Entries.FirstOrDefault(entry =>
-            string.Equals(entry.Name, parameters.Name, StringComparison.Ordinal) && string.Equals(entry.Version, parameters.Version, StringComparison.Ordinal));
+            string.Equals(entry.Name, parameters.Name, StringComparison.Ordinal) && string.Equals(entry.Version,
+                parameters.Version, StringComparison.Ordinal));
         return ValueTask.FromResult(entry is null
             ? CommandResult.Fail<LicenseTextResult>(new CommandError(CommandErrorCode.NotFound,
                 Invariant($"No license entry {StrictParameters.Clip(parameters.Name)} {StrictParameters.Clip(parameters.Version)}."), "name"))
@@ -118,6 +133,7 @@ internal sealed class LicenseCommandHandlers(BaseServices services)
     /// <param name="parameters">The hash.</param>
     /// <param name="context">The call.</param>
     /// <returns>The gate state afterwards.</returns>
-    internal ValueTask<CommandResult<LicenseAcceptResult>> AcceptAsync(LicenseAcceptParameters parameters, CommandContext context) =>
+    internal ValueTask<CommandResult<LicenseAcceptResult>> AcceptAsync(LicenseAcceptParameters parameters,
+        CommandContext context) =>
         services.Gate.AcceptAsync(parameters.Hash, context.Origin);
 }

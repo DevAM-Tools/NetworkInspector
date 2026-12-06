@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// The metadata scan seen through the loader: only plugin assemblies are loaded, junk files are skipped quietly, and entry
+/// The metadata scan seen through the loader: only plugin assemblies are loaded, junk files are skipped quietly, and
+/// entry
 /// types are found by the plugin interfaces in their own interface list.
 /// </summary>
 internal sealed class PluginLoaderPrescanTests
@@ -26,7 +28,8 @@ internal sealed class PluginLoaderPrescanTests
         runtime.CopyTo(folder);
         string sample = TestPluginFiles.CopyInto(TestPluginFiles.Sample, folder);
 
-        // Plugin folders are searched directly only: the copy keeps the runtime files in a/ and b/, so both are listed too.
+        // Plugin folders are searched directly only: the copy keeps the runtime files in a/ and b/, so both are listed
+        // too.
         PluginLoadReport report = await harness.LoadAsync([folder, Path.Combine(folder, "a"), Path.Combine(folder, "b")]);
 
         await Assert.That(report.Summary.CandidateFiles).IsEqualTo(RuntimeDllFolder.FileCount + 1);
@@ -95,10 +98,13 @@ internal sealed class PluginLoaderPrescanTests
 
         PluginLoadReport report = await harness.LoadAsync([folder]);
 
-        await Assert.That(report.Plugins.Select(static record => record.Identity.Name).ToArray()).IsEquivalentTo(_TwoNames);
+        await Assert.That(report.Plugins.Select(static record => record.Identity.Name).ToArray()).IsEquivalentTo(
+            _TwoNames);
         await Assert.That(report.Plugins.All(static record => record.State == PluginState.Loaded)).IsTrue();
-        AssemblyLoadContext? first = AssemblyLoadContext.GetLoadContext(Expect.NotNull(report.Plugins[0].Instance).GetType().Assembly);
-        AssemblyLoadContext? second = AssemblyLoadContext.GetLoadContext(Expect.NotNull(report.Plugins[1].Instance).GetType().Assembly);
+        AssemblyLoadContext? first = AssemblyLoadContext.GetLoadContext(Expect.NotNull(report.Plugins[0].Instance)
+            .GetType().Assembly);
+        AssemblyLoadContext? second = AssemblyLoadContext.GetLoadContext(Expect.NotNull(report.Plugins[1].Instance)
+            .GetType().Assembly);
         await Assert.That(first).IsSameReferenceAs(second);
     }
 
@@ -125,7 +131,8 @@ internal sealed class PluginLoaderPrescanTests
     [Test]
     public async Task AClassThatOnlyInheritsTheInterfaceIsNotAnEntryType()
     {
-        // The documented pitfall: the scan reads the class's own interface list, so an inherited interface is invisible.
+        // The documented pitfall: the scan reads the class's own interface list, so an inherited interface is
+        // invisible.
         using LoaderHarness harness = new("derived-only");
         string folder = harness.Folder.FilePath("plugins");
         TestAssemblyCompiler.Compile(Path.Combine(folder, "DerivedOnly.dll"), "DerivedOnly", """
@@ -207,9 +214,11 @@ internal sealed class PluginLoaderPrescanTests
 
         PluginLoadReport report = await harness.LoadAsync([folder]);
 
-        // Under the kind networkinspector the first class loads and the other is skipped without loading anything for it.
+        // Under the kind networkinspector the first class loads and the other is skipped without loading anything for
+        // it.
         await Assert.That(contracts).IsNotNull();
-        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Mixed.Ni").State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Mixed.Ni").State).IsEqualTo(
+            PluginState.Loaded);
         PluginRecord skipped = report.Plugins.Single(static record => record.Identity.Name == "Mixed.Other");
         await Assert.That(skipped.State).IsEqualTo(PluginState.Skipped);
         await Assert.That(skipped.Reason).IsEqualTo("needs plugin kind other, which Test Application does not define");
@@ -218,7 +227,8 @@ internal sealed class PluginLoaderPrescanTests
         using JsonDocument cache = JsonDocument.Parse(await File.ReadAllTextAsync(harness.CacheFile));
         JsonElement entry = cache.RootElement.GetProperty("files").EnumerateArray()
             .Single(file => string.Equals(file.GetProperty("path").GetString(), mixed, StringComparison.OrdinalIgnoreCase));
-        string[] types = [.. entry.GetProperty("types").EnumerateArray().Select(static type => type.GetProperty("name").GetString() ?? string.Empty)];
+        string[] types = [.. entry.GetProperty("types").EnumerateArray().Select(static type => type.GetProperty("name")
+            .GetString() ?? string.Empty)];
         await Assert.That(types).IsEquivalentTo(["Mixed.Ni", "Mixed.Other"]);
     }
 

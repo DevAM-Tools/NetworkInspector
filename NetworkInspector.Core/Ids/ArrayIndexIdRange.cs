@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Ids;
 
@@ -9,9 +10,12 @@ namespace NetworkInspector.Core.Ids;
 /// </summary>
 /// <remarks>
 /// The id structs (<see cref="FieldId"/>, <see cref="IndexGroupId"/>, <see cref="PacketId"/>, and the others in this
-/// namespace that wrap an <see cref="int"/>) are used directly as indexes into arrays and slabs. Their valid range is therefore
-/// bounded by what a single .NET array can address, and that bound lives here once instead of being repeated in each id type.
-/// The range check is a single unsigned comparison, so the id constructors and <c>IsValid</c> can run it on every creation.
+/// namespace that wrap an <see cref="int"/>) are used directly as indexes into arrays and slabs. Their valid range is
+/// therefore
+/// bounded by what a single .NET array can address, and that bound lives here once instead of being repeated in each id
+/// type.
+/// The range check is a single unsigned comparison, so the id constructors and <c>IsValid</c> can run it on every
+/// creation.
 /// Stateless static class, safe to call from any thread.
 /// </remarks>
 public static class ArrayIndexIdRange
@@ -21,7 +25,8 @@ public static class ArrayIndexIdRange
 
     /// <summary>
     /// Largest valid array index for a single <see cref="Array"/> in the current runtime
-    /// (<c>Array.MaxLength - 1</c>). Read from the runtime rather than hard-coded, so it follows the runtime's own limit.
+    /// (<c>Array.MaxLength - 1</c>). Read from the runtime rather than hard-coded, so it follows the runtime's own
+    /// limit.
     /// </summary>
     public static int MaxValue => Array.MaxLength - 1;
 
@@ -42,7 +47,8 @@ public static class ArrayIndexIdRange
     /// are rejected in one branch.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static bool IsValidIndex(int value) => (uint)value <= (uint)MaxValue; // MaxValue is positive, so the cast is exact.
+    public static bool IsValidIndex(int value) => (uint)value
+        <= (uint)MaxValue; // MaxValue is positive, so the cast is exact.
 
     /// <summary>
     /// Throws <see cref="ArgumentOutOfRangeException"/> when <paramref name="value"/> is not a valid index.
@@ -88,7 +94,8 @@ public static class ArrayIndexIdRange
     /// <param name="paramName">The parameter name reported by the exception.</param>
     /// <exception cref="ArgumentOutOfRangeException">Always; the message names the valid range.</exception>
     /// <remarks>
-    /// The throw helpers are NoInlining so the exception construction and message formatting stay out of the inlined validation
+    /// The throw helpers are NoInlining so the exception construction and message formatting stay out of the inlined
+    /// validation
     /// methods above, which keeps the inlined fast path small.
     /// </remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -101,7 +108,8 @@ public static class ArrayIndexIdRange
 
     /// <summary>Throws the capacity error of <see cref="ThrowIfInvalidNextIndex"/>; never returns.</summary>
     /// <param name="entityName">Singular noun that the message uses to name the counted entity.</param>
-    /// <exception cref="InvalidOperationException">Always; the message names the entity and the valid id range.</exception>
+    /// <exception cref="InvalidOperationException">Always; the message names the entity and the valid id
+    /// range.</exception>
     /// <remarks>NoInlining for the same reason as <see cref="_ThrowIndexOutOfRange"/>.</remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void _ThrowCapacityExceeded(string entityName) =>

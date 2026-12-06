@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -16,7 +17,8 @@ internal sealed class CommandPipelineTests
     /// <summary>Parameters that add one.</summary>
     private static readonly CounterAddParameters _One = new(1);
 
-    /// <summary>A harness with the base fixture commands and the pipeline, with the targets counter:1 and counter:2.</summary>
+    /// <summary>A harness with the base fixture commands and the pipeline, with the targets counter:1 and
+    /// counter:2.</summary>
     /// <param name="harness">The harness.</param>
     /// <param name="commands">The fixture commands.</param>
     /// <returns>The pipeline.</returns>
@@ -35,9 +37,11 @@ internal sealed class CommandPipelineTests
     /// <param name="origin">The origin.</param>
     /// <param name="options">The options, or null for none.</param>
     /// <returns>The answer.</returns>
-    private static ValueTask<JsonCommandAnswer> _Json(CommandPipeline pipeline, string name, string json, CommandOrigin origin = CommandOrigin.Mcp,
+    private static ValueTask<JsonCommandAnswer> _Json(CommandPipeline pipeline, string name, string json,
+        CommandOrigin origin = CommandOrigin.Mcp,
         CommandCallOptions? options = null) =>
-        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), origin, options ?? new CommandCallOptions(), CancellationToken.None);
+        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), origin, options ?? new CommandCallOptions(),
+            CancellationToken.None);
 
     #endregion
 
@@ -67,7 +71,8 @@ internal sealed class CommandPipelineTests
         jobs.Changed += static (_, _) => throw new InvalidOperationException("handler boom");
         jobs.Changed += (_, _) => Interlocked.Increment(ref second);
         jobs.HandlerFailed += (_, _) => Interlocked.Increment(ref failed);
-        _ = jobs.TryStart(new JobRequest("Job", "A test job.", "test", "Test Owner"), static _ => ValueTask.CompletedTask, out JobHandle? job, out _);
+        _ = jobs.TryStart(new JobRequest("Job", "A test job.", "test", "Test Owner"), static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out _);
         await Expect.NotNull(job).Completion;
         await Assert.That(Volatile.Read(ref second)).IsGreaterThanOrEqualTo(1);
         await Assert.That(Volatile.Read(ref failed)).IsEqualTo(Volatile.Read(ref second));

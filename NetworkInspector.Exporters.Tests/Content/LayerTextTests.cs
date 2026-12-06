@@ -1,16 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Content;
 
 /// <summary>
-/// The display line of a node without a value (a group or layer container) is kept by every hierarchy export, so a reader that
-/// follows the rule of the exporter guide (a custom text is the whole line, else the UI name) rebuilds the same line as the Text
-/// export: DuckDB and Parquet store it as the nullable column <c>topology.custom_text</c>, PBF Columnar as the presence-encoded text
-/// column of the topology message. The three stored lists must be identical, and every stored text must be the Text line at the
+/// The display line of a node without a value (a group or layer container) is kept by every hierarchy export, so a
+/// reader that
+/// follows the rule of the exporter guide (a custom text is the whole line, else the UI name) rebuilds the same line as
+/// the Text
+/// export: DuckDB and Parquet store it as the nullable column <c>topology.custom_text</c>, PBF Columnar as the
+/// presence-encoded text
+/// column of the topology message. The three stored lists must be identical, and every stored text must be the Text
+/// line at the
 /// node's position. With the text switched off no format writes the column.
 /// </summary>
 /// <remarks>
-/// Sync: NetworkInspector.Exporters/EXPORTER_GUIDE.md § Rebuilding the display line (Limits that the reader must know) and the Parquet and
+/// Sync: NetworkInspector.Exporters/EXPORTER_GUIDE.md § Rebuilding the display line (Limits that the reader must know)
+/// and the Parquet and
 /// PBF READMEs.
 /// </remarks>
 internal sealed class LayerTextTests
@@ -30,7 +36,8 @@ internal sealed class LayerTextTests
         Probe,
     }
 
-    /// <summary>The content of the hierarchy exports of this class: no packet-level members, the texts as asked.</summary>
+    /// <summary>The content of the hierarchy exports of this class: no packet-level members, the texts as
+    /// asked.</summary>
     /// <param name="customText">Whether custom texts are written.</param>
     /// <returns>The content.</returns>
     private static ExportContent _Content(bool customText) =>
@@ -44,7 +51,8 @@ internal sealed class LayerTextTests
         which switch
         {
             LayerPacket.Udp => PacketGenerators.CreateEthernetUdpPackets(1)[0],
-            LayerPacket.TcpSyn => PacketGenerators.CreateParsedPacket(0, FrameGenerators.BuildEthernetIpv4TcpSynFrame()),
+            LayerPacket.TcpSyn => PacketGenerators.CreateParsedPacket(0, FrameGenerators
+                .BuildEthernetIpv4TcpSynFrame()),
             _ => probe.CreateTreePacket(),
         };
 
@@ -74,7 +82,8 @@ internal sealed class LayerTextTests
     private static MemoryExportTarget _ExportParquet(Packet packet, bool customText)
     {
         MemoryExportTarget target = new(seekable: true);
-        using ParquetExporter exporter = ParquetExporter.CreateBuilder().ToTarget(target).WithContent(_Content(customText))
+        using ParquetExporter exporter = ParquetExporter.CreateBuilder().ToTarget(target).WithContent(_Content(
+            customText))
             .WithWriteMode(ExportWriteMode.Synchronous).Build();
         bool accepted = exporter.OnPacket(packet);
         exporter.OnFinish();
@@ -91,7 +100,8 @@ internal sealed class LayerTextTests
     private static byte[] _ExportPbfColumnar(Packet packet, bool customText)
     {
         using MemoryStream stream = new();
-        using PbfExporter exporter = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(PbfExportFormat.Columnar).WithCompressed(false)
+        using PbfExporter exporter = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(PbfExportFormat.Columnar)
+            .WithCompressed(false)
             .WithContent(_Content(customText)).WithWriteMode(ExportWriteMode.Synchronous).Build();
         bool accepted = exporter.OnPacket(packet);
         exporter.OnFinish();
@@ -101,7 +111,8 @@ internal sealed class LayerTextTests
     }
 
     /// <summary>
-    /// The tree lines of the Text export of the packet at the Full level without a length limit: the lines between the header and the
+    /// The tree lines of the Text export of the packet at the Full level without a length limit: the lines between the
+    /// header and the
     /// blank separator line, one per node in pre-order.
     /// </summary>
     /// <param name="packet">The packet.</param>
@@ -110,7 +121,8 @@ internal sealed class LayerTextTests
     private static string[] _TextLines(Packet packet)
     {
         using MemoryStream stream = new();
-        using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(TextDetailLevel.Full).WithMaxTextLength(0).Build())
+        using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(TextDetailLevel
+            .Full).WithMaxTextLength(0).Build())
         {
             bool accepted = exporter.OnPacket(packet);
             exporter.OnFinish();
@@ -129,7 +141,8 @@ internal sealed class LayerTextTests
     /// <param name="rows">The topology rows of one packet in node order.</param>
     /// <param name="lines">The Text lines of the same packet, one per node.</param>
     /// <returns>One pair per stored text: the text and the Text line without its indentation.</returns>
-    private static List<(string Stored, string Line)> _StoredTextsWithLines(List<TextPresenceReaders.TopologyRow> rows, string[] lines)
+    private static List<(string Stored, string Line)> _StoredTextsWithLines(List<TextPresenceReaders.TopologyRow> rows,
+        string[] lines)
     {
         List<(string Stored, string Line)> pairs = [];
         foreach (TextPresenceReaders.TopologyRow row in rows)
@@ -147,7 +160,8 @@ internal sealed class LayerTextTests
 
     #region PBF Columnar
 
-    /// <summary>Proves that PBF Columnar stores, for every node without a value, exactly the line the Text export shows at that node.</summary>
+    /// <summary>Proves that PBF Columnar stores, for every node without a value, exactly the line the Text export shows
+    /// at that node.</summary>
     /// <param name="which">The packet under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -159,7 +173,8 @@ internal sealed class LayerTextTests
         using TextProbePacketFactory probe = new();
         Packet packet = _Packet(which, probe);
 
-        List<TextPresenceReaders.TopologyRow> rows = TextPresenceReaders.ReadPbfColumnarTopology(_ExportPbfColumnar(packet, customText: true));
+        List<TextPresenceReaders.TopologyRow> rows = TextPresenceReaders.ReadPbfColumnarTopology(_ExportPbfColumnar(
+            packet, customText: true));
         string[] lines = _TextLines(packet);
         List<(string Stored, string Line)> pairs = _StoredTextsWithLines(rows, lines);
 
@@ -171,7 +186,8 @@ internal sealed class LayerTextTests
         }
     }
 
-    /// <summary>Proves that PBF Columnar keeps the text of the probe's layer container and leaves the group container and the value node absent.</summary>
+    /// <summary>Proves that PBF Columnar keeps the text of the probe's layer container and leaves the group container
+    /// and the value node absent.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task PbfColumnarKeepsTheProbeLayerTextAndLeavesTheGroupAndTheValueNodesAbsent()
@@ -181,12 +197,14 @@ internal sealed class LayerTextTests
         List<TextPresenceReaders.TopologyRow> rows = TextPresenceReaders.ReadPbfColumnarTopology(
             _ExportPbfColumnar(probe.CreateTreePacket(), customText: true));
 
-        await Assert.That(rows.First(row => row.FieldId == probe.IdOf("txp").Value).Text).IsEqualTo(TextProbePacketFactory.LayerText);
+        await Assert.That(rows.First(row => row.FieldId == probe.IdOf("txp").Value).Text).IsEqualTo(TextProbePacketFactory
+            .LayerText);
         await Assert.That(rows.First(row => row.FieldId == probe.IdOf("txp.group").Value).Text).IsNull();
         await Assert.That(rows.First(row => row.FieldId == probe.IdOf("txp.text").Value).Text).IsNull();
     }
 
-    /// <summary>Proves that PBF Columnar writes no custom-text column in the topology message when the text is switched off.</summary>
+    /// <summary>Proves that PBF Columnar writes no custom-text column in the topology message when the text is switched
+    /// off.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task PbfColumnarWritesNoTopologyTextColumnWhenTheTextIsSwitchedOff()
@@ -198,15 +216,18 @@ internal sealed class LayerTextTests
         List<PbfField> topology = PbfFileScanner.Fields(blocks.SelectMany(static block => block)
             .First(static field => field.Number == TextPresenceReaders.PbfNumbers.ColumnarTopology).Payload!);
 
-        await Assert.That(topology.Any(static field => field.Number == TextPresenceReaders.PbfNumbers.TopologyCustomTexts)).IsFalse();
-        await Assert.That(TextPresenceReaders.ReadPbfColumnarTopology(file).All(static row => row.Text is null)).IsTrue();
+        await Assert.That(topology.Any(static field => field.Number == TextPresenceReaders.PbfNumbers
+            .TopologyCustomTexts)).IsFalse();
+        await Assert.That(TextPresenceReaders.ReadPbfColumnarTopology(file).All(static row => row.Text is null))
+            .IsTrue();
     }
 
     #endregion
 
     #region Parquet and DuckDB
 
-    /// <summary>Proves that Parquet stores, for every node without a value, exactly the line the Text export shows at that node.</summary>
+    /// <summary>Proves that Parquet stores, for every node without a value, exactly the line the Text export shows at
+    /// that node.</summary>
     /// <param name="which">The packet under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -219,7 +240,8 @@ internal sealed class LayerTextTests
         using TextProbePacketFactory probe = new();
         Packet packet = _Packet(which, probe);
 
-        List<TextPresenceReaders.TopologyRow> rows = await TextPresenceReaders.ReadParquetTopologyAsync(_ExportParquet(packet, customText: true));
+        List<TextPresenceReaders.TopologyRow> rows = await TextPresenceReaders.ReadParquetTopologyAsync(_ExportParquet(
+            packet, customText: true));
         string[] lines = _TextLines(packet);
         List<(string Stored, string Line)> pairs = _StoredTextsWithLines(rows, lines);
 
@@ -231,7 +253,8 @@ internal sealed class LayerTextTests
         }
     }
 
-    /// <summary>Proves that DuckDB, Parquet, and PBF Columnar store identical topology row lists, including the texts.</summary>
+    /// <summary>Proves that DuckDB, Parquet, and PBF Columnar store identical topology row lists, including the
+    /// texts.</summary>
     /// <param name="which">The packet under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -245,9 +268,12 @@ internal sealed class LayerTextTests
         using TestDir dir = new("layer_text_same");
         Packet packet = _Packet(which, probe);
 
-        List<TextPresenceReaders.TopologyRow> duckDb = TextPresenceReaders.ReadDuckDbTopology(_ExportDuckDb(packet, dir, customText: true));
-        List<TextPresenceReaders.TopologyRow> parquet = await TextPresenceReaders.ReadParquetTopologyAsync(_ExportParquet(packet, customText: true));
-        List<TextPresenceReaders.TopologyRow> pbf = TextPresenceReaders.ReadPbfColumnarTopology(_ExportPbfColumnar(packet, customText: true));
+        List<TextPresenceReaders.TopologyRow> duckDb = TextPresenceReaders.ReadDuckDbTopology(_ExportDuckDb(packet, dir,
+            customText: true));
+        List<TextPresenceReaders.TopologyRow> parquet = await TextPresenceReaders.ReadParquetTopologyAsync(
+            _ExportParquet(packet, customText: true));
+        List<TextPresenceReaders.TopologyRow> pbf = TextPresenceReaders.ReadPbfColumnarTopology(_ExportPbfColumnar(
+            packet, customText: true));
 
         await Assert.That(duckDb.Count(static row => row.Text is not null)).IsGreaterThan(0);
         await Assert.That(parquet).IsEquivalentTo(duckDb, CollectionOrdering.Matching);
@@ -255,7 +281,8 @@ internal sealed class LayerTextTests
     }
 
     /// <summary>
-    /// Proves that Parquet keeps the text of the probe's layer container and leaves the group container and the value node empty,
+    /// Proves that Parquet keeps the text of the probe's layer container and leaves the group container and the value
+    /// node empty,
     /// and that it writes no custom-text column when the text is switched off.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -271,7 +298,8 @@ internal sealed class LayerTextTests
 
         await Assert.That(await TextPresenceReaders.ParquetTopologyHasColumnAsync(on, "custom_text")).IsTrue();
         await Assert.That(await TextPresenceReaders.ParquetTopologyHasColumnAsync(off, "custom_text")).IsFalse();
-        await Assert.That(rows.First(row => row.FieldId == probe.IdOf("txp").Value).Text).IsEqualTo(TextProbePacketFactory.LayerText);
+        await Assert.That(rows.First(row => row.FieldId == probe.IdOf("txp").Value).Text).IsEqualTo(TextProbePacketFactory
+            .LayerText);
         await Assert.That(rows.First(row => row.FieldId == probe.IdOf("txp.group").Value).Text).IsNull();
         await Assert.That(rows.First(row => row.FieldId == probe.IdOf("txp.text").Value).Text).IsNull();
     }

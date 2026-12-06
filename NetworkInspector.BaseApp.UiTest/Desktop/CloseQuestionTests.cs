@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using HttpClientTransport = ModelContextProtocol.Client.HttpClientTransport;
 using HttpClientTransportOptions = ModelContextProtocol.Client.HttpClientTransportOptions;
@@ -10,14 +11,21 @@ using SettingsJourneys = NetworkInspector.BaseApp.UiTest.Settings.SettingsJourne
 
 namespace NetworkInspector.BaseApp.UiTest.Desktop;
 
-/// <summary>The close question of the desktop main window names what closing affects: one section per kind with its count in words and
-/// its consequence, the unapplied edits per Settings tab with a review button each, and the list of what is kept for the next start;
+/// <summary>The close question of the desktop main window names what closing affects: one section per kind with its
+/// count in words and
+/// its consequence, the unapplied edits per Settings tab with a review button each, and the list of what is kept for
+/// the next start;
 /// with nothing affected it says so and still lists what is kept.</summary>
-/// <remarks>Host effect: contained. The sample runs in this process with the recording desktop shell (no window); the browser is
-/// headless; the second window is a page of a second browser context; the agent is an MCP client on loopback. Sync: the hooks of the
-/// close question popup (<c>data-popup-type=base.closeQuestion</c>; <c>data-test=close-section</c> with <c>data-kind</c>;
-/// <c>close-lost</c> rows with <c>close-review</c>; <c>close-saved</c>; <c>confirm-ok</c>, <c>confirm-cancel</c>), the same state over
-/// REST in <c>CloseReportTests</c> of NetworkInspector.BaseApp.Tests, and the hooks of the Settings page (<c>.ni-tab[data-scope]</c>,
+/// <remarks>Host effect: contained. The sample runs in this process with the recording desktop shell (no window); the
+/// browser is
+/// headless; the second window is a page of a second browser context; the agent is an MCP client on loopback.
+/// Sync: the hooks of the
+/// close question popup (<c>data-popup-type=base.closeQuestion</c>; <c>data-test=close-section</c> with
+/// <c>data-kind</c>;
+/// <c>close-lost</c> rows with <c>close-review</c>; <c>close-saved</c>; <c>confirm-ok</c>, <c>confirm-cancel</c>), the
+/// same state over
+/// REST in <c>CloseReportTests</c> of NetworkInspector.BaseApp.Tests, and the hooks of the Settings page
+/// (<c>.ni-tab[data-scope]</c>,
 /// the setting rows of <see cref="SettingsJourneys"/>).</remarks>
 [Category("Slow")] // Slow by design: a browser, a second browser context, and an in-process sample per test.
 public sealed class CloseQuestionTests : JourneyTest
@@ -40,8 +48,10 @@ public sealed class CloseQuestionTests : JourneyTest
     /// <summary>A pattern that ignores case, in the browser too.</summary>
     /// <param name="pattern">The pattern.</param>
     /// <returns>The expression.</returns>
-    /// <remarks>The pattern is wrapped in a scoped modifier group <c>(?i:…)</c>, which .NET and the browser's matcher both read: the
-    /// browser-side text matcher of Playwright drops the <c>i</c> flag of <see cref="RegexOptions.IgnoreCase"/> when the assertion sets
+    /// <remarks>The pattern is wrapped in a scoped modifier group <c>(?i:…)</c>, which .NET and the browser's matcher
+    /// both read: the
+    /// browser-side text matcher of Playwright drops the <c>i</c> flag of <see cref="RegexOptions.IgnoreCase"/> when
+    /// the assertion sets
     /// no <c>IgnoreCase</c> option of its own.</remarks>
     private static Regex _Words(string pattern) => new(Invariant($"(?i:{pattern})"), RegexOptions.IgnoreCase);
 
@@ -49,7 +59,8 @@ public sealed class CloseQuestionTests : JourneyTest
 
     #region Setup
 
-    /// <summary>Starts the sample in desktop mode with a recording shell, opens the shell's start address, and waits until the sample's
+    /// <summary>Starts the sample in desktop mode with a recording shell, opens the shell's start address, and waits
+    /// until the sample's
     /// own plugin finished its start (its warm-up job ended).</summary>
     /// <param name="shell">The shell.</param>
     /// <returns>The sample.</returns>
@@ -63,7 +74,8 @@ public sealed class CloseQuestionTests : JourneyTest
         return sample;
     }
 
-    /// <summary>Connects an MCP client to <c>/mcp</c> of the sample over its own HTTP client, which states <see cref="_AgentName"/>.</summary>
+    /// <summary>Connects an MCP client to <c>/mcp</c> of the sample over its own HTTP client, which states
+    /// <see cref="_AgentName"/>.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="http">The HTTP client; the caller disposes it after the MCP client.</param>
     /// <returns>The connected client; the caller disposes it.</returns>
@@ -92,12 +104,14 @@ public sealed class CloseQuestionTests : JourneyTest
     /// <returns>The client; the caller disposes it.</returns>
     private static HttpClient _AgentHttp()
     {
-        HttpClient http = new(new SocketsHttpHandler { MaxConnectionsPerServer = 1 }) { Timeout = TimeSpan.FromSeconds(60) };
+        HttpClient http = new(new SocketsHttpHandler { MaxConnectionsPerServer = 1 }) { Timeout = TimeSpan.FromSeconds(
+            60) };
         _ = http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", _AgentName);
         return http;
     }
 
-    /// <summary>Opens the root of the sample in a new page of <paramref name="context"/>, interactive: a second window of the run.</summary>
+    /// <summary>Opens the root of the sample in a new page of <paramref name="context"/>, interactive: a second window
+    /// of the run.</summary>
     /// <param name="context">The second browser context; the caller owns it.</param>
     /// <param name="sample">The sample.</param>
     /// <returns>A task.</returns>
@@ -115,7 +129,8 @@ public sealed class CloseQuestionTests : JourneyTest
     [Test, Property("Card", "TEST-APP-CLOSE-QUESTION")]
     public async Task QuestionNamesEachKindWithCountAndConsequenceAndTheSavedList()
     {
-        // The count job for counter 1, a second window, and one agent over MCP; the sample's own close line is always there.
+        // The count job for counter 1, a second window, and one agent over MCP; the sample's own close line is always
+        // there.
         RecordingDesktopShell shell = new();
         await using UiSample sample = await _StartDesktopAsync(shell);
         await _StartCountJobAsync(sample);
@@ -124,7 +139,8 @@ public sealed class CloseQuestionTests : JourneyTest
         using HttpClient http = _AgentHttp();
         await using McpClient agent = await _ConnectAgentAsync(sample, http);
 
-        // The harness's own REST connection is an agent too: closed, the agent is the MCP client alone. The server drops the closed
+        // The harness's own REST connection is an agent too: closed, the agent is the MCP client alone. The server
+        // drops the closed
         // connection a moment later: the status bar counts the MCP client alone once it did.
         sample.CloseConnections();
         await Assertions.Expect(Page.Locator("[data-status='base.agents']")).ToHaveTextAsync("1 agent");
@@ -164,7 +180,8 @@ public sealed class CloseQuestionTests : JourneyTest
     [Test, Property("Card", "TEST-APP-CLOSE-QUESTION-LOST")]
     public async Task LostEditsShowPerTabAndReviewKeepsTheRunAndOpensTheTab()
     {
-        // The state of the full question, plus unapplied edits: one on the tab of counter 1, two on Profile (set without apply).
+        // The state of the full question, plus unapplied edits: one on the tab of counter 1, two on Profile (set
+        // without apply).
         RecordingDesktopShell shell = new();
         await using UiSample sample = await _StartDesktopAsync(shell);
         await _StartCountJobAsync(sample);
@@ -191,7 +208,8 @@ public sealed class CloseQuestionTests : JourneyTest
         await Assertions.Expect(counterRow.Locator("[data-test=close-review]")).ToHaveCountAsync(1);
         await Assertions.Expect(profileRow.Locator("[data-test=close-review]")).ToHaveCountAsync(1);
 
-        // The review button of counter 1: the question closes, the run keeps running, Settings opens on that tab with the edit in view.
+        // The review button of counter 1: the question closes, the run keeps running, Settings opens on that tab with
+        // the edit in view.
         await counterRow.Locator("[data-test=close-review]").ClickAsync();
         await Assertions.Expect(question).ToHaveCountAsync(0);
         bool closed = await asked.WaitAsync(TimeSpan.FromSeconds(10));
@@ -211,7 +229,8 @@ public sealed class CloseQuestionTests : JourneyTest
         RecordingDesktopShell shell = new();
         await using UiSample sample = await _StartDesktopAsync(shell);
 
-        // No job (the warm-up ended), no agent (the harness's connection closed), no other window, no unapplied edit, and no close line:
+        // No job (the warm-up ended), no agent (the harness's connection closed), no other window, no unapplied edit,
+        // and no close line:
         // the sample's own plugin raised the counter during its start, and a counter at 0 loses nothing.
         // The server drops the closed connection a moment later: the status bar shows no agents item once it did.
         _ = await Shells.RunAsync(sample, "sample.counter.reset", "{}");

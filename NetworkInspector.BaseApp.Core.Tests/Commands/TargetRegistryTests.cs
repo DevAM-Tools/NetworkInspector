@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
-/// <summary>The target instances: add, remove, events, faces (name, color, uniqueness within a kind), the snapshot, and concurrent
+/// <summary>The target instances: add, remove, events, faces (name, color, uniqueness within a kind), the snapshot, and
+/// concurrent
 /// use.</summary>
 internal sealed class TargetRegistryTests
 {
@@ -39,7 +41,8 @@ internal sealed class TargetRegistryTests
         }
 
         /// <inheritdoc/>
-        public void Emit(MessageType type, string source, string text, string? instance, Exception? exception = null) => Emit(type, source, text, exception);
+        public void Emit(MessageType type, string source, string text, string? instance, Exception? exception = null) =>
+            Emit(type, source, text, exception);
     }
 
     /// <summary>A registry of the kinds, each with its name capitalized as UI name.</summary>
@@ -47,7 +50,8 @@ internal sealed class TargetRegistryTests
     /// <param name="kinds">The kinds.</param>
     /// <returns>The registry.</returns>
     private static TargetRegistry _Registry(ListSink? sink, params string[] kinds) =>
-        new(kinds.ToDictionary(static kind => kind, static kind => LocalText.Fixed(char.ToUpperInvariant(kind[0]) + kind[1..]), StringComparer.Ordinal),
+        new(kinds.ToDictionary(static kind => kind, static kind => LocalText.Fixed(char.ToUpperInvariant(kind[0])
+            + kind[1..]), StringComparer.Ordinal),
             new Dictionary<string, string>(), sink ?? new ListSink());
 
     /// <summary>A registry of the kind <c>counter</c>.</summary>
@@ -64,7 +68,8 @@ internal sealed class TargetRegistryTests
     /// <param name="targets">The registry.</param>
     /// <param name="id">The instance.</param>
     /// <returns>The name.</returns>
-    private static string? _NameOf(TargetRegistry targets, TargetInstanceId id) => targets.TryGetFace(id, out InstanceFace? face)
+    private static string? _NameOf(TargetRegistry targets, TargetInstanceId id) => targets.TryGetFace(id,
+        out InstanceFace? face)
         ? face.Name
         : null;
 
@@ -253,7 +258,8 @@ internal sealed class TargetRegistryTests
         _ = targets.TryAdd(_One, new InstanceFace("Front door", null), out _);
 
         bool same = targets.TryAdd(_Two, new InstanceFace("FRONT DOOR", null), out string? problem);
-        bool otherKind = targets.TryAdd(new TargetInstanceId("bus", "1"), new InstanceFace("Front door", null), out string? otherProblem);
+        bool otherKind = targets.TryAdd(new TargetInstanceId("bus", "1"), new InstanceFace("Front door", null),
+            out string? otherProblem);
 
         await Assert.That(same).IsFalse();
         await Assert.That(problem).IsEqualTo("An instance name must be unique within its kind; counter:1 has the name Front door.");
@@ -445,7 +451,8 @@ internal sealed class TargetRegistryTests
     public async Task RacingRenamesToOneNameLetExactlyOneWin()
     {
         TargetRegistry targets = _Counters();
-        TargetInstanceId[] ids = [.. Enumerable.Range(1, 8).Select(static index => new TargetInstanceId("counter", Invariant($"{index}")))];
+        TargetInstanceId[] ids = [.. Enumerable.Range(1, 8).Select(static index => new TargetInstanceId("counter", Invariant(
+            $"{index}")))];
         foreach (TargetInstanceId id in ids)
         {
             _ = targets.TryAdd(id, out _);
@@ -512,7 +519,8 @@ internal sealed class TargetRegistryTests
         IReadOnlyList<KeyValuePair<TargetInstanceId, InstanceFace>> unknown = targets.Snapshot("nope");
 
         await Assert.That(all).IsEquivalentTo([bus, _One, _Two], CollectionOrdering.Matching);
-        await Assert.That(counters.Select(static row => row.Key).ToArray()).IsEquivalentTo([_One, _Two], CollectionOrdering.Matching);
+        await Assert.That(counters.Select(static row => row.Key).ToArray()).IsEquivalentTo([_One, _Two],
+            CollectionOrdering.Matching);
         await Assert.That(counters[0].Value).IsEqualTo(new InstanceFace("Front door", 4));
         await Assert.That(unknown).IsEmpty();
     }
@@ -544,12 +552,14 @@ internal sealed class TargetRegistryTests
 
     #region Kind resets
 
-    /// <summary>A registry of <c>counter</c> (reset <c>test.counter.reset</c>) and <c>bus</c> (no reset); the reset of a kind
+    /// <summary>A registry of <c>counter</c> (reset <c>test.counter.reset</c>) and <c>bus</c> (no reset); the reset of
+    /// a kind
     /// nobody registered is ignored.</summary>
     /// <param name="sink">Where handler failures go.</param>
     /// <returns>The registry.</returns>
     private static TargetRegistry _WithReset(ListSink sink) => new(
-        new Dictionary<string, LocalText>(StringComparer.Ordinal) { ["counter"] = LocalText.Fixed("Counter"), ["bus"] = LocalText.Fixed("Bus") },
+        new Dictionary<string, LocalText>(StringComparer.Ordinal) { ["counter"] = LocalText.Fixed("Counter"), ["bus"] = LocalText.Fixed(
+            "Bus") },
         new Dictionary<string, string>(StringComparer.Ordinal) { ["counter"] = "test.counter.reset", ["ghost"] = "test.ghost.reset" }, sink);
 
     [Test]
@@ -568,7 +578,8 @@ internal sealed class TargetRegistryTests
         await Assert.That(ghost).IsFalse().Because("a reset of a kind nobody registered is ignored");
         await Assert.That(unregistered).IsNull();
         await Assert.That(() => targets.TryGetReset(null!, out _)).Throws<ArgumentNullException>();
-        await Assert.That(() => new TargetRegistry(new Dictionary<string, LocalText>(), null!, new ListSink())).Throws<ArgumentNullException>();
+        await Assert.That(() => new TargetRegistry(new Dictionary<string, LocalText>(), null!, new ListSink()))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]

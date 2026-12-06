@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Desktop;
 
-/// <summary>Each start mode opens its surface, in the test process: the browser address, the desktop shell's start address, or no
+/// <summary>Each start mode opens its surface, in the test process: the browser address, the desktop shell's start
+/// address, or no
 /// UI.</summary>
 [Category("Slow")] // Slow by design: a browser and three in-process samples.
 public sealed class StartModesTests : JourneyTest
@@ -56,8 +58,10 @@ public sealed class StartModesTests : JourneyTest
     }
 }
 
-/// <summary>Closing in desktop mode, in the test process: the close question lists what closing affects, a confirmation ends the run
-/// with 0, a cancel keeps it; a detached window's close returns its widget; closing browser tabs keeps the application.</summary>
+/// <summary>Closing in desktop mode, in the test process: the close question lists what closing affects, a confirmation
+/// ends the run
+/// with 0, a cancel keeps it; a detached window's close returns its widget; closing browser tabs keeps the
+/// application.</summary>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class AppCloseTests : JourneyTest
 {
@@ -117,7 +121,8 @@ public sealed class AppCloseTests : JourneyTest
         await Page.Locator(".ni-dash[data-measured='true']").WaitForAsync();
 
         await Page.Locator(".ni-widget[data-widget-id='1'] [data-test=widget-detach]").ClickAsync();
-        RecordedWindow window = await shell.NextWindowAsync(CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+        RecordedWindow window = await shell.NextWindowAsync(CancellationToken.None).AsTask().WaitAsync(TimeSpan
+            .FromSeconds(15));
         await Assertions.Expect(Page.Locator(".ni-widget[data-widget-id='1']")).Not.ToHaveAttributeAsync("data-state", "shown");
         window.Closed();
         await Assertions.Expect(Page.Locator(".ni-widget[data-widget-id='1']")).ToHaveAttributeAsync("data-state", "shown",

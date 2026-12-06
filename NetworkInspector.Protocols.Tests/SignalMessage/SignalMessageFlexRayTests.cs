@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SignalMessage;
 
@@ -71,7 +72,8 @@ internal sealed class SignalMessageFlexRayTests
     public async Task Parses_ChannelA_MatchesExpectedFields()
     {
         SignalMessageLayout layout = _ChannelALayout;
-        await _RunFlexRayRoundTripTest(layout, frameId: _BenchFrameIdChannelA, channelB: false, cycle: _BenchCycle).ConfigureAwait(false);
+        await _RunFlexRayRoundTripTest(layout, frameId: _BenchFrameIdChannelA, channelB: false, cycle: _BenchCycle)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -82,7 +84,8 @@ internal sealed class SignalMessageFlexRayTests
     public async Task Parses_ChannelB_MatchesExpectedFields()
     {
         SignalMessageLayout layout = _ChannelBLayout;
-        await _RunFlexRayRoundTripTest(layout, frameId: _BenchFrameIdChannelA, channelB: true, cycle: _BenchCycle).ConfigureAwait(false);
+        await _RunFlexRayRoundTripTest(layout, frameId: _BenchFrameIdChannelA, channelB: true, cycle: _BenchCycle)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -139,7 +142,8 @@ internal sealed class SignalMessageFlexRayTests
         string jsonPath = Path.Combine(jsonDir, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(jsonPath, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(jsonPath, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,

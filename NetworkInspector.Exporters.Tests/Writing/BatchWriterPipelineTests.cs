@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Writing;
 
 /// <summary>
-/// The batch writer pipeline: overlap of writing and filling, the synchronous mode, the error timing of a failed batch, the
+/// The batch writer pipeline: overlap of writing and filling, the synchronous mode, the error timing of a failed batch,
+/// the
 /// finish sequence, and the batch-size limits. The writer of the tests blocks on gates instead of sleeping, so every
-/// ordering is deterministic. Every wait has a generous timeout so a broken pipeline fails the test instead of hanging it.
+/// ordering is deterministic. Every wait has a generous timeout so a broken pipeline fails the test instead of hanging
+/// it.
 /// </summary>
 internal sealed class BatchWriterPipelineTests
 {
@@ -17,7 +20,8 @@ internal sealed class BatchWriterPipelineTests
     public async Task PendingBytesRemainVisibleWhileTheWriterIsBlocked()
     {
         using GatedWriter writer = new() { GateFirstWrite = true };
-        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer);
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer);
         pipeline.TrackOutput(() => 10);
         pipeline.Current.Add(1);
         long before = pipeline.EstimateOutput();
@@ -42,7 +46,8 @@ internal sealed class BatchWriterPipelineTests
     public async Task WriterWritesBatchOneWhileTheCallerFillsBatchTwo()
     {
         GatedWriter writer = new() { GateFirstWrite = true };
-        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer);
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer);
         pipeline.Current.Add(1);
         pipeline.Submit(firstItemIndex: 0);
 
@@ -56,8 +61,10 @@ internal sealed class BatchWriterPipelineTests
             return Interlocked.Increment(ref sequence);
         });
 
-        // Batch 1 has not been returned yet, so the second hand-off must wait for it. The proof is an order, not a timeout: the
-        // gate is opened (sequence number taken) before the second submit can return (its own sequence number is taken after).
+        // Batch 1 has not been returned yet, so the second hand-off must wait for it. The proof is an order, not a
+        // timeout: the
+        // gate is opened (sequence number taken) before the second submit can return (its own sequence number is taken
+        // after).
         long gateOpenedAt = Interlocked.Increment(ref sequence);
         writer.OpenGate();
         long submitReturnedAt = await submitTwo.WaitAsync(_Timeout);
@@ -82,7 +89,8 @@ internal sealed class BatchWriterPipelineTests
 
         await Assert.That(synchronous).IsEquivalentTo(background);
         await Assert.That(syncWriter.ThreadIds.Distinct().Single()).IsEqualTo(Environment.CurrentManagedThreadId);
-        await Assert.That(syncWriter.ThreadNames.Any(static n => n is not null && n.Contains("export writer", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(syncWriter.ThreadNames.Any(static n => n is not null && n.Contains("export writer", StringComparison
+            .Ordinal))).IsFalse();
     }
 
     [Test]
@@ -124,7 +132,8 @@ internal sealed class BatchWriterPipelineTests
     public async Task ABatchThatFailsInBackgroundModeIsReportedOnceAtTheLatestWhenTheExportCompletes()
     {
         GatedWriter writer = new() { FailBatchNumber = 2 };
-        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer);
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer);
 
         int next = 0;
         for (int batch = 0; batch < 4; batch++)
@@ -150,7 +159,8 @@ internal sealed class BatchWriterPipelineTests
     public async Task ABatchThatFailsInSynchronousModeIsReportedRightAfterItsSubmit()
     {
         GatedWriter writer = new() { FailBatchNumber = 2 };
-        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Synchronous, static () => new TestBatch(), writer);
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Synchronous, static () =>
+            new TestBatch(), writer);
 
         pipeline.Current.Add(0);
         pipeline.Submit(firstItemIndex: 0);
@@ -170,12 +180,14 @@ internal sealed class BatchWriterPipelineTests
     public async Task ABackgroundFailureIsVisibleAtTheSubmitAfterTheFailedBatch()
     {
         GatedWriter writer = new() { FailBatchNumber = 1 };
-        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer);
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer);
         pipeline.Current.Add(0);
         pipeline.Submit(firstItemIndex: 0);
         pipeline.Current.Add(1);
 
-        // The second submit returns only after the writer gave batch 1 back, and the writer reports a failure before it gives
+        // The second submit returns only after the writer gave batch 1 back, and the writer reports a failure before it
+        // gives
         // the batch back: the failure is therefore visible when this call returns, one batch after the failed one.
         pipeline.Submit(firstItemIndex: 1);
         bool visible = pipeline.HasLost;
@@ -190,7 +202,8 @@ internal sealed class BatchWriterPipelineTests
     public async Task AFailedLastBatchIsReportedAfterCompleteAndTheBatchIsEmptied()
     {
         GatedWriter writer = new() { FailBatchNumber = 2 };
-        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer);
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer);
         pipeline.Current.Add(0);
         pipeline.Submit(firstItemIndex: 0);
         pipeline.Current.Add(1);
@@ -224,7 +237,8 @@ internal sealed class BatchWriterPipelineTests
     public async Task CompleteWritesTheLastBatchJoinsTheThreadAndIsIdempotent()
     {
         GatedWriter writer = new();
-        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer);
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer);
         pipeline.Current.Add(1);
         pipeline.Submit(firstItemIndex: 0);
         pipeline.Current.Add(2);
@@ -244,7 +258,8 @@ internal sealed class BatchWriterPipelineTests
     public async Task AnExportShorterThanOneBatchWritesInlineAndStartsNoThread()
     {
         GatedWriter writer = new();
-        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer);
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer);
         pipeline.Current.Add(7);
 
         pipeline.Complete(firstItemIndex: 0);
@@ -258,7 +273,8 @@ internal sealed class BatchWriterPipelineTests
     {
         GatedWriter writer = new();
         TestBatch? filling;
-        using (BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer))
+        using (BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer))
         {
             pipeline.Current.Add(1);
             pipeline.Submit(firstItemIndex: 0);
@@ -266,7 +282,8 @@ internal sealed class BatchWriterPipelineTests
             filling = pipeline.Current;
         }
 
-        // The batch handed over before the dispose is still written (the thread ends after its queue is empty); the one that
+        // The batch handed over before the dispose is still written (the thread ends after its queue is empty); the one
+        // that
         // was still filling is an aborted export and is dropped.
         await Assert.That(writer.Written).IsEquivalentTo(new List<int> { 1 });
         await Assert.That(filling.Disposed).IsTrue();
@@ -294,13 +311,16 @@ internal sealed class BatchWriterPipelineTests
     {
         GatedWriter writer = new();
 
-        await Assert.That(() => new BatchWriterPipeline<TestBatch>("", ExportWriteMode.Background, static () => new TestBatch(), writer))
+        await Assert.That(() => new BatchWriterPipeline<TestBatch>("", ExportWriteMode.Background, static () =>
+            new TestBatch(), writer))
             .Throws<ArgumentException>();
         await Assert.That(() => new BatchWriterPipeline<TestBatch>("Test", ExportWriteMode.Background, null!, writer))
             .Throws<ArgumentNullException>();
-        await Assert.That(() => new BatchWriterPipeline<TestBatch>("Test", ExportWriteMode.Background, static () => new TestBatch(), null!))
+        await Assert.That(() => new BatchWriterPipeline<TestBatch>("Test", ExportWriteMode.Background, static () =>
+            new TestBatch(), null!))
             .Throws<ArgumentNullException>();
-        await Assert.That(() => new BatchWriterPipeline<TestBatch>("Test", (ExportWriteMode)7, static () => new TestBatch(), writer))
+        await Assert.That(() => new BatchWriterPipeline<TestBatch>("Test", (ExportWriteMode)7, static () => new TestBatch(),
+            writer))
             .Throws<ArgumentOutOfRangeException>();
     }
 
@@ -374,7 +394,8 @@ internal sealed class BatchWriterPipelineTests
     }
 
     /// <summary>
-    /// Records what it writes and on which thread. Optionally blocks inside the first write until the test opens the gate, and
+    /// Records what it writes and on which thread. Optionally blocks inside the first write until the test opens the
+    /// gate, and
     /// fails the batch with the given number (1-based).
     /// </summary>
     private sealed class GatedWriter : IBatchWriter<TestBatch>, IDisposable

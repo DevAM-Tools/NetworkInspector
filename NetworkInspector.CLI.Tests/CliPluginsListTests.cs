@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
@@ -110,14 +111,16 @@ internal sealed class CliPluginsListTests
             Path.Combine(nested, "Sample.Protocol.dll"));
         string relative = Path.Combine("plugins", "sample");
 
-        // The sandbox resolves relative arguments against its own folder (CliIo.BaseDirectory); the process directory stays as it is.
+        // The sandbox resolves relative arguments against its own folder (CliIo.BaseDirectory); the process directory
+        // stays as it is.
         CliResult set = await sandbox.RunAsync("settings", "set", "plugins.paths", relative, "--scope", "application");
 
         CliResult list = await sandbox.RunAsync("plugins", "list");
         string expected = Path.GetFullPath(relative, sandbox.Root);
 
         await Assert.That(set.Exit).IsEqualTo(0);
-        await Assert.That(set.OutLines).IsEquivalentTo([Invariant($"plugins.paths = [{JsonSerializer.Serialize(expected)}]")], CollectionOrdering.Matching);
+        await Assert.That(set.OutLines).IsEquivalentTo([Invariant($"plugins.paths = [{JsonSerializer.Serialize(expected)}]")],
+            CollectionOrdering.Matching);
         await Assert.That(list.Out).Contains("Sample.Protocol  0.1.0  -  networkinspector  Loaded");
     }
 

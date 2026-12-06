@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The selection on rows built by hand: host fit, built-ins, versions, ties, case, order, and the reason texts.</summary>
+/// <summary>The selection on rows built by hand: host fit, built-ins, versions, ties, case, order, and the reason
+/// texts.</summary>
 internal sealed class PluginSelectionTests
 {
     #region Helpers
@@ -13,21 +15,25 @@ internal sealed class PluginSelectionTests
         : throw new ArgumentException("not a semantic version: " + text, nameof(text));
 
     /// <summary>A candidate row.</summary>
-    private static ScanRow _Candidate(string name, string version, string path, bool builtIn = false, string? minimum = null)
+    private static ScanRow _Candidate(string name, string version, string path, bool builtIn = false, string? minimum =
+        null)
     {
         HostRequirement? requirement = minimum is null
             ? null
             : new HostRequirement(_V(minimum), null);
-        PluginIdentity identity = new(name, name, string.Empty, version, requirement?.ToString() ?? string.Empty, ["sample"], path, "P.Entry", builtIn);
+        PluginIdentity identity = new(name, name, string.Empty, version, requirement?.ToString() ?? string.Empty, ["sample"],
+            path, "P.Entry", builtIn);
         ScannedPlugin row = new(identity, path, PluginState.Waiting, null, null);
         return new ScanRow(row, new PluginCandidate(row, _V(version), requirement));
     }
 
     /// <summary>A non-candidate row (a failed path).</summary>
-    private static ScanRow _Failed(string path) => new(new ScannedPlugin(null, path, PluginState.Failed, "Configured plugin path not found.", null), null);
+    private static ScanRow _Failed(string path) => new(new ScannedPlugin(null, path, PluginState.Failed, "Configured plugin path not found.", null),
+        null);
 
     /// <summary>Applies the selection for host 2.0.0 of <c>Sample Application</c>.</summary>
-    private static IReadOnlyList<ScannedPlugin> _Apply(params ScanRow[] rows) => PluginSelection.Apply(rows, _V("2.0.0"), "Sample Application");
+    private static IReadOnlyList<ScannedPlugin> _Apply(params ScanRow[] rows) => PluginSelection.Apply(rows, _V("2.0.0"),
+        "Sample Application");
 
     #endregion
 
@@ -54,9 +60,11 @@ internal sealed class PluginSelectionTests
     [Test]
     public async Task TheHighestVersionWinsWhateverTheRowOrder()
     {
-        IReadOnlyList<ScannedPlugin> rows = _Apply(_Candidate("P", "1.10.0", "/a"), _Candidate("P", "1.9.0", "/b"), _Candidate("P", "1.2.0", "/c"));
+        IReadOnlyList<ScannedPlugin> rows = _Apply(_Candidate("P", "1.10.0", "/a"), _Candidate("P", "1.9.0", "/b"), _Candidate("P", "1.2.0",
+            "/c"));
 
-        await Assert.That(rows.Select(static row => row.State)).IsEquivalentTo([PluginState.Waiting, PluginState.Skipped, PluginState.Skipped],
+        await Assert.That(rows.Select(static row => row.State)).IsEquivalentTo([PluginState.Waiting, PluginState
+            .Skipped, PluginState.Skipped],
             CollectionOrdering.Matching);
     }
 
@@ -90,7 +98,8 @@ internal sealed class PluginSelectionTests
     [Test]
     public async Task SeveralBuiltInsOfOneNameCompeteByVersion()
     {
-        IReadOnlyList<ScannedPlugin> rows = _Apply(_Candidate("P", "1.0.0", "/app", builtIn: true), _Candidate("P", "2.0.0", "/app2", builtIn: true));
+        IReadOnlyList<ScannedPlugin> rows = _Apply(_Candidate("P", "1.0.0", "/app", builtIn: true), _Candidate("P", "2.0.0", "/app2",
+            builtIn: true));
 
         await Assert.That(rows[0].Reason).IsEqualTo("superseded by P 2.0.0 at /app2");
         await Assert.That(rows[1].State).IsEqualTo(PluginState.Waiting);
@@ -99,7 +108,8 @@ internal sealed class PluginSelectionTests
     [Test]
     public async Task AllCandidatesOfAnUnfitNameAreSkippedWithTheirOwnReasons()
     {
-        IReadOnlyList<ScannedPlugin> rows = _Apply(_Candidate("P", "1.0.0", "/a", minimum: "3.0.0"), _Candidate("P", "2.0.0", "/b", minimum: "4.0.0"));
+        IReadOnlyList<ScannedPlugin> rows = _Apply(_Candidate("P", "1.0.0", "/a", minimum: "3.0.0"), _Candidate("P", "2.0.0", "/b",
+            minimum: "4.0.0"));
 
         await Assert.That(rows[0].Reason).IsEqualTo("needs Sample Application 3.0.0 or newer, this is 2.0.0");
         await Assert.That(rows[1].Reason).IsEqualTo("needs Sample Application 4.0.0 or newer, this is 2.0.0");
@@ -112,7 +122,8 @@ internal sealed class PluginSelectionTests
 
         IReadOnlyList<ScannedPlugin> rows = _Apply(input);
 
-        await Assert.That(rows.Select(static row => row.Path)).IsEquivalentTo(["/gone", "/b", "/a", "/c"], CollectionOrdering.Matching);
+        await Assert.That(rows.Select(static row => row.Path)).IsEquivalentTo(["/gone", "/b", "/a", "/c"], CollectionOrdering
+            .Matching);
     }
 
     [Test]

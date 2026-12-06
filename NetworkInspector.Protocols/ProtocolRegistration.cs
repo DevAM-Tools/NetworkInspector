@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -13,7 +14,8 @@ public static class ProtocolRegistration
     /// </summary>
     /// <param name="builder">The stack builder to register protocols with.</param>
     /// <returns>An empty warning list: none of these protocols reads an external configuration.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="builder"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="builder"/> is
+    /// <see langword="null"/>.</exception>
     public static IReadOnlyList<SettingsLoadWarning> RegisterFairProfilingProtocols(this IStackBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -59,9 +61,18 @@ public static class ProtocolRegistration
     /// <para>Registered protocols (in registration order):</para>
     /// <list type="bullet">
     ///   <item><b>Meta / link:</b> Frame, Ethernet, VLAN (802.1Q), LLC/SNAP, Linux SLL, Linux SLL2.</item>
-    ///   <item><b>Network:</b> IPv4 (options + fragmentation), IPv6 (extension headers + fragmentation), ARP, ICMPv4, ICMPv6.</item>
-    ///   <item><b>Transport:</b> TCP (options, stateful analysis, heuristic detection, stream reassembly for DNS-over-TCP and HTTP/1), UDP.</item>
-    ///   <item><b>Application:</b> DNS, DHCPv4, DHCPv6, TLS, DTLS, HTTP/1.x, HTTP/2 (HPACK), WebSocket, SOME/IP, JSON, Text.</item>
+    ///   <item>
+    ///     <b>Network:</b> IPv4 (options + fragmentation), IPv6 (extension headers + fragmentation), ARP, ICMPv4,
+    ///     ICMPv6.
+    ///   </item>
+    ///   <item>
+    ///     <b>Transport:</b> TCP (options, stateful analysis, heuristic detection, stream reassembly for DNS-over-TCP
+    ///     and HTTP/1), UDP.
+    ///   </item>
+    ///   <item>
+    ///     <b>Application:</b> DNS, DHCPv4, DHCPv6, TLS, DTLS, HTTP/1.x, HTTP/2 (HPACK), WebSocket, SOME/IP, JSON,
+    ///     Text.
+    ///   </item>
     ///   <item><b>Automotive:</b> CAN (classic / FD / XL), FlexRay, LIN, PDU Transport,
     ///   Signal messages (<see cref="SignalMessage.SignalMessageRegistration"/>).</item>
     ///   <item><b>Fallback:</b> Data (raw bytes when no specific dissector applies).</item>
@@ -93,7 +104,8 @@ public static class ProtocolRegistration
     /// (config load, compile skips, registration skips) and SOME/IP (settings, config load, compile
     /// skips, port bindings). Empty when all succeed with no external config.
     /// </returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="builder"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="builder"/> is
+    /// <see langword="null"/>.</exception>
     public static IReadOnlyList<SettingsLoadWarning> RegisterStandardProtocols(this IStackBuilder builder)
     {
         // A null builder would fail deep inside the first RegisterProtocol call with an unrelated stack trace;
@@ -255,8 +267,10 @@ public static class ProtocolRegistration
         warnings.AddRange(SignalMessageRegistration.Register(builder));
 
         #region UDP Heuristic Protocol Detection
-        // The table UDP tries after no port parser consumed the payload. It is registered empty: parsers that detect their
-        // protocol from the content add themselves (the SOME/IP parser does so when it is registered). UDP finds the table by
+        // The table UDP tries after no port parser consumed the payload. It is registered empty: parsers that detect
+        // their
+        // protocol from the content add themselves (the SOME/IP parser does so when it is registered). UDP finds the
+        // table by
         // its name when the stack starts, so the registration order relative to the parsers does not matter.
         _ = builder.RegisterHeuristicProtocolTable(
             udpId, UdpProtocol.HeuristicTableName, "UDP Heuristic",
@@ -277,9 +291,12 @@ public static class ProtocolRegistration
         builder.RegisterHeuristicParser(tcpHeuristicTableId, new TlsHeuristicParser(tlsId));
         builder.RegisterHeuristicParser(tcpHeuristicTableId, new Http2HeuristicParser(http2Id));
 
-        // SOME/IP registers its ports, its TCP framing and its content-based detection here, after both heuristic tables exist, so
-        // that its parser comes last in both of them (the detection of a plausible header is the weakest evidence of the
-        // parsers and must not shadow HTTP, TLS or HTTP/2). The registration returns every warning of the configuration.
+        // SOME/IP registers its ports, its TCP framing and its content-based detection here, after both heuristic
+        // tables exist, so
+        // that its parser comes last in both of them (the detection of a plausible header is the weakest evidence of
+        // the
+        // parsers and must not shadow HTTP, TLS or HTTP/2). The registration returns every warning of the
+        // configuration.
         warnings.AddRange(SomeIpRegistration.Register(builder));
 
         #endregion
@@ -288,7 +305,8 @@ public static class ProtocolRegistration
         // Protocol-local deployment settings complement Core's optional cross-protocol ceilings.
         foreach (LimitDefinition limit in StreamProtocolLimits.All)
         {
-            SettingRegistrationResult registered = builder.SettingsRegistrar.RegisterLimit(limit, SettingActivation.SessionReset);
+            SettingRegistrationResult registered = builder.SettingsRegistrar.RegisterLimit(limit, SettingActivation
+                .SessionReset);
             if (registered.Warning is { } warning)
             {
                 warnings.Add(warning);
@@ -324,7 +342,8 @@ public static class ProtocolRegistration
             ProtocolBufferLimit = builder.Settings.GetLiveLimit(StreamProtocolLimits.TlsBuffer.Key),
         });
 
-        // HTTP/2 encodes its payload length in 24 bits. Local and global memory policy can further constrain a direction.
+        // HTTP/2 encodes its payload length in 24 bits. Local and global memory policy can further constrain a
+        // direction.
         builder.RegisterStreamReassemblyConfig(http2Id, new StreamReassemblyConfig
         {
             BoundaryDetector = new Http2FrameDetector(),

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -37,7 +38,8 @@ internal readonly ref struct EpbFields
         get; init;
     }
 
-    /// <summary>The section's interface the packet names (resolved by the parser); null only for a non-frame result.</summary>
+    /// <summary>The section's interface the packet names (resolved by the parser); null only for a non-frame
+    /// result.</summary>
     internal InterfaceInfo? Interface
     {
         get; init;
@@ -385,7 +387,8 @@ internal static class PcapngPacketBlocks
 
         EndianReader reader = new(swap);
         sectionLength = reader.Swap(shb.SectionLength);
-        if (!_TryGetOptionsSpan(fullBlock, bodyOmits8ByteHeader: false, blockLength, _ShbBytesBeforeOptions, out optionData))
+        if (!_TryGetOptionsSpan(fullBlock, bodyOmits8ByteHeader: false, blockLength, _ShbBytesBeforeOptions,
+            out optionData))
         {
             optionData = ReadOnlySpan<byte>.Empty;
         }

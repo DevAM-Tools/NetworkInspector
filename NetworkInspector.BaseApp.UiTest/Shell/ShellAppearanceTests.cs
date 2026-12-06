@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Themes: dark on a fresh folder, the theme setting on the Settings page, a stored first frame, an agent's change, and
+/// <summary>Themes: dark on a fresh folder, the theme setting on the Settings page, a stored first frame, an agent's
+/// change, and
 /// contrast on every base page.</summary>
 [Category("Slow")] // Slow by design: a browser and two in-process samples.
 public sealed class ThemesTests : JourneyTest
@@ -20,7 +22,8 @@ public sealed class ThemesTests : JourneyTest
 
         // The theme setting on the Settings page, applied; the stored theme paints the first frame after a restart.
         await NetworkInspector.BaseApp.UiTest.Settings.SettingsJourneys.OpenAsync(Page, first, "profile", "theme");
-        _ = await NetworkInspector.BaseApp.UiTest.Settings.SettingsJourneys.Row(Page, "ui.theme").Locator("select").SelectOptionAsync("light");
+        _ = await NetworkInspector.BaseApp.UiTest.Settings.SettingsJourneys.Row(Page, "ui.theme").Locator("select").SelectOptionAsync(
+            "light");
         await NetworkInspector.BaseApp.UiTest.Settings.SettingsJourneys.ApplyAsync(Page);
         await Assertions.Expect(Shells.Html(Page)).ToHaveAttributeAsync("data-theme", "light");
         IReadOnlyList<string> lightContrast = await _ContrastOfBasePagesAsync(first);
@@ -54,7 +57,8 @@ public sealed class ThemesTests : JourneyTest
     }
 }
 
-/// <summary>The UI scale: a list of twelve steps on the Settings page scales rem lengths in every window, keeps borders and the
+/// <summary>The UI scale: a list of twelve steps on the Settings page scales rem lengths in every window, keeps borders
+/// and the
 /// focus ring, is stored, and follows an agent's <c>ui.scale.set</c>.</summary>
 [Category("Slow")] // Slow by design: a browser and two in-process samples.
 public sealed class ScaleTests : JourneyTest
@@ -104,7 +108,8 @@ public sealed class ScaleTests : JourneyTest
         await Assertions.Expect(Shells.Html(other)).ToHaveAttributeAsync("style", new Regex(@"font-size:\s*120%"));
 
         await Assert.That(offered).IsEquivalentTo(_Choices, CollectionOrdering.Matching);
-        await Assert.That(Math.Abs(scaled - (height * 2f))).IsLessThanOrEqualTo(1f).Because(Invariant($"{height} → {scaled}"));
+        await Assert.That(Math.Abs(scaled - (height * 2f))).IsLessThanOrEqualTo(1f).Because(Invariant(
+            $"{height} → {scaled}"));
         await Assert.That(border).IsEqualTo("1px");
         await Assert.That(focusScaled).IsEqualTo(focusWidth);
         await Assert.That(raw).Contains("font-size:200%");
@@ -121,7 +126,8 @@ public sealed class EllipsisTests : JourneyTest
         string title = string.Concat(Enumerable.Repeat("Long title ", 11)) + "end";
         title = title[..120];
         await using UiSample sample = await Shells.StartAcceptedAsync();
-        _ = await Shells.RunAsync(sample, "sample.page.add", JsonSerializer.Serialize(new Dictionary<string, string> { ["id"] = "long-title", ["title"] = title }));
+        _ = await Shells.RunAsync(sample, "sample.page.add", JsonSerializer.Serialize(new Dictionary<string, string> { ["id"] = "long-title", [
+            "title"] = title }));
         await Page.SetViewportSizeAsync(320, 568);
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         await Shells.AppMenuButton(Page).ClickAsync();
@@ -146,7 +152,8 @@ public sealed class EllipsisTests : JourneyTest
     }
 }
 
-/// <summary>The shell shows at once while a slow plugin starts: the loading screen names it and blocks the shell until it started.</summary>
+/// <summary>The shell shows at once while a slow plugin starts: the loading screen names it and blocks the shell until
+/// it started.</summary>
 [Category("Slow")] // Slow by design: a browser, two in-process samples, and a plugin that starts for 3 s.
 [NotInParallel] // Measures a one-second bound.
 public sealed class StartEarlyTests : JourneyTest
@@ -198,7 +205,8 @@ public sealed class ReconnectTests : JourneyTest
     {
         await using UiSample sample = await Shells.StartAcceptedAsync();
 
-        // Chromium's offline emulation blocks new requests but leaves an open WebSocket alone; the route closes the circuit's socket
+        // Chromium's offline emulation blocks new requests but leaves an open WebSocket alone; the route closes the
+        // circuit's socket
         // when the context goes offline, as a real network loss would.
         List<IWebSocketRoute> sockets = [];
         await Page.RouteWebSocketAsync("**/_blazor**", socket =>
@@ -231,7 +239,8 @@ public sealed class ReconnectTests : JourneyTest
         _ = await Shells.RunAsync(sample, "sample.counter.add", "{\"amount\":5}");
         await Context.SetOfflineAsync(false);
         await Assertions.Expect(notice).ToBeHiddenAsync(new() { Timeout = 15_000 });
-        await Assertions.Expect(value).ToHaveTextAsync((long.Parse(before, CultureInfo.InvariantCulture) + 5).ToString(CultureInfo.InvariantCulture),
+        await Assertions.Expect(value).ToHaveTextAsync((long.Parse(before, CultureInfo.InvariantCulture) + 5).ToString(
+            CultureInfo.InvariantCulture),
             new() { Timeout = 5000 });
         int marker = await Page.EvaluateAsync<int>("() => window.__niMarker || 0");
 

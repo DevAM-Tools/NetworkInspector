@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
-/// <summary>Exercises the effective configuration registered by the standard protocol stack, including operator overrides.</summary>
+/// <summary>Exercises the effective configuration registered by the standard protocol stack, including operator
+/// overrides.</summary>
 internal sealed class StreamPolicyTests
 {
     [Test]
@@ -11,7 +13,8 @@ internal sealed class StreamPolicyTests
     [Arguments("tls", 2097152, 4194304, false)]
     [Arguments("http2", 16777224, 16777224, true)]
     [Arguments("someip", 16777216, 17825792, false)]
-    public async Task AnUnconfiguredGlobalPolicyRetainsEachProtocolDefault(string protocol, int pdu, int buffer, bool wireMaximum)
+    public async Task AnUnconfiguredGlobalPolicyRetainsEachProtocolDefault(string protocol, int pdu, int buffer,
+        bool wireMaximum)
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
         StreamReassemblyConfig effective = _Effective(stack, protocol);
@@ -78,7 +81,8 @@ internal sealed class StreamPolicyTests
     [Arguments("http.maxStreamPduSize")]
     public async Task ActualHttpStreamNamesThePolicyThatRefusedItsCompleteRequest(string policy)
     {
-        using Stack stack = ProtocolTestHelper.BuildStackWithSettings((policy, SettingValue.Limit(LimitValue.Of(1024))));
+        using Stack stack = ProtocolTestHelper.BuildStackWithSettings((policy, SettingValue.Limit(LimitValue.Of(
+            1024))));
         TcpTestConversation conversation = new(80);
         conversation.Handshake();
         byte[] message = Encoding.ASCII.GetBytes("POST / HTTP/1.1\r\nContent-Length: 1200\r\n\r\n" + new string('x', 1200));

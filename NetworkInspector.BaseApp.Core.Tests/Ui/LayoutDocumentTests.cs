@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
-/// <summary>The layout document: <c>dashboard.export</c> writes it without private parts, <c>dashboard.import</c> checks it as untrusted
-/// input, restores it tolerantly, and replaces the dashboard in one step, and <c>dashboard.importUndo</c> takes an import back.</summary>
-/// <remarks>Host effect: Contained (each test composes the core over its own temporary settings folder; files only in temporary
+/// <summary>The layout document: <c>dashboard.export</c> writes it without private parts, <c>dashboard.import</c>
+/// checks it as untrusted
+/// input, restores it tolerantly, and replaces the dashboard in one step, and <c>dashboard.importUndo</c> takes an
+/// import back.</summary>
+/// <remarks>Host effect: Contained (each test composes the core over its own temporary settings folder; files only in
+/// temporary
 /// folders).</remarks>
 [Category("Slow")] // Slow by design: every test composes the whole core over a temporary settings folder.
 public sealed class LayoutDocumentTests
@@ -14,7 +18,8 @@ public sealed class LayoutDocumentTests
     /// <summary>The key of the import size limit.</summary>
     private const string _SizeKey = "ui.layoutImportSize";
 
-    /// <summary>The state of the test widget <c>test.private</c>: a value and a path of this machine that its export leaves out.</summary>
+    /// <summary>The state of the test widget <c>test.private</c>: a value and a path of this machine that its export
+    /// leaves out.</summary>
     /// <param name="Value">The value.</param>
     /// <param name="LocalPath">A path of this machine, or null.</param>
     public sealed record PrivateState(long Value, string? LocalPath = null);
@@ -31,7 +36,8 @@ public sealed class LayoutDocumentTests
             Export = static state => state with { LocalPath = null },
         };
 
-    /// <summary>A persistent test type whose restore step records every stored text it is given and reads it strictly.</summary>
+    /// <summary>A persistent test type whose restore step records every stored text it is given and reads it
+    /// strictly.</summary>
     /// <param name="seen">Receives each stored text.</param>
     /// <returns>A new type.</returns>
     private static PersistentWidgetType<NamedState> _MarkupType(List<string> seen) =>
@@ -108,7 +114,8 @@ public sealed class LayoutDocumentTests
     /// <summary>The columns of a composition's dashboard.</summary>
     /// <param name="core">The composition.</param>
     /// <returns>The columns.</returns>
-    private static IReadOnlyList<DashboardColumn> _Columns(CoreComposition core) => core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns;
+    private static IReadOnlyList<DashboardColumn> _Columns(CoreComposition core) => core.Parts.Runtime.Ui.Dashboard.Part
+        .Value.Columns;
 
     /// <summary>The warnings of an import answer.</summary>
     /// <param name="result">The result object.</param>
@@ -134,7 +141,8 @@ public sealed class LayoutDocumentTests
     [Test, Property("Card", "TEST-WIDGET-LAYOUT-EXPORT-PRIVATE")]
     public async Task TheExportHoldsNoPathProfileUserMachineOrStateOfAPlainWidget()
     {
-        // The settings folder and the profile carry marker words; the private widget keeps a path of this machine in its state.
+        // The settings folder and the profile carry marker words; the private widget keeps a path of this machine in
+        // its state.
         using TempFolder root = new();
         string settings = root.Combine("QuokkaMarkerFolder");
         string localPath = Path.Combine(settings, "QuokkaMarkerData.bin");
@@ -155,7 +163,8 @@ public sealed class LayoutDocumentTests
         {
             if (marker.Length >= 3)
             {
-                await Assert.That(document.Contains(marker, StringComparison.OrdinalIgnoreCase)).IsFalse().Because(marker);
+                await Assert.That(document.Contains(marker, StringComparison.OrdinalIgnoreCase)).IsFalse().Because(
+                    marker);
             }
         }
 
@@ -175,7 +184,8 @@ public sealed class LayoutDocumentTests
         await Assert.That(widgets[1].TryGetProperty("stateVersion", out _)).IsFalse();
         foreach (JsonElement widget in widgets)
         {
-            await Assert.That(widget.EnumerateObject().All(static member => member.Name is "type" or "plugin" or "share" or "color" or "stateVersion" or "state"))
+            await Assert.That(widget.EnumerateObject().All(static member => member
+                .Name is "type" or "plugin" or "share" or "color" or "stateVersion" or "state"))
                 .IsTrue();
         }
     }
@@ -197,7 +207,8 @@ public sealed class LayoutDocumentTests
         LimitDefinition size = BaseAppLimits.All.Single(static definition => definition.Key == _SizeKey);
         const int MiB = 1 << 20;
 
-        // The refused documents: one byte above the limit, not JSON, too deep, no format version, a newer one, another application,
+        // The refused documents: one byte above the limit, not JSON, too deep, no format version, a newer one, another
+        // application,
         // more widgets than ui.widgets allows, and an agent's path outside the read folders.
         string oneAbove = files.Combine("above.layout.json");
         _WritePadded(oneAbove, _Doc(_Entry("sample.clock")), MiB + 1);
@@ -241,24 +252,28 @@ public sealed class LayoutDocumentTests
         await Assert.That((await _Import(core, _Path(atLimit))).Ok).IsTrue();
         JsonElement defaults = _Result(await _Import(core, _Text(_Doc("{\"type\":\"sample.clock\",\"plugin\":null,\"share\":-1},"
             + "{\"type\":\"sample.clock\",\"plugin\":null,\"share\":1,\"color\":99}"))));
-        await Assert.That(_Columns(core).Select(static column => column.WidthShare)).IsEquivalentTo([1.0, 1.0], CollectionOrdering.Matching);
+        await Assert.That(_Columns(core).Select(static column => column.WidthShare)).IsEquivalentTo([1.0, 1.0],
+            CollectionOrdering.Matching);
         await Assert.That(_Columns(core).All(static column => column.Color is null)).IsTrue();
         await Assert.That(_Warnings(defaults).Length).IsEqualTo(2);
         await Assert.That(_Warnings(defaults)[0]).Contains("width share");
         await Assert.That(_Warnings(defaults)[1]).Contains("99");
 
-        // Markup in a state is data: the widget's own restore step gets it unchanged, and the dashboard keeps it as text.
+        // Markup in a state is data: the widget's own restore step gets it unchanged, and the dashboard keeps it as
+        // text.
         const string Markup = "<img src=x onerror=alert(1)><b>Team</b>";
         string named = JsonSerializer.Serialize(new { name = Markup });
         await Assert.That((await _Import(core, _Text(_Doc("{\"type\":\"test.markup\",\"plugin\":null,\"share\":1,\"stateVersion\":1,\"state\":"
             + named + "}")))).Ok).IsTrue();
         await Assert.That(seen.Count).IsEqualTo(1);
         await Assert.That(JsonSerializer.Deserialize<NamedState>(seen[0], BaseJson.Options)?.Name).IsEqualTo(Markup);
-        await Assert.That(JsonSerializer.Deserialize<NamedState>(_Columns(core)[0].StateJson, BaseJson.Options)?.Name).IsEqualTo(Markup);
+        await Assert.That(JsonSerializer.Deserialize<NamedState>(_Columns(core)[0].StateJson, BaseJson.Options)?.Name)
+            .IsEqualTo(Markup);
 
         // With the limit off the larger document is read.
         using TempFolder offFolder = new();
-        await using CoreComposition off = await new SampleUi().OpenAsync(offFolder.Path, StartMode.Web, overrides: [new RunOverride(_SizeKey, "off")]);
+        await using CoreComposition off = await new SampleUi().OpenAsync(offFolder.Path, StartMode.Web, overrides: [
+            new RunOverride(_SizeKey, "off")]);
         await Assert.That((await _Import(off, _Path(oneAbove))).Ok).IsTrue();
     }
 
@@ -280,7 +295,8 @@ public sealed class LayoutDocumentTests
         long version = core.Dashboard.Version;
 
         // The answer without confirm says beforehand what would change: two go, two come, one cannot be shown.
-        JsonElement preview = _Result(await core.Commands.Run("dashboard.import", _Text(document), CommandOrigin.Mcp, new CommandCallOptions(DryRun: true)));
+        JsonElement preview = _Result(await core.Commands.Run("dashboard.import", _Text(document), CommandOrigin.Mcp,
+            new CommandCallOptions(DryRun: true)));
         long afterPreview = core.Dashboard.Version;
         JsonElement imported = _Result(await _Import(core, _Text(document)));
         JsonElement read = _Result(await core.Commands.Run("dashboard.read"));
@@ -297,7 +313,8 @@ public sealed class LayoutDocumentTests
             .IsEquivalentTo(["{\"value\":7}", "{\"a\":1}", "{\"value\":0}"], CollectionOrdering.Matching);
         await Assert.That(read.GetProperty("widgets").GetArrayLength()).IsEqualTo(2);
         await Assert.That(read.GetProperty("keptForMissingPlugins").GetInt32()).IsEqualTo(1);
-        await Assert.That(SampleUi.UiWarnings(core).Select(static warning => warning.Text)).IsEquivalentTo(expected, CollectionOrdering.Any)
+        await Assert.That(SampleUi.UiWarnings(core).Select(static warning => warning.Text)).IsEquivalentTo(expected,
+            CollectionOrdering.Any)
             .Because("the import reports its Warnings on the Messages page; the preview does not");
     }
 
@@ -318,7 +335,8 @@ public sealed class LayoutDocumentTests
 
         for (int round = 0; round < 100; round++)
         {
-            JsonCommandAnswer[] answers = await Task.WhenAll(Task.Run(() => _Import(core, first)), Task.Run(() => _Import(core, second)));
+            JsonCommandAnswer[] answers = await Task.WhenAll(Task.Run(() => _Import(core, first)), Task.Run(() =>
+                _Import(core, second)));
             IReadOnlyList<DashboardColumn> columns = _Columns(core);
             string[] types = [.. columns.Select(static column => column.TypeId)];
             refused += answers.Count(static answer => !answer.Ok);
@@ -348,7 +366,8 @@ public sealed class LayoutDocumentTests
     [Test]
     public async Task ExportNamesThePluginAndColourAndWritesDetachedAndMissingTypesWithoutPlacementOrState()
     {
-        // A plugin's persistent widget (detached, coloured) and a widget of a type no one registered (its stored state cannot pass an
+        // A plugin's persistent widget (detached, coloured) and a widget of a type no one registered (its stored state
+        // cannot pass an
         // export step, so it stays home).
         using TempFolder folder = new();
         SampleUi.WriteState(folder.Path, """
@@ -357,7 +376,8 @@ public sealed class LayoutDocumentTests
             {"widget":2,"type":"other.unknown","share":1.0,"stateVersion":1,"state":{"secret":"x"}}],"parts":{}}
             """);
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
-            static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<LateWidgetsPlugin>()), mode: StartMode.Web);
+            static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                .AddBuiltIn<LateWidgetsPlugin>()), mode: StartMode.Web);
         await TestComposition.AcceptAndLoadAsync(core);
 
         using JsonDocument document = JsonDocument.Parse(await ExportAsync(core));
@@ -381,11 +401,13 @@ public sealed class LayoutDocumentTests
     public async Task AnExportStepThatThrowsOrAnswersNothingRefusesTheExport()
     {
         using TempFolder folder = new();
-        PersistentWidgetType<PrivateState> throwing = new("test.throwing", LocalText.Fixed("Throwing"), 10, new PrivateState(0), "Test", stateVersion: 1)
+        PersistentWidgetType<PrivateState> throwing = new("test.throwing", LocalText.Fixed("Throwing"), 10, new PrivateState(0), "Test",
+            stateVersion: 1)
         {
             Export = static _ => throw new InvalidOperationException("export broke"),
         };
-        PersistentWidgetType<PrivateState> silent = new("test.silent", LocalText.Fixed("Silent"), 10, new PrivateState(0), "Test", stateVersion: 1)
+        PersistentWidgetType<PrivateState> silent = new("test.silent", LocalText.Fixed("Silent"), 10, new PrivateState(0), "Test",
+            stateVersion: 1)
         {
             Export = static _ => null!, // Null on purpose: a step that answers no state.
         };
@@ -397,7 +419,8 @@ public sealed class LayoutDocumentTests
 
         long first = WidgetCommandTests.IdOf(await core.Commands.Run("widget.create", "{\"type\":\"test.throwing\"}"));
         CommandError thrown = Expect.Error(await core.Commands.Run("dashboard.export", "{}"));
-        _ = await core.Commands.Run("widget.close", Invariant($"{{\"widget\":{first}}}"), CommandOrigin.Mcp, new CommandCallOptions(Confirm: true));
+        _ = await core.Commands.Run("widget.close", Invariant($"{{\"widget\":{first}}}"), CommandOrigin.Mcp, new CommandCallOptions(
+            Confirm: true));
         _ = await core.Commands.Run("widget.create", "{\"type\":\"test.silent\"}");
         CommandError nothing = Expect.Error(await core.Commands.Run("dashboard.export", "{}"));
 
@@ -422,7 +445,8 @@ public sealed class LayoutDocumentTests
         string text = await ExportAsync(core);
         CommandError relative = Expect.Error(await core.Commands.Run("dashboard.export", _Path("team.layout.json")));
         CommandError notAllowed = Expect.Error(await core.Commands.Run("dashboard.export", _Path(Path.Combine(outside.Path, "team.layout.json"))));
-        JsonCommandAnswer byPerson = await core.Commands.Run("dashboard.export", _Path(Path.Combine(outside.Path, "person.layout.json")), CommandOrigin.Ui);
+        JsonCommandAnswer byPerson = await core.Commands.Run("dashboard.export", _Path(Path.Combine(outside.Path, "person.layout.json")), CommandOrigin
+            .Ui);
         CommandError unwritable = Expect.Error(await core.Commands.Run("dashboard.export", _Path(missing)));
 
         await Assert.That(written.GetProperty("path").GetString()).IsEqualTo(target);
@@ -446,7 +470,8 @@ public sealed class LayoutDocumentTests
     {
         using TempFolder folder = new();
         List<string> seen = [];
-        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(_SizeKey, "16KiB")],
+        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(
+            _SizeKey, "16KiB")],
             configure: builder => _ = builder.Widgets.TryAdd(_MarkupType(seen), out _));
         _ = await core.Commands.Run("widget.create", "{\"type\":\"test.markup\",\"state\":{\"name\":\"" + new string('n', 20_000) + "\"}}");
 
@@ -457,7 +482,8 @@ public sealed class LayoutDocumentTests
         await Assert.That(large.GetProperty("bytes").GetInt64()).IsGreaterThan(16_384);
         await Assert.That(large.GetProperty("aboveImportLimit").GetBoolean()).IsTrue();
         await Assert.That(small.GetProperty("aboveImportLimit").GetBoolean()).IsFalse();
-        await Assert.That(small.GetProperty("bytes").GetInt64()).IsEqualTo(Encoding.UTF8.GetByteCount(Expect.NotNull(small.GetProperty("document").GetString())));
+        await Assert.That(small.GetProperty("bytes").GetInt64()).IsEqualTo(Encoding.UTF8.GetByteCount(Expect.NotNull(small
+            .GetProperty("document").GetString())));
     }
 
     #endregion
@@ -503,7 +529,8 @@ public sealed class LayoutDocumentTests
         foreach ((string parameters, string expected) in cases)
         {
             JsonCommandAnswer answer = await _Import(core, parameters);
-            if (answer.Ok || answer.Error is not { } error || !error.Message.StartsWith(expected, StringComparison.Ordinal)
+            if (answer.Ok || answer.Error is not { } error || !error.Message.StartsWith(expected, StringComparison
+                .Ordinal)
                 || error.Code != CommandErrorCode.InvalidParameters)
             {
                 problems.Add(Invariant($"{expected} → {answer.Error?.Message ?? "accepted"}"));
@@ -556,14 +583,16 @@ public sealed class LayoutDocumentTests
         await Assert.That(columns[5].WidthShare).IsEqualTo(DashboardState.DefaultShare);
         await Assert.That(columns[6].Color).IsEqualTo(4);
         await Assert.That(columns[6].WidthShare).IsEqualTo(2.5);
-        await Assert.That(columns.All(static column => column.Placement == WidgetPlacement.Docked && column.Widget.Value > 0)).IsTrue();
+        await Assert.That(columns.All(static column => column.Placement == WidgetPlacement.Docked && column.Widget.Value
+            > 0)).IsTrue();
     }
 
     [Test]
     public async Task TheWidgetLimitTakesItsCountAndRefusesOneMoreAlsoAtTheChange()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride("ui.widgets", "3")]);
+        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride("ui.widgets",
+            "3")]);
         string three = _Text(_Doc(string.Join(",", Enumerable.Repeat(_Entry("sample.clock"), 3))));
         string four = _Text(_Doc(string.Join(",", Enumerable.Repeat(_Entry("sample.clock"), 4))));
         DashboardColumn clock = new(default, "sample.clock", 1, WidgetPlacement.Docked, "{\"zone\":\"UTC\"}");
@@ -571,7 +600,8 @@ public sealed class LayoutDocumentTests
 
         JsonCommandAnswer atLimit = await _Import(core, three);
         CommandError above = Expect.Error(await _Import(core, four));
-        bool atChange = core.Parts.Runtime.Ui.Dashboard.TryImport(plan, dryRun: true, out _, out _, out CommandError? changeError);
+        bool atChange = core.Parts.Runtime.Ui.Dashboard.TryImport(plan, dryRun: true, out _, out _,
+            out CommandError? changeError);
 
         await Assert.That(atLimit.Ok).IsTrue();
         await Assert.That(above.Code).IsEqualTo(CommandErrorCode.LimitExceeded);
@@ -584,14 +614,16 @@ public sealed class LayoutDocumentTests
     public async Task FileAndTextSourcesAreCheckedBeforeTheyAreRead()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(_SizeKey, "16KiB")]);
+        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(
+            _SizeKey, "16KiB")]);
         string absent = folder.Combine("absent.layout.json");
         string padded = _Doc(_Entry("sample.clock"));
         string large = padded + new string(' ', 16_385 - padded.Length);
 
         CommandError missing = Expect.Error(await _Import(core, _Path(absent)));
         CommandError relative = Expect.Error(await _Import(core, _Path("team.layout.json")));
-        CommandError both = Expect.Error(await _Import(core, JsonSerializer.Serialize(new { path = absent, text = padded })));
+        CommandError both = Expect.Error(await _Import(core, JsonSerializer.Serialize(new { path = absent, text =
+            padded })));
         CommandError neither = Expect.Error(await _Import(core, "{}"));
         CommandError tooLarge = Expect.Error(await _Import(core, _Text(large)));
         JsonCommandAnswer atLimit = await _Import(core, _Text(large[..^1]));

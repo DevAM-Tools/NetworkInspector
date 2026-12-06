@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
@@ -51,8 +52,10 @@ internal sealed class PcapNgFormatConcurrencyTests
             {
                 System.Random random = new(seed);
 
-                // The file is tiny, so on a loaded machine the scan can end before a reader thread has started. Keep looking up
-                // until one lookup was made at all: after the scan every section is published, so the checks stay valid and the
+                // The file is tiny, so on a loaded machine the scan can end before a reader thread has started. Keep
+                // looking up
+                // until one lookup was made at all: after the scan every section is published, so the checks stay valid
+                // and the
                 // assertion on the lookup count cannot fail by timing.
                 while (Volatile.Read(ref done) == 0 || Volatile.Read(ref lookups) == 0)
                 {
@@ -95,7 +98,8 @@ internal sealed class PcapNgFormatConcurrencyTests
         await Assert.That(lookups).IsGreaterThan(0);
         await Assert.That(format.SectionCount).IsEqualTo(_SectionCount);
         await Assert.That(format.TryFindSection(-1, out _, out _)).IsFalse();
-        await Assert.That(format.TryFindSection(starts[^1] + 1_000_000, out ushort last, out _) && last == _SectionCount - 1).IsTrue();
+        await Assert.That(format.TryFindSection(starts[^1] + 1_000_000, out ushort last, out _) && last == _SectionCount
+            - 1).IsTrue();
     }
 
     #endregion

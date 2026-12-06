@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
@@ -13,7 +14,8 @@ internal static class AbRunner
 {
     #region Constants
 
-    /// <summary>Largest accepted repetition count (developer input, validated by <see cref="ProfilingArguments"/>).</summary>
+    /// <summary>Largest accepted repetition count (developer input, validated by
+    /// <see cref="ProfilingArguments"/>).</summary>
     internal const int MaxRepeat = 50;
 
     /// <summary>
@@ -34,8 +36,10 @@ internal static class AbRunner
     /// <param name="names">Scenario names in run order.</param>
     /// <param name="repeat">Runs per variant and scenario.</param>
     /// <param name="outCsv">CSV file every child appends to.</param>
-    /// <param name="affinityMask">Processor mask applied to every child right after it starts; null leaves them unpinned.</param>
-    /// <param name="phases">Warm-up and timed-phase overrides passed to every child; both null keeps scenario defaults.</param>
+    /// <param name="affinityMask">Processor mask applied to every child right after it starts; null leaves them
+    /// unpinned.</param>
+    /// <param name="phases">Warm-up and timed-phase overrides passed to every child; both null keeps scenario
+    /// defaults.</param>
     internal static int Run(
         string baselineExe,
         IReadOnlyList<string> names,
@@ -59,7 +63,8 @@ internal static class AbRunner
             return 1;
         }
 
-        // ProcessorAffinity exists on Windows and Linux only. Refuse before any child starts instead of measuring unpinned.
+        // ProcessorAffinity exists on Windows and Linux only. Refuse before any child starts instead of measuring
+        // unpinned.
         if (affinityMask is not null && !OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
         {
             _Error("--affinity is supported on Windows and Linux only.");
@@ -157,7 +162,8 @@ internal static class AbRunner
             {
                 child.ProcessorAffinity = (nint)mask;
             }
-            catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+            catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel
+                .Win32Exception)
             {
                 // A child that already exited has nothing to kill; any other child must not keep measuring unpinned.
                 if (!child.HasExited)
@@ -170,10 +176,12 @@ internal static class AbRunner
             }
         }
 
-        // Keep the per-packet latency and GC pause evidence from the workload while omitting the regular console progress.
+        // Keep the per-packet latency and GC pause evidence from the workload while omitting the regular console
+        // progress.
         child.OutputDataReceived += (_, args) =>
         {
-            if (args.Data is string line && (line.StartsWith("Latency ", StringComparison.Ordinal) || line.StartsWith("Pauses ", StringComparison.Ordinal)))
+            if (args.Data is string line && (line.StartsWith("Latency ", StringComparison.Ordinal) || line.StartsWith("Pauses ",
+                StringComparison.Ordinal)))
             {
                 Console.WriteLine(Invariant($"{name} {variant}{run} {line}"));
             }

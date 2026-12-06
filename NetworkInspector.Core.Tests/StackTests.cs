@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -98,7 +99,8 @@ internal sealed class StackTests
             stack.Shutdown, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         bool entered = proto.Entered.Wait(TimeSpan.FromSeconds(60));
 
-        // Thread A is inside OnShutdown and blocked. Dispose on another thread must not finish before A does. The short wait
+        // Thread A is inside OnShutdown and blocked. Dispose on another thread must not finish before A does. The short
+        // wait
         // is the negative check: with the wait missing, Dispose returns at once and the wait ends early.
         Task disposeTask = Task.Factory.StartNew(
             stack.Dispose, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -155,7 +157,8 @@ internal sealed class StackTests
         builder.RegisterPostParser(parentId, priority: 1, description: "post");
 
         Stack stack = builder.Build();
-        return (stack, childId, u64Table, stringTable, bytesTable, boolTable, anyTable, heuristicTable, indexGroup, aliasGroup);
+        return (stack, childId, u64Table, stringTable, bytesTable, boolTable, anyTable, heuristicTable, indexGroup,
+            aliasGroup);
     }
 
     [Test]
@@ -182,7 +185,8 @@ internal sealed class StackTests
     [Test]
     public async Task Stack_IndexGroupsAndAliasGroups_ExposeMetadata()
     {
-        (Stack stack, _, _, _, _, _, _, _, IndexGroupId indexGroup, FieldAliasGroupId aliasGroup) = _BuildFullTableStack();
+        (Stack stack, _, _, _, _, _, _, _, IndexGroupId indexGroup, FieldAliasGroupId aliasGroup) =
+            _BuildFullTableStack();
         using (stack)
         {
             await Assert.That(stack.GetIndexGroup(indexGroup)).IsNotNull();
@@ -219,7 +223,8 @@ internal sealed class StackTests
             ReadOnlySpan<ProtocolId> boolHit = stack.GetProtocolsFromBoolProtocolTable(boolean, true);
             ReadOnlySpan<ProtocolId> anyHit = stack.GetProtocolsFromAnyProtocolTable(any);
             ReadOnlySpan<ProtocolId> missStr = stack.GetProtocolsFromStringProtocolTable(ProtocolTableId.Invalid, "key");
-            ReadOnlySpan<ProtocolId> missBytes = stack.GetProtocolsFromBytesProtocolTable(ProtocolTableId.Invalid, new BytesKey([0xAB]));
+            ReadOnlySpan<ProtocolId> missBytes = stack.GetProtocolsFromBytesProtocolTable(ProtocolTableId.Invalid,
+                new BytesKey([0xAB]));
             ReadOnlySpan<ProtocolId> missBool = stack.GetProtocolsFromBoolProtocolTable(ProtocolTableId.Invalid, true);
             ReadOnlySpan<ProtocolId> missAny = stack.GetProtocolsFromAnyProtocolTable(ProtocolTableId.Invalid);
 
@@ -248,9 +253,12 @@ internal sealed class StackTests
             await Assert.That(stack.GetStringTableEntries(u64)).IsNull();
 
             IEnumerable<KeyValuePair<ulong, ReadOnlyMemory<ProtocolId>>>? u64Entries = stack.GetU64TableEntries(u64);
-            IEnumerable<KeyValuePair<string, ReadOnlyMemory<ProtocolId>>>? strEntries = stack.GetStringTableEntries(str);
-            IEnumerable<KeyValuePair<BytesKey, ReadOnlyMemory<ProtocolId>>>? bytesEntries = stack.GetBytesTableEntries(bytes);
-            IEnumerable<KeyValuePair<bool, ReadOnlyMemory<ProtocolId>>>? boolEntries = stack.GetBoolTableEntries(boolean);
+            IEnumerable<KeyValuePair<string, ReadOnlyMemory<ProtocolId>>>? strEntries = stack.GetStringTableEntries(
+                str);
+            IEnumerable<KeyValuePair<BytesKey, ReadOnlyMemory<ProtocolId>>>? bytesEntries = stack.GetBytesTableEntries(
+                bytes);
+            IEnumerable<KeyValuePair<bool, ReadOnlyMemory<ProtocolId>>>? boolEntries = stack.GetBoolTableEntries(
+                boolean);
             ReadOnlyMemory<ProtocolId>? anyIds = stack.GetAnyTableProtocolIds(any);
 
             await Assert.That(u64Entries).IsNotNull();
@@ -273,10 +281,12 @@ internal sealed class StackTests
             await Assert.That(stack.HeuristicProtocolTableCount).IsEqualTo(1);
             await Assert.That(stack.HeuristicProtocolTableInfos.Length).IsEqualTo(1);
 
-            bool matched = stack.TryMatchHeuristic(heuristicTable, new byte[] { 0xBE, 0xEF, 0x01 }, out ProtocolId matchedId);
+            bool matched = stack.TryMatchHeuristic(heuristicTable, new byte[] { 0xBE, 0xEF, 0x01 },
+                out ProtocolId matchedId);
             await Assert.That(matched).IsTrue();
             await Assert.That(matchedId).IsEqualTo(childId);
-            await Assert.That(stack.TryMatchHeuristic(HeuristicProtocolTableId.Invalid, ReadOnlyMemory<byte>.Empty, out ProtocolId none)).IsFalse();
+            await Assert.That(stack.TryMatchHeuristic(HeuristicProtocolTableId.Invalid, ReadOnlyMemory<byte>.Empty,
+                out ProtocolId none)).IsFalse();
             await Assert.That(none).IsEqualTo(ProtocolId.Invalid);
 
             HeuristicProtocolTable? table = stack.GetHeuristicProtocolTable(heuristicTable);
@@ -359,7 +369,8 @@ internal sealed class StackTests
 
             await Assert.That(() => strTable.RegisterU64(1, childId)).Throws<InvalidOperationException>();
             await Assert.That(() => u64Table.RegisterString("x", childId)).Throws<InvalidOperationException>();
-            await Assert.That(() => u64Table.RegisterBytes(new BytesKey([1]), childId)).Throws<InvalidOperationException>();
+            await Assert.That(() => u64Table.RegisterBytes(new BytesKey([1]), childId))
+                .Throws<InvalidOperationException>();
         }
     }
 

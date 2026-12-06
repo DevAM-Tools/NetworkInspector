@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The declared tools of a top row fold by their priority into one More menu that lists them with icon and name.</summary>
-/// <remarks>Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shared/ToolRow.razor (.ni-tool-row,
-/// data-tool, data-test=tools-more, data-test=tool-menu) and the Gallery's top row tools of samples/Sample.Application/Pages/GalleryPage.razor.cs
+/// <summary>The declared tools of a top row fold by their priority into one More menu that lists them with icon and
+/// name.</summary>
+/// <remarks>
+/// Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shared/ToolRow.razor (.ni-tool-row,
+/// data-tool, data-test=tools-more, data-test=tool-menu) and the Gallery's top row tools of
+/// samples/Sample.Application/Pages/GalleryPage.razor.cs
 /// (ids and priorities 6 to 1, the commands they run).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ToolFoldTests : JourneyTest
@@ -48,7 +52,8 @@ public sealed class ToolFoldTests : JourneyTest
         await Assertions.Expect(entries).ToHaveCountAsync(4);
         await Assertions.Expect(menu.Locator("[data-tool=gallery-reset]")).Not.ToHaveAttributeAsync("aria-disabled", "true");
         IReadOnlyList<string> folded = await _IdsAsync(entries);
-        IReadOnlyList<string> names = [.. (await entries.Locator(".ni-context-label").AllInnerTextsAsync()).Select(static text => text.Trim())];
+        IReadOnlyList<string> names = [.. (await entries.Locator(".ni-context-label").AllInnerTextsAsync()).Select(static text => text
+            .Trim())];
         int icons = await entries.Locator("svg.ni-icon").CountAsync();
         await ShotAsync(Page, "tools-390-gallery-more");
 
@@ -64,13 +69,15 @@ public sealed class ToolFoldTests : JourneyTest
             await Assertions.Expect(menu).ToHaveCountAsync(0);
         }
 
-        // Reset set the counter to 0: in the menu it is disabled, its tooltip gives the reason, and a click runs nothing.
+        // Reset set the counter to 0: in the menu it is disabled, its tooltip gives the reason, and a click runs
+        // nothing.
         await more.ClickAsync();
         ILocator reset = menu.Locator("[data-tool=gallery-reset]");
         await Assertions.Expect(reset).ToHaveAttributeAsync("aria-disabled", "true");
         await reset.HoverAsync();
         await Assertions.Expect(Page.Locator("#ni-tip")).ToHaveTextAsync("Already 0");
-        await reset.ClickAsync(new() { Force = true }); // Force: Playwright refuses to click an element with aria-disabled.
+        await reset.ClickAsync(new() { Force =
+            true }); // Force: Playwright refuses to click an element with aria-disabled.
 
         // A last Add one after the disabled Reset: once it is in the log, a Reset the click had run would be there too.
         await Page.Keyboard.PressAsync("Escape");
@@ -100,8 +107,10 @@ public sealed class ToolFoldTests : JourneyTest
     private static async Task<IReadOnlyList<string>> _IdsAsync(ILocator tools) =>
         await tools.EvaluateAllAsync<string[]>("nodes => nodes.map(n => n.getAttribute('data-tool'))");
 
-    /// <summary>The names of the sample's commands with origin ui in the command log (the shell's own, such as ui.navigate, left
-    /// out), once at least <paramref name="atLeast"/> of them ran or after 20 s (a command runs after its click returned).</summary>
+    /// <summary>The names of the sample's commands with origin ui in the command log (the shell's own, such as
+    /// ui.navigate, left
+    /// out), once at least <paramref name="atLeast"/> of them ran or after 20 s (a command runs after its click
+    /// returned).</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="atLeast">The count to wait for.</param>
     /// <returns>The names.</returns>

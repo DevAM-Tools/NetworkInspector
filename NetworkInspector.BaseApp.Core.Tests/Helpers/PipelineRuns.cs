@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Helpers;
 
@@ -18,9 +19,11 @@ internal static class PipelineRuns
     /// <param name="origin">The origin; agents (<c>Mcp</c>) by default.</param>
     /// <param name="options">The call options, or the defaults.</param>
     /// <returns>The answer.</returns>
-    internal static Task<JsonCommandAnswer> Run(this CommandPipeline pipeline, string name, string json = "{}", CommandOrigin origin = CommandOrigin.Mcp,
+    internal static Task<JsonCommandAnswer> Run(this CommandPipeline pipeline, string name, string json = "{}",
+        CommandOrigin origin = CommandOrigin.Mcp,
         CommandCallOptions? options = null) =>
-        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), origin, options ?? _Default, CancellationToken.None).AsTask();
+        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), origin, options ?? _Default, CancellationToken.None)
+            .AsTask();
 
     /// <summary>Runs a typed command with origin <c>Mcp</c> and the default options.</summary>
     /// <typeparam name="TParameters">The parameters record.</typeparam>
@@ -29,7 +32,8 @@ internal static class PipelineRuns
     /// <param name="command">The definition.</param>
     /// <param name="parameters">The parameters.</param>
     /// <returns>The answer.</returns>
-    internal static Task<CommandResult<TResult>> Run<TParameters, TResult>(this CommandPipeline pipeline, CommandDefinition<TParameters, TResult> command,
+    internal static Task<CommandResult<TResult>> Run<TParameters, TResult>(this CommandPipeline pipeline,
+        CommandDefinition<TParameters, TResult> command,
         TParameters parameters)
         where TParameters : class
         where TResult : class =>
@@ -40,7 +44,8 @@ internal static class PipelineRuns
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="command">The definition.</param>
     /// <returns>The answer.</returns>
-    internal static Task<CommandResult<TResult>> Run<TResult>(this CommandPipeline pipeline, CommandDefinition<NoParameters, TResult> command)
+    internal static Task<CommandResult<TResult>> Run<TResult>(this CommandPipeline pipeline,
+        CommandDefinition<NoParameters, TResult> command)
         where TResult : class => pipeline.Run(command, _None);
 
     /// <summary>Runs a paged read for its first page with the default page size.</summary>
@@ -48,7 +53,8 @@ internal static class PipelineRuns
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="command">The definition.</param>
     /// <returns>The answer.</returns>
-    internal static Task<CommandResult<TResult>> Run<TResult>(this CommandPipeline pipeline, CommandDefinition<PageParameters, TResult> command)
+    internal static Task<CommandResult<TResult>> Run<TResult>(this CommandPipeline pipeline,
+        CommandDefinition<PageParameters, TResult> command)
         where TResult : class => pipeline.Run(command, _FirstPage);
 
     /// <summary>The parameters of a first page.</summary>
@@ -58,6 +64,7 @@ internal static class PipelineRuns
     /// <param name="type">The record type.</param>
     /// <returns>The names, sorted.</returns>
     internal static string[] UntrustedMembers(Type type) =>
-        [.. type.GetProperties().Where(static property => property.IsDefined(typeof(UntrustedTextAttribute), inherit: true))
+        [.. type.GetProperties().Where(static property => property.IsDefined(typeof(UntrustedTextAttribute),
+            inherit: true))
             .Select(static property => property.Name).Order(StringComparer.Ordinal)];
 }

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -56,7 +57,8 @@ internal sealed class RandomAccessSourceTableTests
         List<string> problems = [];
         foreach ((int id, StubSource source) in expected)
         {
-            if (!table.TryGet(new FrameSourceId(id), out IRandomAccessFrameSource? found) || !ReferenceEquals(found, source))
+            if (!table.TryGet(new FrameSourceId(id), out IRandomAccessFrameSource? found) || !ReferenceEquals(found,
+                source))
             {
                 problems.Add(Invariant($"id {id} not found"));
             }
@@ -89,8 +91,10 @@ internal sealed class RandomAccessSourceTableTests
         RandomAccessSourceTable after = before.With(new FrameSourceId(5), second);
 
         await Assert.That(after.Count).IsEqualTo(1);
-        await Assert.That(after.TryGet(new FrameSourceId(5), out IRandomAccessFrameSource? now) && ReferenceEquals(now, second)).IsTrue();
-        await Assert.That(before.TryGet(new FrameSourceId(5), out IRandomAccessFrameSource? old) && ReferenceEquals(old, first)).IsTrue();
+        await Assert.That(after.TryGet(new FrameSourceId(5), out IRandomAccessFrameSource? now) && ReferenceEquals(now,
+            second)).IsTrue();
+        await Assert.That(before.TryGet(new FrameSourceId(5), out IRandomAccessFrameSource? old) && ReferenceEquals(old,
+            first)).IsTrue();
     }
 
     [Test]
@@ -119,7 +123,8 @@ internal sealed class RandomAccessSourceTableTests
             foreach (int id in new[] { 7, 2, 9, 4 })
             {
                 bool expectedPresent = id != removed;
-                if (smaller.TryGet(new FrameSourceId(id), out _) != expectedPresent || !table.TryGet(new FrameSourceId(id), out _))
+                if (smaller.TryGet(new FrameSourceId(id), out _) != expectedPresent || !table.TryGet(new FrameSourceId(
+                    id), out _))
                 {
                     problems.Add(Invariant($"removing {removed}, id {id}"));
                 }
@@ -138,7 +143,8 @@ internal sealed class RandomAccessSourceTableTests
     [Test]
     public async Task WithRejectsANullSource()
     {
-        await Assert.That(() => RandomAccessSourceTable.Empty.With(new FrameSourceId(1), null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => RandomAccessSourceTable.Empty.With(new FrameSourceId(1), null!))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion

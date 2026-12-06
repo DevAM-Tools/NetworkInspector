@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
@@ -22,10 +23,12 @@ internal sealed class FileSpillStorage : ISpillStorage
     /// <summary>Validated target directory where the temporary spill file will be created on first spill.</summary>
     private readonly string _Directory;
 
-    /// <summary>Lock-free per-thread reader gate draining positional reads before <see cref="_Handle"/> is disposed.</summary>
+    /// <summary>Lock-free per-thread reader gate draining positional reads before <see cref="_Handle"/> is
+    /// disposed.</summary>
     private readonly ReaderGate _Gate = new();
 
-    /// <summary>Underlying stream owning <see cref="_Handle"/> so Unix <c>0600</c> applies atomically at <c>open()</c> time.</summary>
+    /// <summary>Underlying stream owning <see cref="_Handle"/> so Unix <c>0600</c> applies atomically at <c>open()</c>
+    /// time.</summary>
     private FileStream? _Stream;
 
     /// <summary>Underlying native file handle; <see langword="null"/> before first spill or after disposal.</summary>
@@ -41,7 +44,8 @@ internal sealed class FileSpillStorage : ISpillStorage
     private int _Disposed;
 
     /// <summary>Creates a lazy spill file store targeting <paramref name="directory"/>.</summary>
-    /// <param name="directory">Validated directory path where the temporary spill file will be created when needed.</param>
+    /// <param name="directory">Validated directory path where the temporary spill file will be created when
+    /// needed.</param>
     /// <exception cref="ArgumentException"><paramref name="directory"/> is null or whitespace.</exception>
     internal FileSpillStorage(string directory)
     {
@@ -55,7 +59,8 @@ internal sealed class FileSpillStorage : ISpillStorage
     /// <inheritdoc/>
     public long WrittenBytes => Volatile.Read(ref _WrittenBytes);
 
-    /// <summary>Full path of the active spill file, or <see langword="null"/> before first spill (diagnostics and tests).</summary>
+    /// <summary>Full path of the active spill file, or <see langword="null"/> before first spill (diagnostics and
+    /// tests).</summary>
     internal string? FilePath => Volatile.Read(ref _FilePath);
 
     #endregion
@@ -77,7 +82,8 @@ internal sealed class FileSpillStorage : ISpillStorage
         // directories, and TOCTOU symlink/mode races during creation. Mitigation = create directory with 0700 on Unix
         // and atomically open a unique CreateNew file with FileShare.None, DeleteOnClose, and 0600 unixCreateMode.
         // Rejected alternative = opening with default umask and calling File.SetUnixFileMode afterward (leaves a brief
-        // world-readable window). Residual risk = a privileged administrator on the same host can still inspect process files.
+        // world-readable window). Residual risk = a privileged administrator on the same host can still inspect process
+        // files.
         if (!OperatingSystem.IsWindows() && !Directory.Exists(_Directory))
         {
             _ = Directory.CreateDirectory(
@@ -111,7 +117,8 @@ internal sealed class FileSpillStorage : ISpillStorage
 
     /// <inheritdoc/>
     /// <exception cref="ObjectDisposedException">The spill store has been disposed.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="EnsureOpen"/> was not called before appending.</exception>
+    /// <exception cref="InvalidOperationException"><see cref="EnsureOpen"/> was not called before
+    /// appending.</exception>
     /// <exception cref="IOException">Writing to disk failed (for example, disk full).</exception>
     public long AppendBlock(ReadOnlySpan<byte> sealedBlock)
     {
@@ -181,7 +188,8 @@ internal sealed class FileSpillStorage : ISpillStorage
         }
     }
 
-    /// <summary>Drains in-flight positional reads via <see cref="ReaderGate.Close"/>, closes the handle, and deletes the file.</summary>
+    /// <summary>Drains in-flight positional reads via <see cref="ReaderGate.Close"/>, closes the handle, and deletes
+    /// the file.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _Disposed, 1) != 0)

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Cached;
 
@@ -10,7 +11,8 @@ internal sealed class CacheLimitsTests
 {
     #region Limit catalog tests
 
-    /// <summary>Verifies that <see cref="SourcesLimits.Cache"/> contains unique keys and valid definitions with all texts.</summary>
+    /// <summary>Verifies that <see cref="SourcesLimits.Cache"/> contains unique keys and valid definitions with all
+    /// texts.</summary>
     [Test]
     public async Task SourcesLimitsCacheCatalogIsValidAndUnique()
     {
@@ -44,7 +46,8 @@ internal sealed class CacheLimitsTests
         await Assert.That(options.MaxSpillSize).IsEqualTo(CachedFrameSource.MaxSpillSizeLimit.DefaultValue);
     }
 
-    /// <summary>Verifies that boundary values and <see cref="LimitValue.Off"/> are accepted for limits and block size.</summary>
+    /// <summary>Verifies that boundary values and <see cref="LimitValue.Off"/> are accepted for limits and block
+    /// size.</summary>
     [Test]
     public async Task ValidBoundaryValuesAndOffAreAccepted()
     {
@@ -81,13 +84,16 @@ internal sealed class CacheLimitsTests
         await Assert.That(offOptions.MaxSpillSize.IsOff).IsTrue();
     }
 
-    /// <summary>Verifies that out-of-range block sizes and limits throw <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>Verifies that out-of-range block sizes and limits throw
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task OutOfRangeValuesThrowArgumentOutOfRangeException()
     {
-        await Assert.That(() => new CachedFrameSourceOptions { SpillBlockSize = CachedFrameSourceOptions.MinSpillBlockSize - 1 })
+        await Assert.That(() => new CachedFrameSourceOptions { SpillBlockSize = CachedFrameSourceOptions
+            .MinSpillBlockSize - 1 })
             .Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new CachedFrameSourceOptions { SpillBlockSize = CachedFrameSourceOptions.MaxSpillBlockSize + 1 })
+        await Assert.That(() => new CachedFrameSourceOptions { SpillBlockSize = CachedFrameSourceOptions
+            .MaxSpillBlockSize + 1 })
             .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new CachedFrameSourceOptions { MemoryBudget = LimitValue.Of((1L << 20) - 1) })
             .Throws<ArgumentOutOfRangeException>();
@@ -111,11 +117,13 @@ internal sealed class CacheLimitsTests
         await Assert.That(() => new CachedFrameSourceOptions { SpillDirectory = "   " }).Throws<ArgumentException>();
         await Assert.That(() => new CachedFrameSourceOptions { SpillDirectory = "bad\0path" }).Throws<ArgumentException>();
         await Assert.That(() => new CachedFrameSourceOptions { SpillDirectory = "bad\npath" }).Throws<ArgumentException>();
-        await Assert.That(() => new CachedFrameSourceOptions { SpillDirectory = existingFile }).Throws<ArgumentException>();
+        await Assert.That(() => new CachedFrameSourceOptions { SpillDirectory = existingFile })
+            .Throws<ArgumentException>();
         await Assert.That(() => new CachedFrameSourceOptions { LiveLimits = null! }).Throws<ArgumentNullException>();
     }
 
-    /// <summary>Verifies that <see cref="CachedFrameSourceOptions.BindForSession"/> keeps explicit overrides and binds unset limits.</summary>
+    /// <summary>Verifies that <see cref="CachedFrameSourceOptions.BindForSession"/> keeps explicit overrides and binds
+    /// unset limits.</summary>
     [Test]
     public async Task BindForSessionPreservesExplicitOverridesAndBindsUnsetLimits()
     {

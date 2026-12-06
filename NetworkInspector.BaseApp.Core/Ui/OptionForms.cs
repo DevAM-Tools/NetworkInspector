@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Ui;
 
 /// <summary>Parameters of an option form.</summary>
-/// <param name="InitialJson">Start values as a JSON object of the result's properties, or null for the declared defaults.</param>
+/// <param name="InitialJson">Start values as a JSON object of the result's properties, or null for the declared
+/// defaults.</param>
 public sealed record OptionFormParameters(string? InitialJson = null);
 
-/// <summary>An option form: a popup whose fields are setting declarations and whose result is <typeparamref name="TResult"/>.
+/// <summary>An option form: a popup whose fields are setting declarations and whose result is
+/// <typeparamref name="TResult"/>.
 /// The field key <c>a.b.c</c> maps to the result's JSON property <c>c</c>.</summary>
 /// <typeparam name="TResult">The result record.</typeparam>
-/// <remarks>Immutable; thread-safe. An answer from any origin is checked with the same declarations, so agents get the sentences
+/// <remarks>Immutable; thread-safe. An answer from any origin is checked with the same declarations, so agents get the
+/// sentences
 /// of the Settings page too.</remarks>
 public sealed class OptionFormType<TResult>
     where TResult : class
@@ -20,16 +24,19 @@ public sealed class OptionFormType<TResult>
     /// <param name="owner">Who declares it.</param>
     /// <param name="declare">The declarations.</param>
     /// <param name="answerCommand">The command an accepted answer runs with the answerer's origin, or null.</param>
-    /// <remarks>The declarations run once per opened form on a fresh in-memory manager, so values never reach a settings file; the
+    /// <remarks>The declarations run once per opened form on a fresh in-memory manager, so values never reach a
+    /// settings file; the
     /// group must be registered first.</remarks>
     /// <exception cref="ArgumentException">The id or the result type breaks its rule.</exception>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public OptionFormType(string id, LocalText title, string owner, Action<SettingsRegistrar> declare, CommandDefinition? answerCommand = null)
+    public OptionFormType(string id, LocalText title, string owner, Action<SettingsRegistrar> declare,
+        CommandDefinition? answerCommand = null)
     {
         ArgumentNullException.ThrowIfNull(declare);
         Declare = declare;
         // The start values are checked when the popup opens, so a broken initialJson never reaches a window.
-        Popup = new PopupType<OptionFormParameters, TResult>(id, title, owner, [OptionForms.OkButton], answerCommand, _Check,
+        Popup = new PopupType<OptionFormParameters, TResult>(id, title, owner, [OptionForms.OkButton], answerCommand,
+            _Check,
             checkParameters: OptionForms.CheckInitial);
     }
 
@@ -42,7 +49,8 @@ public sealed class OptionFormType<TResult>
     /// <summary>The declarations of the fields.</summary>
     internal Action<SettingsRegistrar> Declare { get; }
 
-    /// <summary>Checks an answer with fresh declarations: each field's value must read and pass the declaration.</summary>
+    /// <summary>Checks an answer with fresh declarations: each field's value must read and pass the
+    /// declaration.</summary>
     /// <param name="result">The answer.</param>
     /// <returns><c>InvalidParameters</c> with the Settings sentence and the property, or null.</returns>
     private CommandError? _Check(TResult result)
@@ -66,11 +74,14 @@ internal static class OptionForms
     /// <returns>The property, for example <c>startValue</c>.</returns>
     internal static string PropertyOf(string key) => key[(key.LastIndexOf('.') + 1)..];
 
-    /// <summary>The refusal of start values that are not one JSON object, or null; the parameters check of every option form.</summary>
+    /// <summary>The refusal of start values that are not one JSON object, or null; the parameters check of every option
+    /// form.</summary>
     /// <param name="parameters">The popup's parameters.</param>
     /// <returns><c>InvalidParameters</c> naming <c>initialJson</c>, or null for none or one object.</returns>
-    /// <remarks>Security: <c>ui.popup.open</c> takes the text from an agent. Threat: a broken text that every window parses while
-    /// it renders the form, which ends its circuit. Mitigation: the open refuses it, so it never reaches the shared stack.</remarks>
+    /// <remarks>Security: <c>ui.popup.open</c> takes the text from an agent. Threat: a broken text that every window
+    /// parses while
+    /// it renders the form, which ends its circuit. Mitigation: the open refuses it, so it never reaches the shared
+    /// stack.</remarks>
     internal static CommandError? CheckInitial(OptionFormParameters parameters)
     {
         if (parameters.InitialJson is not { Length: > 0 } json)
@@ -87,9 +98,11 @@ internal static class OptionForms
         return null;
     }
 
-    /// <summary>Parses start values without an exception: one JSON object within the depth of <see cref="BaseJson.Options"/>.</summary>
+    /// <summary>Parses start values without an exception: one JSON object within the depth of
+    /// <see cref="BaseJson.Options"/>.</summary>
     /// <param name="json">The text.</param>
-    /// <param name="document">The parsed object when the method returns <see langword="true"/>; the caller disposes it.</param>
+    /// <param name="document">The parsed object when the method returns <see langword="true"/>; the caller disposes
+    /// it.</param>
     /// <returns><see langword="true"/> for one JSON object.</returns>
     internal static bool TryParseInitial(string json, [NotNullWhen(true)] out JsonDocument? document)
     {
@@ -115,7 +128,8 @@ internal static class OptionForms
 }
 
 /// <summary>The working state of one open form in one window: rows, edits, problems, result.</summary>
-/// <remarks>Not thread-safe: one per view. Problems come from the settings package's text parse and pending check, the same path
+/// <remarks>Not thread-safe: one per view. Problems come from the settings package's text parse and pending check, the
+/// same path
 /// <see cref="SettingsService.TrySetPending"/> takes, so sentences are identical to the Settings page.</remarks>
 public sealed class OptionFormSession : IDisposable
 {
@@ -133,7 +147,8 @@ public sealed class OptionFormSession : IDisposable
     private OptionFormSession(SettingsManager manager) => _Manager = manager;
 
     /// <summary>Whether any field differs from its start value or holds a refused text.</summary>
-    public bool HasEdits => _Problems.Count > 0 || _Manager.AllSettings.Any(setting => _Start[setting.Name] != setting.PendingValue);
+    public bool HasEdits => _Problems.Count > 0 || _Manager.AllSettings.Any(setting => _Start[setting.Name] != setting
+        .PendingValue);
 
     /// <summary>Opens a session: fresh declarations, then the start values of <paramref name="parameters"/>.</summary>
     /// <typeparam name="TResult">The result record.</typeparam>
@@ -149,9 +164,11 @@ public sealed class OptionFormSession : IDisposable
         SettingsManager manager = new();
         form.Declare(new SettingsRegistrar(manager));
         OptionFormSession session = new(manager);
-        // The open refused broken start values already (OptionForms.CheckInitial); a text that still does not parse (a stack entry
+        // The open refused broken start values already (OptionForms.CheckInitial); a text that still does not parse (a
+        // stack entry
         // written before that check) leaves the declared defaults instead of throwing in the window.
-        if (parameters.InitialJson is { Length: > 0 } initial && OptionForms.TryParseInitial(initial, out JsonDocument? document))
+        if (parameters.InitialJson is { Length: > 0 } initial && OptionForms.TryParseInitial(initial,
+            out JsonDocument? document))
         {
             using (document)
             {
@@ -183,8 +200,10 @@ public sealed class OptionFormSession : IDisposable
             SettingRowState state = problem is not null ? SettingRowState.Invalid
                 : edited ? SettingRowState.Edited
                 : SettingRowState.Default;
-            rows.Add(new SettingRow(setting.Name, setting.UiName, setting.Description ?? string.Empty, setting.GroupName, groupUiName, string.Empty,
-                SettingScopeId.Application, setting.Type.ToString(), SettingValueText.Format(setting, setting.PendingValue),
+            rows.Add(new SettingRow(setting.Name, setting.UiName, setting.Description ?? string.Empty, setting
+                .GroupName, groupUiName, string.Empty,
+                SettingScopeId.Application, setting.Type.ToString(), SettingValueText.Format(setting, setting
+                    .PendingValue),
                 SettingValueText.Format(setting, setting.DefaultValue), null, state, problem, choices, null));
         }
 
@@ -229,7 +248,8 @@ public sealed class OptionFormSession : IDisposable
         return false;
     }
 
-    /// <summary>The result JSON: one property per field (the key's last segment), the value in the setting's JSON form.</summary>
+    /// <summary>The result JSON: one property per field (the key's last segment), the value in the setting's JSON
+    /// form.</summary>
     /// <returns>The JSON object.</returns>
     public string ResultJson()
     {
@@ -254,7 +274,8 @@ public sealed class OptionFormSession : IDisposable
     /// <param name="property">The property of the first refused value.</param>
     /// <param name="problem">Its sentence.</param>
     /// <returns><see langword="false"/> at the first refused value.</returns>
-    internal bool TryRead(JsonElement values, [NotNullWhen(false)] out string? property, [NotNullWhen(false)] out string? problem)
+    internal bool TryRead(JsonElement values, [NotNullWhen(false)] out string? property, [NotNullWhen(
+        false)] out string? problem)
     {
         foreach (Setting setting in _Manager.AllSettings)
         {

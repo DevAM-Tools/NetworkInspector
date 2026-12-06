@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Reassembly;
 
@@ -17,8 +18,10 @@ public sealed class PatternResyncHeuristic : IResyncHeuristic
     /// </summary>
     private readonly byte[] _Pattern;
 
-    /// <summary>Creates a new <see cref="PatternResyncHeuristic"/> that searches for <paramref name="pattern"/>.</summary>
-    /// <param name="pattern">The byte sequence to search for. Must be non-null and non-empty. The array is copied defensively.</param>
+    /// <summary>Creates a new <see cref="PatternResyncHeuristic"/> that searches for
+    /// <paramref name="pattern"/>.</summary>
+    /// <param name="pattern">The byte sequence to search for. Must be non-null and non-empty. The array is copied
+    /// defensively.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="pattern"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="pattern"/> is empty.</exception>
     public PatternResyncHeuristic(byte[] pattern)

@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using TestLimits = NetworkInspector.BaseApp.Tests.Agents.TestLimits;
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The narrowing of the Messages page: the bar's state as a narrowing of the rows (<see cref="MessagesPage.NarrowingOf"/>)
-/// and the chip groups with their counts (<see cref="MessagesPage.FacetsOf"/>), and the entries word of the no-match sentence.</summary>
+/// <summary>The narrowing of the Messages page: the bar's state as a narrowing of the rows
+/// (<see cref="MessagesPage.NarrowingOf"/>)
+/// and the chip groups with their counts (<see cref="MessagesPage.FacetsOf"/>), and the entries word of the no-match
+/// sentence.</summary>
 /// <remarks>Host effect: Contained (in-process hub, no browser).</remarks>
 public sealed class MessagesPageNarrowTests
 {

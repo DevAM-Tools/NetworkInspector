@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Tshark;
 
@@ -31,7 +32,8 @@ internal static class PdmlParser
     /// comparison is therefore both correct and maximally efficient.
     /// </param>
     /// <returns>Matched fields in document order.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when <paramref name="pdmlXml"/> is not well-formed XML.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <paramref name="pdmlXml"/> is not well-formed
+    /// XML.</exception>
     internal static List<PdmlField> ParseFields(string pdmlXml, string[] fieldNames)
     {
         List<PdmlField> result = [];
@@ -79,7 +81,8 @@ internal static class PdmlParser
     /// <param name="pdmlXml">Raw PDML XML produced by <c>tshark -T pdml</c>.</param>
     /// <param name="protocolName">tshark protocol name (for example <c>eth</c>, <c>ip</c>, <c>tcp</c>).</param>
     /// <returns>All fields inside the matching protocol element.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when <paramref name="pdmlXml"/> is not well-formed XML.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <paramref name="pdmlXml"/> is not well-formed
+    /// XML.</exception>
     internal static List<PdmlField> ParseProtocolFields(string pdmlXml, string protocolName)
     {
         List<PdmlField> result = [];

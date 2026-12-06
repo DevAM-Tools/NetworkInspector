@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>The arranged layout survives restarts, keeps the entry of a missing plugin, and Reset restores the default.</summary>
+/// <summary>The arranged layout survives restarts, keeps the entry of a missing plugin, and Reset restores the
+/// default.</summary>
 [Category("Slow")] // Slow by design: a browser and four in-process samples on one settings folder.
 public sealed class WidgetPersistJourneyTests : JourneyTest
 {
@@ -24,7 +26,8 @@ public sealed class WidgetPersistJourneyTests : JourneyTest
                     UiSample.ThrowUnlessOk(created);
                 }
 
-                IReadOnlyList<(long Id, string Type, double Share, string State)> made = await DashboardJourneys.ReadAsync(first);
+                IReadOnlyList<(long Id, string Type, double Share, string State)> made = await DashboardJourneys
+                    .ReadAsync(first);
                 using JsonDocument widened = await first.PostCommandAsync("dashboard.resize",
                     Invariant($"{{\"left\":{made[1].Id},\"right\":{made[2].Id},\"leftShare\":0.6}}"));
                 UiSample.ThrowUnlessOk(widened);

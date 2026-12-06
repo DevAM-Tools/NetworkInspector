@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
-/// <summary>The texts of the shell's navigation in English and German: the label of the Exit control, which names the application,
+/// <summary>The texts of the shell's navigation in English and German: the label of the Exit control, which names the
+/// application,
 /// and the drawer's Menu node and Pages heading.</summary>
 public sealed class BaseTextsShellNavTests
 {

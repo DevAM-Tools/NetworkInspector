@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -38,7 +39,8 @@ public readonly struct LinuxSllLayer :
     /// <summary>Link-layer address type (hatype) written big-endian into bytes 2..3.</summary>
     private readonly ushort _HaType;
 
-    /// <summary>Value of the <c>sll_halen</c> field: the explicit length, or the supplied address length (0..8).</summary>
+    /// <summary>Value of the <c>sll_halen</c> field: the explicit length, or the supplied address length
+    /// (0..8).</summary>
     private readonly ushort _HaLen;
 
     // Perf: the 8-byte address is stored inline, so the layer owns no heap buffer.
@@ -67,10 +69,12 @@ public readonly struct LinuxSllLayer :
     /// <summary>Address byte 7 (header byte 13); zero beyond the supplied address.</summary>
     private readonly byte _A7;
 
-    /// <summary>Explicit EtherType when the caller pinned one; meaningful only when <see cref="_EtherTypeIsExplicit"/> is <c>true</c>.</summary>
+    /// <summary>Explicit EtherType when the caller pinned one; meaningful only when <see cref="_EtherTypeIsExplicit"/>
+    /// is <c>true</c>.</summary>
     private readonly ushort _ExplicitEtherType;
 
-    /// <summary><c>true</c> when the caller pinned the EtherType; <c>false</c> means it is patched from the inner layer.</summary>
+    /// <summary><c>true</c> when the caller pinned the EtherType; <c>false</c> means it is patched from the inner
+    /// layer.</summary>
     private readonly bool _EtherTypeIsExplicit;
 
     #endregion
@@ -188,7 +192,8 @@ public readonly struct LinuxSllLayer :
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -196,7 +201,8 @@ public readonly struct LinuxSllLayer :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed.
     }

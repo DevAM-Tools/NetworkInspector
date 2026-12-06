@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Lists;
 
@@ -16,12 +17,15 @@ public enum SyntheticSort : byte
 }
 
 /// <summary>
-/// A computed row source of up to 10^10 rows: a settable count, a sort by size computed arithmetically, and a fault switch that
+/// A computed row source of up to 10^10 rows: a settable count, a sort by size computed arithmetically, and a fault
+/// switch that
 /// fails every read meeting rows 100 to 109 with <c>disk gone</c>.
 /// </summary>
-/// <remarks>Thread safety: thread-safe; the state is one immutable snapshot swapped with <see cref="Volatile"/>, and reads compute
+/// <remarks>Thread safety: thread-safe; the state is one immutable snapshot swapped with <see cref="Volatile"/>, and
+/// reads compute
 /// rows from it and complete synchronously. Sorted mapping: sizes repeat every 1,460 numbers, so for a count C with
-/// q = C / 1,460 and r = C % 1,460 the first r sizes have q + 1 rows and the others q; a sorted position maps to (size class,
+/// q = C / 1,460 and r = C % 1,460 the first r sizes have q + 1 rows and the others q; a sorted position maps to (size
+/// class,
 /// index in class) and back without any table.</remarks>
 public sealed class SyntheticRowSource : RowSource<SampleRow>
 {
@@ -67,7 +71,8 @@ public sealed class SyntheticRowSource : RowSource<SampleRow>
 
     /// <summary>Sets the sort; the rows are replaced (generation + 1).</summary>
     /// <param name="sort">The sort.</param>
-    public void SetSort(SyntheticSort sort) => _Publish(static (state, value) => state with { Sort = (SyntheticSort)value }, (long)sort);
+    public void SetSort(SyntheticSort sort) => _Publish(static (state, value) => state with { Sort =
+        (SyntheticSort)value }, (long)sort);
 
     /// <summary>Turns the fault switch on or off; the rows stay (a Retry reads them again).</summary>
     /// <param name="faulty">Whether reads meeting rows 100 to 109 fail.</param>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Json;
 
@@ -6,13 +7,17 @@ namespace NetworkInspector.Exporters.Json;
 /// Writes packets in pretty-printed JSON format with full human-readable keys
 /// and 2-space indentation. No deduplication or same-as-previous optimization.
 /// <para>
-/// Packet keys: <c>id</c>, <c>timestamp</c> (raw nanoseconds since the Unix epoch as a number), <c>info</c>, <c>frame_bytes</c>
-/// (only when the export asks for frames: the frame as standard Base64), <c>buffers</c> (only when the export asks for buffers and
-/// the packet has an additional buffer: an array of <c>{"index": n, "bytes": "&lt;Base64&gt;"}</c> records in ascending index
+/// Packet keys: <c>id</c>, <c>timestamp</c> (raw nanoseconds since the Unix epoch as a number), <c>info</c>,
+/// <c>frame_bytes</c>
+/// (only when the export asks for frames: the frame as standard Base64), <c>buffers</c> (only when the export asks for
+/// buffers and
+/// the packet has an additional buffer: an array of <c>{"index": n, "bytes": "&lt;Base64&gt;"}</c> records in ascending
+/// index
 /// order), <c>fields</c>.
 /// Field keys: <c>field_id</c>, <c>name</c>, <c>ui_name</c>, <c>type</c>,
 /// <c>value</c>, <c>custom_representation</c>, <c>custom_text</c>, <c>children</c>.
-/// Optional keys are omitted, not written as <c>null</c>, when the packet or field has nothing to show: <c>custom_text</c> and
+/// Optional keys are omitted, not written as <c>null</c>, when the packet or field has nothing to show:
+/// <c>custom_text</c> and
 /// <c>custom_representation</c> exist only when the export asks for them and the dissector set one (an empty text is
 /// <c>""</c>).
 /// </para>
@@ -35,18 +40,23 @@ internal static class PrettyWriter
     /// </summary>
     /// <param name="packet">The packet to serialize.</param>
     /// <param name="buffer">Target output buffer.</param>
-    /// <param name="includeInfo">Whether the <c>info</c> key (the packet summary text) is written; it is also omitted when empty.</param>
-    /// <param name="includeCustomText">Whether the <c>custom_text</c> key is written; when <see langword="false"/> no text is read.</param>
+    /// <param name="includeInfo">Whether the <c>info</c> key (the packet summary text) is written; it is also omitted
+    /// when empty.</param>
+    /// <param name="includeCustomText">Whether the <c>custom_text</c> key is written; when <see langword="false"/> no
+    /// text is read.</param>
     /// <param name="includeCustomRepresentation">
     /// Whether the <c>custom_representation</c> key is written; when <see langword="false"/> no representation is read.
     /// </param>
-    /// <param name="includeFrameBytes">Whether the <c>frame_bytes</c> key (the frame as standard Base64) is written.</param>
+    /// <param name="includeFrameBytes">Whether the <c>frame_bytes</c> key (the frame as standard Base64) is
+    /// written.</param>
     /// <param name="includeBuffers">
-    /// Whether the <c>buffers</c> key (the additional packet buffers as Base64 records) is written; the key is omitted for a packet
+    /// Whether the <c>buffers</c> key (the additional packet buffers as Base64 records) is written; the key is omitted
+    /// for a packet
     /// without additional buffers.
     /// </param>
     /// <exception cref="InvalidOperationException">
-    /// The packet is a skip packet without a field tree, or a buffer inside its buffer count is missing (a broken invariant).
+    /// The packet is a skip packet without a field tree, or a buffer inside its buffer count is missing (a broken
+    /// invariant).
     /// </exception>
     internal static void WritePacket(
         Packet packet,
@@ -92,8 +102,10 @@ internal static class PrettyWriter
             }
         }
 
-        // "frame_bytes": "<Base64>" — opt-in copy of the frame (the field tree already holds the parsed bytes). An empty frame is
-        // the empty string, so the key is present in every packet of an export that asked for frames. The bytes are encoded into the
+        // "frame_bytes": "<Base64>" — opt-in copy of the frame (the field tree already holds the parsed bytes). An
+        // empty frame is
+        // the empty string, so the key is present in every packet of an export that asked for frames. The bytes are
+        // encoded into the
         // buffer here, inside the exporter's OnPacket, because the packet's buffers are recycled afterwards.
         if (includeFrameBytes)
         {
@@ -103,9 +115,12 @@ internal static class PrettyWriter
             JsonHelpers.WriteBase64String(ref buffer, packet.Frame.Data.Span);
         }
 
-        // "buffers": [...] — opt-in additional buffers (reassembled datagrams, TCP PDUs, decoded bodies), one record per line in
-        // ascending index order. Omitted for a packet without additional buffers; a bound empty buffer is "bytes": "". Encoded here,
-        // inside OnPacket, because the packet's buffers are recycled afterwards. The field tree below is written the same way
+        // "buffers": [...] — opt-in additional buffers (reassembled datagrams, TCP PDUs, decoded bodies), one record
+        // per line in
+        // ascending index order. Omitted for a packet without additional buffers; a bound empty buffer is "bytes": "".
+        // Encoded here,
+        // inside OnPacket, because the packet's buffers are recycled afterwards. The field tree below is written the
+        // same way
         // with the option on or off (the field tree leads).
         if (includeBuffers && packet.BufferCount > 1)
         {
@@ -184,8 +199,10 @@ internal static class PrettyWriter
     /// <param name="field">The field to write.</param>
     /// <param name="buffer">Target output buffer.</param>
     /// <param name="depth">Indentation depth of the field object (2 spaces per level).</param>
-    /// <param name="includeCustomText">Whether the <c>custom_text</c> key is written (only when the field has a text).</param>
-    /// <param name="includeCustomRepresentation">Whether the <c>custom_representation</c> key is written (only when the value has one).</param>
+    /// <param name="includeCustomText">Whether the <c>custom_text</c> key is written (only when the field has a
+    /// text).</param>
+    /// <param name="includeCustomRepresentation">Whether the <c>custom_representation</c> key is written (only when the
+    /// value has one).</param>
     private static void _WriteFieldPretty(
         Field field, ref PooledBuffer buffer, int depth, bool includeCustomText, bool includeCustomRepresentation)
     {
@@ -228,8 +245,10 @@ internal static class PrettyWriter
             JsonHelpers.WriteFieldValue(ref buffer, value);
         }
 
-        // "custom_representation" / "custom_text": written only when the export asks for them and the dissector set them; an
-        // absent text is an absent key (EXPORTER_GUIDE § Rebuilding the display line), an empty one is "". A switched-off text is
+        // "custom_representation" / "custom_text": written only when the export asks for them and the dissector set
+        // them; an
+        // absent text is an absent key (EXPORTER_GUIDE § Rebuilding the display line), an empty one is "". A
+        // switched-off text is
         // not even read (reading can complete a deferred text).
         if (includeCustomRepresentation && !value.CustomRepresentation.IsNull)
         {

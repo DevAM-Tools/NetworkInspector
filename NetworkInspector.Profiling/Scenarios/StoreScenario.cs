@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -54,7 +55,8 @@ internal sealed class StoreScenario : FootprintScenarioBase
     private Stack? _Stack;
     private Frame[] _Frames = [];
 
-    /// <summary>Next packet id; ids stay dense and ascending across iterations, so every parse is a first parse.</summary>
+    /// <summary>Next packet id; ids stay dense and ascending across iterations, so every parse is a first
+    /// parse.</summary>
     private int _NextPacketId;
 
     #endregion
@@ -104,7 +106,8 @@ internal sealed class StoreScenario : FootprintScenarioBase
             StoreKind.Can or StoreKind.CanMaterialized => SampleFrames.CreateCanFrames(_KeptPackets, _Stack),
             StoreKind.CanFd => SampleFrames.CreateCanFdFrames(_KeptPackets, _Stack),
             StoreKind.Udp or StoreKind.UdpMaterialized => SampleFrames.CreateUniformEthernet(_KeptPackets, _Stack, 512),
-            StoreKind.Mixed => SampleFrames.CreateMixedStorageFrames(_KeptPackets, _Stack, fanoutPeriod: 0, fanoutItems: 0),
+            StoreKind.Mixed => SampleFrames.CreateMixedStorageFrames(_KeptPackets, _Stack, fanoutPeriod: 0,
+                fanoutItems: 0),
             _ => SampleFrames.CreateMixedStorageFrames(_SparseFrames, _Stack, fanoutPeriod: 0, fanoutItems: 0),
         };
     }
@@ -135,7 +138,8 @@ internal sealed class StoreScenario : FootprintScenarioBase
         ParseOptions options = new();
         for (int i = 0; i < frames.Length; i++)
         {
-            if (!Packet.TryParse(_NextPacketId + i, stack, frames[i], in options, out Packet? packet, out ParseFailure failure))
+            if (!Packet.TryParse(_NextPacketId + i, stack, frames[i], in options, out Packet? packet,
+                out ParseFailure failure))
             {
                 throw new InvalidOperationException(failure.ToString());
             }

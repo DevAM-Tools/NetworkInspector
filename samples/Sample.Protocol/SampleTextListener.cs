@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
 /// Writes one UTF-8 line per packet that carries the sample fields; packets without them are counted as skipped. If the
-/// listener is disposed without <see cref="OnFinish"/>, the partial output stays where the host's target put it: the host owns
+/// listener is disposed without <see cref="OnFinish"/>, the partial output stays where the host's target put it: the
+/// host owns
 /// the target and removes what it does not want (the contract rule for a format that writes through streams).
 /// <para>
 /// Thread safety: single writer. The export runner calls <see cref="OnPacket"/>, <see cref="OnFinish"/>, and
@@ -64,7 +66,8 @@ internal sealed class SampleTextListener : IPacketListener, IExporterStatistics,
     }
 
     /// <summary>
-    /// Ends the entry: disposing the writer flushes and disposes the entry stream. An export that did not finish leaves its
+    /// Ends the entry: disposing the writer flushes and disposes the entry stream. An export that did not finish leaves
+    /// its
     /// partial output to the host, which owns the target. A second call does nothing.
     /// </summary>
     public void Dispose()
@@ -104,8 +107,10 @@ internal sealed class SampleTextListener : IPacketListener, IExporterStatistics,
             return true;
         }
 
-        // One line: id, counter, gear, speed, formatted into a stack buffer without intermediate strings. The size counts the
-        // characters handed to the writer; the text is ASCII, so characters equal UTF-8 bytes. Three tabs and the line feed
+        // One line: id, counter, gear, speed, formatted into a stack buffer without intermediate strings. The size
+        // counts the
+        // characters handed to the writer; the text is ASCII, so characters equal UTF-8 bytes. Three tabs and the line
+        // feed
         // add four.
         Span<char> number = stackalloc char[_NumberBufferLength];
         long lineBytes = 4;
@@ -174,7 +179,8 @@ internal sealed class SampleTextListener : IPacketListener, IExporterStatistics,
         return written;
     }
 
-    // Writes a field value and returns its length in characters; a value that does not fit the buffer goes through a string.
+    // Writes a field value and returns its length in characters; a value that does not fit the buffer goes through a
+    // string.
     private static int _WriteValue(StreamWriter writer, FieldValue value, Span<char> buffer)
     {
         if (value.TryFormat(buffer, out int written, default, CultureInfo.InvariantCulture))

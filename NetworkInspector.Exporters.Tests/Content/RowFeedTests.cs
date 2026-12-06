@@ -1,18 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Content;
 
 /// <summary>
-/// The feed of the row exporters (CSV, JSON, Text, PBF Standard) when a plugin dissector's custom text throws: the packet is
-/// skipped with a message that names the cause, <c>OnPacket</c> does not throw, and the next healthy packet is written. The same
-/// failure inside a stage's <c>EndPacket</c> (tree-free parse) is refused with the same kind of message, in the row stage and in
+/// The feed of the row exporters (CSV, JSON, Text, PBF Standard) when a plugin dissector's custom text throws: the
+/// packet is
+/// skipped with a message that names the cause, <c>OnPacket</c> does not throw, and the next healthy packet is written.
+/// The same
+/// failure inside a stage's <c>EndPacket</c> (tree-free parse) is refused with the same kind of message, in the row
+/// stage and in
 /// the columnar batch.
 /// </summary>
 internal sealed class RowFeedTests
 {
     #region Helpers
 
-    private static ExportContent _Content(CustomFieldPacketFactory factory) => factory.SelectFields("tst.text") with { CustomText = true };
+    private static ExportContent _Content(CustomFieldPacketFactory factory) => factory.SelectFields(
+        "tst.text") with { CustomText = true };
 
     /// <summary>Feeds a faulty tree packet and a healthy one; returns the skip events and the skipped count.</summary>
     private static (List<ExportErrorEventArgs> Errors, int Skipped, int Written) _Feed(
@@ -43,9 +48,11 @@ internal sealed class RowFeedTests
     {
         using CustomFieldPacketFactory factory = new();
         using MemoryStream stream = new();
-        using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build();
+        using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory))
+            .Build();
 
-        (List<ExportErrorEventArgs> errors, int skipped, int written) = _Feed(factory, exporter, () => exporter.SkippedCount, () => exporter.WrittenCount);
+        (List<ExportErrorEventArgs> errors, int skipped, int written) = _Feed(factory, exporter, () => exporter
+            .SkippedCount, () => exporter.WrittenCount);
 
         await Assert.That(skipped).IsEqualTo(1);
         await Assert.That(written).IsEqualTo(1);
@@ -59,9 +66,11 @@ internal sealed class RowFeedTests
     {
         using CustomFieldPacketFactory factory = new();
         using MemoryStream stream = new();
-        using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build();
+        using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory))
+            .Build();
 
-        (List<ExportErrorEventArgs> errors, int skipped, int written) = _Feed(factory, exporter, () => exporter.SkippedCount, () => exporter.WrittenCount);
+        (List<ExportErrorEventArgs> errors, int skipped, int written) = _Feed(factory, exporter, () => exporter
+            .SkippedCount, () => exporter.WrittenCount);
 
         await Assert.That(skipped).IsEqualTo(1);
         await Assert.That(written).IsEqualTo(1);
@@ -75,9 +84,11 @@ internal sealed class RowFeedTests
     {
         using CustomFieldPacketFactory factory = new();
         using MemoryStream stream = new();
-        using TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build();
+        using TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory))
+            .Build();
 
-        (List<ExportErrorEventArgs> errors, int skipped, int written) = _Feed(factory, exporter, () => exporter.SkippedCount, () => exporter.WrittenCount);
+        (List<ExportErrorEventArgs> errors, int skipped, int written) = _Feed(factory, exporter, () => exporter
+            .SkippedCount, () => exporter.WrittenCount);
 
         await Assert.That(skipped).IsEqualTo(1);
         await Assert.That(written).IsEqualTo(1);
@@ -99,7 +110,8 @@ internal sealed class RowFeedTests
             .WithContent(_Content(factory) with { FrameBytes = false })
             .Build();
 
-        (List<ExportErrorEventArgs> errors, int skipped, int written) = _Feed(factory, exporter, () => exporter.SkippedCount, () => exporter.WrittenCount);
+        (List<ExportErrorEventArgs> errors, int skipped, int written) = _Feed(factory, exporter, () => exporter
+            .SkippedCount, () => exporter.WrittenCount);
 
         await Assert.That(skipped).IsEqualTo(1);
         await Assert.That(written).IsEqualTo(1);
@@ -111,12 +123,15 @@ internal sealed class RowFeedTests
     public async Task TheColumnarFeedSkipsAPacketWhoseTextThrowsAndKeepsTheNext()
     {
         using CustomFieldPacketFactory factory = new();
-        using ColumnarPacketBatch batch = new(_Content(factory), maxPacketsPerBlock: 100, maxBlockSize: 1 << 20, isTimestampSorted: true);
+        using ColumnarPacketBatch batch = new(_Content(factory), maxPacketsPerBlock: 100, maxBlockSize: 1 << 20,
+            isTimestampSorted: true);
         ExportFieldCollector collector = new(_Content(factory), batch);
 
-        // The faulty packet is fed from its tree: the collector reads the text and the stage ends the packet, which throws inside the
+        // The faulty packet is fed from its tree: the collector reads the text and the stage ends the packet, which
+        // throws inside the
         // feed. The guarded columnar feed turns that into a refusal; the batch stays as it was.
-        bool added = ColumnarFeed.TryAdd(batch, collector, factory.Create(1, "boom", faultyText: true), out ExportErrorKind kind, out string? message);
+        bool added = ColumnarFeed.TryAdd(batch, collector, factory.Create(1, "boom", faultyText: true),
+            out ExportErrorKind kind, out string? message);
         bool healthy = ColumnarFeed.TryAdd(batch, collector, factory.Create(2, "fine"), out _, out _);
 
         await Assert.That(added).IsFalse();
@@ -130,12 +145,15 @@ internal sealed class RowFeedTests
 
     #region A fault that another reader already contained
 
-    // Core contains a formatter fault where a text is read: a UI list that reads first caches the stand-in text in the field. The
-    // exporters read through the Try members, which still report the fault, so the packet is skipped all the same and the file
+    // Core contains a formatter fault where a text is read: a UI list that reads first caches the stand-in text in the
+    // field. The
+    // exporters read through the Try members, which still report the fault, so the packet is skipped all the same and
+    // the file
     // never holds the stand-in text.
 
     private static async Task<(int Skipped, int Errors, string Written)> _ExportAfterAnEarlierRead(
-        Func<CustomFieldPacketFactory, MemoryStream, IPacketListener> createExporter, Func<IPacketListener, int> skipped)
+        Func<CustomFieldPacketFactory, MemoryStream, IPacketListener> createExporter, Func<IPacketListener,
+            int> skipped)
     {
         using CustomFieldPacketFactory factory = new();
         using MemoryStream stream = new();
@@ -162,7 +180,8 @@ internal sealed class RowFeedTests
     public async Task JsonSkipsAPacketWhoseTextAnEarlierReaderAlreadyContained()
     {
         (int skipped, int errors, string written) = await _ExportAfterAnEarlierRead(
-            static (factory, stream) => JsonExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build(),
+            static (factory, stream) => JsonExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory))
+                .Build(),
             static exporter => ((JsonExporter)exporter).SkippedCount);
 
         await Assert.That(skipped).IsEqualTo(1);
@@ -174,7 +193,8 @@ internal sealed class RowFeedTests
     public async Task CsvSkipsAPacketWhoseTextAnEarlierReaderAlreadyContained()
     {
         (int skipped, int errors, string written) = await _ExportAfterAnEarlierRead(
-            static (factory, stream) => CsvExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build(),
+            static (factory, stream) => CsvExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory))
+                .Build(),
             static exporter => ((CsvExporter)exporter).SkippedCount);
 
         await Assert.That(skipped).IsEqualTo(1);
@@ -186,7 +206,8 @@ internal sealed class RowFeedTests
     public async Task TextSkipsAPacketWhoseTextAnEarlierReaderAlreadyContained()
     {
         (int skipped, int errors, string written) = await _ExportAfterAnEarlierRead(
-            static (factory, stream) => TextExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build(),
+            static (factory, stream) => TextExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory))
+                .Build(),
             static exporter => ((TextExporter)exporter).SkippedCount);
 
         await Assert.That(skipped).IsEqualTo(1);
@@ -223,7 +244,8 @@ internal sealed class RowFeedTests
     {
         using CustomFieldPacketFactory factory = new();
         ExportContent content = _Content(factory);
-        using ColumnarPacketBatch batch = new(content, maxPacketsPerBlock: 100, maxBlockSize: 1 << 20, isTimestampSorted: true);
+        using ColumnarPacketBatch batch = new(content, maxPacketsPerBlock: 100, maxBlockSize: 1 << 20,
+            isTimestampSorted: true);
         Packet packet = factory.Create(1, "x");
         FieldValueData value = FieldValue.NewString("x").Data;
         LazyString faulty = LazyString.Lazy(static () => throw new InvalidOperationException("text boom"));

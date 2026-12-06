@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -257,7 +258,8 @@ internal sealed class TcpOptionsTests
         EthernetLayer ethLayer = new(_DstMac, _SrcMac);
         IPv4Layer ipLayer = new(_ClientIp, _ServerIp);
         TcpLayer tcpLayer = new(_ClientPort, _ServerPort, seqNum: 1000, ackNum: 0, flags: TcpFlags.Syn);
-        byte[] buffer = FrameStack.Start(ethLayer).Then(ipLayer).Then(tcpLayer).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
+        byte[] buffer = FrameStack.Start(ethLayer).Then(ipLayer).Then(tcpLayer).CreateWithFixedValues().EmitFrame(
+            ReadOnlySpan<byte>.Empty);
         Packet p = _Parse(stack, buffer);
 
         await ProtocolTestHelper.AssertFieldNotPresent(stack, p, "tcp.options").ConfigureAwait(false);

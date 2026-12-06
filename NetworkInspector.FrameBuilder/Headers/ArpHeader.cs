@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Headers;
@@ -102,7 +103,8 @@ internal readonly struct ArpHeader
         };
     }
 
-    /// <summary>Writes the 28 header bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
+    /// <summary>Writes the 28 header bytes in network order; <see langword="false"/> and 0 when the destination is
+    /// shorter.</summary>
     /// <remarks>
     /// Perf: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
     /// per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
@@ -124,7 +126,8 @@ internal readonly struct ArpHeader
         d[4] = HardwareAddrLen;                                       // 4
         d[5] = ProtocolAddrLen;                                       // 5
         BinaryPrimitives.WriteUInt16BigEndian(d[6..], Opcode);        // 6..8
-        _ = SenderMac.ToBytes(d[8..]);                                // 8..14 (the slice is exact, so the count is always 6)
+        _ = SenderMac.ToBytes(d[
+            8..]);                                // 8..14 (the slice is exact, so the count is always 6)
         _ = SenderIp.ToBytes(d[14..]);                                // 14..18
         _ = TargetMac.ToBytes(d[18..]);                               // 18..24
         _ = TargetIp.ToBytes(d[24..]);                                // 24..28

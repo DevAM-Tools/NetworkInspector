@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Pages.Demo;
 
@@ -7,43 +8,61 @@ namespace Sample.Application.Pages.Demo;
 /// <param name="Line">What the section shows for it.</param>
 internal sealed record PluginFault(string UiName, string Line);
 
-/// <summary>The sample's developer page, last of the Demo group: the UI state as <c>ui.state</c> answers it, the log file and the log
-/// level (changed with <c>settings.set</c> and <c>settings.apply</c>), the latest Errors with their exceptions, the latest changing
-/// commands of the command log with a replay of the last three, and the plugins with faults, a failed state, or a latest Error.</summary>
+/// <summary>The sample's developer page, last of the Demo group: the UI state as <c>ui.state</c> answers it, the log
+/// file and the log
+/// level (changed with <c>settings.set</c> and <c>settings.apply</c>), the latest Errors with their exceptions, the
+/// latest changing
+/// commands of the command log with a replay of the last three, and the plugins with faults, a failed state, or a
+/// latest Error.</summary>
 /// <remarks>
-/// <para>Every fact is read through a command with origin ui, the way an agent reads it, so what the page shows is what agents read;
+/// <para>Every fact is read through a command with origin ui, the way an agent reads it, so what the page shows is what
+/// agents read;
 /// only the log file path has no base command and is read from the settings folder, the way the sample's status field
-/// <c>sampleLogFile</c> reads it for agents (<see cref="SampleLogFile"/>). The base packages carry no developer page: this one lives in
-/// the sample. Help ▸ Debugging guide opens this page, whose link leads to the debugging guide (<see cref="GuideLink"/>).</para>
-/// <para>Refresh: on the first interactive render, on the Refresh tool, after its own changes, and coalesced after a message or plugin
-/// change (at most one pending refresh, 250 ms after the first change); the UI state part follows the open page, the popups, and the
-/// dashboard through their watches (at most ten deliveries a second). The page never refreshes on a command log change: its own
-/// reads are entries of that log, so it would refresh itself forever. Render mode: the shell's (Interactive Server).</para>
+/// <c>sampleLogFile</c> reads it for agents (<see cref="SampleLogFile"/>). The base packages carry no developer page:
+/// this one lives in
+/// the sample. Help ▸ Debugging guide opens this page, whose link leads to the debugging guide
+/// (<see cref="GuideLink"/>).</para>
+/// <para>Refresh: on the first interactive render, on the Refresh tool, after its own changes, and coalesced after a
+/// message or plugin
+/// change (at most one pending refresh, 250 ms after the first change); the UI state part follows the open page, the
+/// popups, and the
+/// dashboard through their watches (at most ten deliveries a second). The page never refreshes on a command log change:
+/// its own
+/// reads are entries of that log, so it would refresh itself forever. Render mode: the shell's (Interactive
+/// Server).</para>
 /// <para>Thread safety: the fields are written on the renderer's dispatcher only (event handlers enter it through
-/// <see cref="ComponentBase.InvokeAsync(Func{Task})"/>); <see cref="_Scheduled"/> is the one field changed from other threads, through
+/// <see cref="ComponentBase.InvokeAsync(Func{Task})"/>); <see cref="_Scheduled"/> is the one field changed from other
+/// threads, through
 /// <see cref="Interlocked"/>.</para>
 /// </remarks>
 public partial class DeveloperPage : IAsyncDisposable
 {
     #region Configuration and state
 
-    /// <summary>The most Errors and commands the page lists: a display rule (one screen), not a bound on input.</summary>
+    /// <summary>The most Errors and commands the page lists: a display rule (one screen), not a bound on
+    /// input.</summary>
     internal const int Shown = 20;
 
     /// <summary>How many of the newest changing commands one replay repeats.</summary>
     internal const int ReplayCount = 3;
 
     /// <summary>The log folder below the settings folder, where the base writes one log file per start.</summary>
-    /// <remarks>Sync: <c>BaseFolders.Logs</c> of NetworkInspector.BaseApp.Core (internal there, so the sample names it again).</remarks>
+    /// <remarks>
+    /// Sync: <c>BaseFolders.Logs</c> of NetworkInspector.BaseApp.Core (internal there, so the sample names it again).
+    /// </remarks>
     internal const string LogFolder = "logs";
 
-    /// <summary>The address of the debugging guide in the repository, which the page links; it opens in a new tab (web) or through the
+    /// <summary>The address of the debugging guide in the repository, which the page links; it opens in a new tab (web)
+    /// or through the
     /// external opener in the default browser (desktop).</summary>
-    /// <remarks>Sync: the path of docs/guides/debugging.md; <c>_DebuggingGuideAddress</c> of NetworkInspector.BaseApp.UiTest
-    /// SampleTryoutTests (the same address, written out there because the sample's internals are not visible to the UI tests).</remarks>
+    /// <remarks>
+    /// Sync: the path of docs/guides/debugging.md; <c>_DebuggingGuideAddress</c> of NetworkInspector.BaseApp.UiTest
+    /// SampleTryoutTests (the same address, written out there because the sample's internals are not visible to the UI
+    /// tests).</remarks>
     internal const string GuideLink = SampleApplication.RepositoryLink + "/blob/main/docs/guides/debugging.md";
 
-    /// <summary>The page size of the command log and plugin reads: wide enough to find <see cref="Shown"/> changing commands among the
+    /// <summary>The page size of the command log and plugin reads: wide enough to find <see cref="Shown"/> changing
+    /// commands among the
     /// page's own reads. Internal tuning; the base caps it at <c>agent.pageRows</c>.</summary>
     private const int _ReadPage = 100;
 
@@ -71,7 +90,8 @@ public partial class DeveloperPage : IAsyncDisposable
     /// <summary>Ends the coalesced refreshes when the page goes.</summary>
     private readonly CancellationTokenSource _Stop = new();
 
-    /// <summary>Whether a commands' kind is a change (true) or a read (false), by name; filled from <c>commands.describe</c>.</summary>
+    /// <summary>Whether a commands' kind is a change (true) or a read (false), by name; filled from
+    /// <c>commands.describe</c>.</summary>
     private readonly Dictionary<string, bool> _Changing = new(StringComparer.Ordinal);
 
     /// <summary>The watches of the UI state parts, after the first interactive render.</summary>
@@ -107,7 +127,8 @@ public partial class DeveloperPage : IAsyncDisposable
     /// <summary>The latest changing commands that ended ok, newest first.</summary>
     private List<CommandLogItem> _Commands = [];
 
-    /// <summary>The plugins with faults, a failed state, or a latest Error, in load order (<see cref="FaultsOf"/>).</summary>
+    /// <summary>The plugins with faults, a failed state, or a latest Error, in load order
+    /// (<see cref="FaultsOf"/>).</summary>
     private IReadOnlyList<PluginFault> _Faults = [];
 
     /// <summary>The result of the last replay, or null.</summary>
@@ -120,7 +141,8 @@ public partial class DeveloperPage : IAsyncDisposable
 
     #region Lifecycle and refresh
 
-    /// <summary>Reads everything and subscribes after the first interactive render (a prerender runs no command).</summary>
+    /// <summary>Reads everything and subscribes after the first interactive render (a prerender runs no
+    /// command).</summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     /// <returns>A task.</returns>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -131,17 +153,22 @@ public partial class DeveloperPage : IAsyncDisposable
         }
 
         _Started = true;
-        _Watches.Add(_Composition.UiState.Watch(_Composition.Pages.OpenPage, page => _ = InvokeAsync(_RefreshUiStateAsync)));
-        _Watches.Add(_Composition.UiState.Watch(_Composition.Popups.Stack, stack => _ = InvokeAsync(_RefreshUiStateAsync)));
-        _Watches.Add(_Composition.UiState.Watch(_Composition.Dashboard, layout => _ = InvokeAsync(_RefreshUiStateAsync)));
+        _Watches.Add(_Composition.UiState.Watch(_Composition.Pages.OpenPage, page => _ = InvokeAsync(
+            _RefreshUiStateAsync)));
+        _Watches.Add(_Composition.UiState.Watch(_Composition.Popups.Stack, stack => _ = InvokeAsync(
+            _RefreshUiStateAsync)));
+        _Watches.Add(_Composition.UiState.Watch(_Composition.Dashboard, layout => _ = InvokeAsync(
+            _RefreshUiStateAsync)));
         _Composition.Messages.Changed += _OnSourceChanged;
         _Composition.Plugins.Changed += _OnSourceChanged;
         await _RefreshAsync().ConfigureAwait(true);
         StateHasChanged();
     }
 
-    /// <summary>The top row's one tool, Refresh (<c>data-tool=dev-refresh</c>), built per render in the window language.</summary>
-    private IReadOnlyList<Tool> _Tools => [new("dev-refresh", _T.Current.Refresh, Icons.Rotate, _T.Current.RefreshTip, _RefreshAsync)];
+    /// <summary>The top row's one tool, Refresh (<c>data-tool=dev-refresh</c>), built per render in the window
+    /// language.</summary>
+    private IReadOnlyList<Tool> _Tools => [new("dev-refresh", _T.Current.Refresh, Icons.Rotate, _T.Current.RefreshTip,
+        _RefreshAsync)];
 
     /// <summary>Reads every section again.</summary>
     /// <returns>A task.</returns>
@@ -164,7 +191,8 @@ public partial class DeveloperPage : IAsyncDisposable
         StateHasChanged();
     }
 
-    /// <summary>A message or plugin change (any thread): one refresh after <see cref="_Coalesce"/>, however many changes come.</summary>
+    /// <summary>A message or plugin change (any thread): one refresh after <see cref="_Coalesce"/>, however many
+    /// changes come.</summary>
     /// <param name="sender">The source.</param>
     /// <param name="args">The event.</param>
     private void _OnSourceChanged(object? sender, EventArgs args)
@@ -177,7 +205,8 @@ public partial class DeveloperPage : IAsyncDisposable
         _ = _RefreshLaterAsync(_Stop.Token);
     }
 
-    /// <summary>Waits <see cref="_Coalesce"/>, then refreshes on the dispatcher; a page that went refreshes nothing.</summary>
+    /// <summary>Waits <see cref="_Coalesce"/>, then refreshes on the dispatcher; a page that went refreshes
+    /// nothing.</summary>
     /// <param name="cancellationToken">Ends the wait when the page goes.</param>
     /// <returns>A task that never fails.</returns>
     private async Task _RefreshLaterAsync(CancellationToken cancellationToken)
@@ -229,7 +258,8 @@ public partial class DeveloperPage : IAsyncDisposable
     /// <returns>A task.</returns>
     private async Task _ReadUiStateAsync()
     {
-        JsonCommandAnswer answer = await _Composition.Commands.RunJsonAsync(UiCommands.State.Name, "{}"u8.ToArray(), CommandOrigin.Ui, _Options,
+        JsonCommandAnswer answer = await _Composition.Commands.RunJsonAsync(UiCommands.State.Name, "{}"u8.ToArray(),
+            CommandOrigin.Ui, _Options,
             CancellationToken.None).ConfigureAwait(true);
         if (!answer.Ok || answer.ResultJson is null)
         {
@@ -245,7 +275,8 @@ public partial class DeveloperPage : IAsyncDisposable
     private async Task _ReadLevelAsync()
     {
         CommandResult<SettingsReadResult> read = await _Composition.Commands.RunAsync(SettingsCommands.Read,
-            new SettingsReadParameters(SettingScopeId.Application.ToString(), Key: "log.level"), CommandOrigin.Ui, _Options, CancellationToken.None)
+            new SettingsReadParameters(SettingScopeId.Application.ToString(), Key: "log.level"), CommandOrigin.Ui, _Options,
+                CancellationToken.None)
             .ConfigureAwait(true);
         if (!read.IsOk || read.Value.Rows.Count == 0)
         {
@@ -266,7 +297,8 @@ public partial class DeveloperPage : IAsyncDisposable
     private async Task _ReadErrorsAsync()
     {
         CommandResult<ReadPage<MessageItem>> read = await _Composition.Commands.RunAsync(MessageCommands.List,
-            new MessageListParameters([MessageType.Error], PageSize: Shown), CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
+            new MessageListParameters([MessageType.Error], PageSize: Shown), CommandOrigin.Ui, _Options,
+                CancellationToken.None).ConfigureAwait(true);
         if (read.IsOk)
         {
             _Errors = read.Value.Entries;
@@ -277,14 +309,17 @@ public partial class DeveloperPage : IAsyncDisposable
         }
     }
 
-    /// <summary>Reads the newest changing commands that ended ok with <c>commands.log</c>; the kind of each name comes from
+    /// <summary>Reads the newest changing commands that ended ok with <c>commands.log</c>; the kind of each name comes
+    /// from
     /// <c>commands.describe</c>, once per name and page.</summary>
     /// <returns>A task.</returns>
-    /// <remarks>Reads are left out: the page's own reads would hide everything else. Refused and failed entries are left out too,
+    /// <remarks>Reads are left out: the page's own reads would hide everything else. Refused and failed entries are
+    /// left out too,
     /// because the replay repeats what this list shows (see <see cref="_ReplayAsync"/>).</remarks>
     private async Task _ReadCommandsAsync()
     {
-        CommandResult<ReadPage<CommandLogItem>> read = await _Composition.Commands.RunAsync(CatalogCommands.Log, new CommandLogParameters(PageSize: _ReadPage),
+        CommandResult<ReadPage<CommandLogItem>> read = await _Composition.Commands.RunAsync(CatalogCommands.Log,
+            new CommandLogParameters(PageSize: _ReadPage),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
         if (!read.IsOk)
         {
@@ -295,7 +330,8 @@ public partial class DeveloperPage : IAsyncDisposable
         List<CommandLogItem> changing = new(Shown);
         foreach (CommandLogItem entry in read.Value.Entries)
         {
-            if (entry.Outcome == CommandOutcome.Ok && entry.Origin != CommandOrigin.Replay && await _IsChangingAsync(entry.Name).ConfigureAwait(true))
+            if (entry.Outcome == CommandOutcome.Ok && entry.Origin != CommandOrigin.Replay && await _IsChangingAsync(
+                entry.Name).ConfigureAwait(true))
             {
                 changing.Add(entry);
                 if (changing.Count == Shown)
@@ -308,9 +344,11 @@ public partial class DeveloperPage : IAsyncDisposable
         _Commands = changing;
     }
 
-    /// <summary>Whether a command changes something (its kind is not Read), from <c>commands.describe</c>; cached per page.</summary>
+    /// <summary>Whether a command changes something (its kind is not Read), from <c>commands.describe</c>; cached per
+    /// page.</summary>
     /// <param name="name">The command name.</param>
-    /// <returns><see langword="true"/> for a change or destructive command; <see langword="false"/> for a read or an unknown name.</returns>
+    /// <returns><see langword="true"/> for a change or destructive command; <see langword="false"/> for a read or an
+    /// unknown name.</returns>
     private async Task<bool> _IsChangingAsync(string name)
     {
         if (_Changing.TryGetValue(name, out bool known))
@@ -318,19 +356,22 @@ public partial class DeveloperPage : IAsyncDisposable
             return known;
         }
 
-        CommandResult<CommandDescriptor> described = await _Composition.Commands.RunAsync(CatalogCommands.Describe, new CommandNameParameters(name),
+        CommandResult<CommandDescriptor> described = await _Composition.Commands.RunAsync(CatalogCommands.Describe,
+            new CommandNameParameters(name),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
         bool changing = described.IsOk && described.Value.Kind != CommandKind.Read;
         _Changing[name] = changing;
         return changing;
     }
 
-    /// <summary>Reads the plugins with <c>plugins.list</c> and combines them with the latest Errors (<see cref="FaultsOf"/>); runs after
+    /// <summary>Reads the plugins with <c>plugins.list</c> and combines them with the latest Errors
+    /// (<see cref="FaultsOf"/>); runs after
     /// <see cref="_ReadErrorsAsync"/>.</summary>
     /// <returns>A task.</returns>
     private async Task _ReadFaultsAsync()
     {
-        CommandResult<ReadPage<PluginItem>> read = await _Composition.Commands.RunAsync(PluginCommands.List, new PageParameters(_ReadPage),
+        CommandResult<ReadPage<PluginItem>> read = await _Composition.Commands.RunAsync(PluginCommands.List,
+            new PageParameters(_ReadPage),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
         if (read.IsOk)
         {
@@ -342,17 +383,22 @@ public partial class DeveloperPage : IAsyncDisposable
         }
     }
 
-    /// <summary>The plugins the Plugin faults section names, each once, in load order: (a) the plugins with contained faults or a failed
-    /// state, with their state, fault count, and reason; (b) the plugins named as source of one of the latest Errors, with that Error's
+    /// <summary>The plugins the Plugin faults section names, each once, in load order: (a) the plugins with contained
+    /// faults or a failed
+    /// state, with their state, fault count, and reason; (b) the plugins named as source of one of the latest Errors,
+    /// with that Error's
     /// text (the newest one).</summary>
     /// <param name="plugins">The rows of <c>plugins.list</c>.</param>
     /// <param name="errors">The latest Errors, newest first.</param>
     /// <param name="texts">The texts of the window language.</param>
     /// <returns>The plugin's UI name and its line.</returns>
-    /// <remarks>Why (b): the base counts faults of calls into a plugin, not a failing render of its page or status item, which it reports
-    /// as an Error only. An Error names a plugin by its source: <c>plugin {UI name}</c> (with <c>: {own source}</c> after it) for a
+    /// <remarks>Why (b): the base counts faults of calls into a plugin, not a failing render of its page or status
+    /// item, which it reports
+    /// as an Error only. An Error names a plugin by its source: <c>plugin {UI name}</c> (with <c>: {own source}</c>
+    /// after it) for a
     /// message the plugin emits, or the plugin's UI name itself for a failing page of the plugin.</remarks>
-    internal static IReadOnlyList<PluginFault> FaultsOf(IReadOnlyList<PluginItem> plugins, IReadOnlyList<MessageItem> errors, SampleTexts texts)
+    internal static IReadOnlyList<PluginFault> FaultsOf(IReadOnlyList<PluginItem> plugins,
+        IReadOnlyList<MessageItem> errors, SampleTexts texts)
     {
         ArgumentNullException.ThrowIfNull(plugins);
         ArgumentNullException.ThrowIfNull(errors);
@@ -391,11 +437,14 @@ public partial class DeveloperPage : IAsyncDisposable
         return faults;
     }
 
-    /// <summary>Whether a message source names a plugin: its UI name, <c>plugin {UI name}</c>, or <c>plugin {UI name}: …</c>.</summary>
+    /// <summary>Whether a message source names a plugin: its UI name, <c>plugin {UI name}</c>, or
+    /// <c>plugin {UI name}: …</c>.</summary>
     /// <param name="source">The message source.</param>
     /// <param name="uiName">The plugin's UI name.</param>
     /// <returns><see langword="true"/> when the source is the plugin's.</returns>
-    /// <remarks>Sync: the source the base gives a plugin's messages (<c>BasePluginBuilder</c>, <c>plugin {UiName}</c>) and its pages'
+    /// <remarks>
+    /// Sync: the source the base gives a plugin's messages (<c>BasePluginBuilder</c>, <c>plugin {UiName}</c>) and its
+    /// pages'
     /// failures (<c>PageHost</c>, the UI name).</remarks>
     internal static bool NamesPlugin(string source, string uiName)
     {
@@ -407,14 +456,16 @@ public partial class DeveloperPage : IAsyncDisposable
         }
 
         string prefixed = "plugin " + uiName;
-        return string.Equals(source, uiName, StringComparison.Ordinal) || string.Equals(source, prefixed, StringComparison.Ordinal)
+        return string.Equals(source, uiName, StringComparison.Ordinal) || string.Equals(source, prefixed,
+            StringComparison.Ordinal)
             || source.StartsWith(prefixed + ":", StringComparison.Ordinal);
     }
 
     /// <summary>The newest <c>*.log</c> file directly in a folder, by last write time.</summary>
     /// <param name="folder">The log folder.</param>
     /// <returns>Its full path, or null when the folder is missing or holds no log file.</returns>
-    /// <remarks>No command names the log file, so this one fact comes from the settings folder (the log folder of the base).</remarks>
+    /// <remarks>No command names the log file, so this one fact comes from the settings folder (the log folder of the
+    /// base).</remarks>
     internal static string? NewestLog(string folder)
     {
         if (!Directory.Exists(folder))
@@ -440,18 +491,21 @@ public partial class DeveloperPage : IAsyncDisposable
 
     #region Changes
 
-    /// <summary>Sets <c>log.level</c> (application scope) with <c>settings.set</c> and applies it; a refusal shows next to the select.</summary>
+    /// <summary>Sets <c>log.level</c> (application scope) with <c>settings.set</c> and applies it; a refusal shows next
+    /// to the select.</summary>
     /// <param name="args">The change of the select.</param>
     /// <returns>A task.</returns>
     private async Task _OnLevelAsync(ChangeEventArgs args)
     {
         string level = args.Value as string ?? string.Empty;
         string scope = SettingScopeId.Application.ToString();
-        CommandResult<SettingRow> set = await _Composition.Commands.RunAsync(SettingsCommands.Set, new SettingsSetParameters(scope, "log.level", level),
+        CommandResult<SettingRow> set = await _Composition.Commands.RunAsync(SettingsCommands.Set,
+            new SettingsSetParameters(scope, "log.level", level),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
         if (set.IsOk)
         {
-            CommandResult<ApplyResult> applied = await _Composition.Commands.RunAsync(SettingsCommands.Apply, new SettingsScopeParameters(scope),
+            CommandResult<ApplyResult> applied = await _Composition.Commands.RunAsync(SettingsCommands.Apply,
+                new SettingsScopeParameters(scope),
                 CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
             _LevelProblem = applied.IsOk
                 ? null
@@ -477,13 +531,18 @@ public partial class DeveloperPage : IAsyncDisposable
             : null;
     }
 
-    /// <summary>Writes the last <see cref="ReplayCount"/> listed commands as a journal file, oldest first, and replays it with
+    /// <summary>Writes the last <see cref="ReplayCount"/> listed commands as a journal file, oldest first, and replays
+    /// it with
     /// <c>journal.replay</c>; the result, or where and why it stopped, shows.</summary>
     /// <returns>A task.</returns>
-    /// <remarks>Security: the replay runs on behalf of this window (origin ui). Threat: an agent submits a command it may not run, the
-    /// log keeps the refused entry, and a replay would run it with the person's rights. Mitigation: the list, and so the replay, holds
-    /// only entries that ended ok, which their origin was allowed to run; secrets stay masked in the log, and the replay stops at a
-    /// masked secret. Rejected: replaying every entry (the escalation above). Residual risk: a replay repeats changes the person sees
+    /// <remarks>Security: the replay runs on behalf of this window (origin ui). Threat: an agent submits a command it
+    /// may not run, the
+    /// log keeps the refused entry, and a replay would run it with the person's rights. Mitigation: the list, and so
+    /// the replay, holds
+    /// only entries that ended ok, which their origin was allowed to run; secrets stay masked in the log, and the
+    /// replay stops at a
+    /// masked secret. Rejected: replaying every entry (the escalation above). Residual risk: a replay repeats changes
+    /// the person sees
     /// listed above the button, nothing else.</remarks>
     private async Task _ReplayAsync()
     {
@@ -496,7 +555,8 @@ public partial class DeveloperPage : IAsyncDisposable
         _ = Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, "replay.jsonl");
         await WriteJournalAsync(path, [.. _Commands.Take(ReplayCount).Reverse()]).ConfigureAwait(true);
-        CommandResult<ReplayResult> replayed = await _Composition.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(path),
+        CommandResult<ReplayResult> replayed = await _Composition.Commands.RunAsync(JournalCommands.Replay,
+            new JournalReplayParameters(path),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
         _ReplayText = !replayed.IsOk
             ? replayed.Error.Message
@@ -506,13 +566,17 @@ public partial class DeveloperPage : IAsyncDisposable
         await _RefreshAsync().ConfigureAwait(true);
     }
 
-    /// <summary>Writes command log entries as journal lines (the format <c>journal.replay</c> reads): time, origin ui, target, name,
+    /// <summary>Writes command log entries as journal lines (the format <c>journal.replay</c> reads): time, origin ui,
+    /// target, name,
     /// no confirmation, and the logged parameters as they are.</summary>
     /// <param name="path">The file; replaced.</param>
     /// <param name="entries">The entries, oldest first.</param>
     /// <returns>A task.</returns>
-    /// <remarks>Sync: <c>CommandJournal.FormatLine</c> of NetworkInspector.BaseApp.Core (the members a replay reads). The parameters are
-    /// written without a check: a logged text that is no JSON makes the replay stop at its line with the replay's own sentence.</remarks>
+    /// <remarks>
+    /// Sync: <c>CommandJournal.FormatLine</c> of NetworkInspector.BaseApp.Core (the members a replay reads). The
+    /// parameters are
+    /// written without a check: a logged text that is no JSON makes the replay stop at its line with the replay's own
+    /// sentence.</remarks>
     internal static async Task WriteJournalAsync(string path, IReadOnlyList<CommandLogItem> entries)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);

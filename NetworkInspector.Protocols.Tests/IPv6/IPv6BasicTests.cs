@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -530,7 +531,8 @@ internal sealed class IPv6BasicTests
         FieldId? srcId = stack.GetFieldId("ipv6.src");
         if (srcId.HasValue)
         {
-            bool found = packet.TryGetFieldValue(srcId.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool found = packet.TryGetFieldValue(srcId.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(found).IsFalse().Because("Truncated frame must not produce ipv6.src");
         }
         else

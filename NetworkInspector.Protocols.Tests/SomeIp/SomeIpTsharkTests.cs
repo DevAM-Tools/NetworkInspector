@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// Cross-validation of the SOME/IP parser against the external dissector: header, service discovery, segmentation, TCP framing and
-/// the decoded payload of a configuration that is written to both sides. Each test builds the frames by hand, lets the parser and the
+/// Cross-validation of the SOME/IP parser against the external dissector: header, service discovery, segmentation, TCP
+/// framing and
+/// the decoded payload of a configuration that is written to both sides. Each test builds the frames by hand, lets the
+/// parser and the
 /// tool dissect the same bytes, and compares the values field by field.
 /// <para>
-/// The tool is mandatory (<see cref="TsharkVerifier"/>); a developer machine without it may set the documented escape hatch, which
-/// turns the test into a deliberate skip. The tool does not claim port 30490 by itself, so every call passes an explicit
+/// The tool is mandatory (<see cref="TsharkVerifier"/>); a developer machine without it may set the documented escape
+/// hatch, which
+/// turns the test into a deliberate skip. The tool does not claim port 30490 by itself, so every call passes an
+/// explicit
 /// decode-as rule. Known intended differences are asserted as differences, with the reason beside the assertion.
 /// </para>
 /// <para><b>Thread-safety:</b> stateless tests; every test uses its own temporary files.</para>
@@ -34,7 +39,8 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
             return;
         }
 
-        byte[] frame = _Udp(SomeIpBytes.Message(0x1234, 0x0042, [0xDE, 0xAD, 0xBE, 0xEF], 0x0001, 0x0010, messageType, returnCode, 3));
+        byte[] frame = _Udp(SomeIpBytes.Message(0x1234, 0x0042, [0xDE, 0xAD, 0xBE, 0xEF], 0x0001, 0x0010, messageType,
+            returnCode, 3));
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)
         {
@@ -191,12 +197,15 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
             for (int i = 0; i < frames.Length; i++)
             {
                 await Assert.That(_IsTrue(tool[i][1])).IsTrue().Because("the TP flag of every segment");
-                await Assert.That(ulong.Parse(tool[i][2]!, CultureInfo.InvariantCulture)).IsEqualTo(_U64(stack, packets[i], "someip.tp.offset"));
+                await Assert.That(ulong.Parse(tool[i][2]!, CultureInfo.InvariantCulture)).IsEqualTo(_U64(stack, packets[
+                    i], "someip.tp.offset"));
                 await Assert.That(_IsTrue(tool[i][3])).IsEqualTo(_Bool(stack, packets[i], "someip.tp.more"));
             }
 
-            // The tool reports the reassembled length on the segment that completes the message; the parser does the same.
-            await Assert.That(ulong.Parse(tool[2][4]!, CultureInfo.InvariantCulture)).IsEqualTo(_U64(stack, packets[2], "someip.tp.reassembled_length"));
+            // The tool reports the reassembled length on the segment that completes the message; the parser does the
+            // same.
+            await Assert.That(ulong.Parse(tool[2][4]!, CultureInfo.InvariantCulture)).IsEqualTo(_U64(stack, packets[2],
+                "someip.tp.reassembled_length"));
             await Assert.That(_U64(stack, packets[2], "someip.tp.reassembled_length")).IsEqualTo(40UL);
         }
     }
@@ -311,9 +320,12 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
             SomeIpBytes union = new SomeIpBytes().U32(4 + 2).U32(1).U16(0x1234);
             byte[] eventBits = new SomeIpBytes().U16(0x8001).ToArray();
 
-            await _AssertLeaves(s, profile, profileDirectory, UdpFrame(sequential.ToArray(), 1, 0x00), "seq.req").ConfigureAwait(false);
-            await _AssertLeaves(s, profile, profileDirectory, UdpFrame(tlv.ToArray(), 2, 0x80), "tlv.resp").ConfigureAwait(false);
-            await _AssertLeaves(s, profile, profileDirectory, UdpFrame(union.ToArray(), 3, 0x80), "uni.resp").ConfigureAwait(false);
+            await _AssertLeaves(s, profile, profileDirectory, UdpFrame(sequential.ToArray(), 1, 0x00), "seq.req")
+                .ConfigureAwait(false);
+            await _AssertLeaves(s, profile, profileDirectory, UdpFrame(tlv.ToArray(), 2, 0x80), "tlv.resp").ConfigureAwait(
+                false);
+            await _AssertLeaves(s, profile, profileDirectory, UdpFrame(union.ToArray(), 3, 0x80), "uni.resp").ConfigureAwait(
+                false);
             await _AssertLeaves(s, profile, profileDirectory, UdpFrame(eventBits, 4, 0x02), ".Ev.").ConfigureAwait(false);
         }
         finally
@@ -329,7 +341,8 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
         return SomeIpConfigCompiler.Compile(config!, "", new List<SettingsLoadWarning>());
     }
 
-    /// <summary>Compares every leaf the parser decoded under <paramref name="prefix"/> with the value the tool reports for its filter.</summary>
+    /// <summary>Compares every leaf the parser decoded under <paramref name="prefix"/> with the value the tool reports
+    /// for its filter.</summary>
     private static async Task _AssertLeaves(
         SomeIpTestStack s, TsharkSomeIpUatProfile profile, string profileDirectory, byte[] frame, string prefix)
     {
@@ -337,12 +350,15 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
         int compared = 0;
         foreach (string name in _LeafNames(s, packet, profile, prefix))
         {
-            // A string: the tool names the value after the parameter, so the decoded text is compared with the tail of its display
-            // string. An enumeration: the tool shows "2 (Active)" where the parser shows "Active (2)"; the name has to appear in both.
+            // A string: the tool names the value after the parameter, so the decoded text is compared with the tail of
+            // its display
+            // string. An enumeration: the tool shows "2 (Active)" where the parser shows "Active (2)"; the name has to
+            // appear in both.
             List<Field> own = FieldsOf(s, packet, name);
             if (own.Count == 1 && own[0].Value.Data.TryGetAsString(out string? text))
             {
-                PdmlField? shown = TsharkVerifier.GetPdmlField(frame, profile.FilterOf(name), 1, _UdpDecodeAs, profileDirectory);
+                PdmlField? shown = TsharkVerifier.GetPdmlField(frame, profile.FilterOf(name), 1, _UdpDecodeAs,
+                    profileDirectory);
                 await Assert.That(shown).IsNotNull().Because(Invariant($"the tool reports '{profile.FilterOf(name)}' for '{name}'"));
                 await Assert.That(shown!.Value.ShowName!.EndsWith(": " + text, StringComparison.Ordinal)).IsTrue()
                     .Because(Invariant($"'{name}': parser '{text}' vs tool '{shown.Value.ShowName}'"));
@@ -357,7 +373,8 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
                 && ((string)named).Contains(" (", StringComparison.Ordinal))
             {
                 string enumName = ((string)named)[..((string)named).IndexOf(" (", StringComparison.Ordinal)];
-                PdmlField? shown = TsharkVerifier.GetPdmlField(frame, profile.FilterOf(name), 1, _UdpDecodeAs, profileDirectory);
+                PdmlField? shown = TsharkVerifier.GetPdmlField(frame, profile.FilterOf(name), 1, _UdpDecodeAs,
+                    profileDirectory);
                 await Assert.That(shown!.Value.ShowName!).Contains("(" + enumName + ")").Because(Invariant($"the enumeration name of '{name}'"));
             }
 
@@ -367,7 +384,8 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
                 continue;
             }
 
-            string? tool = TsharkVerifier.GetFieldValue(frame, profile.FilterOf(name), 1, _UdpDecodeAs, profileDirectory);
+            string? tool = TsharkVerifier.GetFieldValue(frame, profile.FilterOf(name), 1, _UdpDecodeAs,
+                profileDirectory);
             await Assert.That(tool).IsNotNull().Because(Invariant($"the tool reports '{profile.FilterOf(name)}' for '{name}'"));
             List<string?> theirs = [.. tool!.Split(',')];
             await Assert.That(TsharkEquivalence.AreEquivalentSet(values, theirs)).IsTrue()
@@ -378,8 +396,10 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
         await Assert.That(compared).IsGreaterThan(0).Because(Invariant($"leaves of '{prefix}' compared"));
     }
 
-    /// <summary>The registered names of the fields under <paramref name="prefix"/> that have a counterpart in the tool, in tree order.</summary>
-    private static List<string> _LeafNames(SomeIpTestStack s, Packet packet, TsharkSomeIpUatProfile profile, string prefix)
+    /// <summary>The registered names of the fields under <paramref name="prefix"/> that have a counterpart in the tool,
+    /// in tree order.</summary>
+    private static List<string> _LeafNames(SomeIpTestStack s, Packet packet, TsharkSomeIpUatProfile profile,
+        string prefix)
     {
         List<string> names = [];
         foreach (Field field in packet.IterFieldsDfs(materialize: true))
@@ -454,7 +474,8 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
     private static bool _IsTrue(string? text) => text is "1" or "True" or "true";
 
     private static ulong _ParseHex(string text) =>
-        ulong.Parse(text.Replace("0x", string.Empty, StringComparison.Ordinal), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        ulong.Parse(text.Replace("0x", string.Empty, StringComparison.Ordinal), NumberStyles.HexNumber, CultureInfo
+            .InvariantCulture);
 
     private static ulong _U64(Stack stack, Packet packet, string name) =>
         _AllU64(packet, stack.GetFieldId(name)!.Value).First();

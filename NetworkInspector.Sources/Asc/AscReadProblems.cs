@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc;
 
@@ -11,7 +12,8 @@ internal enum AscScanProblemKind : byte
     LineLimit,
 
     /// <summary>
-    /// With <see cref="AscSource.MaxLineLengthLimit"/> off, a line outgrew the largest buffer (<see cref="Array.MaxLength"/>).
+    /// With <see cref="AscSource.MaxLineLengthLimit"/> off, a line outgrew the largest buffer
+    /// (<see cref="Array.MaxLength"/>).
     /// Value: the bytes counted.
     /// </summary>
     LineBeyondBuffer,
@@ -23,7 +25,8 @@ internal enum AscScanProblemKind : byte
     LineBeyondWindow,
 
     /// <summary>
-    /// With <see cref="AscSource.MaxEthernetRecordSizeLimit"/> off, an Ethernet packet spans more than the largest read window of
+    /// With <see cref="AscSource.MaxEthernetRecordSizeLimit"/> off, an Ethernet packet spans more than the largest read
+    /// window of
     /// <see cref="AscFrameIndex"/>: its frame fails when it is read. Value: the bytes from the packet line to the cut.
     /// </summary>
     RecordBeyondWindow,
@@ -33,27 +36,35 @@ internal enum AscScanProblemKind : byte
 }
 
 /// <summary>
-/// One problem of the open-time scan, kept until the sequential read reaches <paramref name="BeforeFrame"/> (a problem is
+/// One problem of the open-time scan, kept until the sequential read reaches <paramref name="BeforeFrame"/> (a problem
+/// is
 /// reported before that frame, so the events keep file order).
 /// </summary>
-/// <param name="BeforeFrame">The number of frames indexed before the problem: it is reported before that frame id.</param>
+/// <param name="BeforeFrame">The number of frames indexed before the problem: it is reported before that frame
+/// id.</param>
 /// <param name="Kind">The problem.</param>
-/// <param name="Offset">File offset of the line the problem is about; 0 for <see cref="AscScanProblemKind.NoDataLine"/>.</param>
+/// <param name="Offset">File offset of the line the problem is about; 0 for
+/// <see cref="AscScanProblemKind.NoDataLine"/>.</param>
 /// <param name="LineLimit">The configured bound used for a line-length decision.</param>
 /// <param name="Value">The measured value; see <see cref="AscScanProblemKind"/>.</param>
 /// <remarks>
-/// No retention limit is needed: a line problem stands for at least one line above the line limit (8 KiB at the least), so a
+/// No retention limit is needed: a line problem stands for at least one line above the line limit (8 KiB at the least),
+/// so a
 /// file holds at most its size / 8 KiB of them (20 B each, well below 1 % of the file); the window problems need
 /// <c>off</c> and at least 1 GiB of file each.
 /// </remarks>
-internal readonly record struct AscScanProblem(int BeforeFrame, AscScanProblemKind Kind, long Offset, long Value, LimitValue LineLimit = default);
+internal readonly record struct AscScanProblem(int BeforeFrame, AscScanProblemKind Kind, long Offset, long Value,
+    LimitValue LineLimit = default);
 
 /// <summary>
-/// The problem sentences of the ASC readers, the one home of the texts that <see cref="AscSource"/> (memory and disk) and
-/// <see cref="AscStreamSource"/> report, so the same line gives the same sentence in every reader. Stateless; thread-safe.
+/// The problem sentences of the ASC readers, the one home of the texts that <see cref="AscSource"/> (memory and disk)
+/// and
+/// <see cref="AscStreamSource"/> report, so the same line gives the same sentence in every reader. Stateless;
+/// thread-safe.
 /// </summary>
 /// <remarks>
-/// A limit hit is built with <see cref="CoreLimitPolicy.HitMessage"/>, so it names the measured value, the limit in effect,
+/// A limit hit is built with <see cref="CoreLimitPolicy.HitMessage"/>, so it names the measured value, the limit in
+/// effect,
 /// its key, and how to change it with <c>ni</c>.
 /// </remarks>
 /// <seealso cref="AscSource.MaxLineLengthLimit"/>
@@ -65,13 +76,15 @@ internal static class AscReadProblems
     /// <summary>The <see cref="FrameReadErrorKind"/> a scan problem is reported with.</summary>
     /// <param name="kind">The problem.</param>
     /// <returns>
-    /// <see cref="FrameReadErrorKind.MalformedHeader"/> for a file without data, else <see cref="FrameReadErrorKind.Other"/>.
+    /// <see cref="FrameReadErrorKind.MalformedHeader"/> for a file without data, else
+    /// <see cref="FrameReadErrorKind.Other"/>.
     /// </returns>
     internal static FrameReadErrorKind Kind(AscScanProblemKind kind) => kind == AscScanProblemKind.NoDataLine
         ? FrameReadErrorKind.MalformedHeader
         : FrameReadErrorKind.Other;
 
-    /// <summary>Whether a scan problem stands for a skipped item (counted in <c>SkippedFrameCount</c>) or an error.</summary>
+    /// <summary>Whether a scan problem stands for a skipped item (counted in <c>SkippedFrameCount</c>) or an
+    /// error.</summary>
     /// <param name="kind">The problem.</param>
     /// <returns><see langword="false"/> for <see cref="AscScanProblemKind.NoDataLine"/> (nothing was skipped) and for
     /// <see cref="AscScanProblemKind.RecordBeyondWindow"/> (its frame is counted when it fails).</returns>
@@ -116,7 +129,8 @@ internal static class AscReadProblems
     /// <summary>The sentence of an Ethernet packet above <see cref="AscSource.MaxEthernetRecordSizeLimit"/>.</summary>
     /// <param name="offset">File or stream offset of the packet line.</param>
     /// <param name="size">
-    /// The record size at the first line that crossed the limit (packet line plus continuation lines, joined by one line feed
+    /// The record size at the first line that crossed the limit (packet line plus continuation lines, joined by one
+    /// line feed
     /// each, without carriage returns): every reader stops counting there, so every reader names the same number.
     /// </param>
     /// <param name="maxRecordSize">The limit in effect.</param>
@@ -127,7 +141,8 @@ internal static class AscReadProblems
                 + "and was skipped",
             maxRecordSize);
 
-    /// <summary>The sentence of a packet that outgrew the largest buffer of the stream reader while its limit is off.</summary>
+    /// <summary>The sentence of a packet that outgrew the largest buffer of the stream reader while its limit is
+    /// off.</summary>
     /// <param name="offset">Stream offset of the packet line.</param>
     /// <returns>A plain sentence (no limit was in effect).</returns>
     internal static string RecordBeyondBuffer(long offset) => Invariant(
@@ -156,7 +171,8 @@ internal static class AscReadProblems
     /// <param name="lineType">The line type.</param>
     /// <param name="offset">File or stream offset of the line.</param>
     /// <param name="frameIndex">The frame id the line has (or would have had).</param>
-    /// <param name="channel">The number the channel token holds, or <see langword="null"/> when it is no number.</param>
+    /// <param name="channel">The number the channel token holds, or <see langword="null"/> when it is no
+    /// number.</param>
     /// <returns>One sentence that names the allowed range of the bus.</returns>
     internal static string InvalidChannel(AscLineType lineType, long offset, int frameIndex, long? channel)
     {

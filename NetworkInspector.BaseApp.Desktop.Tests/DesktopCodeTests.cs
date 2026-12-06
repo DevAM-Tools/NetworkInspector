@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop.Tests;
 
@@ -35,7 +36,8 @@ public sealed class LoopbackOriginTests
         await Assert.That(LoopbackOrigin.From(new Uri("http://127.0.0.1:5100/")).IsSameOrigin(new Uri("https://127.0.0.1:5100/"))).IsFalse();
 
     [Test]
-    public async Task DefaultMatchesNothing() => await Assert.That(default(LoopbackOrigin).IsSameOrigin(new Uri("http://127.0.0.1:0/"))).IsFalse();
+    public async Task DefaultMatchesNothing() => await Assert.That(default(LoopbackOrigin).IsSameOrigin(new Uri("http://127.0.0.1:0/")))
+        .IsFalse();
 }
 
 /// <summary>Which addresses may leave the window for the default handler.</summary>
@@ -54,7 +56,8 @@ public sealed class ExternalAddressTests
         await Assert.That(ExternalAddress.IsAllowed(new Uri(address))).IsEqualTo(allowed);
 
     [Test]
-    public async Task RelativeIsRefused() => await Assert.That(ExternalAddress.IsAllowed(new Uri("/x", UriKind.Relative))).IsFalse();
+    public async Task RelativeIsRefused() => await Assert.That(ExternalAddress.IsAllowed(new Uri("/x", UriKind.Relative)))
+        .IsFalse();
 }
 
 /// <summary>The strict page messages of the clipboard bridge.</summary>
@@ -129,7 +132,8 @@ public sealed class DesktopDataFolderTests
             .IsEqualTo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TestApp", "webview"));
 
     [Test]
-    public async Task StoreIdIsStable() => await Assert.That(DesktopDataFolder.StoreIdFor(_Identity)).IsEqualTo(DesktopDataFolder.StoreIdFor(_Identity));
+    public async Task StoreIdIsStable() => await Assert.That(DesktopDataFolder.StoreIdFor(_Identity)).IsEqualTo(
+        DesktopDataFolder.StoreIdFor(_Identity));
 
     [Test]
     public async Task StoreIdDiffersPerIdentity() =>
@@ -143,7 +147,8 @@ public sealed class ShellWindowLayoutTests
     [Test, Property("Card", "TEST-APP-DESKTOP-MAXIMIZED")]
     public async Task MainIsMaximizedFurtherIsNormal()
     {
-        await Assert.That(ShellWindowLayout.For(true)).IsEqualTo(new ShellWindowLayout(WindowState.Maximized, 1280, 720));
+        await Assert.That(ShellWindowLayout.For(true)).IsEqualTo(new ShellWindowLayout(WindowState.Maximized, 1280,
+            720));
         await Assert.That(ShellWindowLayout.For(false)).IsEqualTo(new ShellWindowLayout(WindowState.Normal, 480, 640));
     }
 }
@@ -161,7 +166,8 @@ public sealed class DesktopExtensionsTests
     {
         BaseApplicationBuilder builder = _Builder().UseDesktop();
 
-        await Assert.That(builder.Services.Count(static descriptor => descriptor.ServiceType == typeof(IDesktopShell))).IsEqualTo(1);
+        await Assert.That(builder.Services.Count(static descriptor => descriptor.ServiceType == typeof(IDesktopShell)))
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -169,11 +175,13 @@ public sealed class DesktopExtensionsTests
     {
         BaseApplicationBuilder builder = _Builder().UseDesktop().UseDesktop();
 
-        await Assert.That(builder.Services.Count(static descriptor => descriptor.ServiceType == typeof(IDesktopShell))).IsEqualTo(1);
+        await Assert.That(builder.Services.Count(static descriptor => descriptor.ServiceType == typeof(IDesktopShell)))
+            .IsEqualTo(1);
     }
 
     [Test]
-    public async Task NullBuilderThrows() => await Assert.That(() => DesktopExtensions.UseDesktop(null!)).Throws<ArgumentNullException>();
+    public async Task NullBuilderThrows() => await Assert.That(() => DesktopExtensions.UseDesktop(null!))
+        .Throws<ArgumentNullException>();
 }
 
 /// <summary>The guards of the shell that need no window.</summary>
@@ -187,11 +195,13 @@ public sealed class DesktopShellGuardTests
     [Test]
     public async Task NullPlatformThrows() =>
         await Assert.That(() => new DesktopShell(new ApplicationIdentity("Test.App", "Test Application", "TestApp", "1.0.0"),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, null, null!)).Throws<ArgumentNullException>();
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, null, null!))
+                .Throws<ArgumentNullException>();
 
     [Test]
     public async Task OpenWindowBeforeRunThrows() =>
-        await Assert.That(() => _Shell().OpenWindow(new Uri("http://127.0.0.1:5100/"), "x", static () => { })).Throws<InvalidOperationException>();
+        await Assert.That(() => _Shell().OpenWindow(new Uri("http://127.0.0.1:5100/"), "x", static () => { }))
+            .Throws<InvalidOperationException>();
 
     [Test]
     public async Task OpenWindowNullArgumentsThrow()
@@ -207,12 +217,15 @@ public sealed class DesktopShellGuardTests
     {
         bool found = _Shell().TryCheckWebView(out string? missing);
 
-        await Assert.That(found ? missing is null : missing is WebViewRuntime.WindowsRuntime or WebViewRuntime.MacRuntime or WebViewRuntime.LinuxRuntime)
+        await Assert.That(found
+            ? missing is null
+            : missing is WebViewRuntime.WindowsRuntime or WebViewRuntime.MacRuntime or WebViewRuntime.LinuxRuntime)
             .IsTrue();
     }
 }
 
-/// <summary>An application's opener receives the external addresses the window allows, and never a refused one.</summary>
+/// <summary>An application's opener receives the external addresses the window allows, and never a refused
+/// one.</summary>
 public sealed class ExternalOpenerTests
 {
     /// <summary>A shell of a throwaway identity with the opener.</summary>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using DtdProcessing = System.Xml.DtdProcessing;
 using XmlException = System.Xml.XmlException;
@@ -8,19 +9,31 @@ using XmlReaderSettings = System.Xml.XmlReaderSettings;
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>Checks an application's SVG icon and keeps only drawing markup: the one gate between the SVG text an application passes to
-/// <see cref="ShellBuilder.AddIcon"/> and the <see cref="IconDrawing"/> that <see cref="IconView"/> places into every page.</summary>
-/// <remarks>Security: the markup reaches every page as raw HTML. Threats: script (script element, on* attribute) runs in the shell's
-/// origin; a remote href (use, image) leaks that the page was opened and loads foreign content; foreignObject embeds HTML; a fixed
-/// colour breaks the themes. Mitigation: parse with XmlReader (DtdProcessing.Prohibit, XmlResolver null), allow list of elements and
-/// attributes, colours none or currentColor only, re-serialize only what passed. Rejected: escaping or sanitising by regex (markup
+/// <summary>Checks an application's SVG icon and keeps only drawing markup: the one gate between the SVG text an
+/// application passes to
+/// <see cref="ShellBuilder.AddIcon"/> and the <see cref="IconDrawing"/> that <see cref="IconView"/> places into every
+/// page.</summary>
+/// <remarks>Security: the markup reaches every page as raw HTML. Threats: script (script element, on* attribute) runs
+/// in the shell's
+/// origin; a remote href (use, image) leaks that the page was opened and loads foreign content; foreignObject embeds
+/// HTML; a fixed
+/// colour breaks the themes. Mitigation: parse with XmlReader (DtdProcessing.Prohibit, XmlResolver null), allow list of
+/// elements and
+/// attributes, colours none or currentColor only, re-serialize only what passed. Rejected: escaping or sanitising by
+/// regex (markup
 /// variants slip through). Residual risk: none known; the SVG text is the application's code (no size limit).
-/// <para>Allowed elements: <c>svg</c> (the root only), <c>g</c>, <c>path</c>, <c>circle</c>, <c>ellipse</c>, <c>line</c>,
-/// <c>polyline</c>, <c>polygon</c>, <c>rect</c>, <c>title</c>, in no namespace or the SVG namespace. Allowed attributes:
-/// <c>viewBox</c> (the root only), <c>d</c>, <c>cx</c>, <c>cy</c>, <c>r</c>, <c>rx</c>, <c>ry</c>, <c>x</c>, <c>y</c>, <c>x1</c>,
-/// <c>y1</c>, <c>x2</c>, <c>y2</c>, <c>points</c>, <c>width</c>, <c>height</c>, <c>transform</c>, <c>opacity</c>, <c>fill</c> and
-/// <c>stroke</c> (values <c>none</c> or <c>currentColor</c>), <c>stroke-width</c>, <c>stroke-linecap</c>, <c>stroke-linejoin</c>,
-/// <c>fill-rule</c>, <c>clip-rule</c>, and <c>xmlns</c> with the SVG namespace. Comments and the XML declaration are dropped.</para>
+/// <para>Allowed elements: <c>svg</c> (the root only), <c>g</c>, <c>path</c>, <c>circle</c>, <c>ellipse</c>,
+/// <c>line</c>,
+/// <c>polyline</c>, <c>polygon</c>, <c>rect</c>, <c>title</c>, in no namespace or the SVG namespace. Allowed
+/// attributes:
+/// <c>viewBox</c> (the root only), <c>d</c>, <c>cx</c>, <c>cy</c>, <c>r</c>, <c>rx</c>, <c>ry</c>, <c>x</c>, <c>y</c>,
+/// <c>x1</c>,
+/// <c>y1</c>, <c>x2</c>, <c>y2</c>, <c>points</c>, <c>width</c>, <c>height</c>, <c>transform</c>, <c>opacity</c>,
+/// <c>fill</c> and
+/// <c>stroke</c> (values <c>none</c> or <c>currentColor</c>), <c>stroke-width</c>, <c>stroke-linecap</c>,
+/// <c>stroke-linejoin</c>,
+/// <c>fill-rule</c>, <c>clip-rule</c>, and <c>xmlns</c> with the SVG namespace. Comments and the XML declaration are
+/// dropped.</para>
 /// <para>Stateless; thread-safe. Cost: one parse per icon at build, not on the render path.
 /// Sync: NetworkInspector.BaseApp/README.md § Application icons (the allowed SVG and the reasons).</para></remarks>
 /// <seealso cref="IconCatalog"/>
@@ -32,7 +45,8 @@ internal static class ApplicationIconCheck
     /// <summary>The SVG namespace: the only namespace an icon's elements and its <c>xmlns</c> may name.</summary>
     private const string _SvgNamespace = "http://www.w3.org/2000/svg";
 
-    /// <summary>The drawing elements below the root (ordinal: XML names are case-sensitive, and SVG's are lower-case).</summary>
+    /// <summary>The drawing elements below the root (ordinal: XML names are case-sensitive, and SVG's are
+    /// lower-case).</summary>
     private static readonly FrozenSet<string> _Elements =
         new[] { "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "title" }.ToFrozenSet(StringComparer.Ordinal);
 
@@ -43,11 +57,13 @@ internal static class ApplicationIconCheck
         "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "fill-rule", "clip-rule",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    /// <summary>The elements that embed a document, matched ignoring case so a variant still gets the precise reason.</summary>
+    /// <summary>The elements that embed a document, matched ignoring case so a variant still gets the precise
+    /// reason.</summary>
     private static readonly FrozenSet<string> _Documents =
         new[] { "foreignObject", "iframe", "object", "embed" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The reasons of a refusal in the order they are checked: a lower rank wins over a higher one wherever it appears.</summary>
+    /// <summary>The reasons of a refusal in the order they are checked: a lower rank wins over a higher one wherever it
+    /// appears.</summary>
     private enum Rank
     {
         /// <summary>No problem.</summary>
@@ -80,20 +96,26 @@ internal static class ApplicationIconCheck
     /// <param name="name">The icon name, for the sentence (checked by the caller).</param>
     /// <param name="svg">The SVG text: one <c>svg</c> root element.</param>
     /// <param name="drawing">The drawing when the method returns <see langword="true"/>: the root's <c>viewBox</c> (or
-    /// <see cref="IconCatalog.DefaultViewBox"/>) and the re-serialized inner markup; the root's other allowed attributes but
+    /// <see cref="IconCatalog.DefaultViewBox"/>) and the re-serialized inner markup; the root's other allowed
+    /// attributes but
     /// <c>width</c> and <c>height</c> (the shell sizes the icon) move onto a <c>g</c> around it.</param>
-    /// <param name="problem">The sentence when the method returns <see langword="false"/>: <c>The icon {name} {reason}.</c>, with the
-    /// reasons checked in this order: not one SVG image, a script element, an event attribute, an external reference, an embedded
-    /// document, another element, attribute, text, or processing instruction, a colour other than none or currentColor.</param>
+    /// <param name="problem">The sentence when the method returns <see langword="false"/>:
+    /// <c>The icon {name} {reason}.</c>, with the
+    /// reasons checked in this order: not one SVG image, a script element, an event attribute, an external reference,
+    /// an embedded
+    /// document, another element, attribute, text, or processing instruction, a colour other than none or
+    /// currentColor.</param>
     /// <returns><see langword="true"/> when the icon is one plain SVG image.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> or <paramref name="svg"/> is null.</exception>
-    internal static bool TryClean(string name, string svg, [NotNullWhen(true)] out IconDrawing? drawing, [NotNullWhen(false)] out string? problem)
+    internal static bool TryClean(string name, string svg, [NotNullWhen(true)] out IconDrawing? drawing, [NotNullWhen(
+        false)] out string? problem)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(svg);
         drawing = null;
 
-        // Security: no DTD (no entity expansion, no external entity) and no resolver (nothing is fetched); a malformed document, a
+        // Security: no DTD (no entity expansion, no external entity) and no resolver (nothing is fetched); a malformed
+        // document, a
         // DOCTYPE, or a second root throws and is not one SVG image.
         XmlReaderSettings settings = new()
         {
@@ -142,9 +164,11 @@ internal static class ApplicationIconCheck
 
     #region Scan
 
-    /// <summary>One walk over the parsed SVG: the best-ranked problem and the re-serialized markup of what passed.</summary>
+    /// <summary>One walk over the parsed SVG: the best-ranked problem and the re-serialized markup of what
+    /// passed.</summary>
     /// <param name="capacity">The length of the SVG text, the first size of the output.</param>
-    /// <remarks>Not thread-safe; one per check. Invariant: once a problem is found nothing more is written, and the output is used
+    /// <remarks>Not thread-safe; one per check. Invariant: once a problem is found nothing more is written, and the
+    /// output is used
     /// only without a problem, so every written element and attribute passed the allow list.</remarks>
     private sealed class Scan(int capacity)
     {
@@ -169,13 +193,15 @@ internal static class ApplicationIconCheck
         /// <summary>The reason of the best-ranked problem, or null for none.</summary>
         internal string? Problem { get; private set; }
 
-        /// <summary>The inner markup, wrapped in a <c>g</c> with the root's presentation attributes when it has any.</summary>
+        /// <summary>The inner markup, wrapped in a <c>g</c> with the root's presentation attributes when it has
+        /// any.</summary>
         /// <returns>The markup.</returns>
         internal string Inner() => _Wrapper.Length == 0
             ? _Inner.ToString()
             : string.Concat("<g", _Wrapper, ">", _Inner.ToString(), "</g>");
 
-        /// <summary>Reads the whole document: a later part can hold a problem of a better rank, or break the XML.</summary>
+        /// <summary>Reads the whole document: a later part can hold a problem of a better rank, or break the
+        /// XML.</summary>
         /// <param name="reader">The reader on the SVG text.</param>
         /// <exception cref="XmlException">The text is not well-formed XML or holds a DOCTYPE.</exception>
         internal void Run(XmlReader reader)
@@ -186,7 +212,8 @@ internal static class ApplicationIconCheck
                 {
                     case XmlNodeType.Element when !IsSvg:
                         // The root decides "one SVG image": anything but svg in no or the SVG namespace stops the scan.
-                        if (!string.Equals(reader.LocalName, "svg", StringComparison.Ordinal) || !_IsSvgNamespace(reader.NamespaceURI))
+                        if (!string.Equals(reader.LocalName, "svg", StringComparison.Ordinal) || !_IsSvgNamespace(reader
+                            .NamespaceURI))
                         {
                             return;
                         }
@@ -216,7 +243,8 @@ internal static class ApplicationIconCheck
             }
         }
 
-        /// <summary>Checks the root's attributes: <c>viewBox</c> kept apart, <c>width</c> and <c>height</c> dropped, every other allowed
+        /// <summary>Checks the root's attributes: <c>viewBox</c> kept apart, <c>width</c> and <c>height</c> dropped,
+        /// every other allowed
         /// attribute kept for the wrapping <c>g</c>.</summary>
         /// <param name="reader">The reader on the root element.</param>
         private void _Root(XmlReader reader)
@@ -242,7 +270,8 @@ internal static class ApplicationIconCheck
         /// <param name="reader">The reader on the element.</param>
         private void _Element(XmlReader reader)
         {
-            // Security: a script runs in the shell's origin; an embedded document brings HTML along. Both get their precise reason
+            // Security: a script runs in the shell's origin; an embedded document brings HTML along. Both get their
+            // precise reason
             // in any case, every other element outside the list its own.
             string local = reader.LocalName;
             if (string.Equals(local, "script", StringComparison.OrdinalIgnoreCase))
@@ -258,7 +287,8 @@ internal static class ApplicationIconCheck
                 _Report(Rank.Other, Invariant($"holds element {WebMessages.Clip(reader.Name)}, which an icon may not use"));
             }
 
-            // The attributes are checked on every element, refused or not, so a better-ranked problem among them still wins.
+            // The attributes are checked on every element, refused or not, so a better-ranked problem among them still
+            // wins.
             bool empty = reader.IsEmptyElement;
             StringBuilder attributes = new();
             while (reader.MoveToNextAttribute())
@@ -270,7 +300,8 @@ internal static class ApplicationIconCheck
             }
 
             _ = reader.MoveToElement();
-            // A refused element or attribute set a problem above, so the writes below write nothing (the class invariant).
+            // A refused element or attribute set a problem above, so the writes below write nothing (the class
+            // invariant).
             _Write("<", local, attributes.ToString());
             _Write(empty ? "/>" : ">", string.Empty, string.Empty);
             if (!empty)
@@ -281,7 +312,8 @@ internal static class ApplicationIconCheck
 
         /// <summary>Checks the attribute the reader is on.</summary>
         /// <param name="reader">The reader on an attribute.</param>
-        /// <returns><see langword="true"/> when the attribute passed and is written (an <c>xmlns</c> of the SVG namespace passes and is
+        /// <returns><see langword="true"/> when the attribute passed and is written (an <c>xmlns</c> of the SVG
+        /// namespace passes and is
         /// not written).</returns>
         private bool _CheckAttribute(XmlReader reader)
         {
@@ -289,8 +321,10 @@ internal static class ApplicationIconCheck
             string local = reader.LocalName;
             string value = reader.Value;
 
-            // Namespace declarations: only the SVG namespace; the re-serialized markup lives in the page's SVG context and needs none.
-            if (string.Equals(reader.Prefix, "xmlns", StringComparison.Ordinal) || string.Equals(name, "xmlns", StringComparison.Ordinal))
+            // Namespace declarations: only the SVG namespace; the re-serialized markup lives in the page's SVG context
+            // and needs none.
+            if (string.Equals(reader.Prefix, "xmlns", StringComparison.Ordinal) || string.Equals(name, "xmlns", StringComparison
+                .Ordinal))
             {
                 if (!string.Equals(value, _SvgNamespace, StringComparison.Ordinal))
                 {
@@ -300,7 +334,8 @@ internal static class ApplicationIconCheck
                 return false;
             }
 
-            // Security: an event attribute runs script; an href in any namespace (xlink:href too) fetches or points somewhere, so even a
+            // Security: an event attribute runs script; an href in any namespace (xlink:href too) fetches or points
+            // somewhere, so even a
             // local #reference is refused (no use element is allowed anyway).
             if (local.StartsWith("on", StringComparison.OrdinalIgnoreCase))
             {
@@ -320,7 +355,8 @@ internal static class ApplicationIconCheck
                 return false;
             }
 
-            // A fixed colour would ignore the theme: the icon draws in the text colour of its place, like a bundled icon.
+            // A fixed colour would ignore the theme: the icon draws in the text colour of its place, like a bundled
+            // icon.
             if (local is "fill" or "stroke" && !_IsAllowedColour(value))
             {
                 _Report(Rank.Colour, Invariant($"uses the colour {WebMessages.Clip(value)}; icons draw in currentColor"));
@@ -330,7 +366,8 @@ internal static class ApplicationIconCheck
             return true;
         }
 
-        /// <summary>Takes a text node: the text of a <c>title</c> is written escaped; other text outside white space is refused.</summary>
+        /// <summary>Takes a text node: the text of a <c>title</c> is written escaped; other text outside white space is
+        /// refused.</summary>
         /// <param name="value">The text.</param>
         private void _Text(string value)
         {
@@ -362,7 +399,8 @@ internal static class ApplicationIconCheck
             }
         }
 
-        /// <summary>Keeps a problem when it ranks better than the one found so far (the first one of a rank stays).</summary>
+        /// <summary>Keeps a problem when it ranks better than the one found so far (the first one of a rank
+        /// stays).</summary>
         /// <param name="rank">Its rank.</param>
         /// <param name="reason">Its reason.</param>
         private void _Report(Rank rank, string reason)
@@ -385,13 +423,15 @@ internal static class ApplicationIconCheck
     private static bool _IsSvgNamespace(string namespaceUri) =>
         namespaceUri.Length == 0 || string.Equals(namespaceUri, _SvgNamespace, StringComparison.Ordinal);
 
-    /// <summary>Whether a fill or stroke value draws in the text colour or not at all (CSS keywords ignore case).</summary>
+    /// <summary>Whether a fill or stroke value draws in the text colour or not at all (CSS keywords ignore
+    /// case).</summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> for <c>none</c> or <c>currentColor</c>.</returns>
     private static bool _IsAllowedColour(string value)
     {
         ReadOnlySpan<char> trimmed = value.AsSpan().Trim();
-        return trimmed.Equals("none", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("currentColor", StringComparison.OrdinalIgnoreCase);
+        return trimmed.Equals("none", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("currentColor", StringComparison
+            .OrdinalIgnoreCase);
     }
 
     /// <summary>Appends <c> name="value"</c> with the value escaped.</summary>
@@ -405,12 +445,15 @@ internal static class ApplicationIconCheck
         _ = output.Append('"');
     }
 
-    /// <summary>Appends a parsed text or attribute value escaped for HTML and XML: <c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c>,
+    /// <summary>Appends a parsed text or attribute value escaped for HTML and XML: <c>&amp;</c>, <c>&lt;</c>,
+    /// <c>&gt;</c>,
     /// <c>"</c>, and <c>'</c> become references.</summary>
     /// <param name="output">The output.</param>
     /// <param name="value">The value.</param>
-    /// <remarks>Security: the reader expanded every reference, so a value can hold a quote or an angle bracket again; escaping on
-    /// the way out keeps it a value. Rejected: writing the original text (its references would need a second parser to trust).</remarks>
+    /// <remarks>Security: the reader expanded every reference, so a value can hold a quote or an angle bracket again;
+    /// escaping on
+    /// the way out keeps it a value. Rejected: writing the original text (its references would need a second parser to
+    /// trust).</remarks>
     private static void _AppendEscaped(StringBuilder output, string value)
     {
         foreach (char c in value)

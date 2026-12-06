@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.DuckDb;
 
 /// <summary>
-/// Tests for a batch whose write fails inside the database: its transaction is rolled back, the batch is dropped, and the
-/// counters say which packets were lost. A second connection creates the table of one field with a primary key and the row
-/// of one chosen packet, so a batch that contains this packet fails on a duplicate key while every other batch is written.
-/// The writer thread reports a failure through the caller's thread, so each test reads the counters at a point where the
+/// Tests for a batch whose write fails inside the database: its transaction is rolled back, the batch is dropped, and
+/// the
+/// counters say which packets were lost. A second connection creates the table of one field with a primary key and the
+/// row
+/// of one chosen packet, so a batch that contains this packet fails on a duplicate key while every other batch is
+/// written.
+/// The writer thread reports a failure through the caller's thread, so each test reads the counters at a point where
+/// the
 /// failure is certain to be reported (a later packet, or the end of the export).
 /// </summary>
 [Category("Slow")]
@@ -19,8 +24,10 @@ internal sealed class DuckDbExporterFlushFailureTests
     }
 
     /// <summary>
-    /// Creates the table of one numeric field with the layout the exporter expects (no optional columns), a primary key on
-    /// (packet id, node id), and the row of <paramref name="rejected"/>. Writing a batch that contains this packet fails
+    /// Creates the table of one numeric field with the layout the exporter expects (no optional columns), a primary key
+    /// on
+    /// (packet id, node id), and the row of <paramref name="rejected"/>. Writing a batch that contains this packet
+    /// fails
     /// inside the batch's transaction on the duplicate key, after its packet rows were appended.
     /// </summary>
     /// <param name="connection">Second connection to the database file.</param>
@@ -55,7 +62,8 @@ internal sealed class DuckDbExporterFlushFailureTests
             .WithContent(ExportContents.Hierarchy());
 
     /// <summary>
-    /// Three packets per batch: the first batch contains the blocked packet and fails, the second does not. The failed batch is
+    /// Three packets per batch: the first batch contains the blocked packet and fails, the second does not. The failed
+    /// batch is
     /// dropped and counted as skipped, the export goes on, and the second batch is written.
     /// </summary>
     [Test]
@@ -81,7 +89,8 @@ internal sealed class DuckDbExporterFlushFailureTests
                 messages.Add(args.Message);
             };
 
-            // The first packet creates the database; then the second packet is blocked from a second connection, before the
+            // The first packet creates the database; then the second packet is blocked from a second connection, before
+            // the
             // first batch is handed to the writer.
             exporter.OnPacket(packets[0]);
             using DuckDBConnection other = new(_ConnectionString(path));
@@ -113,9 +122,12 @@ internal sealed class DuckDbExporterFlushFailureTests
     }
 
     /// <summary>
-    /// Two packets per batch: the first batch fails. The hand-off of the second batch waits until the writer returned the
-    /// first, so the failure is certainly queued when the fourth packet after the blocked one returns. In tolerant mode the
-    /// packet after that (or an earlier one, when the writer was faster) reports it: the packets leave the written count and
+    /// Two packets per batch: the first batch fails. The hand-off of the second batch waits until the writer returned
+    /// the
+    /// first, so the failure is certainly queued when the fourth packet after the blocked one returns. In tolerant mode
+    /// the
+    /// packet after that (or an earlier one, when the writer was faster) reports it: the packets leave the written
+    /// count and
     /// exactly one event is raised.
     /// </summary>
     [Test]
@@ -149,7 +161,8 @@ internal sealed class DuckDbExporterFlushFailureTests
     }
 
     /// <summary>
-    /// Strict mode: a packet after the failed batch is refused, and the error is latched without an event. The refusal comes at
+    /// Strict mode: a packet after the failed batch is refused, and the error is latched without an event. The refusal
+    /// comes at
     /// the third packet at the earliest and at the fifth at the latest (see the tolerant test), so the loop is bounded.
     /// </summary>
     [Test]
@@ -247,7 +260,8 @@ internal sealed class DuckDbExporterFlushFailureTests
     }
 
     /// <summary>
-    /// A long export with many small batches writes every packet exactly once and in packet-id order: the hand-off between the
+    /// A long export with many small batches writes every packet exactly once and in packet-id order: the hand-off
+    /// between the
     /// caller's thread and the writer thread loses and duplicates nothing.
     /// </summary>
     [Test]
@@ -260,7 +274,8 @@ internal sealed class DuckDbExporterFlushFailureTests
         Packet[] packets = PacketGenerators.CreateEthernetUdpPackets(200);
         int written;
 
-        using (DuckDbExporter exporter = DuckDbExporter.CreateBuilder().ToFile(path).WithMaxPacketsPerBlock(7).WithWriteMode(mode).Build())
+        using (DuckDbExporter exporter = DuckDbExporter.CreateBuilder().ToFile(path).WithMaxPacketsPerBlock(7)
+            .WithWriteMode(mode).Build())
         {
             foreach (Packet packet in packets)
             {

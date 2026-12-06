@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Headers;
 
@@ -20,7 +21,8 @@ internal sealed class HeaderWriteTests
     /// <summary>Marker byte that the writer must overwrite inside the header and leave untouched after it.</summary>
     private const byte _Marker = 0xEE;
 
-    /// <summary>First MAC address, AA:BB:CC:DD:EE:FF; distinct from <see cref="_MacB"/> so a swapped field fails.</summary>
+    /// <summary>First MAC address, AA:BB:CC:DD:EE:FF; distinct from <see cref="_MacB"/> so a swapped field
+    /// fails.</summary>
     private static readonly MacAddress _MacA = MacAddress.FromBytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]);
 
     /// <summary>Second MAC address, 00:11:22:33:44:55.</summary>
@@ -86,7 +88,8 @@ internal sealed class HeaderWriteTests
             layer);
     }
 
-    /// <summary>IPv4 with DF set and a pinned protocol: version/IHL, identification, flags, TTL, protocol, addresses.</summary>
+    /// <summary>IPv4 with DF set and a pinned protocol: version/IHL, identification, flags, TTL, protocol,
+    /// addresses.</summary>
     [Test]
     public async Task Ipv4WritesWireBytes()
     {
@@ -192,7 +195,8 @@ internal sealed class HeaderWriteTests
             layer);
     }
 
-    /// <summary>TCP header without options: ports, sequence and acknowledgment numbers, flags, window, urgent pointer.</summary>
+    /// <summary>TCP header without options: ports, sequence and acknowledgment numbers, flags, window, urgent
+    /// pointer.</summary>
     [Test]
     public async Task TcpWritesWireBytes()
     {

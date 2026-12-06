@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -35,10 +36,12 @@ public sealed class SignalMessageValueSet
     /// <summary>The layout this value set is bound to; the layer constructor rejects any other layout.</summary>
     private readonly SignalMessageLayout _Layout;
 
-    /// <summary>Physical values by signal or selector name (ordinal); a name is never in both this and <see cref="_Raw"/>.</summary>
+    /// <summary>Physical values by signal or selector name (ordinal); a name is never in both this and
+    /// <see cref="_Raw"/>.</summary>
     private readonly Dictionary<string, double> _Physical = new(StringComparer.Ordinal);
 
-    /// <summary>Raw bit values by signal or selector name (ordinal); a name is never in both this and <see cref="_Physical"/>.</summary>
+    /// <summary>Raw bit values by signal or selector name (ordinal); a name is never in both this and
+    /// <see cref="_Physical"/>.</summary>
     private readonly Dictionary<string, ulong> _Raw = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -46,11 +49,13 @@ public sealed class SignalMessageValueSet
     /// returned object is the builder; chain <see cref="Set(string, double)"/>
     /// / <see cref="SetRaw(string, ulong)"/> to populate it.
     /// </summary>
-    /// <param name="layout">Layout the values belong to; the same instance must be passed to the layer constructor.</param>
+    /// <param name="layout">Layout the values belong to; the same instance must be passed to the layer
+    /// constructor.</param>
     /// <returns>An empty value set bound to <paramref name="layout"/>.</returns>
     public static SignalMessageValueSet For(SignalMessageLayout layout) => new(layout);
 
-    /// <summary>Creates an empty value set bound to <paramref name="layout"/>; reached only through <see cref="For"/>.</summary>
+    /// <summary>Creates an empty value set bound to <paramref name="layout"/>; reached only through
+    /// <see cref="For"/>.</summary>
     /// <param name="layout">Layout the values belong to.</param>
     private SignalMessageValueSet(SignalMessageLayout layout)
     {
@@ -67,10 +72,12 @@ public sealed class SignalMessageValueSet
     /// <summary>
     /// Stores a physical (post-scaled) value for the signal called
     /// <paramref name="signalName"/>. The encoder applies the inverse linear
-    /// scaling <c>(physical − offset) / factor</c>. For factor zero, only the offset is representable and encodes as raw zero.
+    /// scaling <c>(physical − offset) / factor</c>. For factor zero, only the offset is representable and encodes as
+    /// raw zero.
     /// </summary>
     /// <param name="signalName">Signal or selector name; replaces a raw value stored under the same name.</param>
-    /// <param name="value">Physical value; the layer constructor rejects NaN, infinities and values that do not fit.</param>
+    /// <param name="value">Physical value; the layer constructor rejects NaN, infinities and values that do not
+    /// fit.</param>
     /// <returns>The same instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="signalName"/> is <see langword="null"/>.</exception>
     public SignalMessageValueSet Set(string signalName, double value)
@@ -114,7 +121,8 @@ public sealed class SignalMessageValueSet
     /// <param name="physical">The stored physical value; 0 when the method returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when a physical value is stored under <paramref name="signalName"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="signalName"/> is <see langword="null"/>.</exception>
-    public bool TryGetPhysical(string signalName, out double physical) => _Physical.TryGetValue(signalName, out physical);
+    public bool TryGetPhysical(string signalName, out double physical) => _Physical.TryGetValue(signalName,
+        out physical);
 
     #endregion
 }

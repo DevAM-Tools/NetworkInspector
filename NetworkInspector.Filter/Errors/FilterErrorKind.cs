@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Errors;
 
@@ -56,10 +57,12 @@ public enum FilterErrorKind : byte
     /// <summary>Error raised while evaluating a packet.</summary>
     RuntimeError = 10,
 
-    /// <summary>A stateful filter was queried with a packet id below the highest evaluated id without a preceding state reset.</summary>
+    /// <summary>A stateful filter was queried with a packet id below the highest evaluated id without a preceding state
+    /// reset.</summary>
     OutOfOrder = 11,
 
-    /// <summary>The packet was parsed with <see cref="NetworkInspector.Core.FieldTreeMode.Skip"/> and has no field tree to evaluate.</summary>
+    /// <summary>The packet was parsed with <see cref="NetworkInspector.Core.FieldTreeMode.Skip"/> and has no field tree
+    /// to evaluate.</summary>
     NoFieldTree = 12,
 
     /// <summary>The expression selects a subtree, which the tree-free observer cannot run.</summary>

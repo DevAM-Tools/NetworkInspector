@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>
 /// A plugin whose type initializer writes <c>static-ctor-ran.txt</c> next to its own assembly file, so a test can prove
-/// that scanning the file ran no plugin code. It states a host requirement, so the same scan proves that the requirement
+/// that scanning the file ran no plugin code. It states a host requirement, so the same scan proves that the
+/// requirement
 /// is read from metadata too. Healthy otherwise; contributes nothing.
 /// </summary>
 [PluginEntry("test.staticmarker", "Static marker", "Writes a marker file when its type initializer runs.")]

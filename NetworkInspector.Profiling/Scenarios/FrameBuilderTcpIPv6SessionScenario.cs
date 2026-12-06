@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -64,7 +65,8 @@ internal sealed class FrameBuilderTcpIPv6SessionScenario : FrameBuilderScenarioB
     public override void Run()
     {
         Span<byte> dst = _Buffer;
-        using Session<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv6Layer, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, NoInterceptor> session
+        using Session<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv6Layer, StatelessStack<EthernetLayer,
+            StackEnd>>>, NoTrailer, NoInterceptor> session
             = _Stack.OpenSession();
 
         for (int i = 0; i < _FrameCount; i++)

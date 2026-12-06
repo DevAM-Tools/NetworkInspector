@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs;
 
 /// <summary>
-/// What a job's work receives: its id, the token that a cancel fires, and the progress it reports. Created by the manager once
+/// What a job's work receives: its id, the token that a cancel fires, and the progress it reports. Created by the
+/// manager once
 /// per job. Thread-safe: the members are immutable; <see cref="Progress"/> has its own contract (one writer).
 /// </summary>
 public sealed class JobContext

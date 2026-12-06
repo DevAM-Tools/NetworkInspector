@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -16,7 +17,8 @@ namespace NetworkInspector.Protocols.Tests;
 /// </summary>
 internal static class ConcurrentMaterialization
 {
-    /// <summary>Number of parallel parses per frame; large enough to overlap on a multi-core machine, small enough to stay well below 100 ms.</summary>
+    /// <summary>Number of parallel parses per frame; large enough to overlap on a multi-core machine, small enough to
+    /// stay well below 100 ms.</summary>
     private const int _TasksPerFrame = 8;
 
     /// <summary>
@@ -29,7 +31,8 @@ internal static class ConcurrentMaterialization
         using Stack stack = ProtocolTestHelper.BuildStack();
 
         // Reference snapshots, taken on this thread before any concurrency starts.
-        PacketFieldComparer.PacketFieldSnapshot[] snapshots = new PacketFieldComparer.PacketFieldSnapshot[frames.Length];
+        PacketFieldComparer.PacketFieldSnapshot[] snapshots = new PacketFieldComparer.PacketFieldSnapshot[frames
+            .Length];
         for (int i = 0; i < frames.Length; i++)
         {
             Packet reference = ProtocolTestHelper.ParseFrame(stack, frames[i], i, Timestamp.FromMillis(i));
@@ -42,12 +45,15 @@ internal static class ConcurrentMaterialization
             for (int repeat = 0; repeat < _TasksPerFrame; repeat++)
             {
                 int capturedFrame = frameIndex;
-                // A repeat parses the same packet id again (a replay): first parses of new ids must be sequential on one
+                // A repeat parses the same packet id again (a replay): first parses of new ids must be sequential on
+                // one
                 // stack, replays may run concurrently, which is the contract the lazy populators are exercised under.
                 tasks.Add(Task.Run(async () =>
                 {
-                    Packet packet = ProtocolTestHelper.ParseFrame(stack, frames[capturedFrame], capturedFrame, Timestamp.FromMillis(capturedFrame));
-                    await PacketFieldComparer.AssertMatchesSnapshot(stack, snapshots[capturedFrame], packet).ConfigureAwait(false);
+                    Packet packet = ProtocolTestHelper.ParseFrame(stack, frames[capturedFrame], capturedFrame, Timestamp
+                        .FromMillis(capturedFrame));
+                    await PacketFieldComparer.AssertMatchesSnapshot(stack, snapshots[capturedFrame], packet)
+                        .ConfigureAwait(false);
                 }));
             }
         }

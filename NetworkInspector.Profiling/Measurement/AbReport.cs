@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
@@ -14,13 +15,15 @@ internal enum ReportStatistic
 
 /// <summary>
 /// Turns an A/B CSV into a Markdown comparison and a gate verdict.
-/// <para>Per scenario s: Δs = throughput(B) / throughput(A) − 1 using the selected statistic. limit_s = max(floor, noise_s)
+/// <para>Per scenario s: Δs = throughput(B) / throughput(A) − 1 using the selected statistic. limit_s = max(floor,
+/// noise_s)
 /// with noise_s from an A/A CSV (0 when absent). The gate uses the geometric mean of eligible throughput ratios.
 /// PASS when geomean ≥ minImprovement and every scenario in S has Δs ≥ −limit_s. Defaults: floor 2 %,
 /// minImprovement +3 %; <c>--floor</c> and <c>--min-improvement</c> override them (for example a "no regression beyond
 /// 10 %" gate is <c>--floor 0.1 --min-improvement -0.1</c>).</para>
 /// <para>Memory: scenarios that report retained bytes per unit get a separate retained-memory table (median per
-/// variant in median mode, fastest observation in best mode). Retained memory is informational and never part of the gate.</para>
+/// variant in median mode, fastest observation in best mode). Retained memory is informational and never part of the
+/// gate.</para>
 /// <para>Exit codes: 0 PASS, 3 FAIL, 4 re-measure unstable scenarios in best mode, 1 invalid input.</para>
 /// <para><b>Thread-safety:</b> stateless; all members are pure functions of their inputs except the file output.</para>
 /// </summary>
@@ -31,7 +34,8 @@ internal static class AbReport
     /// <summary>Default smallest geometric-mean improvement a candidate needs (+3 %).</summary>
     internal const double MinImprovement = 0.03;
 
-    /// <summary>Default smallest per-scenario regression limit (2 %); noisier scenarios use their A/A noise instead.</summary>
+    /// <summary>Default smallest per-scenario regression limit (2 %); noisier scenarios use their A/A noise
+    /// instead.</summary>
     internal const double MinRegressionLimit = 0.02;
 
     private const int _ExitPass = 0;
@@ -51,7 +55,8 @@ internal static class AbReport
     /// <param name="set">Gate set; <see langword="null"/> gates every compared scenario.</param>
     /// <param name="outMd">Markdown output path.</param>
     /// <param name="title">Report title.</param>
-    /// <param name="minImprovement">Smallest geometric-mean Δ that passes, in [−1, 1] (validated by the caller).</param>
+    /// <param name="minImprovement">Smallest geometric-mean Δ that passes, in [−1, 1] (validated by the
+    /// caller).</param>
     /// <param name="floor">Smallest per-scenario regression limit, in [0, 1] (validated by the caller).</param>
     /// <param name="statistic">Metric selection for each variant.</param>
     /// <param name="stableLimit">Largest relative gap between the fastest and runner-up.</param>
@@ -141,7 +146,8 @@ internal static class AbReport
     internal static Dictionary<string, double> ComputeNoise(List<MeasurementRow> aa)
     {
         Dictionary<string, double> noise = new(StringComparer.Ordinal);
-        foreach (IGrouping<string, MeasurementRow> group in aa.GroupBy(static r => r.Measurement.Scenario, StringComparer.Ordinal))
+        foreach (IGrouping<string, MeasurementRow> group in aa.GroupBy(static r => r.Measurement.Scenario,
+            StringComparer.Ordinal))
         {
             double[] values = [.. group.Select(static r => r.Measurement.Throughput)];
             double median = Median(values);
@@ -262,7 +268,8 @@ internal static class AbReport
         return result;
     }
 
-    /// <summary>Median of <paramref name="values"/>: copies, sorts, and averages the middle pair for even counts.</summary>
+    /// <summary>Median of <paramref name="values"/>: copies, sorts, and averages the middle pair for even
+    /// counts.</summary>
     /// <exception cref="ArgumentException"><paramref name="values"/> is empty.</exception>
     internal static double Median(ReadOnlySpan<double> values)
     {
@@ -301,7 +308,8 @@ internal static class AbReport
     #region Private helpers
 
     /// <summary>Returns the first run attaining the maximum throughput.</summary>
-    private static MeasurementRow _Fastest(MeasurementRow[] rows) => rows.MaxBy(static row => row.Measurement.Throughput);
+    private static MeasurementRow _Fastest(MeasurementRow[] rows) => rows.MaxBy(static row => row.Measurement
+        .Throughput);
 
     /// <summary>Whether the top two throughputs differ by at most the given fraction of the fastest.</summary>
     internal static bool IsStable(ReadOnlySpan<MeasurementRow> runs, double limit)
@@ -368,7 +376,8 @@ internal static class AbReport
         return (max - min) / _MedianOf(rows, static m => m.Throughput);
     }
 
-    private static List<ScenarioComparison> _SelectSet(List<ScenarioComparison> comparisons, IReadOnlyList<string>? set, out string error)
+    private static List<ScenarioComparison> _SelectSet(List<ScenarioComparison> comparisons, IReadOnlyList<string>? set,
+        out string error)
     {
         error = string.Empty;
         if (set is null)
@@ -430,7 +439,8 @@ internal static class AbReport
 
         // Rows marked with * belong to the gate set; the rest are informational.
         HashSet<string> gateNames = new(gateSet.Select(static c => c.Scenario), StringComparer.Ordinal);
-        using StreamWriter writer = new(outMd, append: false, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        using StreamWriter writer = new(outMd, append: false, new System.Text.UTF8Encoding(
+            encoderShouldEmitUTF8Identifier: false));
         writer.WriteLine(Invariant($"# {title}"));
         writer.WriteLine();
         writer.WriteLine(best
@@ -556,8 +566,10 @@ internal static class AbReport
 /// <param name="Gen2B">Representative gen-2 collections of B.</param>
 /// <param name="PauseA">Representative GC pause time percentage of A.</param>
 /// <param name="PauseB">Representative GC pause time percentage of B.</param>
-/// <param name="RetainedA">Representative finite retained bytes per unit of A, or NaN when A does not measure it.</param>
-/// <param name="RetainedB">Representative finite retained bytes per unit of B, or NaN when B does not measure it.</param>
+/// <param name="RetainedA">Representative finite retained bytes per unit of A, or NaN when A does not measure
+/// it.</param>
+/// <param name="RetainedB">Representative finite retained bytes per unit of B, or NaN when B does not measure
+/// it.</param>
 internal readonly record struct ScenarioComparison(
     string Scenario,
     string WorkUnit,

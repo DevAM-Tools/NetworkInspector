@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using IconRows = Sample.Application.Pages.GalleryPage.IconRows;
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
-/// <summary>The rows of the Gallery's icon catalog: every bundled icon until a search, then the icons whose name holds the search text,
+/// <summary>The rows of the Gallery's icon catalog: every bundled icon until a search, then the icons whose name holds
+/// the search text,
 /// each search a replacement the lists see; and the card's texts in both languages.</summary>
 /// <remarks>Host effect: Contained (in-process).</remarks>
 public sealed class GalleryIconRowsTests
@@ -47,7 +49,8 @@ public sealed class GalleryIconRowsTests
 
         await Assert.That(names).IsEquivalentTo(expected, CollectionOrdering.Matching);
         await Assert.That(names).Contains("plug");
-        await Assert.That(changes).IsEquivalentTo([new RowSourceChange(expected.Length, 2, true)], CollectionOrdering.Matching);
+        await Assert.That(changes).IsEquivalentTo([new RowSourceChange(expected.Length, 2, true)], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -83,9 +86,11 @@ public sealed class GalleryIconRowsTests
         int negative = await rows.ReadAsync(-1, buffer, CancellationToken.None);
 
         await Assert.That(first).IsEqualTo((int)Math.Min(4, count));
-        await Assert.That(firstName).IsEqualTo(Icons.Names.First(static name => name.Contains("plug", StringComparison.Ordinal)));
+        await Assert.That(firstName).IsEqualTo(Icons.Names.First(static name => name.Contains("plug", StringComparison
+            .Ordinal)));
         await Assert.That(last).IsEqualTo(1);
-        await Assert.That(lastName).IsEqualTo(Icons.Names.Last(static name => name.Contains("plug", StringComparison.Ordinal)));
+        await Assert.That(lastName).IsEqualTo(Icons.Names.Last(static name => name.Contains("plug", StringComparison
+            .Ordinal)));
         await Assert.That((past, negative)).IsEqualTo((0, 0));
     }
 

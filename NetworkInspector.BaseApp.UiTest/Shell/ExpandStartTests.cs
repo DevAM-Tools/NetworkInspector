@@ -1,28 +1,41 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using Icons = NetworkInspector.BaseApp.Components.Shared.Icons;
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Every control that opens and closes something in place stands first in its line and draws one icon pair across the base:
-/// the groups of Settings, the license entries of About, the contribution groups of the sample plugin's details, the entries of the
+/// <summary>Every control that opens and closes something in place stands first in its line and draws one icon pair
+/// across the base:
+/// the groups of Settings, the license entries of About, the contribution groups of the sample plugin's details, the
+/// entries of the
 /// sample's Gallery entry list, and the branches of the app menu's drawer, at 1280 and at 390 px.</summary>
-/// <remarks>Contained: a headless browser and the in-process sample with its own settings folder. At 1280 px the app menu has no drawer:
-/// its branches fly out beside their parent, so they open to the side and not in place; the test checks that instead. Sync: the hooks of
-/// Components/Pages/Settings/SettingsPage.razor (data-test=settings, ni-settings-group-head), Components/Shared/LicenseEntries.razor (license-entry,
-/// ni-license-line, entry-expand), Components/Pages/PluginDetails.razor (contribution-kind-toggle), Lists/EntryList.razor (ni-entry,
-/// ni-entry-stripe, entry-expand), Components/Shell/AppMenu.razor (data-menu, aria-haspopup, ni-menu-flyout), the drawer of
-/// Shell.razor (data-test=drawer), and the drawings of <see cref="Icons.Expand"/> and <see cref="Icons.Collapse"/>.</remarks>
+/// <remarks>Contained: a headless browser and the in-process sample with its own settings folder. At 1280 px the app
+/// menu has no drawer:
+/// its branches fly out beside their parent, so they open to the side and not in place; the test checks that instead.
+/// Sync: the hooks of
+/// Components/Pages/Settings/SettingsPage.razor (data-test=settings, ni-settings-group-head),
+/// Components/Shared/LicenseEntries.razor (license-entry,
+/// ni-license-line, entry-expand), Components/Pages/PluginDetails.razor (contribution-kind-toggle),
+/// Lists/EntryList.razor (ni-entry,
+/// ni-entry-stripe, entry-expand), Components/Shell/AppMenu.razor (data-menu, aria-haspopup, ni-menu-flyout), the
+/// drawer of
+/// Shell.razor (data-test=drawer), and the drawings of <see cref="Icons.Expand"/> and
+/// <see cref="Icons.Collapse"/>.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample per width, five pages.
 public sealed class ExpandStartTests : JourneyTest
 {
     #region Measuring
 
-    /// <summary>Checks the shown open and close controls of one place. Each must hold exactly one chevron of the base pair, drawn as
-    /// closed (<see cref="Icons.Expand"/>) while <c>aria-expanded</c> is false and as open (<see cref="Icons.Collapse"/>) while it is
-    /// true, and no shown part of its line (the entry or license line, else the control itself; the entry's stripe aside) may start left
+    /// <summary>Checks the shown open and close controls of one place. Each must hold exactly one chevron of the base
+    /// pair, drawn as
+    /// closed (<see cref="Icons.Expand"/>) while <c>aria-expanded</c> is false and as open
+    /// (<see cref="Icons.Collapse"/>) while it is
+    /// true, and no shown part of its line (the entry or license line, else the control itself; the entry's stripe
+    /// aside) may start left
     /// of that chevron on the chevron's height. Answers <c>{ shown, closed, open, findings }</c> as JSON.</summary>
-    /// <remarks>A drawing is compared as its parts with their sorted attributes, after the browser parsed the reference into an SVG
+    /// <remarks>A drawing is compared as its parts with their sorted attributes, after the browser parsed the reference
+    /// into an SVG
     /// element, so neither the serialization nor the attribute order of the page matters.</remarks>
     private const string _CheckScript = """
         (controls, [expand, collapse, place]) => {
@@ -81,7 +94,8 @@ public sealed class ExpandStartTests : JourneyTest
         ? drawing
         : throw new InvalidOperationException("Icons.Collapse has no drawing.");
 
-    /// <summary>Makes sure one place shows a closed and an open control: with none open the first closed one is opened, with none
+    /// <summary>Makes sure one place shows a closed and an open control: with none open the first closed one is opened,
+    /// with none
     /// closed the first open one is closed.</summary>
     /// <param name="scope">The place.</param>
     /// <param name="selector">The selector of its open and close controls, without the state.</param>
@@ -103,7 +117,8 @@ public sealed class ExpandStartTests : JourneyTest
         }
     }
 
-    /// <summary>Checks the controls of one place (<see cref="_CheckScript"/>) and adds what it found to <paramref name="findings"/>,
+    /// <summary>Checks the controls of one place (<see cref="_CheckScript"/>) and adds what it found to
+    /// <paramref name="findings"/>,
     /// also a place that shows no closed or no open control (the icon pair would then be unproven).</summary>
     /// <param name="scope">The place.</param>
     /// <param name="selector">The selector of its open and close controls.</param>
@@ -113,10 +128,12 @@ public sealed class ExpandStartTests : JourneyTest
     private static async Task _CheckAsync(ILocator scope, string selector, string place, List<string> findings)
     {
         await _ShowBothStatesAsync(scope, selector);
-        string json = await scope.Locator(selector).EvaluateAllAsync<string>(_CheckScript, new object[] { _ClosedDrawing, _OpenDrawing, place });
+        string json = await scope.Locator(selector).EvaluateAllAsync<string>(_CheckScript,
+            new object[] { _ClosedDrawing, _OpenDrawing, place });
         using JsonDocument result = JsonDocument.Parse(json);
         JsonElement root = result.RootElement;
-        findings.AddRange(root.GetProperty("findings").EnumerateArray().Select(static finding => finding.GetString() ?? string.Empty));
+        findings.AddRange(root.GetProperty("findings").EnumerateArray().Select(static finding => finding.GetString() ?? string
+            .Empty));
         int shown = root.GetProperty("shown").GetInt32();
         int closed = root.GetProperty("closed").GetInt32();
         int open = root.GetProperty("open").GetInt32();
@@ -146,7 +163,8 @@ public sealed class ExpandStartTests : JourneyTest
         await Pages.ListPageJourneys.OpenAsync(Page, sample, "about");
         await _CheckAsync(Licenses.LicenseHooks.Part(Page), "[data-test=license-entry] [data-test=entry-expand]", "license entry", findings);
 
-        // Plugins: the contribution groups in the details of the sample plugin, opened with Details in its entry's menu.
+        // Plugins: the contribution groups in the details of the sample plugin, opened with Details in its entry's
+        // menu.
         await Pages.ListPageJourneys.OpenAsync(Page, sample, "plugins");
         ILocator plugin = Page.Locator(".ni-list-row[data-state='ready']").Filter(new()
         {
@@ -162,7 +180,8 @@ public sealed class ExpandStartTests : JourneyTest
         ILocator gallery = Page.Locator("[data-test=entry-list-card]");
         await _CheckAsync(gallery, ".ni-list-row[data-state='ready'] [data-test=entry-expand]", "gallery entry", findings);
 
-        // The Tab order matches the look: in every Gallery entry with tools the open and close control comes before the first tool.
+        // The Tab order matches the look: in every Gallery entry with tools the open and close control comes before the
+        // first tool.
         string[] tabOrder = await gallery.Locator(".ni-list-row[data-state='ready'] .ni-entry").EvaluateAllAsync<string[]>("""
             (entries) => entries
               .filter((e) => e.querySelector('[data-test=entry-expand]') && e.querySelector('[data-tool]'))
@@ -172,7 +191,8 @@ public sealed class ExpandStartTests : JourneyTest
             """);
         findings.AddRange(tabOrder.Select(static title => "gallery entry \"" + title + "\": a tool comes before the open control in the Tab order"));
 
-        // The app menu: in the drawer (below 744 px) its branches open in place; from 744 px they fly out beside their parent. The band
+        // The app menu: in the drawer (below 744 px) its branches open in place; from 744 px they fly out beside their
+        // parent. The band
         // decides, not the drawer's visibility, which shows only once its opening ran.
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         await Shells.AppMenuButton(Page).ClickAsync();

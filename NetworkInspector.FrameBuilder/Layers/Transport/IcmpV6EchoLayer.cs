@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -17,7 +18,8 @@ namespace NetworkInspector.FrameBuilder;
 ///   for checksum computation per RFC 4443 §2.3.</item>
 /// </list>
 /// </remarks>
-public readonly struct IcmpV6EchoLayer : IFixPhaseParticipant, IStatelessLayer, IProvidesProtocolType, INetworkChild, IRequiresIPv6Carrier
+public readonly struct IcmpV6EchoLayer : IFixPhaseParticipant, IStatelessLayer, IProvidesProtocolType, INetworkChild,
+    IRequiresIPv6Carrier
 {
     #region Configuration and state
 
@@ -30,7 +32,8 @@ public readonly struct IcmpV6EchoLayer : IFixPhaseParticipant, IStatelessLayer, 
     /// <summary>Offset of the Checksum field within the ICMPv6 header.</summary>
     private const int _ChecksumOffset = 2;
 
-    /// <summary>ICMPv6 type written into byte 0: <see cref="TypeEchoRequest"/> or <see cref="TypeEchoReply"/>.</summary>
+    /// <summary>ICMPv6 type written into byte 0: <see cref="TypeEchoRequest"/> or
+    /// <see cref="TypeEchoReply"/>.</summary>
     private readonly byte _Type;
 
     /// <summary>ICMPv6 code written verbatim into byte 1.</summary>
@@ -139,7 +142,8 @@ public readonly struct IcmpV6EchoLayer : IFixPhaseParticipant, IStatelessLayer, 
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.InnerChecksum;
@@ -147,7 +151,8 @@ public readonly struct IcmpV6EchoLayer : IFixPhaseParticipant, IStatelessLayer, 
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         if (phase != FixPhase.InnerChecksum)
         {

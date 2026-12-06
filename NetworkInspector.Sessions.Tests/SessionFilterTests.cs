@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -74,7 +75,8 @@ internal sealed class SessionFilterTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
 
-        bool added = session.TryAddListener(new TestSessionListener(), "   ", out ListenerInfo? _, out FilterError? filterFailure, out _);
+        bool added = session.TryAddListener(new TestSessionListener(), "   ", out ListenerInfo? _,
+            out FilterError? filterFailure, out _);
 
         await Assert.That(added).IsTrue();
         await Assert.That(filterFailure).IsNull();
@@ -88,7 +90,8 @@ internal sealed class SessionFilterTests
         using Session session = new(stack);
 
         bool added = session.TryAddListener(
-            new TestSessionListener(), filterExpression: null, out ListenerInfo? _, out FilterError? filterFailure, out _);
+            new TestSessionListener(), filterExpression: null, out ListenerInfo? _, out FilterError? filterFailure,
+                out _);
 
         await Assert.That(added).IsTrue();
         await Assert.That(filterFailure).IsNull();
@@ -341,7 +344,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[4];
         bool read = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _, out _);
+            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _,
+                out _);
 
         await Assert.That(read).IsTrue();
         await Assert.That(count).IsEqualTo(4);
@@ -383,7 +387,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[4];
         bool read = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _, out _);
+            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _,
+                out _);
 
         await Assert.That(read).IsTrue();
         await Assert.That(count).IsEqualTo(2);
@@ -399,7 +404,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[4];
         bool read = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _, out _);
+            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _,
+                out _);
 
         await Assert.That(read).IsTrue();
         await Assert.That(count).IsEqualTo(4);
@@ -413,7 +419,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[4];
         bool read = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _, out _);
+            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _,
+                out _);
 
         await Assert.That(read).IsTrue();
         await Assert.That(count).IsEqualTo(4);
@@ -427,7 +434,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[2];
         bool read = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 10, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _, out _);
+            fixture.ListenerId, 10, buffer, PacketReadMode.Matching, out int count, out PacketIdLayout idLayout, out _,
+                out _);
 
         await Assert.That(read).IsTrue();
         await Assert.That(count).IsEqualTo(0);
@@ -441,7 +449,8 @@ internal sealed class SessionFilterTests
         PacketRef[] buffer = new PacketRef[1];
 
         bool read = fixture.Session.TryReadPackets(
-            new ListenerId(4242), 0, buffer, PacketReadMode.All, out _, out _, out FilterError? failure, out SessionFailure? sessionFailure);
+            new ListenerId(4242), 0, buffer, PacketReadMode.All, out _, out _, out FilterError? failure,
+                out SessionFailure? sessionFailure);
 
         await Assert.That(read).IsFalse();
         await Assert.That(failure).IsNull();
@@ -458,7 +467,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[2];
         bool read = fixture.Session.TryReadPackets(
-            listenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure, out SessionFailure? sessionFailure);
+            listenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure,
+                out SessionFailure? sessionFailure);
 
         await Assert.That(read).IsFalse();
         await Assert.That(count).IsEqualTo(0);
@@ -474,7 +484,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[2];
         bool read = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure, out _);
+            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure,
+                out _);
 
         await Assert.That(read).IsFalse();
         await Assert.That(count).IsEqualTo(0);
@@ -492,7 +503,8 @@ internal sealed class SessionFilterTests
         _ = fixture.Session.TryReadPackets(
             fixture.ListenerId, 2, buffer, PacketReadMode.Matching, out _, out _, out _, out _);
         bool replay = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure, out _);
+            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure,
+                out _);
 
         await Assert.That(replay).IsFalse();
         await Assert.That(count).IsEqualTo(0);
@@ -508,7 +520,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[4];
         bool read = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure, out _);
+            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure,
+                out _);
 
         await Assert.That(read).IsTrue();
         await Assert.That(failure).IsNull();
@@ -585,7 +598,8 @@ internal sealed class SessionFilterTests
 
         PacketRef[] buffer = new PacketRef[3];
         bool read = fixture.Session.TryReadPackets(
-            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure, out _);
+            fixture.ListenerId, 0, buffer, PacketReadMode.Matching, out int count, out _, out FilterError? failure,
+                out _);
 
         await Assert.That(read).IsFalse();
         await Assert.That(count).IsEqualTo(0);
@@ -660,7 +674,8 @@ internal sealed class SessionFilterTests
 
     #region Matching pre-check
 
-    /// <summary>2 000 mixed frames: every fourth TCP (alternating ports 80/443), the rest UDP with patterned ports and TTLs.</summary>
+    /// <summary>2 000 mixed frames: every fourth TCP (alternating ports 80/443), the rest UDP with patterned ports and
+    /// TTLs.</summary>
     private static byte[][] _PrecheckFrames(int count)
     {
         byte[][] frames = new byte[count][];
@@ -668,13 +683,16 @@ internal sealed class SessionFilterTests
         {
             frames[i] = i % 4 == 0
                 ? TestHarness.BuildTcpFrame(i % 8 == 0 ? (ushort)80 : (ushort)443)
-                : TestHarness.BuildUdpFrame(i % 9 == 0 ? (ushort)53 : (ushort)(1_000 + (i % 400)), (byte)(20 + (i % 50)));
+                : TestHarness.BuildUdpFrame(i % 9 == 0
+                    ? (ushort)53
+                    : (ushort)(1_000 + (i % 400)), (byte)(20 + (i % 50)));
         }
 
         return frames;
     }
 
-    /// <summary>Pages a matching read through the whole capture in buffers of <paramref name="bufferLength"/>.</summary>
+    /// <summary>Pages a matching read through the whole capture in buffers of
+    /// <paramref name="bufferLength"/>.</summary>
     private static List<int> _ReadAllMatching(Session session, ListenerId listenerId, int bufferLength)
     {
         PacketRef[] buffer = new PacketRef[bufferLength];
@@ -683,7 +701,8 @@ internal sealed class SessionFilterTests
         int limit = session.PacketCount;
         while (start < limit)
         {
-            if (!session.TryReadPackets(listenerId, start, buffer, PacketReadMode.Matching, out int count, out _, out _, out _))
+            if (!session.TryReadPackets(listenerId, start, buffer, PacketReadMode.Matching, out int count, out _, out _,
+                out _))
             {
                 throw new InvalidOperationException("The matching read failed.");
             }
@@ -776,7 +795,8 @@ internal sealed class SessionFilterTests
         using TestFrameSource source = TestFrameSource.WithUdpFrames(frameCount);
         using Session session = new(stack, new SessionOptions { IndexPackets = true });
         session.TryAddFrameSource(source, out _, out _);
-        session.TryAddListener(new TestSessionListener(), SessionFixture.CompileOrThrow(stack, "udp.dstport != 1"), out ListenerInfo? info, out _);
+        session.TryAddListener(new TestSessionListener(), SessionFixture.CompileOrThrow(stack, "udp.dstport != 1"),
+            out ListenerInfo? info, out _);
         session.TryStart(out _);
         session.WaitForCompletion();
 
@@ -797,7 +817,8 @@ internal sealed class SessionFilterTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack, new SessionOptions { IndexPackets = true });
         session.TryAddFrameSource(source, out _, out _);
-        session.TryAddListener(new TestSessionListener(), SessionFixture.CompileOrThrow(stack, expression), out ListenerInfo? info, out _);
+        session.TryAddListener(new TestSessionListener(), SessionFixture.CompileOrThrow(stack, expression),
+            out ListenerInfo? info, out _);
         session.TryStart(out _);
         session.WaitForCompletion();
 
@@ -828,7 +849,8 @@ internal sealed class SessionFilterTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack, new SessionOptions { IndexPackets = false });
         session.TryAddFrameSource(source, out _, out _);
-        session.TryAddListener(new TestSessionListener(), SessionFixture.CompileOrThrow(stack, "udp.dstport == 53"), out ListenerInfo? info, out _);
+        session.TryAddListener(new TestSessionListener(), SessionFixture.CompileOrThrow(stack, "udp.dstport == 53"),
+            out ListenerInfo? info, out _);
         session.TryStart(out _);
         session.WaitForCompletion();
 
@@ -853,7 +875,8 @@ internal sealed class SessionFilterTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack, new SessionOptions { IndexPackets = false });
         session.TryAddFrameSource(source, out _, out _);
-        session.TryAddListener(new TestSessionListener(), SessionFixture.CompileOrThrow(stack, "udp.dstport == 53"), out ListenerInfo? info, out _);
+        session.TryAddListener(new TestSessionListener(), SessionFixture.CompileOrThrow(stack, "udp.dstport == 53"),
+            out ListenerInfo? info, out _);
         session.TryStart(out _);
         session.WaitForCompletion();
 
@@ -908,7 +931,8 @@ internal sealed class SessionFilterTests
         return filters;
     }
 
-    /// <summary>The registered listener slots (private session state; the pre-check owner is not observable otherwise).</summary>
+    /// <summary>The registered listener slots (private session state; the pre-check owner is not observable
+    /// otherwise).</summary>
     private static ListenerSlot[] _ListenerSlots(Session session)
     {
         System.Reflection.FieldInfo field = typeof(Session)

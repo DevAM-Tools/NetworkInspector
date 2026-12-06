@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -76,7 +77,8 @@ internal sealed class EndToEndParseTests
             Packet packet = _ParseTestFrame(stack, frameData, ethId);
 
             bool isFinalized = packet.IsFinalized;
-            int fieldCountBeforeMaterialize = packet.FieldCount(materialize: false); // materialize: false — current materialized count only
+            int fieldCountBeforeMaterialize = packet.FieldCount(
+                materialize: false); // materialize: false — current materialized count only
 
             // Before materialization: root(1) + packet(1) + packet.id(1) + packet.timestamp(1)
             //   + packet.frame_source_id(1) + packet.info(1) + lazy eth container(1) = 7
@@ -84,7 +86,8 @@ internal sealed class EndToEndParseTests
             await Assert.That(fieldCountBeforeMaterialize).IsEqualTo(7);
 
             // After materialization: 7 + 3 eth fields = 10
-            int fieldCountAfterMaterialize = packet.FieldCount(materialize: true); // materialize: true — count after full materialization
+            int fieldCountAfterMaterialize = packet.FieldCount(
+                materialize: true); // materialize: true — count after full materialization
             await Assert.That(fieldCountAfterMaterialize).IsGreaterThanOrEqualTo(10);
         }
     }
@@ -109,9 +112,11 @@ internal sealed class EndToEndParseTests
 
             // Fields are under the eth container (root → packet → ... | root → eth container → fields)
             Field rootField = packet.RootField();
-            rootField.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            rootField.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field ethContainer);
-            foreach (Field child in ethContainer.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field child in ethContainer.Children(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 if (child.FieldId == eth.DstFieldId)
                 {
@@ -204,8 +209,10 @@ internal sealed class EndToEndParseTests
 
             Field root = packet.RootField();
             bool isRoot = root.IsRoot;
-            bool hasChildren = root.HasChildren(materialize: true); // materialize: true — navigate/populate children including lazy
-            ushort childCount = root.ChildCount(materialize: true); // materialize: true — navigate/populate children including lazy
+            bool hasChildren = root.HasChildren(
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            ushort childCount = root.ChildCount(
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
             await Assert.That(isRoot).IsTrue();
             await Assert.That(hasChildren).IsTrue();
@@ -235,7 +242,8 @@ internal sealed class EndToEndParseTests
             bool hasThirdRootChild = ethContainer.TryGetNext(out _);
 
             // Eth container has 3 children (lazy, materialized on access)
-            bool hasFirst = ethContainer.TryGetFirstChild(out Field first, materialize: true); // materialize: true — navigate/populate children including lazy
+            bool hasFirst = ethContainer.TryGetFirstChild(out Field first,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             bool hasSecond = first.TryGetNext(out Field second);
             bool hasThird = second.TryGetNext(out Field third);
             bool hasFourth = third.TryGetNext(out _);
@@ -266,9 +274,11 @@ internal sealed class EndToEndParseTests
             Field root = packet.RootField();
             ushort rootIndex = root.StorageIndex;
             // Navigate to eth container (second child of root) and its first child
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
-            container.TryGetFirstChild(out Field child, materialize: true); // materialize: true — navigate/populate children including lazy
+            container.TryGetFirstChild(out Field child,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             bool hasParent = child.TryGetParent(out Field parent);
             ushort parentIndex = parent.StorageIndex;
             ushort containerIndex = container.StorageIndex;
@@ -355,11 +365,13 @@ internal sealed class EndToEndParseTests
 
             // Before materialization: root(1) + packet(1) + packet.id(1) + packet.timestamp(1)
             //   + packet.frame_source_id(1) + packet.info(1) + lazy eth container(1) = 7
-            int fieldCountLazy = packet.FieldCount(materialize: false); // materialize: false — current materialized count only
+            int fieldCountLazy = packet.FieldCount(
+                materialize: false); // materialize: false — current materialized count only
             await Assert.That(fieldCountLazy).IsEqualTo(7);
 
             // After materialization: 7 + 3 eth fields = 10
-            int fieldCountFull = packet.FieldCount(materialize: true); // materialize: true — count after full materialization
+            int fieldCountFull = packet.FieldCount(
+                materialize: true); // materialize: true — count after full materialization
             await Assert.That(fieldCountFull).IsGreaterThanOrEqualTo(10);
         }
     }

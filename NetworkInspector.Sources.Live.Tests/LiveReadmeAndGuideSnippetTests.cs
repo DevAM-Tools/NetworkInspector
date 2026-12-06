@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
@@ -73,7 +74,8 @@ public sealed class LiveReadmeAndGuideSnippetTests
         return frame;
     }
 
-    /// <summary>Creates a deterministic fake native backend seeded with <c>eth0</c> and <paramref name="packetCount"/> packets.</summary>
+    /// <summary>Creates a deterministic fake native backend seeded with <c>eth0</c> and <paramref name="packetCount"/>
+    /// packets.</summary>
     private static FakePcapNative _CreateSeededNative(int packetCount)
     {
         FakePcapNative native = new()
@@ -91,7 +93,8 @@ public sealed class LiveReadmeAndGuideSnippetTests
         byte[] payload = _SyntheticPacket();
         for (int i = 0; i < packetCount; i++)
         {
-            native.EnqueueStep(new FakePacketStep(1, _LinuxHeader(1_700_000_000 + i, 1000, (uint)payload.Length), payload));
+            native.EnqueueStep(new FakePacketStep(1, _LinuxHeader(1_700_000_000 + i, 1000, (uint)payload.Length),
+                payload));
         }
 
         native.EnqueueStep(new FakePacketStep(-2));
@@ -113,7 +116,8 @@ public sealed class LiveReadmeAndGuideSnippetTests
         await Assert.That(available).IsTrue();
         await Assert.That(unavailableReason).IsNull();
 
-        bool listed = LiveSource.TryListInterfacesCore(native, os, out IReadOnlyList<LiveInterfaceInfo>? interfaces, out LiveCaptureError? error);
+        bool listed = LiveSource.TryListInterfacesCore(native, os, out IReadOnlyList<LiveInterfaceInfo>? interfaces,
+            out LiveCaptureError? error);
         await Assert.That(listed).IsTrue();
         await Assert.That(error).IsNull();
         await Assert.That(interfaces!.Count).IsEqualTo(1);
@@ -133,7 +137,8 @@ public sealed class LiveReadmeAndGuideSnippetTests
             CaptureFilter = "udp and port 5000",
             MaxDuration = TimeSpan.FromSeconds(5),
         };
-        bool opened = LiveSource.TryOpenCore("eth0", native, os, out LiveSource? source, out LiveCaptureError? error, options);
+        bool opened = LiveSource.TryOpenCore("eth0", native, os, out LiveSource? source, out LiveCaptureError? error,
+            options);
         await Assert.That(opened).IsTrue();
         await Assert.That(error).IsNull();
 
@@ -168,7 +173,8 @@ public sealed class LiveReadmeAndGuideSnippetTests
         builder.RegisterStandardProtocols();
         using Stack stack = builder.Build();
 
-        bool opened = LiveSource.TryOpenCore("eth0", native, os, out LiveSource? source, out LiveCaptureError? error, new LiveSourceOptions { MaxFrames = 100 });
+        bool opened = LiveSource.TryOpenCore("eth0", native, os, out LiveSource? source, out LiveCaptureError? error,
+            new LiveSourceOptions { MaxFrames = 100 });
         await Assert.That(opened).IsTrue();
         await Assert.That(error).IsNull();
 
@@ -180,7 +186,8 @@ public sealed class LiveReadmeAndGuideSnippetTests
 
             while (live.NextFrame() is { } frame)
             {
-                if (Packet.TryParse(new PacketId(nextId), stack, frame, in parseOptions, out Packet? packet, out _) && packet is not null)
+                if (Packet.TryParse(new PacketId(nextId), stack, frame, in parseOptions, out Packet? packet, out _)
+                    && packet is not null)
                 {
                     await Assert.That(packet.ErrorCount).IsEqualTo(0);
                     nextId++;
@@ -296,7 +303,8 @@ public sealed class LiveReadmeAndGuideSnippetTests
         lo0.Steps.Enqueue(new FakePacketStep(-2));
 
         EmptyOsProvider os = new();
-        bool opened = LiveSource.TryOpenCore("any", native, os, out LiveSource? source, out LiveCaptureError? error, new LiveSourceOptions { MaxFrames = 2 });
+        bool opened = LiveSource.TryOpenCore("any", native, os, out LiveSource? source, out LiveCaptureError? error,
+            new LiveSourceOptions { MaxFrames = 2 });
         await Assert.That(opened).IsTrue();
         await Assert.That(error).IsNull();
 

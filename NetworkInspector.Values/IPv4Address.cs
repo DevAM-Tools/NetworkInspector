@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values;
 
@@ -19,7 +20,8 @@ public readonly record struct IPv4Address
     #region Constructor
 
     /// <summary>Creates an <see cref="IPv4Address"/> from a raw 32-bit value in network byte order.</summary>
-    /// <param name="value">The address; the most significant byte is the first octet (<c>0x0A000001</c> is 10.0.0.1).</param>
+    /// <param name="value">The address; the most significant byte is the first octet (<c>0x0A000001</c> is
+    /// 10.0.0.1).</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public IPv4Address(uint value) => RawValue = value;
 
@@ -85,7 +87,8 @@ public readonly record struct IPv4Address
 
     /// <summary>Creates an IPv4 address from a 4-byte big-endian span.</summary>
     /// <param name="bytes">At least 4 bytes in network order; further bytes are ignored.</param>
-    /// <param name="address">The address when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="address">The address when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when fewer than 4 bytes are available.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryFromBytes(ReadOnlySpan<byte> bytes, out IPv4Address address)
@@ -117,7 +120,8 @@ public readonly record struct IPv4Address
 
     /// <summary>
     /// Parses an IPv4 address from dotted-decimal notation: four decimal octets from 0 to 255 without a leading zero
-    /// (<c>010.0.0.1</c> is refused, because other tools read <c>010</c> as octal 8). Space, tab, CR, and LF around the text are
+    /// (<c>010.0.0.1</c> is refused, because other tools read <c>010</c> as octal 8). Space, tab, CR, and LF around the
+    /// text are
     /// ignored.
     /// </summary>
     /// <param name="text">Input to parse.</param>
@@ -138,7 +142,8 @@ public readonly record struct IPv4Address
             char c = text[i];
             if (c >= '0' && c <= '9')
             {
-                // A leading zero is ambiguous (octal in other tools, RFC 6943 § 3.1.1); only the octet "0" itself starts with one.
+                // A leading zero is ambiguous (octal in other tools, RFC 6943 § 3.1.1); only the octet "0" itself
+                // starts with one.
                 if (hasDigit && octetValue == 0)
                 {
                     return false;
@@ -259,7 +264,8 @@ public readonly record struct IPv4Address
     /// </summary>
     /// <param name="destination">Target buffer of at least 4 bytes.</param>
     /// <param name="bytesWritten">4 when the method returns <see langword="true"/>; 0 otherwise.</param>
-    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 4 bytes; nothing is written then.</returns>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 4 bytes; nothing is written
+    /// then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -277,7 +283,8 @@ public readonly record struct IPv4Address
     #region ISpanFormattable
 
     /// <inheritdoc/>
-    /// <exception cref="FormatException"><paramref name="format"/> is not empty: an IPv4 address has no format options.</exception>
+    /// <exception cref="FormatException"><paramref name="format"/> is not empty: an IPv4 address has no format
+    /// options.</exception>
     public bool TryFormat(
         Span<char> destination, out int charsWritten,
         ReadOnlySpan<char> format, IFormatProvider? provider)
@@ -306,7 +313,8 @@ public readonly record struct IPv4Address
     #region IUtf8SpanFormattable
 
     /// <inheritdoc/>
-    /// <exception cref="FormatException"><paramref name="format"/> is not empty: an IPv4 address has no format options.</exception>
+    /// <exception cref="FormatException"><paramref name="format"/> is not empty: an IPv4 address has no format
+    /// options.</exception>
     public bool TryFormat(
         Span<byte> utf8Destination, out int bytesWritten,
         ReadOnlySpan<char> format, IFormatProvider? provider)
@@ -340,7 +348,8 @@ public readonly record struct IPv4Address
     /// Character count of the default text (exact here); lets a caller size a buffer once. Kept without an interface
     /// because every caller names the concrete type.
     /// </summary>
-    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks
+    /// it.</param>
     /// <param name="provider">Not read: the text does not depend on a culture.</param>
     /// <param name="size">The exact character count of the text.</param>
     /// <returns>Always <see langword="true"/>.</returns>
@@ -361,7 +370,8 @@ public readonly record struct IPv4Address
 
     /// <summary>Writes the dotted-decimal address into the destination span.</summary>
     /// <param name="destination">Target buffer; <see cref="MaxFormattedLength"/> characters always suffice.</param>
-    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written
+    /// then.</returns>
     public int FormatInto(Span<char> destination)
     {
         TryFormat(destination, out int written, default, null);
@@ -371,7 +381,8 @@ public readonly record struct IPv4Address
     /// <summary>Returns the formatted IPv4 address as a new string.</summary>
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
-    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a
+    /// buffer.
     /// </remarks>
     /// <returns>The dotted-decimal text, such as <c>192.168.1.10</c>; 7 to 15 characters.</returns>
     public string Format()
@@ -382,7 +393,8 @@ public readonly record struct IPv4Address
     }
 
     /// <inheritdoc/>
-    /// <exception cref="FormatException"><paramref name="format"/> is not empty: an IPv4 address has no format options.</exception>
+    /// <exception cref="FormatException"><paramref name="format"/> is not empty: an IPv4 address has no format
+    /// options.</exception>
     public string ToString(string? format, IFormatProvider? formatProvider)
     {
         HexDigits.RequireNoOptions(format, "An IPv4 address");
@@ -412,22 +424,26 @@ public readonly record struct IPv4Address
 
     #region Operators
 
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <(IPv4Address left, IPv4Address right) => left.RawValue < right.RawValue;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator >(IPv4Address left, IPv4Address right) => left.RawValue > right.RawValue;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <=(IPv4Address left, IPv4Address right) => left.RawValue <= right.RawValue;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>

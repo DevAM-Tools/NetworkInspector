@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Each of the four hit sentences names its limit's key, the effective value, and the application's change hint.</summary>
+/// <summary>Each of the four hit sentences names its limit's key, the effective value, and the application's change
+/// hint.</summary>
 internal sealed class PluginLimitTextsTests
 {
     /// <summary>The texts with a hint that repeats the key.</summary>
-    private static readonly PluginLimitTexts _Texts = PluginLimitTexts.WithChangeHint(static definition => "Change " + definition.Key + " here.");
+    private static readonly PluginLimitTexts _Texts = PluginLimitTexts.WithChangeHint(static definition => "Change "
+        + definition.Key + " here.");
 
     [Test]
     public async Task TheTimeSentencesHoldTheKeyTheWaitAndTheHint()
@@ -52,5 +55,6 @@ internal sealed class PluginLimitTextsTests
 
     [Test]
     public async Task ANullHintIsRefused() =>
-        await Assert.That(() => PluginLimitTexts.WithChangeHint(null!)).Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => PluginLimitTexts.WithChangeHint(null!))
+            .Throws<ArgumentNullException>(); // deliberate null
 }

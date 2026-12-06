@@ -1,17 +1,27 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The frame of every window, routed at <c>/</c> and <c>/{page id}</c>: the page rail with the app menu on top and the
-/// collapse button and the Exit control (<see cref="RailExit"/>) at its foot (below the tablet band (744 layout px) a drawer that the
-/// phone app-menu button opens: the menu and the pages in one scroll box, the Exit control below it), the top row that the shown page owns
-/// (its <see cref="PageTopRow"/>, else the default title), the notice strip, the page area (the only scroll region), the status bar,
-/// the page popups over the page column, and the layers above them (window-wide popups, loading screen, license popup). The shell
-/// has no toolbar or menu bar of its own. Blazor keeps the routed instance across navigations, so the shell state survives a page
+/// <summary>The frame of every window, routed at <c>/</c> and <c>/{page id}</c>: the page rail with the app menu on top
+/// and the
+/// collapse button and the Exit control (<see cref="RailExit"/>) at its foot (below the tablet band (744 layout px) a
+/// drawer that the
+/// phone app-menu button opens: the menu and the pages in one scroll box, the Exit control below it), the top row that
+/// the shown page owns
+/// (its <see cref="PageTopRow"/>, else the default title), the notice strip, the page area (the only scroll region),
+/// the status bar,
+/// the page popups over the page column, and the layers above them (window-wide popups, loading screen, license popup).
+/// The shell
+/// has no toolbar or menu bar of its own. Blazor keeps the routed instance across navigations, so the shell state
+/// survives a page
 /// change.</summary>
-/// <remarks>Render mode Interactive Server (owner decision): the prerender paints the shared open page and the gate state, so a
-/// late window shows them at once. Until the licenses are accepted the window shows the license popup above the shell and no page.
-/// Subscriptions start after the first interactive render; events from other threads go through one <see cref="RefreshCoalescer"/>.</remarks>
+/// <remarks>Render mode Interactive Server (owner decision): the prerender paints the shared open page and the gate
+/// state, so a
+/// late window shows them at once. Until the licenses are accepted the window shows the license popup above the shell
+/// and no page.
+/// Subscriptions start after the first interactive render; events from other threads go through one
+/// <see cref="RefreshCoalescer"/>.</remarks>
 public partial class Shell : IDisposable
 {
     /// <summary>The page id of the address (<c>/counter</c>), or null at <c>/</c>.</summary>
@@ -54,7 +64,9 @@ public partial class Shell : IDisposable
     /// <summary>Whether every plugin settled.</summary>
     private bool _Settled;
 
-    /// <summary>The profile setting of the collapsed page rail. Sync: <c>BaseSettings.MenuCollapsed</c> in the core (its key and its
+    /// <summary>
+    /// The profile setting of the collapsed page rail. Sync: <c>BaseSettings.MenuCollapsed</c> in the core (its key
+    /// and its
     /// default on), which the web package cannot reference.</summary>
     private const string _MenuCollapsedKey = "ui.menuCollapsed";
 
@@ -70,7 +82,8 @@ public partial class Shell : IDisposable
     /// <summary>The base texts now.</summary>
     private BaseTexts _T => _Texts.Current;
 
-    /// <summary>The top row's default title and <see cref="ShellView.PageTitle"/>: the shown page's title in the window language.</summary>
+    /// <summary>The top row's default title and <see cref="ShellView.PageTitle"/>: the shown page's title in the window
+    /// language.</summary>
     private string _Title => _Shown is { } page
         ? page.Title.Resolve(_Composition.Texts, _Appearance.Language)
         : _Composition.Identity.DisplayName;
@@ -78,25 +91,36 @@ public partial class Shell : IDisposable
     /// <summary>The license popup: shown whenever the gate is closed; acceptance is the only way past it.</summary>
     private bool _ShowLicensePopup => !_GateOpen;
 
-    /// <summary>The page host renders only after acceptance: until then the window shows the popup above an empty page area, so
-    /// neither a rail click nor an address (<c>/about</c>) opens a page, and no deep link turns into <c>ui.navigate</c>. After
-    /// acceptance the host starts with the window's address, so a deep link typed before acceptance opens then.</summary>
-    /// <remarks>Security: threat, a page used or read past the license gate. Mitigation: no page host at all, on top of the inert shell
-    /// body under the popup, so no page component runs (no timers, no prerender of a deep link) until acceptance. Rejected: refusing
-    /// pages one by one in the host, because About is declared reachable before acceptance (agents read the licenses), so its address
-    /// would still show it under the popup. Residual risk: none known; the agent surface keeps its own gate per command.
-    /// <para>Invariant: the page host and the pages it shows (About among them) and the page rail keep no gate state of their own; they
-    /// rely on this property and on the inert shell body under the popup, and on the gate never closing again.</para></remarks>
+    /// <summary>The page host renders only after acceptance: until then the window shows the popup above an empty page
+    /// area, so
+    /// neither a rail click nor an address (<c>/about</c>) opens a page, and no deep link turns into
+    /// <c>ui.navigate</c>. After
+    /// acceptance the host starts with the window's address, so a deep link typed before acceptance opens
+    /// then.</summary>
+    /// <remarks>Security: threat, a page used or read past the license gate. Mitigation: no page host at all, on top of
+    /// the inert shell
+    /// body under the popup, so no page component runs (no timers, no prerender of a deep link) until acceptance.
+    /// Rejected: refusing
+    /// pages one by one in the host, because About is declared reachable before acceptance (agents read the licenses),
+    /// so its address
+    /// would still show it under the popup. Residual risk: none known; the agent surface keeps its own gate per
+    /// command.
+    /// <para>Invariant: the page host and the pages it shows (About among them) and the page rail keep no gate state of
+    /// their own; they
+    /// rely on this property and on the inert shell body under the popup, and on the gate never closing
+    /// again.</para></remarks>
     private bool _ShowPage => _GateOpen;
 
     /// <summary>The loading screen: accepted, and plugins are still loading or starting.</summary>
     private bool _ShowLoading => _GateOpen && !_Settled;
 
-    /// <summary>The whole shell body is inert under an application-wide gate (the license popup, the loading screen, a window-wide
+    /// <summary>The whole shell body is inert under an application-wide gate (the license popup, the loading screen, a
+    /// window-wide
     /// popup) and under the drawer.</summary>
     private bool _BodyInert => _ShowLicensePopup || _ShowLoading || _Session.DrawerOpen || _HasWindowPopup(_Popups);
 
-    /// <summary>The page's area (top row, notice, page area) is inert under a page popup of the shown page; the page rail, the app
+    /// <summary>The page's area (top row, notice, page area) is inert under a page popup of the shown page; the page
+    /// rail, the app
     /// menu, and the status bar stay operable.</summary>
     private bool _PageInert => _HasPagePopup(_Popups, _Shown?.Id);
 
@@ -119,7 +143,8 @@ public partial class Shell : IDisposable
         return false;
     }
 
-    /// <summary>Whether the stack holds a page popup of a page; a widget popup does not count (it makes only its widget's frame inert,
+    /// <summary>Whether the stack holds a page popup of a page; a widget popup does not count (it makes only its
+    /// widget's frame inert,
     /// the rest of the page stays usable).</summary>
     /// <param name="stack">The stack.</param>
     /// <param name="page">The shown page, or null (then none).</param>
@@ -160,7 +185,8 @@ public partial class Shell : IDisposable
 
         if (_Refresh is null)
         {
-            _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_Reload), 10, _Session, _Composition.Messages);
+            _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_Reload), 10, _Session, _Composition
+                .Messages);
             _Composition.Licenses.Changed += _OnSourceChanged;
             _Composition.Plugins.Changed += _OnSourceChanged;
             _Composition.Settings.Applied += _OnSettingsApplied;
@@ -205,7 +231,8 @@ public partial class Shell : IDisposable
         StateHasChanged();
     }
 
-    /// <summary>Collapses or expands the page rail through <c>ui.menuCollapsed.set</c> (stored per profile; every window follows).</summary>
+    /// <summary>Collapses or expands the page rail through <c>ui.menuCollapsed.set</c> (stored per profile; every
+    /// window follows).</summary>
     /// <returns>A task.</returns>
     private async Task _ToggleCollapsedAsync() =>
         _ = await _Commands.RunAsync("ui.menuCollapsed.set", _MenuCollapsed ? "{\"value\":false}" : "{\"value\":true}").ConfigureAwait(true);
@@ -231,7 +258,8 @@ public partial class Shell : IDisposable
     /// <param name="args">The event.</param>
     private void _OnSettingsApplied(object? sender, SettingsAppliedEventArgs args) => _Refresh?.Signal();
 
-    /// <summary>A profile switch (any thread): a switch that dropped pending values tells every window so; the new appearance
+    /// <summary>A profile switch (any thread): a switch that dropped pending values tells every window so; the new
+    /// appearance
     /// arrives through the settings refresh.</summary>
     /// <param name="sender">The profiles.</param>
     /// <param name="args">The switch.</param>

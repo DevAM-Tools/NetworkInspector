@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>A detached widget runs in its own window, its placeholder follows it, the window follows the shared appearance, and
+/// <summary>A detached widget runs in its own window, its placeholder follows it, the window follows the shared
+/// appearance, and
 /// closing the window returns the widget.</summary>
 [Category("Slow")] // Slow by design: a browser with two windows and an in-process sample.
 public sealed class WidgetDetachJourneyTests : JourneyTest
@@ -23,7 +25,8 @@ public sealed class WidgetDetachJourneyTests : JourneyTest
 
         await Page.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(Page, sample);
-        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.B, DashboardJourneys.A, DashboardJourneys.C, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.B, DashboardJourneys.A, DashboardJourneys.C,
+            DashboardJourneys.D);
 
         // Detach opens the widget's own window from this window.
         IPage window = await Context.RunAndWaitForPageAsync(() =>
@@ -61,10 +64,13 @@ public sealed class WidgetDetachJourneyTests : JourneyTest
 
         // Closing the window returns the widget to its column with its state.
         await window.CloseAsync(new() { RunBeforeUnload = true });
-        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.B, DashboardJourneys.A, DashboardJourneys.C, DashboardJourneys.D);
-        await Assertions.Expect(DashboardJourneys.Frame(Page, DashboardJourneys.A)).ToHaveAttributeAsync("data-state", "shown", new() { Timeout = 15_000 });
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.B, DashboardJourneys.A, DashboardJourneys.C,
+            DashboardJourneys.D);
+        await Assertions.Expect(DashboardJourneys.Frame(Page, DashboardJourneys.A)).ToHaveAttributeAsync("data-state", "shown",
+            new() { Timeout = 15_000 });
         string back = await DashboardJourneys.Frame(Page, DashboardJourneys.A).Locator("[data-test=counter-widget-value]").InnerTextAsync();
-        IReadOnlyList<(long Id, string Type, double Share, string State)> read = await DashboardJourneys.ReadAsync(sample);
+        IReadOnlyList<(long Id, string Type, double Share, string State)> read = await DashboardJourneys.ReadAsync(
+            sample);
 
         await Assert.That(moveButtons).IsEqualTo(0);
         await Assert.That(sideways).IsEmpty();

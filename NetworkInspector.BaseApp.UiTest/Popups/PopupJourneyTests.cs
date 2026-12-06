@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Popups;
 
@@ -21,14 +22,16 @@ public sealed class PopupTypedTests : JourneyTest
         await Assertions.Expect(Page.Locator("[data-test=sample-title]")).ToHaveTextAsync("Beta");
         using JsonDocument second = JsonDocument.Parse(await Shells.RunAsync(sample, "ui.popup.open", "{\"type\":\"sample.rename\",\"parameters\":{\"name\":\"Beta\"}}"));
 
-        await Assert.That(Regex.IsMatch(state, "\"id\":(\\{\"value\":)?" + id.ToString(CultureInfo.InvariantCulture) + "\\b")).IsTrue().Because(state);
+        await Assert.That(Regex.IsMatch(state, "\"id\":(\\{\"value\":)?" + id.ToString(CultureInfo.InvariantCulture) + "\\b")).IsTrue().Because(
+            state);
         await Assert.That(state).Contains("\"typeId\":\"sample.rename\"");
         await Assert.That(state).Contains("Alpha");
         await Assert.That(second.RootElement.GetProperty("id").GetInt64()).IsGreaterThan(id);
     }
 }
 
-/// <summary>A confirm over a form: the form stays visible behind it with a trail; Escape closes only the confirm, focus returns,
+/// <summary>A confirm over a form: the form stays visible behind it with a trail; Escape closes only the confirm, focus
+/// returns,
 /// both windows follow, work goes on.</summary>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and a running job.
 public sealed class PopupStackTests : JourneyTest
@@ -57,7 +60,8 @@ public sealed class PopupStackTests : JourneyTest
         ILocator confirm = Page.Locator("[data-popup-type='base.confirm']");
         await Assertions.Expect(confirm).ToBeVisibleAsync();
 
-        // Both open: the form is visible and inert behind the confirm, the trail names both, the job counts, an agent is answered.
+        // Both open: the form is visible and inert behind the confirm, the trail names both, the job counts, an agent
+        // is answered.
         long progressBefore = await _ProgressAsync(sample, jobId);
         bool formVisible = await form.IsVisibleAsync();
         bool formInertBehind = await form.EvaluateAsync<bool>("e => e.inert");
@@ -90,7 +94,8 @@ public sealed class PopupStackTests : JourneyTest
     /// <param name="id">The job id.</param>
     /// <param name="value">The count to pass.</param>
     /// <returns>The first count above <paramref name="value"/>, or the last count read when the wait ran out.</returns>
-    /// <remarks>Polls: the job's progress raises no event a test can await (the Jobs page polls it the same way).</remarks>
+    /// <remarks>Polls: the job's progress raises no event a test can await (the Jobs page polls it the same
+    /// way).</remarks>
     private static async Task<long> _ProgressAboveAsync(UiSample sample, long id, long value)
     {
         Stopwatch watch = Stopwatch.StartNew();
@@ -158,7 +163,8 @@ public sealed class OptionFormTests : JourneyTest
     }
 }
 
-/// <summary>The file browser: navigate, filter, typed and missing paths, multi-select; an agent's answer outside its folders.</summary>
+/// <summary>The file browser: navigate, filter, typed and missing paths, multi-select; an agent's answer outside its
+/// folders.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class FileBrowserTests : JourneyTest
 {

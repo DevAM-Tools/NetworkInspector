@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands.Base;
 
-/// <summary>The message commands: filters, delete, a dry-run clear, the item's marks, and the returned mark and stack trace of a
+/// <summary>The message commands: filters, delete, a dry-run clear, the item's marks, and the returned mark and stack
+/// trace of a
 /// listed item.</summary>
 internal sealed class MessageCommandTests
 {
@@ -19,10 +21,13 @@ internal sealed class MessageCommandTests
         CommandResult<ReadPage<MessageItem>> all = await pipeline.Run(MessageCommands.List, everything);
         CommandResult<ReadPage<MessageItem>> errorsAndInfos = await pipeline.Run(MessageCommands.List,
             new MessageListParameters([MessageType.Error, MessageType.Info]));
-        CommandResult<ReadPage<MessageItem>> sourceB = await pipeline.Run(MessageCommands.List, new MessageListParameters(Source: "b"));
+        CommandResult<ReadPage<MessageItem>> sourceB = await pipeline.Run(MessageCommands.List,
+            new MessageListParameters(Source: "b"));
 
-        await Assert.That(all.Value!.Entries.Select(static item => item.Text).ToArray()).IsEquivalentTo(["three", "two", "one"], CollectionOrdering.Matching);
-        await Assert.That(errorsAndInfos.Value!.Entries.Select(static item => item.Text).ToArray()).IsEquivalentTo(["three", "one"], CollectionOrdering.Matching);
+        await Assert.That(all.Value!.Entries.Select(static item => item.Text).ToArray()).IsEquivalentTo(["three", "two", "one"],
+            CollectionOrdering.Matching);
+        await Assert.That(errorsAndInfos.Value!.Entries.Select(static item => item.Text).ToArray()).IsEquivalentTo(["three",
+            "one"], CollectionOrdering.Matching);
         await Assert.That(sourceB.Value!.Entries.Single().Text).IsEqualTo("two");
     }
 
@@ -95,7 +100,8 @@ internal sealed class MessageCommandTests
         await Assert.That(json.ResultJson).Contains("\"stackTrace\":null");
     }
 
-    /// <summary>Emits the narrowing seed: a match in the text, one in the text in other case, one in the exception, one in the
+    /// <summary>Emits the narrowing seed: a match in the text, one in the text in other case, one in the exception, one
+    /// in the
     /// source, and one without the word.</summary>
     /// <param name="harness">The harness.</param>
     private static void _EmitNarrowingSeed(CoreHarness harness)
@@ -110,7 +116,8 @@ internal sealed class MessageCommandTests
     /// <summary>The texts of a list answer, in its order.</summary>
     /// <param name="result">The answer.</param>
     /// <returns>The texts.</returns>
-    private static string[] _Texts(CommandResult<ReadPage<MessageItem>> result) => [.. result.Value!.Entries.Select(static item => item.Text)];
+    private static string[] _Texts(CommandResult<ReadPage<MessageItem>> result) => [.. result.Value!.Entries.Select(
+        static item => item.Text)];
 
     [Test]
     public async Task TextNarrowsByTextSourceAndExceptionIgnoringCase()
@@ -119,10 +126,14 @@ internal sealed class MessageCommandTests
         CommandPipeline pipeline = harness.BuildWithBase(new());
         _EmitNarrowingSeed(harness);
 
-        CommandResult<ReadPage<MessageItem>> disk = await pipeline.Run(MessageCommands.List, new MessageListParameters(Text: "disk"));
-        CommandResult<ReadPage<MessageItem>> note = await pipeline.Run(MessageCommands.List, new MessageListParameters(Text: "NOTE"));
-        CommandResult<ReadPage<MessageItem>> none = await pipeline.Run(MessageCommands.List, new MessageListParameters(Text: "zzz"));
-        CommandResult<ReadPage<MessageItem>> empty = await pipeline.Run(MessageCommands.List, new MessageListParameters(Text: string.Empty));
+        CommandResult<ReadPage<MessageItem>> disk = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            Text: "disk"));
+        CommandResult<ReadPage<MessageItem>> note = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            Text: "NOTE"));
+        CommandResult<ReadPage<MessageItem>> none = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            Text: "zzz"));
+        CommandResult<ReadPage<MessageItem>> empty = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            Text: string.Empty));
 
         await Assert.That(_Texts(disk)).IsEquivalentTo(["Ready", "Write failed", "Slow DISK", "Disk full"], CollectionOrdering.Matching);
         await Assert.That(_Texts(note)).IsEquivalentTo(["Note"], CollectionOrdering.Matching);
@@ -138,7 +149,8 @@ internal sealed class MessageCommandTests
         CommandPipeline pipeline = harness.BuildWithBase(new());
         _EmitNarrowingSeed(harness);
 
-        CommandResult<ReadPage<MessageItem>> errors = await pipeline.Run(MessageCommands.List, new MessageListParameters([MessageType.Error], Text: "disk"));
+        CommandResult<ReadPage<MessageItem>> errors = await pipeline.Run(MessageCommands.List,
+            new MessageListParameters([MessageType.Error], Text: "disk"));
         CommandResult<ReadPage<MessageItem>> appInfos = await pipeline.Run(MessageCommands.List,
             new MessageListParameters([MessageType.Info], "app", Text: "disk"));
 
@@ -153,7 +165,8 @@ internal sealed class MessageCommandTests
         CommandPipeline pipeline = harness.BuildWithBase(new());
         _EmitNarrowingSeed(harness);
 
-        CommandResult<ReadPage<MessageItem>> first = await pipeline.Run(MessageCommands.List, new MessageListParameters(PageSize: 1, Text: "disk"));
+        CommandResult<ReadPage<MessageItem>> first = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            PageSize: 1, Text: "disk"));
         string cursor = Expect.NotNull(first.Value!.Cursor);
         CommandResult<ReadPage<MessageItem>> same = await pipeline.Run(MessageCommands.List,
             new MessageListParameters(PageSize: 1, Cursor: cursor, Text: "disk"));
@@ -161,7 +174,8 @@ internal sealed class MessageCommandTests
             new MessageListParameters(PageSize: 1, Cursor: cursor, Text: "note"));
         CommandResult<ReadPage<MessageItem>> otherTypes = await pipeline.Run(MessageCommands.List,
             new MessageListParameters([MessageType.Error], PageSize: 1, Cursor: cursor, Text: "disk"));
-        CommandResult<ReadPage<MessageItem>> unnarrowed = await pipeline.Run(MessageCommands.List, new MessageListParameters(PageSize: 1, Cursor: cursor));
+        CommandResult<ReadPage<MessageItem>> unnarrowed = await pipeline.Run(MessageCommands.List,
+            new MessageListParameters(PageSize: 1, Cursor: cursor));
 
         await Assert.That(_Texts(same)).IsEquivalentTo(["Write failed"], CollectionOrdering.Matching);
         await Assert.That(otherText.Error.Parameter).IsEqualTo("cursor");
@@ -179,8 +193,10 @@ internal sealed class MessageCommandTests
         await using CoreHarness harness = new();
         CommandPipeline pipeline = harness.BuildWithBase(new());
 
-        JsonCommandAnswer atBound = await pipeline.Run(command, JsonSerializer.Serialize(new { text = new string('a', 1_000) }));
-        JsonCommandAnswer above = await pipeline.Run(command, JsonSerializer.Serialize(new { text = new string('a', 1_001) }));
+        JsonCommandAnswer atBound = await pipeline.Run(command, JsonSerializer.Serialize(new { text = new string('a',
+            1_000) }));
+        JsonCommandAnswer above = await pipeline.Run(command, JsonSerializer.Serialize(new { text = new string('a',
+            1_001) }));
 
         await Assert.That(atBound.Ok).IsTrue();
         await Assert.That(Expect.Error(above)).IsEqualTo(new CommandError(CommandErrorCode.InvalidParameters,
@@ -195,7 +211,8 @@ internal sealed class MessageCommandTests
         _EmitNarrowingSeed(harness);
 
         JsonCommandAnswer invalid = await pipeline.Run("messages.list", JsonSerializer.Serialize(new { text = "(", match = "pattern" }));
-        JsonCommandAnswer tooLong = await pipeline.Run("messages.list", JsonSerializer.Serialize(new { text = new string('a', 1_025), match = "pattern" }));
+        JsonCommandAnswer tooLong = await pipeline.Run("messages.list", JsonSerializer.Serialize(new { text = new string('a', 1_025),
+            match = "pattern" }));
 
         CommandError invalidError = Expect.Error(invalid);
         await Assert.That(invalidError.Code).IsEqualTo(CommandErrorCode.InvalidParameters);
@@ -229,7 +246,8 @@ internal sealed class MessageCommandTests
         harness.Messages.Emit(MessageType.Info, "app", new string('a', 50_000) + "b");
         string json = JsonSerializer.Serialize(new { text = "(a+)+$", match = "pattern" });
 
-        // The smallest of three rounds: the first round also pays for the start of the regex engine, and one round can lose the
+        // The smallest of three rounds: the first round also pays for the start of the regex engine, and one round can
+        // lose the
         // processor to another test; a backtracking engine would not end any round.
         long fastest = long.MaxValue;
         JsonCommandAnswer? answer = null;
@@ -255,10 +273,14 @@ internal sealed class MessageCommandTests
 
         CommandResult<ReadPage<MessageItem>> pattern = await pipeline.Run(MessageCommands.List,
             new MessageListParameters(Text: @"^port \d+", Match: "pattern"));
-        CommandResult<ReadPage<MessageItem>> starts = await pipeline.Run(MessageCommands.List, new MessageListParameters(Text: "port", Match: "startsWith"));
-        CommandResult<ReadPage<MessageItem>> ends = await pipeline.Run(MessageCommands.List, new MessageListParameters(Text: "5101", Match: "endsWith"));
-        CommandResult<ReadPage<MessageItem>> contains = await pipeline.Run(MessageCommands.List, new MessageListParameters(Text: "^port"));
-        CommandResult<ReadPage<MessageItem>> upper = await pipeline.Run(MessageCommands.List, new MessageListParameters(Text: "NOTE", Match: "Contains"));
+        CommandResult<ReadPage<MessageItem>> starts = await pipeline.Run(MessageCommands.List,
+            new MessageListParameters(Text: "port", Match: "startsWith"));
+        CommandResult<ReadPage<MessageItem>> ends = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            Text: "5101", Match: "endsWith"));
+        CommandResult<ReadPage<MessageItem>> contains = await pipeline.Run(MessageCommands.List,
+            new MessageListParameters(Text: "^port"));
+        CommandResult<ReadPage<MessageItem>> upper = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            Text: "NOTE", Match: "Contains"));
 
         string[] port = ["Port 5100 is taken; Sample Application uses 5101"];
         await Assert.That(_Texts(pattern)).IsEquivalentTo(port, CollectionOrdering.Matching);
@@ -275,7 +297,8 @@ internal sealed class MessageCommandTests
         CommandPipeline pipeline = harness.BuildWithBase(new());
         _EmitNarrowingSeed(harness);
 
-        CommandResult<ReadPage<MessageItem>> first = await pipeline.Run(MessageCommands.List, new MessageListParameters(PageSize: 1, Text: "disk"));
+        CommandResult<ReadPage<MessageItem>> first = await pipeline.Run(MessageCommands.List, new MessageListParameters(
+            PageSize: 1, Text: "disk"));
         string cursor = Expect.NotNull(first.Value!.Cursor);
         CommandResult<ReadPage<MessageItem>> explicitContains = await pipeline.Run(MessageCommands.List,
             new MessageListParameters(PageSize: 1, Cursor: cursor, Text: "disk", Match: "contains"));
@@ -286,7 +309,8 @@ internal sealed class MessageCommandTests
         await Assert.That(pattern.Error.Parameter).IsEqualTo("cursor");
     }
 
-    /// <summary>Throws <paramref name="exception"/> and returns it caught, so it carries the frames of this method.</summary>
+    /// <summary>Throws <paramref name="exception"/> and returns it caught, so it carries the frames of this
+    /// method.</summary>
     /// <typeparam name="T">The exception type.</typeparam>
     /// <param name="exception">A new exception.</param>
     /// <returns>The same exception with a stack trace.</returns>

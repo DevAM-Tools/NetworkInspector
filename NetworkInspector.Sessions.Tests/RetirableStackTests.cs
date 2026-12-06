@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// The lease counter and the exactly-once disposal of <see cref="RetirableStack"/>, in isolation: the dispose action is a
+/// The lease counter and the exactly-once disposal of <see cref="RetirableStack"/>, in isolation: the dispose action is
+/// a
 /// counting probe, so the tests see how often and when the disposal ran without building protocol stacks.
 /// </summary>
 internal sealed class RetirableStackTests
@@ -14,7 +16,8 @@ internal sealed class RetirableStackTests
     private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// Counts the disposals and the reports of one <see cref="RetirableStack"/> and notes a disposal that overlaps a lease.
+    /// Counts the disposals and the reports of one <see cref="RetirableStack"/> and notes a disposal that overlaps a
+    /// lease.
     /// Thread-safety: all members are interlocked/volatile.
     /// </summary>
     private sealed class Spy
@@ -281,7 +284,8 @@ internal sealed class RetirableStackTests
     public async Task ConcurrentReadersAndRetireDisposeExactlyOnceAndNeverUnderALease()
     {
         // Repeated: each round races four readers (acquire, hold, release in a loop) against one retire, starting on a
-        // barrier. Whoever makes the last transition disposes; the spy fails the round if a disposal overlapped a lease.
+        // barrier. Whoever makes the last transition disposes; the spy fails the round if a disposal overlapped a
+        // lease.
         using Stack stack = _NewStack();
         int rounds = 400;
         int violations = 0;
@@ -311,7 +315,8 @@ internal sealed class RetirableStackTests
                 }
             });
 
-            if (spy.Disposals != 1 || spy.Reports != 1 || spy.DisposedUnderLease != 0 || guard.LeaseCount != 0 || !guard.IsDisposed)
+            if (spy.Disposals != 1 || spy.Reports != 1 || spy.DisposedUnderLease != 0 || guard.LeaseCount != 0 || !guard
+                .IsDisposed)
             {
                 violations++;
             }

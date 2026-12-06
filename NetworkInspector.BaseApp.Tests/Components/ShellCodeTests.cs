@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
@@ -111,8 +112,10 @@ public sealed class RefreshCoalescerTests
     {
         ManualTimers time = new();
         RecordingSink messages = new();
-        using RefreshCoalescer gone = new(time, static () => Task.FromException(new ObjectDisposedException("circuit")), 10, null, messages);
-        using RefreshCoalescer broken = new(time, static () => Task.FromException(new InvalidOperationException("view bug")), 10, null, messages);
+        using RefreshCoalescer gone = new(time, static () => Task.FromException(new ObjectDisposedException("circuit")), 10,
+            null, messages);
+        using RefreshCoalescer broken = new(time, static () => Task.FromException(new InvalidOperationException("view bug")),
+            10, null, messages);
         gone.Signal();
         broken.Signal();
         time.Advance(TimeSpan.Zero);
@@ -159,7 +162,8 @@ public sealed class PageQueryTests
     /// <param name="On">A bool.</param>
     /// <param name="Name">A string.</param>
     /// <param name="Mode">An enum.</param>
-    internal sealed record AllTypes(int Count = 0, long Size = 0, double Ratio = 0, bool On = false, string? Name = null, MenuPlace Mode = MenuPlace.Base);
+    internal sealed record AllTypes(int Count = 0, long Size = 0, double Ratio = 0, bool On = false, string? Name =
+        null, MenuPlace Mode = MenuPlace.Base);
 
     [Test]
     public async Task EveryTypeMapsToItsJsonForm()
@@ -236,7 +240,8 @@ public sealed class MenuOrderTests
         PageDeclaration plugin = _Page("plugin-page", 0, "sample.plugin", MenuPlace.Application);
         PageDeclaration welcomeOfApplication = _Page(BasePages.WelcomeId, 0, "Sample", MenuPlace.Application);
 
-        int[] baseRanks = [.. BasePages.All.Where(static page => page.Id != BasePages.WelcomeId).Select(static page => MenuOrder.Rank(page, false))];
+        int[] baseRanks = [.. BasePages.All.Where(static page => page.Id != BasePages.WelcomeId).Select(static page =>
+            MenuOrder.Rank(page, false))];
 
         await Assert.That(baseRanks.All(static rank => rank == 3)).IsTrue();
         await Assert.That(baseRanks.All(static rank => rank == MenuOrder.BaseRank)).IsTrue();
@@ -261,7 +266,8 @@ public sealed class MenuOrderTests
         new(id, LocalText.Fixed(id), "file", place, order, false, null, owner);
 }
 
-/// <summary>Rail groups: ungrouped pages first, one heading per group above its first page, groups by their English text.</summary>
+/// <summary>Rail groups: ungrouped pages first, one heading per group above its first page, groups by their English
+/// text.</summary>
 public sealed class RailGroupsTests
 {
     /// <summary>The English text of a group in these tests (a fixed text resolves without a registry).</summary>
@@ -331,7 +337,8 @@ public sealed class RailGroupsTests
         PageDeclaration demo = _Page("demo", "Demo");
         PageDeclaration plugin = _Page("plugin-page", null, _PluginOwner);
 
-        IReadOnlyList<RailEntry> entries = RailGroups.ArrangeByBlock([welcome, counter, demo, plugin], _IsPlugin, _English);
+        IReadOnlyList<RailEntry> entries = RailGroups.ArrangeByBlock([welcome, counter, demo, plugin], _IsPlugin,
+            _English);
 
         await Assert.That(entries.Select(_Shown)).IsEquivalentTo(["welcome", "counter", "#Demo demo", "plugin-page"], CollectionOrdering.Matching);
     }
@@ -344,7 +351,8 @@ public sealed class RailGroupsTests
         PageDeclaration pluginTool = _Page("plugin-tool", "Tools", _PluginOwner);
         PageDeclaration pluginPlain = _Page("plugin-plain", null, _PluginOwner);
 
-        IReadOnlyList<RailEntry> entries = RailGroups.ArrangeByBlock([demo, pluginDemo, pluginTool, pluginPlain], _IsPlugin, _English);
+        IReadOnlyList<RailEntry> entries = RailGroups.ArrangeByBlock([demo, pluginDemo, pluginTool, pluginPlain],
+            _IsPlugin, _English);
 
         await Assert.That(entries.Select(_Shown)).IsEquivalentTo(["#Demo demo", "plugin-plain", "#Demo plugin-demo", "#Tools plugin-tool"],
             CollectionOrdering.Matching);
@@ -428,9 +436,11 @@ public sealed class ShellContributionsTests
         contributions.Add([_Item(contributions, "c", 20)], [], [], raise: true);
 
         await Assert.That(before.IsEmpty).IsTrue();
-        await Assert.That(contributions.Status.Select(static item => item.Id)).IsEquivalentTo(["a", "c", "b"], CollectionOrdering.Matching);
+        await Assert.That(contributions.Status.Select(static item => item.Id)).IsEquivalentTo(["a", "c", "b"],
+            CollectionOrdering.Matching);
         await Assert.That(changed).IsEqualTo(1);
-        await Assert.That(() => contributions.Add([_Item(contributions, "a", 1)], [], [], raise: false)).Throws<ArgumentException>();
+        await Assert.That(() => contributions.Add([_Item(contributions, "a", 1)], [], [], raise: false))
+            .Throws<ArgumentException>();
     }
 
     /// <summary>One status item of the owner Sample that shows nothing.</summary>
@@ -507,12 +517,14 @@ public sealed class ShellCallbacksTests
 
     /// <summary>The callbacks of one window.</summary>
     /// <returns>The parts.</returns>
-    private static (ShellCallbacks Callbacks, ShellSession Session, ContextMenuService Menus, PopoverService Popovers) _Create()
+    private static (ShellCallbacks Callbacks, ShellSession Session, ContextMenuService Menus,
+        PopoverService Popovers) _Create()
     {
         ShellSession session = new();
         ContextMenuService menus = new();
         PopoverService popovers = new(session);
-        return (new ShellCallbacks(session, menus, popovers, new TipSources(new RecordingSink())), session, menus, popovers);
+        return (new ShellCallbacks(session, menus, popovers, new TipSources(new RecordingSink())), session, menus,
+            popovers);
     }
 }
 
@@ -548,7 +560,8 @@ public sealed class ProgramInfoTests
         await using InProcessSample sample = await InProcessSample.StartAsync(arguments: ["--set", "access.requireToken=true"]);
         CoreComposition composition = sample.App.Composition;
         BaseTexts english = new();
-        IReadOnlyList<AboutRow> rows = ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition.Licenses, composition.Plugins.Rows());
+        IReadOnlyList<AboutRow> rows = ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition
+            .Licenses, composition.Plugins.Rows());
         string text = ProgramInfo.Build(rows);
         string token = sample.PrintedToken()!;
 
@@ -572,10 +585,12 @@ public sealed class ProgramInfoTests
         CoreComposition composition = sample.App.Composition;
         BaseTexts english = new();
 
-        IReadOnlyList<AboutRow> rows = ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition.Licenses, composition.Plugins.Rows());
+        IReadOnlyList<AboutRow> rows = ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition
+            .Licenses, composition.Plugins.Rows());
         AboutRow license = rows.Single(row => row.Name == english.LicenseState);
 
-        await Assert.That(license.Value).IsEqualTo(english.Accepted + " · " + LicenseHash.Short(composition.Licenses.Hash));
+        await Assert.That(license.Value).IsEqualTo(english.Accepted + " · " + LicenseHash.Short(composition.Licenses
+            .Hash));
         await Assert.That(Regex.Count(license.Value, "sha256")).IsEqualTo(1).Because(license.Value);
     }
 
@@ -586,7 +601,8 @@ public sealed class ProgramInfoTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         CoreComposition composition = sample.App.Composition;
         BaseTexts english = new();
-        IReadOnlyList<AboutRow> rows = ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition.Licenses, []);
+        IReadOnlyList<AboutRow> rows = ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition
+            .Licenses, []);
 
         AboutRow? license = ProgramInfo.Find(rows, ProgramInfo.LicenseKey);
         AboutRow? version = ProgramInfo.Find(rows, ProgramInfo.VersionKey);
@@ -616,7 +632,8 @@ public sealed class ProgramInfoTests
         BaseTexts english = new();
         PluginRow[] plugins = [_Plugin("Loaded One", PluginState.Loaded, null), _Plugin("Failed One", PluginState.Failed, "broken")];
 
-        string counts = ProgramInfo.Find(ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition.Licenses, plugins),
+        string counts = ProgramInfo.Find(ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition
+            .Licenses, plugins),
             ProgramInfo.PluginsKey)!.Value; // Rows always holds the counts row
 
         await Assert.That(counts).IsEqualTo("1 loaded · 1 failed · 0 skipped");
@@ -636,7 +653,8 @@ public sealed class ProgramInfoTests
             _Plugin("Blank Plugin", PluginState.Skipped, "   "),
         ];
 
-        IReadOnlyList<AboutRow> rows = ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition.Licenses, plugins);
+        IReadOnlyList<AboutRow> rows = ProgramInfo.Rows(english, composition.Identity, StartMode.Web, composition
+            .Licenses, plugins);
         AboutRow[] pluginRows = [.. rows.Where(static row => row.Key == ProgramInfo.PluginKey)];
         string text = ProgramInfo.Build(rows);
 
@@ -659,8 +677,10 @@ public sealed class ProgramInfoTests
         CoreComposition composition = sample.App.Composition;
         BaseTexts english = new();
         StartMode mode = sample.App.Services.GetRequiredService<WebRegistrations>().Mode;
-        string expected = ProgramInfo.Build(ProgramInfo.Rows(english, composition.Identity, mode, composition.Licenses, composition.Plugins.Rows()));
-        LicenseEntry application = AboutPage.FirstApplicationEntry(composition.Licenses.Inventory.Entries)!; // the sample ships one
+        string expected = ProgramInfo.Build(ProgramInfo.Rows(english, composition.Identity, mode, composition.Licenses,
+            composition.Plugins.Rows()));
+        LicenseEntry application = AboutPage.FirstApplicationEntry(composition.Licenses.Inventory
+            .Entries)!; // the sample ships one
 
         string html = await sample.Http.GetStringAsync(new Uri("/about", UriKind.Relative));
         Match preview = Regex.Match(html, "data-test=\"copy-preview\"[^>]*>(.*?)</pre>", RegexOptions.Singleline);
@@ -740,8 +760,10 @@ public sealed class ProgramInfoTests
 /// <summary>The German base texts.</summary>
 public sealed class BaseTextsTests
 {
-    /// <summary>Members whose German word equals the English one (<c>StatusOk</c>: "ok" is the word German shows for an ok outcome
-    /// too; <c>CopyTextEntry</c>: "Text" is the German word as well; <c>FilterPlaceholder</c>, <c>NarrowTool</c>: "Filter" is the German word too).</summary>
+    /// <summary>Members whose German word equals the English one (<c>StatusOk</c>: "ok" is the word German shows for an
+    /// ok outcome
+    /// too; <c>CopyTextEntry</c>: "Text" is the German word as well; <c>FilterPlaceholder</c>, <c>NarrowTool</c>:
+    /// "Filter" is the German word too).</summary>
     private static readonly HashSet<string> _SameWord = new(StringComparer.Ordinal) { "PluginsTitle", "Version", "GroupPlugins", "DashboardTitle", "ColorOrange",
         "StatusOk", "CopyTextEntry", "FilterPlaceholder", "NarrowTool" };
 

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Docs;
 
 /// <summary>The plugin of the plugin guide § 14 builds, loads from a flat folder, and shows its licenses.</summary>
-/// <remarks>Release gate: builds the guide's plugin; never in the default run. Sync: docs/plugins/guide.md § 14.3 and § 14.4 (the
+/// <remarks>
+/// Release gate: builds the guide's plugin; never in the default run. Sync: docs/plugins/guide.md § 14.3 and § 14.4
+/// (the
 /// build command, the three files, the folder rule, the Plugins and Licenses rows).</remarks>
 [Explicit]
 [Property("Gate", "release")]
@@ -54,7 +57,8 @@ public sealed class PluginGuideTests
         (int built, string buildOutput) = await _BuildAsync(project);
 
         // 14.4: the three files directly inside one folder, no subfolder.
-        // Not a TempFolder: the loaded plugin assembly stays mapped until the test process ends, so the folder cannot be deleted
+        // Not a TempFolder: the loaded plugin assembly stays mapped until the test process ends, so the folder cannot
+        // be deleted
         // after the run; it lies in the system temp area, which the operating system cleans.
         string plugins = TestRunTemp.CreateFolder("ni-guide-plugin-").FullName;
         string output = Path.Combine(root, "samples", "Sample.Application.Plugin", "bin", "Release", "net10.0");
@@ -63,7 +67,8 @@ public sealed class PluginGuideTests
             File.Copy(Path.Combine(output, file), Path.Combine(plugins, file));
         }
 
-        await using InProcessSample sample = await InProcessSample.StartAsync(arguments: ["--set", TestPluginFolders.PathsOverride(plugins)]);
+        await using InProcessSample sample = await InProcessSample.StartAsync(arguments: ["--set", TestPluginFolders
+            .PathsOverride(plugins)]);
         await sample.AcceptLicensesAsync();
         Stopwatch watch = Stopwatch.StartNew();
         while (!sample.Composition.Plugins.AllSettled && watch.Elapsed < TimeSpan.FromSeconds(30))
@@ -78,12 +83,15 @@ public sealed class PluginGuideTests
         using JsonDocument licenses = licenseDocument;
         string listText = list.RootElement.GetRawText();
         string licenseText = licenses.RootElement.GetRawText();
-        // The sample ships the same plugin in its application folder (§ 15): the scan keeps one copy, the first in path order, and
-        // lists the other skipped as the same version. The guide's folder was scanned either way; the loaded copy is the row 14.4 shows.
+        // The sample ships the same plugin in its application folder (§ 15): the scan keeps one copy, the first in path
+        // order, and
+        // lists the other skipped as the same version. The guide's folder was scanned either way; the loaded copy is
+        // the row 14.4 shows.
         JsonElement[] samplePlugins = [.. list.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray()
             .Where(static item => item.GetProperty("name").GetString() == "sample.plugin")];
         JsonElement row = samplePlugins.Single(static item => item.GetProperty("state").GetString() == "loaded");
-        JsonElement guideRow = samplePlugins.Single(item => item.GetProperty("path").GetString()!.StartsWith(plugins, StringComparison.OrdinalIgnoreCase));
+        JsonElement guideRow = samplePlugins.Single(item => item.GetProperty("path").GetString()!.StartsWith(plugins,
+            StringComparison.OrdinalIgnoreCase));
         string guideState = guideRow.GetProperty("state").GetString()!;
         string? guideReason = guideRow.GetProperty("reason").GetString();
         JsonElement[] entries = [.. licenses.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray()];

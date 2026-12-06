@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Popups;
 
-/// <summary>Where a <see cref="PopupFrame"/> shows: over a page's area, over the whole window, or over one widget. Not meant for
+/// <summary>Where a <see cref="PopupFrame"/> shows: over a page's area, over the whole window, or over one widget. Not
+/// meant for
 /// direct use: the popup layers and the widget frame choose it.</summary>
 /// <remarks>Public only because a Razor component's parameter type must be as visible as the component.</remarks>
 public enum PopupScope
@@ -13,20 +15,28 @@ public enum PopupScope
     /// <summary>An application-wide gate in the window layer: modal over the whole window, with a focus trap.</summary>
     Window,
 
-    /// <summary>A widget popup inside its widget's frame: blocks that widget only, so it traps no focus (the rest of the page stays
+    /// <summary>A widget popup inside its widget's frame: blocks that widget only, so it traps no focus (the rest of
+    /// the page stays
     /// usable) and handles Escape itself while focus is inside it.</summary>
     Widget,
 }
 
-/// <summary>The frame of one open popup: title, close button, the trail of its page's stack (top frame, two popups or more), and the
-/// registered view with its typed parameters. Only the top frame is operable; a lower one stays visible, dimmed, and inert, so its
-/// typed text survives; a frame of another page stays rendered but hidden. A dialog (the confirm, the close question, an option form) is a card
-/// from the tablet band (744 layout px); inside a widget every popup is a card. Not meant for direct use: the popup layer and the widget
+/// <summary>The frame of one open popup: title, close button, the trail of its page's stack (top frame, two popups or
+/// more), and the
+/// registered view with its typed parameters. Only the top frame is operable; a lower one stays visible, dimmed, and
+/// inert, so its
+/// typed text survives; a frame of another page stays rendered but hidden. A dialog (the confirm, the close question,
+/// an option form) is a card
+/// from the tablet band (744 layout px); inside a widget every popup is a card. Not meant for direct use: the popup
+/// layer and the widget
 /// frame render it.</summary>
-/// <remarks>A page or window frame that becomes the operable top traps focus (the element that had focus is the return target);
-/// when it leaves, focus returns there, or to the page area; when its page is no longer shown it gives its trap up and traps again
+/// <remarks>A page or window frame that becomes the operable top traps focus (the element that had focus is the return
+/// target);
+/// when it leaves, focus returns there, or to the page area; when its page is no longer shown it gives its trap up and
+/// traps again
 /// on return; Escape inside the top frame runs its view's cancel request through the window's callbacks. A widget frame
-/// (<see cref="PopupScope.Widget"/>) traps nothing and is not modal; Escape inside it runs its cancel request and goes no further.</remarks>
+/// (<see cref="PopupScope.Widget"/>) traps nothing and is not modal; Escape inside it runs its cancel request and goes
+/// no further.</remarks>
 /// <seealso cref="PopupTrail"/>
 public partial class PopupFrame : IDisposable
 {
@@ -48,7 +58,8 @@ public partial class PopupFrame : IDisposable
     [Parameter]
     public bool Hidden { get; set; }
 
-    /// <summary>The titles of the visible popups of this layer up to this one, bottom first; the top frame shows them as its trail
+    /// <summary>The titles of the visible popups of this layer up to this one, bottom first; the top frame shows them
+    /// as its trail
     /// when there are two or more (an empty list for the other frames).</summary>
     [Parameter]
     public IReadOnlyList<string> Trail { get; set; } = [];
@@ -107,7 +118,8 @@ public partial class PopupFrame : IDisposable
     /// <summary>Why no view shows, or null.</summary>
     private string? _Problem;
 
-    /// <summary>The owner of the popup type (a plugin's UI name or the application), the source of the Error of a failed view.</summary>
+    /// <summary>The owner of the popup type (a plugin's UI name or the application), the source of the Error of a
+    /// failed view.</summary>
     private string _Owner = WebMessages.Source;
 
     /// <summary>The cancel request this frame hands to the callbacks while top.</summary>
@@ -119,9 +131,11 @@ public partial class PopupFrame : IDisposable
     /// <summary>The id the parameters were read for.</summary>
     private long _ReadFor = -1;
 
-    /// <summary>The title: a confirm's or the close question's own, a file browser's for its setting, else the type's in the window language (the
+    /// <summary>The title: a confirm's or the close question's own, a file browser's for its setting, else the type's
+    /// in the window language (the
     /// trail's names, one home).</summary>
-    private string _Title => PopupTitles.Of(Popup, _Parameters.GetValueOrDefault("Parameters"), _Composition, _ViewState?.Language ?? "en");
+    private string _Title => PopupTitles.Of(Popup, _Parameters.GetValueOrDefault("Parameters"), _Composition, _ViewState?.Language
+        ?? "en");
 
     /// <summary>Whether this frame is the operable one: the top and shown.</summary>
     private bool _Operable => Top && !Hidden;
@@ -129,21 +143,27 @@ public partial class PopupFrame : IDisposable
     /// <summary>Whether the frame is a widget popup inside its widget's frame.</summary>
     private bool _InWidget => Scope == PopupScope.Widget;
 
-    /// <summary>Whether the frame is a card: inside a widget always (the widget sheet sizes it to the frame), else from the tablet band (744 layout px) for the
-    /// confirm, the close question, and option forms (dialogs a person reads and answers; a card scrolls inside when it is higher than
+    /// <summary>Whether the frame is a card: inside a widget always (the widget sheet sizes it to the frame), else from
+    /// the tablet band (744 layout px) for the
+    /// confirm, the close question, and option forms (dialogs a person reads and answers; a card scrolls inside when it
+    /// is higher than
     /// its layer); every other page or window popup fills its layer.</summary>
     private bool _IsCard => _InWidget || string.Equals(Popup.TypeId, BasePopups.Confirm.Id, StringComparison.Ordinal)
-        || string.Equals(Popup.TypeId, BasePopups.CloseQuestion.Id, StringComparison.Ordinal) || _View?.Form is not null;
+        || string.Equals(Popup.TypeId, BasePopups.CloseQuestion.Id, StringComparison.Ordinal) || _View
+            ?.Form is not null;
 
-    /// <summary>The keydown handler of a widget frame (Escape), or none for a page or window frame, whose Escape the window's focus
+    /// <summary>The keydown handler of a widget frame (Escape), or none for a page or window frame, whose Escape the
+    /// window's focus
     /// trap handles (an empty callback renders no handler).</summary>
-    /// <remarks>Perf: a handler sends every keydown inside the frame to the server, so only a widget frame has one; a page or window
+    /// <remarks>Perf: a handler sends every keydown inside the frame to the server, so only a widget frame has one; a
+    /// page or window
     /// frame lets the window script decide in the browser.</remarks>
     private EventCallback<KeyboardEventArgs> _KeyDown => _InWidget
         ? EventCallback.Factory.Create<KeyboardEventArgs>(this, _OnKeyDownAsync)
         : default;
 
-    /// <summary>Reads the parameters once per popup id; hands the cancel request to the callbacks while operable (not for a widget
+    /// <summary>Reads the parameters once per popup id; hands the cancel request to the callbacks while operable (not
+    /// for a widget
     /// frame: the window's Escape belongs to its page and window popups).</summary>
     protected override void OnParametersSet()
     {
@@ -172,7 +192,8 @@ public partial class PopupFrame : IDisposable
         }
     }
 
-    /// <summary>Traps focus when the frame becomes the operable top; gives the trap up while hidden (a hidden trap would hold Tab on
+    /// <summary>Traps focus when the frame becomes the operable top; gives the trap up while hidden (a hidden trap
+    /// would hold Tab on
     /// the other page), so it traps again when its page shows.</summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     /// <returns>A task.</returns>
@@ -203,7 +224,8 @@ public partial class PopupFrame : IDisposable
     {
         _View = null;
         _Parameters = [];
-        if (!_Composition.Popups.Registry.TryGet(Popup.TypeId, out PopupType? type) || !_Web.Popups.TryGet(Popup.TypeId, out PopupViewEntry? view))
+        if (!_Composition.Popups.Registry.TryGet(Popup.TypeId, out PopupType? type) || !_Web.Popups.TryGet(Popup.TypeId,
+            out PopupViewEntry? view))
         {
             _Problem = Invariant($"Popup type {Popup.TypeId} has no view in this window.");
             return;
@@ -211,7 +233,8 @@ public partial class PopupFrame : IDisposable
 
         try
         {
-            object? parameters = JsonSerializer.Deserialize(Popup.ParametersJson, type.ParametersType, BaseJson.Options);
+            object? parameters = JsonSerializer.Deserialize(Popup.ParametersJson, type.ParametersType, BaseJson
+                .Options);
             _Parameters["Parameters"] = parameters;
             if (view.Form is { } form)
             {
@@ -241,7 +264,8 @@ public partial class PopupFrame : IDisposable
         ? _CancelRequestedAsync()
         : Task.CompletedTask;
 
-    /// <summary>Clears the cancel request; the popup layer releases the focus trap after the render that removed this frame.</summary>
+    /// <summary>Clears the cancel request; the popup layer releases the focus trap after the render that removed this
+    /// frame.</summary>
     public void Dispose()
     {
         if (_Callbacks is not null && ReferenceEquals(_Callbacks.CancelTopPopup, _Cancel))
@@ -254,18 +278,22 @@ public partial class PopupFrame : IDisposable
     }
 }
 
-/// <summary>The title of an open popup in a window language: the own title of a confirm or the close question, the head of a file browser for a setting
-/// (<see cref="FileBrowser.SettingTitle"/>), else its type's title, else the type id (a type without registration). One home for the
+/// <summary>The title of an open popup in a window language: the own title of a confirm or the close question, the head
+/// of a file browser for a setting
+/// (<see cref="FileBrowser.SettingTitle"/>), else its type's title, else the type id (a type without registration). One
+/// home for the
 /// frame's header and the trail's names. Stateless; thread-safe.</summary>
 internal static class PopupTitles
 {
     /// <summary>The title of a popup.</summary>
     /// <param name="popup">The open popup.</param>
-    /// <param name="parameters">Its parameters as the frame read them, or null to read a confirm's title from the JSON.</param>
+    /// <param name="parameters">Its parameters as the frame read them, or null to read a confirm's title from the
+    /// JSON.</param>
     /// <param name="composition">The composition (types and texts).</param>
     /// <param name="language">The window language.</param>
     /// <returns>The title; never empty for a registered type.</returns>
-    /// <remarks>Cost: a confirm, a close question, or a file browser without read parameters costs one JSON read of its parameters; the layer calls this
+    /// <remarks>Cost: a confirm, a close question, or a file browser without read parameters costs one JSON read of its
+    /// parameters; the layer calls this
     /// per stack change for the visible entries only.</remarks>
     internal static string Of(OpenPopup popup, object? parameters, CoreComposition composition, string language)
     {
@@ -289,12 +317,14 @@ internal static class PopupTitles
 
         // A file browser that serves a setting names the setting in its head (one home: FileBrowser.SettingTitle).
         FileBrowserParameters? browser = parameters as FileBrowserParameters;
-        if (browser is null && parameters is null && string.Equals(popup.TypeId, BasePopups.FileBrowser.Id, StringComparison.Ordinal))
+        if (browser is null && parameters is null && string.Equals(popup.TypeId, BasePopups.FileBrowser.Id,
+            StringComparison.Ordinal))
         {
             browser = _FileBrowserParameters(popup.ParametersJson);
         }
 
-        if (browser is not null && FileBrowser.SettingTitle(browser, composition.Texts.Get<BaseTexts>(language)) is { } forSetting)
+        if (browser is not null && FileBrowser.SettingTitle(browser, composition.Texts.Get<BaseTexts>(
+            language)) is { } forSetting)
         {
             return forSetting;
         }
@@ -304,7 +334,8 @@ internal static class PopupTitles
             : popup.TypeId;
     }
 
-    /// <summary>The own title of a confirm or a close question read from its parameters JSON, or null for another type and for
+    /// <summary>The own title of a confirm or a close question read from its parameters JSON, or null for another type
+    /// and for
     /// parameters that do not read (the type title is shown instead).</summary>
     /// <param name="popup">The open popup.</param>
     /// <returns>The title, or null.</returns>
@@ -327,7 +358,8 @@ internal static class PopupTitles
         }
     }
 
-    /// <summary>The parameters of a file browser read from its JSON, or null when they do not read (the type title is shown instead).</summary>
+    /// <summary>The parameters of a file browser read from its JSON, or null when they do not read (the type title is
+    /// shown instead).</summary>
     /// <param name="json">The parameters JSON.</param>
     /// <returns>The parameters, or null.</returns>
     private static FileBrowserParameters? _FileBrowserParameters(string json)
@@ -343,10 +375,12 @@ internal static class PopupTitles
     }
 }
 
-/// <summary>The text of a popup trail: the names of a page's stacked popups joined by <c> › </c>, bottom first. Stateless; thread-safe.</summary>
+/// <summary>The text of a popup trail: the names of a page's stacked popups joined by <c> › </c>, bottom first.
+/// Stateless; thread-safe.</summary>
 internal static class PopupTrail
 {
-    /// <summary>The most names the trail shows; a longer stack shows <c>…</c> and the last <see cref="_MaxShown"/> - 1 names. A display
+    /// <summary>The most names the trail shows; a longer stack shows <c>…</c> and the last <see cref="_MaxShown"/> - 1
+    /// names. A display
     /// rule: the trail is one line in the popup's header area.</summary>
     private const int _MaxShown = 4;
 
@@ -355,7 +389,8 @@ internal static class PopupTrail
 
     /// <summary>The shown text and the tooltip of a trail.</summary>
     /// <param name="titles">The names, bottom first; two or more for a trail.</param>
-    /// <returns>The text (at most four names, else <c>…</c> and the last three) and the full list for the tooltip.</returns>
+    /// <returns>The text (at most four names, else <c>…</c> and the last three) and the full list for the
+    /// tooltip.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="titles"/> is null.</exception>
     internal static (string Text, string Tip) Format(IReadOnlyList<string> titles)
     {

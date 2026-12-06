@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
-/// <summary>One plugin of <c>plugins.list</c>; mirrors <see cref="PluginRow"/>. Texts from the plugin file are marked untrusted.</summary>
+/// <summary>One plugin of <c>plugins.list</c>; mirrors <see cref="PluginRow"/>. Texts from the plugin file are marked
+/// untrusted.</summary>
 /// <param name="UiName">The display name.</param>
 /// <param name="Name">The unique name.</param>
 /// <param name="Version">The semantic version.</param>
@@ -15,15 +17,21 @@ namespace NetworkInspector.BaseApp.Core.Commands.Base;
 /// <param name="Contributions">Its contributions by kind.</param>
 /// <param name="LoadTimeMilliseconds">How long its load took, or null before the load.</param>
 /// <param name="Faults">Contained faults since start.</param>
-/// <param name="Origin">Where it came from: <c>builtIn</c>, <c>application</c> (an application plugin folder), or <c>setting</c>
+/// <param name="Origin">Where it came from: <c>builtIn</c>, <c>application</c> (an application plugin folder), or
+/// <c>setting</c>
 /// (<c>plugins.paths</c>).</param>
-/// <param name="Items">Its contributions one by one in record order: <c>kind</c>, <c>name</c>, and <c>description</c> (English); each
-/// item marks its name and description untrusted (<see cref="ContributionItem"/>). Empty before the load and for a plugin that did not
+/// <param name="Items">Its contributions one by one in record order: <c>kind</c>, <c>name</c>, and <c>description</c>
+/// (English); each
+/// item marks its name and description untrusted (<see cref="ContributionItem"/>). Empty before the load and for a
+/// plugin that did not
 /// load.</param>
 /// <remarks>Sync: docs/agents.md § Plugins (the fields an agent reads).</remarks>
-public sealed record PluginItem([property: UntrustedText] string UiName, [property: UntrustedText] string Name, [property: UntrustedText] string Version,
-    [property: UntrustedText] string RequiresHost, IReadOnlyList<string> Kinds, [property: UntrustedText] string Path, PluginState State,
-    [property: UntrustedText] string? Reason, [property: UntrustedText] string License, IReadOnlyList<ContributionCount> Contributions,
+public sealed record PluginItem([property: UntrustedText] string UiName, [property: UntrustedText] string Name,
+    [property: UntrustedText] string Version,
+    [property: UntrustedText] string RequiresHost, IReadOnlyList<string> Kinds, [property: UntrustedText] string Path,
+        PluginState State,
+    [property: UntrustedText] string? Reason, [property: UntrustedText] string License,
+        IReadOnlyList<ContributionCount> Contributions,
     double? LoadTimeMilliseconds, int Faults, PluginOrigin Origin, IReadOnlyList<ContributionItem> Items);
 
 /// <summary>The commands of the plugins.</summary>
@@ -47,8 +55,10 @@ internal sealed class PluginCommandHandlers(BaseServices services)
     internal ValueTask<CommandResult<ReadPage<PluginItem>>> ListAsync(PageParameters parameters, CommandContext context)
     {
         long version = services.Plugins.Version;
-        PluginItem[] items = [.. services.Plugins.Rows().Select(static row => new PluginItem(row.UiName, row.Name, row.Version, row.RequiresHost, row.Kinds,
-            row.Path, row.State, row.Reason, row.License, row.Contributions, row.LoadTime?.TotalMilliseconds, row.Faults, row.Origin, row.Items))];
+        PluginItem[] items = [.. services.Plugins.Rows().Select(static row => new PluginItem(row.UiName, row.Name, row
+            .Version, row.RequiresHost, row.Kinds,
+            row.Path, row.State, row.Reason, row.License, row.Contributions, row.LoadTime?.TotalMilliseconds, row
+                .Faults, row.Origin, row.Items))];
         return ValueTask.FromResult(services.Paging.TryPage("plugins", version, items, parameters.PageSize, parameters.Cursor,
             out ReadPage<PluginItem>? page, out CommandError? error)
             ? CommandResult.Ok(page)

@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Compiles small C# sources into assemblies with Roslyn, so that tests can build exactly the plugin shapes they need (entry
-/// types that list or do not list the interface, dummy higher-tier contracts, private dependencies) without a project per
-/// shape. The references are the runtime's trusted platform assemblies plus the contract and Core assemblies of the test
+/// Compiles small C# sources into assemblies with Roslyn, so that tests can build exactly the plugin shapes they need
+/// (entry
+/// types that list or do not list the interface, dummy higher-tier contracts, private dependencies) without a project
+/// per
+/// shape. The references are the runtime's trusted platform assemblies plus the contract and Core assemblies of the
+/// test
 /// process. Stateless; thread-safe.
 /// </summary>
 internal static class TestAssemblyCompiler
@@ -19,12 +23,16 @@ internal static class TestAssemblyCompiler
     /// <param name="extraReferences">Paths of additional assemblies the source references.</param>
     /// <param name="kind">Output kind; a net module has metadata but no assembly manifest.</param>
     /// <param name="resources">Embedded resources (name and content), or <see langword="null"/> for none.</param>
-    /// <param name="informationalVersion">When set, the assembly gets this <c>[AssemblyInformationalVersion]</c> (the version of a
+    /// <param name="informationalVersion">When set, the assembly gets this <c>[AssemblyInformationalVersion]</c> (the
+    /// version of a
     /// plugin is an assembly attribute, so one test project cannot stand for plugins of several versions).</param>
     /// <returns>The output path.</returns>
-    /// <exception cref="InvalidOperationException">The source does not compile; the message lists the diagnostics.</exception>
-    internal static string Compile(string path, string assemblyName, string source, IReadOnlyList<string>? extraReferences = null,
-        OutputKind kind = OutputKind.DynamicallyLinkedLibrary, IReadOnlyList<(string Name, byte[] Content)>? resources = null,
+    /// <exception cref="InvalidOperationException">The source does not compile; the message lists the
+    /// diagnostics.</exception>
+    internal static string Compile(string path, string assemblyName, string source,
+        IReadOnlyList<string>? extraReferences = null,
+        OutputKind kind = OutputKind.DynamicallyLinkedLibrary, IReadOnlyList<(string Name, byte[] Content)>? resources =
+            null,
         string? informationalVersion = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");

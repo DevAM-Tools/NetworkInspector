@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands;
 
 /// <summary>
-/// What the strict reader knows about one parameters type: its type info, its JSON member names in declaration order, the
-/// required ones, a kind word per member, and the secret members. Built once per type at registration; immutable; thread-safe.
+/// What the strict reader knows about one parameters type: its type info, its JSON member names in declaration order,
+/// the
+/// required ones, a kind word per member, and the secret members. Built once per type at registration; immutable;
+/// thread-safe.
 /// </summary>
 internal class ParameterShape
 {
@@ -45,7 +48,8 @@ internal class ParameterShape
     /// <summary>The JSON member names in declaration order.</summary>
     internal IReadOnlyList<string> Names { get; }
 
-    /// <summary>The kind word of each member (<c>a whole number</c>, <c>text</c>, …); for an enum or a list of an enum the allowed
+    /// <summary>The kind word of each member (<c>a whole number</c>, <c>text</c>, …); for an enum or a list of an enum
+    /// the allowed
     /// values (<see cref="ChoiceWord"/>).</summary>
     internal FrozenDictionary<string, string> Kinds { get; }
 
@@ -66,7 +70,8 @@ internal class ParameterShape
     internal static string KindWord(Type type)
     {
         Type actual = Nullable.GetUnderlyingType(type) ?? type;
-        if (actual == typeof(string) || actual.IsEnum || actual == typeof(char) || actual == typeof(Guid) || actual == typeof(DateTimeOffset)
+        if (actual == typeof(string) || actual.IsEnum || actual == typeof(char) || actual == typeof(Guid) || actual
+            == typeof(DateTimeOffset)
             || actual == typeof(DateTime) || actual == typeof(TimeSpan))
         {
             return "text";
@@ -77,7 +82,8 @@ internal class ParameterShape
             return "true or false";
         }
 
-        if (actual == typeof(byte) || actual == typeof(sbyte) || actual == typeof(short) || actual == typeof(ushort) || actual == typeof(int)
+        if (actual == typeof(byte) || actual == typeof(sbyte) || actual == typeof(short) || actual == typeof(ushort)
+            || actual == typeof(int)
             || actual == typeof(uint) || actual == typeof(long) || actual == typeof(ulong))
         {
             return "a whole number";
@@ -93,12 +99,15 @@ internal class ParameterShape
             : "an object";
     }
 
-    /// <summary>The words for what a member of an enum or of a list of an enum expects, naming every allowed value as the JSON
+    /// <summary>The words for what a member of an enum or of a list of an enum expects, naming every allowed value as
+    /// the JSON
     /// text spells it: <c>one of: info, warning, error</c> or <c>a list of: pending, running, …</c>.</summary>
     /// <param name="type">The member type.</param>
     /// <returns>The words, or null for a member of any other type (then <see cref="KindWord"/> applies).</returns>
-    /// <remarks>Cost: runs once per member at registration (the shape is built once per type); it serializes each enum value with
-    /// <see cref="BaseJson.Options"/>, so a renamed JSON value stays in step with the sentence. An agent that sent a value the
+    /// <remarks>Cost: runs once per member at registration (the shape is built once per type); it serializes each enum
+    /// value with
+    /// <see cref="BaseJson.Options"/>, so a renamed JSON value stays in step with the sentence. An agent that sent a
+    /// value the
     /// enum lacks reads the values it may send instead of only "text".</remarks>
     internal static string? ChoiceWord(Type type)
     {
@@ -111,7 +120,8 @@ internal class ParameterShape
         Type? element = actual.IsArray
             ? actual.GetElementType()
             : Array.Find(actual.GetInterfaces(), static candidate =>
-                candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IEnumerable<>))?.GetGenericArguments()[0];
+                candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+                    ?.GetGenericArguments()[0];
         Type? enumElement = element is null
             ? null
             : Nullable.GetUnderlyingType(element) ?? element;
@@ -129,7 +139,8 @@ internal class ParameterShape
         List<string> names = new(values.Length);
         foreach (object value in values)
         {
-            // The serializer's text of the value, without its quotes: the converter of the options decides the spelling.
+            // The serializer's text of the value, without its quotes: the converter of the options decides the
+            // spelling.
             string json = JsonSerializer.Serialize(Enum.ToObject(enumType, value), enumType, BaseJson.Options);
             names.Add(json.Trim('"'));
         }
@@ -155,11 +166,14 @@ internal sealed class ParameterShape<T> : ParameterShape
 }
 
 /// <summary>
-/// Reads one parameters object with the strict rules of the base: an object, no unknown or duplicate member, every required
+/// Reads one parameters object with the strict rules of the base: an object, no unknown or duplicate member, every
+/// required
 /// member, each value of its kind. Stateless; thread-safe.
 /// </summary>
-/// <remarks>Security: the serializer's message, positions, and type names never reach the answer (threat: parser internals and
-/// positions leak to agents; rejected: passing <see cref="JsonException.Message"/>; residual risk: none). A member name from
+/// <remarks>Security: the serializer's message, positions, and type names never reach the answer (threat: parser
+/// internals and
+/// positions leak to agents; rejected: passing <see cref="JsonException.Message"/>; residual risk: none). A member name
+/// from
 /// the client is clipped to 64 characters.</remarks>
 internal static class StrictParameters
 {
@@ -176,13 +190,16 @@ internal static class StrictParameters
     /// <typeparam name="T">The parameters type.</typeparam>
     /// <param name="utf8">The UTF-8 JSON.</param>
     /// <param name="shape">The shape of <typeparamref name="T"/>.</param>
-    /// <param name="subject">What the parameters belong to, named in the sentence of an unknown member: the command name for a
+    /// <param name="subject">What the parameters belong to, named in the sentence of an unknown member: the command
+    /// name for a
     /// command, otherwise a short phrase such as <c>page {id}</c>.</param>
     /// <param name="value">The parameters when the method returns <see langword="true"/>.</param>
-    /// <param name="error">The refusal: <see cref="CommandErrorCode.InvalidParameters"/> naming the member or <c>parameters</c>, or
+    /// <param name="error">The refusal: <see cref="CommandErrorCode.InvalidParameters"/> naming the member or
+    /// <c>parameters</c>, or
     /// <see cref="CommandErrorCode.Failed"/> when a converter threw.</param>
     /// <returns><see langword="true"/> when the parameters were read.</returns>
-    internal static bool TryRead<T>(ReadOnlySpan<byte> utf8, ParameterShape<T> shape, string subject, [NotNullWhen(true)] out T? value,
+    internal static bool TryRead<T>(ReadOnlySpan<byte> utf8, ParameterShape<T> shape, string subject, [NotNullWhen(
+        true)] out T? value,
         out CommandError error)
         where T : class => TryRead(utf8, shape, subject, out value, out error, out _);
 
@@ -193,9 +210,11 @@ internal static class StrictParameters
     /// <param name="subject">The subject of the sentences.</param>
     /// <param name="value">The parameters.</param>
     /// <param name="error">The refusal.</param>
-    /// <param name="fault">The exception of a converter that threw (code <see cref="CommandErrorCode.Failed"/>), else null.</param>
+    /// <param name="fault">The exception of a converter that threw (code <see cref="CommandErrorCode.Failed"/>), else
+    /// null.</param>
     /// <returns><see langword="true"/> when the parameters were read.</returns>
-    internal static bool TryRead<T>(ReadOnlySpan<byte> utf8, ParameterShape<T> shape, string subject, [NotNullWhen(true)] out T? value,
+    internal static bool TryRead<T>(ReadOnlySpan<byte> utf8, ParameterShape<T> shape, string subject, [NotNullWhen(
+        true)] out T? value,
         out CommandError error, out Exception? fault)
         where T : class
     {
@@ -218,7 +237,9 @@ internal static class StrictParameters
             error = _ValueError(exception.Path, shape);
             return false;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentException
+        catch (Exception exception) when (exception is InvalidOperationException
+            or NotSupportedException
+            or ArgumentException
             or FormatException or OverflowException)
         {
             fault = exception;
@@ -244,7 +265,8 @@ internal static class StrictParameters
     /// <param name="value">The parameters.</param>
     /// <param name="error">The refusal.</param>
     /// <returns><see langword="true"/> when the parameters were read.</returns>
-    internal static bool TryRead(ReadOnlySpan<byte> utf8, ParameterShape shape, string subject, [NotNullWhen(true)] out object? value,
+    internal static bool TryRead(ReadOnlySpan<byte> utf8, ParameterShape shape, string subject, [NotNullWhen(
+        true)] out object? value,
         out CommandError error)
     {
         value = null;
@@ -265,7 +287,9 @@ internal static class StrictParameters
             error = _ValueError(exception.Path, shape);
             return false;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentException
+        catch (Exception exception) when (exception is InvalidOperationException
+            or NotSupportedException
+            or ArgumentException
             or FormatException or OverflowException)
         {
             error = new CommandError(CommandErrorCode.Failed, Invariant($"The parameters of {subject} could not be read."), "parameters");
@@ -282,13 +306,15 @@ internal static class StrictParameters
         return true;
     }
 
-    /// <summary>The reader pass: an object, known and unique members, nothing after the object, every required member.</summary>
+    /// <summary>The reader pass: an object, known and unique members, nothing after the object, every required
+    /// member.</summary>
     /// <param name="utf8">The UTF-8 JSON.</param>
     /// <param name="shape">The shape.</param>
     /// <param name="subject">The subject of the sentences.</param>
     /// <param name="error">The first problem.</param>
     /// <returns><see langword="true"/> when the shape holds.</returns>
-    private static bool _TryCheckShape(ReadOnlySpan<byte> utf8, ParameterShape shape, string subject, out CommandError error)
+    private static bool _TryCheckShape(ReadOnlySpan<byte> utf8, ParameterShape shape, string subject,
+        out CommandError error)
     {
         Utf8JsonReader reader = new(utf8, new JsonReaderOptions
         {
@@ -296,7 +322,8 @@ internal static class StrictParameters
             CommentHandling = JsonCommentHandling.Disallow,
             AllowTrailingCommas = false,
 
-            // A second top-level value is read as such, so it is refused as "one JSON object" instead of "not valid JSON".
+            // A second top-level value is read as such, so it is refused as "one JSON object" instead of "not valid
+            // JSON".
             AllowMultipleValues = true,
         });
         HashSet<string> seen = new(StringComparer.Ordinal);
@@ -313,7 +340,8 @@ internal static class StrictParameters
                 string name = reader.GetString() ?? string.Empty;
                 if (!shape.Kinds.ContainsKey(name))
                 {
-                    error = new CommandError(CommandErrorCode.InvalidParameters, _UnknownMember(name, shape, subject), Clip(name));
+                    error = new CommandError(CommandErrorCode.InvalidParameters, _UnknownMember(name, shape, subject),
+                        Clip(name));
                     return false;
                 }
 
@@ -353,7 +381,8 @@ internal static class StrictParameters
         return true;
     }
 
-    /// <summary>The sentence of an unknown member: the known members in declaration order, at most 20 and then an ellipsis.</summary>
+    /// <summary>The sentence of an unknown member: the known members in declaration order, at most 20 and then an
+    /// ellipsis.</summary>
     /// <param name="name">The unknown member.</param>
     /// <param name="shape">The shape.</param>
     /// <param name="subject">The subject.</param>
@@ -384,7 +413,8 @@ internal static class StrictParameters
             : new CommandError(CommandErrorCode.InvalidParameters, "Parameters must be a JSON object.", "parameters");
     }
 
-    /// <summary>The first member of a JSON path (<c>$.a.b</c> → <c>a</c>, <c>$['a b']</c> → <c>a b</c>); empty for <c>$</c>.</summary>
+    /// <summary>The first member of a JSON path (<c>$.a.b</c> → <c>a</c>, <c>$['a b']</c> → <c>a b</c>); empty for
+    /// <c>$</c>.</summary>
     /// <param name="path">The path.</param>
     /// <returns>The member.</returns>
     private static string _FirstSegment(string? path)
@@ -417,17 +447,21 @@ internal static class StrictParameters
 }
 
 /// <summary>The parameters text of one command log entry with its mark.</summary>
-/// <param name="Json">The log text: compact JSON with secrets masked; when cut, the kept part, <c>…</c>, and the hit sentence.</param>
-/// <param name="Bytes">The UTF-8 size of the compact text before any cut; without a cut, the size of <paramref name="Json"/>.</param>
+/// <param name="Json">The log text: compact JSON with secrets masked; when cut, the kept part, <c>…</c>, and the hit
+/// sentence.</param>
+/// <param name="Bytes">The UTF-8 size of the compact text before any cut; without a cut, the size of
+/// <paramref name="Json"/>.</param>
 /// <param name="Shortened">Whether the text was cut at <c>commands.logEntrySize</c>.</param>
 /// <seealso cref="CommandLogEntry"/>
 internal readonly record struct ParameterLogText(string Json, long Bytes, bool Shortened);
 
-/// <summary>The parameters text of a command log entry: compact JSON with secrets masked, cut at <c>commands.logEntrySize</c>.
+/// <summary>The parameters text of a command log entry: compact JSON with secrets masked, cut at
+/// <c>commands.logEntrySize</c>.
 /// Stateless; thread-safe.</summary>
 internal static class ParameterLog
 {
-    /// <summary>The writer options of the log text: compact, and letters of every language stay readable (only characters that
+    /// <summary>The writer options of the log text: compact, and letters of every language stay readable (only
+    /// characters that
     /// HTML or JSON need are escaped), so the Messages and command log pages show what the caller sent.</summary>
     private static readonly JsonWriterOptions _LogWriter = new()
     {
@@ -440,10 +474,12 @@ internal static class ParameterLog
     /// <returns>A JSON string.</returns>
     internal static string NotRead(long bytes) => Invariant($"\"(not read: {bytes} B)\"");
 
-    /// <summary>A log text that is kept whole: a stand-in such as <see cref="NotRead"/> or <c>null</c>, never cut.</summary>
+    /// <summary>A log text that is kept whole: a stand-in such as <see cref="NotRead"/> or <c>null</c>, never
+    /// cut.</summary>
     /// <param name="json">The text.</param>
     /// <returns>The text, not shortened, with its own UTF-8 size.</returns>
-    internal static ParameterLogText Whole(string json) => new(json, Encoding.UTF8.GetByteCount(json), Shortened: false);
+    internal static ParameterLogText Whole(string json) => new(json, Encoding.UTF8.GetByteCount(json),
+        Shortened: false);
 
     /// <summary>Typed parameters, serialized with <see cref="BaseJson.Masked"/>.</summary>
     /// <typeparam name="T">The parameters type.</typeparam>
@@ -467,7 +503,8 @@ internal static class ParameterLog
     /// <param name="utf8">The UTF-8 body.</param>
     /// <param name="secretNames">The secret members of the command.</param>
     /// <param name="entrySize">Live <c>commands.logEntrySize</c>.</param>
-    /// <returns>The log text with its size before any cut and whether it was cut; <c>"(not JSON: n B)"</c>, whole, for a body that
+    /// <returns>The log text with its size before any cut and whether it was cut; <c>"(not JSON: n B)"</c>, whole, for
+    /// a body that
     /// is not JSON.</returns>
     internal static ParameterLogText FromRaw(ReadOnlySpan<byte> utf8, FrozenSet<string> secretNames, Limit entrySize)
     {
@@ -484,7 +521,8 @@ internal static class ParameterLog
             while (reader.Read())
             {
                 // A top-level secret member: its whole value becomes the mask.
-                if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && secretNames.Contains(reader.GetString() ?? string.Empty))
+                if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && secretNames.Contains(
+                    reader.GetString() ?? string.Empty))
                 {
                     writer.WritePropertyName(reader.ValueSpan);
                     _ = reader.Read();
@@ -550,11 +588,13 @@ internal static class ParameterLog
         }
     }
 
-    /// <summary>The text of <paramref name="utf8"/>, cut at a character boundary with the hit sentence when it passes the limit.</summary>
+    /// <summary>The text of <paramref name="utf8"/>, cut at a character boundary with the hit sentence when it passes
+    /// the limit.</summary>
     /// <param name="utf8">The compact UTF-8 text.</param>
     /// <param name="entrySize">Live <c>commands.logEntrySize</c>.</param>
     /// <returns>The log text, the compact size before any cut, and whether it was cut.</returns>
-    /// <remarks>Invariant: a text of exactly the ceiling is kept whole; one byte more is cut. The pages and agents read the mark,
+    /// <remarks>Invariant: a text of exactly the ceiling is kept whole; one byte more is cut. The pages and agents read
+    /// the mark,
     /// never the sentence, to tell a cut entry.</remarks>
     private static ParameterLogText _Cut(ReadOnlySpan<byte> utf8, Limit entrySize)
     {

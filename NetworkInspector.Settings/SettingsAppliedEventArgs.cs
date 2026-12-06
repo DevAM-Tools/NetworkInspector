@@ -1,11 +1,13 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
 /// <summary>
 /// Event arguments for the <see cref="SettingsManager.SettingsApplied"/> event.
 /// <para>
-/// Carries the names of all settings whose current value changed in one operation: <see cref="SettingsManager.ApplyChanges()"/>,
+/// Carries the names of all settings whose current value changed in one operation:
+/// <see cref="SettingsManager.ApplyChanges()"/>,
 /// <see cref="SettingsManager.ApplyChanges(IEnumerable{string})"/>, or <see cref="SettingsManager.Unset"/>.
 /// </para>
 /// <para>

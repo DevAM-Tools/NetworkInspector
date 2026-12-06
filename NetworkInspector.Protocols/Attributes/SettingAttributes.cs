@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Attributes;
 
@@ -134,13 +135,15 @@ public sealed class U64SettingAttribute(string name, string uiName, string group
 
     /// <summary>Whether <see cref="Min"/> is set. Set this to <see langword="true"/> together with <see cref="Min"/>
     /// to enable lower-bound validation. A flag is needed because every <see cref="ulong"/> (including 0) is a
-    /// legal bound, so there is no "unset" sentinel value like <see cref="double.NaN"/> for the floating-point settings.</summary>
+    /// legal bound, so there is no "unset" sentinel value like <see cref="double.NaN"/> for the floating-point
+    /// settings.</summary>
     public bool HasMin
     {
         get; set;
     }
 
-    /// <summary>Optional minimum allowed value. Only applied when <see cref="HasMin"/> is <see langword="true"/>.</summary>
+    /// <summary>Optional minimum allowed value. Only applied when <see cref="HasMin"/> is
+    /// <see langword="true"/>.</summary>
     public ulong Min
     {
         get; set;
@@ -153,7 +156,8 @@ public sealed class U64SettingAttribute(string name, string uiName, string group
         get; set;
     }
 
-    /// <summary>Optional maximum allowed value. Only applied when <see cref="HasMax"/> is <see langword="true"/>.</summary>
+    /// <summary>Optional maximum allowed value. Only applied when <see cref="HasMax"/> is
+    /// <see langword="true"/>.</summary>
     public ulong Max
     {
         get; set;
@@ -199,7 +203,8 @@ public sealed class I64SettingAttribute(string name, string uiName, string group
         get; set;
     }
 
-    /// <summary>Optional minimum allowed value. Only applied when <see cref="HasMin"/> is <see langword="true"/>.</summary>
+    /// <summary>Optional minimum allowed value. Only applied when <see cref="HasMin"/> is
+    /// <see langword="true"/>.</summary>
     public long Min
     {
         get; set;
@@ -212,7 +217,8 @@ public sealed class I64SettingAttribute(string name, string uiName, string group
         get; set;
     }
 
-    /// <summary>Optional maximum allowed value. Only applied when <see cref="HasMax"/> is <see langword="true"/>.</summary>
+    /// <summary>Optional maximum allowed value. Only applied when <see cref="HasMax"/> is
+    /// <see langword="true"/>.</summary>
     public long Max
     {
         get; set;
@@ -378,10 +384,12 @@ public sealed class F64ArraySettingAttribute(string name, string uiName, string 
     /// <summary>Default value when no override is configured.</summary>
     public double[] Default { get; set; } = [];
 
-    /// <summary>Optional minimum allowed value for each element. <see cref="double.NaN"/> (the default) means no lower bound.</summary>
+    /// <summary>Optional minimum allowed value for each element. <see cref="double.NaN"/> (the default) means no lower
+    /// bound.</summary>
     public double Min { get; set; } = double.NaN;
 
-    /// <summary>Optional maximum allowed value for each element. <see cref="double.NaN"/> (the default) means no upper bound.</summary>
+    /// <summary>Optional maximum allowed value for each element. <see cref="double.NaN"/> (the default) means no upper
+    /// bound.</summary>
     public double Max { get; set; } = double.NaN;
 
     /// <summary>Optional description text.</summary>
@@ -421,7 +429,8 @@ public sealed class U64ArraySettingAttribute(string name, string uiName, string 
         get; set;
     }
 
-    /// <summary>Optional minimum allowed value for each element. Only applied when <see cref="HasMin"/> is <see langword="true"/>.</summary>
+    /// <summary>Optional minimum allowed value for each element. Only applied when <see cref="HasMin"/> is
+    /// <see langword="true"/>.</summary>
     public ulong Min
     {
         get; set;
@@ -434,7 +443,8 @@ public sealed class U64ArraySettingAttribute(string name, string uiName, string 
         get; set;
     }
 
-    /// <summary>Optional maximum allowed value for each element. Only applied when <see cref="HasMax"/> is <see langword="true"/>.</summary>
+    /// <summary>Optional maximum allowed value for each element. Only applied when <see cref="HasMax"/> is
+    /// <see langword="true"/>.</summary>
     public ulong Max
     {
         get; set;
@@ -477,7 +487,8 @@ public sealed class I64ArraySettingAttribute(string name, string uiName, string 
         get; set;
     }
 
-    /// <summary>Optional minimum allowed value for each element. Only applied when <see cref="HasMin"/> is <see langword="true"/>.</summary>
+    /// <summary>Optional minimum allowed value for each element. Only applied when <see cref="HasMin"/> is
+    /// <see langword="true"/>.</summary>
     public long Min
     {
         get; set;
@@ -490,7 +501,8 @@ public sealed class I64ArraySettingAttribute(string name, string uiName, string 
         get; set;
     }
 
-    /// <summary>Optional maximum allowed value for each element. Only applied when <see cref="HasMax"/> is <see langword="true"/>.</summary>
+    /// <summary>Optional maximum allowed value for each element. Only applied when <see cref="HasMax"/> is
+    /// <see langword="true"/>.</summary>
     public long Max
     {
         get; set;

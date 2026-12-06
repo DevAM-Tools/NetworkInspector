@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Helpers;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Profiling.Helpers;
 /// Synthetic protocol for the field-storage scenarios. On link type <see cref="LinkType.User0"/> it appends one
 /// container with N U64 children; N is read big-endian from the first two frame bytes. It yields large trees (hundreds
 /// of slots) without depending on a real protocol's field layout.
-/// <para><b>Thread safety:</b> immutable after <see cref="Register"/>; <see cref="Parse"/> is safe from any thread.</para>
+/// <para><b>Thread safety:</b> immutable after <see cref="Register"/>; <see cref="Parse"/> is safe from any
+/// thread.</para>
 /// </summary>
 internal sealed class FanoutProfilingProtocol : IProtocol
 {
@@ -65,7 +67,8 @@ internal sealed class FanoutProfilingProtocol : IProtocol
     #region Registration
 
     /// <summary>Registers the protocol, its two fields, and its <see cref="LinkType.User0"/> link-type entry.</summary>
-    /// <param name="builder">Builder that already registered <see cref="FrameProtocol"/> (it owns the link-type table).</param>
+    /// <param name="builder">Builder that already registered <see cref="FrameProtocol"/> (it owns the link-type
+    /// table).</param>
     internal static void Register(IStackBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

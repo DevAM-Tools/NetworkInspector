@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The bound of the app menu's nesting: an entry 8 submenu levels below its branch is accepted, one 9 levels deep is refused
-/// when it is added with one sentence that names the path and the bound; a plugin keeps its other entries and gets one Error.</summary>
-/// <remarks>Host effect: Contained. The application part runs on a bare <see cref="ShellBuilder"/>; the plugin part runs the sample in
-/// the test process with the built-in <see cref="MenuDepthPlugin"/>. Sync: the depth sentence of <c>AppMenuTree.DepthProblem</c> and
+/// <summary>The bound of the app menu's nesting: an entry 8 submenu levels below its branch is accepted, one 9 levels
+/// deep is refused
+/// when it is added with one sentence that names the path and the bound; a plugin keeps its other entries and gets one
+/// Error.</summary>
+/// <remarks>Host effect: Contained. The application part runs on a bare <see cref="ShellBuilder"/>; the plugin part
+/// runs the sample in
+/// the test process with the built-in <see cref="MenuDepthPlugin"/>.
+/// Sync: the depth sentence of <c>AppMenuTree.DepthProblem</c> and
 /// the plugin's Error of <c>WebPluginBuilder.AddMenuEntry</c> (the expected texts below).</remarks>
 public sealed class AppMenuDepthTests
 {
@@ -25,15 +30,18 @@ public sealed class AppMenuDepthTests
         ShellBuilder builder = new(web, "Test Application");
         builder.AddMenuEntry(_Entry(_EightDeep, "test"));
 
-        ArgumentException refused = (await Assert.That(() => builder.AddMenuEntry(_Entry(_NineDeep, "test"))).Throws<ArgumentException>())!;
+        ArgumentException refused = (await Assert.That(() => builder.AddMenuEntry(_Entry(_NineDeep, "test")))
+            .Throws<ArgumentException>())!;
         builder.Commit();
         List<string> keys = _Keys(AppMenuTree.Build(_Input(web.Shell.Menu, _NoTexts)));
 
         await Assert.That(refused.Message).IsEqualTo(
             Invariant($"The app menu path '{_NineDeep}' is 9 submenu levels deep; at most 8 are allowed below its branch. (Parameter 'entry')"));
-        await Assert.That(web.Shell.Menu.Select(static contribution => contribution.Entry.Path)).IsEquivalentTo([_EightDeep]);
+        await Assert.That(web.Shell.Menu.Select(static contribution => contribution.Entry.Path)).IsEquivalentTo([
+            _EightDeep]);
         await Assert.That(keys).Contains("app/test/l1/l2/l3/l4/l5/l6/l7/l8/eight deep");
-        await Assert.That(keys.Where(static key => key.Contains("/l9", StringComparison.Ordinal) || key.EndsWith("nine deep", StringComparison.Ordinal)))
+        await Assert.That(keys.Where(static key => key.Contains("/l9", StringComparison.Ordinal) || key.EndsWith("nine deep",
+            StringComparison.Ordinal)))
             .IsEmpty();
     }
 
@@ -52,20 +60,24 @@ public sealed class AppMenuDepthTests
     [Category("Slow")] // Slow by design: a whole application in process, for the load of its built-in plugin.
     public async Task PluginEntryNineLevelsDeepIsRefusedWithOneErrorAndThePluginKeepsItsOtherEntries()
     {
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds.AddBuiltIn<MenuDepthPlugin>());
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+            .AddBuiltIn<MenuDepthPlugin>());
         await sample.AcceptLicensesAsync();
         WebRegistrations web = sample.App.Services.GetRequiredService<WebRegistrations>();
 
         List<string> keys = _Keys(AppMenuTree.Build(_Input(web.Shell.Menu, sample.Composition.Texts)));
-        MessageEntry[] errors = [.. MessageReads.ReadAll(sample.Composition.Messages).Where(static message => message.Type == MessageType.Error
+        MessageEntry[] errors = [.. MessageReads.ReadAll(sample.Composition.Messages).Where(static message => message
+            .Type == MessageType.Error
             && (message.Source.Contains(MenuDepthPlugin.UiName, StringComparison.Ordinal)
                 || message.Text.Contains(MenuDepthPlugin.UiName, StringComparison.Ordinal)))];
 
         await Assert.That(keys).Contains("plugin/test.menudepth/shallow");
         await Assert.That(keys).Contains("plugin/test.menudepth/l1/l2/l3/l4/l5/l6/l7/l8/eight deep");
-        await Assert.That(keys.Where(static key => key.Contains("/l9", StringComparison.Ordinal) || key.EndsWith("nine deep", StringComparison.Ordinal)))
+        await Assert.That(keys.Where(static key => key.Contains("/l9", StringComparison.Ordinal) || key.EndsWith("nine deep",
+            StringComparison.Ordinal)))
             .IsEmpty();
-        await Assert.That(errors.Length).IsEqualTo(1).Because(string.Join('\n', errors.Select(static error => error.Source + ": " + error.Text)));
+        await Assert.That(errors.Length).IsEqualTo(1).Because(string.Join('\n', errors.Select(static error => error.Source
+            + ": " + error.Text)));
         await Assert.That(errors[0].Text).IsEqualTo(Invariant($"Plugin {MenuDepthPlugin.UiName}: The app menu path '{MenuDepthPlugin.NineDeep}' is 9 ")
             + "submenu levels deep; at most 8 are allowed below its branch.");
     }
@@ -86,11 +98,13 @@ public sealed class AppMenuDepthTests
         WebRegistrations web = sample.App.Services.GetRequiredService<WebRegistrations>();
         JsonElement[] entries = await _PluginsAsync(sample);
 
-        ImmutableArray<MenuNode> top = AppMenuTree.Build(_Input(web.Shell.Menu, sample.Composition.Texts) with { Submenus = web.Shell.Submenus });
+        ImmutableArray<MenuNode> top = AppMenuTree.Build(_Input(web.Shell.Menu, sample.Composition
+            .Texts) with { Submenus = web.Shell.Submenus });
         MenuNode tools = top.Single(static node => node.Key == "plugin/test.menusubmenu").Children.Single();
         MenuNode deep = tools.Children.Single(static node => node.Role == MenuItemRole.Submenu);
         string[] items = [.. _Plugin(entries, "test.menusubmenu").GetProperty("items").EnumerateArray()
-            .Select(static item => item.GetProperty("kind").GetString() + "|" + item.GetProperty("name").GetString() + "|" + item.GetProperty("description").GetString())];
+            .Select(static item => item.GetProperty("kind").GetString() + "|" + item.GetProperty("name").GetString() + "|" + item
+                .GetProperty("description").GetString())];
 
         await Assert.That(tools.Key).IsEqualTo("plugin/test.menusubmenu/tools");
         await Assert.That(tools.Label).IsEqualTo("Plugin tools");
@@ -120,7 +134,8 @@ public sealed class AppMenuDepthTests
                 throw new InvalidOperationException(body.RootElement.GetRawText());
             }
 
-            return [.. body.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray().Select(static entry => entry.Clone())];
+            return [.. body.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray().Select(static entry => entry
+                .Clone())];
         }
     }
 
@@ -128,7 +143,8 @@ public sealed class AppMenuDepthTests
     /// <param name="entries">The entries.</param>
     /// <param name="name">The unique name.</param>
     /// <returns>The entry.</returns>
-    private static JsonElement _Plugin(JsonElement[] entries, string name) => entries.Single(entry => entry.GetProperty("name").GetString() == name);
+    private static JsonElement _Plugin(JsonElement[] entries, string name) => entries.Single(entry => entry.GetProperty(
+        "name").GetString() == name);
 
     /// <summary>The reason of a plugin that failed to load.</summary>
     /// <param name="entries">The entries.</param>
@@ -150,7 +166,8 @@ public sealed class AppMenuDepthTests
     /// <param name="path">The path.</param>
     /// <param name="owner">The owner text.</param>
     /// <returns>The entry.</returns>
-    private static AppMenuEntry _Entry(string path, string owner) => new(path, LocalText.Fixed(path.Split('/')[^1]), null, null, owner);
+    private static AppMenuEntry _Entry(string path, string owner) => new(path, LocalText.Fixed(path.Split('/')[^1]),
+        null, null, owner);
 
     /// <summary>The input with English texts and the profile <c>default</c>.</summary>
     /// <param name="contributions">The entries.</param>
@@ -182,7 +199,8 @@ public sealed class AppMenuDepthTests
     }
 }
 
-/// <summary>A built-in test plugin with three app menu entries in its branch: one directly in it, one 8 submenu levels deep, and one 9
+/// <summary>A built-in test plugin with three app menu entries in its branch: one directly in it, one 8 submenu levels
+/// deep, and one 9
 /// levels deep, which the base refuses.</summary>
 [PluginEntry("test.menudepth", UiName, "App menu entries at and beyond the depth bound.")]
 public sealed class MenuDepthPlugin : ISamplePlugin
@@ -203,7 +221,8 @@ public sealed class MenuDepthPlugin : ISamplePlugin
     }
 }
 
-/// <summary>A built-in test plugin that declares the parts of its submenus Tools and Tools ▸ Deep and adds one entry under them.</summary>
+/// <summary>A built-in test plugin that declares the parts of its submenus Tools and Tools ▸ Deep and adds one entry
+/// under them.</summary>
 [PluginEntry("test.menusubmenu", "Menu Submenu Plugin", "Submenu declarations of a plugin.")]
 public sealed class MenuSubmenuPlugin : ISamplePlugin
 {
@@ -258,7 +277,8 @@ public sealed class MenuSubmenuIconPlugin : ISamplePlugin
     }
 }
 
-/// <summary>A built-in test plugin whose entry has an empty segment: a path problem other than the depth fails its load.</summary>
+/// <summary>A built-in test plugin whose entry has an empty segment: a path problem other than the depth fails its
+/// load.</summary>
 [PluginEntry("test.menubadpath", "Menu Bad Path Plugin", "An entry with an empty segment.")]
 public sealed class MenuBadPathPlugin : ISamplePlugin
 {

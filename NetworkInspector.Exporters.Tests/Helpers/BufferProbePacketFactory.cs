@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
 /// <summary>
-/// Builds packets that carry exactly the additional buffers a test names: none, one, several, an empty one. The factory has its own
-/// stack with one probe protocol that binds the requested byte arrays to the packet (<c>MutField.TryBindBuffer</c>, the call every
-/// reassembling protocol makes) and appends one field, so a packet exports like a real one. The standard protocols cannot produce
+/// Builds packets that carry exactly the additional buffers a test names: none, one, several, an empty one. The factory
+/// has its own
+/// stack with one probe protocol that binds the requested byte arrays to the packet (<c>MutField.TryBindBuffer</c>, the
+/// call every
+/// reassembling protocol makes) and appends one field, so a packet exports like a real one. The standard protocols
+/// cannot produce
 /// an empty buffer or a chosen buffer count, which the order and boundary tests need.
 /// </summary>
 /// <remarks>Thread safety: not thread-safe; one test owns one factory.</remarks>
@@ -40,7 +44,8 @@ internal sealed class BufferProbePacketFactory : IDisposable
     internal Stack Stack => _Stack;
 
     /// <summary>
-    /// Whether the next packets get a custom text whose factory throws when the text is read, so adding such a packet to a batch fails
+    /// Whether the next packets get a custom text whose factory throws when the text is read, so adding such a packet
+    /// to a batch fails
     /// after the batch has already copied the packet's buffers (the copy comes before the field tree).
     /// </summary>
     internal bool FaultyText
@@ -57,10 +62,12 @@ internal sealed class BufferProbePacketFactory : IDisposable
     #region Building packets
 
     /// <summary>
-    /// Parses one probe frame with a field tree; the packet carries the given buffers as its additional buffers 1, 2, 3, … in the
+    /// Parses one probe frame with a field tree; the packet carries the given buffers as its additional buffers 1, 2,
+    /// 3, … in the
     /// order given.
     /// </summary>
-    /// <param name="buffers">The buffers to bind, in index order; an empty array is a bound empty buffer. None gives a packet that has only its frame.</param>
+    /// <param name="buffers">The buffers to bind, in index order; an empty array is a bound empty buffer. None gives a
+    /// packet that has only its frame.</param>
     /// <returns>The parsed packet; its id is the next number of the factory (0, 1, 2, …).</returns>
     /// <exception cref="InvalidOperationException">The frame does not parse.</exception>
     internal Packet CreatePacket(params byte[][] buffers)
@@ -75,7 +82,8 @@ internal sealed class BufferProbePacketFactory : IDisposable
             FrameInterfaceId.Invalid,
             _Stack.FrameInterfaceRegistry).Value;
         ParseOptions options = new(firstProtocol: _ProtocolId);
-        if (!Packet.TryParse(id, _Stack, frame, in options, out Packet? packet, out ParseFailure failure) || packet is null)
+        if (!Packet.TryParse(id, _Stack, frame, in options, out Packet? packet, out ParseFailure failure)
+            || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
         }
@@ -133,7 +141,8 @@ internal sealed class BufferProbePacketFactory : IDisposable
                 _ = layer.Append(_ValueId, count);
             }
 
-            // The same call a reassembling protocol makes: the bytes become additional buffers 1, 2, 3, … in call order.
+            // The same call a reassembling protocol makes: the bytes become additional buffers 1, 2, 3, … in call
+            // order.
             foreach (byte[] buffer in Buffers)
             {
                 _ = parentField.TryBindBuffer(buffer, out _, out _);

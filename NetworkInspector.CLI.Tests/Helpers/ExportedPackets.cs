@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// Reads the JSON files that <c>ni export</c> writes: an array of packet objects whose <c>CH</c> children carry the field tree.
-/// Every node has a field id <c>FI</c> and a value <c>VA</c>; the field name <c>NA</c> appears only on the first node of a
+/// Reads the JSON files that <c>ni export</c> writes: an array of packet objects whose <c>CH</c> children carry the
+/// field tree.
+/// Every node has a field id <c>FI</c> and a value <c>VA</c>; the field name <c>NA</c> appears only on the first node
+/// of a
 /// field, so names are mapped to ids over the whole file first. Immutable after <see cref="Read"/>; thread-safe.
 /// </summary>
 internal sealed class ExportedPackets
@@ -85,7 +88,8 @@ internal sealed class ExportedPackets
             return;
         }
 
-        if (node.TryGetProperty("NA", out JsonElement name) && node.TryGetProperty("FI", out JsonElement id) && name.GetString() is { } text)
+        if (node.TryGetProperty("NA", out JsonElement name) && node.TryGetProperty("FI", out JsonElement id) && name
+            .GetString() is { } text)
         {
             idByName.TryAdd(text, id.GetInt32());
         }

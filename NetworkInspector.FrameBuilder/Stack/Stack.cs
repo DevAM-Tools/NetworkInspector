@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -86,14 +87,17 @@ public readonly struct Stack<THead, TTail> : IStackNode, IFixPhaseParticipant
 
     #region Write walk and post-fix
 
-    /// <summary>Returns the phases in which <c>Head</c> or an outer layer acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <c>Head</c> or an outer layer acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>The union of the declared phases; every phase when a layer declares none.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.CombineFixPhases(in Head, StackHelpers.FixPhasesOf(in Tail));
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.CombineFixPhases(in Head, StackHelpers.FixPhasesOf(
+        in Tail));
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength,
+        scoped ref PostFixContext ctx)
     {
         // Walk outer→inner: tail first (outer), then this Head.
         Tail.ApplyPostFix(phase, frame, offsets, frameLength, ref ctx);
@@ -210,7 +214,8 @@ public readonly struct Stack<THead, TTail> : IStackNode, IFixPhaseParticipant
         int frameLength, scoped ref PostFixContext ctx, int maxHeaderEndOffset)
     {
         Tail.ApplyPostFixUpTo(phase, frame, offsets, frameLength, ref ctx, maxHeaderEndOffset);
-        StackHelpers.ApplyNodePostFixUpTo(in Head, phase, frame, offsets, Tail.Depth, frameLength, ref ctx, maxHeaderEndOffset);
+        StackHelpers.ApplyNodePostFixUpTo(in Head, phase, frame, offsets, Tail.Depth, frameLength, ref ctx,
+            maxHeaderEndOffset);
     }
 
     #endregion

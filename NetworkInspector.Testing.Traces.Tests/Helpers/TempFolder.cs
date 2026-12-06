@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces.Tests;
 
-/// <summary>A unique temporary folder per test, deleted on dispose; tests run in parallel, so none shares a folder.</summary>
+/// <summary>A unique temporary folder per test, deleted on dispose; tests run in parallel, so none shares a
+/// folder.</summary>
 internal sealed class TempFolder : IDisposable
 {
     #region Lifecycle
@@ -14,7 +16,8 @@ internal sealed class TempFolder : IDisposable
         Path = TestRunTemp.CreateFolder("ni-" + topic + "-").FullName;
     }
 
-    /// <summary>Deletes the folder with everything in it; a scanner may hold a file briefly, so a failure is ignored.</summary>
+    /// <summary>Deletes the folder with everything in it; a scanner may hold a file briefly, so a failure is
+    /// ignored.</summary>
     public void Dispose()
     {
         try

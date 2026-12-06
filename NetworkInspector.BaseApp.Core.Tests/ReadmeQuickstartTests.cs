@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests;
 
 /// <summary>The quickstart of the package README, run as a test so that the documented code cannot go stale.</summary>
 /// <remarks>Sync: NetworkInspector.BaseApp.Core/README.md § Quickstart shows the lines between the two markers of
-/// <see cref="ComposeTheCoreAndRunACommand"/> and the two records; the README writes to the console and returns the exit code,
-/// the test writes to a <see cref="StringWriter"/>, and it passes the license inventory that an application embeds at build
+/// <see cref="ComposeTheCoreAndRunACommand"/> and the two records; the README writes to the console and returns the
+/// exit code,
+/// the test writes to a <see cref="StringWriter"/>, and it passes the license inventory that an application embeds at
+/// build
 /// (<c>ApplicationInventory</c>). A change is made in both.</remarks>
 [Category("Slow")] // Slow by design: composes the core with a settings folder and a log file.
 internal sealed class ReadmeQuickstartTests
@@ -19,7 +22,8 @@ internal sealed class ReadmeQuickstartTests
 
         // README quickstart begins
         ApplicationIdentity identity = new("Sample.App", "Sample Application", "SampleApp", "1.0.0");
-        CoreBuilder builder = new(new CoreOptions(identity, StartMode.NoUi, settingsPath, Profile: null, RunOverrides: [],
+        CoreBuilder builder = new(new CoreOptions(identity, StartMode.NoUi, settingsPath, Profile: null,
+            RunOverrides: [],
             AcceptLicensesHash: null)) { ApplicationInventory = TestInventory.Stream };
         CommandDefinition<GreetParameters, GreetResult> greet = new("sample.greet", "Greets someone.", CommandKind.Read,
             reachableBeforeAcceptance: true);
@@ -29,12 +33,14 @@ internal sealed class ReadmeQuickstartTests
         CoreStartResult start = await builder.BuildAsync(CancellationToken.None);
         if (start.Composition is null)
         {
-            output.WriteLine(start.Problem);   // the README returns start.ExitCode here: 1 invalid identity or folder, 2 a refused --set
+            output.WriteLine(start
+                .Problem);   // the README returns start.ExitCode here: 1 invalid identity or folder, 2 a refused --set
         }
         else
         {
             await using CoreComposition core = start.Composition;
-            CommandResult<GreetResult> answer = await core.Commands.RunAsync(greet, new GreetParameters("Ada"), CommandOrigin.Cli, new(),
+            CommandResult<GreetResult> answer = await core.Commands.RunAsync(greet, new GreetParameters("Ada"),
+                CommandOrigin.Cli, new(),
                 CancellationToken.None);
             output.WriteLine(answer.IsOk ? answer.Value!.Text : answer.Error.Message);
         }

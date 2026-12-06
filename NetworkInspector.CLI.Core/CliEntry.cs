@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI;
 
@@ -10,16 +11,28 @@ namespace NetworkInspector.CLI;
 /// Exit codes:
 /// <list type="table">
 ///   <listheader><term>Code</term><description>Meaning</description></listheader>
-///   <item><term>0</term><description>Success, also after an orderly stop by the first Ctrl+C or SIGTERM signal.</description></item>
+///   <item>
+///     <term>0</term>
+///     <description>Success, also after an orderly stop by the first Ctrl+C or SIGTERM signal.</description>
+///   </item>
 ///   <item><term>1</term><description>Bad arguments, missing options, or validation failure.</description></item>
-///   <item><term>2</term><description>Failed to open one or more source files or live capture interfaces.</description></item>
+///   <item>
+///     <term>2</term>
+///     <description>Failed to open one or more source files or live capture interfaces.</description>
+///   </item>
 ///   <item><term>3</term><description>
-///     Runtime failure during processing (I/O, broken standard-output pipe, serialisation, etc.), also an unhandled exception.
+/// Runtime failure during processing (I/O, broken standard-output pipe, serialisation, etc.), also an unhandled
+/// exception.
 ///   </description></item>
-///   <item><term>130</term><description>Interrupted at once by a second Ctrl+C or SIGTERM signal during shutdown.</description></item>
+///   <item>
+///     <term>130</term>
+///     <description>Interrupted at once by a second Ctrl+C or SIGTERM signal during shutdown.</description>
+///   </item>
 /// </list>
-/// Output channels: results the user asked for go to <see cref="CliIo.Out"/>; usage text (also for <c>--help</c>), errors, warnings,
-/// progress, and plugin log lines go to <see cref="CliIo.Error"/>, so a redirected standard output carries nothing but results.
+/// Output channels: results the user asked for go to <see cref="CliIo.Out"/>; usage text (also for <c>--help</c>),
+/// errors, warnings,
+/// progress, and plugin log lines go to <see cref="CliIo.Error"/>, so a redirected standard output carries nothing but
+/// results.
 /// Lives in <c>NetworkInspector.CLI.Core</c> so ExitPointGaps can gate coverage; the <c>ni</c>
 /// executable forwards to <see cref="RunAsync(string[])"/>.
 /// </remarks>
@@ -32,7 +45,8 @@ internal static class CliEntry
     /// <returns>The exit code.</returns>
     internal static Task<int> RunAsync(string[] args) => RunAsync(args, CliIo.FromConsole(), CancellationToken.None);
 
-    /// <summary>Entry point used by tests: the writers are injected, so parallel tests do not share the console.</summary>
+    /// <summary>Entry point used by tests: the writers are injected, so parallel tests do not share the
+    /// console.</summary>
     /// <param name="args">The command line arguments.</param>
     /// <param name="io">Output and error writers.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
@@ -42,13 +56,17 @@ internal static class CliEntry
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(io);
 
-        // Process setup. UTF-8 once per process start: a legacy Windows console code page would mangle names (paths, plugin and
+        // Process setup. UTF-8 once per process start: a legacy Windows console code page would mangle names (paths,
+        // plugin and
         // setting names) in the output. The setting is process-global and does not touch injected writers (tests).
         Console.OutputEncoding = Encoding.UTF8;
 
-        // Use invariant culture for all parsing/formatting on the CLI thread so that command-line numbers and timestamps are
-        // interpreted identically regardless of the host machine's regional settings. The culture flows with the execution
-        // context through awaited continuations; sites that format values for output still pass the invariant culture explicitly.
+        // Use invariant culture for all parsing/formatting on the CLI thread so that command-line numbers and
+        // timestamps are
+        // interpreted identically regardless of the host machine's regional settings. The culture flows with the
+        // execution
+        // context through awaited continuations; sites that format values for output still pass the invariant culture
+        // explicitly.
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
         Thread.CurrentThread.CurrentUICulture = CultureInfo.InvariantCulture;
 
@@ -61,8 +79,10 @@ internal static class CliEntry
 
         try
         {
-            // Command names are matched case-insensitively (upper-casing with the invariant culture, so no locale changes the
-            // outcome); every command also matches its options this way. "profile" is the only synchronous command: it loads no
+            // Command names are matched case-insensitively (upper-casing with the invariant culture, so no locale
+            // changes the
+            // outcome); every command also matches its options this way. "profile" is the only synchronous command: it
+            // loads no
             // plugins and only touches profile folders.
             return args[0].ToUpperInvariant() switch
             {
@@ -78,7 +98,8 @@ internal static class CliEntry
         }
         catch (OperationCanceledException)
         {
-            // A cancellation that a command's own catch did not translate (for example while the plugins were loading or
+            // A cancellation that a command's own catch did not translate (for example while the plugins were loading
+            // or
             // started). A cancelled run is not a failure: exit code 0, as for Ctrl+C during a conversion or export.
             io.Error.WriteLine("Operation cancelled.");
             return (int)ExitCode.Success;
@@ -105,7 +126,8 @@ internal static class CliEntry
 
     #region Private Helpers
 
-    /// <summary>Prints usage information to the error writer (stdout stays reserved for results, even for <c>--help</c>).</summary>
+    /// <summary>Prints usage information to the error writer (stdout stays reserved for results, even for
+    /// <c>--help</c>).</summary>
     /// <param name="error">The diagnostics writer.</param>
     private static void _PrintUsage(TextWriter error)
     {

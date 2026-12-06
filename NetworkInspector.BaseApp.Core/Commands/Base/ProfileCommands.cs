@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
 /// <summary>The profiles and the active one. Names are marked untrusted: another client typed them.</summary>
 /// <param name="Names">The profile names, sorted ignoring case.</param>
 /// <param name="Active">The active profile.</param>
-public sealed record ProfileList([property: UntrustedText] IReadOnlyList<string> Names, [property: UntrustedText] string Active);
+public sealed record ProfileList([property: UntrustedText] IReadOnlyList<string> Names,
+    [property: UntrustedText] string Active);
 
 /// <summary>Parameters of <c>profiles.switch</c> and <c>profiles.delete</c>.</summary>
 /// <param name="Name">The profile name.</param>
@@ -21,7 +23,8 @@ public sealed record ProfileCreateParameters(string Name, string? CopyFrom = nul
 /// <param name="NewName">The new name.</param>
 public sealed record ProfileRenameParameters(string OldName, string NewName);
 
-/// <summary>The commands of the profiles: list, switch, create, rename, delete. Each answers the profile list afterwards.</summary>
+/// <summary>The commands of the profiles: list, switch, create, rename, delete. Each answers the profile list
+/// afterwards.</summary>
 public static class ProfileCommands
 {
     /// <summary><c>profiles.list</c>: the profiles and the active one.</summary>
@@ -45,7 +48,8 @@ public static class ProfileCommands
         "Renames a profile that is not active.", CommandKind.Change,
         validate: static parameters => _CheckName(parameters.OldName, "oldName") ?? _CheckName(parameters.NewName, "newName"));
 
-    /// <summary><c>profiles.delete</c>: deletes a profile that is neither active nor the last; a dry run shows the list after it.</summary>
+    /// <summary><c>profiles.delete</c>: deletes a profile that is neither active nor the last; a dry run shows the list
+    /// after it.</summary>
     public static CommandDefinition<ProfileNameParameters, ProfileList> Delete { get; } = new("profiles.delete",
         "Deletes a profile with its settings; the active and the last profile cannot be deleted. A dry run shows the list afterwards.",
         CommandKind.Destructive, supportsDryRun: true, validate: static parameters => _CheckName(parameters.Name, "name"));
@@ -73,7 +77,8 @@ internal sealed class ProfileCommandHandlers(BaseServices services)
     /// <param name="parameters">The name.</param>
     /// <param name="context">The call.</param>
     /// <returns>The list, or NotFound naming the name.</returns>
-    internal ValueTask<CommandResult<ProfileList>> SwitchAsync(ProfileNameParameters parameters, CommandContext context) =>
+    internal ValueTask<CommandResult<ProfileList>> SwitchAsync(ProfileNameParameters parameters,
+        CommandContext context) =>
         services.Profiles.TrySwitch(parameters.Name, out string? problem)
             ? _Ok()
             : _Refuse(CommandErrorCode.NotFound, problem, "name");
@@ -82,7 +87,8 @@ internal sealed class ProfileCommandHandlers(BaseServices services)
     /// <param name="parameters">The name and the copy source.</param>
     /// <param name="context">The call.</param>
     /// <returns>The list, or the refusal naming the name.</returns>
-    internal ValueTask<CommandResult<ProfileList>> CreateAsync(ProfileCreateParameters parameters, CommandContext context) =>
+    internal ValueTask<CommandResult<ProfileList>> CreateAsync(ProfileCreateParameters parameters,
+        CommandContext context) =>
         services.Profiles.TryCreate(parameters.Name, parameters.CopyFrom, out string? problem)
             ? _Ok()
             : _Refuse(CommandErrorCode.InvalidParameters, problem, "name");
@@ -91,7 +97,8 @@ internal sealed class ProfileCommandHandlers(BaseServices services)
     /// <param name="parameters">The old and the new name.</param>
     /// <param name="context">The call.</param>
     /// <returns>The list, or InvalidState for the active profile, or the refusal of the new name.</returns>
-    internal ValueTask<CommandResult<ProfileList>> RenameAsync(ProfileRenameParameters parameters, CommandContext context)
+    internal ValueTask<CommandResult<ProfileList>> RenameAsync(ProfileRenameParameters parameters,
+        CommandContext context)
     {
         ProfileService profiles = services.Profiles;
         if (profiles.TryRename(parameters.OldName, parameters.NewName, out string? problem))
@@ -120,7 +127,8 @@ internal sealed class ProfileCommandHandlers(BaseServices services)
         if (context.DryRun)
         {
             // Nothing is deleted: the answer is the list without the name.
-            string[] after = [.. profiles.List().Where(name => !string.Equals(name, parameters.Name, StringComparison.OrdinalIgnoreCase))];
+            string[] after = [.. profiles.List().Where(name => !string.Equals(name, parameters.Name, StringComparison
+                .OrdinalIgnoreCase))];
             return ValueTask.FromResult(CommandResult.Ok(new ProfileList(after, profiles.Active)));
         }
 
@@ -142,6 +150,7 @@ internal sealed class ProfileCommandHandlers(BaseServices services)
     /// <param name="message">The sentence.</param>
     /// <param name="parameter">The parameter it names.</param>
     /// <returns>The answer.</returns>
-    private static ValueTask<CommandResult<ProfileList>> _Refuse(CommandErrorCode code, string message, string parameter) =>
+    private static ValueTask<CommandResult<ProfileList>> _Refuse(CommandErrorCode code, string message,
+        string parameter) =>
         ValueTask.FromResult(CommandResult.Fail<ProfileList>(new CommandError(code, message, parameter)));
 }

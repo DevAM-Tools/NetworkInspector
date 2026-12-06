@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Messages;
 
-/// <summary>The setting <c>messages.stackTraces</c> in a whole composition: a message keeps the stack trace of its exception only
-/// while the setting is on, which it is not by default; the type and message stay either way, and the log file keeps every stack.</summary>
-/// <remarks>Host effect: Contained. The composition runs in the test process over a temporary settings folder; the setting changes
+/// <summary>The setting <c>messages.stackTraces</c> in a whole composition: a message keeps the stack trace of its
+/// exception only
+/// while the setting is on, which it is not by default; the type and message stay either way, and the log file keeps
+/// every stack.</summary>
+/// <remarks>Host effect: Contained. The composition runs in the test process over a temporary settings folder; the
+/// setting changes
 /// through <c>settings.set</c> of that folder only.</remarks>
 [Category("Slow")] // Slow by design: the test composes the whole core over a temporary settings folder.
 public sealed class StackTraceSettingTests
@@ -28,7 +32,8 @@ public sealed class StackTraceSettingTests
         {
             await TestComposition.AcceptAndLoadAsync(core);
 
-            // Default settings: the entry keeps the exception's type and message, no stack trace, in the hub and in messages.list.
+            // Default settings: the entry keeps the exception's type and message, no stack trace, in the hub and in
+            // messages.list.
             core.Messages.Emit(MessageType.Error, "stack test", "before", first);
             before = _Entry(core, "before");
             listedBefore = await _ListedAsync(core, "before");
@@ -71,7 +76,8 @@ public sealed class StackTraceSettingTests
         await Assert.That(collapsed.StackTrace).IsNull();
 
         // The log file holds the stack of every exception, whatever the setting was at its arrival.
-        string[] lines = [.. Directory.GetFiles(folder.Combine(BaseFolders.Logs)).Order(StringComparer.Ordinal).SelectMany(File.ReadAllLines)];
+        string[] lines = [.. Directory.GetFiles(folder.Combine(BaseFolders.Logs)).Order(StringComparer.Ordinal)
+            .SelectMany(File.ReadAllLines)];
         foreach (string text in (string[])["before | System.InvalidOperationException: first failure",
             "while on | System.InvalidOperationException: second failure", "after | System.InvalidOperationException: third failure"])
         {
@@ -89,7 +95,8 @@ public sealed class StackTraceSettingTests
     /// <param name="core">The composition.</param>
     /// <param name="text">The message text.</param>
     /// <returns>The entry.</returns>
-    private static MessageEntry _Entry(CoreComposition core, string text) => core.Messages.Read().Single(entry => entry.Text == text);
+    private static MessageEntry _Entry(CoreComposition core, string text) => core.Messages.Read().Single(entry => entry
+        .Text == text);
 
     /// <summary>The one row of <c>messages.list</c> with <paramref name="text"/>, as an agent reads it.</summary>
     /// <param name="core">The composition.</param>
@@ -104,11 +111,14 @@ public sealed class StackTraceSettingTests
             throw new InvalidOperationException(answer.Error?.Message);
         }
 
-        using JsonDocument result = JsonDocument.Parse(answer.ResultJson!); // Non-null: an ok answer carries its result.
-        return result.RootElement.GetProperty("entries").EnumerateArray().Single(row => row.GetProperty("text").GetString() == text).Clone();
+        using JsonDocument result = JsonDocument.Parse(answer
+            .ResultJson!); // Non-null: an ok answer carries its result.
+        return result.RootElement.GetProperty("entries").EnumerateArray().Single(row => row.GetProperty("text").GetString()
+            == text).Clone();
     }
 
-    /// <summary>Sets <c>messages.stackTraces</c> through <c>settings.set</c> and applies the application scope, as an agent does.</summary>
+    /// <summary>Sets <c>messages.stackTraces</c> through <c>settings.set</c> and applies the application scope, as an
+    /// agent does.</summary>
     /// <param name="core">The composition.</param>
     /// <param name="value">The value text, <c>true</c> or <c>false</c>.</param>
     /// <returns>A task.</returns>
@@ -124,7 +134,8 @@ public sealed class StackTraceSettingTests
         }
     }
 
-    /// <summary>Throws <paramref name="exception"/> and returns it caught, so it carries the frames of this method.</summary>
+    /// <summary>Throws <paramref name="exception"/> and returns it caught, so it carries the frames of this
+    /// method.</summary>
     /// <typeparam name="T">The exception type.</typeparam>
     /// <param name="exception">A new exception.</param>
     /// <returns>The same exception with a stack trace.</returns>

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary><c>--set key=value</c>: one run, no write, the loader limits before the first file, refusals before any work, and the removed flags.</summary>
+/// <summary><c>--set key=value</c>: one run, no write, the loader limits before the first file, refusals before any
+/// work, and the removed flags.</summary>
 internal sealed class CliSettingOverrideTests
 {
     #region One run
@@ -12,14 +14,16 @@ internal sealed class CliSettingOverrideTests
     {
         using CliSandbox sandbox = new();
         CliResult warm = await sandbox.RunAsync("settings", "get", "settings.maxJsonDepth");
-        string[] before = [.. Directory.EnumerateFiles(sandbox.Base, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+        string[] before = [.. Directory.EnumerateFiles(sandbox.Base, "*.json", SearchOption.AllDirectories).Order(
+            StringComparer.Ordinal)];
 
         CliResult once = await sandbox.RunAsync("settings", "get", "settings.maxJsonDepth", "--set", "settings.maxJsonDepth=10");
         CliResult twice = await sandbox.RunAsync(
             "settings", "get", "settings.maxJsonDepth", "--set", "settings.maxJsonDepth=10", "--set", "settings.maxJsonDepth=12");
         CliResult after = await sandbox.RunAsync("settings", "get", "settings.maxJsonDepth");
 
-        string[] files = [.. Directory.EnumerateFiles(sandbox.Base, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+        string[] files = [.. Directory.EnumerateFiles(sandbox.Base, "*.json", SearchOption.AllDirectories).Order(
+            StringComparer.Ordinal)];
         await Assert.That(warm.OutLines).IsEquivalentTo(["64"], CollectionOrdering.Matching);
         await Assert.That(once.OutLines).IsEquivalentTo(["10"], CollectionOrdering.Matching);
         await Assert.That(twice.OutLines).IsEquivalentTo(["12"], CollectionOrdering.Matching);
@@ -193,7 +197,8 @@ internal sealed class CliSettingOverrideTests
         CliResult result = await sandbox.RunAsync("settings", "list", flag, value);
 
         await Assert.That(result.Exit).IsEqualTo(1);
-        await Assert.That(result.ErrorMessages).IsEquivalentTo([Invariant($"Error: {flag} was replaced: use {replacement}.")], CollectionOrdering.Matching);
+        await Assert.That(result.ErrorMessages).IsEquivalentTo([Invariant($"Error: {flag} was replaced: use {replacement}.")], CollectionOrdering
+            .Matching);
     }
 
     #endregion

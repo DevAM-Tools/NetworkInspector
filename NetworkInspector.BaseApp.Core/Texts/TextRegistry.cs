@@ -1,14 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Texts;
 
 /// <summary>
 /// The text sets of the application and its plugins, their translations, and the languages. A text is read with
-/// <see cref="Get{TTexts}"/>: the translation of the language, else the English set. A second set or translation of another
+/// <see cref="Get{TTexts}"/>: the translation of the language, else the English set. A second set or translation of
+/// another
 /// owner never replaces the first; it is reported as one Error and ignored.
 /// </summary>
-/// <remarks>Thread safety: writes run under one <see cref="Lock"/> and publish a rebuilt <see cref="FrozenDictionary{TKey, TValue}"/>
-/// with a Volatile write; <see cref="Get{TTexts}"/> is a lock-free lookup without allocation. Errors are emitted after the
+/// <remarks>Thread safety: writes run under one <see cref="Lock"/> and publish a rebuilt
+/// <see cref="FrozenDictionary{TKey, TValue}"/>
+/// with a Volatile write; <see cref="Get{TTexts}"/> is a lock-free lookup without allocation. Errors are emitted after
+/// the
 /// lock.</remarks>
 /// <seealso cref="TextSet"/>
 /// <seealso cref="LocalText"/>
@@ -57,7 +61,8 @@ public sealed class TextRegistry
 
     #region Registration
 
-    /// <summary>Gives the registry the message hub after build; problems found earlier are emitted then, one Error each.</summary>
+    /// <summary>Gives the registry the message hub after build; problems found earlier are emitted then, one Error
+    /// each.</summary>
     /// <param name="messages">The message sink.</param>
     /// <exception cref="ArgumentNullException"><paramref name="messages"/> is null.</exception>
     internal void AttachMessages(IMessageSink messages)
@@ -78,9 +83,11 @@ public sealed class TextRegistry
     }
 
     /// <summary>Adds a language.</summary>
-    /// <param name="language">The language; its code is two or three lower-case letters, optionally <c>-</c> and two upper-case letters.</param>
+    /// <param name="language">The language; its code is two or three lower-case letters, optionally <c>-</c> and two
+    /// upper-case letters.</param>
     /// <exception cref="ArgumentNullException"><paramref name="language"/> or a member is null.</exception>
-    /// <exception cref="ArgumentException">The code breaks the rule, the native name is empty, or the code exists already.</exception>
+    /// <exception cref="ArgumentException">The code breaks the rule, the native name is empty, or the code exists
+    /// already.</exception>
     public void AddLanguage(TextLanguage language)
     {
         ArgumentNullException.ThrowIfNull(language);
@@ -106,9 +113,11 @@ public sealed class TextRegistry
         }
     }
 
-    /// <summary>Adds the English texts of a set. A second set of the same type is reported as one Error and ignored.</summary>
+    /// <summary>Adds the English texts of a set. A second set of the same type is reported as one Error and
+    /// ignored.</summary>
     /// <typeparam name="TTexts">The text set type.</typeparam>
-    /// <param name="english">The English instance: exactly of type <typeparamref name="TTexts"/>, not a translation.</param>
+    /// <param name="english">The English instance: exactly of type <typeparamref name="TTexts"/>, not a
+    /// translation.</param>
     /// <param name="owner">Who adds it (an application or plugin name), for the reports.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="english"/> is a derived type (a translation).</exception>
@@ -122,12 +131,14 @@ public sealed class TextRegistry
             throw new ArgumentException(Invariant($"{english.GetType().Name} is a translation; Add takes the English texts {typeof(TTexts).Name}."), nameof(english));
         }
 
-        string? problem = _TryAddEntry(new TextKey(typeof(TTexts), _English), english, owner, static (set, first, second) =>
+        string? problem = _TryAddEntry(new TextKey(typeof(TTexts), _English), english, owner, static (set, first,
+            second) =>
             Invariant($"Texts {set} were added by {first}; the second set of {second} is ignored."));
         _Report(problem);
     }
 
-    /// <summary>Adds a translation of a set. An unknown language or a second translation of the same set and language is
+    /// <summary>Adds a translation of a set. An unknown language or a second translation of the same set and language
+    /// is
     /// reported as one Error and ignored; the first stays.</summary>
     /// <typeparam name="TTexts">The text set type.</typeparam>
     /// <param name="languageCode">The language of the translation; must have been added.</param>
@@ -153,7 +164,8 @@ public sealed class TextRegistry
             return;
         }
 
-        string? problem = _TryAddEntry(new TextKey(typeof(TTexts), languageCode), translation, owner, (_, first, second) =>
+        string? problem = _TryAddEntry(new TextKey(typeof(TTexts), languageCode), translation, owner, (_, first,
+            second) =>
             Invariant($"A {languageCode} translation of {set} was added by {first}; the one of {second} is ignored."));
         _Report(problem);
     }
@@ -162,9 +174,11 @@ public sealed class TextRegistry
     /// <param name="key">The key.</param>
     /// <param name="texts">The set or translation.</param>
     /// <param name="owner">Its owner.</param>
-    /// <param name="duplicate">Builds the duplicate sentence from the set name, the first owner, and this owner.</param>
+    /// <param name="duplicate">Builds the duplicate sentence from the set name, the first owner, and this
+    /// owner.</param>
     /// <returns>The duplicate sentence, or <see langword="null"/> when the entry was added.</returns>
-    private string? _TryAddEntry(TextKey key, TextSet texts, string owner, Func<string, string, string, string> duplicate)
+    private string? _TryAddEntry(TextKey key, TextSet texts, string owner, Func<string, string, string,
+        string> duplicate)
     {
         lock (_Lock)
         {
@@ -220,7 +234,8 @@ public sealed class TextRegistry
         return false;
     }
 
-    /// <summary>Whether <paramref name="code"/> is two or three lower-case ASCII letters, optionally <c>-</c> and two upper-case letters.</summary>
+    /// <summary>Whether <paramref name="code"/> is two or three lower-case ASCII letters, optionally <c>-</c> and two
+    /// upper-case letters.</summary>
     /// <param name="code">The code.</param>
     /// <returns><see langword="true"/> for a valid code.</returns>
     private static bool _IsLanguageCode(string code)
@@ -264,7 +279,8 @@ public sealed class TextRegistry
 
     #region Reading
 
-    /// <summary>The texts of <typeparamref name="TTexts"/> in a language: its translation, else the English set.</summary>
+    /// <summary>The texts of <typeparamref name="TTexts"/> in a language: its translation, else the English
+    /// set.</summary>
     /// <typeparam name="TTexts">The text set type.</typeparam>
     /// <param name="languageCode">The language code.</param>
     /// <returns>The texts.</returns>
@@ -285,8 +301,10 @@ public sealed class TextRegistry
             : throw new InvalidOperationException(Invariant($"{typeof(TTexts).Name} was never added."));
     }
 
-    /// <summary>The members a language does not translate: for each English set with any translation, every public virtual
-    /// member its translation for <paramref name="languageCode"/> does not override; all members when the set has no translation
+    /// <summary>The members a language does not translate: for each English set with any translation, every public
+    /// virtual
+    /// member its translation for <paramref name="languageCode"/> does not override; all members when the set has no
+    /// translation
     /// for that language. <c>en</c> gives an empty list. Cold path (reflection).</summary>
     /// <param name="languageCode">The language code.</param>
     /// <returns>The untranslated members, ordered by set and member.</returns>
@@ -308,7 +326,8 @@ public sealed class TextRegistry
                 continue;
             }
 
-            Type? translation = published.TryGetValue(new TextKey(english.Key.Set, languageCode), out TextSet? translated)
+            Type? translation = published.TryGetValue(new TextKey(english.Key.Set, languageCode),
+                out TextSet? translated)
                 ? translated.GetType()
                 : null;
             _AddUntranslated(result, english.Key.Set, translation);
@@ -341,10 +360,12 @@ public sealed class TextRegistry
         return false;
     }
 
-    /// <summary>Adds every public virtual member of <paramref name="english"/> that <paramref name="translation"/> does not override.</summary>
+    /// <summary>Adds every public virtual member of <paramref name="english"/> that <paramref name="translation"/> does
+    /// not override.</summary>
     /// <param name="result">Receives the members.</param>
     /// <param name="english">The English set type.</param>
-    /// <param name="translation">The translation type, or <see langword="null"/> when the language has none (every member is untranslated).</param>
+    /// <param name="translation">The translation type, or <see langword="null"/> when the language has none (every
+    /// member is untranslated).</param>
     private static void _AddUntranslated(List<UntranslatedText> result, Type english, Type? translation)
     {
         HashSet<string> seen = new(StringComparer.Ordinal);
@@ -370,7 +391,8 @@ public sealed class TextRegistry
         }
     }
 
-    /// <summary>Whether the most derived implementation of <paramref name="method"/> in <paramref name="translation"/> is declared
+    /// <summary>Whether the most derived implementation of <paramref name="method"/> in <paramref name="translation"/>
+    /// is declared
     /// below <paramref name="english"/>.</summary>
     /// <param name="translation">The translation type.</param>
     /// <param name="english">The English set type.</param>

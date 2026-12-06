@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
 /// <summary>
 /// The one validation of setting values against type, bounds, allowed enumeration values, and finiteness. The
 /// <see cref="Setting"/> mutators, the text codec (<see cref="SettingValueText"/>), and the JSON codec
-/// (<see cref="SettingValueJson"/>) all call it, so a value is refused with the same <see cref="SettingProblem"/> wherever it
+/// (<see cref="SettingValueJson"/>) all call it, so a value is refused with the same <see cref="SettingProblem"/>
+/// wherever it
 /// comes from. Also holds the quoting rule that every refusal message uses for input it echoes. Stateless; thread-safe.
 /// </summary>
 internal static class SettingValidation
@@ -16,26 +18,33 @@ internal static class SettingValidation
     private const string _RangeSeparator = " – ";
 
     /// <summary>
-    /// Display rule, not a limit: a refusal quotes at most this many characters of the input. The same number as the limit texts
+    /// Display rule, not a limit: a refusal quotes at most this many characters of the input. The same number as the
+    /// limit texts
     /// of <see cref="TableUnit"/>, so the two libraries shorten alike.
     /// </summary>
     private const int _MaxQuotedLength = 32;
 
-    /// <summary>Display rule, not a limit: a message repeats at most this many characters of a library exception text.</summary>
+    /// <summary>Display rule, not a limit: a message repeats at most this many characters of a library exception
+    /// text.</summary>
     private const int _MaxQuotedMessageLength = 200;
 
     /// <summary>
-    /// Shortens input for a refusal and replaces its control characters, so the message stays short and cannot forge a line.
+    /// Shortens input for a refusal and replaces its control characters, so the message stays short and cannot forge a
+    /// line.
     /// </summary>
     /// <param name="text">The input to quote: a value text, a key, or a group name.</param>
     /// <returns>
-    /// The input unchanged when it has at most 32 characters and no control character; otherwise at most 32 characters, each
+    /// The input unchanged when it has at most 32 characters and no control character; otherwise at most 32 characters,
+    /// each
     /// control character replaced by U+FFFD, followed by an ellipsis when the input was shortened.
     /// </returns>
     /// <remarks>
-    /// Security: the text comes from files, command lines, and remote clients and ends up in terminals and logs. Threat: forged
-    /// log lines (CWE-117), terminal control sequences, and a message as large as the input. Mitigation: a length cap and U+FFFD
-    /// for each control character. Rejected: quoting as given. Residual risk: none beyond a shortened quote. Cost: one small string.
+    /// Security: the text comes from files, command lines, and remote clients and ends up in terminals and logs.
+    /// Threat: forged
+    /// log lines (CWE-117), terminal control sequences, and a message as large as the input. Mitigation: a length cap
+    /// and U+FFFD
+    /// for each control character. Rejected: quoting as given. Residual risk: none beyond a shortened quote. Cost: one
+    /// small string.
     /// </remarks>
     internal static string Quote(ReadOnlySpan<char> text)
     {
@@ -45,12 +54,15 @@ internal static class SettingValidation
     }
 
     /// <summary>
-    /// Shortens the text of a library exception (a parser failure) that a message repeats, and replaces its control characters.
+    /// Shortens the text of a library exception (a parser failure) that a message repeats, and replaces its control
+    /// characters.
     /// The parser text can carry names from the file, so it is bounded like any other input.
     /// </summary>
     /// <param name="message">The exception message.</param>
-    /// <returns>At most 200 characters, each control character replaced by U+FFFD, followed by an ellipsis when shortened.</returns>
-    /// <remarks>Security: as <see cref="Quote"/>; the larger cap keeps a parser explanation readable. Cost: one small string.</remarks>
+    /// <returns>At most 200 characters, each control character replaced by U+FFFD, followed by an ellipsis when
+    /// shortened.</returns>
+    /// <remarks>Security: as <see cref="Quote"/>; the larger cap keeps a parser explanation readable. Cost: one small
+    /// string.</remarks>
     internal static string QuoteMessage(string message)
     {
         int length = Math.Min(message.Length, _MaxQuotedMessageLength);
@@ -58,7 +70,8 @@ internal static class SettingValidation
         return _Sanitize(message, length, buffer);
     }
 
-    /// <summary>Copies the start of a text into a buffer, replaces control characters, and marks a cut with an ellipsis.</summary>
+    /// <summary>Copies the start of a text into a buffer, replaces control characters, and marks a cut with an
+    /// ellipsis.</summary>
     /// <param name="text">The input.</param>
     /// <param name="length">How many characters to keep; at most the length of <paramref name="text"/>.</param>
     /// <param name="buffer">Scratch space of at least <c>length + 1</c> characters.</param>
@@ -84,21 +97,26 @@ internal static class SettingValidation
 
     #region Validation of a value
 
-    /// <summary>Checks <paramref name="value"/> for <paramref name="setting"/> and describes the first problem.</summary>
+    /// <summary>Checks <paramref name="value"/> for <paramref name="setting"/> and describes the first
+    /// problem.</summary>
     /// <param name="setting">The setting whose type and constraints apply.</param>
     /// <param name="value">The value to check.</param>
     /// <returns>The problem, or <see langword="null"/> when the value is valid.</returns>
     internal static SettingProblem? Validate(IReadOnlySetting setting, SettingValue value)
     {
-        // The type is compared first so that the checks below can rely on the value holding the payload of the setting type.
+        // The type is compared first so that the checks below can rely on the value holding the payload of the setting
+        // type.
         if (setting.Type != value.Type)
         {
-            return new SettingProblem(SettingProblemKind.WrongType, setting.Name, Invariant($"expected {setting.Type}, got {value.Type}"));
+            return new SettingProblem(SettingProblemKind.WrongType, setting.Name, Invariant(
+                $"expected {setting.Type}, got {value.Type}"));
         }
 
-        // Only numeric types, enumerations, and their arrays carry constraints; Bool, String, Bytes, BoolArray, and StringArray
+        // Only numeric types, enumerations, and their arrays carry constraints; Bool, String, Bytes, BoolArray, and
+        // StringArray
         // accept every value of their type (the final null arm). Array settings apply the bounds of the setting to each
-        // element. The element delegates capture the setting and allocate per call; that is accepted because validation runs on
+        // element. The element delegates capture the setting and allocate per call; that is accepted because validation
+        // runs on
         // edits, loads, and text parsing, never on the read path of a setting.
         return setting.Type switch
         {
@@ -123,7 +141,8 @@ internal static class SettingValidation
     /// <returns>The problem, or <see langword="null"/> when the number is valid.</returns>
     internal static SettingProblem? ValidateF64(IReadOnlySetting setting, double v)
     {
-        // Finiteness is checked before the bounds: every comparison with NaN is false, so NaN would otherwise pass the range
+        // Finiteness is checked before the bounds: every comparison with NaN is false, so NaN would otherwise pass the
+        // range
         // check and be stored (and later fail to serialize, because JSON has no NaN or infinity).
         if (!double.IsFinite(v))
         {
@@ -131,8 +150,10 @@ internal static class SettingValidation
                 string.Create(CultureInfo.InvariantCulture, $"'{v}' is not a finite number"));
         }
 
-        bool belowMin = setting.MinValue is not null && setting.MinValue.Value.TryGetAsF64(out double minF64) && v < minF64;
-        bool aboveMax = setting.MaxValue is not null && setting.MaxValue.Value.TryGetAsF64(out double maxF64) && v > maxF64;
+        bool belowMin = setting.MinValue is not null && setting.MinValue.Value.TryGetAsF64(out double minF64) && v
+            < minF64;
+        bool aboveMax = setting.MaxValue is not null && setting.MaxValue.Value.TryGetAsF64(out double maxF64) && v
+            > maxF64;
         if (!belowMin && !aboveMax)
         {
             return null;
@@ -149,8 +170,10 @@ internal static class SettingValidation
     /// <returns>The problem, or <see langword="null"/> when the number is inside the bounds.</returns>
     internal static SettingProblem? ValidateU64(IReadOnlySetting setting, ulong v)
     {
-        bool belowMin = setting.MinValue is not null && setting.MinValue.Value.TryGetAsU64(out ulong minU64) && v < minU64;
-        bool aboveMax = setting.MaxValue is not null && setting.MaxValue.Value.TryGetAsU64(out ulong maxU64) && v > maxU64;
+        bool belowMin = setting.MinValue is not null && setting.MinValue.Value.TryGetAsU64(out ulong minU64) && v
+            < minU64;
+        bool aboveMax = setting.MaxValue is not null && setting.MaxValue.Value.TryGetAsU64(out ulong maxU64) && v
+            > maxU64;
         if (!belowMin && !aboveMax)
         {
             return null;
@@ -167,8 +190,10 @@ internal static class SettingValidation
     /// <returns>The problem, or <see langword="null"/> when the number is inside the bounds.</returns>
     internal static SettingProblem? ValidateI64(IReadOnlySetting setting, long v)
     {
-        bool belowMin = setting.MinValue is not null && setting.MinValue.Value.TryGetAsI64(out long minI64) && v < minI64;
-        bool aboveMax = setting.MaxValue is not null && setting.MaxValue.Value.TryGetAsI64(out long maxI64) && v > maxI64;
+        bool belowMin = setting.MinValue is not null && setting.MinValue.Value.TryGetAsI64(out long minI64) && v
+            < minI64;
+        bool aboveMax = setting.MaxValue is not null && setting.MaxValue.Value.TryGetAsI64(out long maxI64) && v
+            > maxI64;
         if (!belowMin && !aboveMax)
         {
             return null;
@@ -183,22 +208,26 @@ internal static class SettingValidation
     /// Checks a limit value against the hard range of its definition; off is valid when the definition allows it
     /// (<see cref="LimitDefinition.AllowOff"/>).
     /// </summary>
-    /// <param name="setting">The limit setting; its <see cref="IReadOnlySetting.LimitDefinition"/> holds the range.</param>
+    /// <param name="setting">The limit setting; its <see cref="IReadOnlySetting.LimitDefinition"/> holds the
+    /// range.</param>
     /// <param name="value">The value to check.</param>
     /// <returns>
-    /// The below or above problem with the allowed range, a wrong-type problem for off on a limit that cannot be switched off,
+    /// The below or above problem with the allowed range, a wrong-type problem for off on a limit that cannot be
+    /// switched off,
     /// or <see langword="null"/> when the value is valid.
     /// </returns>
     internal static SettingProblem? ValidateLimit(IReadOnlySetting setting, LimitValue value)
     {
         // The factories (Setting.FromLimit, FromLimitOption) are the only way to build a limit setting, but another
-        // IReadOnlySetting implementation could claim the type without a definition; refuse it instead of dereferencing null.
+        // IReadOnlySetting implementation could claim the type without a definition; refuse it instead of dereferencing
+        // null.
         if (setting.LimitDefinition is not { } definition)
         {
             return new SettingProblem(SettingProblemKind.WrongType, setting.Name, "a limit setting needs a limit definition");
         }
 
-        // Read-only: the only valid value is the default. Checked before the range, so a read-only limit never reports a range
+        // Read-only: the only valid value is the default. Checked before the range, so a read-only limit never reports
+        // a range
         // problem, and a file or text can never change it (the same check serves the codecs and the pending value).
         if (definition.ReadOnly && value != definition.DefaultValue)
         {
@@ -210,7 +239,8 @@ internal static class SettingValidation
             return null;
         }
 
-        // Off reaches this point only when the definition refuses it: a refused off is the wrong form, not a number below or above
+        // Off reaches this point only when the definition refuses it: a refused off is the wrong form, not a number
+        // below or above
         // the range (Value would throw for it).
         if (value.IsOff)
         {
@@ -229,17 +259,20 @@ internal static class SettingValidation
     /// <summary>Checks that the number of an enumeration value is one of the allowed values.</summary>
     /// <param name="setting">The enum setting; without metadata every value passes.</param>
     /// <param name="value">The value to check.</param>
-    /// <returns>The problem that lists the allowed names, or <see langword="null"/> when the value is allowed.</returns>
+    /// <returns>The problem that lists the allowed names, or <see langword="null"/> when the value is
+    /// allowed.</returns>
     internal static SettingProblem? ValidateEnum(IReadOnlySetting setting, SettingValue value)
     {
-        // Without metadata there is no allowed set to check against; a setting created through the factories always has it.
+        // Without metadata there is no allowed set to check against; a setting created through the factories always has
+        // it.
         if (setting.EnumMetadata is null)
         {
             return null;
         }
 
         // A value that is not an enumeration value, or one whose number is not allowed, lists the allowed names.
-        if (!value.TryGetAsEnum(out (string _, ulong numericValue) e) || !setting.EnumMetadata.IsAllowedNumeric(e.numericValue))
+        if (!value.TryGetAsEnum(out (string _, ulong numericValue) e) || !setting.EnumMetadata.IsAllowedNumeric(e
+            .numericValue))
         {
             return UnknownEnum(setting);
         }
@@ -253,7 +286,8 @@ internal static class SettingValidation
     internal static SettingProblem UnknownEnum(IReadOnlySetting setting) =>
         new(SettingProblemKind.UnknownEnum, setting.Name, "allowed: " + AllowedEnumNames(setting.EnumMetadata));
 
-    /// <summary>Builds the below or above problem with the effective range: the bounds of the setting, else the type range.</summary>
+    /// <summary>Builds the below or above problem with the effective range: the bounds of the setting, else the type
+    /// range.</summary>
     /// <param name="setting">The numeric setting whose range is named.</param>
     /// <param name="kind">Below minimum or above maximum.</param>
     /// <returns>The problem with the allowed range in its message.</returns>
@@ -268,7 +302,8 @@ internal static class SettingValidation
     #region Range and name texts
 
     /// <summary>
-    /// Formats the effective bounds of a numeric setting: the configured minimum and maximum, and for a missing bound the
+    /// Formats the effective bounds of a numeric setting: the configured minimum and maximum, and for a missing bound
+    /// the
     /// limit of the type (the arrays use the type of their elements).
     /// </summary>
     /// <param name="setting">The numeric setting.</param>
@@ -285,7 +320,8 @@ internal static class SettingValidation
                 ulong unsignedMax = setting.MaxValue is not null && setting.MaxValue.Value.TryGetAsU64(out ulong uMax)
                     ? uMax
                     : ulong.MaxValue;
-                return (unsignedMin.ToString(CultureInfo.InvariantCulture), unsignedMax.ToString(CultureInfo.InvariantCulture));
+                return (unsignedMin.ToString(CultureInfo.InvariantCulture), unsignedMax.ToString(CultureInfo
+                    .InvariantCulture));
             case SettingType.I64:
             case SettingType.I64Array:
                 long signedMin = setting.MinValue is not null && setting.MinValue.Value.TryGetAsI64(out long iMin)
@@ -294,9 +330,11 @@ internal static class SettingValidation
                 long signedMax = setting.MaxValue is not null && setting.MaxValue.Value.TryGetAsI64(out long iMax)
                     ? iMax
                     : long.MaxValue;
-                return (signedMin.ToString(CultureInfo.InvariantCulture), signedMax.ToString(CultureInfo.InvariantCulture));
+                return (signedMin.ToString(CultureInfo.InvariantCulture), signedMax.ToString(CultureInfo
+                    .InvariantCulture));
             default:
-                // -double.MaxValue, not negative infinity: a setting never holds an infinite number, so the finite type range
+                // -double.MaxValue, not negative infinity: a setting never holds an infinite number, so the finite type
+                // range
                 // is the range the user can actually enter.
                 double floatMin = setting.MinValue is not null && setting.MinValue.Value.TryGetAsF64(out double fMin)
                     ? fMin
@@ -330,11 +368,13 @@ internal static class SettingValidation
 
     #region Elements of arrays
 
-    /// <summary>Checks every element with the scalar check; the first problem is reported with its 1-based position.</summary>
+    /// <summary>Checks every element with the scalar check; the first problem is reported with its 1-based
+    /// position.</summary>
     /// <typeparam name="T">The element type.</typeparam>
     /// <param name="values">The elements of an array setting.</param>
     /// <param name="validate">The scalar check applied to each element.</param>
-    /// <returns>The first problem with the position of its element, or <see langword="null"/> when every element is valid.</returns>
+    /// <returns>The first problem with the position of its element, or <see langword="null"/> when every element is
+    /// valid.</returns>
     private static SettingProblem? _ValidateElements<T>(T[] values, Func<T, SettingProblem?> validate)
     {
         for (int i = 0; i < values.Length; i++)
@@ -342,7 +382,8 @@ internal static class SettingValidation
             SettingProblem? problem = validate(values[i]);
             if (problem is not null)
             {
-                return problem with { Message = string.Create(CultureInfo.InvariantCulture, $"element {i + 1}: {problem.Message}") };
+                return problem with { Message = string.Create(CultureInfo.InvariantCulture,
+                    $"element {i + 1}: {problem.Message}") };
             }
         }
 

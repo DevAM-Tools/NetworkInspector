@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
 /// <see cref="Session.Shutdown"/> must cancel, join and dispose every job it owns, including user jobs from
-/// <c>TryAddJob</c>, within the one timeout budget, and a <see cref="JobInfo"/> must stay usable after the job was disposed.
+/// <c>TryAddJob</c>, within the one timeout budget, and a <see cref="JobInfo"/> must stay usable after the job was
+/// disposed.
 /// </summary>
 internal sealed class SessionShutdownCompletenessTests
 {

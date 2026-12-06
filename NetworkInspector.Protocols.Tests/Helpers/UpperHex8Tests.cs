@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using UpperHex8 = NetworkInspector.Protocols.Helpers.UpperHex8;
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// <see cref="UpperHex8"/> always prints eight uppercase hexadecimal digits, as an interpolation argument and on its own.
+/// <see cref="UpperHex8"/> always prints eight uppercase hexadecimal digits, as an interpolation argument and on its
+/// own.
 /// </summary>
 internal sealed class UpperHex8Tests
 {

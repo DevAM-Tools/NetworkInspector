@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
 /// <summary>Parameters of <c>files.list</c>.</summary>
 /// <param name="Path">A fully qualified folder path.</param>
-/// <param name="Filter">Simple patterns split by <c>;</c> (for example <c>*.json;*.txt</c>); files match any, folders always show;
+/// <param name="Filter">Simple patterns split by <c>;</c> (for example <c>*.json;*.txt</c>); files match any, folders
+/// always show;
 /// null lists every file.</param>
 /// <param name="Cursor">The cursor of a previous page, or null.</param>
 /// <param name="PageSize">Rows per page, 1 to the ceiling of <c>agent.pageRows</c>; null for that ceiling.</param>
-public sealed record FilesListParameters(string Path, string? Filter = null, string? Cursor = null, int? PageSize = null);
+public sealed record FilesListParameters(string Path, string? Filter = null, string? Cursor = null, int? PageSize =
+    null);
 
 /// <summary>One entry of a folder.</summary>
 /// <param name="Name">The file or folder name (from the file system: untrusted).</param>
@@ -22,10 +25,13 @@ public sealed record FileEntry([property: UntrustedText] string Name, bool Folde
 /// <param name="Entries">Folders first, then files, by name ignoring case.</param>
 /// <param name="Total">Entries of the whole filtered listing.</param>
 /// <param name="Cursor">The cursor of the next page, or null.</param>
-/// <param name="FilteredOut">Files of the folder that the filter left out, the same on every page; 0 without a filter. Folders and
-/// the files the listing skips anyway (hidden, system, inaccessible) never count. The file browser says how many files its type
+/// <param name="FilteredOut">Files of the folder that the filter left out, the same on every page; 0 without a filter.
+/// Folders and
+/// the files the listing skips anyway (hidden, system, inaccessible) never count. The file browser says how many files
+/// its type
 /// filter hides from this count.</param>
-public sealed record FilesListResult(string Path, [property: UntrustedText] IReadOnlyList<FileEntry> Entries, long Total, string? Cursor,
+public sealed record FilesListResult(string Path, [property: UntrustedText] IReadOnlyList<FileEntry> Entries,
+    long Total, string? Cursor,
     long FilteredOut = 0);
 
 /// <summary>The command of the file browser: list a folder.</summary>

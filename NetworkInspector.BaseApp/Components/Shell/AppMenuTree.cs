@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
@@ -17,7 +18,8 @@ internal enum MenuItemRole : byte
     /// <summary>An entry that opens its children.</summary>
     Submenu,
 
-    /// <summary>A line between two groups of one branch (<c>separator</c>); no label, no command, never focused.</summary>
+    /// <summary>A line between two groups of one branch (<c>separator</c>); no label, no command, never
+    /// focused.</summary>
     Separator,
 }
 
@@ -25,67 +27,92 @@ internal enum MenuItemRole : byte
 /// <param name="Key">A stable key for <c>@key</c> and tests, the path of the node (<c>profiles/:manage</c>).</param>
 /// <param name="Label">The shown text.</param>
 /// <param name="Role">The role.</param>
-/// <param name="CommandName">The command a leaf runs, or null for a leaf that does nothing (the active profile).</param>
+/// <param name="CommandName">The command a leaf runs, or null for a leaf that does nothing (the active
+/// profile).</param>
 /// <param name="ParametersJson">Its parameters, or null for <c>{}</c>.</param>
 /// <param name="Target">Its target, or null.</param>
 /// <param name="Checked">Whether a radio or checkbox is on.</param>
 /// <param name="PluginMark">The plugin's UI name on a plugin branch, or null.</param>
 /// <param name="Children">The children of a branch or submenu.</param>
 /// <param name="Confirm">Whether the command runs confirmed (the click is the person's confirmation).</param>
-/// <param name="Icon">A known icon name shown before the label of a leaf or a declared submenu, or null for none.</param>
+/// <param name="Icon">A known icon name shown before the label of a leaf or a declared submenu, or null for
+/// none.</param>
 /// <param name="Tooltip">The tooltip of an enabled leaf or of a declared submenu, or null for none.</param>
-/// <param name="Enabled">Whether the leaf runs its command; false shows it disabled with <paramref name="Reason"/>.</param>
+/// <param name="Enabled">Whether the leaf runs its command; false shows it disabled with
+/// <paramref name="Reason"/>.</param>
 /// <param name="Reason">Why a disabled leaf is off (its tooltip); null while enabled.</param>
-internal sealed record MenuNode(string Key, string Label, MenuItemRole Role, string? CommandName, string? ParametersJson, string? Target,
-    bool Checked, string? PluginMark, ImmutableArray<MenuNode> Children, bool Confirm = false, string? Icon = null, string? Tooltip = null,
+internal sealed record MenuNode(string Key, string Label, MenuItemRole Role, string? CommandName,
+    string? ParametersJson, string? Target,
+    bool Checked, string? PluginMark, ImmutableArray<MenuNode> Children, bool Confirm = false, string? Icon = null,
+        string? Tooltip = null,
     bool Enabled = true, string? Reason = null);
 
 /// <summary>What the app menu shows now.</summary>
 /// <param name="Texts">The base texts of the window language.</param>
 /// <param name="Profiles">The profile names in list order.</param>
 /// <param name="ActiveProfile">The active profile's name.</param>
-/// <param name="Contributions">The application and plugin entries in add order: the build-time ones, then the application's runtime ones.</param>
+/// <param name="Contributions">The application and plugin entries in add order: the build-time ones, then the
+/// application's runtime ones.</param>
 /// <param name="Guides">The application's guides in add order.</param>
 /// <param name="Resolve">Resolves a contribution label in the window language.</param>
 internal sealed record AppMenuInput(BaseTexts Texts, IReadOnlyList<string> Profiles, string ActiveProfile,
-    ImmutableArray<MenuContribution> Contributions, ImmutableArray<GuideContribution> Guides, Func<LocalText, string> Resolve)
+    ImmutableArray<MenuContribution> Contributions, ImmutableArray<GuideContribution> Guides, Func<LocalText,
+        string> Resolve)
 {
-    /// <summary>The disabled text of a plugin by its unique name (<c>plugin {UiName} is disabled: {reason}</c>), or null while it
-    /// runs; null for none disabled. A disabled plugin's entries show disabled with that text, and its checks are not called.</summary>
+    /// <summary>The disabled text of a plugin by its unique name (<c>plugin {UiName} is disabled: {reason}</c>), or
+    /// null while it
+    /// runs; null for none disabled. A disabled plugin's entries show disabled with that text, and its checks are not
+    /// called.</summary>
     internal Func<string, string?>? PluginDisabled { get; init; }
 
-    /// <summary>The submenu declarations of the application and the plugins in add order: each gives the submenu its path names its
+    /// <summary>The submenu declarations of the application and the plugins in add order: each gives the submenu its
+    /// path names its
     /// label, icon, and tooltip while an entry lies under it; default or empty for none.</summary>
     internal ImmutableArray<SubmenuContribution> Submenus { get; init; }
 
-    /// <summary>The run's record of failed entries and warned icons (one Error or Warning per entry or icon and run), or null to
+    /// <summary>The run's record of failed entries and warned icons (one Error or Warning per entry or icon and run),
+    /// or null to
     /// report every failure (tests).</summary>
     internal ShellContributions? Failures { get; init; }
 
-    /// <summary>Where the Error of a failed entry and the Warning of an unknown icon go, or null to drop them (tests).</summary>
+    /// <summary>Where the Error of a failed entry and the Warning of an unknown icon go, or null to drop them
+    /// (tests).</summary>
     internal IMessageSink? Messages { get; init; }
 
-    /// <summary>The run's icons, the bundled ones and the application's: an icon name they do not know shows the neutral icon. The
+    /// <summary>The run's icons, the bundled ones and the application's: an icon name they do not know shows the
+    /// neutral icon. The
     /// bundled set alone by default (tests).</summary>
     internal IconCatalog Icons { get; init; } = IconCatalog.Bundled;
 
-    /// <summary>Evaluates the action an entry names for its subject (<see cref="ActionRegistry.ForAction"/>), or null when the run has no
+    /// <summary>Evaluates the action an entry names for its subject (<see cref="ActionRegistry.ForAction"/>), or null
+    /// when the run has no
     /// actions (tests). An entry whose action answers nothing is left out with one Error.</summary>
     internal Func<string, Subject?, SubjectAction?>? Actions { get; init; }
 }
 
-/// <summary>Builds the app menu, which holds commands only (every page lives on the page rail): the application's branches in add
-/// order, one branch per plugin with entries (labelled by the plugin's UI name, badged), Profiles (one radio per profile, then Manage
-/// profiles), Help (the application's guides; left out without guides). The application ends through the Exit control at the foot
-/// of the page rail (<see cref="RailExit"/>), never through the menu. A branch without entries is left out. Submenus nest up
-/// to <see cref="MaxSubmenuDepth"/> levels below their branch and take the parts of their declaration (<see cref="AppMenuSubmenu"/>).</summary>
-/// <remarks>Thread-safe; pure apart from the entries' own checks (<see cref="AppMenuEntry.Checked"/>, <see cref="AppMenuEntry.State"/>),
-/// which it calls once per entry and build, and the one Error or Warning it reports through <see cref="AppMenuInput.Messages"/>.
+/// <summary>Builds the app menu, which holds commands only (every page lives on the page rail): the application's
+/// branches in add
+/// order, one branch per plugin with entries (labelled by the plugin's UI name, badged), Profiles (one radio per
+/// profile, then Manage
+/// profiles), Help (the application's guides; left out without guides). The application ends through the Exit control
+/// at the foot
+/// of the page rail (<see cref="RailExit"/>), never through the menu. A branch without entries is left out. Submenus
+/// nest up
+/// to <see cref="MaxSubmenuDepth"/> levels below their branch and take the parts of their declaration
+/// (<see cref="AppMenuSubmenu"/>).</summary>
+/// <remarks>Thread-safe; pure apart from the entries' own checks (<see cref="AppMenuEntry.Checked"/>,
+/// <see cref="AppMenuEntry.State"/>),
+/// which it calls once per entry and build, and the one Error or Warning it reports through
+/// <see cref="AppMenuInput.Messages"/>.
 /// Branches are keyed by owner (<c>app/…</c> for the application, <c>plugin/…</c> for a plugin), so a
-/// plugin whose UI name equals an application branch gets a branch of its own. Intermediate path segments are shown as given (not
-/// translated) unless a submenu declaration gives a label. The base keys are <c>profiles</c>, <c>profiles/{escaped name}</c>,
-/// <c>profiles/:manage</c>, <c>help</c>, and <c>help/guide/{key}</c>; a separator is keyed <c>{branch key}//{group}</c>,
-/// which no entry key can equal (a segment is never empty). Sync: the node keys with the UI tests (AppMenuTests, AppMenuEntriesTests,
+/// plugin whose UI name equals an application branch gets a branch of its own. Intermediate path segments are shown as
+/// given (not
+/// translated) unless a submenu declaration gives a label. The base keys are <c>profiles</c>,
+/// <c>profiles/{escaped name}</c>,
+/// <c>profiles/:manage</c>, <c>help</c>, and <c>help/guide/{key}</c>; a separator is keyed
+/// <c>{branch key}//{group}</c>,
+/// which no entry key can equal (a segment is never empty).
+/// Sync: the node keys with the UI tests (AppMenuTests, AppMenuEntriesTests,
 /// ProfileTests, OneHomeTests) and the README of the web package (§ Shell, App menu).</remarks>
 internal static class AppMenuTree
 {
@@ -98,7 +125,8 @@ internal static class AppMenuTree
     private const int _MaxSegment = 64;
 
     /// <summary>The most submenu levels below an application's or plugin's branch.</summary>
-    /// <remarks>PRESENT: eight indents of the drawer (below its Menu node's own indent) still fit a 320 px window; paths are the
+    /// <remarks>PRESENT: eight indents of the drawer (below its Menu node's own indent) still fit a 320 px window;
+    /// paths are the
     /// application's own code, no trust boundary.
     /// Sync: NetworkInspector.BaseApp/README.md § App menu ("up to 8 submenu levels").</remarks>
     internal const int MaxSubmenuDepth = 8;
@@ -106,11 +134,13 @@ internal static class AppMenuTree
     /// <summary>The text <see cref="DepthProblem"/> holds and <see cref="IsDepthProblem"/> looks for.</summary>
     private const string _DepthMark = " submenu levels deep; ";
 
-    /// <summary>Checks an application entry's path: its branch, 0 to 8 submenus, and the entry (2 to 10 segments of 1 to 64 visible
+    /// <summary>Checks an application entry's path: its branch, 0 to 8 submenus, and the entry (2 to 10 segments of 1
+    /// to 64 visible
     /// characters); the branch is not reserved.</summary>
     /// <param name="path">The path, for example <c>Sample/New counter</c>.</param>
     /// <returns>The problem sentence, or null.</returns>
-    /// <remarks>Shape first, then the depth (<see cref="DepthProblem"/>), then the reserved branches: a path that breaks the shape never
+    /// <remarks>Shape first, then the depth (<see cref="DepthProblem"/>), then the reserved branches: a path that
+    /// breaks the shape never
     /// reads as too deep.</remarks>
     internal static string? CheckApplicationPath(string? path)
     {
@@ -129,11 +159,14 @@ internal static class AppMenuTree
         return _CheckDepthAndBranch(path, segments, segments.Length - 2);
     }
 
-    /// <summary>Checks the path of an application's submenu declaration: its branch and 0 to 8 submenus, the submenu's own segment
+    /// <summary>Checks the path of an application's submenu declaration: its branch and 0 to 8 submenus, the submenu's
+    /// own segment
     /// counting as a level (1 to 9 segments of 1 to 64 visible characters); the branch is not reserved.</summary>
-    /// <param name="path">The path, for example <c>Sample/Counters</c>; the branch alone (<c>Sample</c>) declares the branch's parts.</param>
+    /// <param name="path">The path, for example <c>Sample/Counters</c>; the branch alone (<c>Sample</c>) declares the
+    /// branch's parts.</param>
     /// <returns>The problem sentence, or null.</returns>
-    /// <remarks>The same rule as <see cref="CheckApplicationPath"/> for an entry one level below the submenu, so every submenu a
+    /// <remarks>The same rule as <see cref="CheckApplicationPath"/> for an entry one level below the submenu, so every
+    /// submenu a
     /// declaration can name is one that an entry can create; the sentences name the declared path.</remarks>
     internal static string? CheckApplicationSubmenuPath(string? path)
     {
@@ -175,11 +208,14 @@ internal static class AppMenuTree
         return null;
     }
 
-    /// <summary>Checks a plugin entry's path inside the plugin's own branch: 0 to 8 submenus and the entry (1 to 9 segments of 1 to 64
+    /// <summary>Checks a plugin entry's path inside the plugin's own branch: 0 to 8 submenus and the entry (1 to 9
+    /// segments of 1 to 64
     /// visible characters).</summary>
     /// <param name="path">The path, for example <c>Say hello</c>.</param>
-    /// <returns>The problem sentence, or null; <see cref="IsDepthProblem"/> tells the depth rule's sentence apart.</returns>
-    /// <remarks>No reserved names: the base places every plugin entry under the plugin's branch, never at the top level. Shape first,
+    /// <returns>The problem sentence, or null; <see cref="IsDepthProblem"/> tells the depth rule's sentence
+    /// apart.</returns>
+    /// <remarks>No reserved names: the base places every plugin entry under the plugin's branch, never at the top
+    /// level. Shape first,
     /// then the depth.</remarks>
     internal static string? CheckPluginPath(string? path)
     {
@@ -201,11 +237,13 @@ internal static class AppMenuTree
             : null;
     }
 
-    /// <summary>Checks the path of a plugin's submenu declaration inside the plugin's own branch: 1 to 8 submenus, the submenu's own
+    /// <summary>Checks the path of a plugin's submenu declaration inside the plugin's own branch: 1 to 8 submenus, the
+    /// submenu's own
     /// segment counting as a level (1 to 8 segments of 1 to 64 visible characters).</summary>
     /// <param name="path">The path, for example <c>Tools</c>.</param>
     /// <returns>The problem sentence, or null.</returns>
-    /// <remarks>The same rule as <see cref="CheckPluginPath"/> for an entry one level below the submenu; the sentences name the
+    /// <remarks>The same rule as <see cref="CheckPluginPath"/> for an entry one level below the submenu; the sentences
+    /// name the
     /// declared path.</remarks>
     internal static string? CheckPluginSubmenuPath(string? path)
     {
@@ -229,7 +267,9 @@ internal static class AppMenuTree
     /// <summary>The sentence of a path deeper than <see cref="MaxSubmenuDepth"/>.</summary>
     /// <param name="path">The path as given; clipped to 64 characters in the sentence.</param>
     /// <param name="depth">Its submenu levels below the branch.</param>
-    /// <returns><c>The app menu path '{path}' is {depth} submenu levels deep; at most 8 are allowed below its branch.</c></returns>
+    /// <returns>
+    /// <c>The app menu path '{path}' is {depth} submenu levels deep; at most 8 are allowed below its branch.</c>
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     internal static string DepthProblem(string path, int depth)
     {
@@ -237,12 +277,15 @@ internal static class AppMenuTree
         return Invariant($"The app menu path '{WebMessages.Clip(path)}' is {depth}{_DepthMark}at most {MaxSubmenuDepth} are allowed below its branch.");
     }
 
-    /// <summary>Whether a refusal of <see cref="CheckPluginPath"/> is the depth rule's sentence (the plugin keeps its other entries).</summary>
+    /// <summary>Whether a refusal of <see cref="CheckPluginPath"/> is the depth rule's sentence (the plugin keeps its
+    /// other entries).</summary>
     /// <param name="problem">A sentence of <see cref="CheckPluginPath"/>.</param>
     /// <returns><see langword="true"/> for the sentence of <see cref="DepthProblem"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="problem"/> is null.</exception>
-    /// <remarks>Reliable for the sentences of <see cref="CheckPluginPath"/>: the shape is checked before the depth, so a shape sentence
-    /// could match only when the plugin's own path holds the words <c> submenu levels deep; </c>, and that path is refused either
+    /// <remarks>Reliable for the sentences of <see cref="CheckPluginPath"/>: the shape is checked before the depth, so
+    /// a shape sentence
+    /// could match only when the plugin's own path holds the words <c> submenu levels deep; </c>, and that path is
+    /// refused either
     /// way.</remarks>
     internal static bool IsDepthProblem(string problem)
     {
@@ -254,7 +297,8 @@ internal static class AppMenuTree
     /// <param name="submenu">The declaration.</param>
     /// <returns>The problem sentence that names the submenu's path, or null.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="submenu"/> is null.</exception>
-    /// <remarks>Only the length: a name the icon set does not know shows the neutral icon with one Warning, as an entry's does.</remarks>
+    /// <remarks>Only the length: a name the icon set does not know shows the neutral icon with one Warning, as an
+    /// entry's does.</remarks>
     internal static string? CheckSubmenuIcon(AppMenuSubmenu submenu)
     {
         ArgumentNullException.ThrowIfNull(submenu);
@@ -263,13 +307,16 @@ internal static class AppMenuTree
             : null;
     }
 
-    /// <summary>Checks that a new entry names its own menu node: no other entry has the same node key, and no entry is a leaf whose
+    /// <summary>Checks that a new entry names its own menu node: no other entry has the same node key, and no entry is
+    /// a leaf whose
     /// key is a submenu of another's path (<c>Sample/More</c> next to <c>Sample/More/Deep</c>).</summary>
     /// <param name="existing">The entries added before (any owner; keys of different owners never meet).</param>
     /// <param name="added">The new entry, its path checked already.</param>
     /// <returns>The problem sentence that names both paths, or null.</returns>
-    /// <remarks>Invariant: every node key of one menu is unique, because the menu renders each node with <c>@key</c> and the UI tests
-    /// find it by <c>data-menu</c>; the keys compare as <see cref="Build"/> makes them (lower-cased segments). Cost: one pass over
+    /// <remarks>Invariant: every node key of one menu is unique, because the menu renders each node with <c>@key</c>
+    /// and the UI tests
+    /// find it by <c>data-menu</c>; the keys compare as <see cref="Build"/> makes them (lower-cased segments). Cost:
+    /// one pass over
     /// the entries, a few dozen; called at each add.</remarks>
     internal static string? CheckKeys(IEnumerable<MenuContribution> existing, MenuContribution added)
     {
@@ -300,7 +347,8 @@ internal static class AppMenuTree
         return null;
     }
 
-    /// <summary>The node key <see cref="Build"/> gives the leaf of an entry: <c>app/{path}</c> or <c>plugin/{name}/{path}</c>,
+    /// <summary>The node key <see cref="Build"/> gives the leaf of an entry: <c>app/{path}</c> or
+    /// <c>plugin/{name}/{path}</c>,
     /// lower-cased.</summary>
     /// <param name="contribution">The entry and its owner.</param>
     /// <returns>The key.</returns>
@@ -320,19 +368,22 @@ internal static class AppMenuTree
 
     /// <summary>Builds the tree.</summary>
     /// <param name="input">What the menu shows now.</param>
-    /// <returns>The top-level nodes in menu order: the application's branches, the plugin branches, Profiles, Help (only with guides).
+    /// <returns>The top-level nodes in menu order: the application's branches, the plugin branches, Profiles, Help
+    /// (only with guides).
     /// No node opens a page of the rail, and none ends the application.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> is null.</exception>
     internal static ImmutableArray<MenuNode> Build(AppMenuInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        // Contributions under their owner's branch: the application's by its first segment, a plugin's under its UI name.
+        // Contributions under their owner's branch: the application's by its first segment, a plugin's under its UI
+        // name.
         List<Builder> own = [];
         List<Builder> plugins = [];
         foreach (MenuContribution contribution in input.Contributions)
         {
-            // The entry's parts first: an entry whose check failed is left out before its branch or submenus exist, so a branch whose
+            // The entry's parts first: an entry whose check failed is left out before its branch or submenus exist, so
+            // a branch whose
             // entries all failed is left out like an empty one.
             if (!_TryReadState(contribution, input, out bool isChecked, out MenuEntryState state)
                 || !_TryReadAction(contribution, input, state, out SubjectAction? named))
@@ -345,7 +396,8 @@ internal static class AppMenuTree
             int start;
             if (contribution.FromPlugin)
             {
-                // Keyed by the plugin name (Entry.Owner, unique ignoring case), labelled by the UI name, which two plugins may share.
+                // Keyed by the plugin name (Entry.Owner, unique ignoring case), labelled by the UI name, which two
+                // plugins may share.
                 node = _Branch(plugins, "plugin", contribution.Entry.Owner, contribution.OwnerName, contribution.OwnerName);
                 start = 0;
             }
@@ -361,7 +413,8 @@ internal static class AppMenuTree
                 node = node.Child(segments[i]);
             }
 
-            // An entry with a check mark is an on/off entry; a disabled one keeps its reason as the tooltip it shows instead.
+            // An entry with a check mark is an on/off entry; a disabled one keeps its reason as the tooltip it shows
+            // instead.
             AppMenuEntry entry = contribution.Entry;
             MenuItemRole role = entry.Checked is null
                 ? MenuItemRole.Item
@@ -369,13 +422,17 @@ internal static class AppMenuTree
             string key = Invariant($"{node.Key}/{segments[^1].ToLowerInvariant()}");
             if (named is not null)
             {
-                // The action's parts in the window language: label, icon, tooltip, command, parameters, target, and its state.
+                // The action's parts in the window language: label, icon, tooltip, command, parameters, target, and its
+                // state.
                 string? actionReason = named.State.Reason is { } why
                     ? input.Resolve(why)
                     : null;
-                node.Leaves.Add((entry.Group, new MenuNode(key, input.Resolve(named.Definition.Label), role, named.Definition.CommandName,
-                    named.Parameters, named.Target, isChecked, null, [], Icon: _ActionIconOf(named.Definition.Icon, input),
-                    Tooltip: input.Resolve(named.Definition.Tooltip), Enabled: named.State.Enabled, Reason: named.State.Enabled
+                node.Leaves.Add((entry.Group, new MenuNode(key, input.Resolve(named.Definition.Label), role, named
+                    .Definition.CommandName,
+                    named.Parameters, named.Target, isChecked, null, [], Icon: _ActionIconOf(named.Definition.Icon,
+                        input),
+                    Tooltip: input.Resolve(named.Definition.Tooltip), Enabled: named.State.Enabled, Reason: named.State
+                        .Enabled
                         ? null
                         : actionReason)));
                 continue;
@@ -389,11 +446,13 @@ internal static class AppMenuTree
                 : state.Reason;
             node.Leaves.Add((entry.Group, new MenuNode(key, input.Resolve(entry.Label), role,
                 entry.CommandName, entry.ParametersJson, entry.Target, isChecked, null, [],
-                Icon: _IconOf(entry.Icon, Invariant($"App menu entry {WebMessages.Clip(entry.Path)}"), contribution.OwnerName, input), Tooltip: tooltip,
+                Icon: _IconOf(entry.Icon, Invariant($"App menu entry {WebMessages.Clip(entry.Path)}"), contribution.OwnerName, input),
+                    Tooltip: tooltip,
                 Enabled: state.Enabled, Reason: reason)));
         }
 
-        // The declared parts of the submenus the entries created: label, icon, and tooltip. A declaration without an entry under it
+        // The declared parts of the submenus the entries created: label, icon, and tooltip. A declaration without an
+        // entry under it
         // finds no node and creates none, so a submenu still shows only while it holds an entry.
         if (!input.Submenus.IsDefaultOrEmpty)
         {
@@ -403,7 +462,8 @@ internal static class AppMenuTree
                 {
                     AppMenuSubmenu parts = declared.Submenu;
                     submenu.Label = input.Resolve(parts.Label);
-                    submenu.Icon = _IconOf(parts.Icon, Invariant($"App menu submenu {WebMessages.Clip(parts.Path)}"), declared.OwnerName, input);
+                    submenu.Icon = _IconOf(parts.Icon, Invariant($"App menu submenu {WebMessages.Clip(parts.Path)}"), declared.OwnerName,
+                        input);
                     submenu.Tooltip = parts.Tooltip is { } tip
                         ? input.Resolve(tip)
                         : null;
@@ -411,32 +471,43 @@ internal static class AppMenuTree
             }
         }
 
-        // The base branches follow the application's and the plugins' branches; Help shows only when the application has guides.
+        // The base branches follow the application's and the plugins' branches; Help shows only when the application
+        // has guides.
         MenuNode? help = _Help(input);
         return help is null
-            ? [.. own.Select(static branch => branch.ToNode()), .. plugins.Select(static branch => branch.ToNode()), _Profiles(input)]
-            : [.. own.Select(static branch => branch.ToNode()), .. plugins.Select(static branch => branch.ToNode()), _Profiles(input), help];
+            ? [.. own.Select(static branch => branch.ToNode()), .. plugins.Select(static branch => branch.ToNode()),
+                _Profiles(input)]
+            : [.. own.Select(static branch => branch.ToNode()), .. plugins.Select(static branch => branch.ToNode()),
+                _Profiles(input), help];
     }
 
-    /// <summary>Reads the check mark and the enabled state of one entry. A disabled plugin's entry stays, disabled with the plugin's
-    /// disabled text, and none of its code runs; an entry that failed before in this run, whose check throws, or that is disabled
+    /// <summary>Reads the check mark and the enabled state of one entry. A disabled plugin's entry stays, disabled with
+    /// the plugin's
+    /// disabled text, and none of its code runs; an entry that failed before in this run, whose check throws, or that
+    /// is disabled
     /// without a reason is left out, with one Error per entry and run that names its path.</summary>
     /// <param name="contribution">The entry and its owner.</param>
-    /// <param name="input">What the menu shows now (the disabled plugins, the failed entries, the message sink).</param>
+    /// <param name="input">What the menu shows now (the disabled plugins, the failed entries, the message
+    /// sink).</param>
     /// <param name="isChecked">Whether an on/off entry is on; false for a plain entry and when left out.</param>
     /// <param name="state">The enabled state; enabled when the entry has no <see cref="AppMenuEntry.State"/>.</param>
     /// <returns><see langword="false"/> when the entry is left out.</returns>
-    /// <remarks>Security: a check is code of the application or a plugin, so this is a containment boundary that catches every
-    /// exception but an out-of-memory one; rejected: letting it reach the shell's error boundary, which would take the whole menu
+    /// <remarks>Security: a check is code of the application or a plugin, so this is a containment boundary that
+    /// catches every
+    /// exception but an out-of-memory one; rejected: letting it reach the shell's error boundary, which would take the
+    /// whole menu
     /// down for one entry. Residual risk: a check that blocks holds this window's dispatcher (documented on
-    /// <see cref="AppMenuEntry.Checked"/>). Cost: two delegate calls per entry and build; a build runs when the menu opens.</remarks>
-    private static bool _TryReadState(MenuContribution contribution, AppMenuInput input, out bool isChecked, out MenuEntryState state)
+    /// <see cref="AppMenuEntry.Checked"/>). Cost: two delegate calls per entry and build; a build runs when the menu
+    /// opens.</remarks>
+    private static bool _TryReadState(MenuContribution contribution, AppMenuInput input, out bool isChecked,
+        out MenuEntryState state)
     {
         AppMenuEntry entry = contribution.Entry;
         isChecked = false;
         state = new();
 
-        // Invariant: no code of a disabled plugin runs (the containment's rule), so its checks are not called; the entry stays so a
+        // Invariant: no code of a disabled plugin runs (the containment's rule), so its checks are not called; the
+        // entry stays so a
         // person sees what the plugin would offer and why it does not.
         if (contribution.FromPlugin && input.PluginDisabled?.Invoke(entry.Owner) is { } disabled)
         {
@@ -444,7 +515,8 @@ internal static class AppMenuTree
             return true;
         }
 
-        // An entry that failed once stays out for the run: its check is not called again, so a broken check costs one Error.
+        // An entry that failed once stays out for the run: its check is not called again, so a broken check costs one
+        // Error.
         string id = _FailureId(contribution);
         if (input.Failures?.IsFailed(id) == true)
         {
@@ -477,15 +549,18 @@ internal static class AppMenuTree
         return true;
     }
 
-    /// <summary>Evaluates the action an entry names. An entry without an action, or of a disabled plugin (whose code never runs), needs
-    /// none; an entry whose action answers nothing (unknown id, wrong subject kind, a failed function) is left out with one Error per
+    /// <summary>Evaluates the action an entry names. An entry without an action, or of a disabled plugin (whose code
+    /// never runs), needs
+    /// none; an entry whose action answers nothing (unknown id, wrong subject kind, a failed function) is left out with
+    /// one Error per
     /// entry and run that names its path.</summary>
     /// <param name="contribution">The entry and its owner.</param>
     /// <param name="input">What the menu shows now.</param>
     /// <param name="state">The state <see cref="_TryReadState"/> read; disabled for a disabled plugin.</param>
     /// <param name="named">The evaluated action, or null for an entry without one.</param>
     /// <returns><see langword="false"/> when the entry is left out.</returns>
-    private static bool _TryReadAction(MenuContribution contribution, AppMenuInput input, MenuEntryState state, out SubjectAction? named)
+    private static bool _TryReadAction(MenuContribution contribution, AppMenuInput input, MenuEntryState state,
+        out SubjectAction? named)
     {
         named = null;
         AppMenuEntry entry = contribution.Entry;
@@ -505,19 +580,22 @@ internal static class AppMenuTree
         return false;
     }
 
-    /// <summary>The id of an entry in the run's failed set: apart from status and welcome item ids, which hold no space.</summary>
+    /// <summary>The id of an entry in the run's failed set: apart from status and welcome item ids, which hold no
+    /// space.</summary>
     /// <param name="contribution">The entry and its owner.</param>
     /// <returns>The id.</returns>
     private static string _FailureId(MenuContribution contribution) =>
         Invariant($"app-menu {contribution.Entry.Owner}/{contribution.Entry.Path}");
 
-    /// <summary>Marks an entry failed and writes its one Error, which names its path; the source is the owner's name.</summary>
+    /// <summary>Marks an entry failed and writes its one Error, which names its path; the source is the owner's
+    /// name.</summary>
     /// <param name="contribution">The entry and its owner.</param>
     /// <param name="id">Its id in the failed set.</param>
     /// <param name="input">The failed set and the message sink.</param>
     /// <param name="reason">The sentence after <c>failed:</c>.</param>
     /// <param name="exception">The exception behind it, or null.</param>
-    private static void _Fail(MenuContribution contribution, string id, AppMenuInput input, string reason, Exception? exception)
+    private static void _Fail(MenuContribution contribution, string id, AppMenuInput input, string reason,
+        Exception? exception)
     {
         if (input.Failures is null || input.Failures.TryMarkFailed(id))
         {
@@ -526,11 +604,14 @@ internal static class AppMenuTree
         }
     }
 
-    /// <summary>The icon of an entry or a submenu: its name when the run's icons know it (bundled or the application's), the neutral
+    /// <summary>The icon of an entry or a submenu: its name when the run's icons know it (bundled or the
+    /// application's), the neutral
     /// icon for an unknown name (reported once per name and run, as the page rail does), or null for none.</summary>
     /// <param name="icon">The declared icon name, or null for none.</param>
-    /// <param name="subject">Who declared it, the start of the Warning: <c>App menu entry {path}</c> or <c>App menu submenu {path}</c>.</param>
-    /// <param name="ownerName">The source of the Warning: the application's display name or the plugin's UI name.</param>
+    /// <param name="subject">Who declared it, the start of the Warning: <c>App menu entry {path}</c> or
+    /// <c>App menu submenu {path}</c>.</param>
+    /// <param name="ownerName">The source of the Warning: the application's display name or the plugin's UI
+    /// name.</param>
     /// <param name="input">The warned set and the message sink.</param>
     /// <returns>A known icon name, or null.</returns>
     private static string? _IconOf(string? icon, string subject, string ownerName, AppMenuInput input)
@@ -549,8 +630,10 @@ internal static class AppMenuTree
         return Icons.File;
     }
 
-    /// <summary>The icon of an entry that stands for an action: the action's icon when the run's icons know it, the neutral icon for an
-    /// unknown name (the action registry checked its form, as a tool's), or null for an action without an icon.</summary>
+    /// <summary>The icon of an entry that stands for an action: the action's icon when the run's icons know it, the
+    /// neutral icon for an
+    /// unknown name (the action registry checked its form, as a tool's), or null for an action without an
+    /// icon.</summary>
     /// <param name="icon">The action's icon name, or null.</param>
     /// <param name="input">The run's icons.</param>
     /// <returns>A known icon name, or null.</returns>
@@ -562,12 +645,15 @@ internal static class AppMenuTree
     /// <param name="declared">The declaration and its owner.</param>
     /// <param name="own">The application's branches.</param>
     /// <param name="plugins">The plugins' branches.</param>
-    /// <returns>The node, or null when no entry lies under the declared path (or the path names an entry, not a submenu).</returns>
-    /// <remarks>Keys compare as <see cref="Builder.Child"/> makes them (lower-cased segments), so a declaration matches its submenu
+    /// <returns>The node, or null when no entry lies under the declared path (or the path names an entry, not a
+    /// submenu).</returns>
+    /// <remarks>Keys compare as <see cref="Builder.Child"/> makes them (lower-cased segments), so a declaration matches
+    /// its submenu
     /// in any case. Cost: one walk down the path per declaration and build.</remarks>
     private static Builder? _FindSubmenu(SubmenuContribution declared, List<Builder> own, List<Builder> plugins)
     {
-        // An application path starts with its branch; a plugin path lies inside the plugin's branch, keyed by the unique name.
+        // An application path starts with its branch; a plugin path lies inside the plugin's branch, keyed by the
+        // unique name.
         string[] segments = declared.Submenu.Path.Split('/');
         Builder? node;
         int start;
@@ -597,7 +683,8 @@ internal static class AppMenuTree
     private static Builder? _Find(List<Builder> branches, string key) =>
         branches.Find(existing => string.Equals(existing.Key, key, StringComparison.Ordinal));
 
-    /// <summary>The Profiles branch: one radio per profile in list order, the active one checked, then Manage profiles.</summary>
+    /// <summary>The Profiles branch: one radio per profile in list order, the active one checked, then Manage
+    /// profiles.</summary>
     /// <param name="input">What the menu shows now.</param>
     /// <returns>The branch; never empty (Manage profiles always shows).</returns>
     private static MenuNode _Profiles(AppMenuInput input)
@@ -610,14 +697,21 @@ internal static class AppMenuTree
         {
             bool active = string.Equals(profile, input.ActiveProfile, StringComparison.Ordinal);
 
-            // Keys keep the name's case: profile names are folder names, and Linux keeps two folders that differ only in case apart.
+            // Keys keep the name's case: profile names are folder names, and Linux keeps two folders that differ only
+            // in case apart.
             profiles.Add(new MenuNode(Invariant($"profiles/{Uri.EscapeDataString(profile)}"), profile, MenuItemRole.Radio,
-                active ? null : ProfileCommands.Switch.Name, active ? null : JsonSerializer.Serialize(new ProfileNameParameters(profile), BaseJson.Options),
+                active
+                    ? null
+                    : ProfileCommands.Switch.Name, active
+                    ? null
+                    : JsonSerializer.Serialize(new ProfileNameParameters(profile), BaseJson.Options),
                 null, active, null, []));
         }
 
-        // Manage profiles links to the management home: the profile tab of the Settings page. Invariant: its key segment ':manage'
-        // never equals a profile key, because Uri.EscapeDataString escapes ':' in a profile name (a profile named manage keeps its
+        // Manage profiles links to the management home: the profile tab of the Settings page. Invariant: its key
+        // segment ':manage'
+        // never equals a profile key, because Uri.EscapeDataString escapes ':' in a profile name (a profile named
+        // manage keeps its
         // own key profiles/manage).
         profiles.Add(new MenuNode("profiles/:manage", t.ManageProfiles, MenuItemRole.Item, "ui.navigate",
             "{\"page\":\"settings\",\"parameters\":{\"tab\":\"profile\"}}", null, false, null, []));
@@ -637,22 +731,26 @@ internal static class AppMenuTree
         List<MenuNode> children = new(input.Guides.Length);
         foreach (GuideContribution guide in input.Guides)
         {
-            children.Add(new MenuNode(Invariant($"help/guide/{guide.Key}"), input.Resolve(guide.Label), MenuItemRole.Item, guide.CommandName,
+            children.Add(new MenuNode(Invariant($"help/guide/{guide.Key}"), input.Resolve(guide.Label), MenuItemRole.Item, guide
+                .CommandName,
                 guide.ParametersJson, null, false, null, []));
         }
 
-        return new MenuNode("help", input.Texts.AppMenuHelp, MenuItemRole.Submenu, null, null, null, false, null, [.. children]);
+        return new MenuNode("help", input.Texts.AppMenuHelp, MenuItemRole.Submenu, null, null, null, false, null, [
+            .. children]);
     }
 
     /// <summary>The branch of an owner, created on first use in add order.</summary>
     /// <param name="branches">The branches of one owner kind.</param>
     /// <param name="prefix"><c>app</c> or <c>plugin</c>.</param>
-    /// <param name="keyName">The name that keys the branch: the application's first segment, or the plugin's unique name. Lower-cased
+    /// <param name="keyName">The name that keys the branch: the application's first segment, or the plugin's unique
+    /// name. Lower-cased
     /// in the key, which is safe because plugin names are unique ignoring case.</param>
     /// <param name="label">The shown text: the segment as given, or the plugin's UI name.</param>
     /// <param name="pluginMark">The plugin's UI name for a plugin branch, or null.</param>
     /// <returns>The branch.</returns>
-    private static Builder _Branch(List<Builder> branches, string prefix, string keyName, string label, string? pluginMark)
+    private static Builder _Branch(List<Builder> branches, string prefix, string keyName, string label,
+        string? pluginMark)
     {
         string key = Invariant($"{prefix}/{keyName.ToLowerInvariant()}");
         Builder? branch = _Find(branches, key);
@@ -677,7 +775,8 @@ internal static class AppMenuTree
         /// <summary>The key.</summary>
         internal string Key { get; } = key;
 
-        /// <summary>The shown text: the segment as given (or the plugin's UI name), or a declaration's label in the window
+        /// <summary>The shown text: the segment as given (or the plugin's UI name), or a declaration's label in the
+        /// window
         /// language.</summary>
         internal string Label { get; set; } = label;
 
@@ -719,10 +818,12 @@ internal static class AppMenuTree
         /// <returns>The key.</returns>
         private string _ChildKey(string segment) => Invariant($"{Key}/{segment.ToLowerInvariant()}");
 
-        /// <summary>The finished node: the leaves by group (lower first), then in add order, a separator where the group changes;
+        /// <summary>The finished node: the leaves by group (lower first), then in add order, a separator where the
+        /// group changes;
         /// then the submenus.</summary>
         /// <returns>The node.</returns>
-        /// <remarks>Perf: a stable sort and one list per branch and build; a build runs when the menu opens (a cold path).</remarks>
+        /// <remarks>Perf: a stable sort and one list per branch and build; a build runs when the menu opens (a cold
+        /// path).</remarks>
         internal MenuNode ToNode()
         {
             // Invariant: OrderBy is stable, so the entries of one group keep their add order.
@@ -732,7 +833,8 @@ internal static class AppMenuTree
             {
                 if (previous is { } last && last != group)
                 {
-                    children.Add(new MenuNode(Invariant($"{Key}//{group}"), string.Empty, MenuItemRole.Separator, null, null, null, false, null, []));
+                    children.Add(new MenuNode(Invariant($"{Key}//{group}"), string.Empty, MenuItemRole.Separator, null,
+                        null, null, false, null, []));
                 }
 
                 previous = group;
@@ -744,19 +846,22 @@ internal static class AppMenuTree
                 children.Add(submenu.ToNode());
             }
 
-            return new(Key, Label, MenuItemRole.Submenu, null, null, null, false, pluginMark, [.. children], Icon: Icon, Tooltip: Tooltip);
+            return new(Key, Label, MenuItemRole.Submenu, null, null, null, false, pluginMark, [.. children], Icon: Icon,
+                Tooltip: Tooltip);
         }
     }
 
     #endregion
 }
 
-/// <summary>Rail order: Welcome; application pages; plugin pages; other base pages (the rail's fixed lower block).</summary>
+/// <summary>Rail order: Welcome; application pages; plugin pages; other base pages (the rail's fixed lower
+/// block).</summary>
 /// <remarks>Pure; thread-safe.</remarks>
 /// <seealso cref="BasePages"/>
 internal static class MenuOrder
 {
-    /// <summary>The rank of every base page but Welcome: the pages of the rail's fixed lower block, below the scrolling working pages
+    /// <summary>The rank of every base page but Welcome: the pages of the rail's fixed lower block, below the scrolling
+    /// working pages
     /// (ranks 0 to 2).</summary>
     internal const int BaseRank = 3;
 
@@ -768,7 +873,8 @@ internal static class MenuOrder
     internal static int Rank(PageDeclaration page, bool ownerIsPlugin)
     {
         ArgumentNullException.ThrowIfNull(page);
-        if (string.Equals(page.Id, BasePages.WelcomeId, StringComparison.Ordinal) && string.Equals(page.Owner, BasePages.Owner, StringComparison.Ordinal))
+        if (string.Equals(page.Id, BasePages.WelcomeId, StringComparison.Ordinal) && string.Equals(page.Owner, BasePages
+            .Owner, StringComparison.Ordinal))
         {
             return 0;
         }
@@ -783,44 +889,57 @@ internal static class MenuOrder
             : 1;
     }
 
-    /// <summary>Sorts the visible pages: by rank, then by Order, then by their sequence in <paramref name="pages"/> (stable).</summary>
+    /// <summary>Sorts the visible pages: by rank, then by Order, then by their sequence in <paramref name="pages"/>
+    /// (stable).</summary>
     /// <param name="pages">The visible pages in the registry's order.</param>
     /// <param name="isPlugin">Whether an owner is a plugin.</param>
     /// <returns>The pages in rail order.</returns>
-    internal static IReadOnlyList<PageDeclaration> Sort(IReadOnlyList<PageDeclaration> pages, Func<string, bool> isPlugin)
+    internal static IReadOnlyList<PageDeclaration> Sort(IReadOnlyList<PageDeclaration> pages, Func<string,
+        bool> isPlugin)
     {
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(isPlugin);
         return [.. pages.Select((page, index) => (page, index, rank: Rank(page, isPlugin(page.Owner))))
-            .OrderBy(static entry => entry.rank).ThenBy(static entry => entry.page.Order).ThenBy(static entry => entry.index)
+            .OrderBy(static entry => entry.rank).ThenBy(static entry => entry.page.Order).ThenBy(static entry => entry
+                .index)
             .Select(static entry => entry.page)];
     }
 }
 
-/// <summary>One entry of the page rail: a page, and the heading of its rail group when it is the group's first page.</summary>
+/// <summary>One entry of the page rail: a page, and the heading of its rail group when it is the group's first
+/// page.</summary>
 /// <param name="Page">The page.</param>
 /// <param name="Group">The group's text when the rail shows the heading above this page; null otherwise.</param>
-/// <param name="GroupKey">The group's English text (its identity) when <paramref name="Group"/> is set; null otherwise.</param>
+/// <param name="GroupKey">The group's English text (its identity) when <paramref name="Group"/> is set; null
+/// otherwise.</param>
 internal readonly record struct RailEntry(PageDeclaration Page, LocalText? Group, string? GroupKey);
 
-/// <summary>Rail groups (<see cref="PageDeclaration.Group"/>): per owner block (Welcome and the application's pages, then the plugins'
-/// pages) the pages without a group first, then each group in the order of its first page, its pages in rail order, its heading once
+/// <summary>Rail groups (<see cref="PageDeclaration.Group"/>): per owner block (Welcome and the application's pages,
+/// then the plugins'
+/// pages) the pages without a group first, then each group in the order of its first page, its pages in rail order, its
+/// heading once
 /// above its first page.</summary>
-/// <remarks>Pure; thread-safe. Groups compare by their English text, so two declarations of "Demo" (one per page) are one group.
+/// <remarks>Pure; thread-safe. Groups compare by their English text, so two declarations of "Demo" (one per page) are
+/// one group.
 /// Sync: Styles/shell.css (.ni-rail-group) and PageRail.razor (the heading and the collapsed rail's divider).</remarks>
 internal static class RailGroups
 {
-    /// <summary>Arranges pages that are already in rail order (<see cref="MenuOrder.Sort"/>) into rail entries.</summary>
+    /// <summary>Arranges pages that are already in rail order (<see cref="MenuOrder.Sort"/>) into rail
+    /// entries.</summary>
     /// <param name="pages">The pages in rail order.</param>
     /// <param name="keyOf">The English text of a group (its identity).</param>
-    /// <returns>The entries: ungrouped pages first, then the groups; the first entry of each group carries its heading.</returns>
-    /// <remarks>Cost: two passes and one dictionary of groups; called on each rail refresh (at most ten a second).</remarks>
-    internal static IReadOnlyList<RailEntry> Arrange(IReadOnlyList<PageDeclaration> pages, Func<LocalText, string> keyOf)
+    /// <returns>The entries: ungrouped pages first, then the groups; the first entry of each group carries its
+    /// heading.</returns>
+    /// <remarks>Cost: two passes and one dictionary of groups; called on each rail refresh (at most ten a
+    /// second).</remarks>
+    internal static IReadOnlyList<RailEntry> Arrange(IReadOnlyList<PageDeclaration> pages, Func<LocalText,
+        string> keyOf)
     {
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(keyOf);
 
-        // Pass 1: ungrouped pages keep their order; grouped pages collect per group, the groups in the order of their first page.
+        // Pass 1: ungrouped pages keep their order; grouped pages collect per group, the groups in the order of their
+        // first page.
         List<RailEntry> entries = new(pages.Count);
         List<(string Key, LocalText Text, List<PageDeclaration> Pages)> groups = [];
         Dictionary<string, int> indexOf = new(StringComparer.Ordinal);
@@ -857,24 +976,31 @@ internal static class RailGroups
         return entries;
     }
 
-    /// <summary>Arranges the working pages owner block by owner block: Welcome with the application's pages (ranks 0 and 1), then
-    /// the plugins' pages (rank 2), each block by <see cref="Arrange"/> (its ungrouped pages first, then its groups), so a plugin's page
+    /// <summary>Arranges the working pages owner block by owner block: Welcome with the application's pages (ranks 0
+    /// and 1), then
+    /// the plugins' pages (rank 2), each block by <see cref="Arrange"/> (its ungrouped pages first, then its groups),
+    /// so a plugin's page
     /// never comes before a group of the application.</summary>
-    /// <param name="pages">The working pages in rail order (<see cref="MenuOrder.Sort"/>), ranks below <see cref="MenuOrder.BaseRank"/>.</param>
+    /// <param name="pages">The working pages in rail order (<see cref="MenuOrder.Sort"/>), ranks below
+    /// <see cref="MenuOrder.BaseRank"/>.</param>
     /// <param name="isPlugin">Whether an owner is a plugin.</param>
     /// <param name="keyOf">The English text of a group (its identity).</param>
-    /// <returns>The entries of the application block, then those of the plugin block. A group that pages of both blocks name shows its
+    /// <returns>The entries of the application block, then those of the plugin block. A group that pages of both blocks
+    /// name shows its
     /// heading once per block.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <remarks>Cost: one split and two <see cref="Arrange"/> passes; called on each rail refresh (at most ten a second).</remarks>
-    internal static IReadOnlyList<RailEntry> ArrangeByBlock(IReadOnlyList<PageDeclaration> pages, Func<string, bool> isPlugin,
+    /// <remarks>Cost: one split and two <see cref="Arrange"/> passes; called on each rail refresh (at most ten a
+    /// second).</remarks>
+    internal static IReadOnlyList<RailEntry> ArrangeByBlock(IReadOnlyList<PageDeclaration> pages, Func<string,
+        bool> isPlugin,
         Func<LocalText, string> keyOf)
     {
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(isPlugin);
         ArgumentNullException.ThrowIfNull(keyOf);
 
-        // The owner blocks of the working pages: the rank of a plugin page is 2, Welcome's 0 and an application page's 1.
+        // The owner blocks of the working pages: the rank of a plugin page is 2, Welcome's 0 and an application page's
+        // 1.
         List<PageDeclaration> application = new(pages.Count);
         List<PageDeclaration> plugins = [];
         foreach (PageDeclaration page in pages)
@@ -892,6 +1018,7 @@ internal static class RailGroups
         return [.. Arrange(application, keyOf), .. Arrange(plugins, keyOf)];
     }
 
-    /// <summary>The rank of a plugin page in <see cref="MenuOrder.Rank"/>: the first rank of the plugin block.</summary>
+    /// <summary>The rank of a plugin page in <see cref="MenuOrder.Rank"/>: the first rank of the plugin
+    /// block.</summary>
     private const int _PluginRank = 2;
 }

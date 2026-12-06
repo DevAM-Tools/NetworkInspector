@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -10,14 +11,16 @@ namespace NetworkInspector.Settings;
 /// Two <c>F64(NaN)</c> values are considered equal.
 /// <para>
 /// Immutable and therefore thread-safe. <c>default(SettingValue)</c> is <c>Bool(false)</c> (the type discriminant 0 is
-/// <see cref="SettingType.Bool"/>). The formatting members (<see cref="ToString()"/>, <c>TryFormat</c>) produce short display
+/// <see cref="SettingType.Bool"/>). The formatting members (<see cref="ToString()"/>, <c>TryFormat</c>) produce short
+/// display
 /// labels, not the persistence or command-line forms; those live in <see cref="SettingValueJson"/> and
 /// <see cref="SettingValueText"/>.
 /// </para>
 /// </summary>
 public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable, IUtf8SpanFormattable
 {
-    // Storage layout (a tagged union: one 8-byte payload word, one reference, one discriminant, so no value is boxed and the
+    // Storage layout (a tagged union: one 8-byte payload word, one reference, one discriminant, so no value is boxed
+    // and the
     // scalar types need no allocation):
     // Bool:   _Bits = 0 or 1, _ReferenceValue = null
     // F64:    _Bits = BitConverter bits, _ReferenceValue = null
@@ -29,10 +32,14 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     // Enum:   _Bits = numeric value, _ReferenceValue = string (name)
     // BoolArray/StringArray/F64Array/U64Array/I64Array: _Bits = 0, _ReferenceValue = T[] (privately owned copy)
     //
-    // Arrays are copied on the way in (factories) and on the way out (TryGetAs*), by design: copying a struct copies only the
-    // reference, so every copy of a SettingValue (the current and the pending value of a setting, a registration result, a
-    // view) shares one array. A caller that could mutate it would change all holders at once and break equality, hashing, and
-    // the immutable snapshot a Setting publishes to lock-free readers. The price is one allocation per array read; a caller
+    // Arrays are copied on the way in (factories) and on the way out (TryGetAs*), by design: copying a struct copies
+    // only the
+    // reference, so every copy of a SettingValue (the current and the pending value of a setting, a registration
+    // result, a
+    // view) shares one array. A caller that could mutate it would change all holders at once and break equality,
+    // hashing, and
+    // the immutable snapshot a Setting publishes to lock-free readers. The price is one allocation per array read; a
+    // caller
     // that needs the array repeatedly should keep the copy it received.
 
     /// <summary>Private copies exposed internally as read-only spans for validation before publication.</summary>
@@ -48,21 +55,25 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     public SettingType Type { get; }
 
     /// <summary>
-    /// The inline payload: a boolean as 0 or 1, an integer, an enum number, or the bits of a double as the same 64 bits, a limit as
+    /// The inline payload: a boolean as 0 or 1, an integer, an enum number, or the bits of a double as the same 64
+    /// bits, a limit as
     /// its encoding (-1 for off, otherwise the number). Unused (0) for the types that keep a reference.
     /// </summary>
     private readonly long _Bits;
 
     /// <summary>
-    /// The payload of the types that need an object: a string, a byte array, an array of the element type, or the name of an enum
+    /// The payload of the types that need an object: a string, a byte array, an array of the element type, or the name
+    /// of an enum
     /// value. <see langword="null"/> for the types that fit in <see cref="_Bits"/>.
     /// </summary>
     private readonly object? _ReferenceValue;
 
-    /// <summary>Assembles a value from its three storage parts; the factories guarantee that they match <paramref name="type"/>.</summary>
+    /// <summary>Assembles a value from its three storage parts; the factories guarantee that they match
+    /// <paramref name="type"/>.</summary>
     /// <param name="type">The type discriminant.</param>
     /// <param name="bits">The inline payload; see <see cref="_Bits"/>.</param>
-    /// <param name="referenceValue">The reference payload, or <see langword="null"/>; see <see cref="_ReferenceValue"/>.</param>
+    /// <param name="referenceValue">The reference payload, or <see langword="null"/>; see
+    /// <see cref="_ReferenceValue"/>.</param>
     private SettingValue(SettingType type, long bits, object? referenceValue)
     {
         Type = type;
@@ -91,7 +102,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     }
 
     /// <summary>Creates a 64-bit floating point setting value.</summary>
-    /// <param name="value">The number. Any double is accepted here; a setting refuses NaN and infinity when it validates.</param>
+    /// <param name="value">The number. Any double is accepted here; a setting refuses NaN and infinity when it
+    /// validates.</param>
     /// <returns>The value of the type named by the method.</returns>
     public static SettingValue F64(double value) =>
         new(SettingType.F64, BitConverter.DoubleToInt64Bits(value), null);
@@ -109,7 +121,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
         new(SettingType.I64, value, null);
 
     /// <summary>
-    /// Creates a limit setting value. Off is stored as -1 in the payload; a <see cref="LimitValue"/> is never negative otherwise,
+    /// Creates a limit setting value. Off is stored as -1 in the payload; a <see cref="LimitValue"/> is never negative
+    /// otherwise,
     /// so the payload needs no extra field and equality works on the bits.
     /// </summary>
     /// <param name="value">The limit value, a number in the base unit of its definition or off.</param>
@@ -119,7 +132,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
             ? -1L
             : value.Value, null);
 
-    /// <summary>Creates a byte array setting value. The array is defensively copied to prevent external mutation.</summary>
+    /// <summary>Creates a byte array setting value. The array is defensively copied to prevent external
+    /// mutation.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is null.</exception>
     /// <param name="value">The bytes; not <see langword="null"/>, copied.</param>
     /// <returns>The value of the type named by the method.</returns>
@@ -147,7 +161,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
         return new(SettingType.Enum, (long)numericValue, name);
     }
 
-    /// <summary>Creates a boolean array setting value. The array is defensively copied to prevent external mutation.</summary>
+    /// <summary>Creates a boolean array setting value. The array is defensively copied to prevent external
+    /// mutation.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is null.</exception>
     /// <param name="value">The elements; not <see langword="null"/>, copied.</param>
     /// <returns>The value of the type named by the method.</returns>
@@ -178,7 +193,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
         return new(SettingType.StringArray, 0L, copy);
     }
 
-    /// <summary>Creates an F64 array setting value. The array is defensively copied to prevent external mutation.</summary>
+    /// <summary>Creates an F64 array setting value. The array is defensively copied to prevent external
+    /// mutation.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is null.</exception>
     /// <param name="value">The elements; not <see langword="null"/>, copied.</param>
     /// <returns>The value of the type named by the method.</returns>
@@ -188,7 +204,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
         return new(SettingType.F64Array, 0L, value.ToArray());
     }
 
-    /// <summary>Creates a U64 array setting value. The array is defensively copied to prevent external mutation.</summary>
+    /// <summary>Creates a U64 array setting value. The array is defensively copied to prevent external
+    /// mutation.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is null.</exception>
     /// <param name="value">The elements; not <see langword="null"/>, copied.</param>
     /// <returns>The value of the type named by the method.</returns>
@@ -198,7 +215,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
         return new(SettingType.U64Array, 0L, value.ToArray());
     }
 
-    /// <summary>Creates an I64 array setting value. The array is defensively copied to prevent external mutation.</summary>
+    /// <summary>Creates an I64 array setting value. The array is defensively copied to prevent external
+    /// mutation.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is null.</exception>
     /// <param name="value">The elements; not <see langword="null"/>, copied.</param>
     /// <returns>The value of the type named by the method.</returns>
@@ -217,7 +235,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// writes the boolean into <paramref name="value"/>; otherwise sets <paramref name="value"/>
     /// to <see langword="false"/> and returns <see langword="false"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsBool(out bool value)
     {
@@ -235,7 +254,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// writes the string into <paramref name="value"/>; otherwise sets <paramref name="value"/>
     /// to <see cref="string.Empty"/> and returns <see langword="false"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsString(out string value)
     {
@@ -253,7 +273,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// writes the double into <paramref name="value"/>; otherwise sets <paramref name="value"/>
     /// to <c>0.0</c> and returns <see langword="false"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsF64(out double value)
     {
@@ -271,7 +292,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// writes the ulong into <paramref name="value"/>; otherwise sets <paramref name="value"/>
     /// to <c>0</c> and returns <see langword="false"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsU64(out ulong value)
     {
@@ -289,7 +311,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// writes the long into <paramref name="value"/>; otherwise sets <paramref name="value"/>
     /// to <c>0</c> and returns <see langword="false"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsI64(out long value)
     {
@@ -304,7 +327,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
 
     /// <summary>
     /// Returns <see langword="true"/> if this value is <see cref="SettingType.Limit"/> and writes the limit into
-    /// <paramref name="value"/>; otherwise sets <paramref name="value"/> to <c>default</c> and returns <see langword="false"/>.
+    /// <paramref name="value"/>; otherwise sets <paramref name="value"/> to <c>default</c> and returns
+    /// <see langword="false"/>.
     /// </summary>
     /// <param name="value">The limit value when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> for a limit value.</returns>
@@ -312,7 +336,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     {
         if (Type == SettingType.Limit)
         {
-            // Invariant: the payload is -1 (off) or a non-negative number; Limit(LimitValue) is the only way to build the type.
+            // Invariant: the payload is -1 (off) or a non-negative number; Limit(LimitValue) is the only way to build
+            // the type.
             value = _Bits < 0
                 ? LimitValue.Off
                 : LimitValue.Of(_Bits);
@@ -329,7 +354,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// otherwise sets <paramref name="value"/> to an empty array and returns
     /// <see langword="false"/>. The copy prevents callers from mutating internal state.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsBytes(out byte[] value)
     {
@@ -348,7 +374,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// writes the enum name and numeric value into <paramref name="value"/>; otherwise sets
     /// <paramref name="value"/> to <c>default</c> and returns <see langword="false"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsEnum(out (string Name, ulong Value) value)
     {
@@ -367,7 +394,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// otherwise sets <paramref name="value"/> to an empty array and returns
     /// <see langword="false"/>. The copy prevents callers from mutating internal state.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsBoolArray(out bool[] value)
     {
@@ -386,7 +414,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// otherwise sets <paramref name="value"/> to an empty array and returns
     /// <see langword="false"/>. The copy prevents callers from mutating internal state.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsStringArray(out string[] value)
     {
@@ -405,7 +434,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// otherwise sets <paramref name="value"/> to an empty array and returns
     /// <see langword="false"/>. The copy prevents callers from mutating internal state.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsF64Array(out double[] value)
     {
@@ -424,7 +454,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// otherwise sets <paramref name="value"/> to an empty array and returns
     /// <see langword="false"/>. The copy prevents callers from mutating internal state.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsU64Array(out ulong[] value)
     {
@@ -443,7 +474,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// otherwise sets <paramref name="value"/> to an empty array and returns
     /// <see langword="false"/>. The copy prevents callers from mutating internal state.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     public bool TryGetAsI64Array(out long[] value)
     {
@@ -460,9 +492,12 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
 
     #region Equality
 
-    // Equality is by content, not by reference, and never throws. F64 (scalar and array) compares the IEEE bit patterns:
-    // that makes NaN equal to NaN (a value-compare would make a NaN differ from itself, so dirty-tracking never settles) at the price that 0.0
-    // and -0.0 are different and NaNs with different payloads are different. GetHashCode uses the same bits so that equal
+    // Equality is by content, not by reference, and never throws. F64 (scalar and array) compares the IEEE bit
+    // patterns:
+    // that makes NaN equal to NaN (a value-compare would make a NaN differ from itself, so dirty-tracking never
+    // settles) at the price that 0.0
+    // and -0.0 are different and NaNs with different payloads are different. GetHashCode uses the same bits so that
+    // equal
     // values hash equally. String comparisons are ordinal. Hash codes are only for in-process use: string hashing is
     // randomized per process, so they must not be persisted.
 
@@ -523,7 +558,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// <summary>Returns <see langword="true"/> if both values are equal.</summary>
     /// <param name="left">The first value.</param>
     /// <param name="right">The second value.</param>
-    /// <returns><see langword="true"/> when both values have the same type and content (NaN equals NaN; strings compare ordinally).</returns>
+    /// <returns><see langword="true"/> when both values have the same type and content (NaN equals NaN; strings compare
+    /// ordinally).</returns>
     public static bool operator ==(SettingValue left, SettingValue right) => left.Equals(right);
 
     /// <summary>Returns <see langword="true"/> if the values are not equal.</summary>
@@ -539,9 +575,12 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     // Display form (for logs and UI labels), written straight into the caller's buffer so formatting allocates nothing:
     //   Bool "True"/"False" (capitalized, unlike the text form), numbers in the invariant culture, String as is,
     //   Bytes "[N bytes]", Enum "Name (value)", arrays "[N type]" (only the element count, never the elements).
-    // The provider argument is ignored on purpose: a setting value must read the same in every locale, so numbers always use
-    // CultureInfo.InvariantCulture. When the destination is too small the member returns false with 0 written (it never throws),
-    // which is how callers probe with a stack buffer and fall back to a larger one. TryGetStringSize must report exactly the
+    // The provider argument is ignored on purpose: a setting value must read the same in every locale, so numbers
+    // always use
+    // CultureInfo.InvariantCulture. When the destination is too small the member returns false with 0 written (it never
+    // throws),
+    // which is how callers probe with a stack buffer and fall back to a larger one. TryGetStringSize must report
+    // exactly the
     // lengths produced here; change the labels in both places.
 
     /// <inheritdoc/>
@@ -572,7 +611,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
             case SettingType.I64:
                 return _Bits.TryFormat(destination, out charsWritten, format, CultureInfo.InvariantCulture);
             case SettingType.Limit:
-                // Display form: "off" or the base number. The text form with units needs the definition (SettingValueText).
+                // Display form: "off" or the base number. The text form with units needs the definition
+                // (SettingValueText).
                 if (_Bits < 0)
                 {
                     return _TryCopyLabel("off", destination, out charsWritten);
@@ -607,15 +647,20 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
                 charsWritten = 0;
                 return true;
             case SettingType.BoolArray:
-                return _TryFormatArrayCountLabel(_ArrayLength((bool[]?)_ReferenceValue), " bool]", destination, out charsWritten);
+                return _TryFormatArrayCountLabel(_ArrayLength((bool[]?)_ReferenceValue), " bool]", destination,
+                    out charsWritten);
             case SettingType.StringArray:
-                return _TryFormatArrayCountLabel(_ArrayLength((string[]?)_ReferenceValue), " string]", destination, out charsWritten);
+                return _TryFormatArrayCountLabel(_ArrayLength((string[]?)_ReferenceValue), " string]", destination,
+                    out charsWritten);
             case SettingType.F64Array:
-                return _TryFormatArrayCountLabel(_ArrayLength((double[]?)_ReferenceValue), " f64]", destination, out charsWritten);
+                return _TryFormatArrayCountLabel(_ArrayLength((double[]?)_ReferenceValue), " f64]", destination,
+                    out charsWritten);
             case SettingType.U64Array:
-                return _TryFormatArrayCountLabel(_ArrayLength((ulong[]?)_ReferenceValue), " u64]", destination, out charsWritten);
+                return _TryFormatArrayCountLabel(_ArrayLength((ulong[]?)_ReferenceValue), " u64]", destination,
+                    out charsWritten);
             case SettingType.I64Array:
-                return _TryFormatArrayCountLabel(_ArrayLength((long[]?)_ReferenceValue), " i64]", destination, out charsWritten);
+                return _TryFormatArrayCountLabel(_ArrayLength((long[]?)_ReferenceValue), " i64]", destination,
+                    out charsWritten);
             default:
                 charsWritten = 0;
                 return true;
@@ -646,7 +691,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
 
     #region IUtf8SpanFormattable
 
-    // Same display form and same rules as the char overload above, written as UTF-8 bytes. The labels use u8 literals so no
+    // Same display form and same rules as the char overload above, written as UTF-8 bytes. The labels use u8 literals
+    // so no
     // transcoding is needed; String and Enum names are encoded by _TryEncodeUtf8 and _TryFormatEnumLabelUtf8.
 
     /// <inheritdoc/>
@@ -673,7 +719,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
                 return BitConverter.Int64BitsToDouble(_Bits)
                     .TryFormat(utf8Destination, out bytesWritten, format, CultureInfo.InvariantCulture);
             case SettingType.U64:
-                return ((ulong)_Bits).TryFormat(utf8Destination, out bytesWritten, format, CultureInfo.InvariantCulture);
+                return ((ulong)_Bits).TryFormat(utf8Destination, out bytesWritten, format, CultureInfo
+                    .InvariantCulture);
             case SettingType.I64:
                 return _Bits.TryFormat(utf8Destination, out bytesWritten, format, CultureInfo.InvariantCulture);
             case SettingType.Limit:
@@ -704,15 +751,20 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
                 bytesWritten = 0;
                 return true;
             case SettingType.BoolArray:
-                return _TryFormatArrayCountLabelUtf8(_ArrayLength((bool[]?)_ReferenceValue), " bool]"u8, utf8Destination, out bytesWritten);
+                return _TryFormatArrayCountLabelUtf8(_ArrayLength((bool[]?)_ReferenceValue), " bool]"u8, utf8Destination,
+                    out bytesWritten);
             case SettingType.StringArray:
-                return _TryFormatArrayCountLabelUtf8(_ArrayLength((string[]?)_ReferenceValue), " string]"u8, utf8Destination, out bytesWritten);
+                return _TryFormatArrayCountLabelUtf8(_ArrayLength((string[]?)_ReferenceValue), " string]"u8, utf8Destination,
+                    out bytesWritten);
             case SettingType.F64Array:
-                return _TryFormatArrayCountLabelUtf8(_ArrayLength((double[]?)_ReferenceValue), " f64]"u8, utf8Destination, out bytesWritten);
+                return _TryFormatArrayCountLabelUtf8(_ArrayLength((double[]?)_ReferenceValue), " f64]"u8, utf8Destination,
+                    out bytesWritten);
             case SettingType.U64Array:
-                return _TryFormatArrayCountLabelUtf8(_ArrayLength((ulong[]?)_ReferenceValue), " u64]"u8, utf8Destination, out bytesWritten);
+                return _TryFormatArrayCountLabelUtf8(_ArrayLength((ulong[]?)_ReferenceValue), " u64]"u8, utf8Destination,
+                    out bytesWritten);
             case SettingType.I64Array:
-                return _TryFormatArrayCountLabelUtf8(_ArrayLength((long[]?)_ReferenceValue), " i64]"u8, utf8Destination, out bytesWritten);
+                return _TryFormatArrayCountLabelUtf8(_ArrayLength((long[]?)_ReferenceValue), " i64]"u8, utf8Destination,
+                    out bytesWritten);
             default:
                 bytesWritten = 0;
                 return true;
@@ -733,12 +785,15 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     /// </summary>
     /// <param name="format">The format string that the formatting will use; empty for the default form.</param>
     /// <param name="provider">Ignored: a setting value reads the same in every locale.</param>
-    /// <param name="size">The exact number of characters when the method returns <see langword="true"/>; otherwise 0.</param>
+    /// <param name="size">The exact number of characters when the method returns <see langword="true"/>; otherwise
+    /// 0.</param>
     /// <returns><see langword="true"/> when the size is exact.</returns>
     public bool TryGetStringSize(ReadOnlySpan<char> format, IFormatProvider? provider, out int size)
     {
-        // The numbers below are the lengths of the literals TryFormat writes: "True" 4, "False" 5, and the array suffixes
-        // " bool]" 6, " string]" 8, " f64]" / " u64]" / " i64]" 5 (the count and the opening bracket are added by the helper).
+        // The numbers below are the lengths of the literals TryFormat writes: "True" 4, "False" 5, and the array
+        // suffixes
+        // " bool]" 6, " string]" 8, " f64]" / " u64]" / " i64]" 5 (the count and the opening bracket are added by the
+        // helper).
         // An exact size lets Format() size a buffer once and never retry. F64 has no exact size because its
         // shortest round-trip text depends on the value; a custom format string changes integer lengths as well.
         switch (Type)
@@ -830,13 +885,16 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     private const int _F64DefaultMaxChars = 32;
 
     /// <summary>
-    /// Largest character count formatted into a <c>stackalloc</c> buffer (256 chars = 512 bytes of stack); a longer result goes
-    /// through a pooled <see cref="ArrayPool{T}"/> buffer. Bounds the stack use per call. Constant of the call shape, not
+    /// Largest character count formatted into a <c>stackalloc</c> buffer (256 chars = 512 bytes of stack); a longer
+    /// result goes
+    /// through a pooled <see cref="ArrayPool{T}"/> buffer. Bounds the stack use per call. Constant of the call shape,
+    /// not
     /// an external-input limit.
     /// </summary>
     private const int _StackFormatLimit = 256;
 
-    /// <summary>Writes the formatted label into <paramref name="destination"/>. Returns characters written (0 if the span is too small).</summary>
+    /// <summary>Writes the formatted label into <paramref name="destination"/>. Returns characters written (0 if the
+    /// span is too small).</summary>
     /// <param name="destination">The buffer that receives the label.</param>
     /// <returns>The number of characters written; 0 when the buffer is too small.</returns>
     public int FormatInto(Span<char> destination)
@@ -846,12 +904,15 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     }
 
     /// <summary>
-    /// Formats a label longer than <see cref="_StackFormatLimit"/> through a pooled buffer and allocates only the result.
+    /// Formats a label longer than <see cref="_StackFormatLimit"/> through a pooled buffer and allocates only the
+    /// result.
     /// </summary>
     /// <remarks>
     /// <paramref name="capacity"/> is the exact size from <see cref="TryGetStringSize"/>. The rental is returned in
-    /// <c>finally</c>; the pool is shared across threads, so nested or concurrent calls simply rent another array. Rejected: a
-    /// thread-static buffer, which cannot be used re-entrantly (a nested call would allocate a second multi-megabyte array).
+    /// <c>finally</c>; the pool is shared across threads, so nested or concurrent calls simply rent another array.
+    /// Rejected: a
+    /// thread-static buffer, which cannot be used re-entrantly (a nested call would allocate a second multi-megabyte
+    /// array).
     /// Trade-off: a pool rental per long label instead of a retained per-thread array; long labels are rare.
     /// </remarks>
     /// <param name="capacity">The exact character count of the label.</param>
@@ -878,8 +939,10 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
 
     /// <summary>Returns the formatted label as a new string.</summary>
     /// <remarks>
-    /// String values return the stored instance. Other types allocate exactly the result string: results up to the stack limit
-    /// are built on the stack, longer ones through a pooled buffer. Use <see cref="FormatInto"/> when the caller owns a buffer.
+    /// String values return the stored instance. Other types allocate exactly the result string: results up to the
+    /// stack limit
+    /// are built on the stack, longer ones through a pooled buffer. Use <see cref="FormatInto"/> when the caller owns a
+    /// buffer.
     /// </remarks>
     public string Format()
     {
@@ -888,11 +951,13 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
             return str;
         }
 
-        // F64 is the only type without an exact size for the default format: its text always fits the fixed upper bound,
+        // F64 is the only type without an exact size for the default format: its text always fits the fixed upper
+        // bound,
         // so it is formatted on the stack as well.
         if (!TryGetStringSize(default, CultureInfo.InvariantCulture, out int size))
         {
-            // _F64DefaultMaxChars exceeds the longest default double text (24 characters), so TryFormat cannot run out of room
+            // _F64DefaultMaxChars exceeds the longest default double text (24 characters), so TryFormat cannot run out
+            // of room
             // and its result needs no check.
             Span<char> f64Stack = stackalloc char[_F64DefaultMaxChars];
             TryFormat(f64Stack, out int f64Written, default, CultureInfo.InvariantCulture);
@@ -927,7 +992,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
             return _FormatKnownSizeToString(format, provider, size);
         }
 
-        // Size unknown (F64, or an integer with a format string): try a fixed stack buffer first. A 256-char buffer holds any
+        // Size unknown (F64, or an integer with a format string): try a fixed stack buffer first. A 256-char buffer
+        // holds any
         // double or 64-bit integer text, so the heap fallback below is only a safety net for unusual format strings.
         Span<char> stack = stackalloc char[_StackFormatLimit];
         if (TryFormat(stack, out int written, format, provider))
@@ -935,8 +1001,10 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
             return new string(stack[..written]);
         }
 
-        // The fallback formats with the invariant culture too, not with the caller's provider: TryFormat ignores the provider on
-        // purpose (a setting value reads the same in every locale), so the same value must not come out differently only
+        // The fallback formats with the invariant culture too, not with the caller's provider: TryFormat ignores the
+        // provider on
+        // purpose (a setting value reads the same in every locale), so the same value must not come out differently
+        // only
         // because its text is longer than the stack buffer.
         string formatString = format.ToString();
         if (Type == SettingType.F64)
@@ -978,7 +1046,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
 
     #region Formatting helpers
 
-    /// <summary>Copies a fixed label into the caller's buffer; false with 0 written when the buffer is too small (never throws).</summary>
+    /// <summary>Copies a fixed label into the caller's buffer; false with 0 written when the buffer is too small (never
+    /// throws).</summary>
     /// <param name="label">The label to write.</param>
     /// <param name="destination">The caller's buffer.</param>
     /// <param name="charsWritten">The label length, or 0 when the buffer is too small.</param>
@@ -1014,7 +1083,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
         return true;
     }
 
-    /// <summary>Writes the label <c>[N bytes]</c>; returns <see langword="false"/> with 0 written when the span is too small.</summary>
+    /// <summary>Writes the label <c>[N bytes]</c>; returns <see langword="false"/> with 0 written when the span is too
+    /// small.</summary>
     /// <param name="byteCount">The number of bytes the label reports; not negative.</param>
     /// <param name="destination">The span that receives the label.</param>
     /// <param name="charsWritten">The characters written; 0 when the span is too small.</param>
@@ -1035,7 +1105,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
         return true;
     }
 
-    /// <summary>UTF-8 counterpart of <see cref="_TryFormatBytesLabel"/>; the label is ASCII, so its char count is its byte count.</summary>
+    /// <summary>UTF-8 counterpart of <see cref="_TryFormatBytesLabel"/>; the label is ASCII, so its char count is its
+    /// byte count.</summary>
     /// <param name="byteCount">The number of bytes the label reports; not negative.</param>
     /// <param name="destination">The span that receives the label.</param>
     /// <param name="bytesWritten">The bytes written; 0 when the span is too small.</param>
@@ -1113,7 +1184,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     private static int _ArrayCountLabelCharCount(int count, int suffixLength) =>
         1 + _UInt64DigitCount((ulong)(uint)count) + suffixLength;
 
-    /// <summary>Writes the label <c>Name (value)</c>; returns <see langword="false"/> with 0 written when the span is too small.</summary>
+    /// <summary>Writes the label <c>Name (value)</c>; returns <see langword="false"/> with 0 written when the span is
+    /// too small.</summary>
     /// <param name="name">The name of the enum value.</param>
     /// <param name="numericValue">The number of the enum value.</param>
     /// <param name="destination">The span that receives the label.</param>
@@ -1140,7 +1212,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
         return true;
     }
 
-    /// <summary>UTF-8 counterpart of <see cref="_TryFormatEnumLabel"/>; the name may contain non-ASCII characters.</summary>
+    /// <summary>UTF-8 counterpart of <see cref="_TryFormatEnumLabel"/>; the name may contain non-ASCII
+    /// characters.</summary>
     /// <param name="name">The name of the enum value.</param>
     /// <param name="numericValue">The number of the enum value.</param>
     /// <param name="destination">The span that receives the label.</param>
@@ -1151,8 +1224,10 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     {
         int digits = _UInt64DigitCount(numericValue);
 
-        // ASCII names (the usual case) are narrowed char by char: the byte count equals the char count, so the size check needs
-        // no encoder pass. Any other name takes the general path below, which asks the UTF-8 encoder for the exact byte count.
+        // ASCII names (the usual case) are narrowed char by char: the byte count equals the char count, so the size
+        // check needs
+        // no encoder pass. Any other name takes the general path below, which asks the UTF-8 encoder for the exact byte
+        // count.
         if (System.Text.Ascii.IsValid(name))
         {
             int total = name.Length + 3 + digits;
@@ -1242,9 +1317,11 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     private static int _EnumLabelCharCount(ReadOnlySpan<char> name, ulong numericValue) =>
         name.Length + 3 + _UInt64DigitCount(numericValue);
 
-    /// <summary>Narrows already-validated ASCII chars to bytes. Caller guarantees destination is large enough.</summary>
+    /// <summary>Narrows already-validated ASCII chars to bytes. Caller guarantees destination is large
+    /// enough.</summary>
     /// <param name="chars">The characters; every one is ASCII.</param>
-    /// <param name="destination">The span that receives the bytes; at least as long as <paramref name="chars"/>.</param>
+    /// <param name="destination">The span that receives the bytes; at least as long as
+    /// <paramref name="chars"/>.</param>
     /// <returns>The number of bytes written.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int _NarrowAscii(ReadOnlySpan<char> chars, Span<byte> destination)
@@ -1284,7 +1361,8 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
             return _UInt64DigitCount((ulong)value);
         }
 
-        // Negating long.MinValue overflows (its magnitude is 2^63, one more than long.MaxValue), so it is answered directly:
+        // Negating long.MinValue overflows (its magnitude is 2^63, one more than long.MaxValue), so it is answered
+        // directly:
         // "-9223372036854775808" is 1 + 19 = 20 characters.
         if (value == long.MinValue)
         {

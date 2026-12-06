@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -29,8 +30,10 @@ public sealed partial class IPv4Protocol
     private readonly EffectStore<DefragLayerEffect> _Effects = new();
 
     /// <summary>
-    /// First parse versus replay for this protocol (<see cref="IngestGate"/>). Only the ordered first-parse path enters a
-    /// scope; the outermost scope raises the watermark after the effect slot of that packet was written, so a reader that
+    /// First parse versus replay for this protocol (<see cref="IngestGate"/>). Only the ordered first-parse path enters
+    /// a
+    /// scope; the outermost scope raises the watermark after the effect slot of that packet was written, so a reader
+    /// that
     /// observes the raised watermark also observes the effect (release/acquire). The same type serves every stateful
     /// protocol; it replaces the watermark and nesting fields this class used to carry.
     /// </summary>
@@ -46,7 +49,8 @@ public sealed partial class IPv4Protocol
     /// </summary>
     /// <param name="id">The packet being parsed.</param>
     /// <param name="layerKey">The IPv4 layer within the packet.</param>
-    /// <param name="reassembled">The completed datagram payload, or <see langword="null"/> when the fragment did not complete one.</param>
+    /// <param name="reassembled">The completed datagram payload, or <see langword="null"/> when the fragment did not
+    /// complete one.</param>
     /// <param name="limitMessage">Loss reported by this admission under its effective settings, or null.</param>
     private void _RecordDefragEffect(PacketId id, int layerKey, byte[]? reassembled, string? limitMessage) =>
         _Effects.Record(id.Value, layerKey, new DefragLayerEffect(reassembled, limitMessage));

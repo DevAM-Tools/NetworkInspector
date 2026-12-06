@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components;
 
@@ -17,8 +18,10 @@ public partial class Routes
     protected override void OnInitialized() => _Window.SessionId = SessionId;
 }
 
-/// <summary>The access session of one window: the id of the <c>ni-session</c> cookie it entered with, or null.</summary>
-/// <remarks>Registered scoped: one per circuit, so one per window. Thread safety: written once by <see cref="Routes"/> at circuit
+/// <summary>The access session of one window: the id of the <c>ni-session</c> cookie it entered with, or
+/// null.</summary>
+/// <remarks>Registered scoped: one per circuit, so one per window. Thread safety: written once by <see cref="Routes"/>
+/// at circuit
 /// start, read by the circuit's own calls; no lock needed.</remarks>
 /// <param name="web">The web registrations.</param>
 internal sealed class WindowSession(WebRegistrations web)
@@ -26,7 +29,8 @@ internal sealed class WindowSession(WebRegistrations web)
     /// <summary>The session id of this window, or null when it entered while the check was off.</summary>
     public string? SessionId { get; set; }
 
-    /// <summary>Runs <paramref name="call"/> with this window's session reserved, so a token rotation inside it spares this window.</summary>
+    /// <summary>Runs <paramref name="call"/> with this window's session reserved, so a token rotation inside it spares
+    /// this window.</summary>
     /// <typeparam name="T">The result type.</typeparam>
     /// <param name="call">The call, for example the UI's run of <c>access.token.rotate</c>.</param>
     /// <returns>The call's result.</returns>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
@@ -17,7 +18,8 @@ namespace NetworkInspector.Profiling.Measurement;
 /// <param name="Gen2">Gen-2 collections during the timed phase.</param>
 /// <param name="PausePercent">GC pause time percentage reported by the runtime after the timed phase.</param>
 /// <param name="RetainedBytesPerUnit">
-/// Retained managed bytes per work unit reported by the scenario (<see cref="IProfilingScenario.RetainedBytesPerUnit"/>),
+/// Retained managed bytes per work unit reported by the scenario
+/// (<see cref="IProfilingScenario.RetainedBytesPerUnit"/>),
 /// or <see cref="double.NaN"/> when the scenario does not measure retained memory.
 /// </param>
 internal readonly record struct ScenarioMeasurement(
@@ -34,7 +36,8 @@ internal readonly record struct ScenarioMeasurement(
     double PausePercent,
     double RetainedBytesPerUnit);
 
-/// <summary>One CSV row: the variant (<c>A</c> baseline, <c>B</c> candidate), the run number, and the measurement.</summary>
+/// <summary>One CSV row: the variant (<c>A</c> baseline, <c>B</c> candidate), the run number, and the
+/// measurement.</summary>
 /// <param name="Variant"><c>A</c> or <c>B</c>.</param>
 /// <param name="Run">1-based run number within the A/B sequence.</param>
 /// <param name="Measurement">The measured values.</param>

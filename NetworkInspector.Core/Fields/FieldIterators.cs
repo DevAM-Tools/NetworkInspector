@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Fields;
 
@@ -9,14 +10,17 @@ namespace NetworkInspector.Core.Fields;
 /// When <c>materialize</c> is <see langword="true"/>, lazy parents are materialized before iteration.
 /// <para>
 /// <b>Design (applies to all enumerables in this file):</b> each enumerable is a small struct with two enumerators. The
-/// public <c>GetEnumerator()</c> returns a <see langword="ref struct"/> enumerator, which <see langword="foreach"/> binds
+/// public <c>GetEnumerator()</c> returns a <see langword="ref struct"/> enumerator, which <see langword="foreach"/>
+/// binds
 /// to, so a normal loop allocates nothing and needs no interface call. The explicit
 /// <see cref="IEnumerable{T}"/> implementation returns a class-based enumerator (one allocation) so LINQ and other
 /// interface consumers still work. Read-only walks follow volatile child and sibling links. The writer initializes and
 /// publishes each slot before linking it, so a reader that sees the link can read the destination immediately.
 /// </para>
-/// <para><b>Thread-safety:</b> the enumerable is an immutable value; an enumerator belongs to one thread. Child and descendant views
-/// belong to the parse that created them. After exclusive recycle, their enumerators stay empty, including after Reset.</para>
+/// <para><b>Thread-safety:</b> the enumerable is an immutable value; an enumerator belongs to one thread. Child and
+/// descendant views
+/// belong to the parse that created them. After exclusive recycle, their enumerators stay empty, including after
+/// Reset.</para>
 /// </summary>
 /// <param name="packet">The packet that owns the fields.</param>
 /// <param name="parentIndex">Storage index of the parent whose children are enumerated.</param>
@@ -30,21 +34,25 @@ public readonly struct FieldChildEnumerable(Packet packet, ushort parentIndex, b
     /// <summary>
     /// Returns the zero-alloc struct-based enumerator for <see langword="foreach"/> loops.
     /// </summary>
-    /// <returns>An enumerator over the direct children, first to last; it materializes the parent's lazy children first when requested.</returns>
+    /// <returns>An enumerator over the direct children, first to last; it materializes the parent's lazy children first
+    /// when requested.</returns>
     public FieldChildEnumerator GetEnumerator() => new(packet, parentIndex, materialize, _Stamp);
 
     /// <summary>
     /// Returns an allocating class-based enumerator for LINQ and <see cref="IEnumerable{T}"/> compatibility.
     /// </summary>
-    /// <returns>An enumerator over the direct children; one allocation, and it materializes lazily on the first <c>MoveNext</c>.</returns>
-    IEnumerator<Field> IEnumerable<Field>.GetEnumerator() => new BoxedEnumerator(packet, parentIndex, materialize, _Stamp);
+    /// <returns>An enumerator over the direct children; one allocation, and it materializes lazily on the first
+    /// <c>MoveNext</c>.</returns>
+    IEnumerator<Field> IEnumerable<Field>.GetEnumerator() => new BoxedEnumerator(packet, parentIndex, materialize,
+        _Stamp);
 
     /// <inheritdoc/>
     IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable<Field>)this).GetEnumerator();
 
     /// <summary>
     /// Allocating class-based enumerator used for <see cref="IEnumerable{T}"/> and LINQ scenarios. The zero-allocation
-    /// <see langword="foreach"/> path uses <see cref="FieldChildEnumerable.GetEnumerator()"/> (a <see langword="ref struct"/>).
+    /// <see langword="foreach"/> path uses <see cref="FieldChildEnumerable.GetEnumerator()"/> (a
+    /// <see langword="ref struct"/>).
     /// </summary>
     /// <param name="p">The packet that owns the fields.</param>
     /// <param name="parentIdx">Storage index of the parent whose children are enumerated.</param>
@@ -55,7 +63,8 @@ public readonly struct FieldChildEnumerable(Packet packet, ushort parentIndex, b
         /// <summary>Shared sibling cursor initialized on first <see cref="MoveNext"/>.</summary>
         private FieldChildCursor _State;
 
-        /// <summary>Whether <see cref="_State"/> has been constructed (defers materialization until first step).</summary>
+        /// <summary>Whether <see cref="_State"/> has been constructed (defers materialization until first
+        /// step).</summary>
         private bool _Initialized;
 
         /// <inheritdoc/>
@@ -123,10 +132,12 @@ internal struct FieldChildCursor
     /// <summary>Parse generation captured when the view was created.</summary>
     private readonly ushort _Stamp;
 
-    /// <summary>Storage index of the current child; before the first <c>MoveNext</c> it holds the first child (or the null index).</summary>
+    /// <summary>Storage index of the current child; before the first <c>MoveNext</c> it holds the first child (or the
+    /// null index).</summary>
     private ushort _CurrentIndex;
 
-    /// <summary>False until the first <c>MoveNext</c>, which returns the pre-loaded first child instead of advancing.</summary>
+    /// <summary>False until the first <c>MoveNext</c>, which returns the pre-loaded first child instead of
+    /// advancing.</summary>
     private bool _Started;
 
     /// <summary>Creates a child enumerator.</summary>
@@ -140,7 +151,8 @@ internal struct FieldChildCursor
         _Packet = packet;
         _Stamp = stamp;
 
-        // The null index is the parent of a stale handle (see Field.Children): no children, like a packet without a tree.
+        // The null index is the parent of a stale handle (see Field.Children): no children, like a packet without a
+        // tree.
         if (packet is null || packet.ParseStamp != stamp || !packet.IsPublishedTreeSlot(parentIndex))
         {
             _CurrentIndex = FieldBody.NullIndex;
@@ -159,7 +171,8 @@ internal struct FieldChildCursor
         _Started = false;
     }
 
-    /// <summary>The current child field. Valid only after <see cref="MoveNext"/> returned <see langword="true"/>.</summary>
+    /// <summary>The current child field. Valid only after <see cref="MoveNext"/> returned
+    /// <see langword="true"/>.</summary>
     public readonly Field Current
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -222,8 +235,10 @@ public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex
     /// <summary>
     /// Returns an allocating class-based enumerator for LINQ and <see cref="IEnumerable{T}"/> compatibility.
     /// </summary>
-    /// <returns>An enumerator over every descendant in depth-first pre-order, the root excluded; one allocation.</returns>
-    IEnumerator<Field> IEnumerable<Field>.GetEnumerator() => new BoxedEnumerator(packet, rootIndex, materialize, _Stamp);
+    /// <returns>An enumerator over every descendant in depth-first pre-order, the root excluded; one
+    /// allocation.</returns>
+    IEnumerator<Field> IEnumerable<Field>.GetEnumerator() => new BoxedEnumerator(packet, rootIndex, materialize,
+        _Stamp);
 
     /// <inheritdoc/>
     IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable<Field>)this).GetEnumerator();
@@ -233,7 +248,8 @@ public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex
     /// <param name="rootIndex">Storage index of the subtree root.</param>
     /// <param name="materialize">Whether to populate lazy containers while traversing.</param>
     /// <param name="stamp">Parse generation captured by the view.</param>
-    private sealed class BoxedEnumerator(Packet packet, ushort rootIndex, bool materialize, ushort stamp) : IEnumerator<Field>
+    private sealed class BoxedEnumerator(Packet packet, ushort rootIndex, bool materialize, ushort stamp)
+        : IEnumerator<Field>
     {
         /// <summary>Shared stackless pre-order traversal cursor.</summary>
         private FieldTreeCursor _State = FieldTreeCursor.Descendants(packet, rootIndex, materialize, stamp);
@@ -257,7 +273,8 @@ public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex
 
 /// <summary>
 /// Stackless DFS pre-order enumerator over descendants of a field. Climbs parent and next-sibling links via
-/// <see cref="FieldTreeCursor"/> with zero heap allocation at any tree depth. Not thread-safe (one enumerator per thread).
+/// <see cref="FieldTreeCursor"/> with zero heap allocation at any tree depth. Not thread-safe (one enumerator per
+/// thread).
 /// </summary>
 public ref struct FieldDescendantEnumerator
 {
@@ -276,7 +293,8 @@ public ref struct FieldDescendantEnumerator
     public readonly Field Current => _State.Current;
 
     /// <summary>Advances within the subtree rooted at the original field.</summary>
-    /// <returns><see langword="true"/> when positioned on a descendant; <see langword="false"/> when exhausted.</returns>
+    /// <returns><see langword="true"/> when positioned on a descendant; <see langword="false"/> when
+    /// exhausted.</returns>
     public bool MoveNext() => _State.MoveNext();
 }
 
@@ -336,7 +354,8 @@ public readonly struct FieldDfsEnumerable(Packet packet, bool materialize)
 
 /// <summary>
 /// Stackless DFS pre-order enumerator over all fields in a packet. Climbs parent and next-sibling links via
-/// <see cref="FieldTreeCursor"/> with zero heap allocation at any tree depth. Not thread-safe (one enumerator per thread).
+/// <see cref="FieldTreeCursor"/> with zero heap allocation at any tree depth. Not thread-safe (one enumerator per
+/// thread).
 /// </summary>
 public ref struct FieldDfsEnumerator
 {
@@ -380,7 +399,8 @@ internal struct FieldTreeCursor
     /// <summary>Next storage index to yield, or <see cref="FieldBody.NullIndex"/> when exhausted.</summary>
     private ushort _Next;
 
-    /// <summary>Most recently yielded storage index, or <see cref="FieldBody.NullIndex"/> before the first step.</summary>
+    /// <summary>Most recently yielded storage index, or <see cref="FieldBody.NullIndex"/> before the first
+    /// step.</summary>
     private ushort _Current;
 
     /// <summary>Initializes the traversal cursor with its first target slot.</summary>
@@ -401,10 +421,12 @@ internal struct FieldTreeCursor
         _Next = first;
     }
 
-    /// <summary>Creates a cursor over the whole packet starting at root slot 0, or an empty cursor for null/Skip packets.</summary>
+    /// <summary>Creates a cursor over the whole packet starting at root slot 0, or an empty cursor for null/Skip
+    /// packets.</summary>
     /// <param name="packet">The packet to traverse, or <see langword="null"/> for a default enumerable.</param>
     /// <param name="materialize">Whether to populate lazy containers while traversing.</param>
-    /// <returns>A cursor positioned before the root, or <see langword="default"/> when the packet has no tree.</returns>
+    /// <returns>A cursor positioned before the root, or <see langword="default"/> when the packet has no
+    /// tree.</returns>
     internal static FieldTreeCursor Whole(Packet? packet, bool materialize) =>
         packet is not null && packet.HasFieldTree
             ? new(packet, 0, 0, materialize, 0, false)
@@ -429,14 +451,16 @@ internal struct FieldTreeCursor
         return new(packet, root, packet.GetFieldRef(root).FirstChildIndex, materialize, stamp, true);
     }
 
-    /// <summary>The current field, or <see langword="default"/> before the first step, after exhaustion, or after recycle.</summary>
+    /// <summary>The current field, or <see langword="default"/> before the first step, after exhaustion, or after
+    /// recycle.</summary>
     internal readonly Field Current =>
         _Packet is not null && (!_Scoped || _Packet.ParseStamp == _Stamp) && _Current != FieldBody.NullIndex
             ? new Field(_Packet, _Current)
             : default;
 
     /// <summary>Advances to the next pre-order slot.</summary>
-    /// <returns><see langword="true"/> when positioned on a field; <see langword="false"/> when exhausted or stale.</returns>
+    /// <returns><see langword="true"/> when positioned on a field; <see langword="false"/> when exhausted or
+    /// stale.</returns>
     internal bool MoveNext()
     {
         if (_Packet is null || _Next == FieldBody.NullIndex || (_Scoped && _Packet.ParseStamp != _Stamp))
@@ -451,14 +475,17 @@ internal struct FieldTreeCursor
 
     /// <summary>
     /// Computes the next storage index in depth-first pre-order after <paramref name="current"/> without a stack:
-    /// descends into the first child (materializing when requested), else climbs ancestors up to <paramref name="root"/>
+    /// descends into the first child (materializing when requested), else climbs ancestors up to
+    /// <paramref name="root"/>
     /// until a next sibling is found.
     /// </summary>
     /// <param name="packet">The owning packet.</param>
     /// <param name="current">Storage index of the current node.</param>
     /// <param name="root">Subtree root index that bounds upward parent climbing.</param>
-    /// <param name="materialize">Whether to materialize <paramref name="current"/> before reading its first child.</param>
-    /// <returns>The next storage index in pre-order, or <see cref="FieldBody.NullIndex"/> at the end of the subtree.</returns>
+    /// <param name="materialize">Whether to materialize <paramref name="current"/> before reading its first
+    /// child.</param>
+    /// <returns>The next storage index in pre-order, or <see cref="FieldBody.NullIndex"/> at the end of the
+    /// subtree.</returns>
     internal static ushort NextPreOrder(Packet packet, ushort current, ushort root, bool materialize)
     {
         if (materialize && packet.HasUnpopulatedLazyFields && packet.GetFieldRef(current).IsLazyPending)
@@ -599,13 +626,15 @@ internal struct FieldFlatCursor
     internal readonly Field Current
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _Packet is not null && _Packet.HasFieldTree && (uint)_CurrentIndex < (uint)_Packet.FieldCount(materialize: false)
+        get => _Packet is not null && _Packet.HasFieldTree && (uint)_CurrentIndex < (uint)_Packet.FieldCount(
+            materialize: false)
             ? new(_Packet, (ushort)_CurrentIndex)
             : default;
     }
 
     /// <summary>Advances to the next published slot in storage order.</summary>
-    /// <returns><see langword="true"/> when positioned on a slot; <see langword="false"/> when exhausted or empty.</returns>
+    /// <returns><see langword="true"/> when positioned on a slot; <see langword="false"/> when exhausted or
+    /// empty.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool MoveNext()
     {

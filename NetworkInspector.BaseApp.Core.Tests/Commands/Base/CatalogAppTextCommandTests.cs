@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands.Base;
 
@@ -11,8 +12,10 @@ internal sealed class CatalogCommandTests
         await using CoreHarness harness = new();
         CommandPipeline pipeline = harness.BuildWithBase(new());
 
-        CommandResult<CommandDescriptor> known = await pipeline.Run(CatalogCommands.Describe, new CommandNameParameters("app.status"));
-        CommandResult<CommandDescriptor> unknown = await pipeline.Run(CatalogCommands.Describe, new CommandNameParameters("app.nothing"));
+        CommandResult<CommandDescriptor> known = await pipeline.Run(CatalogCommands.Describe, new CommandNameParameters(
+            "app.status"));
+        CommandResult<CommandDescriptor> unknown = await pipeline.Run(CatalogCommands.Describe,
+            new CommandNameParameters("app.nothing"));
 
         await Assert.That(known.Value!.Name).IsEqualTo("app.status");
         await Assert.That(unknown.Error).IsEqualTo(new CommandError(CommandErrorCode.NotFound, "Unknown command 'app.nothing'.", "name"));
@@ -24,10 +27,14 @@ internal sealed class CatalogCommandTests
         await using CoreHarness harness = new();
         CommandPipeline pipeline = harness.BuildWithBase(new());
 
-        CommandResult<CommandSearchResult> zero = await pipeline.Run(CatalogCommands.Search, new CommandSearchParameters("jobs", 0));
-        CommandResult<CommandSearchResult> negative = await pipeline.Run(CatalogCommands.Search, new CommandSearchParameters("jobs", -1));
-        CommandResult<CommandSearchResult> large = await pipeline.Run(CatalogCommands.Search, new CommandSearchParameters(string.Empty, 10_000));
-        CommandResult<CommandSearchResult> two = await pipeline.Run(CatalogCommands.Search, new CommandSearchParameters("jobs", 2));
+        CommandResult<CommandSearchResult> zero = await pipeline.Run(CatalogCommands.Search,
+            new CommandSearchParameters("jobs", 0));
+        CommandResult<CommandSearchResult> negative = await pipeline.Run(CatalogCommands.Search,
+            new CommandSearchParameters("jobs", -1));
+        CommandResult<CommandSearchResult> large = await pipeline.Run(CatalogCommands.Search,
+            new CommandSearchParameters(string.Empty, 10_000));
+        CommandResult<CommandSearchResult> two = await pipeline.Run(CatalogCommands.Search, new CommandSearchParameters(
+            "jobs", 2));
 
         await Assert.That(zero.Error.Parameter).IsEqualTo("max");
         await Assert.That(negative.Error.Code).IsEqualTo(CommandErrorCode.InvalidParameters);
@@ -44,19 +51,23 @@ internal sealed class CatalogCommandTests
 
         CommandResult<ReadPage<CommandLogItem>> log = await pipeline.Run(CatalogCommands.Log, new());
 
-        await Assert.That(PipelineRuns.UntrustedMembers(typeof(CommandLogItem))).IsEquivalentTo(["ParametersJson", "Target"], CollectionOrdering.Matching);
+        await Assert.That(PipelineRuns.UntrustedMembers(typeof(CommandLogItem))).IsEquivalentTo(["ParametersJson", "Target"],
+            CollectionOrdering.Matching);
         await Assert.That(log.Value!.Entries[0].Name).IsEqualTo("sample.counter.add");
         await Assert.That(log.Value.Entries[0].ParametersJson).IsEqualTo("{\"amount\":2}");
     }
 
     #region Narrowed log
 
-    /// <summary>The origins of the seed: every read of the log in these tests runs from the command line, so a filter on these
+    /// <summary>The origins of the seed: every read of the log in these tests runs from the command line, so a filter
+    /// on these
     /// origins leaves the reads out.</summary>
     private static readonly CommandOrigin[] _SeedOrigins = [CommandOrigin.Ui, CommandOrigin.Rest, CommandOrigin.Mcp];
 
-    /// <summary>Builds the pipeline and logs the seed, oldest first: an ok add from the window, a failed call from the window, a
-    /// refused add over REST, a probe of an agent refused NotFound on <c>counter:1</c>, an add from the window refused on
+    /// <summary>Builds the pipeline and logs the seed, oldest first: an ok add from the window, a failed call from the
+    /// window, a
+    /// refused add over REST, a probe of an agent refused NotFound on <c>counter:1</c>, an add from the window refused
+    /// on
     /// <c>counter:2</c>.</summary>
     /// <param name="harness">The harness.</param>
     /// <returns>The pipeline.</returns>
@@ -71,14 +82,16 @@ internal sealed class CatalogCommandTests
         return pipeline;
     }
 
-    /// <summary>Reads the log from the command line and describes each entry as <c>{name} {origin} {outcome} {target}</c>,
+    /// <summary>Reads the log from the command line and describes each entry as
+    /// <c>{name} {origin} {outcome} {target}</c>,
     /// leaving out the reads of the log.</summary>
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="parameters">The narrowing.</param>
     /// <returns>The entries, newest first.</returns>
     private static async Task<string[]> _LogAsync(CommandPipeline pipeline, CommandLogParameters parameters)
     {
-        CommandResult<ReadPage<CommandLogItem>> read = await pipeline.RunAsync(CatalogCommands.Log, parameters, CommandOrigin.Cli, new(),
+        CommandResult<ReadPage<CommandLogItem>> read = await pipeline.RunAsync(CatalogCommands.Log, parameters,
+            CommandOrigin.Cli, new(),
             CancellationToken.None);
         return [.. Expect.NotNull(read.Value).Entries.Where(static entry => entry.Name != "commands.log")
             .Select(static entry => Invariant($"{entry.Name} {entry.Origin} {entry.Outcome} {entry.Target}").TrimEnd())];
@@ -108,7 +121,8 @@ internal sealed class CatalogCommandTests
         CommandPipeline pipeline = await _SeededAsync(harness);
 
         string[] failed = await _LogAsync(pipeline, new(Outcomes: [CommandOutcome.Failed]));
-        string[] okOrRefused = await _LogAsync(pipeline, new(_SeedOrigins, [CommandOutcome.Ok, CommandOutcome.Refused]));
+        string[] okOrRefused = await _LogAsync(pipeline, new(_SeedOrigins, [CommandOutcome.Ok, CommandOutcome
+            .Refused]));
         string[] uiRefused = await _LogAsync(pipeline, new([CommandOrigin.Ui], [CommandOutcome.Refused]));
         string[] counterOne = await _LogAsync(pipeline, new(Instance: "counter:1"));
         string[] counterTwo = await _LogAsync(pipeline, new(Instance: "counter:2"));
@@ -156,7 +170,8 @@ internal sealed class CatalogCommandTests
         await using CoreHarness harness = new();
         CommandPipeline pipeline = await _SeededAsync(harness);
 
-        CommandResult<ReadPage<CommandLogItem>> lookaround = await pipeline.Run(CatalogCommands.Log, new CommandLogParameters(Text: "(?=a)", Match: "pattern"));
+        CommandResult<ReadPage<CommandLogItem>> lookaround = await pipeline.Run(CatalogCommands.Log,
+            new CommandLogParameters(Text: "(?=a)", Match: "pattern"));
 
         await Assert.That(lookaround.Error).IsEqualTo(new CommandError(CommandErrorCode.InvalidParameters,
             "The pattern uses a construct this filter does not support (backreferences, lookarounds, atomic groups).", "text"));
@@ -167,14 +182,16 @@ internal sealed class CatalogCommandTests
     {
         await using CoreHarness harness = new();
         CommandPipeline pipeline = await _SeededAsync(harness);
-        CommandResult<ReadPage<CommandLogItem>> first = await pipeline.Run(CatalogCommands.Log, new CommandLogParameters([CommandOrigin.Ui], PageSize: 1));
+        CommandResult<ReadPage<CommandLogItem>> first = await pipeline.Run(CatalogCommands.Log,
+            new CommandLogParameters([CommandOrigin.Ui], PageSize: 1));
         string cursor = Expect.NotNull(first.Value!.Cursor);
 
         CommandResult<ReadPage<CommandLogItem>> same = await pipeline.Run(CatalogCommands.Log,
             new CommandLogParameters([CommandOrigin.Ui], PageSize: 1, Cursor: cursor));
         CommandResult<ReadPage<CommandLogItem>> other = await pipeline.Run(CatalogCommands.Log,
             new CommandLogParameters([CommandOrigin.Rest], PageSize: 1, Cursor: cursor));
-        CommandResult<ReadPage<CommandLogItem>> unnarrowed = await pipeline.Run(CatalogCommands.Log, new CommandLogParameters(PageSize: 1, Cursor: cursor));
+        CommandResult<ReadPage<CommandLogItem>> unnarrowed = await pipeline.Run(CatalogCommands.Log,
+            new CommandLogParameters(PageSize: 1, Cursor: cursor));
 
         await Assert.That(first.Value.Entries.Single().Target).IsEqualTo("counter:2");
         await Assert.That(same.Value!.Entries.Single().Name).IsEqualTo("sample.counter.fail");
@@ -199,7 +216,8 @@ internal sealed class CatalogCommandTests
     [Arguments("commands.log", "{\"origins\":[\"nope\"]}", "origins", "a list of: ui, rest, mcp, cli, plugin, replay")]
     [Arguments("commands.log", "{\"outcomes\":[\"done\"]}", "outcomes", "a list of: ok, refused, failed, cancelled")]
     [Arguments("messages.list", "{\"types\":[\"fatal\"]}", "types", "a list of: error, warning, info")]
-    public async Task AnUnknownFacetValueIsRefusedNamingTheAllowedValues(string command, string json, string parameter, string expects)
+    public async Task AnUnknownFacetValueIsRefusedNamingTheAllowedValues(string command, string json, string parameter,
+        string expects)
     {
         await using CoreHarness harness = new();
         CommandPipeline pipeline = harness.BuildWithBase(new());
@@ -231,7 +249,8 @@ internal sealed class CatalogCommandTests
 
         JsonCommandAnswer read = await pipeline.Run("commands.log", "{\"pageSize\":3}");
         using JsonDocument page = JsonDocument.Parse(Expect.NotNull(read.ResultJson));
-        (bool Shortened, long Bytes, int Length)[] marks = [.. page.RootElement.GetProperty("entries").EnumerateArray().Select(static entry =>
+        (bool Shortened, long Bytes, int Length)[] marks = [.. page.RootElement.GetProperty("entries").EnumerateArray().Select(
+            static entry =>
             (entry.GetProperty("parametersShortened").GetBoolean(), entry.GetProperty("parametersBytes").GetInt64(),
                 Encoding.UTF8.GetByteCount(entry.GetProperty("parametersJson").GetString()!)))];
 
@@ -257,7 +276,8 @@ internal sealed class AppCommandTests
         CommandPipeline pipeline = harness.BuildWithBase(new());
         harness.Messages.Emit(MessageType.Error, "a", "one");
         using SemaphoreSlim gate = new(0);
-        _ = harness.Jobs.TryStart(new JobRequest("Import", "Waits.", "test", "Test Owner"), async _ => await gate.WaitAsync(CancellationToken.None),
+        _ = harness.Jobs.TryStart(new JobRequest("Import", "Waits.", "test", "Test Owner"), async _ => await gate.WaitAsync(CancellationToken
+            .None),
             out JobHandle? job, out _);
 
         CommandResult<AppStatus> status = await pipeline.Run(AppCommands.Status);
@@ -304,7 +324,8 @@ internal sealed class AppCommandTests
         JsonCommandAnswer status = await pipeline.Run("app.status");
 
         await Assert.That(status.ResultJson).Contains("\"removed\":");
-        await Assert.That(JsonDocument.Parse(status.ResultJson!).RootElement.GetProperty("messages").GetProperty("removed").GetInt64()).IsGreaterThan(0);
+        await Assert.That(JsonDocument.Parse(status.ResultJson!).RootElement.GetProperty("messages").GetProperty("removed").GetInt64())
+            .IsGreaterThan(0);
     }
 }
 
@@ -317,13 +338,16 @@ internal sealed class TextCommandTests
         await using CoreHarness harness = new();
         CommandPipeline pipeline = harness.BuildWithBase(new());
 
-        CommandResult<TextCoverageResult> unknown = await pipeline.Run(TextCommands.Coverage, new TextCoverageParameters("fr"));
-        CommandResult<TextCoverageResult> german = await pipeline.Run(TextCommands.Coverage, new TextCoverageParameters("de"));
+        CommandResult<TextCoverageResult> unknown = await pipeline.Run(TextCommands.Coverage,
+            new TextCoverageParameters("fr"));
+        CommandResult<TextCoverageResult> german = await pipeline.Run(TextCommands.Coverage, new TextCoverageParameters(
+            "de"));
         CommandResult<TextLanguagesResult> languages = await pipeline.Run(TextCommands.Languages);
 
         await Assert.That(unknown.Error).IsEqualTo(new CommandError(CommandErrorCode.InvalidParameters,
             "Unknown language 'fr'; the languages are: en, de.", "language"));
         await Assert.That(german.IsOk).IsTrue();
-        await Assert.That(languages.Value!.Languages.Select(static language => language.Code).ToArray()).IsEquivalentTo(["en", "de"], CollectionOrdering.Matching);
+        await Assert.That(languages.Value!.Languages.Select(static language => language.Code).ToArray()).IsEquivalentTo(
+            ["en", "de"], CollectionOrdering.Matching);
     }
 }

@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Logging;
 
-/// <summary>Replaces the live secrets of this run (the access token, the unused start keys) with <c>***</c> in log text.</summary>
-/// <remarks>Thread safety: an immutable array replaced by compare-exchange on add or remove, read once per call; no lock.
-/// <para>Security: a framework may log a request URL that carries a start key; every diagnostic line passes here before it reaches
+/// <summary>Replaces the live secrets of this run (the access token, the unused start keys) with <c>***</c> in log
+/// text.</summary>
+/// <remarks>Thread safety: an immutable array replaced by compare-exchange on add or remove, read once per call; no
+/// lock.
+/// <para>Security: a framework may log a request URL that carries a start key; every diagnostic line passes here before
+/// it reaches
 /// the disk. Residual risk: a secret split across two lines is not found (the frameworks log one URL per line).</para>
 /// <para>Perf: a clean line allocates nothing (the replace runs only when the text contains a secret).</para></remarks>
 internal sealed class SecretRedactor
@@ -45,7 +49,8 @@ internal sealed class SecretRedactor
         {
             string[] current = Volatile.Read(ref _Secrets);
             string[] next = Array.FindAll(current, known => !string.Equals(known, secret, StringComparison.Ordinal));
-            if (next.Length == current.Length || ReferenceEquals(Interlocked.CompareExchange(ref _Secrets, next, current), current))
+            if (next.Length == current.Length || ReferenceEquals(Interlocked.CompareExchange(ref _Secrets, next,
+                current), current))
             {
                 return;
             }

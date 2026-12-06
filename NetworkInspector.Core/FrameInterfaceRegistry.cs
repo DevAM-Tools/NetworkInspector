@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -17,25 +18,35 @@ namespace NetworkInspector.Core;
 /// </para>
 /// <para>
 /// <b>Why snapshots:</b> every parsed packet reads the registry (the frame's interface is looked up and the registry
-/// reference is compared on the parse path), while registrations happen when a source opens. A lock or reader-writer lock
-/// would put a synchronization cost on every read; here a read is one volatile load of an immutable snapshot plus one bounds
-/// test. A registration allocates one small snapshot object and, when the backing array is full, one doubled array (so n
+/// reference is compared on the parse path), while registrations happen when a source opens. A lock or reader-writer
+/// lock
+/// would put a synchronization cost on every read; here a read is one volatile load of an immutable snapshot plus one
+/// bounds
+/// test. A registration allocates one small snapshot object and, when the backing array is full, one doubled array (so
+/// n
 /// registrations copy O(n) references in total, not O(n²)). The count of registered interfaces comes from capture files
-/// (untrusted), which is why the copy work must not grow with every registration. Ids are the array indexes, so they are
+/// (untrusted), which is why the copy work must not grow with every registration. Ids are the array indexes, so they
+/// are
 /// dense, assigned in registration order, and never reused or removed.
 /// </para>
 /// <para>
-/// <b>Thread-safety:</b> all members are safe to call from any thread. Entries below the count of a published snapshot are
-/// never mutated, so a snapshot (including the spans returned by <see cref="All"/> and <see cref="AllSources"/>) stays valid
-/// and consistent while other threads register. Entries are only ever appended: an id that resolved once resolves forever.
+/// <b>Thread-safety:</b> all members are safe to call from any thread. Entries below the count of a published snapshot
+/// are
+/// never mutated, so a snapshot (including the spans returned by <see cref="All"/> and <see cref="AllSources"/>) stays
+/// valid
+/// and consistent while other threads register. Entries are only ever appended: an id that resolved once resolves
+/// forever.
 /// </para>
 /// <para>
-/// <b>Retention:</b> entries are never removed, so a registry keeps every registered source reachable for its own lifetime;
+/// <b>Retention:</b> entries are never removed, so a registry keeps every registered source reachable for its own
+/// lifetime;
 /// a host that opens many captures uses one registry per session.
 /// </para>
 /// <para>
-/// <b>Limit:</b> the number of interfaces is bounded by <see cref="CoreLimits.MaxInterfaces"/> (setting <c>frames.maxInterfaces</c>,
-/// default 1,048,576): a capture file that is nothing but interface descriptions is refused with an exception that names the limit.
+/// <b>Limit:</b> the number of interfaces is bounded by <see cref="CoreLimits.MaxInterfaces"/> (setting
+/// <c>frames.maxInterfaces</c>,
+/// default 1,048,576): a capture file that is nothing but interface descriptions is refused with an exception that
+/// names the limit.
 /// A registry without a stack applies the default; a stack built on it binds its own live holder.
 /// </para>
 /// </summary>
@@ -44,8 +55,10 @@ public sealed class FrameInterfaceRegistry
     #region Configuration and state
 
     /// <summary>
-    /// One published state of a table: the first <see cref="Count"/> slots of <see cref="Items"/> are registered entries and
-    /// never change; slots at and above <see cref="Count"/> are spare capacity (null) that no reader of this snapshot looks at.
+    /// One published state of a table: the first <see cref="Count"/> slots of <see cref="Items"/> are registered
+    /// entries and
+    /// never change; slots at and above <see cref="Count"/> are spare capacity (null) that no reader of this snapshot
+    /// looks at.
     /// Immutable; safe to share between threads.
     /// </summary>
     /// <typeparam name="T">The registered entry type.</typeparam>
@@ -60,9 +73,12 @@ public sealed class FrameInterfaceRegistry
     }
 
     /// <summary>
-    /// The current snapshot of registered interfaces. Read only through <see cref="Volatile.Read{T}(ref readonly T)"/> (an
-    /// acquire read), so a reader that loads it once and uses only that object sees one consistent count and array. Replaced by
-    /// compare-exchange on every registration. Not declared <see langword="volatile"/> because the shared append helper takes
+    /// The current snapshot of registered interfaces. Read only through <see cref="Volatile.Read{T}(ref readonly T)"/>
+    /// (an
+    /// acquire read), so a reader that loads it once and uses only that object sees one consistent count and array.
+    /// Replaced by
+    /// compare-exchange on every registration. Not declared <see langword="volatile"/> because the shared append helper
+    /// takes
     /// the field by reference, which C# does not allow for a volatile field without a warning.
     /// </summary>
     private Snapshot<FrameInterfaceInfo> _Interfaces = new([], 0);
@@ -73,14 +89,16 @@ public sealed class FrameInterfaceRegistry
     private Snapshot<FrameSourceInfo> _Sources = new([], 0);
 
     /// <summary>
-    /// The live limit of <see cref="CoreLimits.MaxInterfaces"/> this registry applies. The fixed default until a stack binds its
+    /// The live limit of <see cref="CoreLimits.MaxInterfaces"/> this registry applies. The fixed default until a stack
+    /// binds its
     /// own holder (<see cref="BindInterfaceLimit"/>). Read with <see cref="Volatile.Read{T}(ref readonly T)"/> on every
     /// registration; replaced at most once per stack build.
     /// </summary>
     private Limit _InterfaceLimit = CoreLimitSet.Defaults.MaxInterfaces;
 
     /// <summary>
-    /// Makes this registry follow the interface limit of a stack. The registry may be shared by several stacks; the stack that
+    /// Makes this registry follow the interface limit of a stack. The registry may be shared by several stacks; the
+    /// stack that
     /// is built last decides.
     /// </summary>
     /// <param name="limit">The live holder of <see cref="CoreLimits.MaxInterfaces"/> of the stack.</param>
@@ -113,19 +131,23 @@ public sealed class FrameInterfaceRegistry
     /// Computes the next table length without overflowing the signed array index near its representable maximum.
     /// </summary>
     /// <param name="length">Length of the existing full array. Admission has already checked the next index.</param>
-    /// <returns>A doubled capacity clamped to the runtime array maximum, with room for four entries at startup.</returns>
+    /// <returns>A doubled capacity clamped to the runtime array maximum, with room for four entries at
+    /// startup.</returns>
     internal static int NextTableCapacity(int length) => (int)Math.Clamp(2L * length, 4L, Array.MaxLength);
 
     /// <summary>
-    /// Appends one entry to a snapshot table at index <c>current.Count</c>: into spare capacity when there is some, otherwise
+    /// Appends one entry to a snapshot table at index <c>current.Count</c>: into spare capacity when there is some,
+    /// otherwise
     /// into a doubled array. Lock-free; a lost race costs at most one allocation.
     /// </summary>
     /// <typeparam name="T">The registered entry type.</typeparam>
     /// <param name="table">The published snapshot field to update.</param>
-    /// <param name="current">The snapshot the caller read; its <see cref="Snapshot{T}.Count"/> is the entry's index.</param>
+    /// <param name="current">The snapshot the caller read; its <see cref="Snapshot{T}.Count"/> is the entry's
+    /// index.</param>
     /// <param name="entry">The entry to store at index <c>current.Count</c>.</param>
     /// <returns>
-    /// <see langword="true"/> when <paramref name="entry"/> now sits at that index; <see langword="false"/> when another thread
+    /// <see langword="true"/> when <paramref name="entry"/> now sits at that index; <see langword="false"/> when
+    /// another thread
     /// took the index, in which case the caller re-reads the table and tries again.
     /// </returns>
     private static bool _TryAppend<T>(ref Snapshot<T> table, Snapshot<T> current, T entry)
@@ -135,7 +157,8 @@ public sealed class FrameInterfaceRegistry
         T[] items = current.Items;
         if (count == items.Length)
         {
-            // Full: grow into a private array (doubling keeps the total copy work linear). Nobody sees it before the publish,
+            // Full: grow into a private array (doubling keeps the total copy work linear). Nobody sees it before the
+            // publish,
             // so a lost race costs only this allocation.
             T[] grown = new T[NextTableCapacity(items.Length)];
             items.AsSpan(0, count).CopyTo(grown);
@@ -145,13 +168,17 @@ public sealed class FrameInterfaceRegistry
                 current);
         }
 
-        // Spare capacity: claim slot [count] of the shared array. Only threads that hold this (array, count) pair compete for
-        // it, and readers of any published snapshot stop below their count, so the write is invisible until the publish.
+        // Spare capacity: claim slot [count] of the shared array. Only threads that hold this (array, count) pair
+        // compete for
+        // it, and readers of any published snapshot stop below their count, so the write is invisible until the
+        // publish.
         // Null! is the comparand "empty slot": spare slots are default (null) by construction. Invariant: slots below a
         // published count are never null, so a non-null result means another thread owns this index.
-        T? winner = Interlocked.CompareExchange(ref items[count], entry, null!); // Invariant: spare capacity holds null.
+        T? winner = Interlocked.CompareExchange(ref items[count], entry,
+            null!); // Invariant: spare capacity holds null.
 
-        // Publish count + 1 for whoever owns the slot now (this thread or the one that won it): the slot content is final, so
+        // Publish count + 1 for whoever owns the slot now (this thread or the one that won it): the slot content is
+        // final, so
         // helping is safe, and it guarantees progress when the winner is descheduled between its two steps. When this
         // compare-exchange loses, a newer snapshot is already published and nothing is left to do.
         _ = Interlocked.CompareExchange(ref table, new Snapshot<T>(items, count + 1), current);
@@ -180,13 +207,16 @@ public sealed class FrameInterfaceRegistry
     /// <paramref name="sourceId"/> is invalid or not registered, or <paramref name="uiName"/> is empty,
     /// whitespace, or contains control characters.
     /// </exception>
-    /// <exception cref="InvalidOperationException">The interface count has reached <see cref="ArrayIndexIdRange.MaxValue"/> + 1.</exception>
+    /// <exception cref="InvalidOperationException">The interface count has reached
+    /// <see cref="ArrayIndexIdRange.MaxValue"/> + 1.</exception>
     public FrameInterfaceId Register(
         FrameSourceId sourceId, string uiName, string? description = null,
         LinkType? linkType = null, IReadOnlyDictionary<string, object>? properties = null)
     {
-        // Validate the display name here, before the retry loop. Names come from capture files and sources (untrusted); the
-        // same check also runs inside FrameInterfaceInfo, but doing it first fails fast, before any array is copied, and
+        // Validate the display name here, before the retry loop. Names come from capture files and sources (untrusted);
+        // the
+        // same check also runs inside FrameInterfaceInfo, but doing it first fails fast, before any array is copied,
+        // and
         // names the caller's parameter.
         ArgumentNullException.ThrowIfNull(uiName);
         if (!NameValidation.IsValidInterfaceName(uiName))
@@ -204,7 +234,8 @@ public sealed class FrameInterfaceRegistry
                 nameof(sourceId));
         }
 
-        // The source table only grows and entries are never removed, so one check against the current snapshot is enough:
+        // The source table only grows and entries are never removed, so one check against the current snapshot is
+        // enough:
         // a source that is registered now stays registered while the loop below runs. The unsigned compare also rejects
         // negative values.
         if ((uint)sourceId.Value >= (uint)Volatile.Read(ref _Sources).Count)
@@ -228,9 +259,12 @@ public sealed class FrameInterfaceRegistry
                     Invariant($"Maximum frame interface count exceeded (valid range 0..{ArrayIndexIdRange.MaxValue.ToString(CultureInfo.InvariantCulture)})."));
             }
 
-            // The configured limit (frames.maxInterfaces): a capture file that is nothing but interface descriptions registers
-            // as many interfaces as it can hold, so the registration is refused with the name of the limit. An exception, as
-            // for the id range above: the registration of an interface is a setup call of a source, not a per-packet result.
+            // The configured limit (frames.maxInterfaces): a capture file that is nothing but interface descriptions
+            // registers
+            // as many interfaces as it can hold, so the registration is refused with the name of the limit. An
+            // exception, as
+            // for the id range above: the registration of an interface is a setup call of a source, not a per-packet
+            // result.
             // A settings update may race this registration. Use the same immutable value to refuse and explain it.
             LimitValue effective = Volatile.Read(ref _InterfaceLimit).Value;
             if (count >= effective.Ceiling)
@@ -299,7 +333,8 @@ public sealed class FrameInterfaceRegistry
     {
         get
         {
-            // One snapshot load: the span covers exactly the entries that were registered at that moment. Slots below the
+            // One snapshot load: the span covers exactly the entries that were registered at that moment. Slots below
+            // the
             // count are never mutated, so the span stays valid while other threads register.
             Snapshot<FrameInterfaceInfo> snapshot = Volatile.Read(ref _Interfaces);
             return new ReadOnlySpan<FrameInterfaceInfo>(snapshot.Items, 0, snapshot.Count);
@@ -317,18 +352,21 @@ public sealed class FrameInterfaceRegistry
     /// Registers a new frame source. Thread-safe (lock-free, CAS retry).
     /// <para>
     /// After registration the source receives its <see cref="FrameSourceId"/> and can use it
-    /// to register interfaces via <see cref="Register(FrameSourceId, string, string?, LinkType?, IReadOnlyDictionary{string, object}?)"/>.
+    /// to register interfaces via
+    /// <see cref="Register(FrameSourceId, string, string?, LinkType?, IReadOnlyDictionary{string, object}?)"/>.
     /// </para>
     /// </summary>
     /// <param name="source">The frame source to register. Must not be <see langword="null"/>.</param>
     /// <returns>The unique identifier assigned to the new source.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The source count has reached <see cref="ArrayIndexIdRange.MaxValue"/> + 1.</exception>
+    /// <exception cref="InvalidOperationException">The source count has reached
+    /// <see cref="ArrayIndexIdRange.MaxValue"/> + 1.</exception>
     public FrameSourceId RegisterSource(IFrameSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
 
-        // CAS retry loop for lock-free registration. Same scheme as Register: the id is the count of the snapshot, so it is
+        // CAS retry loop for lock-free registration. Same scheme as Register: the id is the count of the snapshot, so
+        // it is
         // recomputed after a lost race.
         while (true)
         {

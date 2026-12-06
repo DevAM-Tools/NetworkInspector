@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BaseApplicationBuilder = NetworkInspector.BaseApp.BaseApplicationBuilder;
 using CloseQuestionParameters = NetworkInspector.BaseApp.Core.Ui.CloseQuestionParameters;
@@ -11,9 +12,11 @@ using Popover = NetworkInspector.BaseApp.Components.Shared.Popover;
 using PopoverService = NetworkInspector.BaseApp.Components.Shared.PopoverService;
 using PopupHandle = NetworkInspector.BaseApp.Core.Ui.PopupHandle<NetworkInspector.BaseApp.Core.Ui.CloseQuestionResult>;
 using ProbeType = NetworkInspector.BaseApp.Core.Ui.PopupType<
-    NetworkInspector.BaseApp.UiTest.Infrastructure.LayerProbeParameters, NetworkInspector.BaseApp.UiTest.Infrastructure.LayerProbeResult>;
+    NetworkInspector.BaseApp.UiTest.Infrastructure.LayerProbeParameters,
+        NetworkInspector.BaseApp.UiTest.Infrastructure.LayerProbeResult>;
 using ProbeView = NetworkInspector.BaseApp.Components.Shared.PopupView<
-    NetworkInspector.BaseApp.UiTest.Infrastructure.LayerProbeParameters, NetworkInspector.BaseApp.UiTest.Infrastructure.LayerProbeResult>;
+    NetworkInspector.BaseApp.UiTest.Infrastructure.LayerProbeParameters,
+        NetworkInspector.BaseApp.UiTest.Infrastructure.LayerProbeResult>;
 using RenderFragment = Microsoft.AspNetCore.Components.RenderFragment;
 using RenderTreeBuilder = Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder;
 
@@ -27,13 +30,18 @@ internal sealed record LayerProbeParameters(string Name = "probe");
 /// <param name="Done">Always true.</param>
 internal sealed record LayerProbeResult(bool Done = true);
 
-/// <summary>The test-only parts of the layer order journeys: a popup type <c>test.layerProbe</c> whose view holds a popover
+/// <summary>The test-only parts of the layer order journeys: a popup type <c>test.layerProbe</c> whose view holds a
+/// popover
 /// trigger (a popover opened inside a page popup), and the close question asked the way the desktop close flow asks it
 /// (<c>PopupService.TryAskToClose</c>), without a desktop window.</summary>
 /// <remarks>
-/// <para>Thread safety: the composition is published once by the <c>Composed</c> event (volatile write) and read by the test after
+/// <para>Thread safety: the composition is published once by the <c>Composed</c> event (volatile write) and read by the
+/// test after
 /// the start. One instance per sample.</para>
-/// <para>Sync: Shell/LayerOrderTests and Popups/PagePopupTests (the type id, the popover id, and the <c>data-test</c> hooks).</para>
+/// <para>
+/// Sync: Shell/LayerOrderTests and Popups/PagePopupTests (the type id, the popover id, and the <c>data-test</c>
+/// hooks).
+/// </para>
 /// </remarks>
 internal sealed class LayerProbe
 {
@@ -67,7 +75,8 @@ internal sealed class LayerProbe
 
     /// <summary>Asks the close question as the desktop close flow does.</summary>
     /// <returns>The popup id of the question.</returns>
-    /// <exception cref="InvalidOperationException">The sample is not composed yet, or the question was refused (the limit).</exception>
+    /// <exception cref="InvalidOperationException">The sample is not composed yet, or the question was refused (the
+    /// limit).</exception>
     internal long AskToClose()
     {
         CoreComposition core = Volatile.Read(ref _Composition) ?? throw new InvalidOperationException("The sample is not composed yet.");
@@ -82,7 +91,8 @@ internal sealed class LayerProbe
 
 /// <summary>The view of the layer probe popup: a button that toggles a popover of ten lines, through the window's
 /// <see cref="PopoverService"/>.</summary>
-/// <remarks>A plain component class (a render tree in C#): the UI test project compiles no <c>.razor</c> file. Render mode:
+/// <remarks>A plain component class (a render tree in C#): the UI test project compiles no <c>.razor</c> file. Render
+/// mode:
 /// interactive server, as every popup view. Not thread-safe: used on its circuit's dispatcher only.</remarks>
 internal sealed class LayerProbePopup : ProbeView, IDisposable
 {

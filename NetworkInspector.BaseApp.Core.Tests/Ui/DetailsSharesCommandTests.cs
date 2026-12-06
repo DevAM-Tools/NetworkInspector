@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
-/// <summary>The command <c>ui.details.resize</c> over the whole core: the stored share, <c>ui.state</c>, the refusals, and the
+/// <summary>The command <c>ui.details.resize</c> over the whole core: the stored share, <c>ui.state</c>, the refusals,
+/// and the
 /// scheduled save. In-process with a temporary settings folder (Contained).</summary>
 [Category("Slow")] // Slow by design: every test composes the whole core.
 public sealed class DetailsSharesCommandTests
@@ -27,8 +29,10 @@ public sealed class DetailsSharesCommandTests
         _ = await core.Commands.Run("ui.details.resize", "{\"page\":\"messages\",\"share\":0.5}");
         _ = await core.Commands.Run("ui.details.resize", "{\"page\":\"jobs\",\"share\":0.15}");
         JsonCommandAnswer last = await core.Commands.Run("ui.details.resize", "{\"page\":\"messages\",\"share\":0.85}");
-        DetailsResizeResult result = Expect.NotNull(JsonSerializer.Deserialize<DetailsResizeResult>(Expect.NotNull(last.ResultJson), BaseJson.Options));
-        UiStateResult state = Expect.NotNull(JsonSerializer.Deserialize<UiStateResult>(Expect.NotNull((await core.Commands.Run("ui.state")).ResultJson),
+        DetailsResizeResult result = Expect.NotNull(JsonSerializer.Deserialize<DetailsResizeResult>(Expect.NotNull(last
+            .ResultJson), BaseJson.Options));
+        UiStateResult state = Expect.NotNull(JsonSerializer.Deserialize<UiStateResult>(Expect.NotNull((await core
+            .Commands.Run("ui.state")).ResultJson),
             BaseJson.Options));
         JsonElement byPage = state.Parts.GetProperty("ui.detailsShares").GetProperty("value").GetProperty("byPage");
 
@@ -45,12 +49,14 @@ public sealed class DetailsSharesCommandTests
     {
         using TempFolder folder = new();
         ManualTimeProvider time = new();
-        await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path, StartMode.Web, configure: builder => builder.Time = time);
+        await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path, StartMode.Web,
+            configure: builder => builder.Time = time);
         await TestComposition.AcceptAndLoadAsync(core);
         string file = folder.Combine("ui-state.json");
 
         await Assert.That((await core.Commands.Run("ui.details.resize", "{\"page\":\"messages\",\"share\":0.5}")).Ok).IsTrue();
-        bool savedBefore = File.Exists(file) && (await File.ReadAllTextAsync(file)).Contains("\"messages\":0.5", StringComparison.Ordinal);
+        bool savedBefore = File.Exists(file) && (await File.ReadAllTextAsync(file)).Contains("\"messages\":0.5", StringComparison
+            .Ordinal);
         time.Advance(TimeSpan.FromSeconds(1));
 
         await Assert.That(savedBefore).IsFalse();

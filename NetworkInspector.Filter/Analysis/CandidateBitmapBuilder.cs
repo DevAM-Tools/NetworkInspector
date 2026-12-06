@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Analysis;
 
@@ -30,7 +31,8 @@ internal static class CandidateBitmapBuilder
 {
     #region Entry point
 
-    /// <summary>Builds a candidate bitmap, or reports that pruning is not possible. Thread-safe only while the index does not grow.</summary>
+    /// <summary>Builds a candidate bitmap, or reports that pruning is not possible. Thread-safe only while the index
+    /// does not grow.</summary>
     /// <typeparam name="TIndex">
     /// Reader type; kept generic so a struct view is passed without boxing and its calls can be inlined.
     /// </typeparam>
@@ -52,7 +54,8 @@ internal static class CandidateBitmapBuilder
     #region Recursion
 
     /// <summary>
-    /// Dispatches on the node type. Invariant of every <c>_TryBuild*</c> method: a returned bitmap is a fresh, privately
+    /// Dispatches on the node type. Invariant of every <c>_TryBuild*</c> method: a returned bitmap is a fresh,
+    /// privately
     /// owned copy, never a view of the index, because the parent combines it in place (<c>AndWith</c> / <c>OrWith</c>).
     /// Recursion depth equals the tree depth, which the filter parser bounds.
     /// </summary>
@@ -80,7 +83,8 @@ internal static class CandidateBitmapBuilder
     }
 
     /// <summary>
-    /// Conjunction: intersect every child that resolves, skip the others. Skipping is sound because a dropped conjunct only
+    /// Conjunction: intersect every child that resolves, skip the others. Skipping is sound because a dropped conjunct
+    /// only
     /// widens the superset. Fails only when no child resolves (then nothing can be pruned).
     /// </summary>
     private static bool _TryBuildAll<TIndex>(
@@ -98,7 +102,8 @@ internal static class CandidateBitmapBuilder
             }
 
             // The first resolved child is adopted as the accumulator (it is an owned copy, see _TryBuild), which saves
-            // one clone; later children are intersected into it in place instead of allocating a result bitmap per step.
+            // one clone; later children are intersected into it in place instead of allocating a result bitmap per
+            // step.
             if (accumulated is null)
             {
                 accumulated = childBitmap;
@@ -176,7 +181,8 @@ internal static class CandidateBitmapBuilder
             return true;
         }
 
-        // Alias group (or a field without a usable group bitmap): the union of its members. Every member must resolve, for
+        // Alias group (or a field without a usable group bitmap): the union of its members. Every member must resolve,
+        // for
         // the same soundness reason as in _TryBuildAny.
         RoaringBitmap? accumulated = null;
         foreach (FieldId fieldId in symbol.Fields)

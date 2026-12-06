@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Skip-tree display-text skip: a payload-only cache must not pay for <c>LazyString.FormatLazy</c> or the generic fragment overloads.
+/// Skip-tree display-text skip: a payload-only cache must not pay for <c>LazyString.FormatLazy</c> or the generic
+/// fragment overloads.
 /// </summary>
 internal sealed class SkipFieldTreeDisplayTextTests
 {

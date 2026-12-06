@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
@@ -23,12 +24,14 @@ internal sealed class WebSocketLayerValidationTests
 
     #region Opcode (RFC 6455 §5.2)
 
-    /// <summary>Opcode 0x0F builds in the low nibble; 0x10 is rejected instead of overwriting FIN and RSV bits.</summary>
+    /// <summary>Opcode 0x0F builds in the low nibble; 0x10 is rejected instead of overwriting FIN and RSV
+    /// bits.</summary>
     [Test]
     public async Task OpcodeOf0x0FBuildsAnd0x10Fails()
     {
         string frame = _Frame(0, 0x0F, default);
-        ArgumentOutOfRangeException? error = await Assert.That(static () => new WebSocketLayer(ReadOnlyMemory<byte>.Empty, 0x10))
+        ArgumentOutOfRangeException? error = await Assert.That(static () => new WebSocketLayer(ReadOnlyMemory<byte>
+            .Empty, 0x10))
             .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(frame).IsEqualTo("8F00");
@@ -47,7 +50,8 @@ internal sealed class WebSocketLayerValidationTests
     public async Task ControlPayloadOf125BuildsAnd126Fails(byte opcode)
     {
         string frame = _Frame(125, opcode, default);
-        ArgumentException? error = await Assert.That(() => new WebSocketLayer(new byte[126], opcode)).Throws<ArgumentException>();
+        ArgumentException? error = await Assert.That(() => new WebSocketLayer(new byte[126], opcode))
+            .Throws<ArgumentException>();
 
         await Assert.That(frame[..4]).IsEqualTo(Invariant($"{0x80 | opcode:X2}7D"));
         await Assert.That(error?.ParamName).IsEqualTo("payload");
@@ -59,15 +63,19 @@ internal sealed class WebSocketLayerValidationTests
     {
         WebSocketFrameOptions noFin = new(Fin: false);
 
-        await Assert.That(() => new WebSocketLayer(ReadOnlyMemory<byte>.Empty, WebSocketOpcode.Close, noFin)).Throws<ArgumentException>();
-        await Assert.That(_Frame(0, WebSocketOpcode.Close, noFin with { AllowMalformedControlFrame = true })).IsEqualTo("0800");
+        await Assert.That(() => new WebSocketLayer(ReadOnlyMemory<byte>.Empty, WebSocketOpcode.Close, noFin))
+            .Throws<ArgumentException>();
+        await Assert.That(_Frame(0, WebSocketOpcode.Close, noFin with { AllowMalformedControlFrame = true })).IsEqualTo(
+            "0800");
     }
 
-    /// <summary>With the opt-in, an oversized ping builds with the 16-bit extended length a parser test needs.</summary>
+    /// <summary>With the opt-in, an oversized ping builds with the 16-bit extended length a parser test
+    /// needs.</summary>
     [Test]
     public async Task OversizedControlFrameBuildsWithTheOptIn()
     {
-        string frame = _Frame(126, WebSocketOpcode.Ping, new WebSocketFrameOptions { AllowMalformedControlFrame = true });
+        string frame = _Frame(126, WebSocketOpcode.Ping, new WebSocketFrameOptions { AllowMalformedControlFrame =
+            true });
 
         await Assert.That(frame[..8]).IsEqualTo("897E007E");
     }

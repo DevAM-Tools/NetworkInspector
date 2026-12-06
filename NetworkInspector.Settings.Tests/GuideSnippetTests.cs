@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
-/// <summary>The code of the package README and of the guide, run as tests so that the documented example cannot go stale.</summary>
+/// <summary>The code of the package README and of the guide, run as tests so that the documented example cannot go
+/// stale.</summary>
 /// <remarks>
-/// Sync: <c>NetworkInspector.Settings/README.md</c> § Quickstart and <c>docs/guides/settings.md</c> § Add settings to an application
-/// show the body of <see cref="TheQuickstartWritesTheDocumentedOutput"/> line by line; only its first line differs (the documents
-/// write to <see cref="Console.Out"/>, the test to a <see cref="StringWriter"/>). A change of the snippet is made in the test and
+/// Sync: <c>NetworkInspector.Settings/README.md</c> § Quickstart and <c>docs/guides/settings.md</c> § Add settings to
+/// an application
+/// show the body of <see cref="TheQuickstartWritesTheDocumentedOutput"/> line by line; only its first line differs (the
+/// documents
+/// write to <see cref="Console.Out"/>, the test to a <see cref="StringWriter"/>). A change of the snippet is made in
+/// the test and
 /// both documents together.
 /// </remarks>
 internal sealed class GuideSnippetTests
@@ -16,8 +21,10 @@ internal sealed class GuideSnippetTests
     {
         StringWriter output = new();
 
-        // 1. Choose the names of your application once: the folder under the application data folder, the folders next to the
-        //    profiles that are no profiles, and the two bookkeeping files of a settings folder. Never change them between releases.
+        // 1. Choose the names of your application once: the folder under the application data folder, the folders next
+        // to the
+        // profiles that are no profiles, and the two bookkeeping files of a settings folder. Never change them between
+        // releases.
         SettingsStorageLayout layout = SettingsStorageLayout.Create("Alpha", ["logs", "cache"], ".alpha.lock", ".alpha-owned");
 
         // A limit is declared once (see the guide of NetworkInspector.Limits) and registered like any other setting.
@@ -45,7 +52,8 @@ internal sealed class GuideSnippetTests
             registrar.RegisterLimit(maxEntrySize);
             manager.Load();
 
-            // 3. Change values: a pending value becomes the current value with ApplyChanges, and Save writes the changed values.
+            // 3. Change values: a pending value becomes the current value with ApplyChanges, and Save writes the
+            // changed values.
             Setting greeting = manager.GetSetting("app.greeting")!;
             Setting limit = manager.GetSetting("app.maxEntrySize")!;
             greeting.SetPendingValue(SettingValue.String("Hi"));
@@ -108,7 +116,8 @@ internal sealed class GuideSnippetTests
         await Assert.That(decimalUnit!.ToString()).IsEqualTo("app.maxEntrySize: 'MB' is a decimal unit and is not accepted; use 256 MiB");
     }
 
-    /// <summary>The limit fragment of the guide (<c>docs/guides/settings.md</c> § Choose the limits of the loader), run as a test.</summary>
+    /// <summary>The limit fragment of the guide (<c>docs/guides/settings.md</c> § Choose the limits of the loader), run
+    /// as a test.</summary>
     [Test]
     public async Task TheLimitFragmentOfTheGuideCreatesAManagerWithTheChangedLimitAndTheOtherDefaults()
     {

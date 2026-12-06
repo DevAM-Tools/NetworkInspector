@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -17,7 +18,8 @@ internal sealed class FieldValueTests
         await Assert.That(none.Type).IsEqualTo(FieldType.None);
     }
 
-    /// <summary>A bool stored in the tagged union reads back unchanged for true and false and reports the type <c>Bool</c>.</summary>
+    /// <summary>A bool stored in the tagged union reads back unchanged for true and false and reports the type
+    /// <c>Bool</c>.</summary>
     [Test]
     public async Task FieldValueDataBoolRoundtrip()
     {
@@ -71,7 +73,8 @@ internal sealed class FieldValueTests
         await Assert.That(strVal).IsEqualTo("hello");
     }
 
-    /// <summary>Three bytes read back with the same length and order and the union reports the type <c>Bytes</c>.</summary>
+    /// <summary>Three bytes read back with the same length and order and the union reports the type
+    /// <c>Bytes</c>.</summary>
     [Test]
     public async Task FieldValueDataBytesRoundtrip()
     {
@@ -85,14 +88,16 @@ internal sealed class FieldValueTests
         await Assert.That(result.Span[2]).IsEqualTo((byte)0x03);
     }
 
-    /// <summary>Creating a bytes value from a null array is a caller bug and throws <see cref="ArgumentNullException"/>.</summary>
+    /// <summary>Creating a bytes value from a null array is a caller bug and throws
+    /// <see cref="ArgumentNullException"/>.</summary>
     [Test]
     public async Task FieldValueDataNewBytesNullArrayThrowsArgumentNullException()
     {
         await Assert.That(() => FieldValueData.NewBytes((byte[])null!)).Throws<ArgumentNullException>();
     }
 
-    /// <summary>A MAC address reads back with the same raw value and the union reports the type <c>MacAddress</c>.</summary>
+    /// <summary>A MAC address reads back with the same raw value and the union reports the type
+    /// <c>MacAddress</c>.</summary>
     [Test]
     public async Task FieldValueDataMacAddressRoundtrip()
     {
@@ -103,7 +108,8 @@ internal sealed class FieldValueTests
         await Assert.That(macVal.RawValue).IsEqualTo(mac.RawValue);
     }
 
-    /// <summary>An IPv4 address reads back with the same raw value and the union reports the type <c>IPv4Address</c>.</summary>
+    /// <summary>An IPv4 address reads back with the same raw value and the union reports the type
+    /// <c>IPv4Address</c>.</summary>
     [Test]
     public async Task FieldValueDataIPv4Roundtrip()
     {
@@ -114,7 +120,8 @@ internal sealed class FieldValueTests
         await Assert.That(ipv4Val.RawValue).IsEqualTo(ip.RawValue);
     }
 
-    /// <summary>A timestamp reads back with the same nanosecond count and the union reports the type <c>Timestamp</c>.</summary>
+    /// <summary>A timestamp reads back with the same nanosecond count and the union reports the type
+    /// <c>Timestamp</c>.</summary>
     [Test]
     public async Task FieldValueDataTimestampRoundtrip()
     {
@@ -185,7 +192,8 @@ internal sealed class FieldValueTests
         await Assert.That(a.Equals(b)).IsTrue();
     }
 
-    /// <summary>Two slices of one array that hold equal bytes at different offsets are equal, hash alike, and compare as 0.</summary>
+    /// <summary>Two slices of one array that hold equal bytes at different offsets are equal, hash alike, and compare
+    /// as 0.</summary>
     [Test]
     public async Task FieldValueDataEqualityBytesSlicesOfSameArrayWithEqualContent()
     {
@@ -198,7 +206,8 @@ internal sealed class FieldValueTests
         await Assert.That(first.CompareTo(second)).IsEqualTo(0);
     }
 
-    /// <summary>Slices of one array with different content, or a slice and the whole array, are unequal; the whole array equals itself.</summary>
+    /// <summary>Slices of one array with different content, or a slice and the whole array, are unequal; the whole
+    /// array equals itself.</summary>
     [Test]
     public async Task FieldValueDataInequalityBytesSlicesOfSameArrayWithDifferentContent()
     {
@@ -439,26 +448,31 @@ internal sealed class FieldValueTests
 
     /// <summary>The none value formats as the empty string.</summary>
     [Test]
-    public async Task FieldValueDataToStringNone() => await Assert.That(FieldValueData.None.ToString(null, CultureInfo.InvariantCulture))
+    public async Task FieldValueDataToStringNone() => await Assert.That(FieldValueData.None.ToString(null, CultureInfo
+        .InvariantCulture))
         .IsEqualTo(string.Empty);
 
     /// <summary>A true bool formats as True.</summary>
     [Test]
-    public async Task FieldValueDataToStringBoolTrue() => await Assert.That(FieldValueData.NewBool(true).ToString(null, CultureInfo.InvariantCulture))
+    public async Task FieldValueDataToStringBoolTrue() => await Assert.That(FieldValueData.NewBool(true).ToString(null,
+        CultureInfo.InvariantCulture))
         .IsEqualTo("True");
 
     /// <summary>A false bool formats as False.</summary>
     [Test]
-    public async Task FieldValueDataToStringBoolFalse() => await Assert.That(FieldValueData.NewBool(false).ToString(null, CultureInfo.InvariantCulture))
+    public async Task FieldValueDataToStringBoolFalse() => await Assert.That(FieldValueData.NewBool(false).ToString(
+        null, CultureInfo.InvariantCulture))
         .IsEqualTo("False");
 
     /// <summary>A negative I64 formats with its minus sign.</summary>
     [Test]
-    public async Task FieldValueDataToStringI64() => await Assert.That(FieldValueData.NewI64(-42).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("-42");
+    public async Task FieldValueDataToStringI64() => await Assert.That(FieldValueData.NewI64(-42).ToString(null,
+        CultureInfo.InvariantCulture)).IsEqualTo("-42");
 
     /// <summary>A U64 formats as its decimal digits.</summary>
     [Test]
-    public async Task FieldValueDataToStringU64() => await Assert.That(FieldValueData.NewU64(12345).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("12345");
+    public async Task FieldValueDataToStringU64() => await Assert.That(FieldValueData.NewU64(12345).ToString(null,
+        CultureInfo.InvariantCulture)).IsEqualTo("12345");
 
     /// <summary>An F64 formats with the invariant culture.</summary>
     [Test]
@@ -468,24 +482,28 @@ internal sealed class FieldValueTests
 
     /// <summary>A string formats as itself.</summary>
     [Test]
-    public async Task FieldValueDataToStringString() => await Assert.That(FieldValueData.NewString("hello").ToString(null, CultureInfo.InvariantCulture))
+    public async Task FieldValueDataToStringString() => await Assert.That(FieldValueData.NewString("hello").ToString(null,
+        CultureInfo.InvariantCulture))
         .IsEqualTo("hello");
 
     /// <summary>Empty bytes format as the empty string.</summary>
     [Test]
     public async Task FieldValueDataToStringBytesEmpty()
-        => await Assert.That(FieldValueData.NewBytes(ReadOnlyMemory<byte>.Empty).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(string.Empty);
+        => await Assert.That(FieldValueData.NewBytes(ReadOnlyMemory<byte>.Empty).ToString(null, CultureInfo
+            .InvariantCulture)).IsEqualTo(string.Empty);
 
     /// <summary>One byte formats as two upper-case hex digits.</summary>
     [Test]
-    public async Task FieldValueDataToStringBytesSingleByte() => await Assert.That(FieldValueData.NewBytes([0xAB]).ToString(null, CultureInfo.InvariantCulture))
+    public async Task FieldValueDataToStringBytesSingleByte() => await Assert.That(FieldValueData.NewBytes([0xAB])
+        .ToString(null, CultureInfo.InvariantCulture))
         .IsEqualTo("AB");
 
     /// <summary>Several bytes format as upper-case hex pairs separated by blanks.</summary>
     [Test]
     public async Task FieldValueDataToStringBytesMultipleBytes()
     {
-        await Assert.That(FieldValueData.NewBytes([0xDE, 0xAD, 0xBE, 0xEF]).ToString(null, CultureInfo.InvariantCulture))
+        await Assert.That(FieldValueData.NewBytes([0xDE, 0xAD, 0xBE, 0xEF]).ToString(null, CultureInfo
+            .InvariantCulture))
             .IsEqualTo("DE AD BE EF");
     }
 
@@ -528,7 +546,8 @@ internal sealed class FieldValueTests
         await Assert.That(text).IsEqualTo("True");
     }
 
-    /// <summary>A destination too small for a bool makes the character format report false with nothing written.</summary>
+    /// <summary>A destination too small for a bool makes the character format report false with nothing
+    /// written.</summary>
     [Test]
     public async Task FieldValueDataTryFormatCharBoolInsufficientSpace()
     {
@@ -647,7 +666,8 @@ internal sealed class FieldValueTests
 
     /// <summary>ToString of the none value is the empty string.</summary>
     [Test]
-    public async Task FieldValueToStringNone() => await Assert.That(FieldValue.None.ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(string.Empty);
+    public async Task FieldValueToStringNone() => await Assert.That(FieldValue.None.ToString(null, CultureInfo
+        .InvariantCulture)).IsEqualTo(string.Empty);
 
     // === FieldValue.TryFormat ===
 
@@ -701,7 +721,8 @@ internal sealed class FieldValueTests
 
     // === FieldValue.Data: the default text of the data ===
 
-    /// <summary>Formatting the Data of a value that has a custom representation writes the data text, not the representation.</summary>
+    /// <summary>Formatting the Data of a value that has a custom representation writes the data text, not the
+    /// representation.</summary>
     [Test]
     public async Task DataTryFormatIgnoresTheCustomRepresentation()
     {
@@ -885,7 +906,8 @@ internal sealed class FieldValueTests
     public async Task CompareToIPv4VsIPv6AlwaysLess()
     {
         FieldValueData a = FieldValueData.NewIPv4(IPv4Address.FromBytes([255, 255, 255, 255]));
-        FieldValueData b = FieldValueData.NewIPv6(IPv6Address.FromBytes([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
+        FieldValueData b = FieldValueData.NewIPv6(IPv6Address.FromBytes([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            1]));
         await Assert.That(a.CompareTo(b)).IsLessThan(0);
         await Assert.That(b.CompareTo(a)).IsGreaterThan(0);
     }
@@ -940,7 +962,8 @@ internal sealed class FieldValueTests
         await Assert.That(size).IsEqualTo(5); // "False"
     }
 
-    /// <summary>The size of an I64 is an upper bound: not less than the text length, also for the smallest long.</summary>
+    /// <summary>The size of an I64 is an upper bound: not less than the text length, also for the smallest
+    /// long.</summary>
     [Test]
     public async Task FieldValueDataTryGetStringSizeI64ReturnsBoundedSize()
     {
@@ -950,7 +973,8 @@ internal sealed class FieldValueTests
         await Assert.That(size).IsGreaterThanOrEqualTo(val.ToString(null, CultureInfo.InvariantCulture).Length);
     }
 
-    /// <summary>The size of a U64 is an upper bound: not less than the text length, also for the largest ulong.</summary>
+    /// <summary>The size of a U64 is an upper bound: not less than the text length, also for the largest
+    /// ulong.</summary>
     [Test]
     public async Task FieldValueDataTryGetStringSizeU64ReturnsBoundedSize()
     {
@@ -981,7 +1005,8 @@ internal sealed class FieldValueTests
         await Assert.That(size).IsEqualTo(text.Length);
     }
 
-    /// <summary>Bytes have the exact size of their hex text with blanks between the pairs: four bytes are 11 characters.</summary>
+    /// <summary>Bytes have the exact size of their hex text with blanks between the pairs: four bytes are 11
+    /// characters.</summary>
     [Test]
     public async Task FieldValueDataTryGetStringSizeBytesReturnsExactLength()
     {
@@ -993,7 +1018,8 @@ internal sealed class FieldValueTests
         await Assert.That(size).IsEqualTo(11);
     }
 
-    /// <summary>A corrupt bytes length whose hex text would overflow an int makes the size query report false with size 0.</summary>
+    /// <summary>A corrupt bytes length whose hex text would overflow an int makes the size query report false with size
+    /// 0.</summary>
     [Test]
     public async Task FieldValueDataTryGetStringSizeBytesOverflowLengthReturnsFalse()
     {
@@ -1005,7 +1031,8 @@ internal sealed class FieldValueTests
         await Assert.That(size).IsEqualTo(0);
     }
 
-    /// <summary>The same corrupt bytes length makes the character and the UTF-8 format report false with nothing written.</summary>
+    /// <summary>The same corrupt bytes length makes the character and the UTF-8 format report false with nothing
+    /// written.</summary>
     [Test]
     public async Task FieldValueDataTryFormatBytesOverflowLengthReturnsFalse()
     {
@@ -1108,21 +1135,28 @@ internal sealed class FieldValueTests
         }
     }
 
-    /// <summary>The default text of each common type is the documented one, for example 11:22:33:44:55:66 for a MAC address.</summary>
+    /// <summary>The default text of each common type is the documented one, for example 11:22:33:44:55:66 for a MAC
+    /// address.</summary>
     [Test]
     public async Task FieldValueDataToStringKnownTexts()
     {
         await Assert.That(FieldValueData.None.ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(string.Empty);
         await Assert.That(FieldValueData.NewBool(true).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("True");
         await Assert.That(FieldValueData.NewBool(false).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("False");
-        await Assert.That(FieldValueData.NewI64(-1234567890L).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("-1234567890");
-        await Assert.That(FieldValueData.NewU64(9876543210UL).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("9876543210");
+        await Assert.That(FieldValueData.NewI64(-1234567890L).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(
+            "-1234567890");
+        await Assert.That(FieldValueData.NewU64(9876543210UL).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(
+            "9876543210");
         await Assert.That(FieldValueData.NewString("Hello").ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("Hello");
-        await Assert.That(FieldValueData.NewBytes(Array.Empty<byte>()).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(string.Empty);
-        await Assert.That(FieldValueData.NewBytes([0xDE, 0xAD, 0xBE, 0xEF]).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("DE AD BE EF");
-        await Assert.That(FieldValueData.NewMacAddress(new MacAddress(0x112233445566UL)).ToString(null, CultureInfo.InvariantCulture))
+        await Assert.That(FieldValueData.NewBytes(Array.Empty<byte>()).ToString(null, CultureInfo.InvariantCulture))
+            .IsEqualTo(string.Empty);
+        await Assert.That(FieldValueData.NewBytes([0xDE, 0xAD, 0xBE, 0xEF]).ToString(null, CultureInfo
+            .InvariantCulture)).IsEqualTo("DE AD BE EF");
+        await Assert.That(FieldValueData.NewMacAddress(new MacAddress(0x112233445566UL)).ToString(null, CultureInfo
+            .InvariantCulture))
             .IsEqualTo("11:22:33:44:55:66");
-        await Assert.That(FieldValueData.NewIPv4(new IPv4Address(0xC0A80101u)).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("192.168.1.1");
+        await Assert.That(FieldValueData.NewIPv4(new IPv4Address(0xC0A80101u)).ToString(null, CultureInfo
+            .InvariantCulture)).IsEqualTo("192.168.1.1");
     }
 
     /// <summary>ToString of a string value returns the stored string instance and does not copy it.</summary>
@@ -1161,7 +1195,8 @@ internal sealed class FieldValueTests
 
     // === FieldValue equality, comparison, formatting gaps ===
 
-    /// <summary>Equals with an object is true for an equal value and false for another type; equal values share the hash code.</summary>
+    /// <summary>Equals with an object is true for an equal value and false for another type; equal values share the
+    /// hash code.</summary>
     [Test]
     public async Task FieldValueEqualsObjectAndGetHashCode()
     {
@@ -1172,7 +1207,8 @@ internal sealed class FieldValueTests
         await Assert.That(a.GetHashCode()).IsEqualTo(b.GetHashCode());
     }
 
-    /// <summary>The four ordering operators follow the number order, also less-or-equal and greater-or-equal on equal values.</summary>
+    /// <summary>The four ordering operators follow the number order, also less-or-equal and greater-or-equal on equal
+    /// values.</summary>
     [Test]
     public async Task FieldValueComparisonOperators()
     {
@@ -1187,7 +1223,8 @@ internal sealed class FieldValueTests
         await Assert.That(lowCopy >= low).IsTrue();
     }
 
-    /// <summary>A destination too small for the custom representation makes the character format report false, nothing written.</summary>
+    /// <summary>A destination too small for the custom representation makes the character format report false, nothing
+    /// written.</summary>
     [Test]
     public async Task FieldValueTryFormatCustomRepInsufficientCharBuffer()
     {
@@ -1198,7 +1235,8 @@ internal sealed class FieldValueTests
         await Assert.That(written).IsEqualTo(0);
     }
 
-    /// <summary>A destination too small for the custom representation makes the UTF-8 format report false, nothing written.</summary>
+    /// <summary>A destination too small for the custom representation makes the UTF-8 format report false, nothing
+    /// written.</summary>
     [Test]
     public async Task FieldValueTryFormatCustomRepInsufficientUtf8Buffer()
     {
@@ -1209,7 +1247,8 @@ internal sealed class FieldValueTests
         await Assert.That(written).IsEqualTo(0);
     }
 
-    /// <summary>The ToString overload with a format provider ignores the provider and returns the same text as the plain one.</summary>
+    /// <summary>The ToString overload with a format provider ignores the provider and returns the same text as the
+    /// plain one.</summary>
     [Test]
     public async Task FieldValueToStringWithFormatProvider()
     {
@@ -1236,7 +1275,8 @@ internal sealed class FieldValueTests
         await Assert.That(u64b).IsEqualTo(9UL);
     }
 
-    /// <summary>An IPv6 address, an EUI-64 identifier, and a UUID convert implicitly to values of their own types.</summary>
+    /// <summary>An IPv6 address, an EUI-64 identifier, and a UUID convert implicitly to values of their own
+    /// types.</summary>
     [Test]
     public async Task FieldValueImplicitAddressTypes()
     {
@@ -1302,7 +1342,8 @@ internal sealed class FieldValueTests
         await Assert.That(text).IsEqualTo("lazy-value");
     }
 
-    /// <summary>Equals with an object is true for an equal union and false for another type; equal unions share the hash code.</summary>
+    /// <summary>Equals with an object is true for an equal union and false for another type; equal unions share the
+    /// hash code.</summary>
     [Test]
     public async Task FieldValueDataEqualsObjectAndGetHashCode()
     {
@@ -1325,7 +1366,8 @@ internal sealed class FieldValueTests
         await Assert.That(high >= low).IsTrue();
     }
 
-    /// <summary>A MAC address orders before an EUI-64 identifier that starts with the same bytes, and the reverse holds.</summary>
+    /// <summary>A MAC address orders before an EUI-64 identifier that starts with the same bytes, and the reverse
+    /// holds.</summary>
     [Test]
     public async Task FieldValueDataCompareToMacAddressVsEui64()
     {
@@ -1337,7 +1379,8 @@ internal sealed class FieldValueTests
         await Assert.That(euiVal.CompareTo(macVal)).IsGreaterThan(0);
     }
 
-    /// <summary>Values whose types have no common order (a string and a U64) are never ordered as equal: the type order decides.</summary>
+    /// <summary>Values whose types have no common order (a string and a U64) are never ordered as equal: the type order
+    /// decides.</summary>
     [Test]
     public async Task FieldValueDataCompareToIncompatibleTypesUsesTypeOrder()
     {
@@ -1354,9 +1397,12 @@ internal sealed class FieldValueTests
         Eui64 eui = Eui64.FromBytes(new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08 });
         Uuid uuid = Uuid.FromBytes(new byte[16]);
         Timestamp ts = Timestamp.FromSecs(5);
-        await Assert.That(FieldValueData.NewIPv6(ipv6).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(ipv6.Format());
-        await Assert.That(FieldValueData.NewEui64(eui).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(eui.Format());
-        await Assert.That(FieldValueData.NewUuid(uuid).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(uuid.Format());
+        await Assert.That(FieldValueData.NewIPv6(ipv6).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(ipv6
+            .Format());
+        await Assert.That(FieldValueData.NewEui64(eui).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(eui
+            .Format());
+        await Assert.That(FieldValueData.NewUuid(uuid).ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(uuid
+            .Format());
         await Assert.That(FieldValueData.NewTimestamp(ts).ToString(null, CultureInfo.InvariantCulture))
             .IsEqualTo(ts.ToString(null, CultureInfo.InvariantCulture));
     }
@@ -1411,7 +1457,8 @@ internal sealed class FieldValueTests
         }
     }
 
-    /// <summary>A too small character or UTF-8 destination makes the string format report false with nothing written.</summary>
+    /// <summary>A too small character or UTF-8 destination makes the string format report false with nothing
+    /// written.</summary>
     [Test]
     public async Task FieldValueDataTryFormatStringInsufficientBuffers()
     {
@@ -1424,7 +1471,8 @@ internal sealed class FieldValueTests
         await Assert.That(byteWritten).IsEqualTo(0);
     }
 
-    /// <summary>A UTF-8 destination of 3 bytes is too small for True: the format reports false with nothing written.</summary>
+    /// <summary>A UTF-8 destination of 3 bytes is too small for True: the format reports false with nothing
+    /// written.</summary>
     [Test]
     public async Task FieldValueDataTryFormatBoolUtf8InsufficientSpace()
     {
@@ -1434,7 +1482,8 @@ internal sealed class FieldValueTests
         await Assert.That(written).IsEqualTo(0);
     }
 
-    /// <summary>A UTF-8 destination of 4 bytes is too small for the hex text of four bytes: the format reports false.</summary>
+    /// <summary>A UTF-8 destination of 4 bytes is too small for the hex text of four bytes: the format reports
+    /// false.</summary>
     [Test]
     public async Task FieldValueDataTryFormatBytesUtf8InsufficientSpace()
     {
@@ -1444,17 +1493,22 @@ internal sealed class FieldValueTests
         await Assert.That(written).IsEqualTo(0);
     }
 
-    /// <summary>The size query succeeds for IPv6, EUI-64, UUID, and timestamp values and returns a positive size.</summary>
+    /// <summary>The size query succeeds for IPv6, EUI-64, UUID, and timestamp values and returns a positive
+    /// size.</summary>
     [Test]
     public async Task FieldValueDataTryGetStringSizeIPv6Eui64UuidTimestamp()
     {
-        await Assert.That(FieldValueData.NewIPv6(IPv6Address.FromBytes(new byte[16])).TryGetStringSize(default, null, out int ipv6Size)).IsTrue();
+        await Assert.That(FieldValueData.NewIPv6(IPv6Address.FromBytes(new byte[16])).TryGetStringSize(default, null,
+            out int ipv6Size)).IsTrue();
         await Assert.That(ipv6Size).IsGreaterThan(0);
-        await Assert.That(FieldValueData.NewEui64(Eui64.FromBytes(new byte[8])).TryGetStringSize(default, null, out int euiSize)).IsTrue();
+        await Assert.That(FieldValueData.NewEui64(Eui64.FromBytes(new byte[8])).TryGetStringSize(default, null,
+            out int euiSize)).IsTrue();
         await Assert.That(euiSize).IsGreaterThan(0);
-        await Assert.That(FieldValueData.NewUuid(Uuid.FromBytes(new byte[16])).TryGetStringSize(default, null, out int uuidSize)).IsTrue();
+        await Assert.That(FieldValueData.NewUuid(Uuid.FromBytes(new byte[16])).TryGetStringSize(default, null,
+            out int uuidSize)).IsTrue();
         await Assert.That(uuidSize).IsGreaterThan(0);
-        await Assert.That(FieldValueData.NewTimestamp(Timestamp.FromSecs(1)).TryGetStringSize(default, null, out int tsSize)).IsTrue();
+        await Assert.That(FieldValueData.NewTimestamp(Timestamp.FromSecs(1)).TryGetStringSize(default, null,
+            out int tsSize)).IsTrue();
         await Assert.That(tsSize).IsGreaterThan(0);
     }
 
@@ -1488,7 +1542,8 @@ internal sealed class FieldValueTests
         await Assert.That(uuidVal.GetHashCode()).IsNotEqualTo(0);
     }
 
-    /// <summary>The UTF-8 format, the ToString overload, and the size query of the Data of a value with a custom representation give the data text.</summary>
+    /// <summary>The UTF-8 format, the ToString overload, and the size query of the Data of a value with a custom
+    /// representation give the data text.</summary>
     [Test]
     public async Task DataUtf8TryFormatToStringOverloadAndStringSize()
     {
@@ -1508,7 +1563,8 @@ internal sealed class FieldValueTests
         await Assert.That(overload).IsEqualTo("99");
     }
 
-    /// <summary>CompareTo and Equals give the expected order for pairs of each type with its own comparison branch, and F64 against I64 and U64.</summary>
+    /// <summary>CompareTo and Equals give the expected order for pairs of each type with its own comparison branch, and
+    /// F64 against I64 and U64.</summary>
     [Test]
     public async Task FieldValueDataMatrixExercisesCompareToAndEqualsSwitchArms()
     {
@@ -1553,7 +1609,8 @@ internal sealed class FieldValueTests
         await Assert.That(FieldValueData.NewF64(2).CompareTo(FieldValueData.NewU64(1))).IsGreaterThan(0);
     }
 
-    /// <summary>A lazy string formats to its built text through both formats and both ToString forms; a too small destination reports false.</summary>
+    /// <summary>A lazy string formats to its built text through both formats and both ToString forms; a too small
+    /// destination reports false.</summary>
     [Test]
     public async Task FieldValueDataLazyStringFormattingPaths()
     {
@@ -1585,7 +1642,8 @@ internal sealed class FieldValueTests
         await Assert.That(smallUtf8Written).IsEqualTo(0);
     }
 
-    /// <summary>Bytes created from non-array memory are copied, so changing the source afterwards does not change the value.</summary>
+    /// <summary>Bytes created from non-array memory are copied, so changing the source afterwards does not change the
+    /// value.</summary>
     [Test]
     public async Task FieldValueDataNewBytesCopyPathReturnsIndependentBuffer()
     {
@@ -1624,7 +1682,8 @@ internal sealed class FieldValueTests
     }
 
     /// <summary>
-    /// Returns a copy of <paramref name="value"/> whose private reference slot holds <paramref name="refValue"/>, to reach the
+    /// Returns a copy of <paramref name="value"/> whose private reference slot holds <paramref name="refValue"/>, to
+    /// reach the
     /// guards against a corrupt union.
     /// </summary>
     /// <param name="value">The union to copy.</param>
@@ -1641,7 +1700,8 @@ internal sealed class FieldValueTests
     }
 
     /// <summary>
-    /// Returns a copy of <paramref name="value"/> whose packed bytes length is <paramref name="length"/>, to reach the overflow
+    /// Returns a copy of <paramref name="value"/> whose packed bytes length is <paramref name="length"/>, to reach the
+    /// overflow
     /// guards of the hex text size.
     /// </summary>
     /// <param name="value">A bytes union to copy.</param>
@@ -1658,7 +1718,8 @@ internal sealed class FieldValueTests
         return (FieldValueData)boxed;
     }
 
-    /// <summary>A union whose reference slot holds a foreign object reports the type None, formats nothing, and has size 0.</summary>
+    /// <summary>A union whose reference slot holds a foreign object reports the type None, formats nothing, and has
+    /// size 0.</summary>
     [Test]
     public async Task FieldValueDataCorruptRefFallbackClassificationAndFormatting()
     {
@@ -1679,7 +1740,8 @@ internal sealed class FieldValueTests
         await Assert.That(size).IsEqualTo(0);
     }
 
-    /// <summary>Strings with equal text in different instances, lazy strings, bytes, bools, and none values with a foreign reference are equal.</summary>
+    /// <summary>Strings with equal text in different instances, lazy strings, bytes, bools, and none values with a
+    /// foreign reference are equal.</summary>
     [Test]
     public async Task FieldValueDataEqualsStringLazyAndScalarSwitchArms()
     {
@@ -1707,7 +1769,8 @@ internal sealed class FieldValueTests
         await Assert.That(noneA.Equals(noneB)).IsTrue();
     }
 
-    /// <summary>Strings and bytes with equal content in different instances are equal, different content is unequal, also through Equals(object).</summary>
+    /// <summary>Strings and bytes with equal content in different instances are equal, different content is unequal,
+    /// also through Equals(object).</summary>
     [Test]
     public async Task FieldValueDataEqualsStringAndBytesSwitchArms()
     {
@@ -1734,7 +1797,8 @@ internal sealed class FieldValueTests
         await Assert.That(bytesLeftVal.Equals((object)bytesRightVal)).IsTrue();
     }
 
-    /// <summary>The private string extraction gives the empty string for a foreign object and the built text for a lazy string.</summary>
+    /// <summary>The private string extraction gives the empty string for a foreign object and the built text for a lazy
+    /// string.</summary>
     [Test]
     public async Task FieldValueDataExtractStringPrivatePaths()
     {

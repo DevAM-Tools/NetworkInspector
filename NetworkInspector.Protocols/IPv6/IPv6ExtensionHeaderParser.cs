@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -21,7 +22,8 @@ namespace NetworkInspector.Protocols;
 /// can neither read out of range nor cause a large allocation. The walk is limited to
 /// <see cref="IPv6Protocol.MaxExtensionHeaders"/> headers.
 /// </para>
-/// <para><b>Thread-safety:</b> stateless; safe for concurrent use. It appends fields only to the container it is given.</para>
+/// <para><b>Thread-safety:</b> stateless; safe for concurrent use. It appends fields only to the container it is
+/// given.</para>
 /// <para>
 /// Raw byte fields (unknown routing data, unknown options, reserved bytes, the AH ICV) are copied with
 /// <c>ToArray</c>: the parser receives a <see cref="ReadOnlySpan{T}"/>, which cannot be stored in a field value that
@@ -86,7 +88,8 @@ internal static class IPv6ExtensionHeaderParser
             {
                 case IPv6Protocol.NhHopByHop:
                     {
-                        (byte nextHdr, int consumed) = _ParseHopByHopOptions(protoField, data, offset, remaining, in fields);
+                        (byte nextHdr, int consumed) = _ParseHopByHopOptions(protoField, data, offset, remaining,
+                            in fields);
                         if (consumed == 0)
                         {
                             return;
@@ -97,7 +100,8 @@ internal static class IPv6ExtensionHeaderParser
                     }
                 case IPv6Protocol.NhDestination:
                     {
-                        (byte nextHdr, int consumed) = _ParseDestinationOptions(protoField, data, offset, remaining, in fields);
+                        (byte nextHdr, int consumed) = _ParseDestinationOptions(protoField, data, offset, remaining,
+                            in fields);
                         if (consumed == 0)
                         {
                             return;
@@ -108,7 +112,8 @@ internal static class IPv6ExtensionHeaderParser
                     }
                 case IPv6Protocol.NhRouting:
                     {
-                        (byte nextHdr, int consumed) = _ParseRoutingHeader(protoField, data, offset, remaining, in fields);
+                        (byte nextHdr, int consumed) = _ParseRoutingHeader(protoField, data, offset, remaining,
+                            in fields);
                         if (consumed == 0)
                         {
                             return;
@@ -119,7 +124,8 @@ internal static class IPv6ExtensionHeaderParser
                     }
                 case IPv6Protocol.NhFragment:
                     {
-                        (byte nextHdr, int consumed) = _ParseFragmentHeader(protoField, data, offset, remaining, in fields);
+                        (byte nextHdr, int consumed) = _ParseFragmentHeader(protoField, data, offset, remaining,
+                            in fields);
                         if (consumed == 0)
                         {
                             return;
@@ -387,17 +393,20 @@ internal static class IPv6ExtensionHeaderParser
 
     /// <summary>
     /// Tells whether a fragment header describes a real fragment: a fragment offset other than 0 or the More Fragments
-    /// flag set. A header with offset 0 and no More flag is an "atomic fragment" (RFC 8200 section 4.5) that carries the
+    /// flag set. A header with offset 0 and no More flag is an "atomic fragment" (RFC 8200 section 4.5) that carries
+    /// the
     /// whole datagram and needs no reassembly. The single definition used by the chain walks of this parser and of
     /// <see cref="IPv6Protocol"/>.
     /// </summary>
-    /// <param name="offsetFlagsWord">The 16-bit word at byte 2 of the fragment header (offset, reserved bits, M flag).</param>
+    /// <param name="offsetFlagsWord">The 16-bit word at byte 2 of the fragment header (offset, reserved bits, M
+    /// flag).</param>
     internal static bool IsRealFragment(ushort offsetFlagsWord) =>
         (offsetFlagsWord & (_FragOffsetMask | _FragMoreMask)) != 0;
 
     /// <summary>
     /// Parses a Fragment Header (fixed 8 bytes). Returns (nextHeader, 8) or (0, 0) on failure.
-    /// Layout (RFC 8200 section 4.5): next header, reserved octet, fragment offset (13 bits) + 2 reserved bits + M flag,
+    /// Layout (RFC 8200 section 4.5): next header, reserved octet, fragment offset (13 bits) + 2 reserved bits + M
+    /// flag,
     /// 32-bit identification. The fragment offset is reported in 8-octet units, as on the wire.
     /// </summary>
     private static (byte NextHeader, int Consumed) _ParseFragmentHeader(
@@ -499,7 +508,8 @@ internal static class IPv6ExtensionHeaderParser
 
     /// <summary>
     /// Parses an ESP header (SPI + Seq only). Appends nothing when fewer than 8 bytes remain. The bytes after the
-    /// first 8 are ciphertext (and trailer/ICV) that cannot be split without the security association, so the chain walk
+    /// first 8 are ciphertext (and trailer/ICV) that cannot be split without the security association, so the chain
+    /// walk
     /// ends here whether or not the header was present.
     /// </summary>
     private static void _ParseEspHeader(

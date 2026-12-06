@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents;
 
@@ -9,10 +10,14 @@ internal readonly record struct SlotResult(bool Entered, string? Refusal);
 
 /// <summary>Counts agent requests in flight and hands free slots to waiting requests in arrival order.</summary>
 /// <remarks>
-/// Thread safety: a Lock guards the count and the waiter queue (short sections, no await, allocation, or callback inside; waiters
-/// are completed after the lock is released). A waiter waits on its TaskCompletionSource with WaitAsync(wait, timeProvider, token).
-/// The ceilings are read once per call from live limits, so a changed setting applies to the next request. Waiting is the design
-/// here (blocking hand-off), the last primitive of Section 4.3, chosen because the owner wants clients to wait, not fail at once.
+/// Thread safety: a Lock guards the count and the waiter queue (short sections, no await, allocation, or callback
+/// inside; waiters
+/// are completed after the lock is released). A waiter waits on its TaskCompletionSource with WaitAsync(wait,
+/// timeProvider, token).
+/// The ceilings are read once per call from live limits, so a changed setting applies to the next request. Waiting is
+/// the design
+/// here (blocking hand-off), the last primitive of Section 4.3, chosen because the owner wants clients to wait, not
+/// fail at once.
 /// Related: <see cref="AgentLimitsMiddleware"/> (the one caller).
 /// </remarks>
 /// <param name="connections">The live holder of agent.connections.</param>
@@ -71,7 +76,8 @@ internal sealed class AgentSlots(Limit connections, Limit connectionWait, TimePr
         }
 
         // All taken: queue a waiter (allocated before the lock), then wait outside it.
-        LinkedListNode<TaskCompletionSource> node = new(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        LinkedListNode<TaskCompletionSource> node = new(new TaskCompletionSource(TaskCreationOptions
+            .RunContinuationsAsynchronously));
         lock (_Lock)
         {
             if (_InUse < connections.Ceiling)
@@ -88,7 +94,8 @@ internal sealed class AgentSlots(Limit connections, Limit connectionWait, TimePr
         {
             await (wait.IsOff
                 ? node.Value.Task.WaitAsync(cancellationToken)
-                : node.Value.Task.WaitAsync(TimeSpan.FromMilliseconds(wait.Value), time, cancellationToken)).ConfigureAwait(false);
+                : node.Value.Task.WaitAsync(TimeSpan.FromMilliseconds(wait.Value), time, cancellationToken))
+                    .ConfigureAwait(false);
             return new SlotResult(true, null);
         }
         catch (TimeoutException)

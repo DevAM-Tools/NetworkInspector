@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SignalMessage;
 
@@ -8,7 +9,8 @@ internal sealed class SignalEnumTableBuilderTests
     [Test]
     public async Task TryBuild_Empty_ReturnsNone()
     {
-        bool ok = SignalEnumTableBuilder.TryBuild(null, bitLength: 8, maxEnumValues: 4096, out SignalEnumTable table, out string? error);
+        bool ok = SignalEnumTableBuilder.TryBuild(null, bitLength: 8, maxEnumValues: 4096, out SignalEnumTable table,
+            out string? error);
         await Assert.That(ok).IsTrue();
         await Assert.That(error).IsNull();
         await Assert.That(table.Kind).IsEqualTo(SignalEnumKind.None);
@@ -24,7 +26,8 @@ internal sealed class SignalEnumTableBuilderTests
             [2] = "Error",
         };
 
-        bool ok = SignalEnumTableBuilder.TryBuild(map, bitLength: 8, maxEnumValues: 4096, out SignalEnumTable table, out string? error);
+        bool ok = SignalEnumTableBuilder.TryBuild(map, bitLength: 8, maxEnumValues: 4096, out SignalEnumTable table,
+            out string? error);
         await Assert.That(ok).IsTrue();
         await Assert.That(error).IsNull();
         await Assert.That(table.Kind).IsEqualTo(SignalEnumKind.DenseLow);
@@ -43,7 +46,8 @@ internal sealed class SignalEnumTableBuilderTests
             [15] = "Error",
         };
 
-        bool ok = SignalEnumTableBuilder.TryBuild(map, bitLength: 4, maxEnumValues: 4096, out SignalEnumTable table, out string? error);
+        bool ok = SignalEnumTableBuilder.TryBuild(map, bitLength: 4, maxEnumValues: 4096, out SignalEnumTable table,
+            out string? error);
         await Assert.That(ok).IsTrue();
         await Assert.That(error).IsNull();
         await Assert.That(table.Kind).IsEqualTo(SignalEnumKind.DenseHigh);
@@ -63,7 +67,8 @@ internal sealed class SignalEnumTableBuilderTests
             [5] = "B",
         };
 
-        bool ok = SignalEnumTableBuilder.TryBuild(map, bitLength: 8, maxEnumValues: 4096, out SignalEnumTable table, out string? error);
+        bool ok = SignalEnumTableBuilder.TryBuild(map, bitLength: 8, maxEnumValues: 4096, out SignalEnumTable table,
+            out string? error);
         await Assert.That(ok).IsTrue();
         await Assert.That(table.Kind).IsEqualTo(SignalEnumKind.Sparse);
         await Assert.That(table.TryGetName(5, out string? name)).IsTrue();

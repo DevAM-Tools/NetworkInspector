@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// The payload categories that carry their own structure on the wire: TLV-encoded lists and structures with all eight wire
-/// types, unions with their length and selector fields, and bitfields with named bits. Every test builds a small service
+/// The payload categories that carry their own structure on the wire: TLV-encoded lists and structures with all eight
+/// wire
+/// types, unions with their length and selector fields, and bitfields with named bits. Every test builds a small
+/// service
 /// description in JSON, sends one UDP datagram and reads the typed fields back by their registered names.
 /// </summary>
 internal sealed class SomeIpTlvTests : SomeIpPayloadKit
@@ -389,7 +392,8 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
             _Bitfield("le_t", 16, """{"15":{"name":"high"}}""", ",\"byte_order\":\"little_endian\""));
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, types));
 
-        Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U64(0x8000000000000000UL).U8(0x09).U8(0x80).ToArray(), messageType: 0x80));
+        Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U64(0x8000000000000000UL).U8(0x09).U8(0x80).ToArray(),
+            messageType: 0x80));
 
         await Assert.That(Bools(s, packet, OutName("wide", "wide.top"))).IsEquivalentTo(One(true));
         await Assert.That(Bools(s, packet, OutName("wide", "wide.bottom"))).IsEquivalentTo(One(false));
@@ -444,8 +448,10 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
         Random random = new(20260101);
         int parsed = 0;
 
-        // Every member of every service, as request, response and notification, with payloads of every length up to 40 bytes
-        // filled from a fixed seed: the decoder meets lengths that are too small, exactly right, and too large, and declared
+        // Every member of every service, as request, response and notification, with payloads of every length up to 40
+        // bytes
+        // filled from a fixed seed: the decoder meets lengths that are too small, exactly right, and too large, and
+        // declared
         // lengths that are arbitrary, which is what the format hands a parser that trusts nothing.
         using JsonDocument document = JsonDocument.Parse(json);
         foreach (JsonElement service in document.RootElement.GetProperty("services").EnumerateArray())
@@ -467,7 +473,8 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
                         {
                             byte[] payload = new byte[length];
                             random.NextBytes(payload);
-                            byte[] message = SomeIpBytes.Message(serviceId, id.GetUInt16(), payload, messageType: messageType, interfaceVersion: major);
+                            byte[] message = SomeIpBytes.Message(serviceId, id.GetUInt16(), payload,
+                                messageType: messageType, interfaceVersion: major);
                             Packet packet = s.Parse(SomeIpFrames.Udp(message));
                             packet.MaterializeAll();
                             parsed++;
@@ -491,7 +498,8 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
             _ = s.ParseAt(capture.Frames[i], SomeIpMixedCapture.TimeOf(i));
         }
 
-        // Each frame is flipped at a few random positions and re-parsed under its own id: the tree of a damaged message may differ,
+        // Each frame is flipped at a few random positions and re-parsed under its own id: the tree of a damaged message
+        // may differ,
         // but parsing and materializing it must neither throw nor hang.
         int mutated = 0;
         for (int i = 0; i < capture.Frames.Count; i++)
@@ -516,14 +524,16 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
     [Test]
     public async Task AnArrayAtTheLargestNodeLimitWithMetadataStaysWithinTheHostFieldCap()
     {
-        // 60,000 nodes is the largest allowed limit; with the metadata view every element also carries a type node, so the tree
+        // 60,000 nodes is the largest allowed limit; with the metadata view every element also carries a type node, so
+        // the tree
         // would exceed the 65,533 fields a packet may hold. The host must report that instead of throwing.
         string methods = Method(1, "huge", "[]", Sites(Site("v", "bytes_t")));
         string types = ArrayType("bytes_t", "uint8");
         using SomeIpTestStack s = SomeIpTestStack.Create(
             Json(methods, types), ("someip.max_payload_nodes", SettingValue.U64(60_000)), ("someip.show_type_metadata", SettingValue.Bool(true)));
         SomeIpBytes body = new SomeIpBytes().U32(40_000).Fill(1, 40_000);
-        List<byte[]> fragments = SomeIpFrames.FragmentedUdp(SomeIpBytes.Message(ServiceId, 1, body.ToArray(), messageType: 0x80), 40000, 30490);
+        List<byte[]> fragments = SomeIpFrames.FragmentedUdp(SomeIpBytes.Message(ServiceId, 1, body.ToArray(),
+            messageType: 0x80), 40000, 30490);
         Packet last = null!;
         foreach (byte[] fragment in fragments)
         {
@@ -539,8 +549,10 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
     [Test]
     public async Task TheDeepestAllowedTypeChainDecodesOnAWorkerThreadWithoutExhaustingTheStack()
     {
-        // someip.max_type_depth reaches at most 128. The chain holds 127 nested structures and a leaf inside the last one: that is the
-        // deepest a decode reaches at the upper end of the range. The decode runs on a thread-pool thread with its default stack.
+        // someip.max_type_depth reaches at most 128. The chain holds 127 nested structures and a leaf inside the last
+        // one: that is the
+        // deepest a decode reaches at the upper end of the range. The decode runs on a thread-pool thread with its
+        // default stack.
         List<string> types = [];
         for (int i = 1; i < 127; i++)
         {
@@ -549,7 +561,8 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
 
         types.Add(StructType("level127", Site("leaf", "uint8")));
         string methods = Method(1, "deep", Sites(Site("top", "level1")), "[]", Transform(structLength: 0));
-        using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, string.Join(",", types)), ("someip.max_type_depth", SettingValue.U64(128)));
+        using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, string.Join(",", types)), ("someip.max_type_depth", SettingValue.U64(
+            128)));
         byte[] frame = UdpFrame([42]);
 
         int nodes = await Task.Run(() =>

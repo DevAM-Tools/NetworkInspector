@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -86,7 +87,8 @@ internal sealed class GhostSetDropTests
     [Test]
     public async Task TwoQueueCache_ExposesTheGhostDropCount_AndClearResetsIt()
     {
-        // Budget 4 with A1in 4 and a ghost budget of 2: the second insert evicts the first entry (weight 3), which is too heavy
+        // Budget 4 with A1in 4 and a ghost budget of 2: the second insert evicts the first entry (weight 3), which is
+        // too heavy
         // for the ghost budget, so the ghost set drops it and the cache reports it.
         TwoQueueCache<int, int> cache = TwoQueueCache.Create2QCustom<int, int>(4, 4, 2, new ValueIsWeightWeigher());
         cache.Put(1, 3);

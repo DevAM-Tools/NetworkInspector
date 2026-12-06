@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -75,7 +76,8 @@ internal sealed class UdpBasicTests
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
         UdpLayer udp = new(1000, 2000);
 
-        byte[] frame = FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
+        byte[] frame = FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>
+            .Empty);
 
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)

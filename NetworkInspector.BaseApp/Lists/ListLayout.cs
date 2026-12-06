@@ -1,16 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
 /// <summary>
-/// The pure geometry of one list size: clamps positions, moves by pixels, computes the rendered window, maps the scroll bar, and
+/// The pure geometry of one list size: clamps positions, moves by pixels, computes the rendered window, maps the scroll
+/// bar, and
 /// moves the keyboard row. Allocation-free; no state beyond its constructor arguments.
 /// </summary>
 /// <remarks>
 /// Invariant: every double that becomes a row is compared with the rows left before the cast; additions near
-/// <see cref="long.MaxValue"/> saturate. Perf: walks at most <see cref="MaxWalkRows"/> rows per call; a longer move jumps by the
-/// estimated height of the row it reached (exact for fixed heights, the average for measured heights above the threshold of
-/// <see cref="MeasuredRowHeights"/>). No pixel position of the whole list exists, so no sum over all rows is ever needed and no
+/// <see cref="long.MaxValue"/> saturate. Perf: walks at most <see cref="MaxWalkRows"/> rows per call; a longer move
+/// jumps by the
+/// estimated height of the row it reached (exact for fixed heights, the average for measured heights above the
+/// threshold of
+/// <see cref="MeasuredRowHeights"/>). No pixel position of the whole list exists, so no sum over all rows is ever
+/// needed and no
 /// element height depends on the count (decision docs/decisions/list-row-heights.md).
 /// Thread safety: immutable; the height model it reads is the owner's and not thread-safe, so use it on one context.
 /// </remarks>
@@ -38,8 +43,10 @@ internal readonly struct ListLayout
 
     /// <summary>Creates the geometry.</summary>
     /// <param name="count">Rows in the list, 0 or more.</param>
-    /// <param name="viewport">Visible height in px, already checked by <see cref="ListInput"/>; 0 before the first report.</param>
-    /// <param name="heights">The height model; the layout clamps what it returns to 1 to <see cref="ListInput.MaxRowHeight"/> px.</param>
+    /// <param name="viewport">Visible height in px, already checked by <see cref="ListInput"/>; 0 before the first
+    /// report.</param>
+    /// <param name="heights">The height model; the layout clamps what it returns to 1 to
+    /// <see cref="ListInput.MaxRowHeight"/> px.</param>
     /// <exception cref="ArgumentOutOfRangeException">A negative count or viewport (a caller bug).</exception>
     /// <exception cref="ArgumentNullException"><paramref name="heights"/> is null.</exception>
     internal ListLayout(long count, double viewport, IRowHeights heights)
@@ -62,10 +69,12 @@ internal readonly struct ListLayout
     /// <summary>The first position: row 0 at the view top.</summary>
     internal static ListPosition Start => new(0, 0);
 
-    /// <summary>The last position: the last row's bottom on the view's bottom; <see cref="Start"/> when all rows fit.</summary>
+    /// <summary>The last position: the last row's bottom on the view's bottom; <see cref="Start"/> when all rows
+    /// fit.</summary>
     internal ListPosition Max { get; }
 
-    /// <summary>The height of a row from the model, clamped to 1 to 10,000 px (a model that answers NaN gets 1 px).</summary>
+    /// <summary>The height of a row from the model, clamped to 1 to 10,000 px (a model that answers NaN gets 1
+    /// px).</summary>
     /// <param name="row">The row.</param>
     /// <returns>The height in px.</returns>
     internal double Height(long row)
@@ -76,7 +85,8 @@ internal readonly struct ListLayout
             : ListInput.MinRowHeight;
     }
 
-    /// <summary>Clamps a position into <see cref="Start"/> to <see cref="Max"/> with an offset inside its row.</summary>
+    /// <summary>Clamps a position into <see cref="Start"/> to <see cref="Max"/> with an offset inside its
+    /// row.</summary>
     /// <param name="position">The position.</param>
     /// <returns>The clamped position.</returns>
     internal ListPosition Clamp(ListPosition position)
@@ -93,7 +103,8 @@ internal readonly struct ListLayout
     /// <returns>The new position.</returns>
     internal ListPosition Move(ListPosition position, double pixels)
     {
-        // The start may lie beyond Max (a row put at the top to move from, as Reveal and a replace do): only its row and offset
+        // The start may lie beyond Max (a row put at the top to move from, as Reveal and a replace do): only its row
+        // and offset
         // are made valid before the move; the result is clamped to Max.
         ListPosition from = _ClampRow(position);
         if (pixels == 0 || !double.IsFinite(pixels))
@@ -106,7 +117,8 @@ internal readonly struct ListLayout
             : _MoveUp(from, -pixels));
     }
 
-    /// <summary>The rows to render for a position: visible rows plus Lead/Trail (or Rest when <paramref name="direction"/> is 0).</summary>
+    /// <summary>The rows to render for a position: visible rows plus Lead/Trail (or Rest when
+    /// <paramref name="direction"/> is 0).</summary>
     /// <param name="position">The position (clamped first).</param>
     /// <param name="direction">-1 moving toward the start, +1 toward the end, 0 before the first move.</param>
     /// <returns>The window.</returns>
@@ -182,7 +194,8 @@ internal readonly struct ListLayout
             : Clamp(_Heights.FromScrollFraction(double.IsFinite(share) ? Math.Max(share, 0) : 0, Count, Viewport));
     }
 
-    /// <summary>The thumb length as a share of the track: viewport / (Count × estimated height of the last row), at most 1.</summary>
+    /// <summary>The thumb length as a share of the track: viewport / (Count × estimated height of the last row), at
+    /// most 1.</summary>
     /// <returns>The share; 0 for an empty list.</returns>
     internal double ThumbShare()
     {
@@ -201,7 +214,8 @@ internal readonly struct ListLayout
     /// <returns>The position.</returns>
     internal ListPosition At(long row) => Clamp(new ListPosition(row, 0));
 
-    /// <summary>The pixels from the view top to the top of <paramref name="row"/>: negative above the view; infinite when the row
+    /// <summary>The pixels from the view top to the top of <paramref name="row"/>: negative above the view; infinite
+    /// when the row
     /// is more than <see cref="MaxWindowRows"/> rows away (it is out of view either way).</summary>
     /// <param name="position">The position.</param>
     /// <param name="row">The row.</param>
@@ -239,7 +253,8 @@ internal readonly struct ListLayout
         return -above;
     }
 
-    /// <summary>The position closest to <paramref name="position"/> that shows <paramref name="row"/> whole (least movement).</summary>
+    /// <summary>The position closest to <paramref name="position"/> that shows <paramref name="row"/> whole (least
+    /// movement).</summary>
     /// <param name="position">The current position.</param>
     /// <param name="row">The row to show.</param>
     /// <returns>The position.</returns>
@@ -266,7 +281,8 @@ internal readonly struct ListLayout
     }
 
     /// <summary>The keyboard row after <paramref name="times"/> presses of <paramref name="key"/>.</summary>
-    /// <param name="active">The current keyboard row; null selects the top row of <paramref name="position"/> on the first press
+    /// <param name="active">The current keyboard row; null selects the top row of <paramref name="position"/> on the
+    /// first press
     /// of a move key (Home and End still go to their end).</param>
     /// <param name="position">The position.</param>
     /// <param name="key">The key.</param>
@@ -316,7 +332,8 @@ internal readonly struct ListLayout
         ? left.Row.CompareTo(right.Row)
         : left.Offset.CompareTo(right.Offset);
 
-    /// <summary>A position with its row inside 0 to Count − 1 and its offset inside that row (finite, 0 or more, below its height);
+    /// <summary>A position with its row inside 0 to Count − 1 and its offset inside that row (finite, 0 or more, below
+    /// its height);
     /// not clamped to <see cref="Max"/>.</summary>
     /// <param name="position">The position.</param>
     /// <returns>The valid position; <see cref="Start"/> for an empty list.</returns>

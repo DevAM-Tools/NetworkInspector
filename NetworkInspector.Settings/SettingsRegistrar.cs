@@ -1,9 +1,11 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
 /// <summary>
-/// A <see langword="ref struct"/> facade for registering settings during the setup of a component and for the option settings of
+/// A <see langword="ref struct"/> facade for registering settings during the setup of a component and for the option
+/// settings of
 /// short-lived requests.
 /// <para>
 /// Because this is a <see langword="ref struct"/>, it cannot be stored as a field,
@@ -18,18 +20,23 @@ namespace NetworkInspector.Settings;
 /// <para>
 /// Exceptions: every registering member forwards to <see cref="SettingsManager.RegisterGroup"/> or
 /// <see cref="SettingsManager.RegisterSetting"/> and surfaces what they throw (an invalid name or UI name, a duplicate
-/// name, a setting that belongs to another manager). The typed members first build the <see cref="Setting"/> through the
-/// matching <c>Setting</c> factory, whose checks (an invalid name or UI name, invalid min/max/default constraints) throw before
+/// name, a setting that belongs to another manager). The typed members first build the <see cref="Setting"/> through
+/// the
+/// matching <c>Setting</c> factory, whose checks (an invalid name or UI name, invalid min/max/default constraints)
+/// throw before
 /// the manager is touched. The typed members always use the factory default for the setting activation
-/// (<see cref="SettingActivation.Immediate"/>); a component that needs another activation passes a prepared <see cref="Setting"/>
-/// to <see cref="RegisterSetting"/>. A <c>default(SettingsRegistrar)</c> throws <see cref="InvalidOperationException"/>.
+/// (<see cref="SettingActivation.Immediate"/>); a component that needs another activation passes a prepared
+/// <see cref="Setting"/>
+/// to <see cref="RegisterSetting"/>. A <c>default(SettingsRegistrar)</c> throws
+/// <see cref="InvalidOperationException"/>.
 /// </para>
 /// </summary>
 /// <seealso cref="SettingsManager"/>
 /// <seealso cref="Setting"/>
 public readonly ref struct SettingsRegistrar
 {
-    /// <summary>The wrapped manager; <see langword="null"/> only for <c>default(SettingsRegistrar)</c>. Read it through <see cref="_Manager"/>.</summary>
+    /// <summary>The wrapped manager; <see langword="null"/> only for <c>default(SettingsRegistrar)</c>. Read it through
+    /// <see cref="_Manager"/>.</summary>
     private readonly SettingsManager? _Wrapped;
 
     /// <summary>
@@ -48,7 +55,8 @@ public readonly ref struct SettingsRegistrar
     /// The wrapped manager. A <see langword="ref struct"/> cannot forbid <c>default(SettingsRegistrar)</c>, so every
     /// member reads the manager through this guard and fails with a clear message instead of a null reference.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The registrar is <c>default</c> and was not created with a manager.</exception>
+    /// <exception cref="InvalidOperationException">The registrar is <c>default</c> and was not created with a
+    /// manager.</exception>
     private SettingsManager _Manager =>
         _Wrapped
         ?? throw new InvalidOperationException("The registrar was not created with a settings manager.");
@@ -63,7 +71,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <exception cref="InvalidNameSettingsException">The name is not a valid group name.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A group of this name exists.</exception>
     public void RegisterGroup(
         string name, string uiName, string? description = null) =>
@@ -73,9 +82,11 @@ public readonly ref struct SettingsRegistrar
 
     #region Setting Registration
 
-    /// <summary>Registers a raw setting instance (needed for options the typed members do not cover, such as another activation).</summary>
+    /// <summary>Registers a raw setting instance (needed for options the typed members do not cover, such as another
+    /// activation).</summary>
     /// <param name="setting">The setting to register.</param>
-    /// <returns>The load result (a persisted value is applied on registration) and the current value of the setting.</returns>
+    /// <returns>The load result (a persisted value is applied on registration) and the current value of the
+    /// setting.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="setting"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidNameSettingsException">The name of the setting is not valid.</exception>
     /// <exception cref="InvalidUiNameSettingsException">The UI name of the setting is not valid.</exception>
@@ -92,7 +103,8 @@ public readonly ref struct SettingsRegistrar
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.Bool"/>
     public SettingRegistrationResult RegisterBoolSetting(
@@ -107,12 +119,14 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier such as <c>app.greeting</c>.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; not <see langword="null"/>.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; not
+    /// <see langword="null"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.String"/>
     public SettingRegistrationResult RegisterStringSetting(
@@ -127,14 +141,18 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; finite and inside the bounds.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; finite and inside the
+    /// bounds.</param>
     /// <param name="min">The smallest accepted value, or <see langword="null"/> for none; finite.</param>
-    /// <param name="max">The largest accepted value, or <see langword="null"/> for none; finite, not below <paramref name="min"/>.</param>
+    /// <param name="max">The largest accepted value, or <see langword="null"/> for none; finite, not below
+    /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
-    /// <exception cref="ValidationSettingsException">The default or a bound is not finite, or the default is outside the bounds.</exception>
+    /// <exception cref="ValidationSettingsException">The default or a bound is not finite, or the default is outside
+    /// the bounds.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.F64"/>
     public SettingRegistrationResult RegisterF64Setting(
@@ -149,14 +167,18 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; inside the bounds.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; inside the
+    /// bounds.</param>
     /// <param name="min">The smallest accepted value, or <see langword="null"/> for none.</param>
-    /// <param name="max">The largest accepted value, or <see langword="null"/> for none; not below <paramref name="min"/>.</param>
+    /// <param name="max">The largest accepted value, or <see langword="null"/> for none; not below
+    /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
-    /// <exception cref="ValidationSettingsException">The bounds are reversed, or the default is outside them.</exception>
+    /// <exception cref="ValidationSettingsException">The bounds are reversed, or the default is outside
+    /// them.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.U64"/>
     public SettingRegistrationResult RegisterU64Setting(
@@ -171,14 +193,18 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; inside the bounds.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; inside the
+    /// bounds.</param>
     /// <param name="min">The smallest accepted value, or <see langword="null"/> for none.</param>
-    /// <param name="max">The largest accepted value, or <see langword="null"/> for none; not below <paramref name="min"/>.</param>
+    /// <param name="max">The largest accepted value, or <see langword="null"/> for none; not below
+    /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
-    /// <exception cref="ValidationSettingsException">The bounds are reversed, or the default is outside them.</exception>
+    /// <exception cref="ValidationSettingsException">The bounds are reversed, or the default is outside
+    /// them.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.I64"/>
     public SettingRegistrationResult RegisterI64Setting(
@@ -189,7 +215,8 @@ public readonly ref struct SettingsRegistrar
         return _Manager.RegisterSetting(setting);
     }
 
-    /// <summary>Registers a legacy numeric option whose explicitly supplied default also overrides the profile.</summary>
+    /// <summary>Registers a legacy numeric option whose explicitly supplied default also overrides the
+    /// profile.</summary>
     public SettingRegistrationResult RegisterI64Alias(string name, string uiName, string groupName, long defaultValue,
         long? min = null, long? max = null, string? description = null)
         => _Manager.RegisterSetting(Setting.CreateI64(name, uiName, groupName, defaultValue, min, max, description,
@@ -199,12 +226,14 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; not <see langword="null"/>.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; not
+    /// <see langword="null"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.Bytes"/>
     public SettingRegistrationResult RegisterBytesSetting(
@@ -219,14 +248,17 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The numeric value used until a stored value or a change replaces it; one of the allowed values.</param>
+    /// <param name="defaultValue">The numeric value used until a stored value or a change replaces it; one of the
+    /// allowed values.</param>
     /// <param name="metadata">The allowed names and numbers; not <see langword="null"/>, at least one entry.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="metadata"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ValidationSettingsException">There is no allowed value, or the default is not one of them.</exception>
+    /// <exception cref="ValidationSettingsException">There is no allowed value, or the default is not one of
+    /// them.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.EnumWithMetadata"/>
     public SettingRegistrationResult RegisterEnumSetting(
@@ -241,12 +273,14 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; not <see langword="null"/>.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; not
+    /// <see langword="null"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.BoolArray"/>
     public SettingRegistrationResult RegisterBoolArraySetting(
@@ -262,13 +296,16 @@ public readonly ref struct SettingsRegistrar
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
     /// <param name="defaultValue">
-    /// The value used until a stored value or a change replaces it; not <see langword="null"/>, no <see langword="null"/> element.
+    /// The value used until a stored value or a change replaces it; not <see langword="null"/>, no
+    /// <see langword="null"/> element.
     /// </param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> or one of its elements is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> or one of its elements is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.StringArray"/>
     public SettingRegistrationResult RegisterStringArraySetting(
@@ -283,15 +320,19 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; every element finite and inside the bounds.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; every element finite and
+    /// inside the bounds.</param>
     /// <param name="min">The smallest accepted element, or <see langword="null"/> for none; finite.</param>
-    /// <param name="max">The largest accepted element, or <see langword="null"/> for none; finite, not below <paramref name="min"/>.</param>
+    /// <param name="max">The largest accepted element, or <see langword="null"/> for none; finite, not below
+    /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ValidationSettingsException">A bound or an element is not finite, the bounds are reversed, or an element is outside them.</exception>
+    /// <exception cref="ValidationSettingsException">A bound or an element is not finite, the bounds are reversed, or
+    /// an element is outside them.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.F64Array"/>
     public SettingRegistrationResult RegisterF64ArraySetting(
@@ -306,15 +347,19 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; every element inside the bounds.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; every element inside the
+    /// bounds.</param>
     /// <param name="min">The smallest accepted element, or <see langword="null"/> for none.</param>
-    /// <param name="max">The largest accepted element, or <see langword="null"/> for none; not below <paramref name="min"/>.</param>
+    /// <param name="max">The largest accepted element, or <see langword="null"/> for none; not below
+    /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ValidationSettingsException">The bounds are reversed, or an element is outside them.</exception>
+    /// <exception cref="ValidationSettingsException">The bounds are reversed, or an element is outside
+    /// them.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.U64Array"/>
     public SettingRegistrationResult RegisterU64ArraySetting(
@@ -329,15 +374,19 @@ public readonly ref struct SettingsRegistrar
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="groupName">The group; lower case, or empty for the default group.</param>
-    /// <param name="defaultValue">The value used until a stored value or a change replaces it; every element inside the bounds.</param>
+    /// <param name="defaultValue">The value used until a stored value or a change replaces it; every element inside the
+    /// bounds.</param>
     /// <param name="min">The smallest accepted element, or <see langword="null"/> for none.</param>
-    /// <param name="max">The largest accepted element, or <see langword="null"/> for none; not below <paramref name="min"/>.</param>
+    /// <param name="max">The largest accepted element, or <see langword="null"/> for none; not below
+    /// <paramref name="min"/>.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <returns>What happened to a stored value of this name, and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="defaultValue"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ValidationSettingsException">The bounds are reversed, or an element is outside them.</exception>
+    /// <exception cref="ValidationSettingsException">The bounds are reversed, or an element is outside
+    /// them.</exception>
     /// <exception cref="InvalidNameSettingsException">The name or the group is invalid.</exception>
-    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control character.</exception>
+    /// <exception cref="InvalidUiNameSettingsException"><paramref name="uiName"/> is empty or holds a control
+    /// character.</exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this name exists.</exception>
     /// <seealso cref="Setting.I64Array"/>
     public SettingRegistrationResult RegisterI64ArraySetting(
@@ -349,11 +398,13 @@ public readonly ref struct SettingsRegistrar
     }
 
     /// <summary>
-    /// Registers the setting of a limit: name = key, UI name = title, group = the group of the key. The default is the fixed
+    /// Registers the setting of a limit: name = key, UI name = title, group = the group of the key. The default is the
+    /// fixed
     /// default of the definition; the setting owns a live holder that follows the current value
     /// (<see cref="Setting.LiveLimit"/>).
     /// </summary>
-    /// <param name="definition">The limit; the one source of the key, the texts, the range, the default, and the flags.</param>
+    /// <param name="definition">The limit; the one source of the key, the texts, the range, the default, and the
+    /// flags.</param>
     /// <param name="activation">When a change takes effect; informational for the application.</param>
     /// <returns>The load result (a stored value is applied on registration) and the current value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
@@ -362,18 +413,22 @@ public readonly ref struct SettingsRegistrar
     /// </exception>
     /// <exception cref="DuplicateNameSettingsException">A setting of this key exists.</exception>
     /// <seealso cref="RegisterLimitOption"/>
-    public SettingRegistrationResult RegisterLimit(LimitDefinition definition, SettingActivation activation = SettingActivation.Immediate)
+    public SettingRegistrationResult RegisterLimit(LimitDefinition definition, SettingActivation activation =
+        SettingActivation.Immediate)
     {
         Setting setting = Setting.FromLimit(definition, activation);
         return _Manager.RegisterSetting(setting);
     }
 
-    /// <summary>Registers a limit that previously used an unsigned base-unit setting. Old typed preloads remain valid.</summary>
+    /// <summary>Registers a limit that previously used an unsigned base-unit setting. Old typed preloads remain
+    /// valid.</summary>
     /// <param name="definition">The migrated definition with the existing key, unit and range.</param>
     /// <param name="activation">When the consumer samples the setting.</param>
     /// <returns>The result of registration and validation of the stored value.</returns>
-    public SettingRegistrationResult RegisterMigratedUnsignedLimit(LimitDefinition definition, SettingActivation activation)
-        => _Manager.RegisterSetting(Setting.FromConfiguredLimit(definition, activation, preserveExplicitDefault: false, acceptUnsignedPreload: true));
+    public SettingRegistrationResult RegisterMigratedUnsignedLimit(LimitDefinition definition,
+        SettingActivation activation)
+        => _Manager.RegisterSetting(Setting.FromConfiguredLimit(definition, activation, preserveExplicitDefault: false,
+            acceptUnsignedPreload: true));
 
     /// <summary>
     /// Registers a limit whose default is inherited by consumers that have no own policy. An explicit value, including
@@ -386,13 +441,15 @@ public readonly ref struct SettingsRegistrar
         => _Manager.RegisterSetting(Setting.FromConfiguredLimit(definition, activation, preserveExplicitDefault: true));
 
     /// <summary>
-    /// Registers a limit as a request option of a source or format: name = local name (<see cref="LimitDefinition.LocalName"/>),
+    /// Registers a limit as a request option of a source or format: name = local name
+    /// (<see cref="LimitDefinition.LocalName"/>),
     /// in the option group of the request.
     /// </summary>
     /// <param name="definition">The limit.</param>
     /// <returns>The load result and the current value (the definition default).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidNameSettingsException">The local name of the key is not a valid setting name.</exception>
+    /// <exception cref="InvalidNameSettingsException">The local name of the key is not a valid setting
+    /// name.</exception>
     /// <exception cref="DuplicateNameSettingsException">An option of this local name exists.</exception>
     /// <seealso cref="RegisterLimit"/>
     public SettingRegistrationResult RegisterLimitOption(LimitDefinition definition)

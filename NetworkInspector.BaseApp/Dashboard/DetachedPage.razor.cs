@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Dashboard;
 
-/// <summary>The window of a detached widget: the widget alone with its title, own controls, Return, and status line; a notice with
-/// Detach again once it is docked; a notice when it was closed or the licenses wait. Not meant for direct use: Detach opens it (public
+/// <summary>The window of a detached widget: the widget alone with its title, own controls, Return, and status line; a
+/// notice with
+/// Detach again once it is docked; a notice when it was closed or the licenses wait. Not meant for direct use: Detach
+/// opens it (public
 /// because a Razor component cannot be internal).</summary>
-/// <remarks>The mode follows the layout part (<see cref="DetachedPageModel.Decide"/>). While it shows the widget, this window counts
-/// as one of the widget's windows (<see cref="DetachedCircuitHandler"/>): closing the last returns the widget. Events from other
+/// <remarks>The mode follows the layout part (<see cref="DetachedPageModel.Decide"/>). While it shows the widget, this
+/// window counts
+/// as one of the widget's windows (<see cref="DetachedCircuitHandler"/>): closing the last returns the widget. Events
+/// from other
 /// threads re-enter the circuit through <c>InvokeAsync</c>.</remarks>
 public partial class DetachedPage : IDisposable
 {
@@ -109,7 +114,8 @@ public partial class DetachedPage : IDisposable
         }
         else if (_Mode != DetachedMode.Shown && _Attached)
         {
-            // Docked or closed elsewhere: this window stops counting, without a return (the widget is not detached any more).
+            // Docked or closed elsewhere: this window stops counting, without a return (the widget is not detached any
+            // more).
             _Attached = false;
             _ = _Circuit.ReleaseAsync(_Widget);
         }

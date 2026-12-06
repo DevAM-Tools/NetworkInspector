@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The five built-in source registrations: formats, options, errors, metadata, and the registry order with a plugin.</summary>
+/// <summary>The five built-in source registrations: formats, options, errors, metadata, and the registry order with a
+/// plugin.</summary>
 internal sealed class BuiltInSourceTests
 {
     #region Helpers
 
     // The four file kinds with the file each one reads in a trace; the legacy file goes with the PCAP kind.
-    private static (string Name, SourceRegistration Registration, string Path)[] _FileKinds(SmallTraceWriter.Trace trace) =>
+    private static (string Name, SourceRegistration Registration, string Path)[] _FileKinds(
+        SmallTraceWriter.Trace trace) =>
     [
         ("BLF", BlfSourceRegistration.Create(), trace.Blf),
         ("PCAPNG", PcapngSourceRegistration.Create(), trace.Pcapng),
@@ -16,7 +19,8 @@ internal sealed class BuiltInSourceTests
         ("ASC", AscSourceRegistration.Create(), trace.Asc),
     ];
 
-    private static IFrameSource _Open(SourceRegistration registration, string[] paths, params (string Name, SettingValue Value)[] options)
+    private static IFrameSource _Open(SourceRegistration registration, string[] paths, params (string Name,
+        SettingValue Value)[] options)
     {
         (IFrameSource? source, PluginError? error) = RegistrationRunner.Open(registration, paths, options);
         if (source is null)
@@ -27,7 +31,8 @@ internal sealed class BuiltInSourceTests
         return source;
     }
 
-    private static PluginError _Fail(SourceRegistration registration, string[] paths, params (string Name, SettingValue Value)[] options)
+    private static PluginError _Fail(SourceRegistration registration, string[] paths, params (string Name,
+        SettingValue Value)[] options)
     {
         (IFrameSource? source, PluginError? error) = RegistrationRunner.Open(registration, paths, options);
         source?.Dispose();
@@ -142,8 +147,10 @@ internal sealed class BuiltInSourceTests
         List<Frame> canFrames = SmallTraceWriter.ReadAll(can);
         List<Frame> sizedFrames = SmallTraceWriter.ReadAll(sized);
 
-        await Assert.That(thousandFrames[1].Timestamp.AsNanos - thousandFrames[0].Timestamp.AsNanos).IsEqualTo(1_000_000L);
-        await Assert.That(quarterFrames[1].Timestamp.AsNanos - quarterFrames[0].Timestamp.AsNanos).IsEqualTo(4_000_000L);
+        await Assert.That(thousandFrames[1].Timestamp.AsNanos - thousandFrames[0].Timestamp.AsNanos).IsEqualTo(
+            1_000_000L);
+        await Assert.That(quarterFrames[1].Timestamp.AsNanos - quarterFrames[0].Timestamp.AsNanos).IsEqualTo(
+            4_000_000L);
         await Assert.That(canFrames[0].LinkType).IsEqualTo(LinkType.CanSocketcan);
         await Assert.That(sizedFrames.All(static frame => frame.Length is >= 100 and <= 120)).IsTrue();
     }
@@ -187,7 +194,8 @@ internal sealed class BuiltInSourceTests
                 .IsEqualTo(Invariant($"{name}:InvalidOption:paths:A file path is required."));
             await Assert.That(Invariant($"{name}:{two.Code}:{two.Option}:{two.Message}"))
                 .IsEqualTo(Invariant($"{name}:InvalidOption:paths:Exactly one file per source; open several sources for several files."));
-            await Assert.That(Invariant($"{name}:{absent.Code}:{absent.Message}")).IsEqualTo(Invariant($"{name}:FileNotFound:File '{missing}' does not exist."));
+            await Assert.That(Invariant($"{name}:{absent.Code}:{absent.Message}")).IsEqualTo(Invariant(
+                $"{name}:FileNotFound:File '{missing}' does not exist."));
             await Assert.That(Invariant($"{name}:{directory.Code}")).IsEqualTo(Invariant($"{name}:FileNotFound"));
             await Assert.That(Invariant($"{name}:{blank.Code}:{blank.Option}:{blank.Message}"))
                 .IsEqualTo(Invariant($"{name}:InvalidOption:paths:The file path is empty."));
@@ -257,13 +265,15 @@ internal sealed class BuiltInSourceTests
     [Arguments("ethernet", 1UL, 2_147_483_591L)]
     public async Task TheLargestFrameSizeIsBoundedByTheFormatOfTheMode(string mode, ulong modeValue, long limit)
     {
-        (IFrameSource? atLimit, PluginError? atLimitError) = RegistrationRunner.Open(RandomSourceRegistration.Create(), [],
+        (IFrameSource? atLimit, PluginError? atLimitError) = RegistrationRunner.Open(RandomSourceRegistration.Create(),
+            [],
             ("count", SettingValue.I64(1)), ("mode", SettingValue.Enum(mode, modeValue)), ("maxFrameSize", SettingValue.I64(limit)));
         atLimit?.Dispose();
         PluginError above = _Fail(RandomSourceRegistration.Create(), [],
             ("count", SettingValue.I64(1)), ("mode", SettingValue.Enum(mode, modeValue)), ("maxFrameSize", SettingValue.I64(limit + 1)));
 
-        // One above the limit is refused with the option, the range, and the mode; the limit itself is accepted. The value
+        // One above the limit is refused with the option, the range, and the mode; the limit itself is accepted. The
+        // value
         // limit + 1 stays inside the setting bounds, so it is the registration that judges it.
         await Assert.That(atLimitError).IsNull();
         await Assert.That(atLimit).IsNotNull();
@@ -294,15 +304,18 @@ internal sealed class BuiltInSourceTests
             ("count", SettingValue.I64(0)), ("framesPerSecond", SettingValue.F64(0.2)));
         PluginError largeCount = _Fail(RandomSourceRegistration.Create(), [],
             ("count", SettingValue.I64(Array.MaxLength)), ("framesPerSecond", SettingValue.F64(0.2)));
-        (IFrameSource? atMinimum, PluginError? atMinimumError) = RegistrationRunner.Open(RandomSourceRegistration.Create(), [],
+        (IFrameSource? atMinimum, PluginError? atMinimumError) = RegistrationRunner.Open(RandomSourceRegistration
+            .Create(), [],
             ("count", SettingValue.I64(0)), ("framesPerSecond", SettingValue.F64(0.233)));
         atMinimum?.Dispose();
 
-        // With few frames the whole setting range (down to 0.001 frames per second, 1e12 ns) fits, one frame has no interval at all.
+        // With few frames the whole setting range (down to 0.001 frames per second, 1e12 ns) fits, one frame has no
+        // interval at all.
         (IFrameSource? slow, PluginError? slowError) = RegistrationRunner.Open(RandomSourceRegistration.Create(), [],
             ("count", SettingValue.I64(1000)), ("framesPerSecond", SettingValue.F64(0.001)));
         slow?.Dispose();
-        (IFrameSource? single, PluginError? singleError) = RegistrationRunner.Open(RandomSourceRegistration.Create(), [],
+        (IFrameSource? single, PluginError? singleError) = RegistrationRunner.Open(RandomSourceRegistration.Create(),
+            [],
             ("count", SettingValue.I64(1)), ("framesPerSecond", SettingValue.F64(0.001)));
         single?.Dispose();
 
@@ -322,7 +335,8 @@ internal sealed class BuiltInSourceTests
     [Test]
     public async Task TheOptionDescriptionsNameTheRanges()
     {
-        using SettingsManager options = RegistrationOptions.CreateDefaults(RandomSourceRegistration.Create().RegisterOptions);
+        using SettingsManager options = RegistrationOptions.CreateDefaults(RandomSourceRegistration.Create()
+            .RegisterOptions);
 
         string size = Expect.NotNull(Expect.NotNull(options.GetSetting("maxFrameSize")).Description);
         string rate = Expect.NotNull(Expect.NotNull(options.GetSetting("framesPerSecond")).Description);
@@ -369,7 +383,8 @@ internal sealed class BuiltInSourceTests
     public async Task ExtremeRandomNumbersNeverThrow()
     {
         // The largest count the Core setting allows must still create a source (nothing is allocated up front).
-        (IFrameSource? largest, PluginError? largestError) = RegistrationRunner.Open(RandomSourceRegistration.Create(), [],
+        (IFrameSource? largest, PluginError? largestError) = RegistrationRunner.Open(RandomSourceRegistration.Create(),
+            [],
             ("count", SettingValue.I64(Array.MaxLength)));
         largest?.Dispose();
         await Assert.That(largestError).IsNull();
@@ -430,7 +445,8 @@ internal sealed class BuiltInSourceTests
             await Assert.That(options.AllSettings.Count).IsGreaterThan(0);
             foreach (Setting setting in options.AllSettings)
             {
-                string described = Invariant($"{setting.UiName.Length > 0}:{setting.Description?.Length > 0}:{setting.GroupName.Length}");
+                string described = Invariant(
+                    $"{setting.UiName.Length > 0}:{setting.Description?.Length > 0}:{setting.GroupName.Length}");
                 await Assert.That(Invariant($"{registration.Kind}.{setting.Name}:{described}"))
                     .IsEqualTo(Invariant($"{registration.Kind}.{setting.Name}:True:True:0"));
             }
@@ -442,11 +458,13 @@ internal sealed class BuiltInSourceTests
     {
         LimitDefinition limit = BlfSource.MaxContainerSizeLimit;
         using SettingsManager profile = RegistrationOptions.CreateDefaults(r => r.RegisterLimit(limit));
-        using SettingsManager options = RegistrationOptions.CreateDefaults(BlfSourceRegistration.Create().RegisterOptions,
+        using SettingsManager options = RegistrationOptions.CreateDefaults(BlfSourceRegistration.Create()
+            .RegisterOptions,
             _ => null, out _);
         SourceRequest request = new([], options.ReadOnly, profile.ReadOnly);
 
-        await Assert.That(ReferenceEquals(FileSourceOptions.GetLiveLimit(request, limit), profile.ReadOnly.GetLiveLimit(limit.Key))).IsTrue();
+        await Assert.That(ReferenceEquals(FileSourceOptions.GetLiveLimit(request, limit), profile.ReadOnly.GetLiveLimit(
+            limit.Key))).IsTrue();
         Setting inline = Expect.NotNull(options.GetSetting(limit.LocalName));
         inline.SetPendingValue(SettingValue.Limit(limit.DefaultValue));
         inline.Apply();
@@ -462,7 +480,8 @@ internal sealed class BuiltInSourceTests
     public async Task OptionListsMatchTheCoreSourceOptions()
     {
         using SettingsManager blf = RegistrationOptions.CreateDefaults(BlfSourceRegistration.Create().RegisterOptions);
-        using SettingsManager pcapng = RegistrationOptions.CreateDefaults(PcapngSourceRegistration.Create().RegisterOptions);
+        using SettingsManager pcapng = RegistrationOptions.CreateDefaults(PcapngSourceRegistration.Create()
+            .RegisterOptions);
         using SettingsManager asc = RegistrationOptions.CreateDefaults(AscSourceRegistration.Create().RegisterOptions);
 
         await Assert.That(blf.AllSettings.Select(static s => s.Name).Order().ToArray()).IsEquivalentTo(

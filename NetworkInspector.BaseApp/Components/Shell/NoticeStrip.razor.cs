@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The per-window notices above the page: a removed page, a refused deep link, the license decline, the values of an Apply
+/// <summary>The per-window notices above the page: a removed page, a refused deep link, the license decline, the values
+/// of an Apply
 /// that wait for a restart or a reset. Not meant for direct use: the shell renders it.</summary>
-/// <remarks>The strip lives as long as the window, so it lends its dispatcher to the window's <see cref="SettingsNotices"/>, which
+/// <remarks>The strip lives as long as the window, so it lends its dispatcher to the window's
+/// <see cref="SettingsNotices"/>, which
 /// removes a settings notice from any thread's settings change only through it.</remarks>
 public partial class NoticeStrip : IDisposable
 {

@@ -1,28 +1,39 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>The profile tools on the Profile tab of Settings: icon tools whose tooltips name the action and the profile, a rename
-/// field only after Rename, a refused rename that keeps the field and says why, and a long name that stays one shortened line with
+/// <summary>The profile tools on the Profile tab of Settings: icon tools whose tooltips name the action and the
+/// profile, a rename
+/// field only after Rename, a refused rename that keeps the field and says why, and a long name that stays one
+/// shortened line with
 /// every tool in reach, shortened in the status bar and the app menu too.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
-/// Components/Pages/Settings/ProfileManager.razor (data-test=profiles, data-profile, profile-switch, profile-rename, profile-delete,
-/// profile-new-name, profile-problem, ni-profile-name), of Components/Shell (the tooltip #ni-tip, data-status=base.profile with
-/// ni-status-text, the app menu's data-menu keys with ni-menu-item-label, ni-page-area), and the texts of BaseTexts named at each
+/// <remarks>
+/// Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
+/// Components/Pages/Settings/ProfileManager.razor (data-test=profiles, data-profile, profile-switch, profile-rename,
+/// profile-delete,
+/// profile-new-name, profile-problem, ni-profile-name), of Components/Shell (the tooltip #ni-tip,
+/// data-status=base.profile with
+/// ni-status-text, the app menu's data-menu keys with ni-menu-item-label, ni-page-area), and the texts of BaseTexts
+/// named at each
 /// constant.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ProfileManagerTests : JourneyTest
 {
     #region Hooks and shared steps
 
-    /// <summary>Why the switch tool of the active profile is disabled, in English. Sync: <c>BaseTexts.ProfileIsActive</c>.</summary>
+    /// <summary>
+    /// Why the switch tool of the active profile is disabled, in English. Sync: <c>BaseTexts.ProfileIsActive</c>.
+    /// </summary>
     private const string _ProfileIsActive = "This profile is active";
 
     /// <summary>Half a pixel absorbs the rounding of fractional layout boxes.</summary>
     private const double _Slack = 0.5;
 
-    /// <summary>The findings of one profile row against the one-line rule: every part of the row shares one band of height, the name
-    /// is cut with an ellipsis, every tool lies inside the window and the page area, and nothing scrolls sideways.</summary>
+    /// <summary>The findings of one profile row against the one-line rule: every part of the row shares one band of
+    /// height, the name
+    /// is cut with an ellipsis, every tool lies inside the window and the page area, and nothing scrolls
+    /// sideways.</summary>
     private const string _RowFindings = """
         (row) => {
           const findings = [];
@@ -56,7 +67,8 @@ public sealed class ProfileManagerTests : JourneyTest
           && e.getBoundingClientRect().right <= window.innerWidth + 0.5
         """;
 
-    /// <summary>Whether an element's text ends inside the window: whole where the room suffices, else cut with an ellipsis.</summary>
+    /// <summary>Whether an element's text ends inside the window: whole where the room suffices, else cut with an
+    /// ellipsis.</summary>
     private const string _InsideScript = """
         (e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5
           && (e.scrollWidth <= e.clientWidth || getComputedStyle(e).textOverflow === 'ellipsis')
@@ -92,16 +104,20 @@ public sealed class ProfileManagerTests : JourneyTest
     private static async Task<string[]> _NamesAsync(UiSample sample)
     {
         using JsonDocument list = JsonDocument.Parse(await Shells.RunAsync(sample, "profiles.list"));
-        return [.. list.RootElement.GetProperty("names").EnumerateArray().Select(static name => name.GetString() ?? string.Empty)];
+        return [.. list.RootElement.GetProperty("names").EnumerateArray().Select(static name => name.GetString() ?? string
+            .Empty)];
     }
 
     #endregion
 
     #region Tools and rename on demand
 
-    /// <summary>With <c>default</c> active and <c>work</c>, each row shows icon tools and no text button; the tools of <c>work</c> read
-    /// <c>Switch to profile work</c>, <c>Rename profile work</c>, and <c>Delete profile work</c>; the switch tool of the active row is
-    /// disabled with its reason; no rename field shows until Rename; Escape closes it and keeps <c>work</c>; Rename, <c>office</c>,
+    /// <summary>With <c>default</c> active and <c>work</c>, each row shows icon tools and no text button; the tools of
+    /// <c>work</c> read
+    /// <c>Switch to profile work</c>, <c>Rename profile work</c>, and <c>Delete profile work</c>; the switch tool of
+    /// the active row is
+    /// disabled with its reason; no rename field shows until Rename; Escape closes it and keeps <c>work</c>; Rename,
+    /// <c>office</c>,
     /// Enter renames.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-PROFILE-MANAGER-TOOLS")]
@@ -157,7 +173,8 @@ public sealed class ProfileManagerTests : JourneyTest
 
     #region A refused rename
 
-    /// <summary>Rename on <c>work</c>, then <c>con</c> and the name of an existing profile with Enter: each time the field stays open,
+    /// <summary>Rename on <c>work</c>, then <c>con</c> and the name of an existing profile with Enter: each time the
+    /// field stays open,
     /// the refusal sentence that names the typed name shows below it, and the profile is still <c>work</c>.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-PROFILE-MANAGER-RENAME-REFUSED")]
@@ -198,8 +215,10 @@ public sealed class ProfileManagerTests : JourneyTest
         await Assert.That(findings).IsEmpty().Because(string.Join(Environment.NewLine, findings));
     }
 
-    /// <summary>The rename field closes and keeps the name when it loses the focus without a refusal and when Rename opens the field of
-    /// another profile; after a refusal it stays open with the sentence when it loses the focus, and Escape then closes it and drops the
+    /// <summary>The rename field closes and keeps the name when it loses the focus without a refusal and when Rename
+    /// opens the field of
+    /// another profile; after a refusal it stays open with the sentence when it loses the focus, and Escape then closes
+    /// it and drops the
     /// sentence.</summary>
     /// <returns>A task.</returns>
     [Test]
@@ -233,7 +252,8 @@ public sealed class ProfileManagerTests : JourneyTest
         await work.Locator("[data-test=profile-new-name]").PressAsync("Enter");
         await Assertions.Expect(work.Locator("[data-test=profile-problem]")).ToContainTextAsync("'con'");
 
-        // Expand all takes the focus; its groups render after the blur was handled, so the counts below follow the blur.
+        // Expand all takes the focus; its groups render after the blur was handled, so the counts below follow the
+        // blur.
         await Page.Locator(".ni-settings-bar button[aria-label='Expand all']").ClickAsync();
         await Assertions.Expect(Page.Locator(".ni-settings-group-head[aria-expanded='false']")).ToHaveCountAsync(0);
         int fieldsAfterBlur = await fields.CountAsync();
@@ -254,8 +274,10 @@ public sealed class ProfileManagerTests : JourneyTest
 
     #region A long name
 
-    /// <summary>A profile of 256 characters is active: at 390 × 844 and 1920 × 1080 its row is one line with the name cut by an
-    /// ellipsis whose tooltip holds the whole name, all three tools lie inside the page, nothing scrolls sideways, and the status bar
+    /// <summary>A profile of 256 characters is active: at 390 × 844 and 1920 × 1080 its row is one line with the name
+    /// cut by an
+    /// ellipsis whose tooltip holds the whole name, all three tools lie inside the page, nothing scrolls sideways, and
+    /// the status bar
     /// item and the Profiles branch of the app menu shorten the same name.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-PROFILE-MANAGER-LONG-NAME")]
@@ -274,11 +296,14 @@ public sealed class ProfileManagerTests : JourneyTest
             await SettingsJourneys.OpenAsync(Page, sample, "profile");
             ILocator row = _Row(Page, name);
             await Assertions.Expect(row.Locator("[data-test=profile-current]")).ToBeVisibleAsync();
-            findings.AddRange((await row.EvaluateAsync<string[]>(_RowFindings)).Select(finding => where + ": " + finding));
+            findings.AddRange((await row.EvaluateAsync<string[]>(_RowFindings)).Select(finding => where + ": "
+                + finding));
             tips.Add(await _TipAsync(Page, row.Locator(".ni-profile-name")));
 
-            // The status bar item ends inside the window: at 390 px the name is shortened (or the item hidden by the bar's own
-            // priorities); at 1920 px the bar has room for all 256 characters (about 1700 px), so the item shows it whole or cut.
+            // The status bar item ends inside the window: at 390 px the name is shortened (or the item hidden by the
+            // bar's own
+            // priorities); at 1920 px the bar has room for all 256 characters (about 1700 px), so the item shows it
+            // whole or cut.
             ILocator status = Page.Locator("[data-status='base.profile']");
             ILocator statusText = status.Locator(".ni-status-text");
             bool statusShown = await status.IsVisibleAsync();

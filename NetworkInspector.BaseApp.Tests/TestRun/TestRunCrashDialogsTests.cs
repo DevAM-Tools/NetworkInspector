@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.TestRun;
 
-/// <summary>The test process runs with the Windows crash dialogs switched off, so a process of the run that ends on an unhandled
+/// <summary>The test process runs with the Windows crash dialogs switched off, so a process of the run that ends on an
+/// unhandled
 /// exception shows no window.</summary>
 public sealed class TestRunCrashDialogsTests
 {

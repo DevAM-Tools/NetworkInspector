@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
@@ -14,7 +15,8 @@ public sealed class ProfileStartTests
         using JsonDocument list = await sample.PostCommandAsync("profiles.list", "{}");
         RunningSample.ThrowUnlessOk(list);
         JsonElement result = list.RootElement.GetProperty("result");
-        return (result.GetProperty("active").GetString()!, [.. result.GetProperty("names").EnumerateArray().Select(static name => name.GetString()!)]);
+        return (result.GetProperty("active").GetString()!, [.. result.GetProperty("names").EnumerateArray().Select(static name =>
+            name.GetString()!)]);
     }
 
     [Test, Property("Card", "TEST-PROFILE-ACTIVE")]
@@ -113,8 +115,11 @@ public sealed class TokenProcessTests
         string records = AttachRecords.Folder(SampleApplication.CreateIdentity());
         foreach (string token in (string[])[firstToken, rotatedToken, secondToken])
         {
-            await Assert.That(NetworkInspector.BaseApp.Tests.Access.AccessGateTests.FileHolding(folder, token)).IsNull();
-            await Assert.That(Directory.Exists(records) ? NetworkInspector.BaseApp.Tests.Access.AccessGateTests.FileHolding(records, token) : null).IsNull();
+            await Assert.That(NetworkInspector.BaseApp.Tests.Access.AccessGateTests.FileHolding(folder, token))
+                .IsNull();
+            await Assert.That(Directory.Exists(records)
+                ? NetworkInspector.BaseApp.Tests.Access.AccessGateTests.FileHolding(records, token)
+                : null).IsNull();
         }
 
         await Assert.That(Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
@@ -160,7 +165,8 @@ public sealed class StopProcessTests
 [NotInParallel] // A timing card (the longest emit): it holds only without other tests loading the machine.
 public sealed class LogFileProcessTests
 {
-    /// <summary>Measured emit rounds per process after the warm-up; the check uses the best round (a timing test under load).</summary>
+    /// <summary>Measured emit rounds per process after the warm-up; the check uses the best round (a timing test under
+    /// load).</summary>
     private const int _MeasuredRounds = 3;
 
     /// <summary>A line of the log file: a UTC time with a fraction, then the level.</summary>
@@ -196,13 +202,17 @@ public sealed class LogFileProcessTests
             // The emit command belongs to a test plugin: each process loads it after its port answers.
             await Task.WhenAll(first.WaitPluginsSettledAsync(), second.WaitPluginsSettledAsync());
 
-            // A first round grows the message list to its size (a one-time copy under the hub's lock at 8,192 entries, measured
+            // A first round grows the message list to its size (a one-time copy under the hub's lock at 8,192 entries,
+            // measured
             // at 1 to 5 ms); the measured rounds are the steady state, where only the disk could block an emitter.
             _ = await Task.WhenAll(_EmitAsync(first, "warm"), _EmitAsync(second, "warm"));
 
-            // The longest single emit is a tail latency: [NotInParallel] keeps this module's tests away, but other test modules of
-            // the default run still load the machine, and one preemption of an emitting thread exceeds 1 ms. An emitter that
-            // blocks on the disk does so in every round, so the check takes the best of three rounds (tech-test.md § Allocation
+            // The longest single emit is a tail latency: [NotInParallel] keeps this module's tests away, but other test
+            // modules of
+            // the default run still load the machine, and one preemption of an emitting thread exceeds 1 ms. An emitter
+            // that
+            // blocks on the disk does so in every round, so the check takes the best of three rounds (tech-test.md §
+            // Allocation
             // tests: measure in several rounds, assert on the smallest).
             longest = new long[_MeasuredRounds];
             for (int round = 0; round < _MeasuredRounds; round++)
@@ -215,14 +225,16 @@ public sealed class LogFileProcessTests
         string[] files = [.. Directory.EnumerateFiles(Path.Combine(folder, "logs"), "*.log")];
         IReadOnlyList<string> lines = InProcessSample.LogLines(Path.Combine(folder, "logs"));
 
-        // A full queue drops lines by design (the emitter never waits for the disk); both processes must still be in the files.
+        // A full queue drops lines by design (the emitter never waits for the disk); both processes must still be in
+        // the files.
         await Assert.That(lines.Any(static line => line.Contains(" first ", StringComparison.Ordinal))).IsTrue();
         await Assert.That(lines.Any(static line => line.Contains(" second ", StringComparison.Ordinal))).IsTrue();
         await Assert.That(lines.All(static line => _Line.IsMatch(line))).IsTrue();
         foreach (int id in ids)
         {
             string stem = Invariant($"-{id}");
-            await Assert.That(files.Any(file => Path.GetFileName(file).EndsWith(stem + ".1.log", StringComparison.Ordinal))).IsTrue();
+            await Assert.That(files.Any(file => Path.GetFileName(file).EndsWith(stem + ".1.log", StringComparison.Ordinal)))
+                .IsTrue();
         }
 
         await Assert.That(longest.Min()).IsLessThanOrEqualTo(1_000L);
@@ -236,7 +248,8 @@ public sealed class PluginCrashProcessTests
     [Test]
     public async Task ThreadThatThrowsInPluginEndsProcessWithOneNamedErrorLine()
     {
-        await using RunningSample sample = await RunningSample.StartAsync("--set", TestPluginFolders.PathsOverride(TestPluginFolders.Of("AgentTestPlugin")));
+        await using RunningSample sample = await RunningSample.StartAsync("--set", TestPluginFolders.PathsOverride(
+            TestPluginFolders.Of("AgentTestPlugin")));
         await sample.AcceptLicensesAsync();
         try
         {
@@ -256,7 +269,8 @@ public sealed class PluginCrashProcessTests
         await Assert.That(code).IsNotEqualTo(0);
         await Assert.That(errorLines.Length).IsEqualTo(1);
         await Assert.That(errorLines[0]).Contains("Agent test plugin (testplugins.agent)");
-        await Assert.That(logLines.Any(static line => line.Contains(" Error ", StringComparison.Ordinal) && line.Contains(Start, StringComparison.Ordinal)))
+        await Assert.That(logLines.Any(static line => line.Contains(" Error ", StringComparison.Ordinal) && line.Contains(
+            Start, StringComparison.Ordinal)))
             .IsTrue();
     }
 }
@@ -271,9 +285,11 @@ public sealed class LicenseHashProcessTests
     /// <param name="extra">More arguments.</param>
     /// <param name="plugins">Plugin folders.</param>
     /// <returns>The hash and the raw answer.</returns>
-    private static async Task<(string Hash, string Answer)> _HashAsync(TempFolder temp, string name, string[] extra, params string[] plugins)
+    private static async Task<(string Hash, string Answer)> _HashAsync(TempFolder temp, string name, string[] extra,
+        params string[] plugins)
     {
-        await using RunningSample sample = await RunningSample.StartInAsync(temp.Combine(name), [.. extra, "--set", TestPluginFolders.PathsOverride(plugins)]);
+        await using RunningSample sample = await RunningSample.StartInAsync(temp.Combine(name), [.. extra, "--set",
+            TestPluginFolders.PathsOverride(plugins)]);
         using JsonDocument read = await sample.PostCommandAsync("license.read", "{}");
         RunningSample.ThrowUnlessOk(read);
         return (read.RootElement.GetProperty("result").GetProperty("hash").GetString()!, read.RootElement.GetRawText());

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BaseApplicationBuilder = NetworkInspector.BaseApp.BaseApplicationBuilder;
 using InstanceFace = NetworkInspector.BaseApp.Core.Commands.InstanceFace;
@@ -10,13 +11,20 @@ using TargetInstanceId = NetworkInspector.BaseApp.Core.Commands.TargetInstanceId
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>The usability of the Settings page: the Apply bar stays at the lower edge of the page at every width, scale, and
-/// language and never covers the focused setting; a row says before any edit when its change takes effect; a long value and a long
-/// path keep the page whole; a disabled Restore default and a disabled Cancel in a job's menu keep their look under the pointer.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
-/// Components/Pages/Settings/SettingsPage.razor (data-test=apply-bar, apply, discard, edited-in-tab, activation; ni-settings-scroll,
-/// ni-settings-row with data-key, ni-settings-restore, the Expand all tool), of Components/Shell (ni-page-area, the tooltip #ni-tip),
-/// of the entry's menu on the Jobs page (Pages.ListPageJourneys), the agent test plugin's <c>test.job.make</c>, and the texts of
+/// <summary>The usability of the Settings page: the Apply bar stays at the lower edge of the page at every width,
+/// scale, and
+/// language and never covers the focused setting; a row says before any edit when its change takes effect; a long value
+/// and a long
+/// path keep the page whole; a disabled Restore default and a disabled Cancel in a job's menu keep their look under the
+/// pointer.</summary>
+/// <remarks>
+/// Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
+/// Components/Pages/Settings/SettingsPage.razor (data-test=apply-bar, apply, discard, edited-in-tab, activation;
+/// ni-settings-scroll,
+/// ni-settings-row with data-key, ni-settings-restore, the Expand all tool), of Components/Shell (ni-page-area, the
+/// tooltip #ni-tip),
+/// of the entry's menu on the Jobs page (Pages.ListPageJourneys), the agent test plugin's <c>test.job.make</c>, and the
+/// texts of
 /// BaseTexts named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class SettingsUsabilityTests : JourneyTest
@@ -26,10 +34,14 @@ public sealed class SettingsUsabilityTests : JourneyTest
     /// <summary>The form width of a settings row in rem. Sync: <c>--form-width</c> of Styling/StyleValues.cs.</summary>
     private const int _FormWidthRem = 40;
 
-    /// <summary>The mark of a row that takes effect after a restart, in English. Sync: <c>BaseTexts.ActivationRestart</c>.</summary>
+    /// <summary>
+    /// The mark of a row that takes effect after a restart, in English. Sync: <c>BaseTexts.ActivationRestart</c>.
+    /// </summary>
     private const string _AfterRestart = "Takes effect after a restart";
 
-    /// <summary>The mark of the counter's reset value on the tab of counter 1, in English. Sync: <c>BaseTexts.ActivationAfter</c> and
+    /// <summary>
+    /// The mark of the counter's reset value on the tab of counter 1, in English.
+    /// Sync: <c>BaseTexts.ActivationAfter</c> and
     /// <c>BaseTexts.ResetInstance</c>.</summary>
     private const string _AfterResetCounter1 = "Takes effect after Reset counter 1";
 
@@ -42,7 +54,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
     /// <summary>Half a pixel absorbs the rounding of fractional layout boxes.</summary>
     private const double _Slack = 0.5;
 
-    /// <summary>The boxes of a setting row against the one-column rule: one finding per row wider than the form width. The rem is the
+    /// <summary>The boxes of a setting row against the one-column rule: one finding per row wider than the form width.
+    /// The rem is the
     /// root font size, so the bound follows the UI scale.</summary>
     private const string _WideRows = """
         (formWidthRem) => {
@@ -53,7 +66,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
         }
         """;
 
-    /// <summary>Whether the document, the page area, or the settings scroll part is wider than its box (a sideways scroll).</summary>
+    /// <summary>Whether the document, the page area, or the settings scroll part is wider than its box (a sideways
+    /// scroll).</summary>
     private const string _SidewaysScroll = """
         () => {
           const findings = [];
@@ -70,7 +84,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
         }
         """;
 
-    /// <summary>Scrolls the settings scroll part and the page area to their ends, as a person's scroll to the end of the page does.</summary>
+    /// <summary>Scrolls the settings scroll part and the page area to their ends, as a person's scroll to the end of
+    /// the page does.</summary>
     private const string _ScrollToEnd = """
         () => {
           for (const selector of ['.ni-settings-scroll', '.ni-page-area']) {
@@ -83,7 +98,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
     /// <summary>The look of a button: its color and its background color, separated by <c>|</c>.</summary>
     private const string _LookScript = "(e) => { const s = getComputedStyle(e); return s.color + '|' + s.backgroundColor; }";
 
-    /// <summary>Whether an element has the keyboard focus and shows its focus ring (an outline wider than zero).</summary>
+    /// <summary>Whether an element has the keyboard focus and shows its focus ring (an outline wider than
+    /// zero).</summary>
     private const string _FocusRingScript = """
         (e) => {
           const style = getComputedStyle(e);
@@ -100,7 +116,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
         await Assertions.Expect(page.Locator(".ni-settings-group-head[aria-expanded='false']")).ToHaveCountAsync(0);
     }
 
-    /// <summary>The box of an element in the window (CSS px), or a box of zero size at the origin when it is not shown.</summary>
+    /// <summary>The box of an element in the window (CSS px), or a box of zero size at the origin when it is not
+    /// shown.</summary>
     /// <param name="locator">The element.</param>
     /// <returns>The box.</returns>
     private static async Task<LocatorBoundingBoxResult> _BoxAsync(ILocator locator) =>
@@ -115,14 +132,16 @@ public sealed class SettingsUsabilityTests : JourneyTest
     private static string? _OutsideWindow(IPage page, LocatorBoundingBoxResult box, string what)
     {
         PageViewportSizeResult window = page.ViewportSize!; // Non-null: every test sets the viewport first.
-        bool inside = box.Width > 0 && box.Height > 0 && box.X >= -_Slack && box.Y >= -_Slack && box.X + box.Width <= window.Width + _Slack
+        bool inside = box.Width > 0 && box.Height > 0 && box.X >= -_Slack && box.Y >= -_Slack && box.X + box.Width
+            <= window.Width + _Slack
             && box.Y + box.Height <= window.Height + _Slack;
         return inside
             ? null
             : Invariant($"{what} at ({box.X}, {box.Y}) size {box.Width} x {box.Height} is not inside the window {window.Width} x {window.Height}");
     }
 
-    /// <summary>Changes the first shown setting with its control: a switch is pressed, a choice list takes another choice.</summary>
+    /// <summary>Changes the first shown setting with its control: a switch is pressed, a choice list takes another
+    /// choice.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>A task.</returns>
     /// <exception cref="InvalidOperationException">The first row holds neither a switch nor a choice list.</exception>
@@ -179,15 +198,18 @@ public sealed class SettingsUsabilityTests : JourneyTest
     private static async Task<int> _LogCountAsync(UiSample sample, string name)
     {
         using JsonDocument log = JsonDocument.Parse(await Shells.RunAsync(sample, "commands.log", "{\"pageSize\":1000}"));
-        return log.RootElement.GetProperty("entries").EnumerateArray().Count(entry => entry.GetProperty("name").GetString() == name);
+        return log.RootElement.GetProperty("entries").EnumerateArray().Count(entry => entry.GetProperty("name").GetString()
+            == name);
     }
 
     #endregion
 
     #region Apply bar in view
 
-    /// <summary>At 1280 × 720 and 390 × 844 the Application tab with every group open holds more settings than fit; after the first
-    /// setting changed, Apply, Discard, and <c>1 edited in this tab</c> lie inside the window without a scroll, the bar keeps its place
+    /// <summary>At 1280 × 720 and 390 × 844 the Application tab with every group open holds more settings than fit;
+    /// after the first
+    /// setting changed, Apply, Discard, and <c>1 edited in this tab</c> lie inside the window without a scroll, the bar
+    /// keeps its place
     /// after a scroll to the end, and Tab to the last setting leaves that setting above the bar.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-APPLY-BAR-VISIBLE")]
@@ -209,7 +231,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
             // Without a scroll: Apply, Discard, and the count lie inside the window.
             foreach (string hook in (string[])["apply", "discard", "edited-in-tab"])
             {
-                if (_OutsideWindow(Page, await _BoxAsync(Page.Locator(Invariant($"[data-test={hook}]"))), Invariant($"{where} {hook}")) is { } finding)
+                if (_OutsideWindow(Page, await _BoxAsync(Page.Locator(Invariant($"[data-test={hook}]"))), Invariant(
+                    $"{where} {hook}")) is { } finding)
                 {
                     findings.Add(finding);
                 }
@@ -225,7 +248,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
                 findings.Add(Invariant($"{where}: the bar moved from {before.Y} to {after.Y} with the scroll"));
             }
 
-            // Tab from the row before into the last setting: its name and its control lie above the bar and inside the scroll part.
+            // Tab from the row before into the last setting: its name and its control lie above the bar and inside the
+            // scroll part.
             ILocator rows = Page.Locator(".ni-settings-row[data-key]");
             int count = await rows.CountAsync();
             ILocator last = rows.Nth(count - 1);
@@ -255,8 +279,10 @@ public sealed class SettingsUsabilityTests : JourneyTest
         await Assert.That(findings).IsEmpty().Because(string.Join(Environment.NewLine, findings));
     }
 
-    /// <summary>At 320 × 568 with UI scale 200 % stored (shown capped) and at 1280 × 720 with 200 %, in English and in German, the bar
-    /// lies inside the window, neither button is cut, and a setting row lies wholly between the tabs and the bar; in a window 300 px
+    /// <summary>At 320 × 568 with UI scale 200 % stored (shown capped) and at 1280 × 720 with 200 %, in English and in
+    /// German, the bar
+    /// lies inside the window, neither button is cut, and a setting row lies wholly between the tabs and the bar; in a
+    /// window 300 px
     /// high the focused editor stays visible and above the bar.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-APPLY-BAR-SCALE")]
@@ -302,7 +328,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
                 LocatorBoundingBoxResult rowBox = await _BoxAsync(row);
                 LocatorBoundingBoxResult scroll = await _BoxAsync(Page.Locator(".ni-settings-scroll"));
                 barBox = await _BoxAsync(bar);
-                if (rowBox.Y < scroll.Y - _Slack || rowBox.Y + rowBox.Height > barBox.Y + _Slack || barBox.Y + barBox.Height > height + _Slack)
+                if (rowBox.Y < scroll.Y - _Slack || rowBox.Y + rowBox.Height > barBox.Y + _Slack || barBox.Y + barBox
+                    .Height > height + _Slack)
                 {
                     findings.Add(Invariant($"{where}: the theme row spans {rowBox.Y} to {rowBox.Y + rowBox.Height}, the scroll part starts at ")
                         + Invariant($"{scroll.Y}, the bar spans {barBox.Y} to {barBox.Y + barBox.Height}"));
@@ -317,8 +344,10 @@ public sealed class SettingsUsabilityTests : JourneyTest
             LocatorBoundingBoxResult editorBox = await _BoxAsync(editor);
             LocatorBoundingBoxResult area = await _BoxAsync(Page.Locator(".ni-page-area"));
             LocatorBoundingBoxResult low = await _BoxAsync(Page.Locator("[data-test=apply-bar]"));
-            bool overlapsBar = editorBox.Y + editorBox.Height > low.Y + _Slack && editorBox.Y < low.Y + low.Height - _Slack;
-            if (editorBox.Y < area.Y - _Slack || editorBox.Y + editorBox.Height > area.Y + area.Height + _Slack || overlapsBar)
+            bool overlapsBar = editorBox.Y + editorBox.Height > low.Y + _Slack && editorBox.Y < low.Y + low.Height
+                - _Slack;
+            if (editorBox.Y < area.Y - _Slack || editorBox.Y + editorBox.Height > area.Y + area.Height + _Slack
+                || overlapsBar)
             {
                 findings.Add(Invariant($"{language} 320x300: the focused editor spans {editorBox.Y} to {editorBox.Y + editorBox.Height}, the page ")
                     + Invariant($"area {area.Y} to {area.Y + area.Height}, the bar {low.Y} to {low.Y + low.Height}"));
@@ -332,8 +361,10 @@ public sealed class SettingsUsabilityTests : JourneyTest
 
     #region Activation on the row
 
-    /// <summary>Before any edit, at 1280 × 900 and 390 × 844, the row of <c>plugins.paths</c> reads <c>Takes effect after a restart</c>,
-    /// the reset value on the tab of counter 1 names <c>Reset counter 1</c>, the rows of theme, UI scale, and language carry no mark, and
+    /// <summary>Before any edit, at 1280 × 900 and 390 × 844, the row of <c>plugins.paths</c> reads
+    /// <c>Takes effect after a restart</c>,
+    /// the reset value on the tab of counter 1 names <c>Reset counter 1</c>, the rows of theme, UI scale, and language
+    /// carry no mark, and
     /// a mark lies whole inside its row and the window.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-ACTIVATION-SHOWN")]
@@ -367,7 +398,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
         }
 
         await Assert.That(restart).IsEquivalentTo([_AfterRestart, _AfterRestart], CollectionOrdering.Matching);
-        await Assert.That(reset).IsEquivalentTo([_AfterResetCounter1, _AfterResetCounter1], CollectionOrdering.Matching);
+        await Assert.That(reset).IsEquivalentTo([_AfterResetCounter1, _AfterResetCounter1], CollectionOrdering
+            .Matching);
         await Assert.That(immediateMarks).IsEqualTo(0);
         await Assert.That(findings).IsEmpty().Because(string.Join(Environment.NewLine, findings));
     }
@@ -394,7 +426,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
 
         if (markBox.X < rowBox.X - _Slack || markBox.X + markBox.Width > rowBox.X + rowBox.Width + _Slack)
         {
-            findings.Add(Invariant($"{where}: the mark spans {markBox.X} to {markBox.X + markBox.Width}, the row {rowBox.X} to {rowBox.X + rowBox.Width}"));
+            findings.Add(Invariant(
+                $"{where}: the mark spans {markBox.X} to {markBox.X + markBox.Width}, the row {rowBox.X} to {rowBox.X + rowBox.Width}"));
         }
 
         if (await mark.EvaluateAsync<bool>("(e) => e.scrollWidth > e.clientWidth"))
@@ -411,11 +444,14 @@ public sealed class SettingsUsabilityTests : JourneyTest
     /// <summary>The owner of the test application's declarations.</summary>
     private const string _TestOwner = "Activation test application";
 
-    /// <summary>Adds what a reset mark without a reset action needs: the box (target kind and scope kind <c>testbox</c> without a
-    /// reset, <c>test.box.size</c> after a reset and <c>test.box.label</c> at once, the one instance <c>testbox:1</c>) and the
+    /// <summary>Adds what a reset mark without a reset action needs: the box (target kind and scope kind <c>testbox</c>
+    /// without a
+    /// reset, <c>test.box.size</c> after a reset and <c>test.box.label</c> at once, the one instance <c>testbox:1</c>)
+    /// and the
     /// application setting <c>test.app.later</c>, which takes effect after a reset.</summary>
     /// <param name="builder">The builder of the sample, after the sample's own configuration.</param>
-    /// <exception cref="InvalidOperationException">The instance is refused when the core is composed; the start fails with it.</exception>
+    /// <exception cref="InvalidOperationException">The instance is refused when the core is composed; the start fails
+    /// with it.</exception>
     private static void _AddWaitingSettings(BaseApplicationBuilder builder)
     {
         builder.Core.Commands.AddTargetKind(_BoxKind, LocalText.Fixed("Box"), _TestOwner);
@@ -435,15 +471,18 @@ public sealed class SettingsUsabilityTests : JourneyTest
         });
         builder.Core.Composed += static composition =>
         {
-            if (!composition.Targets.TryAdd(new TargetInstanceId(_BoxKind, "1"), new InstanceFace("Box one", 2), out string? problem))
+            if (!composition.Targets.TryAdd(new TargetInstanceId(_BoxKind, "1"), new InstanceFace("Box one", 2),
+                out string? problem))
             {
                 throw new InvalidOperationException(problem);
             }
         };
     }
 
-    /// <summary>A value that waits for a reset where no reset action exists, on the tab of an instance whose kind declares no reset and
-    /// on the Application tab, reads <c>Takes effect at the next reset</c>; a value of the same box that takes effect at once has no
+    /// <summary>A value that waits for a reset where no reset action exists, on the tab of an instance whose kind
+    /// declares no reset and
+    /// on the Application tab, reads <c>Takes effect at the next reset</c>; a value of the same box that takes effect
+    /// at once has no
     /// mark; in German the counter's mark reads <c>Wirkt nach: counter 1 zurücksetzen</c>.</summary>
     /// <returns>A task.</returns>
     [Test]
@@ -475,8 +514,10 @@ public sealed class SettingsUsabilityTests : JourneyTest
 
     #region Long values
 
-    /// <summary>An agent sets <c>sample.greeting</c> to 10,000 characters without a space and a path of 250 characters into
-    /// <c>plugins.paths</c>; at 320 × 568 and 1920 × 1080 the page does not scroll sideways, every row stays within 40 rem, the path shows
+    /// <summary>An agent sets <c>sample.greeting</c> to 10,000 characters without a space and a path of 250 characters
+    /// into
+    /// <c>plugins.paths</c>; at 320 × 568 and 1920 × 1080 the page does not scroll sideways, every row stays within 40
+    /// rem, the path shows
     /// shortened with its full text in the tooltip, and the long value can be edited and cleared.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-LONG-VALUE")]
@@ -497,8 +538,10 @@ public sealed class SettingsUsabilityTests : JourneyTest
             await SettingsJourneys.OpenAsync(Page, sample);
             await _ExpandAllAsync(Page);
             await Assertions.Expect(SettingsJourneys.Input(Page, "sample.greeting")).ToHaveValueAsync(greeting);
-            findings.AddRange((await Page.EvaluateAsync<string[]>(_SidewaysScroll)).Select(finding => where + " " + finding));
-            findings.AddRange((await Page.EvaluateAsync<string[]>(_WideRows, _FormWidthRem)).Select(finding => where + " " + finding));
+            findings.AddRange((await Page.EvaluateAsync<string[]>(_SidewaysScroll)).Select(finding => where + " "
+                + finding));
+            findings.AddRange((await Page.EvaluateAsync<string[]>(_WideRows, _FormWidthRem)).Select(finding => where
+                + " " + finding));
 
             // The path is cut with an ellipsis; its tooltip holds the whole path.
             ILocator entry = SettingsJourneys.Row(Page, "plugins.paths").Locator(".ni-list-editor-text");
@@ -532,9 +575,12 @@ public sealed class SettingsUsabilityTests : JourneyTest
 
     #region Disabled look
 
-    /// <summary>In the dark and in the light theme the pointer on Restore default of <c>ui.menuCollapsed</c> (at its default) and on
-    /// Cancel of an ended job changes neither its color nor its background; each differs from the enabled control of its row (the
-    /// row's switch, the job's Remove), its tooltip gives the reason, keyboard focus shows the focus ring, and a press and Enter add no
+    /// <summary>In the dark and in the light theme the pointer on Restore default of <c>ui.menuCollapsed</c> (at its
+    /// default) and on
+    /// Cancel of an ended job changes neither its color nor its background; each differs from the enabled control of
+    /// its row (the
+    /// row's switch, the job's Remove), its tooltip gives the reason, keyboard focus shows the focus ring, and a press
+    /// and Enter add no
     /// line to the command log.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-UI-DISABLED-LOOK")]
@@ -542,14 +588,16 @@ public sealed class SettingsUsabilityTests : JourneyTest
     {
         TestPluginCopy plugins = UiSample.CopyTestPlugins("AgentTestPlugin");
         await using UiSample sample = await Shells.StartAcceptedAsync("--set", plugins.Set);
-        _ = await Shells.RunAsync(sample, "test.job.make", JsonSerializer.Serialize(new { name = "Ended import", state = "cancelled", gate = (string?)null }));
+        _ = await Shells.RunAsync(sample, "test.job.make", JsonSerializer.Serialize(new { name = "Ended import", state = "cancelled", gate =
+            (string?)null }));
         await Page.SetViewportSizeAsync(1280, 900);
         List<string> findings = [];
         foreach (string theme in (string[])["dark", "light"])
         {
             _ = await Shells.RunAsync(sample, "ui.theme.set", Invariant($"{{\"value\":\"{theme}\"}}"));
 
-            // Restore default of a setting at its default; the row's switch is the enabled control. Tab from the switch reaches it.
+            // Restore default of a setting at its default; the row's switch is the enabled control. Tab from the switch
+            // reaches it.
             await SettingsJourneys.OpenAsync(Page, sample, "profile");
             await Assertions.Expect(Shells.Html(Page)).ToHaveAttributeAsync("data-theme", theme);
             ILocator row = SettingsJourneys.Row(Page, "ui.menuCollapsed");
@@ -557,7 +605,8 @@ public sealed class SettingsUsabilityTests : JourneyTest
             findings.AddRange(await _DisabledLookAsync(sample, theme + " Restore default", restore, row.Locator("[role=switch]"), "Tab",
                 _AlreadyDefault, "settings.restoreDefault"));
 
-            // Cancel of an ended job in the entry's menu; the job's Remove below it is the enabled control. ArrowUp from Remove reaches it.
+            // Cancel of an ended job in the entry's menu; the job's Remove below it is the enabled control. ArrowUp
+            // from Remove reaches it.
             await OpenInteractiveAsync(Page, new Uri(sample.Root, "jobs").AbsoluteUri);
             ILocator entry = Page.Locator(".ni-list-row[data-state='ready']", new() { HasText = "Ended import" });
             await Assertions.Expect(entry.Locator(".ni-entry-state")).ToHaveTextAsync("cancelled");
@@ -569,15 +618,18 @@ public sealed class SettingsUsabilityTests : JourneyTest
         await Assert.That(findings).IsEmpty().Because(string.Join(Environment.NewLine, findings));
     }
 
-    /// <summary>A disabled text button (Apply with nothing edited) keeps its look under the pointer, and a pressed tool (Details of the
-    /// Jobs page while its panel is open) keeps its fill under the pointer: the disabled rule leaves the pressed rule in charge.</summary>
+    /// <summary>A disabled text button (Apply with nothing edited) keeps its look under the pointer, and a pressed tool
+    /// (Details of the
+    /// Jobs page while its panel is open) keeps its fill under the pointer: the disabled rule leaves the pressed rule
+    /// in charge.</summary>
     /// <returns>A task.</returns>
     [Test]
     public async Task DisabledTextButtonKeepsItsLookAndAPressedToolKeepsItsFill()
     {
         TestPluginCopy plugins = UiSample.CopyTestPlugins("AgentTestPlugin");
         await using UiSample sample = await Shells.StartAcceptedAsync("--set", plugins.Set);
-        _ = await Shells.RunAsync(sample, "test.job.make", JsonSerializer.Serialize(new { name = "Ended import", state = "cancelled", gate = (string?)null }));
+        _ = await Shells.RunAsync(sample, "test.job.make", JsonSerializer.Serialize(new { name = "Ended import", state = "cancelled", gate =
+            (string?)null }));
         await Page.SetViewportSizeAsync(1280, 900);
 
         // Apply with nothing edited.
@@ -605,17 +657,21 @@ public sealed class SettingsUsabilityTests : JourneyTest
         await Assert.That(pressedPointed).IsEqualTo(pressedResting);
     }
 
-    /// <summary>The findings of one disabled control: its look before and under the pointer, its look against the enabled control, its
-    /// tooltip, its focus ring after a key from the enabled control, and the command log after a press and Enter.</summary>
+    /// <summary>The findings of one disabled control: its look before and under the pointer, its look against the
+    /// enabled control, its
+    /// tooltip, its focus ring after a key from the enabled control, and the command log after a press and
+    /// Enter.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="where">The theme and control, named in each finding.</param>
     /// <param name="disabled">The disabled control.</param>
     /// <param name="enabled">The enabled control of the same row.</param>
-    /// <param name="key">The key that moves the focus from <paramref name="enabled"/> to <paramref name="disabled"/>.</param>
+    /// <param name="key">The key that moves the focus from <paramref name="enabled"/> to
+    /// <paramref name="disabled"/>.</param>
     /// <param name="reason">The tooltip of the disabled control.</param>
     /// <param name="command">The command the control would run.</param>
     /// <returns>One finding per broken rule.</returns>
-    private async Task<List<string>> _DisabledLookAsync(UiSample sample, string where, ILocator disabled, ILocator enabled, string key, string reason,
+    private async Task<List<string>> _DisabledLookAsync(UiSample sample, string where, ILocator disabled,
+        ILocator enabled, string key, string reason,
         string command)
     {
         List<string> findings = [];
@@ -649,12 +705,14 @@ public sealed class SettingsUsabilityTests : JourneyTest
             findings.Add(where + ": keyboard focus shows no focus ring");
         }
 
-        // Force: Playwright waits for an aria-disabled control to become enabled; the person's press does not. The move to Messages
+        // Force: Playwright waits for an aria-disabled control to become enabled; the person's press does not. The move
+        // to Messages
         // renders after the window handled both presses, so the count below includes anything they ran.
         await Page.Keyboard.PressAsync("Enter");
         await disabled.ClickAsync(new() { Force = true });
 
-        // A menu the control lives in stays open after both presses (a disabled entry runs nothing): Escape closes it, so the press on
+        // A menu the control lives in stays open after both presses (a disabled entry runs nothing): Escape closes it,
+        // so the press on
         // the rail below reaches the rail.
         if (await Pages.ListPageJourneys.Menu(Page).CountAsync() > 0)
         {

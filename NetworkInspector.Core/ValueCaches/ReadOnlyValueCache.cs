@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
@@ -17,7 +18,8 @@ namespace NetworkInspector.Core.ValueCaches;
 /// </para>
 /// <para>
 /// Why a struct: a listener gets a read-only handle without an allocation per call, and without being able to reach
-/// <see cref="ValueCache.RecordPacket"/> or <see cref="ValueCache.Abandon"/>. Thread safety: the struct is immutable (one
+/// <see cref="ValueCache.RecordPacket"/> or <see cref="ValueCache.Abandon"/>. Thread safety: the struct is immutable
+/// (one
 /// reference); every member forwards to the owning <see cref="ValueCache"/> and is as thread-safe as it is
 /// (single writer, any number of readers).
 /// </para>
@@ -26,7 +28,8 @@ public readonly struct ReadOnlyValueCache : IReadOnlyValueCache
 {
     #region Owner and construction
 
-    /// <summary>The cache this view reads. Non-null for any view made with the public constructor; a <c>default</c> view has none.</summary>
+    /// <summary>The cache this view reads. Non-null for any view made with the public constructor; a <c>default</c>
+    /// view has none.</summary>
     private readonly ValueCache _Owner;
 
     /// <summary>Creates a view over <paramref name="owner"/>.</summary>

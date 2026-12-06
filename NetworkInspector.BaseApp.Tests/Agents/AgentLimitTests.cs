@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.BaseApp.Tests.Agents;
 [NotInParallel]
 public sealed class AgentLimitTests
 {
-    /// <summary>Starts the sample with the agent test plugin, accepted, with settings set as the person (no agent client).</summary>
+    /// <summary>Starts the sample with the agent test plugin, accepted, with settings set as the person (no agent
+    /// client).</summary>
     /// <param name="settings">Key and value pairs.</param>
     /// <returns>The sample.</returns>
     private static async Task<InProcessSample> _StartAsync(params (string Key, string Value)[] settings)
@@ -91,7 +93,8 @@ public sealed class AgentLimitTests
         HttpClient[] clients = [.. Enumerable.Range(0, 40).Select(_ => AgentHttp.Client(sample))];
         try
         {
-            Task<(int Status, string Body)>[] holds = [.. clients.Select((client, index) => _HoldAsync(client, Invariant($"g{index}")))];
+            Task<(int Status, string Body)>[] holds = [.. clients.Select((client, index) => _HoldAsync(client,
+                Invariant($"g{index}")))];
             await AgentHttp.UntilSlotsAsync(sample, 40);
             for (int index = 0; index < 40; index++)
             {
@@ -155,15 +158,18 @@ public sealed class AgentLimitTests
         int port = sample.App.Address.Port;
         using HttpClient client = AgentHttp.Client(sample);
 
-        // Exactly 1,024 bytes: the pipeline reads and answers it (the profile name rule refuses the name, not the size).
+        // Exactly 1,024 bytes: the pipeline reads and answers it (the profile name rule refuses the name, not the
+        // size).
         string exact = "{\"name\":\"" + new string('a', 1_024 - 11) + "\"}";
         (int Status, string Body) atLimit = await AgentHttp.PostAsync(client, "profiles.create", exact);
 
         // 1,025 bytes with a length, and the same sent chunked.
         string over = "{\"name\":\"" + new string('a', 1_025 - 11) + "\"}";
-        (int Status, string Body) withLength = await RawHttp.ExchangeAsync(port, (stream, token) => _WriteAsync(stream, _Head(port,
+        (int Status, string Body) withLength = await RawHttp.ExchangeAsync(port, (stream, token) => _WriteAsync(stream,
+            _Head(port,
             Invariant($"Content-Length: {over.Length}")) + over, token), TimeSpan.FromSeconds(10));
-        (int Status, string Body) chunked = await RawHttp.ExchangeAsync(port, (stream, token) => _WriteAsync(stream, _Head(port,
+        (int Status, string Body) chunked = await RawHttp.ExchangeAsync(port, (stream, token) => _WriteAsync(stream,
+            _Head(port,
             "Transfer-Encoding: chunked") + Invariant($"{over.Length:x}\r\n{over}\r\n0\r\n\r\n"), token), TimeSpan.FromSeconds(10));
 
         await Assert.That(exact.Length).IsEqualTo(1_024);
@@ -178,7 +184,8 @@ public sealed class AgentLimitTests
 
         // Off: 5 MiB reach the pipeline, whose own parameter limit answers.
         await sample.SetSettingAsPersonAsync("agent.requestSize", "off");
-        (int Status, string Body) large = await AgentHttp.PostAsync(client, "profiles.create", "{\"name\":\"" + new string('a', 5 * 1_048_576) + "\"}");
+        (int Status, string Body) large = await AgentHttp.PostAsync(client, "profiles.create", "{\"name\":\"" + new string('a', 5 * 1_048_576)
+            + "\"}");
         await Assert.That(large.Status).IsNotEqualTo(413);
         await Assert.That(_Message(large.Body)).Contains("commands.parametersSize");
     }
@@ -192,7 +199,8 @@ public sealed class AgentLimitTests
         string body = "{}" + new string(' ', 98);
         string head = _Head(port, "Content-Length: 100", "profiles.list");
 
-        (int Status, string Body) quick = await RawHttp.ExchangeAsync(port, (stream, token) => _WriteAsync(stream, head + body, token),
+        (int Status, string Body) quick = await RawHttp.ExchangeAsync(port, (stream, token) => _WriteAsync(stream, head
+            + body, token),
             TimeSpan.FromSeconds(10));
         (int Status, string Body) stalled = await RawHttp.ExchangeAsync(port, async (stream, token) =>
         {
@@ -268,7 +276,8 @@ public sealed class AgentLimitTests
         _ = await AgentHttp.GetAsync(d);
         _ = await AgentHttp.GetAsync(c);
         string[] warnings = [.. sample.Composition.Messages.Read()
-            .Where(static entry => entry.Type == MessageType.Warning && entry.Text.Contains("agent.clientsListed", StringComparison.Ordinal))
+            .Where(static entry => entry.Type == MessageType.Warning && entry.Text.Contains("agent.clientsListed", StringComparison
+                .Ordinal))
             .Select(static entry => entry.Text)];
         await Assert.That(await AgentHttp.FieldAsync(sample, "agentClientsUnlisted")).IsEqualTo(2);
         await Assert.That(warnings.Length).IsEqualTo(1);

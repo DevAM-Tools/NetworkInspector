@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Build;
 
@@ -6,20 +7,27 @@ namespace NetworkInspector.Licensing.Build;
 internal static partial class ConfinedFile
 {
     /// <summary>
-    /// Answers whether the file behind the open <paramref name="file"/> handle lies below <paramref name="folder"/>, judged by the
+    /// Answers whether the file behind the open <paramref name="file"/> handle lies below <paramref name="folder"/>,
+    /// judged by the
     /// path the operating system reports for the handle (links and junctions already followed).
     /// </summary>
     /// <param name="file">The open file; its handle is asked for its final path.</param>
-    /// <param name="folder">The permitted folder, absolute or relative to the working directory, in any letter case.</param>
-    /// <returns><see langword="true"/> when the final path starts with the folder; <see langword="false"/> when it does not, when
+    /// <param name="folder">The permitted folder, absolute or relative to the working directory, in any letter
+    /// case.</param>
+    /// <returns><see langword="true"/> when the final path starts with the folder; <see langword="false"/> when it does
+    /// not, when
     /// the OS cannot report the path, or on an OS other than Windows, Linux, and macOS.</returns>
     /// <remarks>
-    /// Security: Threat = a license text path in an overrides file that escapes its folder through a link or junction, so the
-    /// build embeds an arbitrary file. Mitigation = judge the location of the already open handle, not the requested path.
+    /// Security: Threat = a license text path in an overrides file that escapes its folder through a link or junction,
+    /// so the
+    /// build embeds an arbitrary file. Mitigation = judge the location of the already open handle, not the requested
+    /// path.
     /// The comparison follows <see cref="AssetsGraph.PathComparison"/>: Windows file paths are case-insensitive, and
-    /// <c>GetFinalPathNameByHandle</c> reports the stored case (<c>E:\Dev</c>) while MSBuild passes the folder as the caller spelled
+    /// <c>GetFinalPathNameByHandle</c> reports the stored case (<c>E:\Dev</c>) while MSBuild passes the folder as the
+    /// caller spelled
     /// it (<c>e:\dev</c> from a Git Bash working directory), so an ordinal comparison refused files that are inside.
-    /// Rejected = resolving the folder through a directory handle as well (needs backup semantics and changes nothing for case).
+    /// Rejected = resolving the folder through a directory handle as well (needs backup semantics and changes nothing
+    /// for case).
     /// Residual risk = a folder with per-directory case sensitivity enabled on Windows is compared case-insensitively.
     /// </remarks>
     /// <seealso cref="AssetsGraph.PathComparison"/>
@@ -65,10 +73,12 @@ internal static partial class ConfinedFile
     }
 
     [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial uint GetFinalPathNameByHandle(SafeFileHandle file, [Out] char[] path, uint length, uint flags);
+    private static partial uint GetFinalPathNameByHandle(SafeFileHandle file, [Out] char[] path, uint length,
+        uint flags);
 
     [LibraryImport("libc", EntryPoint = "fcntl")]
-    private static partial int GetDescriptorPathArm64(SafeFileHandle file, int command, nint x2, nint x3, nint x4, nint x5, nint x6, nint x7,
+    private static partial int GetDescriptorPathArm64(SafeFileHandle file, int command, nint x2, nint x3, nint x4,
+        nint x5, nint x6, nint x7,
         [Out] byte[] path);
 
     [LibraryImport("libc", EntryPoint = "fcntl")]

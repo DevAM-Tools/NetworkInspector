@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
@@ -22,7 +23,8 @@ public interface ITexts<out TTexts>
 /// <param name="Theme"><c>dark</c> or <c>light</c>.</param>
 /// <param name="ScalePercent">The UI scale in percent: 90 to 200 in steps of 10.</param>
 /// <param name="Version">Plus one per change, so two equal appearances in a row still differ.</param>
-/// <param name="PageTitle">The title of the shown page in the window language (the default text of a page's top row), or null
+/// <param name="PageTitle">The title of the shown page in the window language (the default text of a page's top row),
+/// or null
 /// where no page shows (the detached widget window).</param>
 public sealed record ShellView(string Language, string Theme, int ScalePercent, long Version, string? PageTitle = null);
 
@@ -30,7 +32,8 @@ public sealed record ShellView(string Language, string Theme, int ScalePercent, 
 /// <typeparam name="TTexts">The text set.</typeparam>
 /// <param name="composition">The composition (its text registry).</param>
 /// <param name="appearance">The profile appearance (its language).</param>
-/// <remarks>Registered as open generic singleton; thread-safe: both reads are thread-safe. Cost: one settings read and one
+/// <remarks>Registered as open generic singleton; thread-safe: both reads are thread-safe. Cost: one settings read and
+/// one
 /// dictionary lookup per access.</remarks>
 internal sealed class TextsAccessor<TTexts>(CoreComposition composition, Appearance appearance) : ITexts<TTexts>
     where TTexts : TextSet

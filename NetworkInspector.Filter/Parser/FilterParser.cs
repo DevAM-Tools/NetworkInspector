@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Parser;
 
@@ -47,7 +48,8 @@ internal sealed class FilterParser
 {
     #region Fields
 
-    /// <summary>Maximum nesting of <c>(</c>, <c>!</c> / <c>not</c>, <c>$x { … }</c> bodies and <c>when:</c> gates.</summary>
+    /// <summary>Maximum nesting of <c>(</c>, <c>!</c> / <c>not</c>, <c>$x { … }</c> bodies and <c>when:</c>
+    /// gates.</summary>
     internal static int MaxNestingDepth => (int)FilterLimits.Nesting.DefaultValue.Value;
 
     /// <summary>
@@ -84,7 +86,8 @@ internal sealed class FilterParser
     /// <summary>Terms parsed so far, checked against <see cref="MaxTermCount"/>.</summary>
     private int _TermCount;
 
-    /// <summary>Language features seen so far (scope, flank), reported on the program (for example to refuse a scope in a tree-free observer).</summary>
+    /// <summary>Language features seen so far (scope, flank), reported on the program (for example to refuse a scope in
+    /// a tree-free observer).</summary>
     private FilterFeature _Features;
 
     /// <summary>
@@ -201,7 +204,8 @@ internal sealed class FilterParser
             {
                 return right;
             }
-            node = new LogicalNode(LogicalOp.Or, node, rightNode, node.Position, rightNode.Position + rightNode.Length - node.Position);
+            node = new LogicalNode(LogicalOp.Or, node, rightNode, node.Position, rightNode.Position + rightNode.Length
+                - node.Position);
         }
 
         return FilterResult.Ok<FilterNode>(node);
@@ -224,7 +228,8 @@ internal sealed class FilterParser
             {
                 return right;
             }
-            node = new LogicalNode(LogicalOp.And, node, rightNode, node.Position, rightNode.Position + rightNode.Length - node.Position);
+            node = new LogicalNode(LogicalOp.And, node, rightNode, node.Position, rightNode.Position + rightNode.Length
+                - node.Position);
         }
 
         return FilterResult.Ok<FilterNode>(node);
@@ -269,7 +274,8 @@ internal sealed class FilterParser
 
         // Every primary except a parenthesised group is one term of the expression. Counting here, before the
         // dispatch, keeps the term limit independent of which production the term turns out to be.
-        bool isTerm = token.Kind is TokenKind.True or TokenKind.False or TokenKind.Flank or TokenKind.Dollar or TokenKind.Identifier;
+        bool isTerm = token.Kind is TokenKind.True or TokenKind.False or TokenKind.Flank or TokenKind
+            .Dollar or TokenKind.Identifier;
         if (isTerm && !_TryCountTerm(token, out FilterError? tooMany))
         {
             return tooMany;
@@ -377,7 +383,8 @@ internal sealed class FilterParser
                 }
                 Token last = _Previous;
                 return FilterResult.Ok<FilterNode>(
-                    new CompareNode(operand, _ToCompareOp(op.Kind), value, operand.Position, last.End - operand.Position));
+                    new CompareNode(operand, _ToCompareOp(op.Kind), value, operand.Position, last.End - operand
+                        .Position));
             }
 
             case TokenKind.In:
@@ -430,7 +437,8 @@ internal sealed class FilterParser
     }
 
     /// <summary>
-    /// Parses what follows <c>in</c>: either a brace-enclosed value set <c>{ a, b, c }</c> or an inclusive literal range
+    /// Parses what follows <c>in</c>: either a brace-enclosed value set <c>{ a, b, c }</c> or an inclusive literal
+    /// range
     /// <c>low .. high</c>. The set list is unbounded by the grammar; it counts as one term, which is why long value
     /// lists belong here instead of in an <c>or</c> chain (see <see cref="MaxTermCount"/>).
     /// </summary>
@@ -470,7 +478,8 @@ internal sealed class FilterParser
                 new InSetNode(operand, [.. values], operand.Position, close.End - operand.Position));
         }
 
-        // Range form: "low .. high". The lexer keeps ".." out of numbers ("1..10"), so the bounds arrive as two literals.
+        // Range form: "low .. high". The lexer keeps ".." out of numbers ("1..10"), so the bounds arrive as two
+        // literals.
         FilterResult<FieldValueData> low = _ParseLiteral();
         if (!low.TryGetValue(out FieldValueData lowValue))
         {
@@ -641,7 +650,8 @@ internal sealed class FilterParser
 
         _Features |= FilterFeature.Scope;
         return FilterResult.Ok<FilterNode>(
-            new ScopeNode(nameToken.Text, occurrence, bodyNode, dollar.Position, close.End - dollar.Position, nameToken.Position));
+            new ScopeNode(nameToken.Text, occurrence, bodyNode, dollar.Position, close.End - dollar.Position, nameToken
+                .Position));
     }
 
     #endregion
@@ -652,7 +662,8 @@ internal sealed class FilterParser
     /// Parses <c>flank(field, args…)</c>, a stateful detector of a value transition of one field. Arguments may
     /// appear in any order and each later duplicate overwrites the earlier one. The cross-argument rules are checked
     /// after the closing parenthesis so the error can cover the whole expression: a <c>within:</c> window is mandatory
-    /// (the transition must complete inside it, by time or packet count), <c>changed</c> excludes <c>from:</c> / <c>to:</c> /
+    /// (the transition must complete inside it, by time or packet count), <c>changed</c> excludes <c>from:</c> /
+    /// <c>to:</c> /
     /// <c>by:</c>, and <c>by:</c> with <c>to:</c> needs <c>from:</c>. With none of <c>from:</c>, <c>to:</c>, <c>by:</c>
     /// the flank fires on any change. The <c>when:</c> gate is a nested expression and counts as one nesting level.
     /// </summary>
@@ -829,7 +840,8 @@ internal sealed class FilterParser
             close.End - flankToken.Position));
     }
 
-    /// <summary>Parses a <c>from:</c> / <c>to:</c> endpoint: an optional comparison operator (default <c>==</c>) and a literal.</summary>
+    /// <summary>Parses a <c>from:</c> / <c>to:</c> endpoint: an optional comparison operator (default <c>==</c>) and a
+    /// literal.</summary>
     private FilterResult<FlankEndpoint> _ParseFlankEndpoint()
     {
         CompareOp op = CompareOp.Equal;
@@ -961,7 +973,8 @@ internal sealed class FilterParser
         _ => CompareOp.GreaterEqual,
     };
 
-    /// <summary>Counts one nesting level; fails with a positioned syntax error beyond <see cref="MaxNestingDepth"/>.</summary>
+    /// <summary>Counts one nesting level; fails with a positioned syntax error beyond
+    /// <see cref="MaxNestingDepth"/>.</summary>
     private bool _TryEnter(Token at, [NotNullWhen(false)] out FilterError? failure)
     {
         if (_Depth >= _NestingLimit.Ceiling)
@@ -997,13 +1010,15 @@ internal sealed class FilterParser
         return true;
     }
 
-    /// <summary>The current token. Always valid: <see cref="_Index"/> never moves past the trailing Eof token.</summary>
+    /// <summary>The current token. Always valid: <see cref="_Index"/> never moves past the trailing Eof
+    /// token.</summary>
     private Token _Current => _Tokens[_Index];
 
     /// <summary>The token before the current one (the first token at the start); used to compute end offsets.</summary>
     private Token _Previous => _Tokens[_Index > 0 ? _Index - 1 : 0];
 
-    /// <summary>Looks <paramref name="offset"/> tokens ahead without consuming; clamps to the Eof token past the end.</summary>
+    /// <summary>Looks <paramref name="offset"/> tokens ahead without consuming; clamps to the Eof token past the
+    /// end.</summary>
     private Token _Peek(int offset)
     {
         int index = _Index + offset;
@@ -1012,7 +1027,8 @@ internal sealed class FilterParser
             : _Tokens[^1];
     }
 
-    /// <summary>Consumes the current token, staying on the Eof token once the end is reached (see the class remarks).</summary>
+    /// <summary>Consumes the current token, staying on the Eof token once the end is reached (see the class
+    /// remarks).</summary>
     private void _Advance()
     {
         if (_Index < _Tokens.Count - 1)
@@ -1025,7 +1041,8 @@ internal sealed class FilterParser
     private FilterResult<FilterNode> _Expected(string what) =>
         FilterResult.Fail<FilterNode>(_ExpectedError(what));
 
-    /// <summary>Builds the "expected X" error at the current token; at end of input it says so instead of quoting Eof.</summary>
+    /// <summary>Builds the "expected X" error at the current token; at end of input it says so instead of quoting
+    /// Eof.</summary>
     private FilterError _ExpectedError(string what)
     {
         Token token = _Current;

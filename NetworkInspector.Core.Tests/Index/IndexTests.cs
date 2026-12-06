@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -40,7 +41,8 @@ internal sealed class IndexTests
     }
 
     /// <summary>
-    /// A container whose first <see cref="Contains"/> simulates a writer that changed the bitmap during the read: it moves
+    /// A container whose first <see cref="Contains"/> simulates a writer that changed the bitmap during the read: it
+    /// moves
     /// the sequence by one complete write (+2) and throws, as a reader of a half-grown array would.
     /// </summary>
     private sealed class TornReadContainer(RoaringBitmap owner, bool moveSequence) : IContainer
@@ -972,7 +974,8 @@ internal sealed class PacketIndexTests
         }
 
         // Packet should parse correctly, no index side effects
-        await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThan(0); // materialize: false — current materialized count only
+        await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThan(
+            0); // materialize: false — current materialized count only
     }
 
     [Test]

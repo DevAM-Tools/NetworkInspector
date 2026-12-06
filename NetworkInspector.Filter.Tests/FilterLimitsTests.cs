@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests;
 
@@ -57,7 +58,8 @@ internal sealed class FilterLimitsTests
         const string excess = "     ";
         FilterError error = Filter.Compile(excess, stack).Error;
         await Assert.That(error.Message).Contains("--set filter.maxExpressionLength");
-        await Assert.That(Filter.Compile(excess, stack, FilterObserverOptions.Default).Error.Message).IsEqualTo(error.Message);
+        await Assert.That(Filter.Compile(excess, stack, FilterObserverOptions.Default).Error.Message).IsEqualTo(error
+            .Message);
         await Assert.That(Filter.GetCompletions(excess, 0, stack).Error?.Message).IsEqualTo(error.Message);
         // Three Unicode scalar values, five UTF-16 code units.
         await Assert.That(Filter.GetCompletions("😀😀a", 0, stack).Error?.Message).IsEqualTo(error.Message);
@@ -109,6 +111,7 @@ internal sealed class FilterLimitsTests
         await Assert.That(accepted).IsFalse();
         setting.SetPendingValue(SettingValue.Limit(LimitValue.Off));
         setting.Apply();
-        await Assert.That(FilterLimits.MatchTimeout(stack)).IsEqualTo(System.Text.RegularExpressions.Regex.InfiniteMatchTimeout);
+        await Assert.That(FilterLimits.MatchTimeout(stack)).IsEqualTo(System.Text.RegularExpressions.Regex
+            .InfiniteMatchTimeout);
     }
 }

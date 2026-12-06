@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests;
 
@@ -26,8 +27,10 @@ internal static class TestHarness
     private static Dictionary<LinkType, FrameInterfaceId>? _ThreadInterfaceIds;
 
     /// <summary>
-    /// Builds a stack and parses one frame before the first test runs, so the one-time cost of type initialization and JIT
-    /// compilation of the stack, the parser, and the exporters' shared code is not billed to whichever test happens to run first.
+    /// Builds a stack and parses one frame before the first test runs, so the one-time cost of type initialization and
+    /// JIT
+    /// compilation of the stack, the parser, and the exporters' shared code is not billed to whichever test happens to
+    /// run first.
     /// </summary>
     [Before(Assembly)]
     public static void WarmUp()
@@ -54,8 +57,10 @@ internal static class TestHarness
             StackBuilder builder = new(settingsManager, registry);
             builder.RegisterStandardProtocols();
 
-            // IPv4 is not registered at ip.proto 4 by default. The tunnel frame of the content tests (IPv4 in IPv4) needs the
-            // nested layer: it is the one packet in which a single field (ip.src) occurs twice, which the occurrence policy of
+            // IPv4 is not registered at ip.proto 4 by default. The tunnel frame of the content tests (IPv4 in IPv4)
+            // needs the
+            // nested layer: it is the one packet in which a single field (ip.src) occurs twice, which the occurrence
+            // policy of
             // the export content (first / last / all) is defined for.
             builder.RegisterParserInU64TableByName(IPv4Protocol.IpProtoTableName, 4, builder.GetProtocolId("ip")!.Value);
             Stack stack = builder.Build();
@@ -115,7 +120,8 @@ internal static class TestHarness
     internal static Packet ParseFrame(Frame frame)
     {
         ParseOptions options = new();
-        if (!Packet.TryParse(NextPacketId(), GetStack(), frame, in options, out Packet? packet, out ParseFailure failure)
+        if (!Packet.TryParse(NextPacketId(), GetStack(), frame, in options, out Packet? packet,
+            out ParseFailure failure)
             || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
@@ -125,7 +131,8 @@ internal static class TestHarness
     }
 
     /// <summary>
-    /// Parses a <see cref="Frame"/> with the given options and the next dense packet id, recycling <paramref name="recycle"/>
+    /// Parses a <see cref="Frame"/> with the given options and the next dense packet id, recycling
+    /// <paramref name="recycle"/>
     /// when the stack accepts it. Throws on a failed parse.
     /// </summary>
     /// <param name="frame">The frame to parse.</param>
@@ -139,7 +146,8 @@ internal static class TestHarness
             return recycle;
         }
 
-        if (!Packet.TryParse(id, GetStack(), frame, in options, out Packet? packet, out ParseFailure failure) || packet is null)
+        if (!Packet.TryParse(id, GetStack(), frame, in options, out Packet? packet, out ParseFailure failure)
+            || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
         }

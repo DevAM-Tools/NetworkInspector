@@ -1,12 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Desktop;
 
-/// <summary>The real desktop window with the operating system's WebView2: the sample process with <c>--desktop</c> shows one
-/// maximized window whose page connects, follows an agent's navigation, and keeps its WebView data below the identity's folder.</summary>
-/// <remarks>Release gate only (<c>[Explicit]</c>, property <c>Gate</c> = <c>release</c>): a real window takes the screen and the focus
-/// (Windows activates a maximized window), so it never runs in the default test run; a person runs the gate on purpose. No debugging
-/// port and no environment variable: the checks use what Windows and the agent surface report. The page logic of desktop mode is
+/// <summary>The real desktop window with the operating system's WebView2: the sample process with <c>--desktop</c>
+/// shows one
+/// maximized window whose page connects, follows an agent's navigation, and keeps its WebView data below the identity's
+/// folder.</summary>
+/// <remarks>Release gate only (<c>[Explicit]</c>, property <c>Gate</c> = <c>release</c>): a real window takes the
+/// screen and the focus
+/// (Windows activates a maximized window), so it never runs in the default test run; a person runs the gate on purpose.
+/// No debugging
+/// port and no environment variable: the checks use what Windows and the agent surface report. The page logic of
+/// desktop mode is
 /// proven in headless Edge (<see cref="DesktopPageTests"/>), the shell's logic on the headless platform.</remarks>
 [Explicit]
 [Property("Gate", "release")]
@@ -52,7 +58,8 @@ public sealed class RealWebViewTests : JourneyTest
         await Assert.That(await _WindowCountAsync(sample)).IsEqualTo(1);
     }
 
-    /// <summary>Starts the sample with <c>--desktop</c>, accepts the licenses, and waits until its window exists and its page connected.</summary>
+    /// <summary>Starts the sample with <c>--desktop</c>, accepts the licenses, and waits until its window exists and
+    /// its page connected.</summary>
     /// <returns>The sample.</returns>
     /// <exception cref="TimeoutException">The window or its page did not come up within 60 s.</exception>
     private static async Task<RunningSample> _StartAsync()

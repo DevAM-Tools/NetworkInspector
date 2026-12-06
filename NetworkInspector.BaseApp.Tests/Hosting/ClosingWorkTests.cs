@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>Closing work runs first on every exit of the sample (Exit in the UI, <c>app.exit</c>, the close of the main desktop window,
+/// <summary>Closing work runs first on every exit of the sample (Exit in the UI, <c>app.exit</c>, the close of the main
+/// desktop window,
 /// a stop request), while the demo job still runs and before the UI state is saved; a piece that hangs is left after
 /// <c>app.closingWait</c>, a piece that throws is named, and the others still run.</summary>
-/// <remarks>Host effect: contained. Every run is the sample in this process on a loopback port the system picks; the desktop window
+/// <remarks>Host effect: contained. Every run is the sample in this process on a loopback port the system picks; the
+/// desktop window
 /// is a shell of this test that opens nothing.</remarks>
 [Category("Slow")] // Slow by design: whole applications in process, one of them waits for the closing wait of 1 s.
 public sealed class ClosingWorkTests
@@ -69,7 +72,8 @@ public sealed class ClosingWorkTests
             probe.AddTo(builder);
         }, "--desktop");
         TaskCompletionSource<RunningApp> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        HostSeams seams = new(TextWriter.Null, TextWriter.Null, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false,
+        HostSeams seams = new(TextWriter.Null, TextWriter.Null, TextReader.Null, new NoBrowser(), TimeProvider.System,
+            OwnsProcess: false,
             PortOverride: 0, IPAddress.Loopback, running => started.TrySetResult(running));
 
         // The desktop run blocks its calling thread inside the shell, as the window loop does.
@@ -109,7 +113,8 @@ public sealed class ClosingWorkTests
     [Test, Property("Card", "TEST-APP-CLOSING-WORK-OVERRUN")]
     public async Task HangingClosingWorkIsLeftAfterTheLimitAndTheOthersStillRun()
     {
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds.AddBuiltIn<ClosingTestPlugin>(),
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+            .AddBuiltIn<ClosingTestPlugin>(),
             arguments: ["--set", "app.closingWait=1 s"]);
         await sample.AcceptLicensesAsync();
         await sample.WaitJobsEndedAsync();
@@ -128,8 +133,10 @@ public sealed class ClosingWorkTests
             && line.Contains("Limit: 1 s (setting app.closingWait)", StringComparison.Ordinal))).IsTrue().Because(string.Join('\n', lines));
         await Assert.That(lines.Any(static line => line.Contains(" Error ", StringComparison.Ordinal)
             && line.Contains("Closing work test.closing.throw of Closing Test Plugin failed", StringComparison.Ordinal)
-            && line.Contains(ClosingTestPlugin.Reason, StringComparison.Ordinal))).IsTrue().Because(string.Join('\n', lines));
-        await Assert.That(lines.Any(static line => line.Contains(ClosingTestPlugin.OkLine, StringComparison.Ordinal))).IsTrue();
+            && line.Contains(ClosingTestPlugin.Reason, StringComparison.Ordinal))).IsTrue().Because(string.Join('\n',
+                lines));
+        await Assert.That(lines.Any(static line => line.Contains(ClosingTestPlugin.OkLine, StringComparison.Ordinal)))
+            .IsTrue();
         await Assert.That(File.Exists(Path.Combine(sample.SettingsPath, UiStateFile.FileName))).IsTrue();
     }
 
@@ -175,15 +182,18 @@ public sealed class ClosingWorkTests
     private static async Task _AcceptAsync(RunningApp running)
     {
         AgentCommandRunner runner = running.Services.GetRequiredService<AgentCommandRunner>();
-        byte[] parameters = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["hash"] = running.Composition.Licenses.Hash });
-        JsonCommandAnswer accepted = await runner.RunAsync("license.accept", parameters, CommandOrigin.Ui, new(), CancellationToken.None);
+        byte[] parameters = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["hash"] = running
+            .Composition.Licenses.Hash });
+        JsonCommandAnswer accepted = await runner.RunAsync("license.accept", parameters, CommandOrigin.Ui, new(), CancellationToken
+            .None);
         if (!accepted.Ok)
         {
             throw new InvalidOperationException(accepted.Error?.Message);
         }
     }
 
-    /// <summary>Waits (bounded, 20 s) until no job of the run is pending or running: the sample plugin's warm-up job ends first.</summary>
+    /// <summary>Waits (bounded, 20 s) until no job of the run is pending or running: the sample plugin's warm-up job
+    /// ends first.</summary>
     /// <param name="core">The composition.</param>
     /// <returns>A task.</returns>
     /// <exception cref="TimeoutException">A job still runs after 20 s.</exception>
@@ -225,17 +235,21 @@ public sealed class ClosingWorkTests
         throw new TimeoutException("The close question opened no popup.");
     }
 
-    /// <summary>Asserts exit code 0 and the two closing lines (the sample's and its plugin's) written while the demo job still ran,
+    /// <summary>Asserts exit code 0 and the two closing lines (the sample's and its plugin's) written while the demo
+    /// job still ran,
     /// before the UI state was saved and before the job ended with the shutdown.</summary>
     /// <param name="settingsPath">The settings folder of the run.</param>
     /// <param name="core">The composition of the ended run.</param>
     /// <param name="code">The exit code.</param>
     /// <param name="probe">The closing work that removed the UI state file while the closing work ran.</param>
     /// <returns>A task.</returns>
-    /// <remarks>The order is proven by sequence, never by comparing times: the log's clock and the file system's clock differ in
-    /// precision (a file's write time can read a few milliseconds before a log line written earlier), so a time comparison failed
+    /// <remarks>The order is proven by sequence, never by comparing times: the log's clock and the file system's clock
+    /// differ in
+    /// precision (a file's write time can read a few milliseconds before a log line written earlier), so a time
+    /// comparison failed
     /// now and then although the order was right.</remarks>
-    private static async Task _AssertClosedInOrderAsync(string settingsPath, CoreComposition core, int code, UiStateProbe probe)
+    private static async Task _AssertClosedInOrderAsync(string settingsPath, CoreComposition core, int code,
+        UiStateProbe probe)
     {
         IReadOnlyList<string> lines = InProcessSample.LogLines(Path.Combine(settingsPath, "logs"));
         string all = string.Join('\n', lines);
@@ -248,13 +262,15 @@ public sealed class ClosingWorkTests
         await Assert.That(sampleLines.Length).IsEqualTo(1).Because(all);
         await Assert.That(pluginLines.Length).IsEqualTo(1).Because(all);
 
-        // The sample's line counts the demo job as running, so the jobs were still usable and the job ended only after the closing
+        // The sample's line counts the demo job as running, so the jobs were still usable and the job ended only after
+        // the closing
         // work, by the shutdown; the plugin's names the theme of the UI state.
         await Assert.That(sampleLines[0]).Contains("1 running job");
         await Assert.That(pluginLines[0]).Contains("theme");
         await Assert.That(demo.EndReason).IsEqualTo(JobEndReason.Shutdown);
 
-        // The probe removed the UI state file during the closing work; a file after the run was written after the closing work ran.
+        // The probe removed the UI state file during the closing work; a file after the run was written after the
+        // closing work ran.
         await Assert.That(probe.Ran).IsTrue();
         await Assert.That(savedAfter).IsTrue().Because("the UI state is saved after the closing work");
     }
@@ -262,9 +278,11 @@ public sealed class ClosingWorkTests
     #endregion
 }
 
-/// <summary>A piece of closing work of a test: it removes the run's UI state file, so a file found after the run proves that the UI state
+/// <summary>A piece of closing work of a test: it removes the run's UI state file, so a file found after the run proves
+/// that the UI state
 /// was saved after the closing work ran.</summary>
-/// <remarks>Thread safety: <see cref="Folder"/> is set on the test's thread before the stop and read on the closing work's thread;
+/// <remarks>Thread safety: <see cref="Folder"/> is set on the test's thread before the stop and read on the closing
+/// work's thread;
 /// <see cref="Ran"/> the other way round; both go through <see cref="Volatile"/>.</remarks>
 internal sealed class UiStateProbe
 {
@@ -293,7 +311,8 @@ internal sealed class UiStateProbe
         builder.Core.Closing.Add("test.uiStateProbe", _ => _RunAsync(), "Closing work tests");
     }
 
-    /// <summary>Removes the UI state file of <see cref="Folder"/>; without a folder it records nothing, so the assertion fails.</summary>
+    /// <summary>Removes the UI state file of <see cref="Folder"/>; without a folder it records nothing, so the
+    /// assertion fails.</summary>
     /// <returns>A completed task.</returns>
     private Task _RunAsync()
     {
@@ -308,7 +327,8 @@ internal sealed class UiStateProbe
 }
 
 /// <summary>A desktop shell whose window stays open until the test closes it; it opens nothing.</summary>
-/// <remarks>Thread safety: <see cref="Run"/> blocks the run's calling thread on an event that <see cref="Close"/> sets from the test.</remarks>
+/// <remarks>Thread safety: <see cref="Run"/> blocks the run's calling thread on an event that <see cref="Close"/> sets
+/// from the test.</remarks>
 internal sealed class HeldShell : IDesktopShell, IDisposable
 {
     /// <summary>Set when the person closes the main window.</summary>
@@ -341,7 +361,8 @@ internal sealed class HeldShell : IDesktopShell, IDisposable
     public void Dispose() => _Closed.Dispose();
 }
 
-/// <summary>A built-in test plugin with three pieces of closing work: one never returns, one throws, one writes a line.</summary>
+/// <summary>A built-in test plugin with three pieces of closing work: one never returns, one throws, one writes a
+/// line.</summary>
 [PluginEntry("test.closing", "Closing Test Plugin", "Closing work that hangs, throws, and succeeds.")]
 public sealed class ClosingTestPlugin : ISamplePlugin
 {
@@ -357,7 +378,8 @@ public sealed class ClosingTestPlugin : ISamplePlugin
         ArgumentNullException.ThrowIfNull(builder);
         IMessageSink messages = builder.Messages;
 
-        // Never returns and ignores its token: the shutdown must leave it after app.closingWait. The task holds no thread.
+        // Never returns and ignores its token: the shutdown must leave it after app.closingWait. The task holds no
+        // thread.
         builder.AddClosingWork("test.closing.hang", static _ => new TaskCompletionSource().Task);
         builder.AddClosingWork("test.closing.throw", static _ => throw new InvalidOperationException(Reason));
         builder.AddClosingWork("test.closing.ok", _ =>

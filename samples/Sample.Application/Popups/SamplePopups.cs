@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Popups;
 
 /// <summary>The sample's popups, its view state, and the handlers of its popup-related commands.</summary>
-/// <remarks>Thread-safe: the view state is one UI state part changed by compare-free sets on the app queue (every changing command of
+/// <remarks>Thread-safe: the view state is one UI state part changed by compare-free sets on the app queue (every
+/// changing command of
 /// the sample runs there one at a time); the job counter is the job's own.</remarks>
 public sealed class SamplePopups
 {
@@ -25,11 +27,14 @@ public sealed class SamplePopups
     }
 
     /// <summary><c>sample.rename</c>: asks for a new title; its answer runs <c>sample.counter.rename</c>.</summary>
-    public static PopupType<RenameParameters, RenameResult> Rename { get; } = new("sample.rename", LocalText.Of<SampleTexts>(static t => t.Rename),
+    public static PopupType<RenameParameters, RenameResult> Rename { get; } = new("sample.rename", LocalText.Of<SampleTexts>(
+        static t => t.Rename),
         SampleOwner.Name, ["Rename"], SamplePopupCommands.CounterRename);
 
-    /// <summary><c>sample.counter.new</c>: the form of a new named counter; its answer runs <c>sample.counter.create</c>.</summary>
-    public static OptionFormType<NewCounterResult> NewCounter { get; } = new("sample.counter.new", LocalText.Of<SampleTexts>(static t => t.NewCounter),
+    /// <summary><c>sample.counter.new</c>: the form of a new named counter; its answer runs
+    /// <c>sample.counter.create</c>.</summary>
+    public static OptionFormType<NewCounterResult> NewCounter { get; } = new("sample.counter.new", LocalText.Of<SampleTexts>(static t => t
+        .NewCounter),
         SampleOwner.Name, SampleSettings.DeclareNewCounter, SamplePopupCommands.CounterCreate);
 
     /// <summary>The view state part.</summary>
@@ -61,7 +66,8 @@ public sealed class SamplePopups
     {
         ArgumentNullException.ThrowIfNull(parameters);
         SampleViewState state = View.Value;
-        _Store.Set(View, state with { Counters = [.. state.Counters, new NamedCounter(parameters.Name, parameters.StartValue)] });
+        _Store.Set(View, state with { Counters = [.. state.Counters, new NamedCounter(parameters.Name, parameters
+            .StartValue)] });
         return ValueTask.FromResult(CommandResult.Ok<Done>(new()));
     }
 
@@ -97,11 +103,13 @@ public sealed class SamplePopups
     /// <param name="parameters">The paths.</param>
     /// <param name="context">The call.</param>
     /// <returns>The count, or the first refusal.</returns>
-    internal ValueTask<CommandResult<SampleImportResult>> ImportAsync(SampleImportParameters parameters, CommandContext context)
+    internal ValueTask<CommandResult<SampleImportResult>> ImportAsync(SampleImportParameters parameters,
+        CommandContext context)
     {
         ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(context);
-        AgentFileAccess files = Volatile.Read(ref _Composition)!.Files; // Non-null: commands run only after the composition.
+        AgentFileAccess files = Volatile.Read(ref _Composition)!
+            .Files; // Non-null: commands run only after the composition.
         foreach (string path in parameters.Paths)
         {
             if (!files.TryCheckRead(path, context.Origin, "paths", out CommandError? refused))
@@ -111,7 +119,8 @@ public sealed class SamplePopups
 
             if (!Path.IsPathFullyQualified(path) || !File.Exists(path))
             {
-                return ValueTask.FromResult(CommandResult.Fail<SampleImportResult>(new CommandError(CommandErrorCode.InvalidParameters,
+                return ValueTask.FromResult(CommandResult.Fail<SampleImportResult>(new CommandError(CommandErrorCode
+                    .InvalidParameters,
                     Invariant($"{path} is no existing file."), "paths")));
             }
         }
@@ -119,8 +128,10 @@ public sealed class SamplePopups
         return ValueTask.FromResult(CommandResult.Ok(new SampleImportResult(parameters.Paths.Count)));
     }
 
-    /// <summary>Starts the job <c>Count to {to}</c> and emits the Info <c>Counting to {to} started.</c>; with a counter, both name
-    /// the instance <c>counter:{n}</c>. A job with a target sets the status text <c>Counting {k} of {to}</c> after each step, in the
+    /// <summary>Starts the job <c>Count to {to}</c> and emits the Info <c>Counting to {to} started.</c>; with a
+    /// counter, both name
+    /// the instance <c>counter:{n}</c>. A job with a target sets the status text <c>Counting {k} of {to}</c> after each
+    /// step, in the
     /// language the windows showed at the start.</summary>
     /// <param name="parameters">Target, step, and counter.</param>
     /// <param name="context">The call.</param>
@@ -128,7 +139,8 @@ public sealed class SamplePopups
     internal ValueTask<CommandResult<DemoStarted>> CountAsync(SampleCountParameters parameters, CommandContext context)
     {
         ArgumentNullException.ThrowIfNull(parameters);
-        CoreComposition composition = Volatile.Read(ref _Composition)!; // Non-null: commands run only after the composition.
+        CoreComposition composition = Volatile.Read(
+            ref _Composition)!; // Non-null: commands run only after the composition.
         JobManager jobs = composition.Jobs;
         TimeSpan step = TimeSpan.FromMilliseconds(parameters.StepMilliseconds);
         int to = parameters.To;
@@ -140,9 +152,11 @@ public sealed class SamplePopups
             Instance = instance,
         };
 
-        // The status text is data of the job, written once per step: it takes the language every window shows at the start, as the
+        // The status text is data of the job, written once per step: it takes the language every window shows at the
+        // start, as the
         // counter widget's status does, and keeps it for the job's life.
-        SampleTexts texts = composition.Texts.Get<SampleTexts>(composition.Settings.View(SettingScopeId.Profile).GetStringSetting("ui.language") ?? "en");
+        SampleTexts texts = composition.Texts.Get<SampleTexts>(composition.Settings.View(SettingScopeId.Profile)
+            .GetStringSetting("ui.language") ?? "en");
         if (!jobs.TryStart(request,
             async job =>
             {
@@ -163,14 +177,16 @@ public sealed class SamplePopups
                 }
             }, out JobHandle? handle, out JobFailure? failure))
         {
-            return ValueTask.FromResult(CommandResult.Fail<DemoStarted>(new CommandError(CommandErrorCode.InvalidState, failure.Value.Message)));
+            return ValueTask.FromResult(CommandResult.Fail<DemoStarted>(new CommandError(CommandErrorCode.InvalidState,
+                failure.Value.Message)));
         }
 
         composition.Messages.Emit(MessageType.Info, SampleOwner.Name, Invariant($"Counting to {to} started."), instance);
         return ValueTask.FromResult(CommandResult.Ok(new DemoStarted(handle.Id.Value)));
     }
 
-    /// <summary>The length of the status of the job Very long status: 500 times the default <c>jobs.textLength</c> of 2,000, so the
+    /// <summary>The length of the status of the job Very long status: 500 times the default <c>jobs.textLength</c> of
+    /// 2,000, so the
     /// base shortens it at every place.</summary>
     internal const int LongStatusLength = 1_000_000;
 
@@ -180,16 +196,19 @@ public sealed class SamplePopups
     /// <summary>The sentence the very long status repeats.</summary>
     private const string _LongStatusSentence = "A very long status text that goes on and on. ";
 
-    /// <summary>Starts the job <c>Very long status</c>: it sets a status of <see cref="LongStatusLength"/> characters at its start,
+    /// <summary>Starts the job <c>Very long status</c>: it sets a status of <see cref="LongStatusLength"/> characters
+    /// at its start,
     /// counts one step per second for <see cref="LongStatusSeconds"/> seconds, and completes.</summary>
     /// <param name="parameters">None.</param>
     /// <param name="context">The call.</param>
     /// <returns>The job id, or the refusal of the job manager.</returns>
-    /// <remarks>Cost: one string of 1,000,000 characters (2 MB) per start, set once; the job manager keeps only the part within
+    /// <remarks>Cost: one string of 1,000,000 characters (2 MB) per start, set once; the job manager keeps only the
+    /// part within
     /// <c>jobs.textLength</c> for every reader.</remarks>
     internal ValueTask<CommandResult<DemoStarted>> LongStatusAsync(NoParameters parameters, CommandContext context)
     {
-        CoreComposition composition = Volatile.Read(ref _Composition)!; // Non-null: commands run only after the composition.
+        CoreComposition composition = Volatile.Read(
+            ref _Composition)!; // Non-null: commands run only after the composition.
         JobRequest request = new("Very long status", "Reports a status of 1,000,000 characters for 5 s, then completes.", "sample.demo",
             SampleOwner.Name, "seconds");
         if (!composition.Jobs.TryStart(request,
@@ -205,13 +224,15 @@ public sealed class SamplePopups
                 }
             }, out JobHandle? handle, out JobFailure? failure))
         {
-            return ValueTask.FromResult(CommandResult.Fail<DemoStarted>(new CommandError(CommandErrorCode.InvalidState, failure.Value.Message)));
+            return ValueTask.FromResult(CommandResult.Fail<DemoStarted>(new CommandError(CommandErrorCode.InvalidState,
+                failure.Value.Message)));
         }
 
         return ValueTask.FromResult(CommandResult.Ok(new DemoStarted(handle.Id.Value)));
     }
 
-    /// <summary>A text of exactly <paramref name="length"/> characters that repeats one sentence (the last copy cut).</summary>
+    /// <summary>A text of exactly <paramref name="length"/> characters that repeats one sentence (the last copy
+    /// cut).</summary>
     /// <param name="length">The length, 0 or more.</param>
     /// <returns>The text; empty for 0.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative.</exception>

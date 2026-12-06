@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Scope;
 
@@ -30,7 +31,8 @@ internal sealed class ScopeRuntime
     /// <param name="anchorFields">Field ids that make a node a hit; empty for a protocol anchor. Not copied.</param>
     /// <param name="anchorProtocol">Owning protocol of the anchor, or <see cref="ProtocolId.Invalid"/>.</param>
     /// <param name="occurrence">Zero-based breadth-first hit to select, or <see langword="null"/> for any hit.</param>
-    /// <param name="body">The compiled scope body. Parameters are not validated: the code generator is the only caller.</param>
+    /// <param name="body">The compiled scope body. Parameters are not validated: the code generator is the only
+    /// caller.</param>
     public ScopeRuntime(
         string name,
         FieldId[] anchorFields,

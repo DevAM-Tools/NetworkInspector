@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Protocols;
 
@@ -11,7 +12,8 @@ public interface IHeuristicParser
     /// Tests whether this parser can handle the given data.
     /// <para>
     /// The heuristic table calls <c>Test</c> on its parsers in registration order and stops at the first parser that
-    /// returns <see langword="true"/>, so registration order decides between overlapping heuristics, and a parser behind
+    /// returns <see langword="true"/>, so registration order decides between overlapping heuristics, and a parser
+    /// behind
     /// a match is never called. The result is a plain yes/no without error details, and a rejected
     /// parser is simply skipped, so implementations should be cheap and free of side effects.
     /// </para>

@@ -1,16 +1,19 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Ids;
 
 /// <summary>
 /// Strongly-typed identifier for a registered field definition.
-/// Wraps an <see cref="int"/> with value semantics. The value is the dense index of the field in the stack's field table,
+/// Wraps an <see cref="int"/> with value semantics. The value is the dense index of the field in the stack's field
+/// table,
 /// assigned in registration order, so it is only meaningful for the stack that issued it.
 /// </summary>
 /// <remarks>
 /// Creates a new <see cref="FieldId"/> with the specified raw value.
 /// <para>
-/// Valid values are <c>0</c> to <see cref="ArrayIndexIdRange.MaxValue"/> (the id is used as an array index) plus the single
+/// Valid values are <c>0</c> to <see cref="ArrayIndexIdRange.MaxValue"/> (the id is used as an array index) plus the
+/// single
 /// sentinel <c>-1</c> (<see cref="Invalid"/>). <c>default(FieldId)</c> is id <c>0</c>, which is a valid id and not
 /// <see cref="Invalid"/>; use <see cref="Invalid"/> explicitly to mean "no field".
 /// </para>
@@ -58,39 +61,45 @@ public readonly struct FieldId(int value) : IEquatable<FieldId>, IComparable<Fie
     /// <summary>Whether the first id is smaller than the second. Compares the numbers only.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
-    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is smaller than that of <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is smaller than that of
+    /// <paramref name="right"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator <(FieldId left, FieldId right) => left.Value < right.Value;
 
     /// <summary>Whether the first id is larger than the second. Compares the numbers only.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
-    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is larger than that of <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is larger than that of
+    /// <paramref name="right"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator >(FieldId left, FieldId right) => left.Value > right.Value;
 
     /// <summary>Whether the first id is smaller than or equal to the second. Compares the numbers only.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
-    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is not larger than that of <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is not larger than that of
+    /// <paramref name="right"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator <=(FieldId left, FieldId right) => left.Value <= right.Value;
 
     /// <summary>Whether the first id is larger than or equal to the second. Compares the numbers only.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
-    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is not smaller than that of <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is not smaller than that of
+    /// <paramref name="right"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator >=(FieldId left, FieldId right) => left.Value >= right.Value;
 
-    /// <summary>Whether two ids have the same value. Ids of different stacks compare equal when their numbers match.</summary>
+    /// <summary>Whether two ids have the same value. Ids of different stacks compare equal when their numbers
+    /// match.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
     /// <returns><see langword="true"/> when both hold the same number.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator ==(FieldId left, FieldId right) => left.Value == right.Value;
 
-    /// <summary>Whether two ids have different values. Ids of different stacks compare equal when their numbers match.</summary>
+    /// <summary>Whether two ids have different values. Ids of different stacks compare equal when their numbers
+    /// match.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
     /// <returns><see langword="true"/> when the numbers differ.</returns>

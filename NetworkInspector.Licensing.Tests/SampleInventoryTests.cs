@@ -1,20 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests;
 
-/// <summary>The inventory of the real sample application: built by the build package from what the build resolved, offline.</summary>
-/// <remarks>Release gate: it runs an MSBuild of the sample with its referenced projects; never in the default run. Only the restore
-/// may use the network; the build runs with <c>--no-restore</c>, so the inventory is determined without any feed.</remarks>
+/// <summary>The inventory of the real sample application: built by the build package from what the build resolved,
+/// offline.</summary>
+/// <remarks>Release gate: it runs an MSBuild of the sample with its referenced projects; never in the default run. Only
+/// the restore
+/// may use the network; the build runs with <c>--no-restore</c>, so the inventory is determined without any
+/// feed.</remarks>
 [Explicit]
 [Property("Gate", "release")]
 [NotInParallel("license-fixture-builds")]
 internal sealed class SampleInventoryTests
 {
-    /// <summary>Runs <c>dotnet</c> with arguments in the repository root and returns its exit code and output.</summary>
+    /// <summary>Runs <c>dotnet</c> with arguments in the repository root and returns its exit code and
+    /// output.</summary>
     /// <param name="cancellationToken">Cancels the run.</param>
     /// <param name="arguments">The arguments, one per entry (no shell).</param>
     /// <returns>The exit code and the output.</returns>
-    private static async Task<FixtureBuildResult> _DotnetAsync(CancellationToken cancellationToken, params string[] arguments)
+    private static async Task<FixtureBuildResult> _DotnetAsync(CancellationToken cancellationToken,
+        params string[] arguments)
     {
         System.Diagnostics.ProcessStartInfo start = new("dotnet")
         {
@@ -73,9 +79,11 @@ internal sealed class SampleInventoryTests
         await Assert.That(restore.ExitCode).IsEqualTo(0).Because(restore.Output);
         await Assert.That(build.ExitCode).IsEqualTo(0).Because(build.Output);
         await Assert.That(inventory).IsNotNull().Because(problem ?? "");
-        Dictionary<string, LicenseEntry> byName = inventory!.Entries.ToDictionary(static entry => entry.Name, StringComparer.Ordinal);
+        Dictionary<string, LicenseEntry> byName = inventory!.Entries.ToDictionary(static entry => entry.Name,
+            StringComparer.Ordinal);
 
-        // Shipped packages, one transitive, the runtime, the bundled font and icons: each with license, holder, and text.
+        // Shipped packages, one transitive, the runtime, the bundled font and icons: each with license, holder, and
+        // text.
         foreach (string name in (string[])["Avalonia", "SkiaSharp", "Microsoft.NETCore.App", "JetBrains Mono", "Lucide"])
         {
             await Assert.That(byName.ContainsKey(name)).IsTrue().Because(name);

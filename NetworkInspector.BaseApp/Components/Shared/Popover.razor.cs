@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>A small dialog next to its trigger; renders nothing until <see cref="PopoverService.IsOpen"/> of its id. While open it
+/// <summary>A small dialog next to its trigger; renders nothing until <see cref="PopoverService.IsOpen"/> of its id.
+/// While open it
 /// traps focus, closes on Escape or a press outside, and returns focus to the trigger (the element with
 /// <c>data-popover-trigger</c> of the same id). At most one popover is open per window.</summary>
-/// <remarks>The open state lives in the window's <see cref="PopoverService"/>, so opening one closes any other.</remarks>
+/// <remarks>The open state lives in the window's <see cref="PopoverService"/>, so opening one closes any
+/// other.</remarks>
 public partial class Popover : IDisposable
 {
     /// <summary>The window's popover state.</summary>
@@ -33,7 +36,8 @@ public partial class Popover : IDisposable
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
-    /// <summary>The preferred side of its trigger; default below. The popover flips to the other side when the preferred one lacks
+    /// <summary>The preferred side of its trigger; default below. The popover flips to the other side when the
+    /// preferred one lacks
     /// room in the window.</summary>
     [Parameter]
     public PopoverPlacement Placement { get; set; }
@@ -51,7 +55,8 @@ public partial class Popover : IDisposable
     protected override void OnInitialized() => _Popovers.Changed += _OnChanged;
 
     /// <summary>Checks the parameters and reads the open state.</summary>
-    /// <exception cref="ArgumentException">The id is empty or longer than 128 characters, or the label is empty.</exception>
+    /// <exception cref="ArgumentException">The id is empty or longer than 128 characters, or the label is
+    /// empty.</exception>
     protected override void OnParametersSet()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(Id);

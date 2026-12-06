@@ -1,19 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
 /// <summary>
 /// Lock-free per-thread 4-way memo of recently read spilled blocks, keyed by a process-unique owner ID and block index.
-/// Eliminates shared-cache lock acquisitions and allocations during sequential <see cref="CachedFrameSource.FrameById"/>
+/// Eliminates shared-cache lock acquisitions and allocations during sequential
+/// <see cref="CachedFrameSource.FrameById"/>
 /// walks across frames inside the same 64 KiB block.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Leak prevention:</b> Entries store only a numeric <see cref="long"/> owner ID (from <see cref="NewOwner"/>) and
 /// the immutable <see cref="byte"/> array of one sealed block, never a reference to <see cref="TieredSpillBackend"/> or
-/// <see cref="CachedFrameSource"/>. A disposed source's entries are never matched again and are overwritten round-robin.
+/// <see cref="CachedFrameSource"/>. A disposed source's entries are never matched again and are overwritten
+/// round-robin.
 /// </para>
-/// <para><b>Thread-safety:</b> Each instance belongs exclusively to one thread via <see cref="ThreadStaticAttribute"/>.</para>
+/// <para><b>Thread-safety:</b> Each instance belongs exclusively to one thread via
+/// <see cref="ThreadStaticAttribute"/>.</para>
 /// </remarks>
 /// <seealso cref="TieredSpillBackend"/>
 internal sealed class SpillThreadMemo
@@ -21,7 +25,8 @@ internal sealed class SpillThreadMemo
     #region Constants and state
 
     /// <summary>
-    /// Number of block slots kept per thread (power of two so victim wrap uses a bitmask). Constant internal tuning value.
+    /// Number of block slots kept per thread (power of two so victim wrap uses a bitmask). Constant internal tuning
+    /// value.
     /// </summary>
     internal const int Ways = 4;
 
@@ -45,11 +50,13 @@ internal sealed class SpillThreadMemo
 
     #region Lookup and update
 
-    /// <summary>Allocates a process-unique non-zero owner identifier for one <see cref="TieredSpillBackend"/> instance.</summary>
+    /// <summary>Allocates a process-unique non-zero owner identifier for one <see cref="TieredSpillBackend"/>
+    /// instance.</summary>
     /// <returns>A strictly positive owner identifier.</returns>
     internal static long NewOwner() => Interlocked.Increment(ref _LastOwnerId);
 
-    /// <summary>Checks whether the calling thread's memo holds <paramref name="blockIndex"/> for <paramref name="ownerId"/>.</summary>
+    /// <summary>Checks whether the calling thread's memo holds <paramref name="blockIndex"/> for
+    /// <paramref name="ownerId"/>.</summary>
     /// <param name="ownerId">Owner identifier obtained from <see cref="NewOwner"/>.</param>
     /// <param name="blockIndex">Zero-based spill block index.</param>
     /// <param name="buffer">The cached immutable block buffer on hit; <see langword="null"/> on miss.</param>
@@ -67,7 +74,8 @@ internal sealed class SpillThreadMemo
         return current._TryGet(ownerId, blockIndex, out buffer);
     }
 
-    /// <summary>Stores <paramref name="buffer"/> for (<paramref name="ownerId"/>, <paramref name="blockIndex"/>) in the calling thread's memo.</summary>
+    /// <summary>Stores <paramref name="buffer"/> for (<paramref name="ownerId"/>, <paramref name="blockIndex"/>) in the
+    /// calling thread's memo.</summary>
     /// <param name="ownerId">Owner identifier obtained from <see cref="NewOwner"/>.</param>
     /// <param name="blockIndex">Zero-based spill block index.</param>
     /// <param name="buffer">Immutable verified sealed block buffer.</param>
@@ -104,7 +112,8 @@ internal sealed class SpillThreadMemo
         return false;
     }
 
-    /// <summary>Reuses this owner's existing way if present, otherwise claims the next round-robin victim way.</summary>
+    /// <summary>Reuses this owner's existing way if present, otherwise claims the next round-robin victim
+    /// way.</summary>
     private void _Remember(long ownerId, int blockIndex, byte[] buffer)
     {
         Entry[] entries = _Entries;

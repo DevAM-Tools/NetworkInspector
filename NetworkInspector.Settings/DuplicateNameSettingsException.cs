@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.Settings;
 /// has already been registered.
 /// </summary>
 /// <param name="name">The duplicate group or setting name.</param>
-/// <param name="message">Message text; built by the factory methods so group and setting duplicates read differently.</param>
+/// <param name="message">Message text; built by the factory methods so group and setting duplicates read
+/// differently.</param>
 public sealed class DuplicateNameSettingsException(string name, string message)
     : SettingsException(message)
 {

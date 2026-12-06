@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The four plugin limits: catalog health, defaults and ranges, off, registration, and the timeout conversion.</summary>
+/// <summary>The four plugin limits: catalog health, defaults and ranges, off, registration, and the timeout
+/// conversion.</summary>
 internal sealed class PluginLimitsTests
 {
     #region Catalog

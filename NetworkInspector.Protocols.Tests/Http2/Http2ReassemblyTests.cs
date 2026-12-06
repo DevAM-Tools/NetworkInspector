@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using Http2FrameDetector = NetworkInspector.Protocols.Http2.Http2FrameDetector;
 
@@ -6,11 +7,13 @@ namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
 /// Tests for HTTP/2 over TCP: frames that span segments are parsed whole, header blocks are decoded against the
-/// connection's dynamic table, blocks that continue in CONTINUATION frames are shown on the frame that completes them, and
+/// connection's dynamic table, blocks that continue in CONTINUATION frames are shown on the frame that completes them,
+/// and
 /// the frame boundary detector rejects bytes that are not HTTP/2.
 /// </summary>
 /// <remarks>
-/// The conversations go through the whole stack on the HTTP/2 port with the segmentation chosen by the test. Thread safety:
+/// The conversations go through the whole stack on the HTTP/2 port with the segmentation chosen by the test. Thread
+/// safety:
 /// every test owns its stack.
 /// </remarks>
 internal sealed class Http2ReassemblyTests
@@ -21,7 +24,8 @@ internal sealed class Http2ReassemblyTests
     private const byte _Continuation = Http2PayloadBuilder.FrameType.Continuation;
     private const byte _EndHeaders = 0x04;
 
-    /// <summary>Literal header field with incremental indexing and plain (non-Huffman) strings, names and values below 127 bytes.</summary>
+    /// <summary>Literal header field with incremental indexing and plain (non-Huffman) strings, names and values below
+    /// 127 bytes.</summary>
     private static byte[] _LiteralIndexed(string name, string value) =>
     [
         0x40,
@@ -58,7 +62,8 @@ internal sealed class Http2ReassemblyTests
 
         Packet[] packets = conversation.ParseAll(stack);
 
-        // The 3009-byte frame covers four segments: the first three show nothing, the completing one shows the whole frame.
+        // The 3009-byte frame covers four segments: the first three show nothing, the completing one shows the whole
+        // frame.
         await ProtocolTestHelper.AssertProtocolNotPresent(stack, packets[4], "http2").ConfigureAwait(false);
         await ProtocolTestHelper.AssertU64Field(stack, packets[^1], "http2.frame.length", 3000).ConfigureAwait(false);
         await _AssertNoPacketError(stack, packets).ConfigureAwait(false);
@@ -145,7 +150,8 @@ internal sealed class Http2ReassemblyTests
         int lastId = packets.Length - 1;
 
         // A replay must not touch the decoders (they have moved on) and must show the same headers.
-        Packet reparse = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[lastId], lastId, Timestamp.FromMillis(lastId));
+        Packet reparse = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[lastId], lastId, Timestamp.FromMillis(
+            lastId));
 
         await PacketFieldComparer.AssertFieldIdentical(stack, packets[lastId], reparse).ConfigureAwait(false);
     }
@@ -166,7 +172,8 @@ internal sealed class Http2ReassemblyTests
 
         await Parallel.ForAsync(0, readers, async (_, _) =>
         {
-            Packet reparse = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[lastId], lastId, Timestamp.FromMillis(lastId));
+            Packet reparse = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[lastId], lastId, Timestamp
+                .FromMillis(lastId));
             await PacketFieldComparer.AssertMatchesSnapshot(stack, reference, reparse);
         }).ConfigureAwait(false);
     }
@@ -179,7 +186,8 @@ internal sealed class Http2ReassemblyTests
         conversation.Handshake();
         conversation.ClientSend(Http2FrameDetectorTestData.Preface);
 
-        // One block of two literals, cut between them: HEADERS (no END_HEADERS) carries the first, CONTINUATION the second.
+        // One block of two literals, cut between them: HEADERS (no END_HEADERS) carries the first, CONTINUATION the
+        // second.
         conversation.ClientSend(_HeadersFrame(1, 0, _LiteralIndexed("x-one", "1")));
         conversation.ClientSend(Http2PayloadBuilder.BuildFrame(_Continuation, _EndHeaders, 1, _LiteralIndexed("x-two", "2")));
         Packet[] packets = conversation.ParseAll(stack);
@@ -191,7 +199,8 @@ internal sealed class Http2ReassemblyTests
     [Test]
     public async Task ContinuationFloodBeyondThePendingLimitDropsTheBlockAndKeepsTheConnection()
     {
-        // A HEADERS frame without END_HEADERS followed by more CONTINUATION payload than the dissector collects: the block is
+        // A HEADERS frame without END_HEADERS followed by more CONTINUATION payload than the dissector collects: the
+        // block is
         // dropped, no error is raised, and the next block on the connection decodes normally.
         using Stack stack = ProtocolTestHelper.BuildStack();
         TcpTestConversation conversation = _Conversation();
@@ -211,7 +220,8 @@ internal sealed class Http2ReassemblyTests
         await _AssertNoPacketError(stack, packets).ConfigureAwait(false);
         await ProtocolTestHelper.AssertFieldExists(stack, packets[^2], "http2.header_block.limit");
         int limitPacket = packets.Length - 2;
-        Packet replay = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[limitPacket], limitPacket, Timestamp.FromMillis(limitPacket));
+        Packet replay = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[limitPacket], limitPacket, Timestamp
+            .FromMillis(limitPacket));
         await PacketFieldComparer.AssertFieldIdentical(stack, packets[limitPacket], replay);
         await ProtocolTestHelper.AssertStringField(stack, packets[^1], "http2.header.name", "x-after").ConfigureAwait(false);
     }
@@ -253,7 +263,8 @@ internal sealed class Http2ReassemblyTests
     [Test]
     public async Task DetectorWaitsWhileThePrefaceIsIncomplete()
     {
-        // 15 bytes of the preface would be read as a frame header with length 0x505249 if it were not recognized as a prefix.
+        // 15 bytes of the preface would be read as a frame header with length 0x505249 if it were not recognized as a
+        // prefix.
         PduBoundaryResult result = _Detect(Http2FrameDetectorTestData.Preface[..15]);
 
         await Assert.That(result.IsIncomplete).IsTrue();
@@ -274,9 +285,11 @@ internal sealed class Http2ReassemblyTests
     [Test]
     public async Task DetectorRejectsBytesThatLookLikeAnEncryptedRecord()
     {
-        // A TLS record header read as a frame header gives a "length" of about 1.4 MiB. It must not be buffered as a frame.
+        // A TLS record header read as a frame header gives a "length" of about 1.4 MiB. It must not be buffered as a
+        // frame.
         PduBoundaryResult tlsRecord = _Detect([0x17, 0x03, 0x03, 0x00, 0x20, 0x00, 0x00, 0x00, 0x01, 0xAA, 0xBB]);
-        PduBoundaryResult oversized = _Detect(Http2PayloadBuilder.BuildFrame(Http2PayloadBuilder.FrameType.Data, 0, 1, new byte[16_385]));
+        PduBoundaryResult oversized = _Detect(Http2PayloadBuilder.BuildFrame(Http2PayloadBuilder.FrameType.Data, 0, 1,
+            new byte[16_385]));
         PduBoundaryResult unknownType = _Detect([0x00, 0x00, 0x00, 0x7F, 0x00, 0x00, 0x00, 0x00, 0x01]);
 
         await Assert.That(tlsRecord.IsInvalid).IsTrue();
@@ -287,7 +300,8 @@ internal sealed class Http2ReassemblyTests
     [Test]
     public async Task AnnouncedMaxFrameSizeRaisesTheLimitForTheOtherDirection()
     {
-        // The server announces SETTINGS_MAX_FRAME_SIZE = 65536: the CLIENT may then send frames up to that size. Frames of the
+        // The server announces SETTINGS_MAX_FRAME_SIZE = 65536: the CLIENT may then send frames up to that size. Frames
+        // of the
         // server's own direction stay at the default limit.
         Http2FrameDetector detector = new();
         StreamDetectionContext server = new() { StreamId = 7, IsForward = false };

@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Writing;
 
 /// <summary>
 /// The hand-off between the filling thread and the writer thread, driven hard: many exchanges, the last batch published
-/// without taking another one, then close. Every job must arrive exactly once and in order, the two batches must be the only ones
+/// without taking another one, then close. Every job must arrive exactly once and in order, the two batches must be the
+/// only ones
 /// that ever exist, and the writer must end cleanly after the close.
 /// </summary>
 internal sealed class BatchHandOffTests
@@ -45,7 +47,8 @@ internal sealed class BatchHandOffTests
         };
         writer.Start();
 
-        // The caller exchanges like the pipeline does, then publishes the last batch without taking another one and closes.
+        // The caller exchanges like the pipeline does, then publishes the last batch without taking another one and
+        // closes.
         ProbeBatch current = first;
         for (int i = 0; i < exchanges; i++)
         {
@@ -64,8 +67,10 @@ internal sealed class BatchHandOffTests
     }
 
     /// <summary>
-    /// The same protocol under skewed speeds. A slow writer keeps the full slot busy (the caller must wait, not overwrite); a slow
-    /// caller lets the writer return the next batch before the caller read the previous one, which is the interleaving that broke
+    /// The same protocol under skewed speeds. A slow writer keeps the full slot busy (the caller must wait, not
+    /// overwrite); a slow
+    /// caller lets the writer return the next batch before the caller read the previous one, which is the interleaving
+    /// that broke
     /// the single empty slot and led to the ring of two places. The skew is a spin, never a sleep.
     /// </summary>
     [Test]

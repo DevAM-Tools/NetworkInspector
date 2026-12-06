@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Interfaces;
 
@@ -67,7 +68,8 @@ public interface IFrameSource : IDisposable
     /// <param name="registry">
     /// The frame interface registry for registering capture interfaces (e.g., "eth0", "wlan0").
     /// </param>
-    /// <exception cref="InvalidOperationException">The source has already started. Create a fresh source for another capture.</exception>
+    /// <exception cref="InvalidOperationException">The source has already started. Create a fresh source for another
+    /// capture.</exception>
     /// <exception cref="ObjectDisposedException">The source has been disposed.</exception>
     void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry);
 

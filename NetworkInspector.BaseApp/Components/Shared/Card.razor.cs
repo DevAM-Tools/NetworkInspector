@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>A bordered panel; on pages cards wrap (width from the page policy); the section is labelled by its heading.</summary>
+/// <summary>A bordered panel; on pages cards wrap (width from the page policy); the section is labelled by its
+/// heading.</summary>
 public partial class Card
 {
     /// <summary>The next heading number of this process; ids only need to be unique per document.</summary>

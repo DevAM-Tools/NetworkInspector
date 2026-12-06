@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Dashboard;
 
@@ -48,7 +49,8 @@ public sealed class WidgetStatusValueTests
     [Arguments("running")]
     [Arguments("Busy")]
     [Arguments(null)]
-    public async Task UnknownStateWordIsRefused(string? word) => await Assert.That(WidgetStatuses.TryParseState(word, out _)).IsFalse();
+    public async Task UnknownStateWordIsRefused(string? word) => await Assert.That(WidgetStatuses.TryParseState(word,
+        out _)).IsFalse();
 
     [Test]
     public async Task WindowWordsComeFromTheTexts()
@@ -73,8 +75,10 @@ public sealed class WidgetStatusValueTests
     }
 }
 
-/// <summary>The application's by-id set of a running sample: it reaches the board and <c>dashboard.read</c>, and refuses a widget that
-/// does not exist, a type that is not loaded, and a type without a status line; the route of <c>widget.setStatus</c> answers the same
+/// <summary>The application's by-id set of a running sample: it reaches the board and <c>dashboard.read</c>, and
+/// refuses a widget that
+/// does not exist, a type that is not loaded, and a type without a status line; the route of <c>widget.setStatus</c>
+/// answers the same
 /// refusals as error codes.</summary>
 [Category("Slow")] // Slow by design: a whole application in process.
 public sealed class WidgetStatusesTests
@@ -101,10 +105,13 @@ public sealed class WidgetStatusesTests
         body.Dispose();
         bool unknown = statuses.TrySet(new WidgetId(99), busy, out string? unknownProblem);
         bool noLine = statuses.TrySet(new WidgetId(none), busy, out string? noLineProblem);
-        bool routeUnknown = route.TrySet(new WidgetId(99), new WidgetStatusItem("idle", []), out CommandError? unknownError);
-        bool routeNoLine = route.TrySet(new WidgetId(none), new WidgetStatusItem("idle", []), out CommandError? noLineError);
+        bool routeUnknown = route.TrySet(new WidgetId(99), new WidgetStatusItem("idle", []),
+            out CommandError? unknownError);
+        bool routeNoLine = route.TrySet(new WidgetId(none), new WidgetStatusItem("idle", []),
+            out CommandError? noLineError);
         bool routeWord = route.TrySet(new WidgetId(1), new WidgetStatusItem("running", []), out CommandError? wordError);
-        bool routeSet = route.TrySet(new WidgetId(1), new WidgetStatusItem("live", [new WidgetStatusPartItem("12:00:00", "Local time")]), out _);
+        bool routeSet = route.TrySet(new WidgetId(1), new WidgetStatusItem("live", [new WidgetStatusPartItem("12:00:00", "Local time")]),
+            out _);
         WidgetStatusItem? routeRead = route.Read(new WidgetId(1));
 
         await Assert.That(status).IsEqualTo(200);
@@ -152,7 +159,8 @@ public sealed class WidgetStatusesTests
         await sample.AcceptLicensesAsync();
         WebRegistrations web = sample.App.Services.GetRequiredService<WebRegistrations>();
         WidgetStatuses statuses = sample.App.Services.GetRequiredService<WidgetStatuses>();
-        bool set = statuses.TrySet(new WidgetId(3), new WidgetStatus(StatusState.Busy, [new WidgetStatusPart("counting")]), out _);
+        bool set = statuses.TrySet(new WidgetId(3), new WidgetStatus(StatusState.Busy, [new WidgetStatusPart("counting")]),
+            out _);
         bool heldBefore = web.WidgetStatus.Read(new WidgetId(3)) is not null;
 
         (int status, JsonDocument body) = await sample.PostCommandAsync("widget.close", "{\"widget\":3}", "confirm=true");

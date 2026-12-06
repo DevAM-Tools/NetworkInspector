@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Asc;
 
 /// <summary>
-/// Hostile or ambiguous ASC lines: the parsers must reject them through the <c>Try</c> contract (false), never throw, and
+/// Hostile or ambiguous ASC lines: the parsers must reject them through the <c>Try</c> contract (false), never throw,
+/// and
 /// must not misread decimal ids, symbol names, or hex payload groups.
 /// </summary>
 internal sealed class AscParserHardeningTests
@@ -40,7 +42,8 @@ internal sealed class AscParserHardeningTests
         bool ok = AscFlexRayParser.TryParse("1.000000 Fr 1 V9 7FF 0 0 0 0 x 0"u8, 16, out _, out _, out byte[] frame);
 
         await Assert.That(ok).IsTrue();
-        await Assert.That(FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out _)).IsTrue();
+        await Assert.That(FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out _))
+            .IsTrue();
         await Assert.That(fields.FrameId).IsEqualTo((ushort)0x7FF);
     }
 
@@ -48,7 +51,8 @@ internal sealed class AscParserHardeningTests
 
     #region Timestamp range checks
 
-    /// <summary>Counts the exceptions thrown (even when caught) on the current thread while <paramref name="action"/> runs.</summary>
+    /// <summary>Counts the exceptions thrown (even when caught) on the current thread while <paramref name="action"/>
+    /// runs.</summary>
     private static int _CountExceptionsThrown(Action action)
     {
         int threadId = Environment.CurrentManagedThreadId;
@@ -79,13 +83,15 @@ internal sealed class AscParserHardeningTests
     [Arguments(long.MaxValue, 600_000_000, 0L, 600_000_000)]
     [Arguments(long.MinValue, 0, -1L, 0)]
     [Arguments(long.MinValue, 0, long.MinValue, 0)]
-    public async Task TimestampAdditionThatOverflowsIsRejectedWithoutAnException(long leftSeconds, int leftNanos, long rightSeconds, int rightNanos)
+    public async Task TimestampAdditionThatOverflowsIsRejectedWithoutAnException(long leftSeconds, int leftNanos,
+        long rightSeconds, int rightNanos)
     {
         bool ok = true;
         AscTimestamp sum = default;
 
         int thrown = _CountExceptionsThrown(() =>
-            ok = AscTimestamp.TryAdd(new AscTimestamp(leftSeconds, leftNanos), new AscTimestamp(rightSeconds, rightNanos), out sum));
+            ok = AscTimestamp.TryAdd(new AscTimestamp(leftSeconds, leftNanos), new AscTimestamp(rightSeconds,
+                rightNanos), out sum));
 
         await Assert.That(ok).IsFalse();
         await Assert.That(sum).IsEqualTo(default(AscTimestamp));
@@ -95,7 +101,8 @@ internal sealed class AscParserHardeningTests
     [Test]
     public async Task TimestampAdditionCarriesTheFraction()
     {
-        bool ok = AscTimestamp.TryAdd(new AscTimestamp(1, 600_000_000), new AscTimestamp(2, 600_000_000), out AscTimestamp sum);
+        bool ok = AscTimestamp.TryAdd(new AscTimestamp(1, 600_000_000), new AscTimestamp(2, 600_000_000),
+            out AscTimestamp sum);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(sum.WholeSeconds).IsEqualTo(4L);
@@ -105,8 +112,10 @@ internal sealed class AscParserHardeningTests
     [Test]
     public async Task TimestampAdditionAtTheLargestSecondCountStillWorks()
     {
-        bool ok = AscTimestamp.TryAdd(new AscTimestamp(long.MaxValue - 1, 600_000_000), new AscTimestamp(0, 399_999_999), out AscTimestamp sum);
-        bool carryOk = AscTimestamp.TryAdd(new AscTimestamp(long.MaxValue - 1, 600_000_000), new AscTimestamp(0, 400_000_000), out AscTimestamp carried);
+        bool ok = AscTimestamp.TryAdd(new AscTimestamp(long.MaxValue - 1, 600_000_000), new AscTimestamp(0,
+            399_999_999), out AscTimestamp sum);
+        bool carryOk = AscTimestamp.TryAdd(new AscTimestamp(long.MaxValue - 1, 600_000_000), new AscTimestamp(0,
+            400_000_000), out AscTimestamp carried);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(sum.WholeSeconds).IsEqualTo(long.MaxValue - 1);
@@ -122,7 +131,8 @@ internal sealed class AscParserHardeningTests
     [Arguments(long.MaxValue, 1L, 0)]
     [Arguments(long.MinValue, -1L, 0)]
     [Arguments(1L, 9_223_372_036L, 854_775_807)]
-    public async Task UnixNanosThatDoNotFitAreRejectedWithoutAnException(long start, long offsetSeconds, int offsetNanos)
+    public async Task UnixNanosThatDoNotFitAreRejectedWithoutAnException(long start, long offsetSeconds,
+        int offsetNanos)
     {
         bool ok = true;
         long result = -1;
@@ -139,7 +149,8 @@ internal sealed class AscParserHardeningTests
     [Arguments(0L, 9_223_372_036L, 854_775_807, long.MaxValue)]
     [Arguments(0L, -9_223_372_036L, 0, -9_223_372_036_000_000_000L)]
     [Arguments(1_704_067_200_000_000_000L, 1L, 500_000_000, 1_704_067_201_500_000_000L)]
-    public async Task UnixNanosAtTheEdgesOfTheRangeAreExact(long start, long offsetSeconds, int offsetNanos, long expected)
+    public async Task UnixNanosAtTheEdgesOfTheRangeAreExact(long start, long offsetSeconds, int offsetNanos,
+        long expected)
     {
         bool ok = AscTimestamp.TryToUnixNanos(start, new AscTimestamp(offsetSeconds, offsetNanos), out long result);
 
@@ -294,7 +305,8 @@ internal sealed class AscParserHardeningTests
         Frame? can = source.NextFrame();
 
         await Assert.That(ethernet).IsNotNull();
-        await Assert.That(ethernet!.Value.Data.ToArray()).IsEquivalentTo(new byte[] { 0x12, 0x34, 0x56, 0x78, 0x90, 0x11, 0x22, 0x33 });
+        await Assert.That(ethernet!.Value.Data.ToArray()).IsEquivalentTo(new byte[] { 0x12, 0x34, 0x56, 0x78, 0x90,
+            0x11, 0x22, 0x33 });
         await Assert.That(can).IsNotNull();
         await Assert.That(source.SkippedFrameCount).IsEqualTo(0);
     }
@@ -314,7 +326,8 @@ internal sealed class AscParserHardeningTests
         Frame? can = source.NextFrame();
 
         await Assert.That(ethernet).IsNotNull();
-        await Assert.That(ethernet!.Value.Data.ToArray()).IsEquivalentTo(new byte[] { 0x12, 0x34, 0x56, 0x78, 0x90, 0x11, 0x22, 0x33 });
+        await Assert.That(ethernet!.Value.Data.ToArray()).IsEquivalentTo(new byte[] { 0x12, 0x34, 0x56, 0x78, 0x90,
+            0x11, 0x22, 0x33 });
         await Assert.That(can).IsNotNull();
         await Assert.That(source.SkippedFrameCount).IsEqualTo(0);
     }
@@ -335,7 +348,8 @@ internal sealed class AscParserHardeningTests
         Frame? can = source.NextFrame();
 
         await Assert.That(ethernet).IsNotNull();
-        await Assert.That(ethernet!.Value.Data.ToArray()).IsEquivalentTo(new byte[] { 0x12, 0x34, 0x56, 0x78, 0x90, 0x11, 0x22, 0x33 });
+        await Assert.That(ethernet!.Value.Data.ToArray()).IsEquivalentTo(new byte[] { 0x12, 0x34, 0x56, 0x78, 0x90,
+            0x11, 0x22, 0x33 });
         await Assert.That(can).IsNotNull();
         await Assert.That(source.SkippedFrameCount).IsEqualTo(0);
     }
@@ -343,7 +357,8 @@ internal sealed class AscParserHardeningTests
     [Test]
     public async Task StreamSourceReportsAnEthernetPacketThatOverflowsTheRecordLimit()
     {
-        // 1518 bytes (0x5EE), one per line with ten leading blanks: about 19.7 KB of text, above the 16 KiB record limit.
+        // 1518 bytes (0x5EE), one per line with ten leading blanks: about 19.7 KB of text, above the 16 KiB record
+        // limit.
         StringBuilder text = new();
         _ = text.Append("base hex timestamps absolute\n");
         _ = text.Append("0.500000 ETH 1 Rx 5EE:\n");
@@ -374,8 +389,10 @@ internal sealed class AscParserHardeningTests
     [Test]
     public async Task StreamSourceDisposedWhileParsingEndsQuietlyInsteadOfThrowing()
     {
-        // The skip handler disposes the source in the middle of NextFrame, as another thread's Dispose could at any time.
-        // The next line is a valid frame, but the registry is gone: the read ends without a frame and without an exception.
+        // The skip handler disposes the source in the middle of NextFrame, as another thread's Dispose could at any
+        // time.
+        // The next line is a valid frame, but the registry is gone: the read ends without a frame and without an
+        // exception.
         string text = "base hex timestamps absolute\n"
             + "0.100000 1 ZZZ Rx d 1 AA\n"
             + "0.200000 1 100 Rx d 1 AA\n";

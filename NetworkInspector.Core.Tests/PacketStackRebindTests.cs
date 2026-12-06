@@ -1,17 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// A recycled packet that meets a stack of the same <see cref="FrameInterfaceRegistry"/> is rebound to it (a session restart
-/// replaces the stack and keeps the registry), and a stack of another registry is still refused with the packet untouched.
+/// A recycled packet that meets a stack of the same <see cref="FrameInterfaceRegistry"/> is rebound to it (a session
+/// restart
+/// replaces the stack and keeps the registry), and a stack of another registry is still refused with the packet
+/// untouched.
 /// </summary>
 internal sealed class PacketStackRebindTests
 {
     #region Fixtures
 
     /// <summary>
-    /// Ethernet-level protocol that registers its own fields, so that a stack built around it assigns other field ids than the
+    /// Ethernet-level protocol that registers its own fields, so that a stack built around it assigns other field ids
+    /// than the
     /// standard stack does (ids are dense counters per stack).
     /// </summary>
     private sealed class MarkerProtocol : IProtocol
@@ -45,7 +49,8 @@ internal sealed class PacketStackRebindTests
         return builder.Build();
     }
 
-    /// <summary>Builds a stack around <see cref="MarkerProtocol"/> on <paramref name="registry"/>; its field ids differ from the standard stack's.</summary>
+    /// <summary>Builds a stack around <see cref="MarkerProtocol"/> on <paramref name="registry"/>; its field ids differ
+    /// from the standard stack's.</summary>
     private static Stack _BuildMarker(FrameInterfaceRegistry registry)
     {
         using SettingsManager settingsManager = new();
@@ -71,7 +76,8 @@ internal sealed class PacketStackRebindTests
 
     private static Packet _Parse(PacketId id, Stack stack, Frame frame, in ParseOptions options)
     {
-        if (!Packet.TryParse(id, stack, frame, in options, out Packet? packet, out ParseFailure failure) || packet is null)
+        if (!Packet.TryParse(id, stack, frame, in options, out Packet? packet, out ParseFailure failure)
+            || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
         }

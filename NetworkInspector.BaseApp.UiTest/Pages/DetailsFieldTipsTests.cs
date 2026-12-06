@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The names of the details fields that do not explain themselves carry a tooltip that says what the value means: on hover,
+/// <summary>The names of the details fields that do not explain themselves carry a tooltip that says what the value
+/// means: on hover,
 /// on keyboard focus, and on a long press with a finger; a name that explains itself carries none.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives a headless browser; the finger is a touch
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives a headless browser; the
+/// finger is a touch
 /// context of that browser, its long press goes through the browser's own input protocol. Sync: the hooks of
-/// Components/Shared/DetailsFields.razor (the field wrapper ni-details-field, dd[data-field], the name's data-tip) and the shell's
+/// Components/Shared/DetailsFields.razor (the field wrapper ni-details-field, dd[data-field], the name's data-tip) and
+/// the shell's
 /// single tooltip element #ni-tip (wwwroot/shell.js).</remarks>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class DetailsFieldTipsTests : JourneyTest
@@ -53,7 +57,8 @@ public sealed class DetailsFieldTipsTests : JourneyTest
         await Assertions.Expect(_Panel(page)).ToBeVisibleAsync();
     }
 
-    /// <summary>The ids of the fields of the open panel whose name carries a tooltip, and of those whose name carries none.</summary>
+    /// <summary>The ids of the fields of the open panel whose name carries a tooltip, and of those whose name carries
+    /// none.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The field ids, each with a <c>+</c> (a tooltip) or <c>-</c> (none) in front.</returns>
     private static Task<string[]> _TippedAsync(IPage page) => _Panel(page).Locator(".ni-details-field").EvaluateAllAsync<string[]>("""
@@ -86,7 +91,8 @@ public sealed class DetailsFieldTipsTests : JourneyTest
         await Page.Mouse.MoveAsync(1, 1);
         await Assertions.Expect(_Tip(Page)).ToBeHiddenAsync();
 
-        // Keyboard focus on the name shows the same: Tab from the close tool reaches Count, the first name with a tooltip.
+        // Keyboard focus on the name shows the same: Tab from the close tool reaches Count, the first name with a
+        // tooltip.
         await _Panel(Page).Locator("[data-test=details-close]").FocusAsync();
         await Page.Keyboard.PressAsync("Tab");
         await Assertions.Expect(_Name(Page, "count")).ToBeFocusedAsync();
@@ -128,7 +134,8 @@ public sealed class DetailsFieldTipsTests : JourneyTest
         await Assertions.Expect(_Panel(phone)).ToBeVisibleAsync();
         ILocator instance = _Name(phone, "instance");
         await instance.ScrollIntoViewIfNeededAsync();
-        LocatorBoundingBoxResult box = (await instance.BoundingBoxAsync())!; // Non-null: scrolled into the panel's view above.
+        LocatorBoundingBoxResult box = (await instance
+            .BoundingBoxAsync())!; // Non-null: scrolled into the panel's view above.
         ICDPSession cdp = await touch.NewCDPSessionAsync(phone);
         Dictionary<string, object> point = new() { ["x"] = box.X + (box.Width / 2), ["y"] = box.Y + (box.Height / 2) };
         _ = await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object> { ["type"] = "touchStart", ["touchPoints"] = new[] { point } });

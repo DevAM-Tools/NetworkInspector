@@ -1,20 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
 /// <summary>
 /// A target whose named entries are files below one folder: <c>fields/field_12.parquet</c> becomes
-/// <c>{root}/fields/field_12.parquet</c>. Folders are created on the first open that needs them, so a target that opens nothing
-/// leaves no folder. Each entry opens once; an existing file is truncated. The caller controls the directory throughout the export.
+/// <c>{root}/fields/field_12.parquet</c>. Folders are created on the first open that needs them, so a target that opens
+/// nothing
+/// leaves no folder. Each entry opens once; an existing file is truncated. The caller controls the directory throughout
+/// the export.
 /// Linked entries and linked subdirectories are refused.
 /// <para>
-/// <b>Thread safety:</b> thread-safe. The set of opened names is guarded by a <see cref="Lock"/> whose section holds no I/O; the
+/// <b>Thread safety:</b> thread-safe. The set of opened names is guarded by a <see cref="Lock"/> whose section holds no
+/// I/O; the
 /// file system arbitrates the opens themselves.
 /// </para>
 /// </summary>
 /// <remarks>
-/// Security: the entry grammar keeps every name relative and free of <c>..</c> (<see cref="ExportEntryName"/>); the target also
-/// resolves the full path and confirms it stays below the root (defence in depth against a future grammar change). Rejected:
+/// Security: the entry grammar keeps every name relative and free of <c>..</c> (<see cref="ExportEntryName"/>); the
+/// target also
+/// resolves the full path and confirms it stays below the root (defence in depth against a future grammar change).
+/// Rejected:
 /// trusting the grammar alone. Residual risk: a symbolic link inside the root that points elsewhere is followed.
 /// </remarks>
 /// <seealso cref="IExportTarget"/>
@@ -26,7 +32,8 @@ public sealed class DirectoryExportTarget : IExportTarget
     /// <summary>Guards <see cref="_Opened"/>; the critical section is two set operations and no I/O.</summary>
     private readonly Lock _Gate = new();
 
-    /// <summary>The entries opened so far, so a second open of one name is refused instead of truncating its file.</summary>
+    /// <summary>The entries opened so far, so a second open of one name is refused instead of truncating its
+    /// file.</summary>
     private readonly HashSet<ExportEntryName> _Opened = [];
 
     /// <summary>The root with a trailing separator, for the prefix check of a resolved entry path.</summary>
@@ -41,7 +48,8 @@ public sealed class DirectoryExportTarget : IExportTarget
         ArgumentException.ThrowIfNullOrEmpty(rootPath);
         RootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
 
-        // TrimEndingDirectorySeparator keeps the separator of a file-system root ("C:\" or "/"). Appending another would make
+        // TrimEndingDirectorySeparator keeps the separator of a file-system root ("C:\" or "/"). Appending another
+        // would make
         // the prefix check refuse every entry of a root folder, so a separator is added only when the path has none.
         _RootWithSeparator = Path.EndsInDirectorySeparator(RootPath)
             ? RootPath
@@ -58,7 +66,8 @@ public sealed class DirectoryExportTarget : IExportTarget
     /// <summary>Creates the folders of the entry as needed and opens its file for writing.</summary>
     /// <param name="name">A named entry; <see cref="ExportEntryName.Main"/> is refused.</param>
     /// <param name="stream">A write-only file stream on success.</param>
-    /// <param name="failure">The reason on failure: the main entry, an escaping path, a second open, or the operating system's error.</param>
+    /// <param name="failure">The reason on failure: the main entry, an escaping path, a second open, or the operating
+    /// system's error.</param>
     /// <returns><see langword="true"/> when the file was created and <paramref name="stream"/> is set.</returns>
     public bool TryOpenWrite(ExportEntryName name, [NotNullWhen(true)] out Stream? stream, out string failure)
     {
@@ -101,12 +110,15 @@ public sealed class DirectoryExportTarget : IExportTarget
                 separator = path.IndexOf(Path.DirectorySeparatorChar, separator + 1);
             }
             EnsureUnlinked(new FileInfo(path));
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!); // Invariant: path lies below the root, so it has a parent.
+            Directory.CreateDirectory(Path.GetDirectoryName(
+                path)!); // Invariant: path lies below the root, so it has a parent.
             stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
             failure = string.Empty;
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or NotSupportedException
             or System.Security.SecurityException)
         {
             // Release the reservation, so the set says what is open and no invalid state remains after the failure.

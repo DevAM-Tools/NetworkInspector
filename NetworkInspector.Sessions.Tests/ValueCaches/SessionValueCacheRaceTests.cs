@@ -1,16 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// Value-cache slot behaviour around a stack swap, a rejected parse, and invalid requests: the interleavings that left a
+/// Value-cache slot behaviour around a stack swap, a rejected parse, and invalid requests: the interleavings that left
+/// a
 /// slot with a cache of a retired stack, delivered ids that were never recorded, or reported the wrong error code.
 /// </summary>
 internal sealed class SessionValueCacheRaceTests
 {
     #region Helpers
 
-    /// <summary>Name list that runs a callback once, when the session enumerates it for the first time (it is building the cache).</summary>
+    /// <summary>Name list that runs a callback once, when the session enumerates it for the first time (it is building
+    /// the cache).</summary>
     private sealed class HookedNameList(string name, Action onFirstEnumerate) : IReadOnlyList<string>
     {
         private int _Enumerated;
@@ -53,7 +56,8 @@ internal sealed class SessionValueCacheRaceTests
     }
 
     /// <summary>
-    /// Random-access source that returns an invalid (default) frame for one id when it is re-read, so the pull fill gets a
+    /// Random-access source that returns an invalid (default) frame for one id when it is re-read, so the pull fill
+    /// gets a
     /// frame the parser rejects. Ingest reads through <c>NextFrame</c>, which stays valid.
     /// </summary>
     private sealed class InvalidFrameOnReadSource(TestFrameSource inner, int invalidId) : IRandomAccessFrameSource
@@ -134,7 +138,8 @@ internal sealed class SessionValueCacheRaceTests
     [Test]
     public async Task PullFillRejectedParseFailsTheSlotInsteadOfMarkingTheRestOfTheWindowDelivered()
     {
-        // The parser rejects the re-read frame of id 5. Counting the whole window as delivered would report ids 5..9 as rows
+        // The parser rejects the re-read frame of id 5. Counting the whole window as delivered would report ids 5..9 as
+        // rows
         // although 6..9 were never recorded; the documented contract is that an unreadable frame fails the slot.
         const int frameCount = 10;
         const int badId = 5;

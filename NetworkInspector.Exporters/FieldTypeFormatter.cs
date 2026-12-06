@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
@@ -23,8 +24,10 @@ internal static class FieldTypeFormatter
     /// <returns>The enum member name, or <c>"Unknown"</c> for undefined values.</returns>
     /// <remarks>
     /// The names are string literals returned as a span instead of coming from <c>Enum.ToString()</c>: the literals are
-    /// static data (no allocation per call, which matters because writers call this per field), and the exported text does
-    /// not silently change if a C# enum member is ever renamed. A new <see cref="FieldType"/> member must be added here.
+    /// static data (no allocation per call, which matters because writers call this per field), and the exported text
+    /// does
+    /// not silently change if a C# enum member is ever renamed. A new <see cref="FieldType"/> member must be added
+    /// here.
     /// </remarks>
     internal static ReadOnlySpan<char> GetName(FieldType type) => type switch
     {

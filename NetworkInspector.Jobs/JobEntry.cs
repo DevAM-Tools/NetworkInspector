@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs;
 
 /// <summary>
 /// One job: request, work, cancellation source, progress, and its state machine. Owned by one <see cref="JobManager"/>.
-/// Thread-safe through atomics: the state is an int changed by CompareExchange; the facts of a transition are stored before
+/// Thread-safe through atomics: the state is an int changed by CompareExchange; the facts of a transition are stored
+/// before
 /// the state (release), and readers read the state first (acquire).
 /// </summary>
 /// <remarks>
 /// <c>_StartedValue</c> and <c>_EndedValue</c> are plain <see cref="DateTimeOffset"/> fields: they are written before a
-/// Volatile.Write of the state (release) and read after <see cref="State"/> (acquire), so a reader that sees a state sees the
+/// Volatile.Write of the state (release) and read after <see cref="State"/> (acquire), so a reader that sees a state
+/// sees the
 /// facts stored for it.
 /// Disposal: the entry owns its cancellation source; <see cref="ReleaseToken"/> disposes it once after the end, and
 /// <see cref="IDisposable.Dispose"/> is the same release for an owner that never let the job end.
@@ -73,27 +76,35 @@ internal sealed class JobEntry : IDisposable
     /// <summary>The caller's view of this job.</summary>
     internal JobHandle Handle { get; }
 
-    /// <summary>The token of <see cref="_Cancellation"/>, captured once: reading the source's token after its dispose throws.</summary>
+    /// <summary>The token of <see cref="_Cancellation"/>, captured once: reading the source's token after its dispose
+    /// throws.</summary>
     internal CancellationToken Token => _Token;
 
-    /// <summary>Completes after the end state is published (RunContinuationsAsynchronously: no continuation runs on the job thread).</summary>
+    /// <summary>Completes after the end state is published (RunContinuationsAsynchronously: no continuation runs on the
+    /// job thread).</summary>
     internal Task Completion => _Completion.Task;
 
     #endregion
 
     #region State machine
 
-    // Why a claim: Pending has two exits (run, cancel) and each stores facts (start time, end time, flag, progress stamp) before
-    // it publishes its state. If the facts came first and the compare-exchange of the state second, the loser of the race would
-    // already have overwritten the facts of the winner (a cancel that lost to a very short job would turn the ended job's start
-    // time into "never ran" and replace its end time). So the first action of both exits is one compare-exchange on _Claim
-    // (0 to 1, the cheapest primitive for a one-word decision); only the winner stores facts and publishes the state, the loser
+    // Why a claim: Pending has two exits (run, cancel) and each stores facts (start time, end time, flag, progress
+    // stamp) before
+    // it publishes its state. If the facts came first and the compare-exchange of the state second, the loser of the
+    // race would
+    // already have overwritten the facts of the winner (a cancel that lost to a very short job would turn the ended
+    // job's start
+    // time into "never ran" and replace its end time). So the first action of both exits is one compare-exchange on
+    // _Claim
+    // (0 to 1, the cheapest primitive for a one-word decision); only the winner stores facts and publishes the state,
+    // the loser
     // returns false and writes nothing. Between the claim and the published state the job still reads Pending.
 
     /// <summary>The state as <see cref="JobState"/> in an int; Volatile and Interlocked access only.</summary>
     private int _State = (int)JobState.Pending;
 
-    /// <summary>The end reason as <see cref="JobEndReason"/> in an int: the first reason wins by CompareExchange from None, Failed by Exchange.</summary>
+    /// <summary>The end reason as <see cref="JobEndReason"/> in an int: the first reason wins by CompareExchange from
+    /// None, Failed by Exchange.</summary>
     private int _EndReason = (int)JobEndReason.None;
 
     /// <summary>When the job became Running; stored before the state that publishes it.</summary>
@@ -127,11 +138,13 @@ internal sealed class JobEntry : IDisposable
     internal JobState State => (JobState)Volatile.Read(ref _State);
 
     /// <summary>
-    /// Pending to Running. Takes the claim first; only the winner stores the start time and publishes Running (release).
+    /// Pending to Running. Takes the claim first; only the winner stores the start time and publishes Running
+    /// (release).
     /// </summary>
     /// <param name="started">The manager's clock now.</param>
     /// <param name="timestamp">The manager's timestamp now, for the rate.</param>
-    /// <returns><see langword="true"/> when this call made the job Running; <see langword="false"/> when a cancel took the claim
+    /// <returns><see langword="true"/> when this call made the job Running; <see langword="false"/> when a cancel took
+    /// the claim
     /// first (nothing was written).</returns>
     internal bool TryBeginRunning(DateTimeOffset started, long timestamp)
     {
@@ -147,8 +160,10 @@ internal sealed class JobEntry : IDisposable
     }
 
     /// <summary>
-    /// Pending to Cancelled without running the work. Takes the claim first; only the winner stores the reason, the end time,
-    /// and the flag that hides the start time, then publishes Cancelled (release). A loser writes nothing: the job is Running or
+    /// Pending to Cancelled without running the work. Takes the claim first; only the winner stores the reason, the end
+    /// time,
+    /// and the flag that hides the start time, then publishes Cancelled (release). A loser writes nothing: the job is
+    /// Running or
     /// already ended, and its facts stay as its own exit stored them.
     /// </summary>
     /// <param name="reason">The requested reason; the first requested reason wins.</param>
@@ -170,9 +185,11 @@ internal sealed class JobEntry : IDisposable
         return true;
     }
 
-    /// <summary>Records the reason (first wins) and fires the token of a Running job. Safe after the token was released.</summary>
+    /// <summary>Records the reason (first wins) and fires the token of a Running job. Safe after the token was
+    /// released.</summary>
     /// <param name="reason">The requested reason.</param>
-    /// <remarks>Callbacks run asynchronously. The short lock protects the source until CancelAsync takes ownership.</remarks>
+    /// <remarks>Callbacks run asynchronously. The short lock protects the source until CancelAsync takes
+    /// ownership.</remarks>
     internal void RequestCancel(JobEndReason reason)
     {
         _ = Interlocked.CompareExchange(ref _EndReason, (int)reason, (int)JobEndReason.None);
@@ -191,7 +208,8 @@ internal sealed class JobEntry : IDisposable
         _ = _ObserveCallbacksAsync(callbacks);
     }
 
-    /// <summary>Reports every registration failure and releases the source if the job retired during cancellation.</summary>
+    /// <summary>Reports every registration failure and releases the source if the job retired during
+    /// cancellation.</summary>
     private async Task _ObserveCallbacksAsync(Task callbacks)
     {
         try
@@ -220,7 +238,8 @@ internal sealed class JobEntry : IDisposable
     }
 
     /// <summary>
-    /// Running to an end state. Stores reason, end time, and failure reason before the state (release). Only a job that won the
+    /// Running to an end state. Stores reason, end time, and failure reason before the state (release). Only a job that
+    /// won the
     /// claim as Running reaches this, so the pending-cancel flag is still 0 here.
     /// </summary>
     /// <param name="state">Completed, Cancelled, or Failed.</param>
@@ -229,7 +248,8 @@ internal sealed class JobEntry : IDisposable
     /// <param name="timestamp">The manager's timestamp now, for the rate.</param>
     internal void Finish(JobState state, string? failureReason, DateTimeOffset ended, long timestamp)
     {
-        // Failed always wins; otherwise the first requested reason stays, and the outcome is the reason only when nobody asked.
+        // Failed always wins; otherwise the first requested reason stays, and the outcome is the reason only when
+        // nobody asked.
         if (state == JobState.Failed)
         {
             _ = Interlocked.Exchange(ref _EndReason, (int)JobEndReason.Failed);
@@ -248,7 +268,8 @@ internal sealed class JobEntry : IDisposable
         Volatile.Write(ref _State, (int)state);
     }
 
-    /// <summary>Releases captured work and the job's ownership of the cancellation source after dispatch has ended.</summary>
+    /// <summary>Releases captured work and the job's ownership of the cancellation source after dispatch has
+    /// ended.</summary>
     internal void ReleaseToken()
     {
         Work = null;
@@ -268,14 +289,16 @@ internal sealed class JobEntry : IDisposable
         }
     }
 
-    /// <summary>Releases the cancellation source; the same as <see cref="ReleaseToken"/> and safe to call more than once.</summary>
+    /// <summary>Releases the cancellation source; the same as <see cref="ReleaseToken"/> and safe to call more than
+    /// once.</summary>
     void IDisposable.Dispose() => ReleaseToken();
 
     /// <summary>Completes <see cref="Completion"/>; called once after the end state and the list update.</summary>
     internal void Complete() => _Completion.TrySetResult();
 
     /// <summary>
-    /// Builds a snapshot. Reads the state once first (acquire); the start time shows only for a job that ran; end facts only for
+    /// Builds a snapshot. Reads the state once first (acquire); the start time shows only for a job that ran; end facts
+    /// only for
     /// an ended job.
     /// </summary>
     /// <returns>The snapshot; allocates one <see cref="JobSnapshot"/>.</returns>
@@ -307,7 +330,8 @@ internal sealed class JobEntry : IDisposable
 /// <param name="Ended">Ended jobs in end order, oldest first.</param>
 /// <param name="Version">Plus one per add, state change, and remove.</param>
 /// <param name="Accepting">False after a stop of all jobs or a dispose.</param>
-internal sealed record JobListState(ImmutableArray<JobEntry> Active, ImmutableArray<JobEntry> Ended, long Version, bool Accepting)
+internal sealed record JobListState(ImmutableArray<JobEntry> Active, ImmutableArray<JobEntry> Ended, long Version,
+    bool Accepting)
 {
     /// <summary>The state of a new manager.</summary>
     internal static JobListState Empty { get; } = new([], [], 0, true);

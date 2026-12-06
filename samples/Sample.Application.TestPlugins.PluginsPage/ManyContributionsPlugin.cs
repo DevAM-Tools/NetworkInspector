@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins.PluginsPage;
 
-/// <summary>A test plugin with many contributions: 500 commands and 50 settings groups of one setting each. One command has the
-/// longest name a command may have, 128 characters without a space; one has a description of exactly 300 characters. The Plugins
+/// <summary>A test plugin with many contributions: 500 commands and 50 settings groups of one setting each. One command
+/// has the
+/// longest name a command may have, 128 characters without a space; one has a description of exactly 300 characters.
+/// The Plugins
 /// page must show its details fast, every group with its count, and the long texts complete and wrapped.</summary>
 /// <remarks>Every command answers done and is never run by a test; every setting is a flag that changes nothing. Sync:
 /// PluginsPageTests (the UI name, the counts, <see cref="LongName"/>, and <see cref="LongDescription"/>).</remarks>
@@ -19,7 +22,8 @@ public sealed class ManyContributionsPlugin : ISamplePlugin
     /// <summary>The name of the command with the longest name a command may have: 128 characters, no space.</summary>
     public static readonly string LongName = "pluginspage.many.l" + new string('o', 110);
 
-    /// <summary>The description of the first command: exactly 300 characters, so the details show it on several lines.</summary>
+    /// <summary>The description of the first command: exactly 300 characters, so the details show it on several
+    /// lines.</summary>
     public static readonly string LongDescription = _Fill("Answers done; the first command of the Many Contributions Plugin, whose description is long on purpose "
         + "so the details of the plugin must show it complete and wrapped over several lines rather than cut at the end of one line. ", 300);
 
@@ -54,7 +58,8 @@ public sealed class ManyContributionsPlugin : ISamplePlugin
         });
     }
 
-    /// <summary>A text of exactly <paramref name="length"/> characters: <paramref name="sentence"/> repeated and cut.</summary>
+    /// <summary>A text of exactly <paramref name="length"/> characters: <paramref name="sentence"/> repeated and
+    /// cut.</summary>
     /// <param name="sentence">The text to repeat; not empty.</param>
     /// <param name="length">The length.</param>
     /// <returns>The text.</returns>

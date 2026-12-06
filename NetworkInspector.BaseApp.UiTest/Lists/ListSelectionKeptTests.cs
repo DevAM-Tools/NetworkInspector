@@ -1,18 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>A selection of several rows survives the refreshes of the live pages Messages and Jobs, the count under a list shows only
+/// <summary>A selection of several rows survives the refreshes of the live pages Messages and Jobs, the count under a
+/// list shows only
 /// from two selected rows, and selected rows that left the list are named in a note.</summary>
 /// <remarks>Host effect: Contained (an in-process sample, headless Edge). The clipboard is the in-page stand-in
-/// (<see cref="PageClipboard"/>), so the person's clipboard stays untouched. Sync: the hooks <c>data-test=list-selected</c>,
+/// (<see cref="PageClipboard"/>), so the person's clipboard stays untouched.
+/// Sync: the hooks <c>data-test=list-selected</c>,
 /// <c>data-test=list-selection-left</c>, and <c>data-selected-count</c> of Lists/VirtualList.razor, the hooks of
 /// Components/Pages/MessagesPage.razor (messages-clear) and of Lists/EntryList.razor (ni-entry-title), and the texts
 /// <c>BaseTexts.ListSelected</c> and <c>BaseTexts.ListSelectionLeft</c>.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and live refreshes.
 public sealed class ListSelectionKeptTests : JourneyTest
 {
-    /// <summary>The script that waits until the list's generation reached a value: the list was replaced that often since the value
+    /// <summary>The script that waits until the list's generation reached a value: the list was replaced that often
+    /// since the value
     /// was read, a condition in the page instead of a sleep.</summary>
     private const string _GenerationScript = """
         (wanted) => Number(document.querySelector('.ni-list').dataset.generation) >= wanted
@@ -38,7 +42,8 @@ public sealed class ListSelectionKeptTests : JourneyTest
         await _Entry(Page, "Kept 3").ClickAsync(new() { Modifiers = [_Toggle] });
         await Assertions.Expect(ListJourneys.List(Page)).ToHaveAttributeAsync("data-selected-count", "2");
 
-        // Ten messages, each after the list shows the previous one: every one arrives on top in a new generation and moves the
+        // Ten messages, each after the list shows the previous one: every one arrives on top in a new generation and
+        // moves the
         // selected entries down.
         for (int tick = 1; tick <= 10; tick++)
         {
@@ -75,7 +80,8 @@ public sealed class ListSelectionKeptTests : JourneyTest
         await Pages.ListPageJourneys.OpenAsync(Page, sample, "jobs");
         await Assertions.Expect(_Entry(Page, "test.job · Kept B")).ToHaveCountAsync(1);
 
-        // Both jobs by click and Ctrl-click, then the Demo job runs: it counts every 100 ms, so the page replaces its rows; ten
+        // Both jobs by click and Ctrl-click, then the Demo job runs: it counts every 100 ms, so the page replaces its
+        // rows; ten
         // replaces are waited for by the list's generation.
         await _Entry(Page, "test.job · Kept A").ClickAsync();
         await _Entry(Page, "test.job · Kept B").ClickAsync(new() { Modifiers = [_Toggle] });
@@ -178,7 +184,8 @@ public sealed class ListSelectionKeptTests : JourneyTest
     /// <param name="page">The page.</param>
     /// <returns>The generation.</returns>
     private static async Task<long> _GenerationAsync(IPage page) =>
-        long.Parse((await ListJourneys.List(page).GetAttributeAsync("data-generation"))!, CultureInfo.InvariantCulture); // The list always renders it.
+        long.Parse((await ListJourneys.List(page).GetAttributeAsync("data-generation"))!, CultureInfo
+            .InvariantCulture); // The list always renders it.
 
     /// <summary>The titles of the selected rows in row order.</summary>
     /// <param name="page">The page.</param>

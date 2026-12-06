@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests;
 
@@ -40,7 +41,8 @@ internal sealed class LicenseHashTests
         ]);
 
         await Assert.That(inOrder.Length).IsEqualTo(64);
-        await Assert.That(inOrder.All(static character => char.IsAsciiDigit(character) || character is >= 'a' and <= 'f')).IsTrue();
+        await Assert.That(inOrder.All(static character => char.IsAsciiDigit(character) || character is >= 'a' and <= 'f'))
+            .IsTrue();
         await Assert.That(reversed).IsEqualTo(inOrder);
         await Assert.That(otherLineEnds).IsEqualTo(inOrder);
         await Assert.That(framedOne).IsNotEqualTo(framedTwo);

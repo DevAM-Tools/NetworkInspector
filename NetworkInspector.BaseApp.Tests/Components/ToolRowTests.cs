@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The fold rule of a tool row (which tools leave for the More menu, in which order) and the guarded state checks of its
+/// <summary>The fold rule of a tool row (which tools leave for the More menu, in which order) and the guarded state
+/// checks of its
 /// tools.</summary>
 public sealed class ToolRowTests
 {
@@ -15,7 +17,8 @@ public sealed class ToolRowTests
 
         IReadOnlyList<Tool> folded = ToolOrder.Fold(tools, 2);
 
-        await Assert.That(folded.Select(static tool => tool.Id)).IsEquivalentTo(["c", "d", "e", "f"], CollectionOrdering.Matching);
+        await Assert.That(folded.Select(static tool => tool.Id)).IsEquivalentTo(["c", "d", "e", "f"], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -25,7 +28,8 @@ public sealed class ToolRowTests
 
         IReadOnlyList<Tool> folded = ToolOrder.Fold(tools, 0);
 
-        await Assert.That(folded.Select(static tool => tool.Id)).IsEquivalentTo(["b", "d", "a", "c"], CollectionOrdering.Matching);
+        await Assert.That(folded.Select(static tool => tool.Id)).IsEquivalentTo(["b", "d", "a", "c"], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -73,9 +77,11 @@ public sealed class ToolRowTests
         Tool reset = _Tool("reset", 0, static () => new ToolState(false, "Already 0"));
         Tool follow = _Tool("follow", 0, static () => new ToolState(Pressed: true));
 
-        IReadOnlyList<ShownTool> shown = ToolRow.Check([plain, reset, follow], new HashSet<string>(StringComparer.Ordinal), messages, "Owner");
+        IReadOnlyList<ShownTool> shown = ToolRow.Check([plain, reset, follow], new HashSet<string>(StringComparer
+            .Ordinal), messages, "Owner");
 
-        await Assert.That(shown.Select(static item => item.Tool.Id)).IsEquivalentTo(["plain", "reset", "follow"], CollectionOrdering.Matching);
+        await Assert.That(shown.Select(static item => item.Tool.Id)).IsEquivalentTo(["plain", "reset", "follow"], CollectionOrdering
+            .Matching);
         await Assert.That(shown[0].State).IsEqualTo(new());
         await Assert.That(shown[1].State).IsEqualTo(new ToolState(false, "Already 0"));
         await Assert.That(shown[2].State.Pressed == true).IsTrue();
@@ -98,8 +104,10 @@ public sealed class ToolRowTests
         IReadOnlyList<ShownTool> first = ToolRow.Check(tools, failed, messages, "Sample");
         IReadOnlyList<ShownTool> second = ToolRow.Check(tools, failed, messages, "Sample");
 
-        await Assert.That(first.Select(static item => item.Tool.Id)).IsEquivalentTo(["before", "after"], CollectionOrdering.Matching);
-        await Assert.That(second.Select(static item => item.Tool.Id)).IsEquivalentTo(["before", "after"], CollectionOrdering.Matching);
+        await Assert.That(first.Select(static item => item.Tool.Id)).IsEquivalentTo(["before", "after"], CollectionOrdering
+            .Matching);
+        await Assert.That(second.Select(static item => item.Tool.Id)).IsEquivalentTo(["before", "after"], CollectionOrdering
+            .Matching);
         await Assert.That(calls).IsEqualTo(1);
         await Assert.That(messages.Entries).IsEquivalentTo([(MessageType.Error, "Sample", "Tool broken of Sample failed: boom")]);
     }
@@ -112,7 +120,8 @@ public sealed class ToolRowTests
     {
         RecordingSink messages = new();
 
-        IReadOnlyList<ShownTool> shown = ToolRow.Check([_Tool("mute", 0, () => new ToolState(false, reason))], new HashSet<string>(StringComparer.Ordinal),
+        IReadOnlyList<ShownTool> shown = ToolRow.Check([_Tool("mute", 0, () => new ToolState(false, reason))],
+            new HashSet<string>(StringComparer.Ordinal),
             messages, "Sample");
 
         await Assert.That(shown).IsEmpty();
@@ -121,7 +130,8 @@ public sealed class ToolRowTests
 
     [Test]
     public async Task AnEmptyRowShowsNothing() =>
-        await Assert.That(ToolRow.Check([], new HashSet<string>(StringComparer.Ordinal), new RecordingSink(), "Sample")).IsEmpty();
+        await Assert.That(ToolRow.Check([], new HashSet<string>(StringComparer.Ordinal), new RecordingSink(), "Sample"))
+            .IsEmpty();
 
     #endregion
 

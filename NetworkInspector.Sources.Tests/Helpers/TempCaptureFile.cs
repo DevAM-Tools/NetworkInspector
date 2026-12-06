@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Helpers;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Sources.Tests.Helpers;
 /// </summary>
 internal sealed class TempCaptureFile : IDisposable
 {
-    /// <summary>Writes <paramref name="data"/> to a new temp file with the given extension (e.g. <c>".pcapng"</c>).</summary>
+    /// <summary>Writes <paramref name="data"/> to a new temp file with the given extension (e.g.
+    /// <c>".pcapng"</c>).</summary>
     internal TempCaptureFile(byte[] data, string extension)
     {
         Path = System.IO.Path.Combine(TestRunTemp.Root, Invariant($"ni-test-{Guid.NewGuid():N}{extension}"));

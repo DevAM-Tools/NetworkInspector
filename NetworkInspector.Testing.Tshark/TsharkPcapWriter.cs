@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Tshark;
 
@@ -61,8 +62,10 @@ internal static class TsharkPcapWriter
     /// Writes a multi-frame classic PCAP file with explicit capture times.
     /// </summary>
     /// <remarks>
-    /// Why explicit times: the TCP analysis rules depend on the time between segments (a late segment within the reordering
-    /// window is reordering, the same segment 200 ms later is a retransmission, a retransmission within 20 ms of a duplicate
+    /// Why explicit times: the TCP analysis rules depend on the time between segments (a late segment within the
+    /// reordering
+    /// window is reordering, the same segment 200 ms later is a retransmission, a retransmission within 20 ms of a
+    /// duplicate
     /// ACK is a fast retransmission). A fixed 1 ms spacing cannot express those scenarios.
     /// </remarks>
     /// <param name="path">Target file path; overwritten if it exists.</param>
@@ -72,7 +75,8 @@ internal static class TsharkPcapWriter
     /// <see langword="null"/> for the default 1 ms spacing.
     /// </param>
     /// <param name="dlt">libpcap link-type identifier (DLT).</param>
-    internal static void Write(string path, IReadOnlyList<byte[]> frames, IReadOnlyList<long>? timestampsMicros, int dlt)
+    internal static void Write(string path, IReadOnlyList<byte[]> frames, IReadOnlyList<long>? timestampsMicros,
+        int dlt)
     {
         if (timestampsMicros is not null && timestampsMicros.Count != frames.Count)
         {

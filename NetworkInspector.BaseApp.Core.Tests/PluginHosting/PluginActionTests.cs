@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>The subject kinds and actions of a plugin builder: staged and checked in the configure call, published by the commit
+/// <summary>The subject kinds and actions of a plugin builder: staged and checked in the configure call, published by
+/// the commit
 /// after the plugin's commands, refused as a whole.</summary>
 internal sealed class PluginActionTests
 {
@@ -14,7 +16,8 @@ internal sealed class PluginActionTests
     /// <returns>The composition.</returns>
     private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<PluginKindRegistry> plugins)
     {
-        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => TestComposition.WithTestKind(builder, plugins));
+        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => TestComposition.WithTestKind(
+            builder, plugins));
         await TestComposition.AcceptAndLoadAsync(core);
         return core;
     }
@@ -23,7 +26,8 @@ internal sealed class PluginActionTests
     /// <param name="core">The composition.</param>
     /// <param name="name">The unique name.</param>
     /// <returns>The row.</returns>
-    private static PluginRow _Row(CoreComposition core, string name) => core.Plugins.Rows().Single(row => row.Name == name);
+    private static PluginRow _Row(CoreComposition core, string name) => core.Plugins.Rows().Single(row => row.Name
+        == name);
 
     #endregion
 
@@ -31,7 +35,8 @@ internal sealed class PluginActionTests
     public async Task CommitPublishesKindsAndActionsThatNameThePluginsOwnCommand()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<ActionPlugin>());
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<ActionPlugin>());
 
         PluginRow row = _Row(core, "Test.Action");
         IReadOnlyList<SubjectAction> jobs = core.Actions.ForSubject(new Subject("job", "1"));
@@ -76,7 +81,8 @@ internal sealed class PluginActionTests
     public async Task ActionNamingAMissingCommandFailsTheCommitAndPublishesNothing()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<ActionMissingCommandPlugin>());
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<ActionMissingCommandPlugin>());
 
         PluginRow row = _Row(core, "Test.ActionMissingCommand");
         JsonCommandAnswer own = await core.Commands.Run("missing.own");

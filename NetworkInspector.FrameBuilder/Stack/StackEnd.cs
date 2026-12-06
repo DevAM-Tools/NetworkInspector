@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -41,7 +42,8 @@ public readonly struct StackEnd : IStackNode, IStatelessStack, IFixPhaseParticip
 
     #region Write walk and post-fix (no-ops)
 
-    /// <summary>Returns no phase: the end of the cons-list holds no layer (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns no phase: the end of the cons-list holds no layer
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns><see cref="FixPhaseMask.None"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -58,7 +60,8 @@ public readonly struct StackEnd : IStackNode, IStatelessStack, IFixPhaseParticip
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength,
+        scoped ref PostFixContext ctx)
     {
     }
 

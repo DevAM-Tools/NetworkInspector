@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Cache;
 
@@ -17,8 +18,10 @@ public static class TwoQueueCache
     /// <returns>An empty cache without a weight budget.</returns>
     /// <remarks>
     /// Every entry stays in the first-access queue (A1in) because nothing is ever evicted, so the ghost set is
-    /// disabled (null budget). <see cref="TwoQueueCache{TKey, TValue}.TotalWeight"/> is an <see cref="int"/> that reports
-    /// <see cref="int.MaxValue"/> when the summed weights of an unbounded cache exceed it (the sums are kept in a <see cref="long"/>).
+    /// disabled (null budget). <see cref="TwoQueueCache{TKey, TValue}.TotalWeight"/> is an <see cref="int"/> that
+    /// reports
+    /// <see cref="int.MaxValue"/> when the summed weights of an unbounded cache exceed it (the sums are kept in a
+    /// <see cref="long"/>).
     /// </remarks>
     public static TwoQueueCache<TKey, TValue> CreateUnbounded<TKey, TValue>(
         IWeigher<TKey, TValue>? weigher = null)
@@ -34,7 +37,8 @@ public static class TwoQueueCache
     /// <param name="maxWeight">Total weight budget; 0 creates a cache that stores nothing.</param>
     /// <param name="weigher">Weigher for entries, or null for a weight of 1 per entry.</param>
     /// <param name="ghostMaxWeight">
-    /// Weight budget of the ghost set; null defaults to <paramref name="maxWeight"/> (the ghost set then remembers about
+    /// Weight budget of the ghost set; null defaults to <paramref name="maxWeight"/> (the ghost set then remembers
+    /// about
     /// as much evicted weight as the cache holds).
     /// </param>
     /// <returns>An empty cache with the given total budget.</returns>
@@ -102,13 +106,16 @@ public static class TwoQueueCache
     /// <typeparam name="TKey">Key type; compared with the default equality comparer.</typeparam>
     /// <typeparam name="TValue">Value type.</typeparam>
     /// <param name="maxWeight">Total weight budget (A1in plus Am); 0 creates a cache that stores nothing.</param>
-    /// <param name="a1InMaxWeight">Weight budget of the first-access queue; must not exceed <paramref name="maxWeight"/>.</param>
-    /// <param name="ghostMaxWeight">Weight budget of the ghost set of evicted A1in keys; independent of <paramref name="maxWeight"/>.</param>
+    /// <param name="a1InMaxWeight">Weight budget of the first-access queue; must not exceed
+    /// <paramref name="maxWeight"/>.</param>
+    /// <param name="ghostMaxWeight">Weight budget of the ghost set of evicted A1in keys; independent of
+    /// <paramref name="maxWeight"/>.</param>
     /// <param name="weigher">Weigher for entries, or null for a weight of 1 per entry.</param>
     /// <returns>An empty cache with the given budgets.</returns>
     /// <remarks>
     /// Setting <paramref name="a1InMaxWeight"/> equal to <paramref name="maxWeight"/> lets new entries use the whole
-    /// budget, which keeps an entry that is larger than a quarter of the budget from being evicted by its own insertion.
+    /// budget, which keeps an entry that is larger than a quarter of the budget from being evicted by its own
+    /// insertion.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// A weight is negative, or <paramref name="a1InMaxWeight"/> exceeds <paramref name="maxWeight"/>.
@@ -141,16 +148,20 @@ public static class TwoQueueCache
 /// <list type="bullet">
 ///   <item><description>A1in: FIFO queue for recently inserted items (first access).</description></item>
 ///   <item><description>Am: LRU queue for frequently accessed items (second+ access).</description></item>
-///   <item><description>Ghost: tracks recently evicted A1in keys with their weights for re-access detection.</description></item>
+///   <item><description>
+///     Ghost: tracks recently evicted A1in keys with their weights for re-access detection.
+///   </description></item>
 /// </list>
 /// </summary>
 /// <typeparam name="TKey">Key type; compared with the default equality comparer.</typeparam>
 /// <typeparam name="TValue">Value type.</typeparam>
 /// <remarks>
 /// <para>
-/// Use <see cref="TwoQueueCache.CreateBounded{TKey, TValue}"/> for simple weight-capped caching with FIFO-first eviction.
+/// Use <see cref="TwoQueueCache.CreateBounded{TKey, TValue}"/> for simple weight-capped caching with FIFO-first
+/// eviction.
 /// Use <see cref="TwoQueueCache.Create2Q{TKey, TValue}"/> for the default 2Q partitioning (25% A1in, 50% ghost),
-/// <see cref="TwoQueueCache.Create2QCustom{TKey, TValue}"/> for explicit control, or <see cref="TwoQueueCache.CreateUnbounded{TKey, TValue}"/>
+/// <see cref="TwoQueueCache.Create2QCustom{TKey, TValue}"/> for explicit control, or
+/// <see cref="TwoQueueCache.CreateUnbounded{TKey, TValue}"/>
 /// for no eviction.
 /// </para>
 /// <para>
@@ -191,8 +202,10 @@ public static class TwoQueueCache
 /// </para>
 /// <para>
 /// <b>Overflow:</b> Weights are <see cref="int"/>, but the running sums are kept in <see cref="long"/> (at most
-/// 2^31 entries of 2^31 weight each cannot overflow it), so the budget checks stay correct even when two entries together
-/// exceed <see cref="int.MaxValue"/>. A bounded cache keeps its total at or below its (int) budget after every insertion.
+/// 2^31 entries of 2^31 weight each cannot overflow it), so the budget checks stay correct even when two entries
+/// together
+/// exceed <see cref="int.MaxValue"/>. A bounded cache keeps its total at or below its (int) budget after every
+/// insertion.
 /// <see cref="TotalWeight"/> reports <see cref="int.MaxValue"/> if an unbounded cache holds more than that.
 /// </para>
 /// </remarks>
@@ -209,19 +222,23 @@ public sealed class TwoQueueCache<TKey, TValue> where TKey : notnull
     /// <summary>Weigher used on every insertion or update; never null (defaults to a weight of 1 per entry).</summary>
     private readonly IWeigher<TKey, TValue> _Weigher;
 
-    /// <summary>First-access queue, FIFO: new keys enter at the front, reads do not reorder, eviction takes the back.</summary>
+    /// <summary>First-access queue, FIFO: new keys enter at the front, reads do not reorder, eviction takes the
+    /// back.</summary>
     private readonly LinkedMap<TKey, (TValue Value, int Weight)> _A1In;
 
-    /// <summary>Frequently-used queue, LRU: hits and updates move an entry to the front, eviction takes the back.</summary>
+    /// <summary>Frequently-used queue, LRU: hits and updates move an entry to the front, eviction takes the
+    /// back.</summary>
     private readonly LinkedMap<TKey, (TValue Value, int Weight)> _Am;
 
     /// <summary>Recently evicted A1in keys (without values) used to recognize a key that returns.</summary>
     private readonly GhostSet<TKey> _Ghost;
 
     /// <summary>
-    /// Running sum of the weights stored in <see cref="_A1In"/>. The weight is stored next to each value, so eviction and
+    /// Running sum of the weights stored in <see cref="_A1In"/>. The weight is stored next to each value, so eviction
+    /// and
     /// removal can subtract exactly what was added, without calling the weigher again (no extra cost, and the sum stays
-    /// consistent even if the weigher would answer differently for the same value later). A <see cref="long"/> so that the
+    /// consistent even if the weigher would answer differently for the same value later). A <see cref="long"/> so that
+    /// the
     /// sum of int weights cannot wrap: a wrapped (negative) total would pass the budget check and let the cache grow.
     /// </summary>
     private long _A1InWeight;
@@ -240,10 +257,12 @@ public sealed class TwoQueueCache<TKey, TValue> where TKey : notnull
     /// (the factories validate the budget combinations).
     /// </summary>
     /// <param name="maxWeight">Total weight budget; null for unbounded, 0 for a cache that stores nothing.</param>
-    /// <param name="a1InMaxWeight">A1in budget; null selects simple FIFO-first eviction without a separate A1in limit.</param>
+    /// <param name="a1InMaxWeight">A1in budget; null selects simple FIFO-first eviction without a separate A1in
+    /// limit.</param>
     /// <param name="ghostMaxWeight">Ghost budget; null disables the ghost set (no promotion to Am).</param>
     /// <param name="weigher">Weigher, or null for a weight of 1 per entry.</param>
-    /// <remarks>Arguments are not validated here: the factory methods reject negative budgets and an A1in budget above the total.</remarks>
+    /// <remarks>Arguments are not validated here: the factory methods reject negative budgets and an A1in budget above
+    /// the total.</remarks>
     internal TwoQueueCache(
         int? maxWeight,
         int? a1InMaxWeight,
@@ -261,11 +280,13 @@ public sealed class TwoQueueCache<TKey, TValue> where TKey : notnull
     /// <summary>Total number of entries across both queues (ghost keys are not counted; they hold no value).</summary>
     public int Count => _A1In.Count + _Am.Count;
 
-    /// <summary>Total weight across both queues (ghost entries are not counted); <see cref="int.MaxValue"/> when the sum is larger.</summary>
+    /// <summary>Total weight across both queues (ghost entries are not counted); <see cref="int.MaxValue"/> when the
+    /// sum is larger.</summary>
     public int TotalWeight => (int)Math.Min(int.MaxValue, _A1InWeight + _AmWeight);
 
     /// <summary>
-    /// Entries that were too heavy for the ghost budget and were not remembered; a growing value means the ghost budget is too
+    /// Entries that were too heavy for the ghost budget and were not remembered; a growing value means the ghost budget
+    /// is too
     /// small for the entry weights. Reset by <see cref="Clear"/>.
     /// </summary>
     public long GhostDroppedCount => _Ghost.DroppedCount;
@@ -336,7 +357,8 @@ public sealed class TwoQueueCache<TKey, TValue> where TKey : notnull
     /// <summary>
     /// Gets a value by key or creates and inserts it on cache miss using an additional factory argument.
     /// This overload allows hot paths to avoid closure allocations: the state a factory needs is passed in
-    /// <paramref name="factoryArgument"/> so the caller can use a <see langword="static"/> lambda instead of a capturing one
+    /// <paramref name="factoryArgument"/> so the caller can use a <see langword="static"/> lambda instead of a
+    /// capturing one
     /// (a capturing lambda allocates a closure and a delegate per call). The same locking rule as for
     /// <see cref="GetOrAdd(TKey, Func{TKey, TValue})"/> applies.
     /// </summary>
@@ -411,7 +433,8 @@ public sealed class TwoQueueCache<TKey, TValue> where TKey : notnull
     }
 
     /// <summary>
-    /// Removes a key from the cache. An explicit removal is not an eviction, so the key is not recorded in the ghost set
+    /// Removes a key from the cache. An explicit removal is not an eviction, so the key is not recorded in the ghost
+    /// set
     /// and a later <see cref="Put"/> of the same key starts in A1in again.
     /// </summary>
     /// <param name="key">The key to remove.</param>
@@ -452,8 +475,10 @@ public sealed class TwoQueueCache<TKey, TValue> where TKey : notnull
     /// Called after every insertion or weight change, so the budgets hold whenever a public method returns.
     /// </summary>
     /// <remarks>
-    /// The <c>break</c> statements on a failed eviction are defensive: the loops only evict from a non-empty queue, so a
-    /// failure can only happen if the weight counters ever disagree with the queue contents; breaking prevents an endless
+    /// The <c>break</c> statements on a failed eviction are defensive: the loops only evict from a non-empty queue, so
+    /// a
+    /// failure can only happen if the weight counters ever disagree with the queue contents; breaking prevents an
+    /// endless
     /// loop in that case instead of hiding it.
     /// </remarks>
     private void _EvictIfNeeded()

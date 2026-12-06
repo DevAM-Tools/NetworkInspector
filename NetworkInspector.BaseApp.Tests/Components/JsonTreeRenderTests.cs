@@ -1,12 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>What the JSON structure renders and decides: the parse with its depth bound, the levels open at first and the closed
-/// summaries, names of properties and array items, long strings in their own area, markup as text, the bound of shown children with its
-/// last line, the line budget of the first render, a text that is no JSON, the fold state and its keys, and the required parameters.</summary>
-/// <remarks>Renders with the static HTML renderer in the test process (Contained): a static render dispatches no click, so the fold
-/// state is checked on the component's own members, or a fold runs through the component's event entry and the render after it is read
+/// <summary>What the JSON structure renders and decides: the parse with its depth bound, the levels open at first and
+/// the closed
+/// summaries, names of properties and array items, long strings in their own area, markup as text, the bound of shown
+/// children with its
+/// last line, the line budget of the first render, a text that is no JSON, the fold state and its keys, and the
+/// required parameters.</summary>
+/// <remarks>Renders with the static HTML renderer in the test process (Contained): a static render dispatches no click,
+/// so the fold
+/// state is checked on the component's own members, or a fold runs through the component's event entry and the render
+/// after it is read
 /// (<see cref="RenderedTree"/>).</remarks>
 public sealed class JsonTreeRenderTests
 {
@@ -109,8 +115,10 @@ public sealed class JsonTreeRenderTests
     public async Task FiveHundredChildrenShowAndOneMoreEndsWithTheMoreLine()
     {
         string atBound = await _RenderAsync(JsonSerializer.Serialize(Enumerable.Range(0, JsonTree.ShownChildren)));
-        string overBound = await _RenderAsync(JsonSerializer.Serialize(Enumerable.Range(0, JsonTree.ShownChildren + 2)));
-        Dictionary<string, int> wide = Enumerable.Range(0, JsonTree.ShownChildren + 1).ToDictionary(static i => "k" + i, static i => i);
+        string overBound = await _RenderAsync(JsonSerializer.Serialize(Enumerable.Range(0, JsonTree.ShownChildren
+            + 2)));
+        Dictionary<string, int> wide = Enumerable.Range(0, JsonTree.ShownChildren + 1).ToDictionary(static i => "k" + i,
+            static i => i);
         string overBoundObject = await _RenderAsync(JsonSerializer.Serialize(wide));
 
         await Assert.That(atBound).DoesNotContain("json-more");
@@ -193,7 +201,8 @@ public sealed class JsonTreeRenderTests
     [Test]
     public async Task OnceANodeIsRefusedEveryLaterNodeStaysClosedEvenWhenItWouldFit()
     {
-        // The first array needs 3 lines, which do not fit after the 4 of the root; the second (1 line) would fit, but stays closed.
+        // The first array needs 3 lines, which do not fit after the 4 of the root; the second (1 line) would fit, but
+        // stays closed.
         HashSet<string> closed = _Plan("{\"a\":[1,2,3],\"b\":[4],\"c\":{\"d\":5}}", 2, 6);
 
         await Assert.That(closed).IsEquivalentTo(["$/0", "$/1", "$/2"]);
@@ -296,7 +305,8 @@ public sealed class JsonTreeRenderTests
     [Arguments(0, 0, false, false, false)]
     [Arguments(1, 2, true, false, false)]
     [Arguments(1, 2, true, true, true)]
-    public async Task ANodeIsOpenAboveTheOpenDepthUnlessTheBudgetClosedItOrItWasTurned(int depth, int openDepth, bool budgetClosed, bool toggled,
+    public async Task ANodeIsOpenAboveTheOpenDepthUnlessTheBudgetClosedItOrItWasTurned(int depth, int openDepth,
+        bool budgetClosed, bool toggled,
         bool open) =>
         await Assert.That(JsonTree.IsOpenAt(depth, openDepth, budgetClosed, toggled)).IsEqualTo(open);
 
@@ -359,7 +369,8 @@ public sealed class JsonTreeRenderTests
     /// <summary>A JSON text of <paramref name="levels"/> nested objects: <c>{"a":{"a":…{}…}}</c>.</summary>
     /// <param name="levels">The levels, at least 1.</param>
     /// <returns>The text.</returns>
-    private static string _Nested(int levels) => string.Concat(Enumerable.Repeat("{\"a\":", levels - 1)) + "{}" + new string('}', levels - 1);
+    private static string _Nested(int levels) => string.Concat(Enumerable.Repeat("{\"a\":", levels - 1)) + "{}" + new string('}',
+        levels - 1);
 
     /// <summary>A JSON array of <paramref name="rows"/> arrays of <paramref name="items"/> numbers each.</summary>
     /// <param name="rows">The outer arrays' count.</param>
@@ -387,7 +398,8 @@ public sealed class JsonTreeRenderTests
         _ = services.AddLogging();
         _ = services.AddSingleton<ITexts<BaseTexts>>(new FixedTexts(texts ?? new BaseTexts()));
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
         Dictionary<string, object?> parameters = [];
         if (json is not null)
         {
@@ -415,8 +427,10 @@ public sealed class JsonTreeRenderTests
         public BaseTexts Current { get; } = texts;
     }
 
-    /// <summary>A JSON structure that stays rendered, so a fold can act on it and the render after it can be read: the static renderer
-    /// dispatches no click, so the fold runs through the component's own event entry, as a click on its button would.</summary>
+    /// <summary>A JSON structure that stays rendered, so a fold can act on it and the render after it can be read: the
+    /// static renderer
+    /// dispatches no click, so the fold runs through the component's own event entry, as a click on its button
+    /// would.</summary>
     /// <remarks>Not thread-safe: one test uses it on the renderer's dispatcher.</remarks>
     private sealed class RenderedTree : IAsyncDisposable
     {
@@ -459,10 +473,12 @@ public sealed class JsonTreeRenderTests
             return rendered;
         }
 
-        /// <summary>The host's parameters: the text, the depth, and the hooks that capture the host and the structure.</summary>
+        /// <summary>The host's parameters: the text, the depth, and the hooks that capture the host and the
+        /// structure.</summary>
         /// <param name="openDepth">The levels open at first.</param>
         /// <returns>The parameters.</returns>
-        private ParameterView _HostParameters(int openDepth) => ParameterView.FromDictionary(new Dictionary<string, object?>
+        private ParameterView _HostParameters(int openDepth) => ParameterView.FromDictionary(new Dictionary<string,
+            object?>
         {
             [nameof(TreeHost.Json)] = _Json,
             [nameof(TreeHost.OpenDepth)] = openDepth,
@@ -492,7 +508,8 @@ public sealed class JsonTreeRenderTests
         {
             JsonTree tree = _Tree ?? throw new InvalidOperationException("The structure did not render.");
             await _Renderer.Dispatcher.InvokeAsync(() =>
-                ((IHandleEvent)tree).HandleEventAsync(new EventCallbackWorkItem(new Action(() => tree.Toggle(path))), null));
+                ((IHandleEvent)tree).HandleEventAsync(new EventCallbackWorkItem(new Action(() => tree.Toggle(path))),
+                    null));
             await _Root.QuiescenceTask;
             return await HtmlAsync();
         }
@@ -505,7 +522,8 @@ public sealed class JsonTreeRenderTests
         }
     }
 
-    /// <summary>Renders one <see cref="JsonTree"/>, hands itself to <see cref="Hosted"/> and the structure to <see cref="Captured"/>.</summary>
+    /// <summary>Renders one <see cref="JsonTree"/>, hands itself to <see cref="Hosted"/> and the structure to
+    /// <see cref="Captured"/>.</summary>
     private sealed class TreeHost : ComponentBase
     {
         /// <summary>The JSON text.</summary>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Access;
 
@@ -16,7 +17,8 @@ public sealed record TokenRotateParameters();
 public sealed record TokenAnswer(string Token, bool Masked, bool Required);
 
 /// <summary>
-/// The commands of the access token: show (masked unless asked in the window or on the command line) and rotate. REST and MCP are
+/// The commands of the access token: show (masked unless asked in the window or on the command line) and rotate. REST
+/// and MCP are
 /// refused: an agent never reads or replaces the token that guards it.
 /// </summary>
 internal static class AccessCommands
@@ -49,7 +51,8 @@ internal static class AccessCommands
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(web);
-        commands.Add(Show, (parameters, context) => ValueTask.FromResult(_Show(web, parameters, context)), WebMessages.Owner);
+        commands.Add(Show, (parameters, context) => ValueTask.FromResult(_Show(web, parameters, context)), WebMessages
+            .Owner);
         commands.Add(Rotate, (_, _) => ValueTask.FromResult(_Rotate(web)), WebMessages.Owner);
     }
 
@@ -58,7 +61,8 @@ internal static class AccessCommands
     /// <param name="parameters">The parameters.</param>
     /// <param name="context">The call.</param>
     /// <returns>The answer.</returns>
-    private static CommandResult<TokenAnswer> _Show(WebRegistrations web, TokenShowParameters parameters, CommandContext context)
+    private static CommandResult<TokenAnswer> _Show(WebRegistrations web, TokenShowParameters parameters,
+        CommandContext context)
     {
         if (web.Token is not { IsOn: true } token || !token.TryRead(out string? value))
         {
@@ -77,7 +81,8 @@ internal static class AccessCommands
     /// <summary>Rotates the token.</summary>
     /// <param name="web">The registrations.</param>
     /// <returns>The masked answer.</returns>
-    private static CommandResult<TokenAnswer> _Rotate(WebRegistrations web) => web.Token is { } token && token.TryRotate()
+    private static CommandResult<TokenAnswer> _Rotate(WebRegistrations web) => web.Token is { } token && token
+        .TryRotate()
         ? CommandResult.Ok(new TokenAnswer(Mask, true, true))
         : CommandResult.Fail<TokenAnswer>(new CommandError(CommandErrorCode.InvalidState, _Off));
 }

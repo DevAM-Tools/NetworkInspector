@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BaseApplicationBuilder = NetworkInspector.BaseApp.BaseApplicationBuilder;
 using BaseStatusItems = NetworkInspector.BaseApp.Components.Shell.BaseStatusItems;
@@ -7,12 +8,19 @@ using StatusValue = NetworkInspector.BaseApp.Components.Shell.StatusValue;
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The status bar shows declared information only: an item follows its source in every window, shows its tooltip on hover
-/// and on keyboard focus, and does nothing on a click or a key; a failing item is left out with one Error; the bar stays one line
-/// and drops the lowest priorities; a flood of sets repaints a bounded number of times; the base items follow their sources.</summary>
-/// <remarks>Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shell/StatusBar.razor (.ni-status-row,
-/// .ni-status-item, data-status, .ni-status-text), the base item ids of BaseStatusItems, the sample's item <c>sample.counter</c>,
-/// and the throwing item of samples/Sample.Application.TestPlugins/ShellTestPlugins.cs (<c>testplugins.throwing</c>).</remarks>
+/// <summary>The status bar shows declared information only: an item follows its source in every window, shows its
+/// tooltip on hover
+/// and on keyboard focus, and does nothing on a click or a key; a failing item is left out with one Error; the bar
+/// stays one line
+/// and drops the lowest priorities; a flood of sets repaints a bounded number of times; the base items follow their
+/// sources.</summary>
+/// <remarks>
+/// Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shell/StatusBar.razor
+/// (.ni-status-row,
+/// .ni-status-item, data-status, .ni-status-text), the base item ids of BaseStatusItems, the sample's item
+/// <c>sample.counter</c>,
+/// and the throwing item of samples/Sample.Application.TestPlugins/ShellTestPlugins.cs
+/// (<c>testplugins.throwing</c>).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class StatusBarTests : JourneyTest
 {
@@ -63,7 +71,8 @@ public sealed class StatusBarTests : JourneyTest
         string? shown = await Shells.Host(Page).GetAttributeAsync("data-page");
         int uiAfter = await _UiCommandCountAsync(sample);
 
-        // Armed, the item's value function throws: the item is left out in both windows, the others stay, one Error names it.
+        // Armed, the item's value function throws: the item is left out in both windows, the others stay, one Error
+        // names it.
         _ = await Shells.RunAsync(sample, "testplugins.throwing.arm");
         await Assertions.Expect(Page.Locator("[data-status='testplugins.throwing']")).ToHaveCountAsync(0);
         await Assertions.Expect(other.Locator("[data-status='testplugins.throwing']")).ToHaveCountAsync(0);
@@ -87,7 +96,8 @@ public sealed class StatusBarTests : JourneyTest
     [Test, Property("Card", "TEST-UI-STATUS-INFO-NARROW")]
     public async Task OneLineDropsTheLowestPrioritiesFirst()
     {
-        // Six items of priorities 1 to 6 with long texts; the base items are hidden, so only the sample's counter (priority 400)
+        // Six items of priorities 1 to 6 with long texts; the base items are hidden, so only the sample's counter
+        // (priority 400)
         // outranks them and the six decide what the narrow bands keep.
         await using UiSample sample = await UiSample.StartAsync(static builder => _SixItems(builder));
         await sample.AcceptLicensesAsync();
@@ -164,7 +174,8 @@ public sealed class StatusBarTests : JourneyTest
         ILocator jobs = Page.Locator(_Item(BaseStatusItems.Jobs));
         ILocator agents = Page.Locator(_Item(BaseStatusItems.Agents));
 
-        // Idle: the harness's own REST connection (start, license accept) is an agent too: closed, the bar shows no agents item.
+        // Idle: the harness's own REST connection (start, license accept) is an agent too: closed, the bar shows no
+        // agents item.
         sample.CloseConnections();
         await Assertions.Expect(activity).ToHaveTextAsync("idle");
         await Assertions.Expect(Page.Locator(_Item(BaseStatusItems.Profile))).ToHaveTextAsync("default");
@@ -203,7 +214,8 @@ public sealed class StatusBarTests : JourneyTest
         await Assertions.Expect(Page.Locator(_Item(BaseStatusItems.Language))).ToHaveTextAsync("DE");
 
         // A test application that hides the language item shows none.
-        await using UiSample hiding = await UiSample.StartAsync(static builder => builder.Shell.HideStatusItem(BaseStatusItems.Language));
+        await using UiSample hiding = await UiSample.StartAsync(static builder => builder.Shell.HideStatusItem(
+            BaseStatusItems.Language));
         await hiding.AcceptLicensesAsync();
         await OpenInteractiveAsync(Page, hiding.Root.AbsoluteUri);
         await Assertions.Expect(Page.Locator(_Item(BaseStatusItems.Profile))).ToHaveTextAsync("default");
@@ -220,10 +232,12 @@ public sealed class StatusBarTests : JourneyTest
     [Test]
     public async Task TopItemWiderThanTheRowStaysAloneWithAnEllipsis()
     {
-        // One item of the highest priority and 200 characters, the base items and the others below it: at 320 px it stays alone,
+        // One item of the highest priority and 200 characters, the base items and the others below it: at 320 px it
+        // stays alone,
         // inside the row, its text ending with an ellipsis.
         string text = string.Concat(Enumerable.Repeat("Wide item text ", 14)).TrimEnd();
-        await using UiSample sample = await UiSample.StartAsync(builder => _ = builder.Shell.AddStatusItem("test.wide", 1000, () => new StatusValue(text)));
+        await using UiSample sample = await UiSample.StartAsync(builder => _ = builder.Shell.AddStatusItem("test.wide", 1000,
+            () => new StatusValue(text)));
         await sample.AcceptLicensesAsync();
         await Page.SetViewportSizeAsync(320, 568);
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
@@ -243,7 +257,8 @@ public sealed class StatusBarTests : JourneyTest
 
     #region Steps
 
-    /// <summary>The script that counts the bar's repaints: one MutationObserver callback is one rendered batch; it records the number
+    /// <summary>The script that counts the bar's repaints: one MutationObserver callback is one rendered batch; it
+    /// records the number
     /// the rate item shows after each.</summary>
     private const string _CountRepaints = """
         () => {
@@ -264,12 +279,14 @@ public sealed class StatusBarTests : JourneyTest
     /// <returns>The selector.</returns>
     private static string _Item(string id) => Invariant($"[data-status='{id}']");
 
-    /// <summary>The test application of the priority card: the five base items hidden, six items of priorities 1 to 6 with long
+    /// <summary>The test application of the priority card: the five base items hidden, six items of priorities 1 to 6
+    /// with long
     /// texts.</summary>
     /// <param name="builder">The builder after the sample's configuration.</param>
     private static void _SixItems(BaseApplicationBuilder builder)
     {
-        foreach (string id in (string[])[BaseStatusItems.Activity, BaseStatusItems.Jobs, BaseStatusItems.Agents, BaseStatusItems.Profile,
+        foreach (string id in (string[])[BaseStatusItems.Activity, BaseStatusItems.Jobs, BaseStatusItems.Agents,
+            BaseStatusItems.Profile,
             BaseStatusItems.Language])
         {
             builder.Shell.HideStatusItem(id);
@@ -288,7 +305,8 @@ public sealed class StatusBarTests : JourneyTest
     private static Task<int> _ShownSixAsync(IPage page) => page.EvaluateAsync<int>(
         "() => [...document.querySelectorAll(\".ni-statusbar [data-status^='test.p']\")].filter(e => e.checkVisibility()).length");
 
-    /// <summary>The shown items that are cut without an ellipsis: their box passes the bar's row, or their text is wider than its box
+    /// <summary>The shown items that are cut without an ellipsis: their box passes the bar's row, or their text is
+    /// wider than its box
     /// without <c>text-overflow: ellipsis</c>.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The ids of such items.</returns>
@@ -311,11 +329,14 @@ public sealed class StatusBarTests : JourneyTest
     private static async Task<int> _UiCommandCountAsync(UiSample sample)
     {
         using JsonDocument log = JsonDocument.Parse(await Shells.RunAsync(sample, "commands.log", "{\"pageSize\":1000}"));
-        return log.RootElement.GetProperty("entries").EnumerateArray().Count(static entry => entry.GetProperty("origin").GetString() == "ui");
+        return log.RootElement.GetProperty("entries").EnumerateArray().Count(static entry => entry.GetProperty("origin").GetString()
+            == "ui");
     }
 
-    /// <summary>The item of the rate card: <c>Rate {n}</c> with the highest number any setter set; eight threads raise it.</summary>
-    /// <remarks>Thread safety: the number is raised with a compare-and-swap loop (the highest wins, never a lower late one); the
+    /// <summary>The item of the rate card: <c>Rate {n}</c> with the highest number any setter set; eight threads raise
+    /// it.</summary>
+    /// <remarks>Thread safety: the number is raised with a compare-and-swap loop (the highest wins, never a lower late
+    /// one); the
     /// item's <see cref="StatusItem.Refresh"/> is thread-safe.</remarks>
     private sealed class RateItem
     {
@@ -334,9 +355,11 @@ public sealed class StatusBarTests : JourneyTest
         /// <summary>Declares <c>test.rate</c> on a builder.</summary>
         /// <param name="builder">The builder after the sample's configuration.</param>
         internal void Register(BaseApplicationBuilder builder) =>
-            _Item = builder.Shell.AddStatusItem("test.rate", 400, () => new StatusValue(Invariant($"Rate {Interlocked.Read(ref _Value)}")));
+            _Item = builder.Shell.AddStatusItem("test.rate", 400, () => new StatusValue(Invariant(
+                $"Rate {Interlocked.Read(ref _Value)}")));
 
-        /// <summary>Sets the numbers 1 to <paramref name="sets"/> from eight threads at once: thread t sets t + 1, t + 9, …, each set
+        /// <summary>Sets the numbers 1 to <paramref name="sets"/> from eight threads at once: thread t sets t + 1, t +
+        /// 9, …, each set
         /// raises the number and refreshes the item.</summary>
         /// <param name="sets">The sets of all threads together.</param>
         /// <returns>A task that ends when every thread set its numbers.</returns>

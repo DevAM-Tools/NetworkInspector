@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Generates small reproducible traces for the built-in plugin tests: Random frames written to BLF, PCAPNG, ASC, and legacy
-/// PCAP files with the Core exporters themselves (not through the registrations under test, so a defect in a registration
+/// Generates small reproducible traces for the built-in plugin tests: Random frames written to BLF, PCAPNG, ASC, and
+/// legacy
+/// PCAP files with the Core exporters themselves (not through the registrations under test, so a defect in a
+/// registration
 /// cannot hide behind its own output). Test helper; thread-safe because it keeps no state.
 /// </summary>
 internal static class SmallTraceWriter
@@ -23,7 +26,8 @@ internal static class SmallTraceWriter
 
     #region Public API
 
-    /// <summary>Reads every frame of a source that is not started yet; the source is started with a new registry.</summary>
+    /// <summary>Reads every frame of a source that is not started yet; the source is started with a new
+    /// registry.</summary>
     /// <param name="source">The source; it is disposed by the caller.</param>
     /// <param name="registry">The registry the frames belong to; a new one when <see langword="null"/>.</param>
     /// <returns>All frames in order.</returns>
@@ -43,7 +47,8 @@ internal static class SmallTraceWriter
     /// <summary>Generates Random frames.</summary>
     /// <param name="count">Number of frames.</param>
     /// <param name="seed">Generator seed.</param>
-    /// <param name="registry">The registry the frames belong to (the stack's, when the frames are parsed later).</param>
+    /// <param name="registry">The registry the frames belong to (the stack's, when the frames are parsed
+    /// later).</param>
     /// <param name="mode">Frame mode; UDP over IPv4 by default.</param>
     /// <returns>The frames.</returns>
     internal static List<Frame> Generate(int count, ulong seed, FrameInterfaceRegistry? registry = null,
@@ -53,7 +58,8 @@ internal static class SmallTraceWriter
         return ReadAll(source, registry);
     }
 
-    /// <summary>Writes the same Random frames as BLF, PCAPNG, ASC, and legacy PCAP into <paramref name="folder"/>.</summary>
+    /// <summary>Writes the same Random frames as BLF, PCAPNG, ASC, and legacy PCAP into
+    /// <paramref name="folder"/>.</summary>
     /// <param name="folder">Per-test folder.</param>
     /// <param name="count">Number of frames.</param>
     /// <param name="seed">Generator seed.</param>

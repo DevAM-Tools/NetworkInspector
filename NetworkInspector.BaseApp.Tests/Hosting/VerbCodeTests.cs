@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
@@ -105,7 +106,8 @@ public sealed class ParameterTextTests
         await Assert.That(_Write(name, value)).IsEqualTo(expected);
 }
 
-/// <summary>The attach records: folder, write and find, other folders, ended processes, damaged records, permissions, shape.</summary>
+/// <summary>The attach records: folder, write and find, other folders, ended processes, damaged records, permissions,
+/// shape.</summary>
 [NotInParallel]
 public sealed class AttachRecordsTests
 {
@@ -124,7 +126,8 @@ public sealed class AttachRecordsTests
 
     [Test]
     public async Task RecordFolderIsTheReservedName() =>
-        await Assert.That(Path.GetFileName(AttachRecords.Folder(_Identity))).IsEqualTo(ApplicationIdentity.AttachFolderName);
+        await Assert.That(Path.GetFileName(AttachRecords.Folder(_Identity))).IsEqualTo(ApplicationIdentity
+            .AttachFolderName);
 
     [Test]
     public async Task WriteFindOtherFolderAndShape()
@@ -142,7 +145,8 @@ public sealed class AttachRecordsTests
             await Assert.That(found.Single().ProcessId).IsEqualTo(Environment.ProcessId);
             await Assert.That(found.Single().Address.Port).IsEqualTo(5999);
             await Assert.That(other).IsEmpty();
-            await Assert.That(json.RootElement.EnumerateObject().Select(static member => member.Name).Order(StringComparer.Ordinal).ToArray())
+            await Assert.That(json.RootElement.EnumerateObject().Select(static member => member.Name).Order(
+                StringComparer.Ordinal).ToArray())
                 .IsEquivalentTo(["address", "application", "formatVersion", "pid", "processStart", "settingsFolder"], CollectionOrdering.Matching);
             await Assert.That(FilePermissions.IsUserOnly(path!)).IsTrue();
         }

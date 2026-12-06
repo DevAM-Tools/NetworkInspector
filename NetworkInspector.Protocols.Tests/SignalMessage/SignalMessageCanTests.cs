@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SignalMessage;
 
@@ -61,7 +62,8 @@ internal sealed class SignalMessageCanTests
         string jsonPath = Path.Combine(jsonDir, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(jsonPath, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(jsonPath, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,

@@ -1,28 +1,36 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
 /// <summary>
-/// A running or finished session export started by <see cref="SessionExport.TryStart"/>: the job, the exporter, and progress.
+/// A running or finished session export started by <see cref="SessionExport.TryStart"/>: the job, the exporter, and
+/// progress.
 /// <para>
-/// <b>Why counters here:</b> the job's <see cref="JobInfo.Progress"/> counts visited packets against the range; this handle
+/// <b>Why counters here:</b> the job's <see cref="JobInfo.Progress"/> counts visited packets against the range; this
+/// handle
 /// adds the exported count and the failure, which a generic job does not know.
 /// </para>
 /// <para>
-/// <b>Thread-safety:</b> the job thread writes the counters with <see cref="Interlocked"/> / <see cref="Volatile"/>; any thread
-/// may read them. <see cref="Failure"/> is published before the job's terminal status, so a reader that sees the job ended sees it.
+/// <b>Thread-safety:</b> the job thread writes the counters with <see cref="Interlocked"/> / <see cref="Volatile"/>;
+/// any thread
+/// may read them. <see cref="Failure"/> is published before the job's terminal status, so a reader that sees the job
+/// ended sees it.
 /// </para>
 /// </summary>
 public sealed class SessionExportJob
 {
     #region Fields
 
-    // Counters and failure are written by the one job thread and read by any thread. A plain Volatile read/write pair would do for
-    // a single writer; Interlocked.Increment is used for the counters because it costs the same and stays correct if a second
+    // Counters and failure are written by the one job thread and read by any thread. A plain Volatile read/write pair
+    // would do for
+    // a single writer; Interlocked.Increment is used for the counters because it costs the same and stays correct if a
+    // second
     // writer ever appears. Rejected: a lock (a read for a progress display must never wait for the export).
     private long _VisitedCount;
     private long _ExportedCount;
-    private object? _Failure; // A boxed SessionFailure: a struct cannot go through Volatile, a reference can (published atomically).
+    // A boxed SessionFailure: a struct cannot go through Volatile, a reference can (published atomically).
+    private object? _Failure;
 
     #endregion
 
@@ -45,7 +53,8 @@ public sealed class SessionExportJob
     /// <summary>First packet id of the export (inclusive).</summary>
     public int FromId { get; }
 
-    /// <summary>End of the export range (exclusive). Total = <see cref="ToIdExclusive"/> − <see cref="FromId"/>.</summary>
+    /// <summary>End of the export range (exclusive). Total = <see cref="ToIdExclusive"/> −
+    /// <see cref="FromId"/>.</summary>
     public int ToIdExclusive { get; }
 
     /// <summary>The exporter; read its statistics after the job ended.</summary>
@@ -58,7 +67,8 @@ public sealed class SessionExportJob
     public long ExportedCount => Volatile.Read(ref _ExportedCount);
 
     /// <summary>
-    /// Why the export ended early (read failure, filter failure, a job started on another generation); <see langword="null"/>
+    /// Why the export ended early (read failure, filter failure, a job started on another generation);
+    /// <see langword="null"/>
     /// when it completed or was cancelled.
     /// </summary>
     public SessionFailure? Failure => Volatile.Read(ref _Failure) as SessionFailure?;

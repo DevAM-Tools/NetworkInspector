@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
@@ -37,7 +38,8 @@ public sealed class WindowConnectionsTests
     [Test]
     public async Task StopNeverAbortsARequestThatEndedWhileItRuns()
     {
-        // Requests end (leave, then the server disposes their context, as Kestrel does) on another thread while the stop aborts the
+        // Requests end (leave, then the server disposes their context, as Kestrel does) on another thread while the
+        // stop aborts the
         // open ones: an abort that reached a disposed context threw ObjectDisposedException from CloseAll.
         for (int round = 0; round < 20; round++)
         {

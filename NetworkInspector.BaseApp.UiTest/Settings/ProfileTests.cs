@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
@@ -89,7 +90,8 @@ public sealed class ProfileTests : JourneyTest
         await Assertions.Expect(status).ToHaveTextAsync("work");
         string list = await Shells.RunAsync(sample, "profiles.list");
 
-        // The status item is information only: a click opens no menu (the Profiles branch is the one home of the switch).
+        // The status item is information only: a click opens no menu (the Profiles branch is the one home of the
+        // switch).
         await status.ClickAsync();
         int expanded = await Page.Locator("[data-menu='profiles'][aria-expanded='true']").CountAsync();
 

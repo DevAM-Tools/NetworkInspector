@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -16,10 +17,12 @@ namespace NetworkInspector.Protocols;
 /// <remarks>
 /// <para><b>Thread safety:</b> instances are immutable after registration completes.
 /// The only instance state is the field and protocol ids (assigned by the generated registration code) and the
-/// populator delegate and dispatch cache (assigned in <c>_OnStartCustom</c>), all during the single-threaded build phase
+/// populator delegate and dispatch cache (assigned in <c>_OnStartCustom</c>), all during the single-threaded build
+/// phase
 /// and read-only thereafter, so <see cref="IProtocol.Parse"/> may be invoked concurrently from any number of threads
 /// on the same instance without external synchronisation. The innermost VLAN id of the packet being parsed is kept in a
-/// <c>[ThreadStatic]</c> slot (see <see cref="SetLastVlan"/>), so it is never shared between threads. The protocol keeps
+/// <c>[ThreadStatic]</c> slot (see <see cref="SetLastVlan"/>), so it is never shared between threads. The protocol
+/// keeps
 /// no cross-packet state, so a replay simply parses again and refills that slot.</para>
 /// <para>Both 0x8100 (802.1Q customer tag) and 0x88A8 (802.1ad service tag, Q-in-Q) are dispatched here; stacked tags
 /// are handled by dispatching back into this protocol, one call per tag.</para>
@@ -78,12 +81,14 @@ public sealed partial class VlanProtocol : IProtocol
     /// <summary>Pre-allocated delegate for VLAN field population — captures only 'this'.</summary>
     private LazyPopulator _Populator = null!;
 
-    // Sparse dispatch cache built from the EtherType protocol table at stack start. It holds only the EtherTypes that have
+    // Sparse dispatch cache built from the EtherType protocol table at stack start. It holds only the EtherTypes that
+    // have
     // exactly one registered protocol; the rest go through the table lookup in _DispatchEtherType.
     // Linear scan over typically 4–6 entries; avoids dictionary hash computation per packet.
     private (ulong Key, ProtocolId Id)[] _EtherTypeSparseCache = [];
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
@@ -172,7 +177,8 @@ public sealed partial class VlanProtocol : IProtocol
         parentField.AppendLazyWithCustomText(_ProtocolFieldId, headerValue, "802.1Q Virtual LAN, PRI: ", pcp,
             ", DEI: ", dei ? 1 : 0, ", ID: ", vid, _Populator);
 
-        // Dispatch to next protocol on parentField (sibling dispatch: the next layer is a sibling of the lazy vlan node, and
+        // Dispatch to next protocol on parentField (sibling dispatch: the next layer is a sibling of the lazy vlan
+        // node, and
         // is parsed eagerly; only the VLAN's own child fields are deferred). The payload is a slice, not a copy.
         ReadOnlyMemory<byte> payload = data[_HeaderSize..];
         if (_EtherTypeTableId.IsValid)
@@ -211,7 +217,8 @@ public sealed partial class VlanProtocol : IProtocol
     /// Returns <see langword="false"/> when the slot is empty, belongs to another packet, or the id is 0
     /// (VID 0 is a priority-only tag that carries no VLAN identity, IEEE 802.1Q).
     /// </summary>
-    /// <param name="packet">Packet whose innermost VLAN id is wanted; a slot written for another packet is ignored.</param>
+    /// <param name="packet">Packet whose innermost VLAN id is wanted; a slot written for another packet is
+    /// ignored.</param>
     /// <param name="vlanId">The VLAN id, or 0 when none is available.</param>
     /// <returns><see langword="true"/> when a non-zero VLAN id of this packet is cached.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

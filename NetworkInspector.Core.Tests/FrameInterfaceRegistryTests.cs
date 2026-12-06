@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -245,7 +246,8 @@ internal sealed class FrameInterfaceRegistryTests
     }
 
     /// <summary>
-    /// Builds a private <c>FrameInterfaceRegistry.Snapshot&lt;T&gt;</c> with an empty array and the given count, by reflection
+    /// Builds a private <c>FrameInterfaceRegistry.Snapshot&lt;T&gt;</c> with an empty array and the given count, by
+    /// reflection
     /// (the type is private). Only for the tests that drive the capacity guard without allocating a huge array.
     /// </summary>
     private static object _SnapshotWithCount<T>(int count)
@@ -267,7 +269,8 @@ internal sealed class FrameInterfaceRegistryTests
             "_Interfaces", BindingFlags.NonPublic | BindingFlags.Instance);
         await Assert.That(interfacesField).IsNotNull();
 
-        // A snapshot that claims one more entry than an id can hold; the count is what the capacity guard reads, so no array of
+        // A snapshot that claims one more entry than an id can hold; the count is what the capacity guard reads, so no
+        // array of
         // that size is needed.
         object oversized = _SnapshotWithCount<FrameInterfaceInfo>(
             ArrayIndexIdRange.MaxValue + 1);
@@ -310,7 +313,8 @@ internal sealed class FrameInterfaceRegistryTests
         FrameSourceId sourceId = registry.RegisterSource(source);
         int[][] issued = new int[threads][];
 
-        // Eight writers race on one table; the shared array grows several times, so both the spare-capacity claim and the
+        // Eight writers race on one table; the shared array grows several times, so both the spare-capacity claim and
+        // the
         // doubling path run under contention.
         Task[] writers = [.. Enumerable.Range(0, threads).Select(thread => Task.Factory.StartNew(
             () =>

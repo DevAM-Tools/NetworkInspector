@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
 /// <c>TryGetPacket(id, in options, builtFor, recycle, ...)</c>: one packet parsed with the caller's observers under the
-/// session's own stack lease, with options built for another generation refused by name. Every interleaving is forced with
+/// session's own stack lease, with options built for another generation refused by name. Every interleaving is forced
+/// with
 /// gates; there are no sleeps. The only waits are bounded by <see cref="_Timeout"/>.
 /// </summary>
 internal sealed class SessionParseOptionsTests
@@ -15,10 +17,12 @@ internal sealed class SessionParseOptionsTests
     private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(30);
 
     /// <summary>Observer options that watch <c>ip.ttl</c> on the stack of <paramref name="view"/>.</summary>
-    private static ParseOptions _TtlOptions(StackView view, RecordingFieldObserver observer, FieldTreeMode mode = FieldTreeMode.Skip)
+    private static ParseOptions _TtlOptions(StackView view, RecordingFieldObserver observer, FieldTreeMode mode =
+        FieldTreeMode.Skip)
     {
         FieldId ttl = view.Stack.GetFieldId("ip.ttl")!.Value; // Non-null: the standard stack defines it.
-        ParseObserver[] observers = [new ParseObserver { Observer = observer, Watch = FieldWatch.Only(view.Stack, ttl) }];
+        ParseObserver[] observers = [new ParseObserver { Observer = observer, Watch = FieldWatch.Only(view.Stack,
+            ttl) }];
         return new ParseOptions(mode, observers: observers);
     }
 
@@ -35,7 +39,8 @@ internal sealed class SessionParseOptionsTests
         ParseOptions stale = _TtlOptions(view, observer);
         _ = rig.RestartOntoStandard();
 
-        bool refused = rig.Session.TryGetPacket(3, in stale, view, null, out Packet? packet, out SessionFailure? failure);
+        bool refused = rig.Session.TryGetPacket(3, in stale, view, null, out Packet? packet,
+            out SessionFailure? failure);
 
         StackView fresh = rig.Session.CurrentStack;
         RecordingFieldObserver freshObserver = new();
@@ -157,7 +162,8 @@ internal sealed class SessionParseOptionsTests
     [Test]
     public async Task AnUnannouncedIdAndAFaultedSessionAreRefusedWithTheirOwnCodes()
     {
-        using RestartRig rig = new(frameCount: 4, wrapSource: static inner => new HoleRandomAccessSource(inner, holeFrameIndex: 2));
+        using RestartRig rig = new(frameCount: 4, wrapSource: static inner => new HoleRandomAccessSource(inner,
+            holeFrameIndex: 2));
         StackView view = rig.Session.CurrentStack;
         RecordingFieldObserver observer = new();
         ParseOptions options = _TtlOptions(view, observer);

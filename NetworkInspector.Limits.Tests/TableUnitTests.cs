@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Tests;
 
-/// <summary>The table unit and the ready units: accepted spellings, refusals with a suggestion, overflow, formatting, and composition.</summary>
+/// <summary>The table unit and the ready units: accepted spellings, refusals with a suggestion, overflow, formatting,
+/// and composition.</summary>
 internal sealed class TableUnitTests
 {
     private const long _KiB = 1L << 10;
@@ -122,7 +124,8 @@ internal sealed class TableUnitTests
     [Arguments("bytes", "1_MiB", "digit separator")]
     [Arguments("bytes", "abc", "expected a whole number with an optional unit; for example 256 MiB")]
     [Arguments("duration", "abc", "expected a whole number with a unit; for example 90 s")]
-    public async Task AmbiguousOrInexactInputIsRefusedWithTheTextToWriteInstead(string unit, string text, string expectedInProblem)
+    public async Task AmbiguousOrInexactInputIsRefusedWithTheTextToWriteInstead(string unit, string text,
+        string expectedInProblem)
     {
         string problem = _Refusal(_Unit(unit), text);
 
@@ -260,7 +263,8 @@ internal sealed class TableUnitTests
         {
             UnitWordSet set = unit == LimitUnits.Bytes
                 ? UnitWordSet.Binary("B")
-                : UnitWordSet.Of("ms").With("s", 1_000).With("min", 60_000).With("h", 3_600_000).With("d", 86_400_000).With("w", 604_800_000);
+                : UnitWordSet.Of("ms").With("s", 1_000).With("min", 60_000).With("h", 3_600_000).With("d", 86_400_000).With("w",
+                    604_800_000);
             foreach (UnitWord word in set.Words)
             {
                 long number = 3 * word.Factor;
@@ -294,7 +298,8 @@ internal sealed class TableUnitTests
         TableUnit bitRate = new("bit rates", "100 Mbit/s", UnitWordSet.Decimal("bit/s"), wordRequired: true, smallestMinimum: 1,
             forbiddenKeySuffixes: ["Rate"]);
 
-        LimitDefinition definition = new("net.maxSpeed", bitRate, 1_000_000_000, 1_000_000, 100_000_000_000, LimitTestDefinitions.Texts());
+        LimitDefinition definition = new("net.maxSpeed", bitRate, 1_000_000_000, 1_000_000, 100_000_000_000, LimitTestDefinitions
+            .Texts());
 
         await Assert.That(definition.Format(definition.DefaultValue)).IsEqualTo("1 Gbit/s");
         await Assert.That(definition.FormatRange()).IsEqualTo("1 Mbit/s – 100 Gbit/s, or off");
@@ -309,9 +314,12 @@ internal sealed class TableUnitTests
     {
         await Assert.That(() => new TableUnit("", "1", UnitWordSet.None)).Throws<ArgumentException>();
         await Assert.That(() => new TableUnit(new string('n', 33), "1", UnitWordSet.None)).Throws<ArgumentException>();
-        await Assert.That(() => new TableUnit("counts", "1", UnitWordSet.None, wordRequired: true)).Throws<ArgumentException>();
-        await Assert.That(() => new TableUnit("counts", "1", UnitWordSet.None, forbiddenKeySuffixes: ["a b"])).Throws<ArgumentException>();
-        await Assert.That(() => new TableUnit("counts", "1", UnitWordSet.None, smallestMinimum: -1)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new TableUnit("counts", "1", UnitWordSet.None, wordRequired: true))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new TableUnit("counts", "1", UnitWordSet.None, forbiddenKeySuffixes: ["a b"]))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new TableUnit("counts", "1", UnitWordSet.None, smallestMinimum: -1))
+            .Throws<ArgumentOutOfRangeException>();
 
         ArgumentException exampleProblem = Assert.Throws<ArgumentException>(() => _Bytes("5 s"));
         await Assert.That(exampleProblem.Message).Contains("bytes").And.Contains("example");
@@ -320,9 +328,12 @@ internal sealed class TableUnitTests
     [Test]
     public async Task ANullArgumentOfTheUnitIsRefusedWithTheNullException()
     {
-        await Assert.That(() => new TableUnit(null!, "1", UnitWordSet.None)).Throws<ArgumentNullException>(); // null! is the input under test
-        await Assert.That(() => new TableUnit("counts", null!, UnitWordSet.None)).Throws<ArgumentNullException>(); // null! is the input under test
-        await Assert.That(() => new TableUnit("counts", "1", null!)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => new TableUnit(null!, "1", UnitWordSet.None))
+            .Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => new TableUnit("counts", null!, UnitWordSet.None))
+            .Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => new TableUnit("counts", "1", null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion

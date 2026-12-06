@@ -1,14 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests;
 
 /// <summary>
-/// The build package end to end: fixture projects are built with <c>dotnet build</c> against a private package feed, and their
+/// The build package end to end: fixture projects are built with <c>dotnet build</c> against a private package feed,
+/// and their
 /// inventories or errors are checked.
 /// </summary>
 /// <remarks>
-/// Release gate: every test builds a fixture project with MSBuild; never in the default run. NotInParallel("license-fixture-builds"):
-/// each starts an MSBuild with worker nodes, and parallel builds exhaust CPU and memory. The feed is written once per class and
+/// Release gate: every test builds a fixture project with MSBuild; never in the default run.
+/// NotInParallel("license-fixture-builds"):
+/// each starts an MSBuild with worker nodes, and parallel builds exhaust CPU and memory. The feed is written once per
+/// class and
 /// deleted after it.
 /// </remarks>
 [Explicit]
@@ -93,7 +97,8 @@ internal sealed class LicenseBuildTests
         Dictionary<string, string> plugin = new() { ["NiLicenseKind"] = "Plugin" };
         FixtureBuildResult second = await FixtureBuild.RunAsync("LicensedLib", root, _Feed, plugin, cancellationToken);
         await Assert.That(second.ExitCode).IsEqualTo(0);
-        await Assert.That(_ReadInventory(root, "LicensedLib").Entries.Any(static entry => entry.Kind == LicenseEntryKind.Plugin)).IsTrue();
+        await Assert.That(_ReadInventory(root, "LicensedLib").Entries.Any(static entry => entry.Kind == LicenseEntryKind.Plugin))
+            .IsTrue();
     }
 
     [Test]
@@ -120,7 +125,8 @@ internal sealed class LicenseBuildTests
     public async Task AMissingHolderFailsTheBuildUntilAnOverrideStatesIt(CancellationToken cancellationToken)
     {
         string outputRoot = _NewOutputRoot();
-        FixtureBuildResult failed = await FixtureBuild.RunAsync("MissingFacts", outputRoot, _Feed, _NoProperties, cancellationToken);
+        FixtureBuildResult failed = await FixtureBuild.RunAsync("MissingFacts", outputRoot, _Feed, _NoProperties,
+            cancellationToken);
         string overrides = Path.Join(outputRoot, "licenses.overrides.json");
         await File.WriteAllTextAsync(overrides,
             "{\"formatVersion\":1,\"overrides\":[{\"name\":\"Ni.Test.NoHolder\",\"version\":\"1.0.0\",\"license\":null,"
@@ -185,7 +191,8 @@ internal sealed class LicenseBuildTests
         _ = Directory.CreateDirectory(Path.Join(outputRoot, "packages"));
         await File.WriteAllTextAsync(Path.Join(outputRoot, "packages", "outside.txt"), "SECRET-OUTSIDE", cancellationToken);
 
-        FixtureBuildResult result = await FixtureBuild.RunAsync("Escape", outputRoot, _Feed, _NoProperties, cancellationToken);
+        FixtureBuildResult result = await FixtureBuild.RunAsync("Escape", outputRoot, _Feed, _NoProperties,
+            cancellationToken);
 
         await Assert.That(result.ExitCode).IsNotEqualTo(0);
         await Assert.That(result.Output).Contains("NILIC002");
@@ -194,7 +201,8 @@ internal sealed class LicenseBuildTests
         await Assert.That(_AnyFileContains(Path.Join(outputRoot, "obj"), "SECRET-OUTSIDE")).IsFalse();
     }
 
-    /// <summary>Whether a file under a folder holds a text; each file is scanned line by line with a bounded reader.</summary>
+    /// <summary>Whether a file under a folder holds a text; each file is scanned line by line with a bounded
+    /// reader.</summary>
     private static bool _AnyFileContains(string folder, string text)
     {
         if (!Directory.Exists(folder))
@@ -233,7 +241,8 @@ internal sealed class LicenseBuildTests
     {
         string outputRoot = _NewOutputRoot();
 
-        FixtureBuildResult result = await FixtureBuild.RunAsync("PluginWithShared", outputRoot, _Feed, _NoProperties, cancellationToken);
+        FixtureBuildResult result = await FixtureBuild.RunAsync("PluginWithShared", outputRoot, _Feed, _NoProperties,
+            cancellationToken);
         string dll = Path.Join(outputRoot, "bin", "PluginWithShared", "Release", "net10.0", "PluginWithShared.dll");
         LicenseInventory? inventory = null;
         string? problem = result.Output;
@@ -256,7 +265,8 @@ internal sealed class LicenseBuildTests
         await Assert.That(result.ExitCode).IsEqualTo(0).Because(problem ?? string.Empty);
         string privateRuntime = Path.Join(Path.GetDirectoryName(dll), "NetworkInspector.Licensing.dll");
         await Assert.That(File.Exists(privateRuntime)).IsTrue();
-        string[] entries = [.. inventory!.Entries.Select(static entry => entry.Kind + " " + entry.Name + " " + entry.License)];
+        string[] entries = [.. inventory!.Entries.Select(static entry => entry.Kind + " " + entry.Name + " " + entry
+            .License)];
         await Assert.That(entries).IsEquivalentTo(["Plugin PluginWithShared MIT", "PluginDependency Ni.Test.Private Apache-2.0"]);
     }
 
@@ -298,7 +308,8 @@ internal sealed class LicenseBuildTests
 
         FixtureBuildResult result = await FixtureBuild.RunAsync("LicensedApp", outputRoot, null, _NoProperties, cancellationToken);
         await Assert.That(result.ExitCode).IsEqualTo(0).Because(result.Output);
-        LicenseEntry runtime = _ReadInventory(outputRoot, "LicensedApp").Entries.Single(static entry => entry.Kind == LicenseEntryKind.Runtime);
+        LicenseEntry runtime = _ReadInventory(outputRoot, "LicensedApp").Entries.Single(static entry => entry.Kind
+            == LicenseEntryKind.Runtime);
 
         await Assert.That(runtime.Name).IsEqualTo("Microsoft.NETCore.App");
         await Assert.That(runtime.Version).IsEqualTo("10.0");

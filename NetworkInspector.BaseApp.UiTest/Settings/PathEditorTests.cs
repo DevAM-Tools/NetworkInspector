@@ -1,14 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>The path editor of <c>plugins.paths</c> and its file browser: the add field's placeholder, move tools that say why they are
-/// disabled at the ends, picker tooltips that say what they add, a browser head that names the setting, and a line that counts the
+/// <summary>The path editor of <c>plugins.paths</c> and its file browser: the add field's placeholder, move tools that
+/// say why they are
+/// disabled at the ends, picker tooltips that say what they add, a browser head that names the setting, and a line that
+/// counts the
 /// files the type filter hides.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; the folders and files are
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; the folders
+/// and files are
 /// made under <see cref="TestRunTemp"/>. Sync: the hooks of Components/Shared/SettingEditor.razor (ni-list-editor-row,
-/// ni-list-editor-text, ni-list-editor-add, the Move up and Move down tools by name with aria-disabled and data-tip, the Folder… and
-/// File… buttons), of Components/Shared/FileBrowser.razor (file-browser, file-path, file-list, data-file, filter-hidden), of the popup
+/// ni-list-editor-text, ni-list-editor-add, the Move up and Move down tools by name with aria-disabled and data-tip,
+/// the Folder… and
+/// File… buttons), of Components/Shared/FileBrowser.razor (file-browser, file-path, file-list, data-file,
+/// filter-hidden), of the popup
 /// frame (ni-popup-title), and the texts of BaseTexts named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class PathEditorTests : JourneyTest
@@ -27,12 +33,14 @@ public sealed class PathEditorTests : JourneyTest
     /// <summary>The Move up tool of an entry.</summary>
     /// <param name="entry">The entry row.</param>
     /// <returns>The locator.</returns>
-    private static ILocator _MoveUp(ILocator entry) => entry.GetByRole(AriaRole.Button, new() { Name = "Move up", Exact = true });
+    private static ILocator _MoveUp(ILocator entry) => entry.GetByRole(AriaRole.Button, new() { Name = "Move up", Exact =
+        true });
 
     /// <summary>The Move down tool of an entry.</summary>
     /// <param name="entry">The entry row.</param>
     /// <returns>The locator.</returns>
-    private static ILocator _MoveDown(ILocator entry) => entry.GetByRole(AriaRole.Button, new() { Name = "Move down", Exact = true });
+    private static ILocator _MoveDown(ILocator entry) => entry.GetByRole(AriaRole.Button, new() { Name = "Move down", Exact =
+        true });
 
     /// <summary>The disabled mark and the tooltip of a tool, as one text for an assertion: <c>disabled: {reason}</c> or
     /// <c>enabled</c>.</summary>
@@ -64,7 +72,8 @@ public sealed class PathEditorTests : JourneyTest
 
     #region Placeholder, move tools, picker tooltips
 
-    /// <summary>Empty: the placeholder and no move tool; one entry: both moves disabled with their reasons; two entries: the outer
+    /// <summary>Empty: the placeholder and no move tool; one entry: both moves disabled with their reasons; two
+    /// entries: the outer
     /// moves disabled with their reasons, the inner ones move; the pickers say what they add.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-PATH-EDITOR")]
@@ -118,8 +127,10 @@ public sealed class PathEditorTests : JourneyTest
 
     #region File browser for a setting
 
-    /// <summary>The file browser opened from <c>plugins.paths</c> names the setting in its head, lists the sub-folder and the one
-    /// <c>.dll</c>, and says that 3 files are hidden by the type filter; a folder with no hidden file shows no such line.</summary>
+    /// <summary>The file browser opened from <c>plugins.paths</c> names the setting in its head, lists the sub-folder
+    /// and the one
+    /// <c>.dll</c>, and says that 3 files are hidden by the type filter; a folder with no hidden file shows no such
+    /// line.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-PATH-BROWSER")]
     public async Task BrowserNamesItsSettingAndCountsTheFilesItsFilterHides()
@@ -142,7 +153,8 @@ public sealed class PathEditorTests : JourneyTest
         await Assertions.Expect(Page.Locator(".ni-popup", new() { Has = browser }).Locator(".ni-popup-title"))
             .ToHaveTextAsync("Choose a file for plugins.paths");
 
-        // The folder: the sub-folder and a.dll; three files hidden by the type filter. Sync: BaseTexts (the hidden-files line).
+        // The folder: the sub-folder and a.dll; three files hidden by the type filter.
+        // Sync: BaseTexts (the hidden-files line).
         await browser.Locator("[data-test=file-path]").FillAsync(folder);
         await browser.Locator("[data-test=file-path]").PressAsync("Tab");
         ILocator list = browser.Locator("[data-test=file-list]");

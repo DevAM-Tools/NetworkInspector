@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.FrameBuilder;
 /// at compile time.
 /// </summary>
 /// <typeparam name="THead">Most-recently-added stateless layer.</typeparam>
-/// <typeparam name="TTail">Stateless cons-list of the outer layers added before <typeparamref name="THead"/>.</typeparam>
+/// <typeparam name="TTail">Stateless cons-list of the outer layers added before
+/// <typeparamref name="THead"/>.</typeparam>
 public readonly struct StatelessStack<THead, TTail> : IStackNode, IStatelessStack, IFixPhaseParticipant
     where THead : struct, IStatelessLayer
     where TTail : struct, IStackNode, IStatelessStack
@@ -74,10 +76,12 @@ public readonly struct StatelessStack<THead, TTail> : IStackNode, IStatelessStac
 
     #region Write walk and post-fix
 
-    /// <summary>Returns the phases in which <c>Head</c> or an outer layer acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <c>Head</c> or an outer layer acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>The union of the declared phases; every phase when a layer declares none.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.CombineFixPhases(in Head, StackHelpers.FixPhasesOf(in Tail));
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.CombineFixPhases(in Head, StackHelpers.FixPhasesOf(
+        in Tail));
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -114,7 +118,8 @@ public readonly struct StatelessStack<THead, TTail> : IStackNode, IStatelessStac
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength,
+        scoped ref PostFixContext ctx)
     {
         // Walk outer→inner: tail first (outer), then this Head.
         Tail.ApplyPostFix(phase, frame, offsets, frameLength, ref ctx);
@@ -142,7 +147,8 @@ public readonly struct StatelessStack<THead, TTail> : IStackNode, IStatelessStac
     /// <param name="interceptor">Interceptor that every build of the created stack calls.</param>
     /// <returns>A created stack that reads its layout once and builds frames from these layer values.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public CreatedStack<StatelessStack<THead, TTail>, NoTrailer, TInterceptor> CreateWithFixedValues<TInterceptor>(in TInterceptor interceptor)
+    public CreatedStack<StatelessStack<THead, TTail>, NoTrailer, TInterceptor> CreateWithFixedValues<TInterceptor>(
+        in TInterceptor interceptor)
         where TInterceptor : struct, IFrameInterceptor
         => new(in this, default, in interceptor);
 
@@ -240,7 +246,8 @@ public readonly struct StatelessStack<THead, TTail> : IStackNode, IStatelessStac
         int frameLength, scoped ref PostFixContext ctx, int maxHeaderEndOffset)
     {
         Tail.ApplyPostFixUpTo(phase, frame, offsets, frameLength, ref ctx, maxHeaderEndOffset);
-        StackHelpers.ApplyNodePostFixUpTo(in Head, phase, frame, offsets, Tail.Depth, frameLength, ref ctx, maxHeaderEndOffset);
+        StackHelpers.ApplyNodePostFixUpTo(in Head, phase, frame, offsets, Tail.Depth, frameLength, ref ctx,
+            maxHeaderEndOffset);
     }
 
     #endregion

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -138,7 +139,8 @@ internal sealed class IdTypeTests
     }
 
     [Test]
-    public async Task ProtocolId_InvalidSentinelHasMaxValue() => await Assert.That(ProtocolId.Invalid.Value).IsEqualTo(-1);
+    public async Task ProtocolId_InvalidSentinelHasMaxValue() => await Assert.That(ProtocolId.Invalid.Value).IsEqualTo(
+        -1);
 
     [Test]
     public async Task ProtocolId_IsValid_ForValidValues()
@@ -148,7 +150,8 @@ internal sealed class IdTypeTests
     }
 
     [Test]
-    public async Task ProtocolId_IsNotValid_ForInvalidSentinel() => await Assert.That(ProtocolId.Invalid.IsValid).IsFalse();
+    public async Task ProtocolId_IsNotValid_ForInvalidSentinel() => await Assert.That(ProtocolId.Invalid.IsValid)
+        .IsFalse();
 
     [Test]
     public async Task ProtocolId_Equality()
@@ -191,7 +194,8 @@ internal sealed class IdTypeTests
     }
 
     [Test]
-    public async Task ProtocolTableId_InvalidSentinelHasMaxValue() => await Assert.That(ProtocolTableId.Invalid.Value).IsEqualTo(-1);
+    public async Task ProtocolTableId_InvalidSentinelHasMaxValue() => await Assert.That(ProtocolTableId.Invalid.Value)
+        .IsEqualTo(-1);
 
     [Test]
     public async Task ProtocolTableId_IsValid()
@@ -370,8 +374,10 @@ internal sealed class IdTypeTests
     [Test]
     public async Task AnIdComparedWithAnIntUsesTheIdOperators()
     {
-        // The documented consequence of the implicit conversion: the int side is converted to an id and range-checked, so the
-        // comparison is an id comparison and an out-of-range literal fails loudly instead of comparing as a plain number.
+        // The documented consequence of the implicit conversion: the int side is converted to an id and range-checked,
+        // so the
+        // comparison is an id comparison and an out-of-range literal fails loudly instead of comparing as a plain
+        // number.
         PacketId packet = 100;
         FrameId frame = 100;
         await Assert.That(packet == 100).IsTrue();

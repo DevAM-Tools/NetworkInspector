@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.FrameBuilder;
 /// <remarks>
 /// <para>Typical usage:</para>
 /// <code>
-/// CreatedStack&lt;StatelessStack&lt;UdpLayer, StatelessStack&lt;IPv4Layer, StatelessStack&lt;EthernetLayer, StackEnd&gt;&gt;&gt;,
+/// CreatedStack&lt;StatelessStack&lt;UdpLayer, StatelessStack&lt;IPv4Layer, StatelessStack&lt;EthernetLayer,
+/// StackEnd&gt;&gt;&gt;,
 /// NoTrailer, NoInterceptor&gt; stack =
 ///     FrameStack
 ///         .Start(new EthernetLayer(dstMac, srcMac))

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
@@ -43,19 +44,24 @@ public sealed class MessagesFloodTests : JourneyTest
         await Assertions.Expect(Page.Locator(".ni-list-row[data-index='0']")).ToContainTextAsync("flood", new() { Timeout = 1_000 });
         await ListPageJourneys.CountAsync(Page, 50_000);
 
-        // The ring is full long before the flood ends, so the count settles first; the note follows with the last refresh.
+        // The ring is full long before the flood ends, so the count settles first; the note follows with the last
+        // refresh.
         _ = await Page.WaitForFunctionAsync("() => { const note = document.querySelector('[data-test=messages-removed]');"
             + " return note && Number(note.textContent.split(' older')[0].replaceAll(' ', '')) >= 50001; }", null, new() { Timeout = 1_000 });
         string note = await Page.Locator("[data-test=messages-removed]").InnerTextAsync();
         double[] renders = await Page.EvaluateAsync<double[]>("() => window.__renders");
-        // The seen mark runs at most once per second, so the trailing mark of the trim Warning may take up to a second more.
+        // The seen mark runs at most once per second, so the trailing mark of the trim Warning may take up to a second
+        // more.
         await Assertions.Expect(Shells.Entry(Page, "messages").Locator(".ni-badge")).ToHaveCountAsync(0, new() { Timeout = 2_000 });
         int badges = await Shells.Entry(Page, "messages").Locator(".ni-badge").CountAsync();
         Match removed = Regex.Match(note, "^([0-9 ]+) older messages were removed; the list keeps the newest 50 000 \\(messages.entries\\)\\.$");
-        int busiestSecond = renders.Length == 0 ? 0 : renders.GroupBy(static at => (long)(at / 1000)).Max(static second => second.Count());
+        int busiestSecond = renders.Length == 0
+            ? 0
+            : renders.GroupBy(static at => (long)(at / 1000)).Max(static second => second.Count());
 
         await Assert.That(removed.Success).IsTrue().Because(note);
-        await Assert.That(long.Parse(removed.Groups[1].Value.Replace(" ", string.Empty, StringComparison.Ordinal), CultureInfo.InvariantCulture))
+        await Assert.That(long.Parse(removed.Groups[1].Value.Replace(" ", string.Empty, StringComparison.Ordinal),
+            CultureInfo.InvariantCulture))
             .IsGreaterThanOrEqualTo(50_001);
         await Assert.That(busiestSecond).IsLessThanOrEqualTo(11);
         await Assert.That(steps.Count == 0 || steps.Max() <= 100).IsTrue().Because(string.Join(',', steps));
@@ -85,7 +91,8 @@ public sealed class PluginFaultsPageTests : JourneyTest
         await Assertions.Expect(calls.Locator(".ni-entry-state")).ToHaveTextAsync("loaded", new() { Timeout = 15_000 });
         await Assertions.Expect(bystander.Locator(".ni-entry-state")).ToHaveTextAsync("loaded");
 
-        // The fault count is a field of the plugin's details: the faulting plugin's details are open in both windows. The open details
+        // The fault count is a field of the plugin's details: the faulting plugin's details are open in both windows.
+        // The open details
         // follow the plugin while its state and faults change.
         ILocator panel = Page.Locator("[data-test=details-panel]");
         ILocator panelOther = other.Locator("[data-test=details-panel]");
@@ -122,11 +129,14 @@ public sealed class PluginFaultsPageTests : JourneyTest
     }
 }
 
-/// <summary>The confirm popup of a destructive action (the Dashboard's Reset layout): Cancel keeps the added widget, Confirm resets,
+/// <summary>The confirm popup of a destructive action (the Dashboard's Reset layout): Cancel keeps the added widget,
+/// Confirm resets,
 /// the confirm button says what it does and is marked destructive visibly and in its accessible description.</summary>
-/// <remarks>Sync: the hooks of Dashboard/DashboardPage.razor (data-tool=dash-menu, data-test=dash-reset, data-widget-id), of
+/// <remarks>
+/// Sync: the hooks of Dashboard/DashboardPage.razor (data-tool=dash-menu, data-test=dash-reset, data-widget-id), of
 /// Components/Shared/ConfirmPopup.razor (confirm-popup, confirm-ok, confirm-cancel, ni-destructive-fill), and the texts
-/// <c>BaseTexts.ResetLayoutTitle</c>, <c>ResetLayoutStatement</c>, <c>ResetLayout</c>, <c>Cancel</c>, <c>DestructiveAction</c>.</remarks>
+/// <c>BaseTexts.ResetLayoutTitle</c>, <c>ResetLayoutStatement</c>, <c>ResetLayout</c>, <c>Cancel</c>,
+/// <c>DestructiveAction</c>.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ConfirmPopupTests : JourneyTest
 {
@@ -140,7 +150,8 @@ public sealed class ConfirmPopupTests : JourneyTest
         UiSample.ThrowUnlessOk(created);
         long added = created.RootElement.GetProperty("result").GetProperty("widget").GetInt64();
 
-        // 1920: all five columns fit, so the added widget is a column on the page (a hidden one is drawn only in the chooser's list).
+        // 1920: all five columns fit, so the added widget is a column on the page (a hidden one is drawn only in the
+        // chooser's list).
         await Page.SetViewportSizeAsync(1920, 900);
         await Dashboard.DashboardJourneys.OpenAsync(Page, sample);
         ILocator addedWidget = Page.Locator(Invariant($"[data-test=dashboard-page] [data-widget-id='{added}']")).First;
@@ -171,18 +182,21 @@ public sealed class ConfirmPopupTests : JourneyTest
         await ok.ClickAsync();
         await Assertions.Expect(popup).ToHaveCountAsync(0);
         await Assertions.Expect(addedWidget).ToHaveCountAsync(0);
-        IReadOnlyList<(long Id, string Type, double Share, string State)> reset = await Dashboard.DashboardJourneys.ReadAsync(sample);
+        IReadOnlyList<(long Id, string Type, double Share, string State)> reset = await Dashboard.DashboardJourneys
+            .ReadAsync(sample);
 
         await Assert.That(cancelText).IsEqualTo("Cancel");
         await Assert.That(keptAfterCancel).IsTrue();
         await Assert.That(okText).IsEqualTo("Reset layout");
         await Assert.That(classes).Contains("ni-destructive");
         await Assert.That(description).Contains("This cannot be undone.");
-        await Assert.That(reset.Any(widget => widget.Id == added)).IsFalse().Because(string.Join(',', reset.Select(static w => w.Id)));
+        await Assert.That(reset.Any(widget => widget.Id == added)).IsFalse().Because(string.Join(',', reset.Select(
+            static w => w.Id)));
     }
 }
 
-/// <summary>The minimal application opens each of the seven base pages without application content; About shows the licenses.</summary>
+/// <summary>The minimal application opens each of the seven base pages without application content; About shows the
+/// licenses.</summary>
 /// <remarks>Host effect: Contained (an application process the test owns, without a window; headless Edge).</remarks>
 [Category("Slow")] // Slow by design: a browser and an application process.
 [ParallelLimiter<ProcessTestLimit>] // Process test: the minimal application is its own executable.

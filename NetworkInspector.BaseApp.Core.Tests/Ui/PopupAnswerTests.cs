@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 /// <param name="Name">The name.</param>
 public sealed record ApplyResult(string Name);
 
-/// <summary>Popup answers: the check keeps the popup, the answer command runs after the close with the answerer's origin.</summary>
+/// <summary>Popup answers: the check keeps the popup, the answer command runs after the close with the answerer's
+/// origin.</summary>
 [Category("Slow")] // Slow by design: every test composes the whole core.
 public sealed class PopupAnswerTests
 {
@@ -17,11 +19,13 @@ public sealed class PopupAnswerTests
     private static readonly CommandDefinition<ApplyResult, Done> _Refuse = new("test.popup.refuse", "Refuses every answer.", CommandKind.Change);
 
     /// <summary>A popup whose answer runs <see cref="_Apply"/>.</summary>
-    private static readonly PopupType<RenameParameters, ApplyResult> _Applied = new("test.applied", LocalText.Fixed("Applied"), SampleUi.Owner, ["OK"],
+    private static readonly PopupType<RenameParameters, ApplyResult> _Applied = new("test.applied", LocalText.Fixed("Applied"), SampleUi
+        .Owner, ["OK"],
         _Apply);
 
     /// <summary>A popup whose answer runs <see cref="_Refuse"/>.</summary>
-    private static readonly PopupType<RenameParameters, ApplyResult> _Refused = new("test.refused", LocalText.Fixed("Refused"), SampleUi.Owner, ["OK"],
+    private static readonly PopupType<RenameParameters, ApplyResult> _Refused = new("test.refused", LocalText.Fixed("Refused"), SampleUi
+        .Owner, ["OK"],
         _Refuse);
 
     [Test]
@@ -48,7 +52,8 @@ public sealed class PopupAnswerTests
     public async Task AnswerCommandRunsAfterTheCloseWithTheAnswerersOrigin()
     {
         using TempFolder folder = new();
-        TaskCompletionSource<(CommandOrigin Origin, string Name, int StackCount)> ran = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<(CommandOrigin Origin, string Name, int StackCount)> ran = new(TaskCreationOptions
+            .RunContinuationsAsynchronously);
         CoreComposition? composed = null;
         await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path, configure: builder =>
         {
@@ -81,7 +86,8 @@ public sealed class PopupAnswerTests
         {
             _ = builder.Popups.TryAdd(_Refused, out _);
             builder.Commands.Add(_Refuse, static (_, _) =>
-                ValueTask.FromResult(CommandResult.Fail<Done>(new CommandError(CommandErrorCode.InvalidState, "refused on purpose"))), SampleUi.Owner);
+                ValueTask.FromResult(CommandResult.Fail<Done>(new CommandError(CommandErrorCode.InvalidState, "refused on purpose"))),
+                    SampleUi.Owner);
         });
         await TestComposition.AcceptAndLoadAsync(core);
         TaskCompletionSource errored = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -97,7 +103,8 @@ public sealed class PopupAnswerTests
         await Assert.That((await core.Commands.Run("ui.popup.answer", Invariant($"{{\"id\":{id},\"button\":\"OK\",\"values\":{{\"name\":\"B\"}}}}"))).Ok).IsTrue();
         await errored.Task.WaitAsync(TimeSpan.FromSeconds(5));
         MessageEntry[] errors = [.. core.Messages.Read()
-            .Where(static entry => entry.Type == MessageType.Error && entry.Text.Contains("test.popup.refuse", StringComparison.Ordinal))];
+            .Where(static entry => entry.Type == MessageType.Error && entry.Text.Contains("test.popup.refuse", StringComparison
+                .Ordinal))];
 
         await Assert.That(errors.Length).IsEqualTo(1);
         await Assert.That(errors[0].Text).IsEqualTo("The answer of popup test.refused could not run test.popup.refuse: refused on purpose");

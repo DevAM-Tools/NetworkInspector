@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Journeys;
 
 /// <summary>A command-line call attaches to the running instance and changes what its open window shows.</summary>
 [Category("Slow")] // Slow by design: a browser, sample processes, and command-line calls.
 [NotInParallel]
-[ParallelLimiter<ProcessTestLimit>] // Process test: the subject is the command line attaching to a running sample process.
+// Process test: the subject is the command line attaching to a running sample process.
+[ParallelLimiter<ProcessTestLimit>]
 public sealed class CliAttachJourneyTests : JourneyTest
 {
     /// <summary>Opens the counter page (the sample's start page) and waits until the window is interactive.</summary>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -38,10 +39,12 @@ public readonly struct TcpLayerWithAutoSequence :
     /// <summary>Sequence number that <see cref="InitializeState"/> seeds the session's TcpNextSeq slot with.</summary>
     private readonly uint _InitialSequence;
 
-    /// <summary>Acknowledgement number that <see cref="InitializeState"/> seeds the session's TcpAck slot with.</summary>
+    /// <summary>Acknowledgement number that <see cref="InitializeState"/> seeds the session's TcpAck slot
+    /// with.</summary>
     private readonly uint _InitialAck;
 
-    /// <summary>TCP control flags written into every segment; SYN and FIN each add one to the sequence advance.</summary>
+    /// <summary>TCP control flags written into every segment; SYN and FIN each add one to the sequence
+    /// advance.</summary>
     private readonly byte _Flags;
 
     /// <summary>Advertised window written into every segment.</summary>
@@ -50,7 +53,8 @@ public readonly struct TcpLayerWithAutoSequence :
     /// <summary>Urgent pointer written into every segment.</summary>
     private readonly ushort _UrgentPointer;
 
-    /// <summary>Pinned checksum written verbatim when <see cref="_ChecksumIsExplicit"/> is <c>true</c>; otherwise unused.</summary>
+    /// <summary>Pinned checksum written verbatim when <see cref="_ChecksumIsExplicit"/> is <c>true</c>; otherwise
+    /// unused.</summary>
     private readonly ushort _ExplicitChecksum;
 
     /// <summary><c>true</c> when the caller pinned the checksum; the post-fix then skips the computation.</summary>
@@ -164,7 +168,8 @@ public readonly struct TcpLayerWithAutoSequence :
 
     #region Checksum
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.InnerChecksum;
@@ -172,7 +177,8 @@ public readonly struct TcpLayerWithAutoSequence :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         if (phase != FixPhase.InnerChecksum)
         {

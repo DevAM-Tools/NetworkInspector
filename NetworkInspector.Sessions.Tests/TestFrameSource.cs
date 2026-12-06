@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -281,14 +282,16 @@ internal sealed class StubbornFrameSource : IRandomAccessFrameSource
             ? _Produced
             : null;
 
-    /// <summary>Keeps the registry: the session disposes sources at shutdown while this one may still be inside <see cref="NextFrame"/>.</summary>
+    /// <summary>Keeps the registry: the session disposes sources at shutdown while this one may still be inside
+    /// <see cref="NextFrame"/>.</summary>
     public void Dispose()
     {
     }
 }
 
 /// <summary>
-/// Random-access source that overrides <see cref="IRandomAccessFrameSource.FramesById"/> and records every call (the ids
+/// Random-access source that overrides <see cref="IRandomAccessFrameSource.FramesById"/> and records every call (the
+/// ids
 /// it received, in order) in a shared log, so a test can prove that the session reads its frames through batch calls.
 /// <see cref="IRandomAccessFrameSource.FrameById"/> calls are counted separately.
 /// </summary>

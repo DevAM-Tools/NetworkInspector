@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.TestRun;
 
@@ -14,7 +15,8 @@ public sealed class TestRunBudgetTests
     [Arguments(1, 64 * _GiB, 2)]
     [Arguments(64, 4 * _GiB, 2)]
     public async Task HostLimitTakesTheSmallerShareAndAtLeastTwo(int processors, long memory, int expected) =>
-        await Assert.That(NetworkInspector.Testing.TestRun.TestRunBudget.HostLimit(processors, memory)).IsEqualTo(expected);
+        await Assert.That(NetworkInspector.Testing.TestRun.TestRunBudget.HostLimit(processors, memory)).IsEqualTo(
+            expected);
 
     [Test]
     public async Task HostLimitGrowsWithBothShares() =>
@@ -26,10 +28,12 @@ public sealed class TestRunBudgetTests
     [Arguments(1, 0L)]
     [Arguments(1, -1L)]
     public async Task HostLimitRejectsNonPositiveArguments(int processors, long memory) =>
-        await Assert.That(() => NetworkInspector.Testing.TestRun.TestRunBudget.HostLimit(processors, memory)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => NetworkInspector.Testing.TestRun.TestRunBudget.HostLimit(processors, memory))
+            .Throws<ArgumentOutOfRangeException>();
 
     [Test, Property("Card", "TEST-BASE-TEST-RUN-LOAD")]
-    public async Task TestProcessUsesWorkstationCollection() => await Assert.That(System.Runtime.GCSettings.IsServerGC).IsFalse();
+    public async Task TestProcessUsesWorkstationCollection() => await Assert.That(System.Runtime.GCSettings.IsServerGC)
+        .IsFalse();
 
     [Test]
     public async Task ThreadFloorIsFourPerProcessorAndIsSet()
@@ -37,7 +41,8 @@ public sealed class TestRunBudgetTests
         System.Threading.ThreadPool.GetMinThreads(out int workers, out _);
 
         await Assert.That(NetworkInspector.Testing.TestRun.TestRunBudget.ThreadFloor(24)).IsEqualTo(96);
-        await Assert.That(() => NetworkInspector.Testing.TestRun.TestRunBudget.ThreadFloor(0)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => NetworkInspector.Testing.TestRun.TestRunBudget.ThreadFloor(0))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(workers).IsGreaterThanOrEqualTo(Environment.ProcessorCount * 4);
     }
 
@@ -76,11 +81,13 @@ public sealed class TestRunBudgetTests
     [Arguments(3, 3)]
     [Arguments(1, 1)]
     public async Task AQuarterOfTheProcessorsStaysFree(int processors, int usable) =>
-        await Assert.That(NetworkInspector.Testing.TestRun.TestRunPriority.UsableProcessors(processors)).IsEqualTo(usable);
+        await Assert.That(NetworkInspector.Testing.TestRun.TestRunPriority.UsableProcessors(processors)).IsEqualTo(
+            usable);
 
     [Test]
     public async Task UsableProcessorsRejectsZero() =>
-        await Assert.That(() => NetworkInspector.Testing.TestRun.TestRunPriority.UsableProcessors(0)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => NetworkInspector.Testing.TestRun.TestRunPriority.UsableProcessors(0))
+            .Throws<ArgumentOutOfRangeException>();
 
     [Test]
     public async Task ThisProcessLeavesProcessorsFree()
@@ -99,5 +106,6 @@ public sealed class TestRunBudgetTests
     }
 
     [Test]
-    public async Task ProcessLimitIsTwo() => await Assert.That(new NetworkInspector.Testing.TestRun.ProcessTestLimit().Limit).IsEqualTo(2);
+    public async Task ProcessLimitIsTwo() => await Assert.That(new NetworkInspector.Testing.TestRun.ProcessTestLimit()
+        .Limit).IsEqualTo(2);
 }

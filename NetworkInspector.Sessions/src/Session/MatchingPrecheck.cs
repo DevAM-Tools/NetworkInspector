@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -71,7 +72,8 @@ internal sealed class MatchingPrecheck
     {
         ArgumentNullException.ThrowIfNull(observer);
         Observer = observer;
-        // Not the observer's own watch: the extraction watch (FieldWatch.ForExtraction) makes the skip parse open every lazy container the
+        // Not the observer's own watch: the extraction watch (FieldWatch.ForExtraction) makes the skip parse open every
+        // lazy container the
         // field-tree filter would materialize, so a rejection here is a rejection there.
         ParseObserver[] observers = [new() { Observer = observer, Watch = observer.ExtractionWatch }];
         _Options = new ParseOptions(FieldTreeMode.Skip, observers: observers);

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// The <c>PCAPNG</c> frame exporter. The registration returns the Core <see cref="PcapngExporter"/> itself. Stateless; the
+/// The <c>PCAPNG</c> frame exporter. The registration returns the Core <see cref="PcapngExporter"/> itself. Stateless;
+/// the
 /// factory may run concurrently.
 /// </summary>
 internal static class PcapngExporterRegistration
@@ -32,7 +34,8 @@ internal static class PcapngExporterRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddFrameExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddFrameExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IFrameListener> Create() => new(
         Format: Format,
@@ -49,7 +52,8 @@ internal static class PcapngExporterRegistration
     /// <summary>Registers the options with the defaults of the Core exporter builder.</summary>
     private static void _RegisterOptions(SettingsRegistrar options)
     {
-        // The builder accepts snap lengths up to int.MaxValue (its slicing path casts to int), so the setting stops there.
+        // The builder accepts snap lengths up to int.MaxValue (its slicing path casts to int), so the setting stops
+        // there.
         options.RegisterU64Setting(_SnapLengthOption, "Snap length", "", 0, min: 0, max: int.MaxValue,
             description: "Maximum bytes stored per packet; 0 uses the exporter default (262144 bytes). A longer frame is cut and reported once.");
         options.RegisterEnumSetting(_ResolutionOption, "Timestamp resolution", "", 0,
@@ -73,7 +77,8 @@ internal static class PcapngExporterRegistration
             : _NanosecondExponent;
         string comment = OptionValues.GetString(values, _CommentOption);
 
-        // The Core builder refuses a comment above the 16-bit option length of the format; checking here lets the error name
+        // The Core builder refuses a comment above the 16-bit option length of the format; checking here lets the error
+        // name
         // the option (the shared build step cannot tell which option was at fault).
         if (System.Text.Encoding.UTF8.GetByteCount(comment) > ushort.MaxValue)
         {

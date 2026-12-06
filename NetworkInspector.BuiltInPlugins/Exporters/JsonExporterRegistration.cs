@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -20,17 +21,20 @@ internal static class JsonExporterRegistration
     private const string _FlushOption = "flushPerPacket";
 
     /// <summary>
-    /// The content members of the JSON options: the packet info, the frame bytes (the <c>frame_bytes</c> key), and the additional
+    /// The content members of the JSON options: the packet info, the frame bytes (the <c>frame_bytes</c> key), and the
+    /// additional
     /// buffers (the <c>buffers</c> key).
     /// </summary>
     private const ExportContentOptions.ContentMembers _Members =
-        ExportContentOptions.ContentMembers.Info | ExportContentOptions.ContentMembers.FrameBytes | ExportContentOptions.ContentMembers.Buffers;
+        ExportContentOptions.ContentMembers.Info | ExportContentOptions.ContentMembers.FrameBytes | ExportContentOptions
+            .ContentMembers.Buffers;
 
     #endregion
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IPacketListener> Create() => new(
         Format: Format,
@@ -73,7 +77,8 @@ internal static class JsonExporterRegistration
 
         bool flush = OptionValues.GetBool(values, _FlushOption);
 
-        // The content names fields of the stack that parses the packets, so a typo is reported here, before a file is created.
+        // The content names fields of the stack that parses the packets, so a typo is reported here, before a file is
+        // created.
         if (!ExportContentOptions.TryReadContent(values, request.Stack, JsonExporter.DefaultContent,
                 _Members, out ExportContent? content, out error))
         {

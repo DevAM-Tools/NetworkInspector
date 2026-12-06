@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Targets;
 
 /// <summary>
-/// Tests for <see cref="DirectoryExportTarget"/>: lazy folders, nested entries, the one-open rule per name, refusals with the
+/// Tests for <see cref="DirectoryExportTarget"/>: lazy folders, nested entries, the one-open rule per name, refusals
+/// with the
 /// operating system's reason, and concurrent opens.
 /// </summary>
 internal sealed class DirectoryExportTargetTests

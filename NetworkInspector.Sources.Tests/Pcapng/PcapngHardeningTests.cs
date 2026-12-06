@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
 /// <summary>
-/// Hostile or broken PCAPNG input and lifecycle edges: a malformed Interface Description Block keeps its index, an empty
+/// Hostile or broken PCAPNG input and lifecycle edges: a malformed Interface Description Block keeps its index, an
+/// empty
 /// file takes the mapped path without leaking, a disposed lazy source does not claim a total, and the factories reject
 /// null names.
 /// </summary>
@@ -27,7 +29,8 @@ internal sealed class PcapngHardeningTests
     }
 
     /// <summary>
-    /// Interface 0: Ethernet. Interface 1: malformed IDB. Interface 2: SocketCAN. One packet on each of 1 and 2, then one on 0.
+    /// Interface 0: Ethernet. Interface 1: malformed IDB. Interface 2: SocketCAN. One packet on each of 1 and 2, then
+    /// one on 0.
     /// </summary>
     private static byte[] _CaptureWithMalformedMiddleInterface()
     {
@@ -70,7 +73,8 @@ internal sealed class PcapngHardeningTests
 
         List<Frame> frames = _Drain(source);
 
-        // The packet on the malformed interface is skipped; the packet on interface 2 keeps the SocketCAN interface of the
+        // The packet on the malformed interface is skipped; the packet on interface 2 keeps the SocketCAN interface of
+        // the
         // third IDB (it used to be unresolved or attributed to the wrong interface); interface 0 is untouched.
         await Assert.That(frames.Count).IsEqualTo(2);
         await Assert.That(frames[0].LinkType).IsEqualTo(LinkType.CanSocketcan);
@@ -148,10 +152,12 @@ internal sealed class PcapngHardeningTests
     public async Task EmptyFileOnTheMappedPathIsReportedLikeAPreloadedEmptyFile()
     {
         using TempCaptureFile file = new([], ".pcapng");
-        PcapException? preloaded = await Assert.That(() => PcapngSource.Open(file.Path, new PcapngSourceOptions { PreloadBudget = 1024 }))
+        PcapException? preloaded = await Assert.That(() => PcapngSource.Open(file.Path,
+            new PcapngSourceOptions { PreloadBudget = 1024 }))
             .Throws<PcapException>();
 
-        PcapException? mapped = await Assert.That(() => PcapngSource.Open(file.Path, new PcapngSourceOptions { PreloadBudget = null }))
+        PcapException? mapped = await Assert.That(() => PcapngSource.Open(file.Path,
+            new PcapngSourceOptions { PreloadBudget = null }))
             .Throws<PcapException>();
 
         await Assert.That(mapped!.Message).IsEqualTo(preloaded!.Message);
@@ -162,7 +168,8 @@ internal sealed class PcapngHardeningTests
     {
         using TempCaptureFile file = new([], ".blf");
 
-        await Assert.That(() => BlfSource.Open(file.Path, new BlfSourceOptions { PreloadBudget = null })).Throws<BlfException>();
+        await Assert.That(() => BlfSource.Open(file.Path, new BlfSourceOptions { PreloadBudget = null }))
+            .Throws<BlfException>();
 
         File.Delete(file.Path);
         await Assert.That(File.Exists(file.Path)).IsFalse();
@@ -216,7 +223,8 @@ internal sealed class PcapngHardeningTests
     [Test]
     public async Task StreamFactoryRejectsANullName()
     {
-        await Assert.That(() => PcapngStreamSource.FromStream(new MemoryStream(), null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => PcapngStreamSource.FromStream(new MemoryStream(), null!))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion

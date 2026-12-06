@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
@@ -26,7 +27,8 @@ internal sealed class TcpConnectionTests
     /// <summary>IPv4 header size in bytes without options.</summary>
     private const int _IPv4HeaderSize = 20;
 
-    /// <summary>TCP header size in bytes without options; segments of this connection carry no options after the SYNs.</summary>
+    /// <summary>TCP header size in bytes without options; segments of this connection carry no options after the
+    /// SYNs.</summary>
     private const int _TcpHeaderSize = 20;
 
     /// <summary>Offset of the TCP header in an Ethernet/IPv4 frame without IPv4 options.</summary>
@@ -118,7 +120,8 @@ internal sealed class TcpConnectionTests
             _BuildServerCarrier(),
             clientPort: 49152,
             serverPort: 80,
-            options: options ?? new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000, Mss: 1460, WindowSize: 65535));
+            options: options ?? new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000, Mss: 1460,
+                WindowSize: 65535));
 
     #endregion
 
@@ -221,7 +224,8 @@ internal sealed class TcpConnectionTests
 
     #region Stream writes
 
-    /// <summary>A 5-byte client write after the handshake emits one PSH+ACK segment with SEQ 1001, ACK 9001 and those bytes.</summary>
+    /// <summary>A 5-byte client write after the handshake emits one PSH+ACK segment with SEQ 1001, ACK 9001 and those
+    /// bytes.</summary>
     [Test]
     public async Task WriteFromClientSmallPayloadProducesSinglePshAckSegment()
     {
@@ -276,7 +280,8 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpFlags(frames[2])).IsEqualTo<byte>(TcpFlags.PshAck);
 
         // Reassembled bytes match the original payload exactly.
-        byte[] reassembled = [.. _TcpPayload(frames[0]).ToArray(), .. _TcpPayload(frames[1]).ToArray(), .. _TcpPayload(frames[2]).ToArray()];
+        byte[] reassembled = [.. _TcpPayload(frames[0]).ToArray(), .. _TcpPayload(frames[1]).ToArray(), .. _TcpPayload(
+            frames[2]).ToArray()];
         await Assert.That(reassembled.AsSpan().SequenceEqual(payload)).IsTrue();
     }
 
@@ -331,7 +336,8 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpAck(frames[1])).IsEqualTo(1006u);
     }
 
-    /// <summary>A per-call MSS of 25 splits a 60-byte write into 25, 25 and 10 bytes despite the connection MSS 1460.</summary>
+    /// <summary>A per-call MSS of 25 splits a 60-byte write into 25, 25 and 10 bytes despite the connection MSS
+    /// 1460.</summary>
     [Test]
     public async Task PerCallMssOverrideForcesSmallerSegments()
     {
@@ -488,7 +494,8 @@ internal sealed class TcpConnectionTests
 
     #region Segment mutator
 
-    /// <summary>A new connection has no global mutator, and its segments keep the default flags (SYN, PSH+ACK).</summary>
+    /// <summary>A new connection has no global mutator, and its segments keep the default flags (SYN,
+    /// PSH+ACK).</summary>
     [Test]
     public async Task MutatorNullDefaultIsNoOpAndPreservesDefaultFlags()
     {
@@ -862,8 +869,10 @@ internal sealed class TcpConnectionTests
         // 20 (TCP) + 40 (MSS) = 60 bytes → fragments of 32 and 28 bytes.
         const ushort SmallMtu = 68;
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = TcpConnection.Open(
-            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(_ClientIp, _ServerIp, dontFragment: false)),
-            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(_ServerIp, _ClientIp, dontFragment: false)),
+            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(
+                _ClientIp, _ServerIp, dontFragment: false)),
+            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(
+                _ServerIp, _ClientIp, dontFragment: false)),
             1234, 80, new TcpConnectionOptions(ClientIsn: 0, ServerIsn: 0, Mss: 40, WindowSize: 65535));
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
         conn.EmitHandshake(sink);
@@ -902,8 +911,10 @@ internal sealed class TcpConnectionTests
         builder.Mss(1460);
         const ushort TinyMtu = 40;
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = TcpConnection.Open(
-            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac, maxFrameSize: TinyMtu)).Then(new IPv4Layer(_ClientIp, _ServerIp)),
-            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac, maxFrameSize: TinyMtu)).Then(new IPv4Layer(_ServerIp, _ClientIp)),
+            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac, maxFrameSize: TinyMtu)).Then(new IPv4Layer(
+                _ClientIp, _ServerIp)),
+            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac, maxFrameSize: TinyMtu)).Then(new IPv4Layer(
+                _ServerIp, _ClientIp)),
             1234, 80, new TcpConnectionOptions(ClientSynOptions: builder.Build()));
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
 
@@ -923,8 +934,10 @@ internal sealed class TcpConnectionTests
         // cannot be emitted.  Nothing reaches the sink and the sequence does not move.
         const ushort SmallMtu = 60;
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = TcpConnection.Open(
-            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(_ClientIp, _ServerIp)),
-            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(_ServerIp, _ClientIp)),
+            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(
+                _ClientIp, _ServerIp)),
+            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(
+                _ServerIp, _ClientIp)),
             1234, 80, new TcpConnectionOptions(ClientIsn: 100, ServerIsn: 900, Mss: 40));
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
         conn.EmitHandshake(sink);
@@ -945,7 +958,8 @@ internal sealed class TcpConnectionTests
         TcpOptionsBuilder builder = new();
         builder.Mss(1460);
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
-            new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000, ClientSynOptions: builder.Build(), ServerSynOptions: builder.Build()));
+            new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000, ClientSynOptions: builder.Build(),
+                ServerSynOptions: builder.Build()));
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
         List<(TcpDirection Dir, TcpLifecycle Phase, int Idx)> log = [];
         conn.OnSegment = (ref TcpSegmentDescriptor seg, in TcpSegmentContext ctx) =>
@@ -984,8 +998,10 @@ internal sealed class TcpConnectionTests
         builder.Mss(1460);
         const ushort SmallMtu = 68;
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = TcpConnection.Open(
-            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(_ClientIp, _ServerIp, dontFragment: false)),
-            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(_ServerIp, _ClientIp, dontFragment: false)),
+            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(
+                _ClientIp, _ServerIp, dontFragment: false)),
+            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac, maxFrameSize: SmallMtu)).Then(new IPv4Layer(
+                _ServerIp, _ClientIp, dontFragment: false)),
             1234, 80, new TcpConnectionOptions(ClientIsn: 0, ServerIsn: 0, Mss: 40, ClientSynOptions: builder.Build()));
         byte[] synPayload = new byte[40];
         conn.OnSegment = (ref TcpSegmentDescriptor seg, in TcpSegmentContext ctx) =>
@@ -1182,7 +1198,8 @@ internal sealed class TcpConnectionTests
 
     #region Dispose and sequence accounting
 
-    /// <summary>A second <c>Dispose</c> throws nothing, and a disposed connection rejects the handshake with <see cref="ObjectDisposedException"/>.</summary>
+    /// <summary>A second <c>Dispose</c> throws nothing, and a disposed connection rejects the handshake with
+    /// <see cref="ObjectDisposedException"/>.</summary>
     [Test]
     public async Task DisposeIsIdempotent()
     {
@@ -1194,7 +1211,8 @@ internal sealed class TcpConnectionTests
         await Assert.That(() => conn.EmitHandshake(sink)).Throws<ObjectDisposedException>();
     }
 
-    /// <summary>An empty segment that a mutator flags SYN+FIN+ACK advances the client sequence by two (1001 → 1003).</summary>
+    /// <summary>An empty segment that a mutator flags SYN+FIN+ACK advances the client sequence by two (1001 →
+    /// 1003).</summary>
     [Test]
     public async Task SynAndFinAdvanceSequenceByTwo()
     {

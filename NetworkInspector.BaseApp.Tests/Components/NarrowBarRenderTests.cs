@@ -1,12 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The static render of the filter bar: the filter field with its bound and its words, the mode button that names the mode,
-/// chips with counts and pressed state, the more line of a capped group, no hidden count and a disabled clear tool while nothing is
-/// filtered, the folded Filter tool's tooltip (the member NarrowTool), and the false tip that removes it while the bar is open.</summary>
-/// <remarks>Host effect: Contained. The render uses the static HTML renderer in the test process; it starts no module and touches no
-/// storage, because a static render is not interactive. The bar reads the live <c>ui.filterPatternSize</c> from a composition, so the
+/// <summary>The static render of the filter bar: the filter field with its bound and its words, the mode button that
+/// names the mode,
+/// chips with counts and pressed state, the more line of a capped group, no hidden count and a disabled clear tool
+/// while nothing is
+/// filtered, the folded Filter tool's tooltip (the member NarrowTool), and the false tip that removes it while the bar
+/// is open.</summary>
+/// <remarks>Host effect: Contained. The render uses the static HTML renderer in the test process; it starts no module
+/// and touches no
+/// storage, because a static render is not interactive. The bar reads the live <c>ui.filterPatternSize</c> from a
+/// composition, so the
 /// class composes the sample in process once.</remarks>
 [Category("Slow")] // Slow by design: composes the sample in process once for the class (the bar's live pattern limit).
 public sealed class NarrowBarRenderTests
@@ -43,12 +49,14 @@ public sealed class NarrowBarRenderTests
     /// <summary>Both facets.</summary>
     private static readonly NarrowFacet[] _Both = [_Types, _Instances];
 
-    /// <summary>A facet of <paramref name="count"/> choices <c>c0</c>, <c>c1</c>, … with the counts <paramref name="countOf"/> gives.</summary>
+    /// <summary>A facet of <paramref name="count"/> choices <c>c0</c>, <c>c1</c>, … with the counts
+    /// <paramref name="countOf"/> gives.</summary>
     /// <param name="count">How many choices.</param>
     /// <param name="countOf">The count of the choice at an index.</param>
     /// <returns>The facet (id <c>source</c>, single choice).</returns>
     private static NarrowFacet _Sources(int count, Func<int, long> countOf) => new("source", "Source",
-        [.. Enumerable.Range(0, count).Select(index => new NarrowChoice(Invariant($"c{index}"), Invariant($"C{index}"), countOf(index)))],
+        [.. Enumerable.Range(0, count).Select(index => new NarrowChoice(Invariant($"c{index}"), Invariant($"C{index}"),
+            countOf(index)))],
         Multiple: false);
 
     #endregion
@@ -60,7 +68,8 @@ public sealed class NarrowBarRenderTests
     {
         NarrowFacet many = new("type", "Type", [new NarrowChoice("error", "Error", 12_345), new NarrowChoice("info", "Info", 0)]);
 
-        string html = await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages", [nameof(NarrowBar.Facets)] = new[] { many },
+        string html = await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages", [nameof(NarrowBar.Facets)] =
+            new[] { many },
             [nameof(NarrowBar.Hidden)] = 6L });
 
         await Assert.That(html).Contains("data-test=\"narrow-text\" maxlength=\"1000\" placeholder=\"Filter\" aria-label=\"Filter\"");
@@ -90,7 +99,8 @@ public sealed class NarrowBarRenderTests
     {
         NarrowFacet hostile = new("source", "<i>Source</i>", [new NarrowChoice("<b>", "<script>x</script>", 1)]);
 
-        string html = await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages", [nameof(NarrowBar.Facets)] = new[] { hostile } });
+        string html = await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages", [nameof(NarrowBar.Facets)] =
+            new[] { hostile } });
 
         await Assert.That(html).Contains("&lt;script&gt;x&lt;/script&gt;");
         await Assert.That(html).DoesNotContain("<script>");
@@ -103,7 +113,8 @@ public sealed class NarrowBarRenderTests
         NarrowFacet origins = new("origin", "Origin", [new NarrowChoice("ui", "ui", 1, 1), new NarrowChoice("rest", "rest", 2, 2),
             new NarrowChoice("other", "other", 0)]);
 
-        string html = await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "commands", [nameof(NarrowBar.Facets)] = new[] { origins } });
+        string html = await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "commands", [nameof(NarrowBar.Facets)] =
+            new[] { origins } });
 
         await Assert.That(html).Contains("data-choice=\"ui\" data-color=\"1\" aria-pressed=\"false\"");
         await Assert.That(html).Contains("data-choice=\"rest\" data-color=\"2\" aria-pressed=\"false\"");
@@ -116,9 +127,12 @@ public sealed class NarrowBarRenderTests
     {
         NarrowFacet[] facets = [_Types];
 
-        await Assert.That(async () => await _RenderAsync(new() { [nameof(NarrowBar.Facets)] = facets })).Throws<ArgumentException>();
-        await Assert.That(async () => await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages" })).Throws<ArgumentNullException>();
-        await Assert.That(async () => await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages", [nameof(NarrowBar.Facets)] = facets,
+        await Assert.That(async () => await _RenderAsync(new() { [nameof(NarrowBar.Facets)] = facets }))
+            .Throws<ArgumentException>();
+        await Assert.That(async () => await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages" }))
+            .Throws<ArgumentNullException>();
+        await Assert.That(async () => await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages", [nameof(NarrowBar
+            .Facets)] = facets,
             [nameof(NarrowBar.Hidden)] = -1L })).Throws<ArgumentOutOfRangeException>();
     }
 
@@ -126,9 +140,11 @@ public sealed class NarrowBarRenderTests
     public async Task ACappedGroupRendersTwentyChipsAndTheMoreLineAndAFullGroupNone()
     {
         NarrowFacet capped = _Sources(21, static index => index);
-        NarrowFacet full = new("type", "Type", [.. Enumerable.Range(0, 20).Select(index => new NarrowChoice(Invariant($"t{index}"), "T", 1))]);
+        NarrowFacet full = new("type", "Type", [.. Enumerable.Range(0, 20).Select(index => new NarrowChoice(Invariant(
+            $"t{index}"), "T", 1))]);
 
-        string html = await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages", [nameof(NarrowBar.Facets)] = new[] { full, capped } });
+        string html = await _RenderAsync(new() { [nameof(NarrowBar.PageId)] = "messages", [nameof(NarrowBar.Facets)] =
+            new[] { full, capped } });
         string fullGroup = Regex.Match(html, "data-facet=\"type\".*?</div>", RegexOptions.Singleline).Value;
         string cappedGroup = Regex.Match(html, "data-facet=\"source\".*?</div>", RegexOptions.Singleline).Value;
 
@@ -154,10 +170,13 @@ public sealed class NarrowBarRenderTests
     [Test]
     public async Task AFalseTipInTheButtonsExtraAttributesRemovesItsTooltip()
     {
-        // The opened Filter tool (phone) passes data-tip = false (NarrowBar._ToggleHooks): the attribute the button sets must not render, while
+        // The opened Filter tool (phone) passes data-tip = false (NarrowBar._ToggleHooks): the attribute the button
+        // sets must not render, while
         // its accessible name stays. A string in the same place replaces the tip instead (the clear tool's reason).
-        string removed = await _RenderButtonAsync(new Dictionary<string, object>(StringComparer.Ordinal) { ["data-tip"] = false });
-        string replaced = await _RenderButtonAsync(new Dictionary<string, object>(StringComparer.Ordinal) { ["data-tip"] = "Other" });
+        string removed = await _RenderButtonAsync(new Dictionary<string, object>(StringComparer.Ordinal) { ["data-tip"] =
+            false });
+        string replaced = await _RenderButtonAsync(new Dictionary<string, object>(StringComparer.Ordinal) { ["data-tip"] =
+            "Other" });
 
         await Assert.That(removed).DoesNotContain("data-tip");
         await Assert.That(removed).Contains("aria-label=\"Filter\"");
@@ -173,7 +192,8 @@ public sealed class NarrowBarRenderTests
         ServiceCollection services = new();
         _ = services.AddLogging();
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
         Dictionary<string, object?> parameters = new(StringComparer.Ordinal)
         {
             [nameof(IconButton.Icon)] = Icons.Search,
@@ -202,7 +222,8 @@ public sealed class NarrowBarRenderTests
         _ = services.AddSingleton(new PopoverService(new()));
         _ = services.AddSingleton(_Sample!.Composition); // Non-null: the class start ran before every test.
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             Microsoft.AspNetCore.Components.Web.HtmlRendering.HtmlRootComponent root =
@@ -226,7 +247,8 @@ public sealed class NarrowBarRenderTests
             throw new InvalidOperationException("No interop expected.");
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             throw new InvalidOperationException("No interop expected.");
     }
 

@@ -1,9 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>Shared steps of the dashboard journeys: open the dashboard, read the shown columns, find a frame, read the layout.</summary>
-/// <remarks>Stateless; thread-safe. Sync: the class names and data-* hooks of Dashboard/DashboardPage.razor and WidgetFrame.razor.</remarks>
+/// <summary>Shared steps of the dashboard journeys: open the dashboard, read the shown columns, find a frame, read the
+/// layout.</summary>
+/// <remarks>
+/// Stateless; thread-safe. Sync: the class names and data-* hooks of Dashboard/DashboardPage.razor and
+/// WidgetFrame.razor.
+/// </remarks>
 internal static class DashboardJourneys
 {
     /// <summary>The sample's default widgets A, B, C, D by id.</summary>
@@ -28,7 +33,8 @@ internal static class DashboardJourneys
         return [.. ids.Select(static id => long.Parse(id, CultureInfo.InvariantCulture))];
     }
 
-    /// <summary>Waits until the shown columns are <paramref name="ids"/>; polls on an interval, since animation frames do not run in a
+    /// <summary>Waits until the shown columns are <paramref name="ids"/>; polls on an interval, since animation frames
+    /// do not run in a
     /// background tab.</summary>
     /// <param name="page">The page.</param>
     /// <param name="ids">The ids, left to right.</param>
@@ -52,10 +58,12 @@ internal static class DashboardJourneys
     /// <summary>Reads <c>dashboard.read</c> over REST.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>The widgets (id, type, share, state JSON), in column order.</returns>
-    internal static async Task<IReadOnlyList<(long Id, string Type, double Share, string State)>> ReadAsync(ISampleRun sample)
+    internal static async Task<IReadOnlyList<(long Id, string Type, double Share, string State)>> ReadAsync(
+        ISampleRun sample)
     {
         using JsonDocument read = JsonDocument.Parse(await Shells.RunAsync(sample, "dashboard.read"));
-        return [.. read.RootElement.GetProperty("widgets").EnumerateArray().Select(static item => (item.GetProperty("widget").GetInt64(),
+        return [.. read.RootElement.GetProperty("widgets").EnumerateArray().Select(static item => (item.GetProperty("widget")
+            .GetInt64(),
             item.GetProperty("type").GetString()!, item.GetProperty("widthShare").GetDouble(), item.GetProperty("state").GetRawText()))];
     }
 

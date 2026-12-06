@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -91,8 +92,10 @@ public interface IReadOnlySetting
     }
 
     /// <summary>
-    /// The read side of the live holder of the limit, for hot code that keeps it and reads <see cref="Limit.Ceiling"/>; the same
-    /// object for the life of the setting, with no way to change the value. <see langword="null"/> when the setting is not a
+    /// The read side of the live holder of the limit, for hot code that keeps it and reads <see cref="Limit.Ceiling"/>;
+    /// the same
+    /// object for the life of the setting, with no way to change the value. <see langword="null"/> when the setting is
+    /// not a
     /// <see cref="SettingType.Limit"/>.
     /// </summary>
     Limit? LiveLimit
@@ -134,7 +137,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.Bool"/>
     /// and writes it into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsBool(out bool value);
 
@@ -142,7 +146,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.String"/>
     /// and writes it into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsString(out string value);
 
@@ -150,7 +155,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.F64"/>
     /// and writes it into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsF64(out double value);
 
@@ -158,7 +164,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.U64"/>
     /// and writes it into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsU64(out ulong value);
 
@@ -166,7 +173,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.I64"/>
     /// and writes it into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsI64(out long value);
 
@@ -174,7 +182,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.Limit"/>
     /// and writes it into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsLimit(out LimitValue value);
 
@@ -182,7 +191,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.Bytes"/>
     /// and writes a <em>defensive copy</em> of the byte array into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsBytes(out byte[] value);
 
@@ -190,7 +200,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.Enum"/>
     /// and writes the enum name and numeric value into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsEnum(out (string Name, ulong Value) value);
 
@@ -198,7 +209,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.BoolArray"/>
     /// and writes a <em>defensive copy</em> of the boolean array into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsBoolArray(out bool[] value);
 
@@ -206,7 +218,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.StringArray"/>
     /// and writes a <em>defensive copy</em> of the string array into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsStringArray(out string[] value);
 
@@ -214,7 +227,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.F64Array"/>
     /// and writes a <em>defensive copy</em> of the double array into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsF64Array(out double[] value);
 
@@ -222,7 +236,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.U64Array"/>
     /// and writes a <em>defensive copy</em> of the ulong array into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsU64Array(out ulong[] value);
 
@@ -230,7 +245,8 @@ public interface IReadOnlySetting
     /// Returns <see langword="true"/> if the current value is <see cref="SettingType.I64Array"/>
     /// and writes a <em>defensive copy</em> of the long array into <paramref name="value"/>.
     /// </summary>
-    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its type.</param>
+    /// <param name="value">The value when the method returns <see langword="true"/>; otherwise the default of its
+    /// type.</param>
     /// <returns><see langword="true"/> when the value has this type, so <paramref name="value"/> is set.</returns>
     bool TryGetAsI64Array(out long[] value);
 

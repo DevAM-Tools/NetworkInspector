@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>The desktop branch of a run with a recording shell: no shell, a shell that returns, an early failure, the browser fallback.</summary>
+/// <summary>The desktop branch of a run with a recording shell: no shell, a shell that returns, an early failure, the
+/// browser fallback.</summary>
 [Category("Slow")] // Slow by design: whole applications in process.
 public sealed class DesktopRunTests
 {
@@ -12,11 +14,14 @@ public sealed class DesktopRunTests
     /// <param name="browser">The browser seam.</param>
     /// <param name="started">The start notification.</param>
     /// <returns>The seams.</returns>
-    private static HostSeams _Seams(StringWriter output, StringWriter error, NoBrowser browser, Action<RunningApp>? started = null) =>
-        new(TextWriter.Synchronized(output), TextWriter.Synchronized(error), TextReader.Null, browser, TimeProvider.System, OwnsProcess: false,
+    private static HostSeams _Seams(StringWriter output, StringWriter error, NoBrowser browser,
+        Action<RunningApp>? started = null) =>
+        new(TextWriter.Synchronized(output), TextWriter.Synchronized(error), TextReader.Null, browser, TimeProvider
+            .System, OwnsProcess: false,
             PortOverride: 0, IPAddress.Loopback, started);
 
-    /// <summary>Replaces the sample's real desktop shell (it would open a native window in the test process) by a recording one.</summary>
+    /// <summary>Replaces the sample's real desktop shell (it would open a native window in the test process) by a
+    /// recording one.</summary>
     /// <param name="builder">The builder.</param>
     /// <param name="shell">The recording shell.</param>
     private static void _Replace(BaseApplicationBuilder builder, RecordingShell shell)
@@ -29,7 +34,8 @@ public sealed class DesktopRunTests
     public async Task MissingShellExitsTwo()
     {
         using TempFolder folder = new();
-        BaseApp app = InProcessSample.Build(folder.Combine("s"), static builder => builder.Services.RemoveAll<IDesktopShell>(), "--desktop");
+        BaseApp app = InProcessSample.Build(folder.Combine("s"), static builder => builder.Services
+            .RemoveAll<IDesktopShell>(), "--desktop");
         StringWriter error = new();
         int code = await Task.Run(() => app.RunAsync(_Seams(new(), error, new()), CancellationToken.None));
 
@@ -73,11 +79,13 @@ public sealed class DesktopRunTests
         NoBrowser browser = new();
         TaskCompletionSource<RunningApp> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         BaseApp app = InProcessSample.Build(folder.Combine("s"), builder => _Replace(builder, shell), "--desktop");
-        Task<int> run = Task.Run(() => app.RunAsync(_Seams(new(), new(), browser, running => started.TrySetResult(running)),
+        Task<int> run = Task.Run(() => app.RunAsync(_Seams(new(), new(), browser, running => started.TrySetResult(
+            running)),
             CancellationToken.None));
         RunningApp running = await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         string[] warnings = [.. MessageReads.ReadAll(running.Composition.Messages)
-            .Where(static entry => entry.Type == MessageType.Warning && entry.Text.StartsWith("No usable WebView", StringComparison.Ordinal))
+            .Where(static entry => entry.Type == MessageType.Warning && entry.Text.StartsWith("No usable WebView", StringComparison
+                .Ordinal))
             .Select(static entry => entry.Text)];
         running.Stop.Request();
         int code = await run.WaitAsync(TimeSpan.FromSeconds(30));
@@ -104,7 +112,8 @@ public sealed class DesktopCloseFlowTests
         Stopwatch watch = Stopwatch.StartNew();
         while (watch.Elapsed < TimeSpan.FromSeconds(10))
         {
-            if (sample.Composition.Popups.Stack.Value.Stack.FirstOrDefault(static popup => popup.TypeId == "base.closeQuestion") is { } popup)
+            if (sample.Composition.Popups.Stack.Value.Stack.FirstOrDefault(static popup => popup.TypeId
+                == "base.closeQuestion") is { } popup)
             {
                 return (answer, popup);
             }
@@ -127,7 +136,8 @@ public sealed class DesktopCloseFlowTests
         body.Dispose();
         bool confirmed = await answer.WaitAsync(TimeSpan.FromSeconds(10));
         int code = await sample.Run.WaitAsync(TimeSpan.FromSeconds(30));
-        CommandLogEntry exit = sample.Composition.Commands.Log.Read().First(static entry => entry.Name == "app.exit" && !entry.ParametersJson.Contains("dryRun"));
+        CommandLogEntry exit = sample.Composition.Commands.Log.Read().First(static entry => entry.Name == "app.exit" && !entry
+            .ParametersJson.Contains("dryRun"));
 
         await Assert.That(status).IsEqualTo(200);
         await Assert.That(confirmed).IsTrue();
@@ -173,8 +183,10 @@ public sealed class DesktopCloseFlowTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
 
-        // The sample's own plugin raised the counter and ran a warm-up job during its start: both are over before the question. The
-        // counter is set to 1 (reset, then add), so the sample's own close line, which shows only above 0, names a known value.
+        // The sample's own plugin raised the counter and ran a warm-up job during its start: both are over before the
+        // question. The
+        // counter is set to 1 (reset, then add), so the sample's own close line, which shows only above 0, names a
+        // known value.
         await sample.WaitJobsEndedAsync();
         (_, JsonDocument reset) = await sample.PostCommandAsync("sample.counter.reset", "{}");
         reset.Dispose();
@@ -188,9 +200,11 @@ public sealed class DesktopCloseFlowTests
         static string Text(JsonElement section, string member) => section.GetProperty(member).ToString();
         string[] sections = [.. parameters.RootElement.GetProperty("sections").EnumerateArray()
             .Where(static section => Text(section, "kind") != "agents")
-            .Select(static section => Invariant($"{Text(section, "kind")}: {Text(section, "title")}: {Text(section, "consequence")}"))];
+            .Select(static section => Invariant(
+                $"{Text(section, "kind")}: {Text(section, "title")}: {Text(section, "consequence")}"))];
 
-        // The harness's REST client is an agent and has its own section; besides it only the sample's own close line, once: no job runs
+        // The harness's REST client is an agent and has its own section; besides it only the sample's own close line,
+        // once: no job runs
         // and no other window is open, so neither has a section.
         await Assert.That(sections).IsEquivalentTo(["closeLine: Sample Application: The counter value 1 is not kept"], CollectionOrdering.Matching);
     }
@@ -223,7 +237,8 @@ public sealed class DesktopCloseFlowTests
         bool closed = await flow.ConfirmAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
         int code = await sample.Run.WaitAsync(TimeSpan.FromSeconds(30));
         bool warned = MessageReads.ReadAll(sample.Composition.Messages)
-            .Any(static entry => entry.Type == MessageType.Warning && entry.Text.StartsWith("Closed without the question", StringComparison.Ordinal));
+            .Any(static entry => entry.Type == MessageType.Warning && entry.Text.StartsWith("Closed without the question", StringComparison
+                .Ordinal));
 
         await Assert.That(opened).IsEqualTo(200);
         await Assert.That(closed).IsTrue();
@@ -240,7 +255,8 @@ public sealed class DesktopCloseFlowTests
     /// <param name="button">The button, for example <c>Review</c>.</param>
     /// <param name="values">The values as JSON.</param>
     /// <returns>The HTTP status of the answer and the flow's answer.</returns>
-    private static async Task<(int Status, bool Closed)> _AnswerAsync(InProcessSample sample, Task<bool> answer, OpenPopup popup, string button,
+    private static async Task<(int Status, bool Closed)> _AnswerAsync(InProcessSample sample, Task<bool> answer,
+        OpenPopup popup, string button,
         string values)
     {
         (int status, JsonDocument body) = await sample.PostCommandAsync("ui.popup.answer",
@@ -249,7 +265,8 @@ public sealed class DesktopCloseFlowTests
         return (status, await answer.WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
-    /// <summary>The members of the open page's parameters as <c>name=value</c>, in their order; empty without parameters.</summary>
+    /// <summary>The members of the open page's parameters as <c>name=value</c>, in their order; empty without
+    /// parameters.</summary>
     /// <param name="sample">The application.</param>
     /// <returns>The members.</returns>
     private static string[] _OpenParameters(InProcessSample sample)
@@ -260,15 +277,18 @@ public sealed class DesktopCloseFlowTests
         }
 
         using JsonDocument parameters = JsonDocument.Parse(json);
-        return [.. parameters.RootElement.EnumerateObject().Where(static member => member.Value.ValueKind != JsonValueKind.Null)
+        return [.. parameters.RootElement.EnumerateObject().Where(static member => member.Value.ValueKind
+            != JsonValueKind.Null)
             .Select(static member => member.Name + "=" + member.Value.ToString())];
     }
 
     /// <summary>The texts of the Warnings of the source <c>Desktop</c>.</summary>
     /// <param name="sample">The application.</param>
     /// <returns>The texts, oldest first.</returns>
-    private static string[] _DesktopWarnings(InProcessSample sample) => [.. MessageReads.ReadAll(sample.Composition.Messages)
-        .Where(static entry => entry.Type == MessageType.Warning && entry.Source == "Desktop").Select(static entry => entry.Text)];
+    private static string[] _DesktopWarnings(InProcessSample sample) => [.. MessageReads.ReadAll(sample.Composition
+        .Messages)
+        .Where(static entry => entry.Type == MessageType.Warning && entry.Source == "Desktop").Select(static entry => entry
+            .Text)];
 
     [Test]
     public async Task KeepAnswerReturnsFalseAndKeepsThePage()
@@ -386,7 +406,8 @@ public sealed class DesktopCloseFlowTests
     #endregion
 }
 
-/// <summary>The copy of a close report into the parameters of the close question (<see cref="DesktopCloseFlow.ToQuestion"/>).</summary>
+/// <summary>The copy of a close report into the parameters of the close question
+/// (<see cref="DesktopCloseFlow.ToQuestion"/>).</summary>
 public sealed class DesktopCloseFlowCodeTests
 {
     [Test]
@@ -423,7 +444,9 @@ public sealed class DesktopCloseFlowCodeTests
     {
         CloseReport report = new(0, [], [], [], []);
 
-        await Assert.That(() => DesktopCloseFlow.ToQuestion(null!, report)).Throws<ArgumentNullException>(); // Null: the case under test.
-        await Assert.That(() => DesktopCloseFlow.ToQuestion("Close?", null!)).Throws<ArgumentNullException>(); // Null: the case under test.
+        await Assert.That(() => DesktopCloseFlow.ToQuestion(null!, report))
+            .Throws<ArgumentNullException>(); // Null: the case under test.
+        await Assert.That(() => DesktopCloseFlow.ToQuestion("Close?", null!))
+            .Throws<ArgumentNullException>(); // Null: the case under test.
     }
 }

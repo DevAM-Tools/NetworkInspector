@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Helpers;
 
@@ -14,7 +15,8 @@ internal static class AccessOrders
 
     #region Public API
 
-    /// <summary>Id order of one run over <paramref name="count"/> ids; the random order is a fixed-seed Fisher–Yates shuffle.</summary>
+    /// <summary>Id order of one run over <paramref name="count"/> ids; the random order is a fixed-seed Fisher–Yates
+    /// shuffle.</summary>
     internal static int[] Build(AccessOrder order, int count)
     {
         int[] ids = new int[count];
@@ -33,8 +35,10 @@ internal static class AccessOrders
     }
 
     /// <summary>
-    /// Calls <paramref name="read"/> for every id of <paramref name="ids"/> on each of <paramref name="threads"/> threads
-    /// and returns the sum of the results. Thread <c>t</c> starts at offset <c>t · ids.Length / threads</c> and wraps, so
+    /// Calls <paramref name="read"/> for every id of <paramref name="ids"/> on each of <paramref name="threads"/>
+    /// threads
+    /// and returns the sum of the results. Thread <c>t</c> starts at offset <c>t · ids.Length / threads</c> and wraps,
+    /// so
     /// concurrent readers walk different regions. One thread runs inline (no thread start in the measurement).
     /// </summary>
     internal static long RunOnThreads(int threads, int[] ids, Func<int, int> read)

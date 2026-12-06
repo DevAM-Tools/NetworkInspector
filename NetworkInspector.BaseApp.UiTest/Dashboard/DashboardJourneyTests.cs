@@ -1,20 +1,25 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>The dashboard shows the longest prefix of the order that fits from 744 px and one widget below; the widget chooser brings a
+/// <summary>The dashboard shows the longest prefix of the order that fits from 744 px and one widget below; the widget
+/// chooser brings a
 /// hidden widget into view at both.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class DashboardJourneyTests : JourneyTest
 {
-    /// <summary>Records the widget count of every animation frame, split by the measured flag, from the first frame of the page.</summary>
+    /// <summary>Records the widget count of every animation frame, split by the measured flag, from the first frame of
+    /// the page.</summary>
     private const string _FrameSampler = "window.__dashFrames = { before: [], after: [] }; (function sample() {"
         + " const dash = document.querySelector('.ni-dash'); if (dash) { const count = dash.querySelectorAll('.ni-dash-cols > .ni-widget').length;"
         + " (dash.dataset.measured === 'true' ? window.__dashFrames.after : window.__dashFrames.before).push(count); }"
         + " requestAnimationFrame(sample); })();";
 
-    /// <summary>Code test of the view per width: no frame before the first measure shows a column, the 744 px band boundary for one
-    /// column, a hidden widget chosen at 1280 and at 320 px, no sideways scroll, and the divider's hit area for mouse and touch.</summary>
+    /// <summary>Code test of the view per width: no frame before the first measure shows a column, the 744 px band
+    /// boundary for one
+    /// column, a hidden widget chosen at 1280 and at 320 px, no sideways scroll, and the divider's hit area for mouse
+    /// and touch.</summary>
     [Test]
     public async Task VisiblePrefixAndOneColumnBelowTheTabletBand()
     {
@@ -22,12 +27,14 @@ public sealed class DashboardJourneyTests : JourneyTest
         await Page.AddInitScriptAsync(_FrameSampler);
         await Page.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(Page, sample);
-        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C,
+            DashboardJourneys.D);
         int[] before = await Page.EvaluateAsync<int[]>("() => window.__dashFrames.before");
         int[] after = await Page.EvaluateAsync<int[]>("() => window.__dashFrames.after");
         float[] divider = await _DividerBoxAsync(Page);
 
-        // The widths below are those of the page beside the expanded rail (the rail starts collapsed, which gives the page more width).
+        // The widths below are those of the page beside the expanded rail (the rail starts collapsed, which gives the
+        // page more width).
         await Shells.ExpandRailAsync(sample, Page);
 
         // 1280: A to C; the chooser lists D as hidden, and choosing it shows D first.
@@ -53,10 +60,12 @@ public sealed class DashboardJourneyTests : JourneyTest
         bool sideways = await Page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth > window.innerWidth");
 
         // Touch: the divider's hit area is the coarse floor.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 1920, Height = 1080 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 1920, Height = 1080 } });
         IPage touchPage = await touch.NewPageAsync();
         await DashboardJourneys.OpenAsync(touchPage, sample);
-        await DashboardJourneys.ExpectColumnsAsync(touchPage, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(touchPage, DashboardJourneys.A, DashboardJourneys.B,
+            DashboardJourneys.C, DashboardJourneys.D);
         float[] coarse = await _DividerBoxAsync(touchPage);
 
         await Assert.That(before.All(static count => count == 0)).IsTrue().Because(string.Join(',', before));

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
 using NeighborSolicitationStack = FB.StatelessStack<
-    FB.IcmpV6NeighborSolicitationLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+    FB.IcmpV6NeighborSolicitationLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer,
+        FB.StackEnd>>>;
 
 /// <summary>
 /// Proves <see cref="IcmpV6NeighborSolicitationLayer"/> (RFC 4861 §4.3) on the wire: the zero-initialized header, a
@@ -23,7 +25,8 @@ internal sealed class IcmpV6NeighborSolicitationLayerTests
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
 
     /// <summary>Link-local source address fe80::2.</summary>
-    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 2]);
 
     /// <summary>Solicited-node multicast address ff02::1:ff00:1 of the target.</summary>
     private static readonly IPv6Address _DstIp =
@@ -36,7 +39,8 @@ internal sealed class IcmpV6NeighborSolicitationLayerTests
     /// <summary>Offset of the ICMPv6 header in an Ethernet / IPv6 frame.</summary>
     private const int _IcmpOffset = WireSizes.Ethernet + WireSizes.IPv6;
 
-    /// <summary>Source Link-Layer Address option (type 1, length 1 unit of 8 bytes) carrying <see cref="_SrcMac"/>.</summary>
+    /// <summary>Source Link-Layer Address option (type 1, length 1 unit of 8 bytes) carrying
+    /// <see cref="_SrcMac"/>.</summary>
     private static readonly byte[] _SourceLinkLayerOption = [0x01, 0x01, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55];
 
     /// <summary>Writes the header of <paramref name="layer"/> into a buffer of its header size.</summary>
@@ -49,13 +53,15 @@ internal sealed class IcmpV6NeighborSolicitationLayerTests
         return buffer;
     }
 
-    /// <summary>Emits the single frame of <paramref name="layer"/> over Ethernet / IPv6 to the solicited-node address.</summary>
+    /// <summary>Emits the single frame of <paramref name="layer"/> over Ethernet / IPv6 to the solicited-node
+    /// address.</summary>
     /// <param name="layer">Layer under test.</param>
     /// <param name="options">Options after the 24-byte header.</param>
     /// <returns>The frame bytes and the build status.</returns>
     private static (byte[] Frame, BuildStatus Status) _Emit(IcmpV6NeighborSolicitationLayer layer, byte[] options)
     {
-        CreatedStack<NeighborSolicitationStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+        CreatedStack<NeighborSolicitationStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(
+            _DstMac, _SrcMac))
             .Then(new IPv6Layer(_SrcIp, _DstIp, hopLimit: 255))
             .Then(layer)
             .CreateWithFixedValues();
@@ -68,7 +74,8 @@ internal sealed class IcmpV6NeighborSolicitationLayerTests
 
     #region Header bytes
 
-    /// <summary><c>default(IcmpV6NeighborSolicitationLayer)</c> keeps type 135 and writes the unspecified target <c>::</c>.</summary>
+    /// <summary><c>default(IcmpV6NeighborSolicitationLayer)</c> keeps type 135 and writes the unspecified target
+    /// <c>::</c>.</summary>
     [Test]
     public async Task DefaultKeepsTypeAndUnspecifiedTarget()
     {
@@ -81,7 +88,8 @@ internal sealed class IcmpV6NeighborSolicitationLayerTests
         await Assert.That(Convert.ToHexString(header)).IsEqualTo("8700000000000000" + "00000000000000000000000000000000");
     }
 
-    /// <summary>A typical solicitation writes type 135, zero reserved bytes and the target address at bytes 8 to 23.</summary>
+    /// <summary>A typical solicitation writes type 135, zero reserved bytes and the target address at bytes 8 to
+    /// 23.</summary>
     [Test]
     public async Task TypicalConstructionWritesTargetAddress()
     {
@@ -105,13 +113,15 @@ internal sealed class IcmpV6NeighborSolicitationLayerTests
     #region Checksum and composition
 
     /// <summary>
-    /// To the solicited-node address with a Source Link-Layer Address option the frame carries Next Header 58, hop limit
+    /// To the solicited-node address with a Source Link-Layer Address option the frame carries Next Header 58, hop
+    /// limit
     /// 255, a Payload Length of header plus option, the target, and a checksum that verifies to 0.
     /// </summary>
     [Test]
     public async Task ComposesUnderIPv6WithVerifyingChecksum()
     {
-        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6NeighborSolicitationLayer(_Target), _SourceLinkLayerOption);
+        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6NeighborSolicitationLayer(_Target),
+            _SourceLinkLayerOption);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);
         await Assert.That(frame.Length).IsEqualTo(_IcmpOffset + 24 + _SourceLinkLayerOption.Length);
@@ -120,14 +130,16 @@ internal sealed class IcmpV6NeighborSolicitationLayerTests
         await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(WireSizes.Ethernet + 4, 2)))
             .IsEqualTo((ushort)(24 + _SourceLinkLayerOption.Length));
         await Assert.That(Convert.ToHexString(frame.AsSpan(_IcmpOffset + 8, 16))).IsEqualTo("20010DB8000000000000000000000001");
-        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset)).IsEqualTo((ushort)0);
+        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset))
+            .IsEqualTo((ushort)0);
     }
 
     /// <summary>A pinned checksum is written verbatim under IPv6 instead of the computed value.</summary>
     [Test]
     public async Task PinnedChecksumIsWrittenVerbatim()
     {
-        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6NeighborSolicitationLayer(_Target, Auto.Explicit((ushort)0xBEEF)), []);
+        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6NeighborSolicitationLayer(_Target, Auto.Explicit(
+            (ushort)0xBEEF)), []);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);
         await Assert.That(Convert.ToHexString(frame.AsSpan(_IcmpOffset, 4))).IsEqualTo("8700BEEF");

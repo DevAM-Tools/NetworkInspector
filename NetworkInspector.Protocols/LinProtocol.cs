@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -209,7 +210,8 @@ public sealed partial class LinProtocol : IProtocol
     /// <para>Thread safety: stateless; may be called concurrently.</para>
     /// </para>
     /// </summary>
-    /// <param name="parentField">Parent field that receives the LIN container; sub-protocols become its siblings.</param>
+    /// <param name="parentField">Parent field that receives the LIN container; sub-protocols become its
+    /// siblings.</param>
     /// <param name="data">Raw DLT_LIN record starting at the format revision byte.</param>
     /// <param name="context">Parse context used to record index groups and dispatch the payload.</param>
     /// <returns>Number of bytes consumed (header plus payload), or a <see cref="ParseError"/>.</returns>
@@ -288,7 +290,8 @@ public sealed partial class LinProtocol : IProtocol
                 3 => "Undefined",
                 _ => "Unknown/Error"
             };
-            container.AppendWithCustomText(_ChecksumTypeFieldId, FieldValue.NewString(checksumTypeText), checksumTypeText);
+            container.AppendWithCustomText(_ChecksumTypeFieldId, FieldValue.NewString(checksumTypeText),
+                checksumTypeText);
 
             // Protected ID
             container.AppendWithCustomText(_PidFieldId,
@@ -351,7 +354,8 @@ public sealed partial class LinProtocol : IProtocol
 
             if (msgType != _MsgTypeEvent && errorFlags == 0)
             {
-                ParseResult dispatchResult = parentField.TryCallNextProtocolU64(_IdTableId, (ulong)frameId, payload, in context);
+                ParseResult dispatchResult = parentField.TryCallNextProtocolU64(_IdTableId, (ulong)frameId, payload,
+                    in context);
                 if (dispatchResult.TryPropagateError(out ParseResult error))
                 {
                     return error;
@@ -369,7 +373,8 @@ public sealed partial class LinProtocol : IProtocol
     /// Any other checksum type (unknown, undefined) is validated like the classic checksum.
     /// </summary>
     /// <param name="dataBytes">The data bytes of the frame (without PID and checksum).</param>
-    /// <param name="pid">The protected ID byte (frame ID plus parity), part of the sum for the enhanced checksum.</param>
+    /// <param name="pid">The protected ID byte (frame ID plus parity), part of the sum for the enhanced
+    /// checksum.</param>
     /// <param name="checksumType">Checksum type from the capture header (2 selects the enhanced checksum).</param>
     /// <param name="expected">The checksum byte that was transmitted.</param>
     private static bool _ValidateChecksum(ReadOnlySpan<byte> dataBytes, byte pid, byte checksumType, byte expected)

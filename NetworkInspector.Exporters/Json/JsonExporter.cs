@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Json;
 
@@ -11,7 +12,9 @@ namespace NetworkInspector.Exporters.Json;
 ///   <item><see cref="JsonExportFormat.Compact"/> — short keys, same-as-previous deduplication in a JSON array</item>
 ///   <item><see cref="JsonExportFormat.Pretty"/> — full keys, 2-space indented in a JSON array</item>
 ///   <item><see cref="JsonExportFormat.Array"/> — full keys, flat (no indent) in a JSON array</item>
-///   <item><see cref="JsonExportFormat.Lines"/> — full keys, one standalone JSON object per line without array brackets</item>
+///   <item>
+///     <see cref="JsonExportFormat.Lines"/> — full keys, one standalone JSON object per line without array brackets
+///   </item>
 /// </list>
 /// Lazy initialization defers file creation until the first packet.
 /// Skipped packets are counted in <see cref="IExporterStatistics.SkippedCount"/>.
@@ -49,40 +52,52 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
     /// <summary>
     /// Output target and sole owner of its stream. Every write goes to the stream the output reports through
-    /// <see cref="ExportOutput.TryGetExistingStream"/>, so no second reference to the stream exists that could be disposed twice.
-    /// The packets are written straight to that stream (for a file output a 4 MiB BufferedStream), so no second buffering layer
-    /// is needed between the serialization buffer and the stream. Cleared to <c>null</c> after disposal to prevent a double dispose.
+    /// <see cref="ExportOutput.TryGetExistingStream"/>, so no second reference to the stream exists that could be
+    /// disposed twice.
+    /// The packets are written straight to that stream (for a file output a 4 MiB BufferedStream), so no second
+    /// buffering layer
+    /// is needed between the serialization buffer and the stream. Cleared to <c>null</c> after disposal to prevent a
+    /// double dispose.
     /// </summary>
     private ExportOutput? _Output;
 
-    /// <summary>What this export contains; the hierarchy shape writes the field tree with the writers of the format.</summary>
+    /// <summary>What this export contains; the hierarchy shape writes the field tree with the writers of the
+    /// format.</summary>
     private readonly ExportContent _Content;
 
-    /// <summary>Per-packet staging of the flat shapes (the shared row stage); <see langword="null"/> for the hierarchy shape.</summary>
+    /// <summary>Per-packet staging of the flat shapes (the shared row stage); <see langword="null"/> for the hierarchy
+    /// shape.</summary>
     private readonly RowFieldStage? _Stage;
 
-    /// <summary>Selection and occurrence policy of the flat shapes; fed by the parse (as observer) or by a tree walk.</summary>
+    /// <summary>Selection and occurrence policy of the flat shapes; fed by the parse (as observer) or by a tree
+    /// walk.</summary>
     private readonly ExportFieldCollector? _Collector;
 
     /// <summary>Same-as-previous and field-info deduplication state; only allocated for the Compact format.</summary>
     private readonly JsonExporterState? _State;
 
     /// <summary>
-    /// Whether this export is a compact field tree: the one combination that names a field id once per document and elides
+    /// Whether this export is a compact field tree: the one combination that names a field id once per document and
+    /// elides
     /// repeated values by id (a catalog), so it accepts packets of one stack only (see <see cref="_CompactStack"/>).
     /// </summary>
     private readonly bool _IsCompactTree;
 
     /// <summary>
-    /// The stack of the first packet written by a compact field tree export; every later packet of that export must come from it.
-    /// <see langword="null"/> before the first written packet and after <see cref="OnFinish"/> (so the stack is not kept alive).
+    /// The stack of the first packet written by a compact field tree export; every later packet of that export must
+    /// come from it.
+    /// <see langword="null"/> before the first written packet and after <see cref="OnFinish"/> (so the stack is not
+    /// kept alive).
     /// </summary>
     private Stack? _CompactStack;
 
     /// <summary>
-    /// Reusable serialization buffer: each packet is serialized here and then written to the stream in one call, which avoids
-    /// per-packet allocations. Not declared readonly because the writers take it by <c>ref</c>, and a readonly field cannot be
-    /// passed by ref. (<see cref="PooledBuffer"/> is a class, so the <c>ref</c> is not needed for the writes to be visible.)
+    /// Reusable serialization buffer: each packet is serialized here and then written to the stream in one call, which
+    /// avoids
+    /// per-packet allocations. Not declared readonly because the writers take it by <c>ref</c>, and a readonly field
+    /// cannot be
+    /// passed by ref. (<see cref="PooledBuffer"/> is a class, so the <c>ref</c> is not needed for the writes to be
+    /// visible.)
     /// </summary>
     private PooledBuffer _Buffer = new(4096);
 
@@ -101,9 +116,12 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     private bool _Finished;
 
     /// <summary>
-    /// Whether the closing JSON array bracket has been written. Separate from <see cref="_Finished"/> so that a failed bracket
-    /// write on the first <see cref="OnFinish"/> call is not mistaken for a completed finish. In the current flow the first
-    /// <see cref="OnFinish"/> also releases the output, so a later call finds no stream and cannot write the bracket (see
+    /// Whether the closing JSON array bracket has been written. Separate from <see cref="_Finished"/> so that a failed
+    /// bracket
+    /// write on the first <see cref="OnFinish"/> call is not mistaken for a completed finish. In the current flow the
+    /// first
+    /// <see cref="OnFinish"/> also releases the output, so a later call finds no stream and cannot write the bracket
+    /// (see
     /// <see cref="_FinalizeFile"/>).
     /// </summary>
     private bool _ClosingBracketWritten;
@@ -136,7 +154,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         _Content = content;
         _CancellationToken = cancellationToken;
 
-        // The flat shapes stage the fields of a packet while it is parsed and write the packet in OnPacket; the collector applies
+        // The flat shapes stage the fields of a packet while it is parsed and write the packet in OnPacket; the
+        // collector applies
         // the selection and the occurrence choice, the stage keeps the one packet until it is committed.
         if (content.Shape != ExportShape.Hierarchy)
         {
@@ -144,15 +163,18 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             _Collector = new ExportFieldCollector(content, _Stage);
         }
 
-        // Allocate state only for Compact mode (dedup + same-as-previous); Pretty and Array are stateless. The dense-array
-        // threshold of the previous-value store is a sizing hint for the number of distinct field ids, not a limit: larger ids
+        // Allocate state only for Compact mode (dedup + same-as-previous); Pretty and Array are stateless. The
+        // dense-array
+        // threshold of the previous-value store is a sizing hint for the number of distinct field ids, not a limit:
+        // larger ids
         // are handled by the growth/overflow paths.
         if (format == JsonExportFormat.Compact)
         {
             _State = new JsonExporterState(PreviousFieldStore.DenseThreshold);
         }
 
-        // The flat shapes write the full name of every field, so only the compact field tree depends on one stack's field ids.
+        // The flat shapes write the full name of every field, so only the compact field tree depends on one stack's
+        // field ids.
         _IsCompactTree = _State is not null && _Stage is null;
     }
 
@@ -161,10 +183,14 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     public static Builder CreateBuilder() => new();
 
     /// <summary>
-    /// The content written when <see cref="Builder.WithContent"/> is not called: the field tree of every packet (the hierarchy
-    /// shape), without frame bytes (see <see cref="ExportContent.FrameBytes"/>; every shape and style writes them as the
-    /// <c>frame_bytes</c> key on request) and without additional buffers (see <see cref="ExportContent.Buffers"/>; every shape and
-    /// style writes them as the <c>buffers</c> key on request). The <c>Info</c> member decides whether the <c>info</c> key (<c>IN</c> in the compact
+    /// The content written when <see cref="Builder.WithContent"/> is not called: the field tree of every packet (the
+    /// hierarchy
+    /// shape), without frame bytes (see <see cref="ExportContent.FrameBytes"/>; every shape and style writes them as
+    /// the
+    /// <c>frame_bytes</c> key on request) and without additional buffers (see <see cref="ExportContent.Buffers"/>;
+    /// every shape and
+    /// style writes them as the <c>buffers</c> key on request). The <c>Info</c> member decides whether the <c>info</c>
+    /// key (<c>IN</c> in the compact
     /// format) is written, in every shape and style.
     /// </summary>
     public static ExportContent DefaultContent { get; } = new() { Shape = ExportShape.Hierarchy };
@@ -175,7 +201,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The hierarchy shape demands the field tree; the flat shapes a tree-free parse with the collector, so only the selected (or
+    /// The hierarchy shape demands the field tree; the flat shapes a tree-free parse with the collector, so only the
+    /// selected (or
     /// all) fields are delivered and texts are built only when the content asks for them.
     /// </remarks>
     public ParseDemand ParseDemand
@@ -257,8 +284,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         _Started = true;
 
-        // An open failure (bad path, missing directory, access denied) or a missing stream goes through the normal error
-        // path instead of escaping from OnPacket. A disposed exporter (output already null, above) stays silent so a late
+        // An open failure (bad path, missing directory, access denied) or a missing stream goes through the normal
+        // error
+        // path instead of escaping from OnPacket. A disposed exporter (output already null, above) stays silent so a
+        // late
         // call does not start an error loop.
         if (!_Output.TryGetOrCreateUnderlyingStream(out _, out string openFailure))
         {
@@ -288,8 +317,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         return true;
     }
 
-    /// <summary>Latches the fatal state for a failed start, counts it, and raises <see cref="ItemSkipped"/> as item 0.</summary>
-    /// <param name="kind">What failed: the output could not be opened or written, or the header could not be produced.</param>
+    /// <summary>Latches the fatal state for a failed start, counts it, and raises <see cref="ItemSkipped"/> as item
+    /// 0.</summary>
+    /// <param name="kind">What failed: the output could not be opened or written, or the header could not be
+    /// produced.</param>
     /// <param name="message">Human-readable reason, passed to the event.</param>
     private void _ReportStartFailure(ExportErrorKind kind, string message)
     {
@@ -330,10 +361,13 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
     /// <summary>
     /// Writes the closing bracket and flushes. Starts first for an empty export so it produces <c>"[\n]\n"</c>, a valid
-    /// empty JSON array. The closing bracket is guarded by <see cref="_ClosingBracketWritten"/> so it is written at most
+    /// empty JSON array. The closing bracket is guarded by <see cref="_ClosingBracketWritten"/> so it is written at
+    /// most
     /// once. A repeated <see cref="OnFinish"/> after a failed first attempt reaches this method again, but the first
-    /// attempt already released the output (<see cref="_DisposeOutput"/> clears the output reference), so the bracket is
-    /// not retried and the file stays incomplete; the failure was reported through <see cref="ItemSkipped"/> on the first call.
+    /// attempt already released the output (<see cref="_DisposeOutput"/> clears the output reference), so the bracket
+    /// is
+    /// not retried and the file stays incomplete; the failure was reported through <see cref="ItemSkipped"/> on the
+    /// first call.
     /// </summary>
     private void _FinalizeFile()
     {
@@ -360,7 +394,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <summary>Returns the pooled chunks of the row stage (a no-op for the hierarchy shape).</summary>
     private void _DisposeStage() => _Stage?.Dispose();
 
-    /// <summary>Forgets the stack of the compact export, so a finished exporter does not keep the stack alive.</summary>
+    /// <summary>Forgets the stack of the compact export, so a finished exporter does not keep the stack
+    /// alive.</summary>
     private void _ReleaseCompactStack() => _CompactStack = null;
 
     /// <summary>Disposes the output once (closes the stream unless the caller owns it).</summary>
@@ -371,7 +406,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         output?.Dispose();
     }
 
-    /// <summary>Error channel of the finish sequence: marks the error, counts it, and raises <see cref="ItemSkipped"/>.</summary>
+    /// <summary>Error channel of the finish sequence: marks the error, counts it, and raises
+    /// <see cref="ItemSkipped"/>.</summary>
     /// <param name="kind">What failed during the finish sequence.</param>
     /// <param name="message">Human-readable reason, passed to the event.</param>
     private void _ReportFinishError(ExportErrorKind kind, string message)
@@ -423,13 +459,16 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <summary>Serializes and outputs a single packet.</summary>
     /// <param name="packet">The packet to write.</param>
     /// <returns>
-    /// <see langword="false"/> when the driver should stop: the target count is reached, a packet of another stack arrived, or a
-    /// skipped packet is fatal in <see cref="ErrorToleranceMode.Strict"/> mode; <see langword="true"/> otherwise (also for a
+    /// <see langword="false"/> when the driver should stop: the target count is reached, a packet of another stack
+    /// arrived, or a
+    /// skipped packet is fatal in <see cref="ErrorToleranceMode.Strict"/> mode; <see langword="true"/> otherwise (also
+    /// for a
     /// packet skipped in tolerant mode).
     /// </returns>
     private bool _HandlePacket(Packet packet)
     {
-        // Target reached: refuse the packet so the driver stops. IsFinished reports the same condition to polling callers.
+        // Target reached: refuse the packet so the driver stops. IsFinished reports the same condition to polling
+        // callers.
         if (_TargetPacketCount > 0 && PacketCount >= _TargetPacketCount)
         {
             return false;
@@ -437,8 +476,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         _InputIndex++;
 
-        // A field selection was resolved against one stack: its field ids name other fields in any other stack, so a packet of
-        // another stack would be written with the wrong fields and no error. It is refused as a fatal StackMismatch (the same rule
+        // A field selection was resolved against one stack: its field ids name other fields in any other stack, so a
+        // packet of
+        // another stack would be written with the wrong fields and no error. It is refused as a fatal StackMismatch
+        // (the same rule
         // as PBF, DuckDB, and Parquet); the rows of the earlier packets are still finished by OnFinish.
         if (_Content.Fields is not null && !ReferenceEquals(packet.Stack, _Content.Fields.Stack))
         {
@@ -446,18 +487,24 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             return false;
         }
 
-        // The compact field tree is a catalog: it names a field id once per document and elides repeated values by id. Field ids
-        // are dense per stack, so a packet of another stack (a session restart) would be read with the names of the first stack.
-        // The packet is refused as a fatal StackMismatch, like the catalog exporters; the earlier packets stay a valid document.
-        // The stack is remembered from the first packet that reached the file, so a packet that was skipped does not pin it.
+        // The compact field tree is a catalog: it names a field id once per document and elides repeated values by id.
+        // Field ids
+        // are dense per stack, so a packet of another stack (a session restart) would be read with the names of the
+        // first stack.
+        // The packet is refused as a fatal StackMismatch, like the catalog exporters; the earlier packets stay a valid
+        // document.
+        // The stack is remembered from the first packet that reached the file, so a packet that was skipped does not
+        // pin it.
         if (_IsCompactTree && _CompactStack is not null && !ReferenceEquals(packet.Stack, _CompactStack))
         {
             _ReportStackMismatch();
             return false;
         }
 
-        // A skip packet has no parsed field tree to serialize: an expected per-item failure, refused here without an exception and
-        // handled by the tolerance mode. Every exporter with a hierarchy shape reports the same kind and message. The flat shapes
+        // A skip packet has no parsed field tree to serialize: an expected per-item failure, refused here without an
+        // exception and
+        // handled by the tolerance mode. Every exporter with a hierarchy shape reports the same kind and message. The
+        // flat shapes
         // need no tree: their fields were staged while the packet was parsed.
         if (_Stage is null && !packet.HasFieldTree)
         {
@@ -469,8 +516,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             });
         }
 
-        // Flat shapes: commit what the observer staged for this packet, or walk the tree when the packet has one and nothing was
-        // staged (a pipeline without a parse plan). A packet that has neither is reported with the cause, before anything is
+        // Flat shapes: commit what the observer staged for this packet, or walk the tree when the packet has one and
+        // nothing was
+        // staged (a pipeline without a parse plan). A packet that has neither is reported with the cause, before
+        // anything is
         // written, so no separator is left dangling.
         if (_Stage is not null && !_TryPrepareFlat(packet, out ExportErrorKind stageKind, out string? stageMessage))
         {
@@ -484,7 +533,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         _Buffer.Reset();
 
-        // Comma + blank line separator between packets. It is written in front of a packet (not after it) and only when a
+        // Comma + blank line separator between packets. It is written in front of a packet (not after it) and only when
+        // a
         // packet was already written: PacketCount counts written packets only, so a skipped packet leaves neither a
         // dangling comma nor a missing one, and the closing bracket needs no special handling for the last element.
         if (PacketCount > 0 && _Format != JsonExportFormat.Lines)
@@ -503,7 +553,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // The compact writer updated its same-as-previous state while it serialized this packet, but the packet never
+            // The compact writer updated its same-as-previous state while it serialized this packet, but the packet
+            // never
             // reached the file. Forget that state so the next packet is written in full instead of referring to values
             // the file does not contain. Not needed for the other formats (they keep no state).
             _State?.Reset();
@@ -550,8 +601,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     }
 
     /// <summary>
-    /// A packet of another stack than the field selection's (or than the compact document's) arrived: latches the fatal state,
-    /// counts it, and raises <see cref="ItemSkipped"/> with <see cref="ExportErrorKind.StackMismatch"/>. The packet is not written.
+    /// A packet of another stack than the field selection's (or than the compact document's) arrived: latches the fatal
+    /// state,
+    /// counts it, and raises <see cref="ItemSkipped"/> with <see cref="ExportErrorKind.StackMismatch"/>. The packet is
+    /// not written.
     /// </summary>
     private void _ReportStackMismatch()
     {
@@ -571,8 +624,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     }
 
     /// <summary>
-    /// Makes the staged fields of <paramref name="packet"/> available in <see cref="_Stage"/>: either the observer staged them
-    /// during the parse of this packet (commit), or the packet has a field tree and is walked now. The same feed decision as the
+    /// Makes the staged fields of <paramref name="packet"/> available in <see cref="_Stage"/>: either the observer
+    /// staged them
+    /// during the parse of this packet (commit), or the packet has a field tree and is walked now. The same feed
+    /// decision as the
     /// other exporters of the flat shapes.
     /// </summary>
     /// <param name="packet">The packet about to be written.</param>
@@ -581,18 +636,24 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <returns><see langword="true"/> when the stage holds the fields of <paramref name="packet"/>.</returns>
     private bool _TryPrepareFlat(Packet packet, out ExportErrorKind kind, out string? message)
     {
-        // A tree packet whose fields this exporter did not stage is walked through the same collector, so both feeds give the same
-        // output; a failure of that walk (a faulty text) skips the packet. The commit rule: staged values belong to the packet only
-        // when the ids match and EndPacket reported completeness. Both live in the shared guarded feed of the row exporters.
-        return RowFeed.TryPrepare(_Stage!, _Collector!, packet, out kind, out message); // Invariant: stage and collector are created together.
+        // A tree packet whose fields this exporter did not stage is walked through the same collector, so both feeds
+        // give the same
+        // output; a failure of that walk (a faulty text) skips the packet. The commit rule: staged values belong to the
+        // packet only
+        // when the ids match and EndPacket reported completeness. Both live in the shared guarded feed of the row
+        // exporters.
+        return RowFeed.TryPrepare(_Stage!, _Collector!, packet, out kind,
+            out message); // Invariant: stage and collector are created together.
     }
 
     /// <summary>
     /// Handles a skipped packet: increments counters, fires the event in Tolerant mode,
     /// and returns false to abort in Strict mode.
     /// </summary>
-    /// <param name="error">The report of the skipped packet; raised through <see cref="ItemSkipped"/> in tolerant mode.</param>
-    /// <returns><see langword="false"/> in <see cref="ErrorToleranceMode.Strict"/> mode (the export stops); otherwise <see langword="true"/>.</returns>
+    /// <param name="error">The report of the skipped packet; raised through <see cref="ItemSkipped"/> in tolerant
+    /// mode.</param>
+    /// <returns><see langword="false"/> in <see cref="ErrorToleranceMode.Strict"/> mode (the export stops); otherwise
+    /// <see langword="true"/>.</returns>
     private bool _HandleSkip(ExportErrorEventArgs error)
     {
         // Saturating counters: a multi-billion-packet export must not wrap into negative counts.
@@ -623,7 +684,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
     /// <summary>Serializes one packet into <see cref="_Buffer"/> in the configured format.</summary>
     /// <param name="packet">The packet to serialize; a field tree packet unless a flat shape staged its fields.</param>
-    /// <exception cref="InvalidOperationException">The format is not one of the defined values (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The format is not one of the defined values (a broken
+    /// invariant).</exception>
     private void _SerializePacket(Packet packet)
     {
         if (_Stage is not null)
@@ -631,7 +693,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             bool indent = _Format == JsonExportFormat.Pretty;
             if (_Content.Shape == ExportShape.SelectedFields)
             {
-                FlatWriter.WriteSelected(packet, _Stage, _Content.Fields!, _Content, indent, ref _Buffer); // Invariant: SelectedFields content carries fields.
+                FlatWriter.WriteSelected(packet, _Stage, _Content.Fields!, _Content, indent,
+                    ref _Buffer); // Invariant: SelectedFields content carries fields.
             }
             else
             {
@@ -675,7 +738,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                     _Content.Buffers);
                 break;
             default:
-                // The builder rejects undefined values, so this is a bug (a cast enum that bypassed it). Writing nothing
+                // The builder rejects undefined values, so this is a bug (a cast enum that bypassed it). Writing
+                // nothing
                 // would produce an empty object for every packet.
                 _ThrowUndefinedFormat(_Format);
                 break;
@@ -683,7 +747,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     }
 
     /// <summary>
-    /// The configured format is not one of the defined values: a broken invariant (a cast enum that bypassed the builder check), reported
+    /// The configured format is not one of the defined values: a broken invariant (a cast enum that bypassed the
+    /// builder check), reported
     /// from a cold helper so the serializer has no throw site.
     /// </summary>
     /// <param name="format">The undefined value.</param>
@@ -693,7 +758,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     private static void _ThrowUndefinedFormat(JsonExportFormat format) =>
         throw new InvalidOperationException(Invariant($"Undefined JSON export format {(int)format}."));
 
-    /// <summary>Writes bytes to the output's stream and updates <see cref="_CommittedBytes"/>; nothing when the output is gone.</summary>
+    /// <summary>Writes bytes to the output's stream and updates <see cref="_CommittedBytes"/>; nothing when the output
+    /// is gone.</summary>
     /// <param name="data">The bytes to write.</param>
     private void _WriteDirect(ReadOnlySpan<byte> data)
     {
@@ -720,13 +786,17 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     #region Builder
 
     /// <summary>
-    /// Fluent builder for constructing a <see cref="JsonExporter"/>. Not thread-safe: configure it from one thread; setters return the
+    /// Fluent builder for constructing a <see cref="JsonExporter"/>. Not thread-safe: configure it from one thread;
+    /// setters return the
     /// builder itself.
     /// </summary>
     /// <remarks>
-    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last call before
-    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no resource.
-    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder, because a
+    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last
+    /// call before
+    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no
+    /// resource.
+    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder,
+    /// because a
     /// second <c>Build</c> hands both exporters the same output.
     /// </remarks>
     public sealed class Builder
@@ -755,10 +825,12 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         /// <summary>What the export contains.</summary>
         private ExportContent _Content = DefaultContent;
 
-        /// <summary>Sets the output to a file path with a 4 MiB buffer. The file is created lazily on the first write.</summary>
+        /// <summary>Sets the output to a file path with a 4 MiB buffer. The file is created lazily on the first
+        /// write.</summary>
         /// <param name="path">Absolute or relative path of the output file.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or contains invalid path characters.</exception>
+        /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or contains invalid path
+        /// characters.</exception>
         public Builder ToFile(string path)
         {
             _Output = ExportOutput.File(path);
@@ -780,7 +852,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
 
         /// <summary>
-        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its first packet
+        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its
+        /// first packet
         /// and never learns where it lands.
         /// </summary>
         /// <param name="target">The target; a refused entry becomes an export error of the first packet.</param>
@@ -829,7 +902,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         /// <summary>Sets the JSON output format.</summary>
         /// <param name="format">The JSON style; a defined <see cref="JsonExportFormat"/> member.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not a defined <see cref="JsonExportFormat"/>.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not a defined
+        /// <see cref="JsonExportFormat"/>.</exception>
         public Builder WithFormat(JsonExportFormat format)
         {
             // A cast integer would otherwise select no writer and every packet would come out empty.
@@ -879,16 +953,19 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
 
         /// <summary>
-        /// Sets what the export contains: the shape (selected fields, all fields, or the field tree), the selected fields, and the
+        /// Sets what the export contains: the shape (selected fields, all fields, or the field tree), the selected
+        /// fields, and the
         /// optional members (info, custom representation and text). Defaults to <see cref="DefaultContent"/>.
         /// </summary>
         /// <param name="content">
-        /// The content; <c>FrameBytes</c> adds the <c>frame_bytes</c> key (standard Base64) to every packet, and <c>Buffers</c> adds the
+        /// The content; <c>FrameBytes</c> adds the <c>frame_bytes</c> key (standard Base64) to every packet, and
+        /// <c>Buffers</c> adds the
         /// <c>buffers</c> key (index and Base64 bytes of each additional buffer) to every packet that has one.
         /// </param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
-        /// <exception cref="ArgumentException">The shape and the fields do not match (<see cref="ExportContent.TryValidateShape"/>).</exception>
+        /// <exception cref="ArgumentException">The shape and the fields do not match
+        /// (<see cref="ExportContent.TryValidateShape"/>).</exception>
         public Builder WithContent(ExportContent content)
         {
             ArgumentNullException.ThrowIfNull(content);
@@ -902,7 +979,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
 
         /// <summary>Sets the cancellation token for cooperative shutdown.</summary>
-        /// <param name="cancellationToken">The token; once cancelled, <see cref="OnPacket"/> returns <see langword="false"/>.</param>
+        /// <param name="cancellationToken">The token; once cancelled, <see cref="OnPacket"/> returns
+        /// <see langword="false"/>.</param>
         /// <returns>This builder.</returns>
         public Builder WithCancellationToken(CancellationToken cancellationToken)
         {

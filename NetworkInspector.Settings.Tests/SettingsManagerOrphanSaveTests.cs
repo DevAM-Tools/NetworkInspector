@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
-/// <summary>A save keeps the values of settings that are not registered in the run (for example a plugin that is not loaded).</summary>
+/// <summary>A save keeps the values of settings that are not registered in the run (for example a plugin that is not
+/// loaded).</summary>
 internal sealed class SettingsManagerOrphanSaveTests
 {
     private static string _Name(int group) => "g" + group.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Saves one setting and tries again when another writer holds the folder lock for its whole two-second budget. The lock
-    /// polls without fairness, so on a loaded machine a writer can run out of its budget; the documented answer is "try again".
+    /// Saves one setting and tries again when another writer holds the folder lock for its whole two-second budget. The
+    /// lock
+    /// polls without fairness, so on a loaded machine a writer can run out of its budget; the documented answer is "try
+    /// again".
     /// The tests that use this prove that no record is lost, not how long the lock takes.
     /// </summary>
     /// <param name="manager">The manager that saves.</param>
@@ -48,7 +52,8 @@ internal sealed class SettingsManagerOrphanSaveTests
             manager.Save();
         }
 
-        // The orphaned group file stays although the manifest listed it as owned, and the orphan inside a registered group
+        // The orphaned group file stays although the manifest listed it as owned, and the orphan inside a registered
+        // group
         // is written back next to the new value.
         JsonObject sample = folder.ReadJson("sample.json");
         JsonObject tcp = folder.ReadJson("tcp.json");
@@ -113,7 +118,8 @@ internal sealed class SettingsManagerOrphanSaveTests
         manager.ApplyChanges();
 
         // Eight writers record their group file at the same time; none of the records may be lost.
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(group => Task.Run(() => _SaveChangedWithRetry(manager, _Name(group) + ".x"))));
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(group => Task.Run(() => _SaveChangedWithRetry(manager, _Name(
+            group) + ".x"))));
         for (int group = 0; group < 8; group++)
         {
             Setting setting = manager.GetSetting(_Name(group) + ".x") ?? throw new InvalidOperationException("missing");
@@ -193,7 +199,8 @@ internal sealed class SettingsManagerOrphanSaveTests
         second.RegisterSetting(Setting.I64("b.x", "X", "b", 1));
         second.Load();
 
-        // Both values return to their defaults, so both owned files are stale and the save would delete them. The second file is
+        // Both values return to their defaults, so both owned files are stale and the save would delete them. The
+        // second file is
         // damaged after the load, like a hand edit made while the application runs.
         second.ResetAllToDefaults();
         const string damaged = "{ \"b.x\": 6, damaged";

@@ -1,18 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng;
 
 /// <summary>
-/// Configuration options for <see cref="PcapngSource"/> and <see cref="PcapngStreamSource"/>. Immutable after initialisation;
+/// Configuration options for <see cref="PcapngSource"/> and <see cref="PcapngStreamSource"/>. Immutable after
+/// initialisation;
 /// safe to share between sources and threads.
-/// Stream readers use <see cref="ErrorTolerance"/>, <see cref="FrameSlabSize"/>, and the limits <see cref="MaxBlockSize"/>,
-/// <see cref="MaxRecordSize"/>, <see cref="MaxRecordSizeWithoutSnapLength"/>, and <see cref="MaxInterfaces"/>; they ignore
+/// Stream readers use <see cref="ErrorTolerance"/>, <see cref="FrameSlabSize"/>, and the limits
+/// <see cref="MaxBlockSize"/>,
+/// <see cref="MaxRecordSize"/>, <see cref="MaxRecordSizeWithoutSnapLength"/>, and <see cref="MaxInterfaces"/>; they
+/// ignore
 /// the file-only members (<see cref="ScanMode"/>, <see cref="MaxPreloadSize"/>, <see cref="MaxReportedSkips"/>,
 /// <see cref="UiName"/>).
 /// </summary>
 /// <remarks>
 /// Every trust-boundary bound is a <see cref="LimitValue"/> of a limit that <see cref="PcapngSource"/> declares (its
-/// <c>…Limit</c> properties, for PCAPNG and legacy PCAP alike); the default is the default of the declaration, an <c>init</c>
+/// <c>…Limit</c> properties, for PCAPNG and legacy PCAP alike); the default is the default of the declaration, an
+/// <c>init</c>
 /// accessor refuses a value outside its range with the refusal text of the declaration, and <c>0</c> never means off. A
 /// source reads the values once when it opens.
 /// </remarks>
@@ -58,12 +63,14 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     /// <summary>
     /// The largest file in bytes that is read into memory (limit <see cref="PcapngSource.MaxPreloadSizeLimit"/>,
     /// <c>pcapng.maxPreloadSize</c>, default 256 MiB). Larger files use memory-mapped I/O; so do files above
-    /// <see cref="Array.MaxLength"/> bytes, whatever the value. <c>0</c> preloads only empty files; <see cref="LimitValue.Off"/>
+    /// <see cref="Array.MaxLength"/> bytes, whatever the value. <c>0</c> preloads only empty files;
+    /// <see cref="LimitValue.Off"/>
     /// preloads every file that fits one array.
     /// <para>
     /// Trade-off: a preloaded file lives on the managed heap as one array, and its frames alias that array (zero-copy);
     /// a memory-mapped file keeps its bytes off the managed heap and copies each frame out of the mapping. A larger
-    /// value therefore spends memory (the whole file) to save the copy; a smaller one bounds the heap a single open can claim.
+    /// value therefore spends memory (the whole file) to save the copy; a smaller one bounds the heap a single open can
+    /// claim.
     /// </para>
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -99,7 +106,8 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     private readonly LimitValue _MaxPreloadSize = PcapngSource.MaxPreloadSizeLimit.DefaultValue;
 
     /// <summary>
-    /// The largest PCAPNG block that is read (limit <see cref="PcapngSource.MaxBlockSizeLimit"/>, <c>pcapng.maxBlockSize</c>,
+    /// The largest PCAPNG block that is read (limit <see cref="PcapngSource.MaxBlockSizeLimit"/>,
+    /// <c>pcapng.maxBlockSize</c>,
     /// default 134,348,832 bytes, range 4 KiB to 2,147,483,644). A larger block is skipped and reported.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -114,8 +122,10 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     private readonly LimitValue _MaxBlockSize = PcapngSource.MaxBlockSizeLimit.DefaultValue;
 
     /// <summary>
-    /// The largest packet record of a legacy PCAP file that is read (limit <see cref="PcapngSource.MaxRecordSizeLimit"/>,
-    /// <c>pcap.maxRecordSize</c>, default 134,348,832 bytes, range 4 KiB to <see cref="Array.MaxLength"/>). A larger record is
+    /// The largest packet record of a legacy PCAP file that is read (limit
+    /// <see cref="PcapngSource.MaxRecordSizeLimit"/>,
+    /// <c>pcap.maxRecordSize</c>, default 134,348,832 bytes, range 4 KiB to <see cref="Array.MaxLength"/>). A larger
+    /// record is
     /// skipped and reported.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -131,8 +141,10 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
 
     /// <summary>
     /// The largest packet record of a legacy PCAP file whose header declares no snap length (limit
-    /// <see cref="PcapngSource.MaxRecordSizeWithoutSnapLengthLimit"/>, <c>pcap.maxRecordSizeWithoutSnapLength</c>, default
-    /// 262,144 bytes, range 65,535 to <see cref="Array.MaxLength"/>). The smaller of it and <see cref="MaxRecordSize"/> applies.
+    /// <see cref="PcapngSource.MaxRecordSizeWithoutSnapLengthLimit"/>, <c>pcap.maxRecordSizeWithoutSnapLength</c>,
+    /// default
+    /// 262,144 bytes, range 65,535 to <see cref="Array.MaxLength"/>). The smaller of it and <see cref="MaxRecordSize"/>
+    /// applies.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
     public LimitValue MaxRecordSizeWithoutSnapLength
@@ -143,12 +155,16 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
             PcapngSource.MaxRecordSizeWithoutSnapLengthLimit, value, nameof(MaxRecordSizeWithoutSnapLength));
     }
 
-    /// <summary>Backing field of <see cref="MaxRecordSizeWithoutSnapLength"/>; validated by the <c>init</c> accessor.</summary>
-    private readonly LimitValue _MaxRecordSizeWithoutSnapLength = PcapngSource.MaxRecordSizeWithoutSnapLengthLimit.DefaultValue;
+    /// <summary>Backing field of <see cref="MaxRecordSizeWithoutSnapLength"/>; validated by the <c>init</c>
+    /// accessor.</summary>
+    private readonly LimitValue _MaxRecordSizeWithoutSnapLength = PcapngSource.MaxRecordSizeWithoutSnapLengthLimit
+        .DefaultValue;
 
     /// <summary>
-    /// How many interface description blocks a PCAPNG file or stream may declare over all sections, broken ones included
-    /// (limit <see cref="PcapngSource.MaxInterfacesLimit"/>, <c>pcapng.maxInterfaces</c>, default 1,048,576). Reading stops
+    /// How many interface description blocks a PCAPNG file or stream may declare over all sections, broken ones
+    /// included
+    /// (limit <see cref="PcapngSource.MaxInterfacesLimit"/>, <c>pcapng.maxInterfaces</c>, default 1,048,576). Reading
+    /// stops
     /// at the first block above it, with a report.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -172,7 +188,8 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
     {
         get => _LiveMaxReportedSkips?.Value
             ?? _MaxReportedSkips;
-        init => _MaxReportedSkips = LimitOptionValue.Check(PcapngSource.MaxReportedSkipsLimit, value, nameof(MaxReportedSkips));
+        init => _MaxReportedSkips = LimitOptionValue.Check(PcapngSource.MaxReportedSkipsLimit, value, nameof(
+            MaxReportedSkips));
     }
 
     /// <summary>Backing field of <see cref="MaxReportedSkips"/>; validated by the <c>init</c> accessor.</summary>
@@ -202,7 +219,8 @@ public sealed class PcapngSourceOptions : IFileSourceOptions
         init => _FrameSlabSize = FrameSlabAllocator.ValidateOption(value);
     }
 
-    /// <summary>Backing field of <see cref="FrameSlabSize"/>; validated by <see cref="FrameSlabAllocator.ValidateOption"/>.</summary>
+    /// <summary>Backing field of <see cref="FrameSlabSize"/>; validated by
+    /// <see cref="FrameSlabAllocator.ValidateOption"/>.</summary>
     private readonly int _FrameSlabSize;
 
     #endregion

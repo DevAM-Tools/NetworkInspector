@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -80,7 +81,8 @@ public readonly struct CreatedStack<TStack, TTrailer, TInterceptor>
 
     #region Construction and builds
 
-    /// <summary>Creates a created stack and reads its layout once.  Internal — produced by <see cref="FrameStack"/>.</summary>
+    /// <summary>Creates a created stack and reads its layout once.  Internal — produced by
+    /// <see cref="FrameStack"/>.</summary>
     /// <param name="values">Fully configured layer values.</param>
     /// <param name="trailer">Trailer.</param>
     /// <param name="interceptor">Interceptor.</param>

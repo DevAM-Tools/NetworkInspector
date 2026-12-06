@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
-/// Constants of the sample wire format, shared by the protocol, the heuristic parser, the post-parser, and the frame writer
+/// Constants of the sample wire format, shared by the protocol, the heuristic parser, the post-parser, and the frame
+/// writer
 /// so that they cannot drift apart. The 14-byte payload is: magic <c>NIS1</c> (4), counter (8, big endian), gear (1),
 /// speed (1).
 /// </summary>

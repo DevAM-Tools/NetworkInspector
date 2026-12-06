@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -14,10 +15,12 @@ internal sealed class Icmpv6NdpOptionTests
     private static readonly byte[] _Target = [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01];
     private static readonly byte[] _Mac = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55];
 
-    /// <summary>An option whose length byte is zero: invalid, and the cause of an endless loop in a naive option walk.</summary>
+    /// <summary>An option whose length byte is zero: invalid, and the cause of an endless loop in a naive option
+    /// walk.</summary>
     private static readonly byte[] _ZeroLengthOption = [1, 0, 0, 0, 0, 0, 0, 0];
 
-    /// <summary>Builds a generic option of <paramref name="units"/> 8-byte units with the given content from byte 2 on.</summary>
+    /// <summary>Builds a generic option of <paramref name="units"/> 8-byte units with the given content from byte 2
+    /// on.</summary>
     private static byte[] _Option(byte type, byte units, params byte[] content)
     {
         byte[] option = new byte[units * 8];
@@ -27,7 +30,8 @@ internal sealed class Icmpv6NdpOptionTests
         return option;
     }
 
-    /// <summary>Encodes a domain name in uncompressed DNS wire format: each label with its length byte, ended by a zero byte.</summary>
+    /// <summary>Encodes a domain name in uncompressed DNS wire format: each label with its length byte, ended by a zero
+    /// byte.</summary>
     private static byte[] _DnsName(params string[] labels)
     {
         List<byte> name = [];
@@ -41,16 +45,19 @@ internal sealed class Icmpv6NdpOptionTests
         return [.. name];
     }
 
-    /// <summary>Builds a Router Advertisement frame whose flags byte is <paramref name="flags"/> and whose options are <paramref name="options"/>.</summary>
+    /// <summary>Builds a Router Advertisement frame whose flags byte is <paramref name="flags"/> and whose options are
+    /// <paramref name="options"/>.</summary>
     private static byte[] _RouterAdvertisementFrame(byte flags, params byte[][] options)
     {
-        byte[] body = Icmpv6PacketBuilder.BuildRouterAdvertisementBody(64, false, false, 1800, 0, 0, [.. options.SelectMany(static o => o)]);
+        byte[] body = Icmpv6PacketBuilder.BuildRouterAdvertisementBody(64, false, false, 1800, 0, 0, [.. options
+            .SelectMany(static o => o)]);
         body[1] = flags;
         return Icmpv6PacketBuilder.Build(134, 0, body);
     }
 
     private static byte[] _RouterSolicitationFrame(params byte[][] options) =>
-        Icmpv6PacketBuilder.Build(133, 0, Icmpv6PacketBuilder.BuildRouterSolicitationBody([.. options.SelectMany(static o => o)]));
+        Icmpv6PacketBuilder.Build(133, 0, Icmpv6PacketBuilder.BuildRouterSolicitationBody([.. options.SelectMany(
+            static o => o)]));
 
     #region Flag bytes
 
@@ -234,7 +241,8 @@ internal sealed class Icmpv6NdpOptionTests
         byte[] option = _Option(4, 2);
         byte[] quoted = [1, 2, 3, 4, 5, 6, 7, 8];
         quoted.CopyTo(option, 8);
-        byte[] frame = Icmpv6PacketBuilder.Build(137, 0, Icmpv6PacketBuilder.BuildRedirectBody(_Target, _Target, option));
+        byte[] frame = Icmpv6PacketBuilder.Build(137, 0, Icmpv6PacketBuilder.BuildRedirectBody(_Target, _Target,
+            option));
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
@@ -247,7 +255,8 @@ internal sealed class Icmpv6NdpOptionTests
     [Test]
     public async Task RedirectedHeaderOptionWithoutAPacketHasNoContentField()
     {
-        byte[] frame = Icmpv6PacketBuilder.Build(137, 0, Icmpv6PacketBuilder.BuildRedirectBody(_Target, _Target, _Option(4, 1)));
+        byte[] frame = Icmpv6PacketBuilder.Build(137, 0, Icmpv6PacketBuilder.BuildRedirectBody(_Target, _Target,
+            _Option(4, 1)));
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
@@ -275,7 +284,8 @@ internal sealed class Icmpv6NdpOptionTests
             await ProtocolTestHelper.AssertDisplayText(stack, packet, "icmpv6.opt.advertisement_interval", "10000 ms").ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, packet, "icmpv6.opt.home_agent_preference", 5).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, packet, "icmpv6.opt.home_agent_lifetime", 1000).ConfigureAwait(false);
-            await ProtocolTestHelper.AssertBytesField(stack, packet, "icmpv6.opt.nonce", [0xCA, 0xFE, 0xBA, 0xBE, 0x01, 0x02]).ConfigureAwait(false);
+            await ProtocolTestHelper.AssertBytesField(stack, packet, "icmpv6.opt.nonce", [0xCA, 0xFE, 0xBA, 0xBE, 0x01, 0x02])
+                .ConfigureAwait(false);
             await ProtocolTestHelper.AssertBytesField(stack, packet, "icmpv6.opt.efo", [0x80, 0, 0, 0, 0, 0]).ConfigureAwait(false);
             await ProtocolTestHelper.AssertStringField(stack, packet, "icmpv6.opt.captive_portal", "https://portal.example").ConfigureAwait(false);
         }
@@ -432,7 +442,8 @@ internal sealed class Icmpv6NdpOptionTests
         }
     }
 
-    /// <summary>Patches the hop limit of the IPv6 header of an Ethernet + IPv6 frame (byte 7 of the IPv6 header).</summary>
+    /// <summary>Patches the hop limit of the IPv6 header of an Ethernet + IPv6 frame (byte 7 of the IPv6
+    /// header).</summary>
     private static byte[] _WithHopLimit(byte[] frame, byte hopLimit)
     {
         byte[] copy = (byte[])frame.Clone();
@@ -469,7 +480,8 @@ internal sealed class Icmpv6NdpOptionTests
     [Test]
     public async Task NeighborDiscoveryMessageWithHopLimit255HasNoHopLimitError()
     {
-        byte[] frame = _WithHopLimit(Icmpv6PacketBuilder.Build(135, 0, Icmpv6PacketBuilder.BuildNeighborSolicitationBody(_Target, [])), 255);
+        byte[] frame = _WithHopLimit(Icmpv6PacketBuilder.Build(135, 0, Icmpv6PacketBuilder
+            .BuildNeighborSolicitationBody(_Target, [])), 255);
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
@@ -509,7 +521,8 @@ internal sealed class Icmpv6NdpOptionTests
     [Test]
     public async Task TruncatedNeighborSolicitationRecordsNoTargetGroup()
     {
-        // 19 body bytes: one short of the 20 a Neighbor Solicitation needs, so neither the eager index nor the lazy parse
+        // 19 body bytes: one short of the 20 a Neighbor Solicitation needs, so neither the eager index nor the lazy
+        // parse
         // may announce or emit a target.
         byte[] frame = Icmpv6PacketBuilder.Build(135, 0, new byte[19]);
 
@@ -528,7 +541,8 @@ internal sealed class Icmpv6NdpOptionTests
     [Test]
     public async Task TargetAddressTextCarriesTheLabelAndTheFormattedAddress()
     {
-        byte[] frame = Icmpv6PacketBuilder.Build(135, 0, Icmpv6PacketBuilder.BuildNeighborSolicitationBody(_Target, []));
+        byte[] frame = Icmpv6PacketBuilder.Build(135, 0, Icmpv6PacketBuilder.BuildNeighborSolicitationBody(_Target,
+            []));
 
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)
@@ -541,7 +555,8 @@ internal sealed class Icmpv6NdpOptionTests
     public async Task NeighborSolicitationInfoNamesTheTargetAndTheSender()
     {
         byte[] option = Icmpv6PacketBuilder.BuildLinkLayerAddressOption(1, _Mac);
-        byte[] frame = Icmpv6PacketBuilder.Build(135, 0, Icmpv6PacketBuilder.BuildNeighborSolicitationBody(_Target, option));
+        byte[] frame = Icmpv6PacketBuilder.Build(135, 0, Icmpv6PacketBuilder.BuildNeighborSolicitationBody(_Target,
+            option));
 
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)
@@ -554,7 +569,8 @@ internal sealed class Icmpv6NdpOptionTests
     public async Task NeighborAdvertisementInfoShowsTheTargetFlagsAndTheAddress()
     {
         byte[] option = Icmpv6PacketBuilder.BuildLinkLayerAddressOption(2, _Mac);
-        byte[] frame = Icmpv6PacketBuilder.Build(136, 0, Icmpv6PacketBuilder.BuildNeighborAdvertisementBody(false, true, true, _Target, option));
+        byte[] frame = Icmpv6PacketBuilder.Build(136, 0, Icmpv6PacketBuilder.BuildNeighborAdvertisementBody(false, true,
+            true, _Target, option));
 
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)
@@ -596,9 +612,11 @@ internal sealed class Icmpv6NdpOptionTests
     {
         byte[] dnssl = _Option(31, 3, 0, 0, 0, 0, 0x02, 0x58, 3, (byte)'a', (byte)'b', (byte)'c', 0);
         await ConcurrentMaterialization.AssertMatchesSingleThreadedResult(
-            _RouterAdvertisementFrame(0xA8, Icmpv6PacketBuilder.BuildMtuOption(1500), dnssl, Icmpv6PacketBuilder.BuildLinkLayerAddressOption(1, _Mac)),
+            _RouterAdvertisementFrame(0xA8, Icmpv6PacketBuilder.BuildMtuOption(1500), dnssl, Icmpv6PacketBuilder
+                .BuildLinkLayerAddressOption(1, _Mac)),
             Icmpv6PacketBuilder.Build(
-                135, 0, Icmpv6PacketBuilder.BuildNeighborSolicitationBody(_Target, Icmpv6PacketBuilder.BuildLinkLayerAddressOption(1, _Mac))),
+                135, 0, Icmpv6PacketBuilder.BuildNeighborSolicitationBody(_Target, Icmpv6PacketBuilder
+                    .BuildLinkLayerAddressOption(1, _Mac))),
             _RouterAdvertisementFrame(0, _ZeroLengthOption)).ConfigureAwait(false);
     }
 

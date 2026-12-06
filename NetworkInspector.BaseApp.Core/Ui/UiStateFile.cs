@@ -1,24 +1,36 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Ui;
 
 /// <summary>
-/// The file <c>{settings}/ui-state.json</c>: the open page, the dashboard, the details shares, and the application's parts, saved
-/// a second after a change and at exit, restored at the start. Only a composition with a window (<see cref="StartMode.Web"/>,
-/// <see cref="StartMode.Desktop"/>) restores and saves: a one-shot tool or an agent-only run would overwrite newer state that a
+/// The file <c>{settings}/ui-state.json</c>: the open page, the dashboard, the details shares, and the application's
+/// parts, saved
+/// a second after a change and at exit, restored at the start. Only a composition with a window
+/// (<see cref="StartMode.Web"/>,
+/// <see cref="StartMode.Desktop"/>) restores and saves: a one-shot tool or an agent-only run would overwrite newer
+/// state that a
 /// running window saved.
 /// </summary>
-/// <remarks>Format: <c>{"formatVersion":1,"page":{"id":…,"parameters":{…}},"dashboard":[{"widget":1,"type":…,"share":1.0,
-/// "placement":"docked","color":3,"state":{…},"stateVersion":2}],"detailsShares":{"messages":0.4},"parts":{"name":…}}</c>; <c>color</c>
-/// is optional (1 to <see cref="DataPalette.Count"/>, written only when set), so a file without it reads as before and an older
+/// <remarks>
+/// Format: <c>{"formatVersion":1,"page":{"id":…,"parameters":{…}},"dashboard":[{"widget":1,"type":…,"share":1.0,
+/// "placement":"docked","color":3,"state":{…},"stateVersion":2}],"detailsShares":{"messages":0.4},
+/// "parts":{"name":…}}</c>;
+/// <c>color</c>
+/// is optional (1 to <see cref="DataPalette.Count"/>, written only when set), so a file without it reads as before and
+/// an older
 /// reader skips it. <c>state</c> and <c>stateVersion</c> are written only for a persistent widget type
-/// (<see cref="PersistentWidgetType{TState}"/>) and for a type no one registered this run; a state without <c>stateVersion</c> is
+/// (<see cref="PersistentWidgetType{TState}"/>) and for a type no one registered this run; a state without
+/// <c>stateVersion</c> is
 /// version 1. <c>detailsShares</c> is optional too (keys in ordinal order); a file without it reads as
 /// <see cref="DetailsShares.Empty"/>, so the format version stays 1.
-/// <para>Thread safety: the save timer and the shutdown may save at the same time; each writes its own temporary file and moves it
+/// <para>Thread safety: the save timer and the shutdown may save at the same time; each writes its own temporary file
+/// and moves it
 /// into place (the last move wins with a complete file). The once-per-run Warning flags are atomic.</para>
-/// <para>Security: the file is input a person can edit: bounded by <c>ui.stateFileSize</c> before any byte is read, nesting depth
-/// 64, strict typed reads of every entry. Threat: a hostile file crashes the start or exhausts memory. Rejected: trusting the file
+/// <para>Security: the file is input a person can edit: bounded by <c>ui.stateFileSize</c> before any byte is read,
+/// nesting depth
+/// 64, strict typed reads of every entry. Threat: a hostile file crashes the start or exhausts memory. Rejected:
+/// trusting the file
 /// (it is plain text in the user's folder). Residual risk: none beyond the size limit.</para></remarks>
 internal sealed class UiStateFile
 {
@@ -60,8 +72,11 @@ internal sealed class UiStateFile
     /// <summary>The details shares per page.</summary>
     private readonly DetailsSharesState _Details;
 
-    /// <summary>The longest page id of a restored details share; a longer key is a hostile or damaged entry. Sync: the length check
-    /// of <c>page</c> in <see cref="UiCommands.ResizeDetails"/> (256), so the file keeps exactly what the command can store.</summary>
+    /// <summary>
+    /// The longest page id of a restored details share; a longer key is a hostile or damaged entry. Sync: the length
+    /// check
+    /// of <c>page</c> in <see cref="UiCommands.ResizeDetails"/> (256), so the file keeps exactly what the command can
+    /// store.</summary>
     private const int _MaxPageIdLength = 256;
 
     /// <summary>Live <c>ui.stateFileSize</c>.</summary>
@@ -79,9 +94,11 @@ internal sealed class UiStateFile
     /// <summary>1 after the save failure was reported.</summary>
     private int _SaveReported;
 
-    /// <summary>Test seam: called on the saving thread after the temporary file is complete and flushed, before it replaces the file;
+    /// <summary>Test seam: called on the saving thread after the temporary file is complete and flushed, before it
+    /// replaces the file;
     /// a test holds a save here to end the run in the middle of it. Null in every run of an application.</summary>
-    /// <remarks>Set before the save it holds (the test sets it, then sends the stop signal that starts the save).</remarks>
+    /// <remarks>Set before the save it holds (the test sets it, then sends the stop signal that starts the
+    /// save).</remarks>
     internal Action? BeforeMove { get; set; }
 
     /// <summary>Creates the file of one composition.</summary>
@@ -94,7 +111,8 @@ internal sealed class UiStateFile
     /// <param name="limit">Live <c>ui.stateFileSize</c>.</param>
     /// <param name="messages">The hub.</param>
     /// <param name="time">The clock of the save timer.</param>
-    internal UiStateFile(string folder, StartMode mode, UiStateStore store, PageRegistry pages, DashboardState dashboard, DetailsSharesState details,
+    internal UiStateFile(string folder, StartMode mode, UiStateStore store, PageRegistry pages,
+        DashboardState dashboard, DetailsSharesState details,
         Limit limit, IMessageSink messages, TimeProvider time)
     {
         _Path = Path.Combine(folder, FileName);
@@ -107,7 +125,8 @@ internal sealed class UiStateFile
         _Messages = messages;
         if (_Active)
         {
-            _Timer = time.CreateTimer(static state => ((UiStateFile)state!)._OnTimer(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _Timer = time.CreateTimer(static state => ((UiStateFile)state!)._OnTimer(), this, Timeout.InfiniteTimeSpan,
+                Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -115,7 +134,8 @@ internal sealed class UiStateFile
 
     #region Save
 
-    /// <summary>Saves one second after the first change of a burst; later changes of the burst join that save.</summary>
+    /// <summary>Saves one second after the first change of a burst; later changes of the burst join that
+    /// save.</summary>
     internal void ScheduleSave()
     {
         if (_Timer is not null && Interlocked.Exchange(ref _Armed, 1) == 0)
@@ -131,7 +151,8 @@ internal sealed class UiStateFile
         SaveNow();
     }
 
-    /// <summary>Writes the file now from the part snapshots: a temporary file, flushed, then moved into place. A failure is one
+    /// <summary>Writes the file now from the part snapshots: a temporary file, flushed, then moved into place. A
+    /// failure is one
     /// Warning per run; the previous file stays.</summary>
     internal void SaveNow()
     {
@@ -153,12 +174,14 @@ internal sealed class UiStateFile
                 stream.Flush(flushToDisk: true);
             }
 
-            // Invariant: the file is replaced in one move, so a process that ends at any point leaves the old or the new content,
+            // Invariant: the file is replaced in one move, so a process that ends at any point leaves the old or the
+            // new content,
             // never a part; an end before the move leaves the temporary file, which the next start deletes.
             BeforeMove?.Invoke();
             File.Move(temporary, _Path, overwrite: true);
         }
-        // Top-level boundary of the timer callback: an escaping exception would end the process. A part that cannot be written
+        // Top-level boundary of the timer callback: an escaping exception would end the process. A part that cannot be
+        // written
         // (NaN under strict numbers, a converter fault) is a bug of its owner and is reported once like an I/O failure.
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -215,7 +238,8 @@ internal sealed class UiStateFile
 
         // Ordinal key order: the same shares always give the same file text, whatever order the commands set them in.
         writer.WriteStartObject("detailsShares");
-        foreach (KeyValuePair<string, double> share in _Details.Part.Value.ByPage.OrderBy(static entry => entry.Key, StringComparer.Ordinal))
+        foreach (KeyValuePair<string, double> share in _Details.Part.Value.ByPage.OrderBy(static entry => entry.Key,
+            StringComparer.Ordinal))
         {
             writer.WriteNumber(share.Key, share.Value);
         }
@@ -238,9 +262,12 @@ internal sealed class UiStateFile
         writer.WriteEndObject();
     }
 
-    /// <summary>Writes the state of one column and its <c>stateVersion</c>, or nothing: a plain type's state lives only while the
-    /// application runs. A persistent type writes its current version, or the version the file held when the state is still that
-    /// text (<see cref="DashboardColumn.KeptStateVersion"/>); a column of a type no one registered this run keeps its stored state and
+    /// <summary>Writes the state of one column and its <c>stateVersion</c>, or nothing: a plain type's state lives only
+    /// while the
+    /// application runs. A persistent type writes its current version, or the version the file held when the state is
+    /// still that
+    /// text (<see cref="DashboardColumn.KeptStateVersion"/>); a column of a type no one registered this run keeps its
+    /// stored state and
     /// version, so the plugin gets its widget back later.</summary>
     /// <param name="writer">The writer, inside the column's object.</param>
     /// <param name="column">The column.</param>
@@ -287,7 +314,8 @@ internal sealed class UiStateFile
 
     #region Restore
 
-    /// <summary>Restores the file at build: structural damage gives the defaults, one Warning, and a kept copy; a bad entry
+    /// <summary>Restores the file at build: structural damage gives the defaults, one Warning, and a kept copy; a bad
+    /// entry
     /// gives its default with one Warning and keeps the rest. Outside a window mode nothing is read.</summary>
     internal void Restore()
     {
@@ -352,7 +380,8 @@ internal sealed class UiStateFile
         }
     }
 
-    /// <summary>The open page: an alias opens its target page with the alias's parameters (<c>licenses</c> → About at its licenses
+    /// <summary>The open page: an alias opens its target page with the alias's parameters (<c>licenses</c> → About at
+    /// its licenses
     /// part); an unknown or hidden page gives the start page.</summary>
     /// <param name="root">The file object.</param>
     private void _RestorePage(JsonElement root)
@@ -366,9 +395,11 @@ internal sealed class UiStateFile
             ? idElement.GetString()
             : null;
 
-        // A file written while licenses was a page of its own names it: restore its target, so the window opens where it was. The
+        // A file written while licenses was a page of its own names it: restore its target, so the window opens where
+        // it was. The
         // alias carries fixed parameters; stored ones would belong to the old page and are not read.
-        if (id is not null && PageRegistry.TryResolveAlias(id, out PageRef? alias) && _Pages.TryGetVisible(alias.Id, out _))
+        if (id is not null && PageRegistry.TryResolveAlias(id, out PageRef? alias) && _Pages.TryGetVisible(alias.Id,
+            out _))
         {
             UiStateStore.Restore(_Pages.OpenPage, alias);
             return;
@@ -381,14 +412,17 @@ internal sealed class UiStateFile
             return;
         }
 
-        string? parameters = page.TryGetProperty("parameters", out JsonElement parametersElement) && parametersElement.ValueKind == JsonValueKind.Object
+        string? parameters = page.TryGetProperty("parameters", out JsonElement parametersElement) && parametersElement.ValueKind
+            == JsonValueKind.Object
             ? parametersElement.GetRawText()
             : null;
         UiStateStore.Restore(_Pages.OpenPage, new PageRef(id, parameters));
     }
 
-    /// <summary>The dashboard: entries without a type or a valid id are left out, a bad share, color, or refused state gets its default
-    /// (one Warning each); a plain type's widget starts with its default state; entries of an unregistered type are kept as they
+    /// <summary>The dashboard: entries without a type or a valid id are left out, a bad share, color, or refused state
+    /// gets its default
+    /// (one Warning each); a plain type's widget starts with its default state; entries of an unregistered type are
+    /// kept as they
     /// are.</summary>
     /// <param name="root">The file object.</param>
     private void _RestoreDashboard(JsonElement root)
@@ -420,10 +454,12 @@ internal sealed class UiStateFile
     /// <returns>The column, or null when left out.</returns>
     private DashboardColumn? _RestoreColumn(JsonElement entry, int position, HashSet<long> ids)
     {
-        string? typeId = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("type", out JsonElement type) && type.ValueKind == JsonValueKind.String
+        string? typeId = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("type", out JsonElement type)
+            && type.ValueKind == JsonValueKind.String
             ? type.GetString()
             : null;
-        long widget = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("widget", out JsonElement id) && id.ValueKind == JsonValueKind.Number
+        long widget = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("widget", out JsonElement id) && id
+            .ValueKind == JsonValueKind.Number
             && id.TryGetInt64(out long value) && value > 0
                 ? value
                 : 0;
@@ -436,7 +472,8 @@ internal sealed class UiStateFile
         double share = DashboardState.DefaultShare;
         if (entry.TryGetProperty("share", out JsonElement shareElement))
         {
-            if (shareElement.ValueKind == JsonValueKind.Number && shareElement.TryGetDouble(out double read) && double.IsFinite(read) && read > 0)
+            if (shareElement.ValueKind == JsonValueKind.Number && shareElement.TryGetDouble(out double read) && double
+                .IsFinite(read) && read > 0)
             {
                 share = read;
             }
@@ -451,24 +488,30 @@ internal sealed class UiStateFile
                 ? WidgetPlacement.Detached
                 : WidgetPlacement.Docked;
         int? color = _RestoreColor(entry, widget);
-        string state = entry.TryGetProperty("state", out JsonElement stateElement) && stateElement.ValueKind != JsonValueKind.Null
+        string state = entry.TryGetProperty("state", out JsonElement stateElement) && stateElement.ValueKind != JsonValueKind
+            .Null
             ? stateElement.GetRawText()
             : string.Empty;
 
-        // An unregistered type keeps the stored text and its version for its plugin: the dashboard restores it when the type registers
+        // An unregistered type keeps the stored text and its version for its plugin: the dashboard restores it when the
+        // type registers
         // later this run (DashboardState.RestoreKept), or the file keeps it for a later run.
         int version = _StateVersion(entry);
         if (!_Dashboard.TryFindType(typeId, out WidgetType? widgetType))
         {
-            return new DashboardColumn(new WidgetId(widget), typeId, share, placement, state, color) { KeptStateVersion = version };
+            return new DashboardColumn(new WidgetId(widget), typeId, share, placement, state,
+                color) { KeptStateVersion = version };
         }
 
-        string restored = widgetType.RestoreStored(widget, version, state, warning => _Messages.Emit(MessageType.Warning, _Source, warning));
+        string restored = widgetType.RestoreStored(widget, version, state, warning => _Messages.Emit(MessageType
+            .Warning, _Source, warning));
         return new DashboardColumn(new WidgetId(widget), typeId, share, placement, restored, color);
     }
 
-    /// <summary>The <c>stateVersion</c> of an entry: absent or null is 1 (a file written before versions existed); a value that is no
-    /// whole number from 1 to <see cref="int.MaxValue"/> is 0, which <see cref="WidgetType.RestoreStored"/> reports as damage and the
+    /// <summary>The <c>stateVersion</c> of an entry: absent or null is 1 (a file written before versions existed); a
+    /// value that is no
+    /// whole number from 1 to <see cref="int.MaxValue"/> is 0, which <see cref="WidgetType.RestoreStored"/> reports as
+    /// damage and the
     /// writer keeps as it is for a type that is not registered.</summary>
     /// <param name="entry">The entry (an object).</param>
     /// <returns>The version, 1 or more, or 0.</returns>
@@ -484,9 +527,12 @@ internal sealed class UiStateFile
             : 0;
     }
 
-    /// <summary>The color of one entry: absent or null is none; a whole number in the palette is that color; anything else is none
-    /// with one Warning naming the widget (the entry itself stays): a whole number outside 1 to <see cref="DataPalette.Count"/> (for
-    /// example 11, written by a build with a larger palette) is named with its value, any other value is not echoed.</summary>
+    /// <summary>The color of one entry: absent or null is none; a whole number in the palette is that color; anything
+    /// else is none
+    /// with one Warning naming the widget (the entry itself stays): a whole number outside 1 to
+    /// <see cref="DataPalette.Count"/> (for
+    /// example 11, written by a build with a larger palette) is named with its value, any other value is not
+    /// echoed.</summary>
     /// <param name="entry">The entry (an object).</param>
     /// <param name="widget">Its id, for the Warning.</param>
     /// <returns>The color, or null.</returns>
@@ -513,13 +559,18 @@ internal sealed class UiStateFile
         return null;
     }
 
-    /// <summary>The details shares: absent keeps <see cref="DetailsShares.Empty"/>; an entry whose key is longer than 256 characters
-    /// or whose value is not a valid share (<see cref="DetailsShareRules.IsValid"/>) is left out with one Warning, so its page shows
-    /// the default share; the valid entries are kept. A value that is no object gives one Warning and the defaults.</summary>
+    /// <summary>The details shares: absent keeps <see cref="DetailsShares.Empty"/>; an entry whose key is longer than
+    /// 256 characters
+    /// or whose value is not a valid share (<see cref="DetailsShareRules.IsValid"/>) is left out with one Warning, so
+    /// its page shows
+    /// the default share; the valid entries are kept. A value that is no object gives one Warning and the
+    /// defaults.</summary>
     /// <param name="root">The file object.</param>
     /// <remarks>Security: the keys are file text a person can edit; the Warning echoes a key only clipped
-    /// (<see cref="StrictParameters.Clip"/>), and a key longer than any page id the command accepts is never stored. The number of
-    /// entries is bounded by <c>ui.stateFileSize</c>. Keys of pages missing this run (a plugin that is absent) are kept for later.</remarks>
+    /// (<see cref="StrictParameters.Clip"/>), and a key longer than any page id the command accepts is never stored.
+    /// The number of
+    /// entries is bounded by <c>ui.stateFileSize</c>. Keys of pages missing this run (a plugin that is absent) are kept
+    /// for later.</remarks>
     private void _RestoreDetailsShares(JsonElement root)
     {
         if (!root.TryGetProperty("detailsShares", out JsonElement element))
@@ -537,7 +588,8 @@ internal sealed class UiStateFile
         Dictionary<string, double> shares = new(StringComparer.Ordinal);
         foreach (JsonProperty entry in element.EnumerateObject())
         {
-            if (entry.Name.Length <= _MaxPageIdLength && entry.Value.ValueKind == JsonValueKind.Number && entry.Value.TryGetDouble(out double share)
+            if (entry.Name.Length <= _MaxPageIdLength && entry.Value.ValueKind == JsonValueKind.Number && entry.Value
+                .TryGetDouble(out double share)
                 && DetailsShareRules.IsValid(share))
             {
                 shares[entry.Name] = share;
@@ -549,7 +601,8 @@ internal sealed class UiStateFile
                 Invariant($"The details share of page {page} in the UI state is not {DetailsShareRules.RangeText}; the default is used."));
         }
 
-        if (!_Store.TryRestore(DetailsSharesState.PartName, new DetailsShares(shares.ToFrozenDictionary(StringComparer.Ordinal))))
+        if (!_Store.TryRestore(DetailsSharesState.PartName, new DetailsShares(shares.ToFrozenDictionary(StringComparer
+            .Ordinal))))
         {
             _Messages.Emit(MessageType.Warning, _Source,
                 Invariant($"The part {DetailsSharesState.PartName} of the UI state cannot be read; its initial value is used."));
@@ -567,7 +620,8 @@ internal sealed class UiStateFile
 
         foreach ((string name, _, Type type) in _Store.Parts)
         {
-            if (name.StartsWith(UiStateStore.BasePrefix, StringComparison.Ordinal) || !parts.TryGetProperty(name, out JsonElement value))
+            if (name.StartsWith(UiStateStore.BasePrefix, StringComparison.Ordinal) || !parts.TryGetProperty(name,
+                out JsonElement value))
             {
                 continue;
             }
@@ -577,7 +631,9 @@ internal sealed class UiStateFile
             {
                 read = value.Deserialize(BaseJson.Options.GetTypeInfo(type));
             }
-            catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
+            catch (Exception exception) when (exception is JsonException
+                or NotSupportedException
+                or InvalidOperationException)
             {
                 read = null;
             }
@@ -593,7 +649,8 @@ internal sealed class UiStateFile
     /// <param name="problem">What is wrong.</param>
     private void _Damaged(string problem)
     {
-        string copy = Path.Combine(Path.GetDirectoryName(_Path)!, DamagedName); // Non-null: a path inside the settings folder.
+        string copy = Path.Combine(Path.GetDirectoryName(_Path)!,
+            DamagedName); // Non-null: a path inside the settings folder.
         try
         {
             File.Copy(_Path, copy, overwrite: true);
@@ -605,11 +662,16 @@ internal sealed class UiStateFile
         }
     }
 
-    /// <summary>Deletes, silently, the temporary files <c>ui-state.json.{id}.tmp</c> that saves of an earlier run left when the run
-    /// ended in the middle of a save (a second stop signal, a killed process); a file that cannot be deleted stays.</summary>
-    /// <remarks>Runs once at the start, before any save of this run exists, so it never deletes a save in progress; the settings
-    /// folder belongs to one running instance (the settings lock). Only names of the form <see cref="SaveNow"/> writes are matched:
-    /// the pattern's own match is checked again for the exact suffix, because a pattern with a three-letter extension also matches
+    /// <summary>Deletes, silently, the temporary files <c>ui-state.json.{id}.tmp</c> that saves of an earlier run left
+    /// when the run
+    /// ended in the middle of a save (a second stop signal, a killed process); a file that cannot be deleted
+    /// stays.</summary>
+    /// <remarks>Runs once at the start, before any save of this run exists, so it never deletes a save in progress; the
+    /// settings
+    /// folder belongs to one running instance (the settings lock). Only names of the form <see cref="SaveNow"/> writes
+    /// are matched:
+    /// the pattern's own match is checked again for the exact suffix, because a pattern with a three-letter extension
+    /// also matches
     /// longer extensions on Windows.</remarks>
     private void _DeleteStaleTemporaries()
     {

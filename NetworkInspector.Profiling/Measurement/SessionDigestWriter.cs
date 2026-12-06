@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
@@ -47,7 +48,8 @@ internal static class SessionDigestWriter
         }
 
         Array.Sort(inputs, StringComparer.Ordinal);
-        using StreamWriter writer = new(outPath, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        using StreamWriter writer = new(outPath, append: false, new UTF8Encoding(
+            encoderShouldEmitUTF8Identifier: false));
         writer.NewLine = "\n";
         foreach (string input in inputs)
         {
@@ -91,7 +93,8 @@ internal static class SessionDigestWriter
         for (int i = 0; i < matchers.Length; i++)
         {
             matchers[i] = new MatchingListener(OracleCorpus.SessionExpressions[i]);
-            if (!session.TryAddListener(matchers[i], matchers[i].Expression, out ListenerInfo? info, out FilterError? filterError, out _))
+            if (!session.TryAddListener(matchers[i], matchers[i].Expression, out ListenerInfo? info,
+                out FilterError? filterError, out _))
             {
                 failure = Invariant($"cannot add the matching listener '{matchers[i].Expression}': {filterError?.Message}");
                 return false;
@@ -170,7 +173,8 @@ internal static class SessionDigestWriter
 
     private static string _CacheLine(ReadOnlyValueCache? cache, string field)
     {
-        if (cache is not ReadOnlyValueCache view || !view.TryGetSeries(field, out ReadOnlyValueCacheSeries<ulong> series))
+        if (cache is not ReadOnlyValueCache view || !view.TryGetSeries(field,
+            out ReadOnlyValueCacheSeries<ulong> series))
         {
             return Invariant($"cache {field} none");
         }

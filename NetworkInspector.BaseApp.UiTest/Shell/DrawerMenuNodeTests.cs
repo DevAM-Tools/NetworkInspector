@@ -1,15 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The app menu in the phone drawer is one node, Menu, above the heading Pages and the pages: Menu opens closed each time
-/// the drawer opens, it unfolds one level at a time (a branch shows only its direct children, one branch per level is open), focus
-/// stays in the tree when the focused branch goes away, and the keyboard opens and closes the nodes like a tap and walks on into the
+/// <summary>The app menu in the phone drawer is one node, Menu, above the heading Pages and the pages: Menu opens
+/// closed each time
+/// the drawer opens, it unfolds one level at a time (a branch shows only its direct children, one branch per level is
+/// open), focus
+/// stays in the tree when the focused branch goes away, and the keyboard opens and closes the nodes like a tap and
+/// walks on into the
 /// pages.</summary>
-/// <remarks>Contained: a headless browser (a touch context of its own for the taps) and the in-process sample with the sample plugin
-/// and its own settings folder. Sync: the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, the hooks of
-/// AppMenu.razor (data-menu, the Menu node <c>data-menu=menu</c>, aria-expanded), the drawer of Shell.razor (data-test=drawer, the
-/// heading Pages), RailExit.razor (data-test=rail-exit), and the inline toggle, the page walk, and the focus keeper of wwwroot/shell.js
+/// <remarks>Contained: a headless browser (a touch context of its own for the taps) and the in-process sample with the
+/// sample plugin
+/// and its own settings folder.
+/// Sync: the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, the hooks of
+/// AppMenu.razor (data-menu, the Menu node <c>data-menu=menu</c>, aria-expanded), the drawer of Shell.razor
+/// (data-test=drawer, the
+/// heading Pages), RailExit.razor (data-test=rail-exit), and the inline toggle, the page walk, and the focus keeper of
+/// wwwroot/shell.js
 /// (initMenu).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with a plugin.
 public sealed class DrawerMenuNodeTests : JourneyTest
@@ -28,18 +36,22 @@ public sealed class DrawerMenuNodeTests : JourneyTest
     /// <summary>The key of the entry Sample ▸ New counter.</summary>
     private const string _NewCounter = "app/sample/new counter";
 
-    /// <summary>The top level of the app menu in order: the application's branch, the plugin's, Profiles, Help.</summary>
+    /// <summary>The top level of the app menu in order: the application's branch, the plugin's, Profiles,
+    /// Help.</summary>
     private static readonly string[] _TopLevel = [_Sample, "plugin/sample.plugin", "profiles", "help"];
 
-    /// <summary>The shown nodes of the drawer's app menu in document order as <c>[key, label, aria-expanded]</c> (the last is empty
+    /// <summary>The shown nodes of the drawer's app menu in document order as <c>[key, label, aria-expanded]</c> (the
+    /// last is empty
     /// for a leaf).</summary>
     private const string _ShownScript = """
         (drawer) => [...drawer.querySelectorAll('.ni-app-menu [data-menu]')].filter((e) => e.checkVisibility())
           .map((e) => [e.dataset.menu, e.querySelector('.ni-menu-item-label')?.textContent.trim() ?? '', e.getAttribute('aria-expanded') ?? ''])
         """;
 
-    /// <summary>The layout of the drawer around the heading Pages, as four texts: the app-menu node keys after the heading and the
-    /// shown page ids after it (each joined by <c>|</c>), whether the heading stands below the Menu node, and whether the drawer's last
+    /// <summary>The layout of the drawer around the heading Pages, as four texts: the app-menu node keys after the
+    /// heading and the
+    /// shown page ids after it (each joined by <c>|</c>), whether the heading stands below the Menu node, and whether
+    /// the drawer's last
     /// control is the Exit control below the box of the pages.</summary>
     private const string _LayoutScript = """
         (drawer) => {
@@ -61,7 +73,8 @@ public sealed class DrawerMenuNodeTests : JourneyTest
     /// <summary>Reads the shown nodes of the drawer's app menu.</summary>
     /// <param name="drawer">The drawer.</param>
     /// <returns>The nodes as <c>[key, label, aria-expanded]</c> in document order.</returns>
-    private static async Task<string[][]> _ShownAsync(ILocator drawer) => await drawer.EvaluateAsync<string[][]>(_ShownScript);
+    private static async Task<string[][]> _ShownAsync(ILocator drawer) => await drawer.EvaluateAsync<string[][]>(
+        _ShownScript);
 
     /// <summary>The keys of shown nodes.</summary>
     /// <param name="nodes">The nodes of <see cref="_ShownAsync"/>.</param>
@@ -73,15 +86,18 @@ public sealed class DrawerMenuNodeTests : JourneyTest
     /// <param name="parent">The key of the node.</param>
     /// <returns>The labels in order.</returns>
     private static string[] _LabelsUnder(string[][] nodes, string parent) =>
-        [.. nodes.Where(node => node[0].StartsWith(parent + "/", StringComparison.Ordinal)).Select(static node => node[1])];
+        [.. nodes.Where(node => node[0].StartsWith(parent + "/", StringComparison.Ordinal)).Select(static node => node[
+            1])];
 
     /// <summary>The shown branches that are not closed, as <c>key=aria-expanded</c>.</summary>
     /// <param name="nodes">The nodes of <see cref="_ShownAsync"/>.</param>
     /// <returns>The open (or otherwise marked) branches; empty when every shown branch reads <c>false</c>.</returns>
     private static string[] _NotClosed(string[][] nodes) =>
-        [.. nodes.Where(static node => node[2].Length > 0 && node[2] != "false").Select(static node => node[0] + "=" + node[2])];
+        [.. nodes.Where(static node => node[2].Length > 0 && node[2] != "false").Select(static node => node[0] + "=" + node[
+            2])];
 
-    /// <summary>The app-menu node key of the focused element of a page, else its page id, else its <c>data-test</c>.</summary>
+    /// <summary>The app-menu node key of the focused element of a page, else its page id, else its
+    /// <c>data-test</c>.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The key, or null.</returns>
     private static Task<string?> _FocusedAsync(IPage page) => page.EvaluateAsync<string?>(
@@ -108,17 +124,21 @@ public sealed class DrawerMenuNodeTests : JourneyTest
         _ = await Shells.RunAsync(sample, "sample.counter.create", "{\"name\":\"Counter 1\",\"startValue\":0}");
         _ = await Shells.RunAsync(sample, "sample.counter.create", "{\"name\":\"Counter 2\",\"startValue\":0}");
         using JsonDocument listed = JsonDocument.Parse(await Shells.RunAsync(sample, "ui.pages"));
-        string[] pageIds = [.. listed.RootElement.GetProperty("pages").EnumerateArray().Select(static page => page.GetProperty("id").GetString()!)];
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 390, Height = 844 } });
+        string[] pageIds = [.. listed.RootElement.GetProperty("pages").EnumerateArray().Select(static page => page
+            .GetProperty("id").GetString()!)];
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 390, Height = 844 } });
         IPage phone = await touch.NewPageAsync();
         await OpenInteractiveAsync(phone, sample.Root.AbsoluteUri);
         ILocator drawer = phone.Locator("[data-test=drawer]");
         ILocator menu = drawer.Locator(Invariant($"[data-menu='{_Menu}']"));
 
-        // The drawer opens with Menu closed and, below it, the heading Pages with every page of the rail and no command.
+        // The drawer opens with Menu closed and, below it, the heading Pages with every page of the rail and no
+        // command.
         await Shells.AppMenuButton(phone).TapAsync();
         await Assertions.Expect(menu).ToBeVisibleAsync();
-        await Assertions.Expect(drawer.GetByRole(AriaRole.Heading, new() { Name = "Pages", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(drawer.GetByRole(AriaRole.Heading, new() { Name = "Pages", Exact = true }))
+            .ToBeVisibleAsync();
         string[][] opened = await _ShownAsync(drawer);
         string[] layout = await drawer.EvaluateAsync<string[]>(_LayoutScript);
         await ShotAsync(phone, "shell-390-drawer-menu-closed");
@@ -128,7 +148,8 @@ public sealed class DrawerMenuNodeTests : JourneyTest
         await Assertions.Expect(Shells.AppMenuNode(phone, "help")).ToBeVisibleAsync();
         string[][] menuOpen = await _ShownAsync(drawer);
 
-        // Sample shows its direct children, Counters closed and no counter entry; Counters shows the two counter entries.
+        // Sample shows its direct children, Counters closed and no counter entry; Counters shows the two counter
+        // entries.
         await Shells.AppMenuNode(phone, _Sample).TapAsync();
         await Assertions.Expect(Shells.AppMenuNode(phone, _NewCounter)).ToBeVisibleAsync();
         string[][] sampleOpen = await _ShownAsync(drawer);
@@ -157,7 +178,8 @@ public sealed class DrawerMenuNodeTests : JourneyTest
         await Assertions.Expect(menu).ToBeVisibleAsync();
         string[][] reopened = await _ShownAsync(drawer);
 
-        // With Menu ▸ Sample ▸ Counters open, the sample removes both counters: Counters goes, focus moves to Sample, which stays open.
+        // With Menu ▸ Sample ▸ Counters open, the sample removes both counters: Counters goes, focus moves to Sample,
+        // which stays open.
         await menu.TapAsync();
         await Shells.AppMenuNode(phone, _Sample).TapAsync();
         await Shells.AppMenuNode(phone, _Counters).TapAsync();
@@ -168,7 +190,8 @@ public sealed class DrawerMenuNodeTests : JourneyTest
         await Assertions.Expect(drawer.Locator(Invariant($"[data-menu='{_Sample}']"))).ToBeFocusedAsync();
         string[][] afterRemoval = await _ShownAsync(drawer);
 
-        await Assert.That(opened.Select(static node => string.Join("=", node))).IsEquivalentTo([_Menu + "=Menu=false"], CollectionOrdering.Matching);
+        await Assert.That(opened.Select(static node => string.Join("=", node))).IsEquivalentTo([_Menu + "=Menu=false"],
+            CollectionOrdering.Matching);
         await Assert.That(layout[0]).IsEmpty();
         await Assert.That(layout[1].Split('|')).IsEquivalentTo(pageIds);
         await Assert.That(layout[2]).IsEqualTo("true");
@@ -178,21 +201,26 @@ public sealed class DrawerMenuNodeTests : JourneyTest
         await Assert.That(_LabelsUnder(sampleOpen, _Sample)).Contains("New counter").And.Contains("Reset to 0").And.Contains("Count on start")
             .And.Contains("Counters");
         await Assert.That(_Keys(sampleOpen).Where(static key => key.Count(static c => c == '/') > 2)).IsEmpty();
-        await Assert.That(_NotClosed(sampleOpen)).IsEquivalentTo([_Menu + "=true", _Sample + "=true"], CollectionOrdering.Matching);
+        await Assert.That(_NotClosed(sampleOpen)).IsEquivalentTo([_Menu + "=true", _Sample + "=true"], CollectionOrdering
+            .Matching);
         await Assert.That(_LabelsUnder(countersOpen, _Counters)).IsEquivalentTo(["Counter 1", "Counter 2"], CollectionOrdering.Matching);
         await Assert.That(_NotClosed(helpOpen)).IsEquivalentTo([_Menu + "=true", "help=true"], CollectionOrdering.Matching);
         await Assert.That(_LabelsUnder(helpOpen, _Sample)).IsEmpty();
-        await Assert.That(_NotClosed(sampleAgain)).IsEquivalentTo([_Menu + "=true", _Sample + "=true"], CollectionOrdering.Matching);
+        await Assert.That(_NotClosed(sampleAgain)).IsEquivalentTo([_Menu + "=true", _Sample + "=true"], CollectionOrdering
+            .Matching);
         await Assert.That(_LabelsUnder(sampleAgain, "help")).IsEmpty();
-        await Assert.That(reopened.Select(static node => string.Join("=", node))).IsEquivalentTo([_Menu + "=Menu=false"], CollectionOrdering.Matching);
-        await Assert.That(_NotClosed(afterRemoval)).IsEquivalentTo([_Menu + "=true", _Sample + "=true"], CollectionOrdering.Matching);
+        await Assert.That(reopened.Select(static node => string.Join("=", node))).IsEquivalentTo([_Menu + "=Menu=false"],
+            CollectionOrdering.Matching);
+        await Assert.That(_NotClosed(afterRemoval)).IsEquivalentTo([_Menu + "=true", _Sample + "=true"], CollectionOrdering
+            .Matching);
         await Assert.That(_Keys(afterRemoval)).Contains(_NewCounter);
     }
 
     [Test, Property("Card", "TEST-UI-DRAWER-NODE-KEYS")]
     public async Task KeyboardOpensMenuWalksItsEntriesIntoThePagesClosesItAndLeavesTheDrawer()
     {
-        // The sample's own plugin loads by default: Menu holds Sample, Sample plugin, Profiles, and Help once the plugins settled.
+        // The sample's own plugin loads by default: Menu holds Sample, Sample plugin, Profiles, and Help once the
+        // plugins settled.
         await using UiSample sample = await Shells.StartAcceptedAsync();
         await Shells.WaitSettledAsync(sample);
         await Page.SetViewportSizeAsync(390, 844);
@@ -224,7 +252,8 @@ public sealed class DrawerMenuNodeTests : JourneyTest
         string? upBack = await _PressAsync(Page, "ArrowUp");
         string? upAgain = await _PressAsync(Page, "ArrowUp");
 
-        // ArrowLeft on an entry of Menu closes the open branch, Menu; Escape closes the drawer with the focus on the app-menu button.
+        // ArrowLeft on an entry of Menu closes the open branch, Menu; Escape closes the drawer with the focus on the
+        // app-menu button.
         string? onLeft = await _PressAsync(Page, "ArrowLeft");
         string? closedExpanded = await menu.GetAttributeAsync("aria-expanded");
         await Page.Keyboard.PressAsync("Escape");

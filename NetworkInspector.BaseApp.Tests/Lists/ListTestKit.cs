@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
@@ -16,11 +17,13 @@ internal sealed class RecordingLogger : ILogger
     public bool IsEnabled(LogLevel logLevel) => true;
 
     /// <inheritdoc/>
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState,
+        Exception?, string> formatter) =>
         Entries.Enqueue((logLevel, eventId.Id, formatter(state, exception)));
 }
 
-/// <summary>Row heights that alternate 20 and 40 px (even rows 20, odd rows 40); measured mode in the layout tests.</summary>
+/// <summary>Row heights that alternate 20 and 40 px (even rows 20, odd rows 40); measured mode in the layout
+/// tests.</summary>
 internal sealed class AlternatingHeights : IRowHeights
 {
     /// <inheritdoc/>
@@ -131,9 +134,11 @@ internal sealed class GatedSource : RowSource<long>
 /// <param name="Buffer">The buffer.</param>
 /// <param name="Gate">Completes the read.</param>
 /// <param name="Token">The read's token.</param>
-internal sealed record GatedRead(long First, int Length, Memory<long> Buffer, TaskCompletionSource<int> Gate, CancellationToken Token);
+internal sealed record GatedRead(long First, int Length, Memory<long> Buffer, TaskCompletionSource<int> Gate,
+    CancellationToken Token);
 
-/// <summary>A synchronous row source of <see cref="long"/> rows (row i holds i + offset), with an optional failing range, a wrong
+/// <summary>A synchronous row source of <see cref="long"/> rows (row i holds i + offset), with an optional failing
+/// range, a wrong
 /// row count, or a hostile exception.</summary>
 internal sealed class ComputedSource : RowSource<long>
 {

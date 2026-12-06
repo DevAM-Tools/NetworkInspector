@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
 /// <summary>
-/// Tests for <see cref="PreviousFieldValueStore"/>: same-as-previous detection of byte payloads when the buffer behind an
+/// Tests for <see cref="PreviousFieldValueStore"/>: same-as-previous detection of byte payloads when the buffer behind
+/// an
 /// earlier value is reused by the producer.
 /// </summary>
 internal sealed class PreviousFieldValueStoreTests

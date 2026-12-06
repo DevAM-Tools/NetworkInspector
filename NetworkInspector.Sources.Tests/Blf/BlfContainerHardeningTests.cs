@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.Sources.Tests.Blf;
 /// </summary>
 internal sealed class BlfContainerHardeningTests
 {
-    private static readonly byte[] _CanFrame = TestFrames.BuildSocketCanClassic(0x123, [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
+    private static readonly byte[] _CanFrame = TestFrames.BuildSocketCanClassic(0x123, [0x11, 0x22, 0x33, 0x44, 0x55,
+        0x66, 0x77, 0x88]);
 
     private static BlfCaptureBuilder _InnerCanFrames(int count)
     {
@@ -40,7 +42,8 @@ internal sealed class BlfContainerHardeningTests
     [Test]
     public async Task StrictStreamStopsInsideContainerBeforeTheFollowingOuterFrame()
     {
-        BlfCaptureBuilder inner = _InnerCanFrames(1).AddRawObject(BlfConstants.ObjTypeCanMessage, 2_000_000, [1, 0, 0, 8]);
+        BlfCaptureBuilder inner = _InnerCanFrames(1).AddRawObject(BlfConstants.ObjTypeCanMessage, 2_000_000, [1, 0, 0,
+            8]);
         byte[] capture = new BlfCaptureBuilder().AddLogContainer(BlfConstants.CompressionNone, inner)
             .AddCanFrame(1, _CanFrame, 3_000_000).Build();
         using BlfStreamSource source = BlfStreamSource.FromStream(new MemoryStream(capture),
@@ -56,7 +59,8 @@ internal sealed class BlfContainerHardeningTests
     [Test]
     public async Task TrailingPartialObjectInAContainerIsReportedOnceAcrossReaders()
     {
-        byte[] data = new BlfCaptureBuilder().AddCorruptLogContainer(BlfConstants.CompressionNone, 2, "LO"u8.ToArray()).Build();
+        byte[] data = new BlfCaptureBuilder().AddCorruptLogContainer(BlfConstants.CompressionNone, 2, "LO"u8.ToArray())
+            .Build();
         using BlfSource lazy = BlfSource.FromData(data, "partial.blf");
         using BlfSource full = BlfSource.FromData(data, "partial.blf", options: new BlfSourceOptions { ScanMode = ScanMode.Full });
         using BlfStreamSource stream = BlfStreamSource.FromStream(new MemoryStream(data));
@@ -118,7 +122,8 @@ internal sealed class BlfContainerHardeningTests
     {
         byte[] payload = new byte[8];
 
-        BlfException? ex = await Assert.That(() => BlfContainer.Decompress(payload, BlfConstants.CompressionNone, declared))
+        BlfException? ex = await Assert.That(() => BlfContainer.Decompress(payload, BlfConstants.CompressionNone,
+            declared))
             .Throws<BlfException>();
 
         await Assert.That(ex).IsNotNull();

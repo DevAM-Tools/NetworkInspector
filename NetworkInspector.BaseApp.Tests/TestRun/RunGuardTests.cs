@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using GuardProcess = NetworkInspector.Testing.TestRun.GuardProcess;
 using GuardSnapshot = NetworkInspector.Testing.TestRun.GuardSnapshot;
@@ -103,7 +104,8 @@ public sealed class RunGuardTests
     [Test]
     public async Task IsInRunEndsOnACycle() =>
         await Assert.That(RunGuard.IsInRun(new GuardSnapshot(
-            new Dictionary<int, GuardProcess> { [30] = new(31, "a.exe"), [31] = new(30, "b.exe") }, [], 0), 30, _Root, static (_, _) => true)).IsFalse();
+            new Dictionary<int, GuardProcess> { [30] = new(31, "a.exe"), [31] = new(30, "b.exe") }, [], 0), 30, _Root, static (_,
+                _) => true)).IsFalse();
 
     [Test]
     public async Task FindRejectsNull() =>

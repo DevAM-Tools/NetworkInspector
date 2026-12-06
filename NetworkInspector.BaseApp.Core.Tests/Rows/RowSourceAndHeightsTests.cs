@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Rows;
 
@@ -8,7 +9,8 @@ public sealed class GrowingStoreRowSourceTests
     /// <summary>A hub for the sources.</summary>
     /// <returns>The hub.</returns>
     private static MessageHub _Hub() =>
-        new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits
+            .MessagesTextSize), null);
 
     [Test, Property("Card", "TEST-LIST-GROW-CONSISTENT")]
     [Category("Slow")] // Slow by design: a real 10 ms notifier for 300 ms.
@@ -72,7 +74,8 @@ public sealed class GrowingStoreRowSourceTests
             }
         }))];
 
-        // The writer: about 1,000,000 rows per second for 300 ms, with a replace in the middle; both stores hold row i = i.
+        // The writer: about 1,000,000 rows per second for 300 ms, with a replace in the middle; both stores hold row i
+        // = i.
         Stopwatch watch = Stopwatch.StartNew();
         GrowingStore<long> target = first;
         long written = 0;
@@ -118,15 +121,18 @@ public sealed class GrowingStoreRowSourceTests
         GrowingStore<int> other = new();
         other.Append(9);
         source.Replace(other);
-        await Assert.That(changes).IsEquivalentTo([new RowSourceChange(3, 0, false), new RowSourceChange(1, 1, true)], CollectionOrdering.Matching);
+        await Assert.That(changes).IsEquivalentTo([new RowSourceChange(3, 0, false), new RowSourceChange(1, 1, true)],
+            CollectionOrdering.Matching);
         await Assert.That(source.Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task NoticesDuringANoticeNeverOverlapAndTheNewestFollows()
     {
-        // The first tick's handler blocks; meanwhile a second tick and a replace run on this thread. Neither may enter a handler
-        // while the first notice runs, and once it returns the raising thread delivers only the newest state: the replace.
+        // The first tick's handler blocks; meanwhile a second tick and a replace run on this thread. Neither may enter
+        // a handler
+        // while the first notice runs, and once it returns the raising thread delivers only the newest state: the
+        // replace.
         ManualTimeProvider time = new();
         GrowingStore<int> store = new();
         using GrowingStoreRowSource<int> source = new(store, TimeSpan.FromMilliseconds(100), _Hub(), time);
@@ -171,7 +177,8 @@ public sealed class GrowingStoreRowSourceTests
         await first.WaitAsync(TimeSpan.FromSeconds(10));
 
         await Assert.That(overlaps).IsEqualTo(0);
-        await Assert.That(changes).IsEquivalentTo([new RowSourceChange(3, 0, false), new RowSourceChange(1, 1, true)], CollectionOrdering.Matching);
+        await Assert.That(changes).IsEquivalentTo([new RowSourceChange(3, 0, false), new RowSourceChange(1, 1, true)],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -180,7 +187,8 @@ public sealed class GrowingStoreRowSourceTests
         using GrowingStoreRowSource<int> source = new(new GrowingStore<int>(), TimeSpan.FromSeconds(1), _Hub());
         using CancellationTokenSource cancelled = new();
         await cancelled.CancelAsync();
-        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await source.ReadAsync(0, new int[1], cancelled.Token));
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await source.ReadAsync(0, new int[1],
+            cancelled.Token));
         await Assert.That(source.TryFind(1, out long row)).IsFalse();
         await Assert.That(row).IsEqualTo(-1);
     }

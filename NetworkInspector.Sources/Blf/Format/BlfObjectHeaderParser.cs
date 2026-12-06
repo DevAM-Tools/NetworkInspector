@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format;
 
@@ -8,7 +9,8 @@ namespace NetworkInspector.Sources.Blf.Format;
 /// resolved timestamp, flags, client index, and payload data boundaries.
 /// </summary>
 /// <remarks>
-/// A <c>ref struct</c> on purpose: <see cref="Payload"/> is a span into the caller's buffer (mapped view, file array, or
+/// A <c>ref struct</c> on purpose: <see cref="Payload"/> is a span into the caller's buffer (mapped view, file array,
+/// or
 /// decompressed container), so parsing an object allocates nothing and the info cannot outlive that buffer. Not shared
 /// between threads.
 /// </remarks>
@@ -130,10 +132,13 @@ internal static class BlfObjectHeaderParser
     /// slice of the result stays empty and callers fall back to copying from the span.
     /// </param>
     /// <param name="info">Parsed object info on success.</param>
-    /// <param name="skipDistance">Bytes to advance to the next object; set even when the parse fails after the size check.</param>
+    /// <param name="skipDistance">Bytes to advance to the next object; set even when the parse fails after the size
+    /// check.</param>
     /// <returns>
-    /// False when the data holds fewer bytes than the block header, the signature is not "LOBJ", the claimed size exceeds
-    /// <see cref="int.MaxValue"/>, the span is shorter than the object (a split object at a container end), or the header
+    /// False when the data holds fewer bytes than the block header, the signature is not "LOBJ", the claimed size
+    /// exceeds
+    /// <see cref="int.MaxValue"/>, the span is shorter than the object (a split object at a container end), or the
+    /// header
     /// type is unknown.
     /// </returns>
     /// <remarks>
@@ -205,11 +210,14 @@ internal static class BlfObjectHeaderParser
         switch (blockHeader.HeaderType)
         {
             case 1:
-                return _TryParseWithV1(logHeaderData, objectType, headerSize, objectBytes, objectMemorySlice, startOffset, out info);
+                return _TryParseWithV1(logHeaderData, objectType, headerSize, objectBytes, objectMemorySlice,
+                    startOffset, out info);
             case 2:
-                return _TryParseWithV2(logHeaderData, objectType, headerSize, objectBytes, objectMemorySlice, startOffset, out info);
+                return _TryParseWithV2(logHeaderData, objectType, headerSize, objectBytes, objectMemorySlice,
+                    startOffset, out info);
             case 3:
-                return _TryParseWithV3(logHeaderData, objectType, headerSize, objectBytes, objectMemorySlice, startOffset, out info);
+                return _TryParseWithV3(logHeaderData, objectType, headerSize, objectBytes, objectMemorySlice,
+                    startOffset, out info);
             default:
                 // Unknown header type — skip this object
                 return false;

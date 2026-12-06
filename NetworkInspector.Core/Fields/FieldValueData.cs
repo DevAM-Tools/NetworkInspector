@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Fields;
 
@@ -41,20 +42,24 @@ namespace NetworkInspector.Core.Fields;
 /// result wins and all readers see that same string (see <c>NewLazyString</c>).</para>
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
-public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<FieldValueData>, ISpanFormattable, IUtf8SpanFormattable
+public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<FieldValueData>, ISpanFormattable,
+    IUtf8SpanFormattable
 {
     #region Storage and construction
 
     /// <summary>
-    /// Inline value storage: the raw bits of a numeric, address, or timestamp value, the packed offset and length of a Bytes
-    /// value, or the high 64 bits of a 128-bit value. 0 for a String and for None. Three fields of 8 bytes make 24 bytes on x64.
+    /// Inline value storage: the raw bits of a numeric, address, or timestamp value, the packed offset and length of a
+    /// Bytes
+    /// value, or the high 64 bits of a 128-bit value. 0 for a String and for None. Three fields of 8 bytes make 24
+    /// bytes on x64.
     /// </summary>
     private readonly ulong _Data;
 
     /// <summary>The low 64 bits of a 128-bit value (IPv6Address, Uuid); 0 for every other type.</summary>
     private readonly ulong _Data1;
 
-    /// <summary>The type discriminant or payload: null (None), a marker singleton, a string, a boxed <see cref="LazyString"/>, or a byte array.</summary>
+    /// <summary>The type discriminant or payload: null (None), a marker singleton, a string, a boxed
+    /// <see cref="LazyString"/>, or a byte array.</summary>
     private readonly object? _Ref;
 
     /// <summary>The default (empty / unset) field value. Represents <see cref="FieldType.None"/>.</summary>
@@ -110,13 +115,16 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     public static FieldValueData NewU64(ulong value) => new(value, U64Marker.Instance);
 
     /// <summary>Creates a <see cref="FieldType.F64"/> (IEEE-754 double-precision) field value.</summary>
-    /// <param name="value">Double-precision payload; stored as its IEEE-754 bit pattern (NaN payloads and the sign of zero survive).</param>
+    /// <param name="value">Double-precision payload; stored as its IEEE-754 bit pattern (NaN payloads and the sign of
+    /// zero survive).</param>
     /// <returns>An <see cref="FieldType.F64"/> value holding <paramref name="value"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static FieldValueData NewF64(double value) => new(BitConverter.DoubleToUInt64Bits(value), F64Marker.Instance);
+    public static FieldValueData NewF64(double value) => new(BitConverter.DoubleToUInt64Bits(value), F64Marker
+        .Instance);
 
     /// <summary>
-    /// Creates a string field value from a <see cref="string"/>. A <see langword="null"/> argument is stored as the empty
+    /// Creates a string field value from a <see cref="string"/>. A <see langword="null"/> argument is stored as the
+    /// empty
     /// string (no exception) so that a stored String value never has a null payload.
     /// </summary>
     /// <param name="value">String payload; the reference is stored as-is (no copy).</param>
@@ -125,14 +133,17 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     public static FieldValueData NewString(string value) => new(0, value ?? string.Empty);
 
     /// <summary>
-    /// Creates a string field value whose content is deferred until first access via <see cref="TryGetAsString(out string)"/>.
+    /// Creates a string field value whose content is deferred until first access via
+    /// <see cref="TryGetAsString(out string)"/>.
     /// </summary>
     /// <param name="lazy">The deferred text; boxed once so every copy of the value shares the cached string.</param>
     /// <returns>A <see cref="FieldType.String"/> value that builds its text on first read.</returns>
     /// <remarks>
     /// <see cref="LazyString"/> is a struct that caches its evaluated result by replacing its own inner reference, and
-    /// that cache lives only in the storage location that was evaluated; evaluating a copy does not update the original.
-    /// The <see cref="LazyString"/> is therefore boxed once here: every copy of this <see cref="FieldValueData"/> copies only
+    /// that cache lives only in the storage location that was evaluated; evaluating a copy does not update the
+    /// original.
+    /// The <see cref="LazyString"/> is therefore boxed once here: every copy of this <see cref="FieldValueData"/>
+    /// copies only
     /// the reference to the one box, and <see cref="LazyString.AsString"/> is invoked on the box in place via
     /// <see cref="Unsafe.Unbox{T}"/> so the cached string persists for all copies. The naive alternative (unboxing to a
     /// local copy) would re-run the factory on every read. Costs one box allocation per lazy value.
@@ -152,10 +163,12 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// <summary>
     /// Creates a <see cref="FieldType.Bytes"/> field value from a <see cref="ReadOnlyMemory{T}"/> of bytes.
     /// Attempts zero-copy via ArraySegment; falls back to a copy if the memory is not array-backed.
-    /// In the zero-copy case the value aliases the caller's array, so the array must not be mutated while the value is in use.
+    /// In the zero-copy case the value aliases the caller's array, so the array must not be mutated while the value is
+    /// in use.
     /// </summary>
     /// <param name="value">The bytes to reference; empty is allowed.</param>
-    /// <returns>A <see cref="FieldType.Bytes"/> value over the same bytes (array-backed memory) or over a copy.</returns>
+    /// <returns>A <see cref="FieldType.Bytes"/> value over the same bytes (array-backed memory) or over a
+    /// copy.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static FieldValueData NewBytes(ReadOnlyMemory<byte> value)
     {
@@ -202,7 +215,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static FieldValueData NewIPv4(IPv4Address value) => new(value.RawValue, IPv4AddressMarker.Instance);
 
-    /// <summary>Creates an IPv6 field value. The 128-bit address is stored inline in <c>_Data</c>/<c>_Data1</c>.</summary>
+    /// <summary>Creates an IPv6 field value. The 128-bit address is stored inline in
+    /// <c>_Data</c>/<c>_Data1</c>.</summary>
     /// <param name="value">The address.</param>
     /// <returns>An <see cref="FieldType.IPv6Address"/> value holding <paramref name="value"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -214,7 +228,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static FieldValueData NewEui64(Eui64 value) => new(value.RawValue, Eui64Marker.Instance);
 
-    /// <summary>Creates a <see cref="FieldType.Uuid"/> field value. The 128-bit value is stored inline in <c>_Data</c>/<c>_Data1</c>.</summary>
+    /// <summary>Creates a <see cref="FieldType.Uuid"/> field value. The 128-bit value is stored inline in
+    /// <c>_Data</c>/<c>_Data1</c>.</summary>
     /// <param name="value">The UUID.</param>
     /// <returns>A <see cref="FieldType.Uuid"/> value holding <paramref name="value"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -249,7 +264,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// Payload types use pattern matching on the runtime type.
     /// </summary>
     /// <param name="reference">The <c>_Ref</c> of a value.</param>
-    /// <returns>The type that <paramref name="reference"/> encodes; <see cref="FieldType.None"/> for null and for an unknown object.</returns>
+    /// <returns>The type that <paramref name="reference"/> encodes; <see cref="FieldType.None"/> for null and for an
+    /// unknown object.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static FieldType _ClassifyRef(object? reference)
     {
@@ -402,7 +418,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
             value = str;
             return true;
         }
-        // Lazy string: call AsString via Unsafe.Unbox so the CAS-based cache persists to the heap-resident boxed struct.
+        // Lazy string: call AsString via Unsafe.Unbox so the CAS-based cache persists to the heap-resident boxed
+        // struct.
         if (_Ref is LazyString)
         {
             ref LazyString ls = ref Unsafe.Unbox<LazyString>(_Ref);
@@ -414,22 +431,28 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     }
 
     /// <summary>
-    /// Returns <c>true</c> if this value is <see cref="FieldType.String"/> and its text was obtained, extracting the string; the
+    /// Returns <c>true</c> if this value is <see cref="FieldType.String"/> and its text was obtained, extracting the
+    /// string; the
     /// form of <see cref="TryGetAsString(out string)"/> for a reader that must not miss a fault of a deferred string.
     /// </summary>
     /// <param name="value">
-    /// The string when the type matches; the empty string when it does not; <see cref="LazyString.FormatFailedText"/> when the
+    /// The string when the type matches; the empty string when it does not; <see cref="LazyString.FormatFailedText"/>
+    /// when the
     /// deferred string failed.
     /// </param>
     /// <param name="error">
     /// The fault when the value is a deferred string whose formatter threw, now or in an earlier read (see
-    /// <see cref="LazyString.TryGetString(out string, out LazyStringError)"/>); default otherwise, also for a value of another type.
+    /// <see cref="LazyString.TryGetString(out string, out LazyStringError)"/>); default otherwise, also for a value of
+    /// another type.
     /// </param>
     /// <returns>
-    /// <see langword="true"/> when the value is a string that was obtained; <see langword="false"/> when the type does not match
-    /// (<paramref name="error"/> is then default) or the deferred string failed (<paramref name="error"/> names the fault).
+    /// <see langword="true"/> when the value is a string that was obtained; <see langword="false"/> when the type does
+    /// not match
+    /// (<paramref name="error"/> is then default) or the deferred string failed (<paramref name="error"/> names the
+    /// fault).
     /// </returns>
-    /// <remarks>Cost: a type check; for a deferred string the evaluation of <see cref="LazyString"/> (cached in place afterwards).</remarks>
+    /// <remarks>Cost: a type check; for a deferred string the evaluation of <see cref="LazyString"/> (cached in place
+    /// afterwards).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetAsString(out string value, out LazyStringError error)
     {
@@ -440,7 +463,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
             return true;
         }
 
-        // Lazy string: read through Unsafe.Unbox so the cache persists to the heap-resident boxed struct, like TryGetAsString above.
+        // Lazy string: read through Unsafe.Unbox so the cache persists to the heap-resident boxed struct, like
+        // TryGetAsString above.
         if (_Ref is LazyString)
         {
             ref LazyString ls = ref Unsafe.Unbox<LazyString>(_Ref);
@@ -473,7 +497,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return false;
     }
 
-    /// <summary>Returns <c>true</c> if this value is <see cref="FieldType.MacAddress"/>, extracting the value.</summary>
+    /// <summary>Returns <c>true</c> if this value is <see cref="FieldType.MacAddress"/>, extracting the
+    /// value.</summary>
     /// <param name="value">The address when the type matches; the default address otherwise.</param>
     /// <returns><see langword="true"/> when the type matches.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -488,7 +513,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return false;
     }
 
-    /// <summary>Returns <c>true</c> if this value is <see cref="FieldType.IPv4Address"/>, extracting the value.</summary>
+    /// <summary>Returns <c>true</c> if this value is <see cref="FieldType.IPv4Address"/>, extracting the
+    /// value.</summary>
     /// <param name="value">The address when the type matches; the default address otherwise.</param>
     /// <returns><see langword="true"/> when the type matches.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -503,7 +529,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return false;
     }
 
-    /// <summary>Returns <c>true</c> if this value is <see cref="FieldType.IPv6Address"/>, extracting the value.</summary>
+    /// <summary>Returns <c>true</c> if this value is <see cref="FieldType.IPv6Address"/>, extracting the
+    /// value.</summary>
     /// <param name="value">The address when the type matches; the default address otherwise.</param>
     /// <returns><see langword="true"/> when the type matches.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -570,10 +597,12 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// <summary>
     /// Extracts the string value from <paramref name="refValue"/>.
     /// Returns the string directly or evaluates the lazy string on demand.
-    /// Returns the empty string for any other payload. Must be called on the stored <c>_Ref</c> object, not on a copy of the
+    /// Returns the empty string for any other payload. Must be called on the stored <c>_Ref</c> object, not on a copy
+    /// of the
     /// <see cref="LazyString"/>, so the cached result is shared (see <c>NewLazyString</c>).
     /// </summary>
-    /// <param name="refValue">The <c>_Ref</c> of a value: a string, a boxed <see cref="LazyString"/>, or anything else.</param>
+    /// <param name="refValue">The <c>_Ref</c> of a value: a string, a boxed <see cref="LazyString"/>, or anything
+    /// else.</param>
     /// <returns>The text of a String payload; the empty string for every other payload.</returns>
     private static string _ExtractString(object? refValue)
     {
@@ -595,7 +624,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
 
     /// <summary>
     /// Value equality. Two values are equal only when they have the same <see cref="FieldType"/> and the same content:
-    /// an I64 never equals a U64 or F64 with the same number (unlike <see cref="CompareTo"/>, which orders across numeric
+    /// an I64 never equals a U64 or F64 with the same number (unlike <see cref="CompareTo"/>, which orders across
+    /// numeric
     /// types). F64 values are compared by their IEEE-754 bit pattern, so +0 and -0 differ and a NaN equals a NaN with
     /// identical bits. Strings use ordinal comparison; Bytes compare by content.
     /// </summary>
@@ -615,8 +645,10 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
             }
 
             // Two slices of one shared byte[]: the same slice is equal at once. A different offset or length is not a
-            // verdict, because the two slices can still hold the same bytes (CompareTo and GetHashCode compare by content).
-            // Returning false here would break the Equals/GetHashCode contract, so it falls through to the content comparison.
+            // verdict, because the two slices can still hold the same bytes (CompareTo and GetHashCode compare by
+            // content).
+            // Returning false here would break the Equals/GetHashCode contract, so it falls through to the content
+            // comparison.
             if (_Ref is byte[] && _Data == other._Data && _Data1 == other._Data1)
             {
                 return true;
@@ -633,7 +665,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return thisType switch
         {
             FieldType.None => true,
-            FieldType.String => string.Equals(_ExtractString(_Ref), _ExtractString(other._Ref), StringComparison.Ordinal),
+            FieldType.String => string.Equals(_ExtractString(_Ref), _ExtractString(other._Ref), StringComparison
+                .Ordinal),
             FieldType.Bytes => _ExtractBytesSpan().SequenceEqual(other._ExtractBytesSpan()),
             // The 128-bit types keep their value in both inline words, so both must match.
             FieldType.IPv6Address or FieldType.Uuid => _Data == other._Data && _Data1 == other._Data1,
@@ -686,10 +719,12 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// IPv4 sorts before IPv6. Other families are ordered by their first <see cref="FieldType"/> discriminant.
     /// </summary>
     /// <param name="other">The value to compare with.</param>
-    /// <returns>A negative number, zero, or a positive number when this value sorts before, equal to, or after <paramref name="other"/>.</returns>
+    /// <returns>A negative number, zero, or a positive number when this value sorts before, equal to, or after
+    /// <paramref name="other"/>.</returns>
     /// <remarks>
     /// This ordering is intentionally more lenient than <see cref="Equals(FieldValueData)"/>: values of different types
-    /// can compare as 0 while not being equal. Mixed numeric comparisons preserve integer precision, including above 2^53.
+    /// can compare as 0 while not being equal. Mixed numeric comparisons preserve integer precision, including above
+    /// 2^53.
     /// </remarks>
     public int CompareTo(FieldValueData other)
     {
@@ -703,10 +738,13 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
             {
                 FieldType.None => 0,
                 FieldType.I64 => ((long)_Data).CompareTo((long)other._Data),
-                FieldType.F64 => BitConverter.UInt64BitsToDouble(_Data).CompareTo(BitConverter.UInt64BitsToDouble(other._Data)),
-                FieldType.String => string.Compare(_ExtractString(_Ref), _ExtractString(other._Ref), StringComparison.Ordinal),
+                FieldType.F64 => BitConverter.UInt64BitsToDouble(_Data).CompareTo(BitConverter.UInt64BitsToDouble(other
+                    ._Data)),
+                FieldType.String => string.Compare(_ExtractString(_Ref), _ExtractString(other._Ref), StringComparison
+                    .Ordinal),
                 FieldType.Bytes => _ExtractBytesSpan().SequenceCompareTo(other._ExtractBytesSpan()),
-                FieldType.IPv6Address => new IPv6Address(_Data, _Data1).CompareTo(new IPv6Address(other._Data, other._Data1)),
+                FieldType.IPv6Address => new IPv6Address(_Data, _Data1).CompareTo(new IPv6Address(other._Data, other
+                    ._Data1)),
                 FieldType.Uuid => new Values.Uuid(_Data, _Data1).CompareTo(new Values.Uuid(other._Data, other._Data1)),
                 FieldType.Timestamp => ((long)_Data).CompareTo((long)other._Data),
                 _ => _Data.CompareTo(other._Data),
@@ -718,11 +756,15 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return (thisType, otherType) switch
         {
             (FieldType.I64, FieldType.U64) => _CompareSignedToUnsigned((long)_Data, other._Data),
-            (FieldType.I64, FieldType.F64) => _CompareSignedToDouble((long)_Data, BitConverter.UInt64BitsToDouble(other._Data)),
+            (FieldType.I64, FieldType.F64) => _CompareSignedToDouble((long)_Data, BitConverter.UInt64BitsToDouble(other
+                ._Data)),
             (FieldType.U64, FieldType.I64) => -_CompareSignedToUnsigned((long)other._Data, _Data),
-            (FieldType.U64, FieldType.F64) => _CompareUnsignedToDouble(_Data, BitConverter.UInt64BitsToDouble(other._Data)),
-            (FieldType.F64, FieldType.I64) => -_CompareSignedToDouble((long)other._Data, BitConverter.UInt64BitsToDouble(_Data)),
-            (FieldType.F64, FieldType.U64) => -_CompareUnsignedToDouble(other._Data, BitConverter.UInt64BitsToDouble(_Data)),
+            (FieldType.U64, FieldType.F64) => _CompareUnsignedToDouble(_Data, BitConverter.UInt64BitsToDouble(other
+                ._Data)),
+            (FieldType.F64, FieldType.I64) => -_CompareSignedToDouble((long)other._Data, BitConverter
+                .UInt64BitsToDouble(_Data)),
+            (FieldType.F64, FieldType.U64) => -_CompareUnsignedToDouble(other._Data, BitConverter.UInt64BitsToDouble(
+                _Data)),
             // Cross-type address comparisons: a MAC (48-bit) and an EUI-64 compare by raw numeric value;
             // IPv4 sorts before IPv6 regardless of value.
             (FieldType.MacAddress, FieldType.Eui64) => _Data.CompareTo(other._Data),
@@ -773,7 +815,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
             : ((double)truncated).CompareTo(number);
     }
 
-    /// <summary>Exact comparison of a signed and an unsigned 64-bit integer without widening (every negative value is smaller).</summary>
+    /// <summary>Exact comparison of a signed and an unsigned 64-bit integer without widening (every negative value is
+    /// smaller).</summary>
     /// <param name="signed">The signed operand.</param>
     /// <param name="unsigned">The unsigned operand.</param>
     /// <returns>-1 when <paramref name="signed"/> is negative; otherwise the comparison of the two numbers.</returns>
@@ -799,28 +842,34 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// <returns><see langword="true"/> when the values differ in type or content.</returns>
     public static bool operator !=(FieldValueData left, FieldValueData right) => !left.Equals(right);
 
-    /// <summary>Whether <paramref name="left"/> sorts before <paramref name="right"/> (see <see cref="CompareTo"/>).</summary>
+    /// <summary>Whether <paramref name="left"/> sorts before <paramref name="right"/> (see
+    /// <see cref="CompareTo"/>).</summary>
     /// <param name="left">The first value.</param>
     /// <param name="right">The second value.</param>
     /// <returns><see langword="true"/> when <paramref name="left"/> is less than <paramref name="right"/>.</returns>
     public static bool operator <(FieldValueData left, FieldValueData right) => left.CompareTo(right) < 0;
 
-    /// <summary>Whether <paramref name="left"/> sorts after <paramref name="right"/> (see <see cref="CompareTo"/>).</summary>
+    /// <summary>Whether <paramref name="left"/> sorts after <paramref name="right"/> (see
+    /// <see cref="CompareTo"/>).</summary>
     /// <param name="left">The first value.</param>
     /// <param name="right">The second value.</param>
     /// <returns><see langword="true"/> when <paramref name="left"/> is greater than <paramref name="right"/>.</returns>
     public static bool operator >(FieldValueData left, FieldValueData right) => left.CompareTo(right) > 0;
 
-    /// <summary>Whether <paramref name="left"/> sorts before or equal to <paramref name="right"/> (see <see cref="CompareTo"/>).</summary>
+    /// <summary>Whether <paramref name="left"/> sorts before or equal to <paramref name="right"/> (see
+    /// <see cref="CompareTo"/>).</summary>
     /// <param name="left">The first value.</param>
     /// <param name="right">The second value.</param>
-    /// <returns><see langword="true"/> when <paramref name="left"/> is less than or equal to <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when <paramref name="left"/> is less than or equal to
+    /// <paramref name="right"/>.</returns>
     public static bool operator <=(FieldValueData left, FieldValueData right) => left.CompareTo(right) <= 0;
 
-    /// <summary>Whether <paramref name="left"/> sorts after or equal to <paramref name="right"/> (see <see cref="CompareTo"/>).</summary>
+    /// <summary>Whether <paramref name="left"/> sorts after or equal to <paramref name="right"/> (see
+    /// <see cref="CompareTo"/>).</summary>
     /// <param name="left">The first value.</param>
     /// <param name="right">The second value.</param>
-    /// <returns><see langword="true"/> when <paramref name="left"/> is greater than or equal to <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when <paramref name="left"/> is greater than or equal to
+    /// <paramref name="right"/>.</returns>
     public static bool operator >=(FieldValueData left, FieldValueData right) => left.CompareTo(right) >= 0;
 
     #endregion
@@ -833,17 +882,24 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// </summary>
     /// <param name="destination">Target span.</param>
     /// <param name="charsWritten">Characters written; 0 when the method returns <see langword="false"/>.</param>
-    /// <param name="format">Accepted for <see cref="ISpanFormattable"/> and ignored: a field value has one invariant text form.</param>
-    /// <param name="provider">Accepted for <see cref="ISpanFormattable"/> and ignored: a field value has one invariant text form.</param>
-    /// <returns><see langword="false"/> when <paramref name="destination"/> is too small; nothing is written then.</returns>
+    /// <param name="format">Accepted for <see cref="ISpanFormattable"/> and ignored: a field value has one invariant
+    /// text form.</param>
+    /// <param name="provider">Accepted for <see cref="ISpanFormattable"/> and ignored: a field value has one invariant
+    /// text form.</param>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is too small; nothing is written
+    /// then.</returns>
     /// <remarks>
-    /// The <paramref name="format"/> argument is ignored: every type has exactly one display form. Integers and doubles are always
-    /// formatted with <see cref="CultureInfo.InvariantCulture"/> regardless of <paramref name="provider"/>, so the displayed
+    /// The <paramref name="format"/> argument is ignored: every type has exactly one display form. Integers and doubles
+    /// are always
+    /// formatted with <see cref="CultureInfo.InvariantCulture"/> regardless of <paramref name="provider"/>, so the
+    /// displayed
     /// text never depends on the host locale. Returns <see langword="false"/> with <c>0</c> chars written when
     /// <paramref name="destination"/> is too small. The order of the identity checks mirrors <c>_ClassifyRef</c>
-    /// (most frequent types first); it is a speed choice only. The same dispatch exists for UTF-8 below and the two must stay in sync.
+    /// (most frequent types first); it is a speed choice only. The same dispatch exists for UTF-8 below and the two
+    /// must stay in sync.
     /// </remarks>
-    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
+    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format,
+        IFormatProvider? provider)
     {
         object? refValue = _Ref;
 
@@ -884,7 +940,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         }
         if (ReferenceEquals(refValue, F64Marker.Instance))
         {
-            return BitConverter.UInt64BitsToDouble(_Data).TryFormat(destination, out charsWritten, default, CultureInfo.InvariantCulture);
+            return BitConverter.UInt64BitsToDouble(_Data).TryFormat(destination, out charsWritten, default, CultureInfo
+                .InvariantCulture);
         }
         if (ReferenceEquals(refValue, IPv6AddressMarker.Instance))
         {
@@ -922,10 +979,14 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// </summary>
     /// <param name="utf8Destination">Target span.</param>
     /// <param name="bytesWritten">Bytes written; 0 when the method returns <see langword="false"/>.</param>
-    /// <param name="format">Accepted for <see cref="IUtf8SpanFormattable"/> and ignored: a field value has one invariant text form.</param>
-    /// <param name="provider">Accepted for <see cref="IUtf8SpanFormattable"/> and ignored: a field value has one invariant text form.</param>
-    /// <returns><see langword="false"/> when <paramref name="utf8Destination"/> is too small; nothing is written then.</returns>
-    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
+    /// <param name="format">Accepted for <see cref="IUtf8SpanFormattable"/> and ignored: a field value has one
+    /// invariant text form.</param>
+    /// <param name="provider">Accepted for <see cref="IUtf8SpanFormattable"/> and ignored: a field value has one
+    /// invariant text form.</param>
+    /// <returns><see langword="false"/> when <paramref name="utf8Destination"/> is too small; nothing is written
+    /// then.</returns>
+    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format,
+        IFormatProvider? provider)
     {
         object? refValue = _Ref;
 
@@ -964,7 +1025,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         }
         if (ReferenceEquals(refValue, F64Marker.Instance))
         {
-            return BitConverter.UInt64BitsToDouble(_Data).TryFormat(utf8Destination, out bytesWritten, default, CultureInfo.InvariantCulture);
+            return BitConverter.UInt64BitsToDouble(_Data).TryFormat(utf8Destination, out bytesWritten, default,
+                CultureInfo.InvariantCulture);
         }
         if (ReferenceEquals(refValue, IPv6AddressMarker.Instance))
         {
@@ -998,22 +1060,28 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// is evaluated in place and cached; every other type allocates exactly the result string.
     /// </summary>
     /// <remarks>
-    /// Scalars are formatted into a <see cref="_StackFormatLimit"/>-char stack buffer and copied once into the result; a
-    /// Bytes value gets an exact-size <see cref="string.Create{TState}"/> so the hex text (3 chars per byte minus one) is
-    /// written straight into the string. Both paths are re-entrant and keep no per-thread state. Rejected: a thread-static
-    /// scratch buffer, which holds 2 Mi chars per thread for the largest Bytes value, and whose nested use (a value formatted
+    /// Scalars are formatted into a <see cref="_StackFormatLimit"/>-char stack buffer and copied once into the result;
+    /// a
+    /// Bytes value gets an exact-size <see cref="string.Create{TState}"/> so the hex text (3 chars per byte minus one)
+    /// is
+    /// written straight into the string. Both paths are re-entrant and keep no per-thread state. Rejected: a
+    /// thread-static
+    /// scratch buffer, which holds 2 Mi chars per thread for the largest Bytes value, and whose nested use (a value
+    /// formatted
     /// while another is being formatted) would need a second buffer. Numbers always use
     /// <see cref="CultureInfo.InvariantCulture"/>.
     /// </remarks>
     /// <returns>The display text; see the remarks for the allocation of each type.</returns>
     /// <exception cref="InvalidOperationException">
-    /// A Bytes value is so long that its hex form exceeds <see cref="int.MaxValue"/> characters (see <see cref="TryGetStringSize"/>).
+    /// A Bytes value is so long that its hex form exceeds <see cref="int.MaxValue"/> characters (see
+    /// <see cref="TryGetStringSize"/>).
     /// </exception>
     public override string ToString()
     {
         object? refValue = _Ref;
 
-        // Fast paths: no formatting needed. The lazy string is evaluated through the box so every copy shares the cache.
+        // Fast paths: no formatting needed. The lazy string is evaluated through the box so every copy shares the
+        // cache.
         if (refValue is null)
         {
             return string.Empty;
@@ -1038,7 +1106,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
                 throw new InvalidOperationException("Bytes value too long to format as text (the hex form exceeds int.MaxValue characters).");
             }
 
-            // string.Create hands the callback a span of exactly hexChars characters, which is the size the formatter needs, so
+            // string.Create hands the callback a span of exactly hexChars characters, which is the size the formatter
+            // needs, so
             // its result is always true and is not checked (a callback cannot report failure to string.Create anyway).
             return hexChars == 0
                 ? string.Empty
@@ -1054,7 +1123,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return new string(buffer[..written]);
     }
 
-    /// <summary>Returns the formatted string representation of the value. Both arguments are ignored (see <see cref="ToString()"/>).</summary>
+    /// <summary>Returns the formatted string representation of the value. Both arguments are ignored (see
+    /// <see cref="ToString()"/>).</summary>
     /// <param name="format">Ignored: a field value has one invariant text form.</param>
     /// <param name="formatProvider">Ignored: a field value has one invariant text form.</param>
     /// <returns>The same text as <see cref="ToString()"/>.</returns>
@@ -1073,11 +1143,14 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// it is a plain method (no interface) because every caller names the concrete type.
     /// </summary>
     /// <remarks>
-    /// The size is exact for most types but a tight upper bound for I64 and U64 (the maximum width, not the digit count), so the
-    /// caller can pre-size a buffer in O(1). A lazy string is evaluated (and cached) here, because its length is only known
+    /// The size is exact for most types but a tight upper bound for I64 and U64 (the maximum width, not the digit
+    /// count), so the
+    /// caller can pre-size a buffer in O(1). A lazy string is evaluated (and cached) here, because its length is only
+    /// known
     /// after evaluation.
     /// </remarks>
-    /// <param name="format">Passed on to the formatted address and timestamp types, which ignore the arguments they do not use.</param>
+    /// <param name="format">Passed on to the formatted address and timestamp types, which ignore the arguments they do
+    /// not use.</param>
     /// <param name="provider">Passed on like <paramref name="format"/>.</param>
     /// <param name="size">The character count when the method returns <see langword="true"/>; 0 otherwise.</param>
     /// <returns><see langword="true"/> when the size is known without formatting.</returns>
@@ -1201,7 +1274,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// <param name="destination">Target span.</param>
     /// <param name="charsWritten">Characters written; 0 when the method returns <see langword="false"/>.</param>
     /// <returns>
-    /// <see langword="false"/> when <paramref name="destination"/> is too small or the hex text exceeds <see cref="int.MaxValue"/> characters.
+    /// <see langword="false"/> when <paramref name="destination"/> is too small or the hex text exceeds
+    /// <see cref="int.MaxValue"/> characters.
     /// </returns>
     private bool _TryFormatBytes(Span<char> destination, out int charsWritten)
     {
@@ -1260,14 +1334,16 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return true;
     }
 
-    /// <summary>Encodes <paramref name="text"/> as UTF-8 into the destination if the encoded form fits; writes nothing otherwise.</summary>
+    /// <summary>Encodes <paramref name="text"/> as UTF-8 into the destination if the encoded form fits; writes nothing
+    /// otherwise.</summary>
     /// <param name="text">The text to encode.</param>
     /// <param name="destination">Target span.</param>
     /// <param name="bytesWritten">The UTF-8 length; 0 when the method returns <see langword="false"/>.</param>
     /// <returns><see langword="false"/> when <paramref name="destination"/> is too small.</returns>
     private static bool _TryFormatStringUtf8(string text, Span<byte> destination, out int bytesWritten)
     {
-        // Count first so that a too-small destination is rejected without a partial write (costs one extra pass over the text).
+        // Count first so that a too-small destination is rejected without a partial write (costs one extra pass over
+        // the text).
         // Lone surrogates are replaced by U+FFFD by the encoder; the count already includes the replacement.
         int byteCount = Encoding.UTF8.GetByteCount(text);
         if (destination.Length < byteCount)
@@ -1279,10 +1355,12 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return true;
     }
 
-    /// <summary>UTF-8 twin of <see cref="_TryFormatBytes"/>: hex pairs separated by single spaces, ASCII only (one byte per character).</summary>
+    /// <summary>UTF-8 twin of <see cref="_TryFormatBytes"/>: hex pairs separated by single spaces, ASCII only (one byte
+    /// per character).</summary>
     /// <param name="destination">Target span.</param>
     /// <param name="bytesWritten">Bytes written; 0 when the method returns <see langword="false"/>.</param>
-    /// <returns><see langword="false"/> when <paramref name="destination"/> is too small or the hex text exceeds <see cref="int.MaxValue"/> bytes.</returns>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is too small or the hex text exceeds
+    /// <see cref="int.MaxValue"/> bytes.</returns>
     private bool _TryFormatBytesUtf8(Span<byte> destination, out int bytesWritten)
     {
         // Hex digits and spaces are ASCII, so the required byte count equals the character count.
@@ -1329,11 +1407,13 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     private const int _StackFormatLimit = 64;
 
     /// <summary>Extracts the bytes span from a Bytes-typed value. Only valid when <c>_Ref is byte[]</c>.</summary>
-    /// <returns>The slice of the stored array that the value covers (offset in the low 32 bits of <c>_Data</c>, length in the high 32 bits).</returns>
+    /// <returns>The slice of the stored array that the value covers (offset in the low 32 bits of <c>_Data</c>, length
+    /// in the high 32 bits).</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ReadOnlySpan<byte> _ExtractBytesSpan()
     {
-        byte[] array = (byte[])_Ref!; // Invariant: every caller checked the type is Bytes (_Ref is byte[]) before the call.
+        byte[] array =
+            (byte[])_Ref!; // Invariant: every caller checked the type is Bytes (_Ref is byte[]) before the call.
         int offset = (int)(_Data & 0xFFFFFFFF);
         int length = (int)(_Data >> 32);
         return new ReadOnlySpan<byte>(array, offset, length);
@@ -1344,7 +1424,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// Returns <c>false</c> when the required size cannot be represented as a 32-bit signed integer.
     /// </summary>
     /// <param name="byteCount">The number of bytes; zero or negative gives 0 characters.</param>
-    /// <param name="charCount">The character count (<c>3 * byteCount - 1</c>) when the method returns <see langword="true"/>; 0 otherwise.</param>
+    /// <param name="charCount">The character count (<c>3 * byteCount - 1</c>) when the method returns
+    /// <see langword="true"/>; 0 otherwise.</param>
     /// <returns><see langword="false"/> when the count would exceed <see cref="int.MaxValue"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool _TryGetHexFormattedByteCharCount(int byteCount, out int charCount)
@@ -1357,7 +1438,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
 
         // Each byte needs two hex digits plus one separator, except the last (no trailing space): 3 * n - 1 characters.
         // Overflow guard: with n = floor((int.MaxValue + 1) / 3) = 715,827,882 the result 3 * n - 1 = 2,147,483,645
-        // still fits in an int, whereas n + 1 would give 2,147,483,648. The long cast keeps the bound itself from overflowing.
+        // still fits in an int, whereas n + 1 would give 2,147,483,648. The long cast keeps the bound itself from
+        // overflowing.
         if (byteCount > (int)(((long)int.MaxValue + 1) / 3))
         {
             charCount = 0;
@@ -1368,7 +1450,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         return true;
     }
 
-    /// <summary>Maps a nibble (0 to 15) to its uppercase hexadecimal digit. The caller guarantees the range (value is masked or shifted).</summary>
+    /// <summary>Maps a nibble (0 to 15) to its uppercase hexadecimal digit. The caller guarantees the range (value is
+    /// masked or shifted).</summary>
     /// <param name="value">The nibble, 0 to 15.</param>
     /// <returns>The character <c>0</c> to <c>9</c> or <c>A</c> to <c>F</c>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1384,7 +1467,8 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
         ? '0' + value
         : 'A' + value - 10);
 
-    /// <summary>The None value formats to the empty text: writes nothing and succeeds for any destination size.</summary>
+    /// <summary>The None value formats to the empty text: writes nothing and succeeds for any destination
+    /// size.</summary>
     /// <param name="written">Always 0.</param>
     /// <returns>Always <see langword="true"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

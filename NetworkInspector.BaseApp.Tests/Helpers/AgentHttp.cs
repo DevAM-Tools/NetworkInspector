@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
-/// <summary>Agent clients as separate connections, and reads of the run that make no HTTP request themselves. Stateless.</summary>
+/// <summary>Agent clients as separate connections, and reads of the run that make no HTTP request themselves.
+/// Stateless.</summary>
 internal static class AgentHttp
 {
     /// <summary>A client with its own single connection.</summary>
@@ -11,7 +13,8 @@ internal static class AgentHttp
     /// <returns>The client; the caller disposes it (which closes its connection).</returns>
     public static HttpClient Client(InProcessSample sample, string? userAgent = null)
     {
-        SocketsHttpHandler handler = new() { MaxConnectionsPerServer = 1, PooledConnectionLifetime = Timeout.InfiniteTimeSpan };
+        SocketsHttpHandler handler = new() { MaxConnectionsPerServer = 1, PooledConnectionLifetime = Timeout
+            .InfiniteTimeSpan };
         HttpClient client = new(handler) { BaseAddress = sample.App.Address, Timeout = TimeSpan.FromSeconds(60) };
         if (userAgent is not null)
         {
@@ -29,7 +32,8 @@ internal static class AgentHttp
     public static async Task<(int Status, string Body)> PostAsync(HttpClient client, string name, string json = "{}")
     {
         using StringContent content = new(json, Encoding.UTF8, "application/json");
-        using HttpResponseMessage response = await client.PostAsync(new Uri(Invariant($"/api/commands/{name}"), UriKind.Relative), content).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(new Uri(Invariant($"/api/commands/{name}"), UriKind.Relative),
+            content).ConfigureAwait(false);
         return ((int)response.StatusCode, await response.Content.ReadAsStringAsync().ConfigureAwait(false));
     }
 
@@ -39,7 +43,8 @@ internal static class AgentHttp
     /// <returns>The status and body.</returns>
     public static async Task<(int Status, string Body)> GetAsync(HttpClient client, string path = "/api/status")
     {
-        using HttpResponseMessage response = await client.GetAsync(new Uri(path, UriKind.Relative)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.GetAsync(new Uri(path, UriKind.Relative)).ConfigureAwait(
+            false);
         return ((int)response.StatusCode, await response.Content.ReadAsStringAsync().ConfigureAwait(false));
     }
 
@@ -51,7 +56,8 @@ internal static class AgentHttp
     /// <exception cref="InvalidOperationException">The command failed.</exception>
     public static async Task<JsonDocument> InProcessAsync(InProcessSample sample, string name, string json = "{}")
     {
-        JsonCommandAnswer answer = await sample.Composition.Commands.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), CommandOrigin.Ui, new(),
+        JsonCommandAnswer answer = await sample.Composition.Commands.RunJsonAsync(name, Encoding.UTF8.GetBytes(json),
+            CommandOrigin.Ui, new(),
             CancellationToken.None).ConfigureAwait(false);
         return answer.Ok
             ? JsonDocument.Parse(answer.ResultJson!)
@@ -65,7 +71,8 @@ internal static class AgentHttp
     public static async Task<long> FieldAsync(InProcessSample sample, string field)
     {
         using JsonDocument status = await InProcessAsync(sample, "app.status").ConfigureAwait(false);
-        return status.RootElement.GetProperty("fields").EnumerateArray().Single(item => item.GetProperty("name").GetString() == field)
+        return status.RootElement.GetProperty("fields").EnumerateArray().Single(item => item.GetProperty("name").GetString()
+            == field)
             .GetProperty("value").GetInt64();
     }
 
@@ -79,7 +86,8 @@ internal static class AgentHttp
             ?? throw new InvalidOperationException("No agent parts.");
     }
 
-    /// <summary>Waits until a condition on the client list holds, re-checked on each change of the list (no polling sleep).</summary>
+    /// <summary>Waits until a condition on the client list holds, re-checked on each change of the list (no polling
+    /// sleep).</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="condition">The condition.</param>
     /// <param name="what">What is awaited, for the timeout message.</param>
@@ -112,7 +120,8 @@ internal static class AgentHttp
         }
     }
 
-    /// <summary>Waits until a number of agent requests hold slots (spins on the count; the slots raise no event).</summary>
+    /// <summary>Waits until a number of agent requests hold slots (spins on the count; the slots raise no
+    /// event).</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="held">The count.</param>
     /// <returns>A task.</returns>
@@ -120,7 +129,8 @@ internal static class AgentHttp
     public static async Task UntilSlotsAsync(InProcessSample sample, int held)
     {
         AgentSlots slots = Agents(sample).Slots;
-        bool reached = await Task.Run(() => SpinWait.SpinUntil(() => slots.InUse >= held, TimeSpan.FromSeconds(10))).ConfigureAwait(false);
+        bool reached = await Task.Run(() => SpinWait.SpinUntil(() => slots.InUse >= held, TimeSpan.FromSeconds(10)))
+            .ConfigureAwait(false);
         if (!reached)
         {
             throw new TimeoutException(Invariant($"{held} agent requests did not hold slots in time."));

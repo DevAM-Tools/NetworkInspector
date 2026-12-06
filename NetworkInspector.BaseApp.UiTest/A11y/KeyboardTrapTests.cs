@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.A11y;
 
-/// <summary>A confirm popup, the dashboard's add-widget popover, and the drawer trap Tab while open and return focus to their
+/// <summary>A confirm popup, the dashboard's add-widget popover, and the drawer trap Tab while open and return focus to
+/// their
 /// opener.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class KeyboardTrapTests : JourneyTest

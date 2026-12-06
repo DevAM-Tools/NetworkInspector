@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
-/// <summary>The command-line verbs as processes: one result object, parameters from a file, exit codes, and confirm.</summary>
+/// <summary>The command-line verbs as processes: one result object, parameters from a file, exit codes, and
+/// confirm.</summary>
 [Category("Slow")] // Slow by design: starts the sample and its command-line calls as processes.
 public sealed class CliProcessTests
 {
@@ -62,7 +64,8 @@ public sealed class CliProcessTests
         await Assert.That(unconfirmed.ExitCode).IsEqualTo(1);
         await Assert.That(unconfirmed.Error).Contains("confirm");
         await Assert.That(confirmed.ExitCode).IsEqualTo(0).Because(confirmed.Error);
-        await Assert.That(profiles.RootElement.GetProperty("result").GetProperty("names").EnumerateArray().Select(static name => name.GetString()).ToArray())
+        await Assert.That(profiles.RootElement.GetProperty("result").GetProperty("names").EnumerateArray().Select(static name =>
+            name.GetString()).ToArray())
             .DoesNotContain("Work");
         await Assert.That(closed.ExitCode).IsEqualTo(1);
         await Assert.That(closed.Error).Contains("LicenseNotAccepted");
@@ -133,7 +136,8 @@ public sealed class CliAttachTests
     }
 }
 
-/// <summary>The access token of an attached call comes from standard input only, and the attach record holds no secret.</summary>
+/// <summary>The access token of an attached call comes from standard input only, and the attach record holds no
+/// secret.</summary>
 [Category("Slow")] // Slow by design: one sample process and its command-line calls.
 public sealed class CliAttachTokenTests
 {
@@ -178,10 +182,12 @@ public sealed class CliAttachTokenTests
 
         // The record of the instance: the five facts and the format version, no token.
         string record = Directory.EnumerateFiles(AttachRecords.Folder(SampleApplication.CreateIdentity()), "*.json")
-            .Single(file => Path.GetFileName(file).StartsWith(Invariant($"{sample.ProcessId}-"), StringComparison.Ordinal));
+            .Single(file => Path.GetFileName(file).StartsWith(Invariant($"{sample.ProcessId}-"), StringComparison
+                .Ordinal));
         string text = await File.ReadAllTextAsync(record);
         using JsonDocument json = JsonDocument.Parse(text);
-        string[] members = [.. json.RootElement.EnumerateObject().Select(static member => member.Name).Order(StringComparer.Ordinal)];
+        string[] members = [.. json.RootElement.EnumerateObject().Select(static member => member.Name).Order(
+            StringComparer.Ordinal)];
 
         await Assert.That(members).IsEquivalentTo(["address", "application", "formatVersion", "pid", "processStart", "settingsFolder"],
             CollectionOrdering.Matching);

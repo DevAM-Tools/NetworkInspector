@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
 using NeighborAdvertisementStack = FB.StatelessStack<
-    FB.IcmpV6NeighborAdvertisementLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+    FB.IcmpV6NeighborAdvertisementLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer,
+        FB.StackEnd>>>;
 
 /// <summary>
 /// Proves <see cref="IcmpV6NeighborAdvertisementLayer"/> (RFC 4861 §4.4) on the wire: the zero-initialized header,
@@ -23,15 +25,18 @@ internal sealed class IcmpV6NeighborAdvertisementLayerTests
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE]);
 
     /// <summary>Global source address 2001:db8::1 of the advertising node.</summary>
-    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 1]);
 
     /// <summary>Link-local destination address fe80::2 of the soliciting host.</summary>
-    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 2]);
 
     /// <summary>Offset of the ICMPv6 header in an Ethernet / IPv6 frame.</summary>
     private const int _IcmpOffset = WireSizes.Ethernet + WireSizes.IPv6;
 
-    /// <summary>Target Link-Layer Address option (type 2, length 1 unit of 8 bytes) carrying <see cref="_SrcMac"/>.</summary>
+    /// <summary>Target Link-Layer Address option (type 2, length 1 unit of 8 bytes) carrying
+    /// <see cref="_SrcMac"/>.</summary>
     private static readonly byte[] _TargetLinkLayerOption = [0x02, 0x01, 0x00, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE];
 
     /// <summary>Writes the header of <paramref name="layer"/> into a buffer of its header size.</summary>
@@ -44,13 +49,15 @@ internal sealed class IcmpV6NeighborAdvertisementLayerTests
         return buffer;
     }
 
-    /// <summary>Emits the single frame of <paramref name="layer"/> over Ethernet / IPv6 (2001:db8::1 to fe80::2).</summary>
+    /// <summary>Emits the single frame of <paramref name="layer"/> over Ethernet / IPv6 (2001:db8::1 to
+    /// fe80::2).</summary>
     /// <param name="layer">Layer under test.</param>
     /// <param name="options">Options after the 24-byte header.</param>
     /// <returns>The frame bytes and the build status.</returns>
     private static (byte[] Frame, BuildStatus Status) _Emit(IcmpV6NeighborAdvertisementLayer layer, byte[] options)
     {
-        CreatedStack<NeighborAdvertisementStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+        CreatedStack<NeighborAdvertisementStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(
+            _DstMac, _SrcMac))
             .Then(new IPv6Layer(_SrcIp, _DstIp, hopLimit: 255))
             .Then(layer)
             .CreateWithFixedValues();
@@ -91,7 +98,8 @@ internal sealed class IcmpV6NeighborAdvertisementLayerTests
         await Assert.That(Convert.ToHexString(header)).IsEqualTo("8800000060000000" + "20010DB8000000000000000000000001");
     }
 
-    /// <summary>Each of the R, S and O flags sets only its own bit of the flag word; all three set 0xE0000000.</summary>
+    /// <summary>Each of the R, S and O flags sets only its own bit of the flag word; all three set
+    /// 0xE0000000.</summary>
     /// <param name="router">R-bit.</param>
     /// <param name="solicited">S-bit.</param>
     /// <param name="overrideFlag">O-bit.</param>
@@ -130,7 +138,8 @@ internal sealed class IcmpV6NeighborAdvertisementLayerTests
     [Test]
     public async Task ComposesUnderIPv6WithVerifyingChecksum()
     {
-        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6NeighborAdvertisementLayer(_SrcIp, router: true), _TargetLinkLayerOption);
+        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6NeighborAdvertisementLayer(_SrcIp, router: true),
+            _TargetLinkLayerOption);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);
         await Assert.That(frame.Length).IsEqualTo(_IcmpOffset + 24 + _TargetLinkLayerOption.Length);
@@ -139,14 +148,16 @@ internal sealed class IcmpV6NeighborAdvertisementLayerTests
         await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(WireSizes.Ethernet + 4, 2)))
             .IsEqualTo((ushort)(24 + _TargetLinkLayerOption.Length));
         await Assert.That(Convert.ToHexString(frame.AsSpan(_IcmpOffset + 4, 4))).IsEqualTo("E0000000");
-        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset)).IsEqualTo((ushort)0);
+        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset))
+            .IsEqualTo((ushort)0);
     }
 
     /// <summary>A pinned checksum is written verbatim under IPv6 instead of the computed value.</summary>
     [Test]
     public async Task PinnedChecksumIsWrittenVerbatim()
     {
-        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6NeighborAdvertisementLayer(_SrcIp, checksum: Auto.Explicit((ushort)0xBEEF)), []);
+        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6NeighborAdvertisementLayer(_SrcIp, checksum: Auto.Explicit(
+            (ushort)0xBEEF)), []);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);
         await Assert.That(Convert.ToHexString(frame.AsSpan(_IcmpOffset, 4))).IsEqualTo("8800BEEF");

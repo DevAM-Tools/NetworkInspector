@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc;
 
@@ -24,14 +25,18 @@ internal enum AscLineRead : byte
 
 /// <summary>
 /// Cuts the lines of an ASC file or stream out of 4 MiB read chunks, the one line splitter of the disk scan of
-/// <see cref="AscSource"/> and of <see cref="AscStreamSource"/>. A line ends at LF; one CR before it is dropped; a last line
-/// without LF is a line. The bound <see cref="AscSource.MaxLineLengthLimit"/> applies to every line wherever it lies: inside one
+/// <see cref="AscSource"/> and of <see cref="AscStreamSource"/>. A line ends at LF; one CR before it is dropped; a last
+/// line
+/// without LF is a line. The bound <see cref="AscSource.MaxLineLengthLimit"/> applies to every line wherever it lies:
+/// inside one
 /// chunk, or across chunks, where the carry buffer that joins it grows on demand up to the limit and no further.
 /// </summary>
 /// <remarks>
 /// Not thread-safe: one reader per scan or stream source, used by one thread at a time. Memory: the read chunk
-/// (<see cref="AscSourceOptions.DiskReadBufferSize"/>) plus a carry buffer that grows by doubling to the longest straddling line
-/// the limit admits (at most the limit plus one byte for the CR) and is kept for the life of the reader. The returned span is
+/// (<see cref="AscSourceOptions.DiskReadBufferSize"/>) plus a carry buffer that grows by doubling to the longest
+/// straddling line
+/// the limit admits (at most the limit plus one byte for the CR) and is kept for the life of the reader. The returned
+/// span is
 /// valid only until the next call.
 /// </remarks>
 /// <seealso cref="AscSource.MaxLineLengthLimit"/>
@@ -39,7 +44,8 @@ internal sealed class AscChunkLineReader
 {
     #region Configuration and state
 
-    /// <summary>Fills the chunk from the given input offset; returns the bytes read, 0 at the end of the input.</summary>
+    /// <summary>Fills the chunk from the given input offset; returns the bytes read, 0 at the end of the
+    /// input.</summary>
     private readonly Func<byte[], long, int> _Read;
 
     /// <summary>The read chunk.</summary>
@@ -52,7 +58,8 @@ internal sealed class AscChunkLineReader
     private readonly AscSourceOptions _Options;
 
     /// <summary>
-    /// The most bytes the carry buffer holds: the limit plus one CR, at most <see cref="Array.MaxLength"/> (the limit off).
+    /// The most bytes the carry buffer holds: the limit plus one CR, at most <see cref="Array.MaxLength"/> (the limit
+    /// off).
     /// </summary>
     private int _CarryCapacity;
 
@@ -71,13 +78,15 @@ internal sealed class AscChunkLineReader
     /// <summary>Valid bytes in <see cref="_Carry"/>.</summary>
     private int _CarryLength;
 
-    /// <summary>True when the current line outgrew <see cref="_CarryCapacity"/>: its bytes are counted, not kept.</summary>
+    /// <summary>True when the current line outgrew <see cref="_CarryCapacity"/>: its bytes are counted, not
+    /// kept.</summary>
     private bool _CarryOverflow;
 
     /// <summary>Bytes of the current line seen in earlier chunks (counted also when not kept).</summary>
     private long _PendingBytes;
 
-    /// <summary>The last byte of the current line seen in an earlier chunk (decides whether the line ends in CR).</summary>
+    /// <summary>The last byte of the current line seen in an earlier chunk (decides whether the line ends in
+    /// CR).</summary>
     private byte _PendingLastByte;
 
     /// <summary>Input offset of the first byte of the current line.</summary>
@@ -87,7 +96,8 @@ internal sealed class AscChunkLineReader
     private bool _Ended;
 
     /// <summary>Creates a reader over an input that <paramref name="read"/> fills.</summary>
-    /// <param name="read">Fills the buffer from the given input offset; returns the bytes read, 0 at the input end.</param>
+    /// <param name="read">Fills the buffer from the given input offset; returns the bytes read, 0 at the input
+    /// end.</param>
     /// <param name="options">Reader settings sampled at the start of each line.</param>
     internal AscChunkLineReader(Func<byte[], long, int> read, AscSourceOptions options)
     {
@@ -104,17 +114,20 @@ internal sealed class AscChunkLineReader
     #region Lines
 
     /// <summary>Reads the next line.</summary>
-    /// <param name="line">On <see cref="AscLineRead.Line"/>: the line without LF and without one trailing CR; else empty.</param>
+    /// <param name="line">On <see cref="AscLineRead.Line"/>: the line without LF and without one trailing CR; else
+    /// empty.</param>
     /// <param name="offset">Input offset of the first byte of the line.</param>
     /// <param name="end">
-    /// On <see cref="AscLineRead.Line"/>: the input offset after the LF (the end of the input for a last line without LF). On
+    /// On <see cref="AscLineRead.Line"/>: the input offset after the LF (the end of the input for a last line without
+    /// LF). On
     /// <see cref="AscLineRead.TooLong"/>: the length of the line without its line end. On
     /// <see cref="AscLineRead.BeyondBuffer"/>: the bytes counted.
     /// </param>
     /// <returns>What was found.</returns>
     /// <exception cref="IOException">The input could not be read.</exception>
     /// <param name="cancellationToken">Checked between input chunks. Any pending line remains buffered.</param>
-    internal AscLineRead Next(out ReadOnlySpan<byte> line, out long offset, out long end, CancellationToken cancellationToken = default)
+    internal AscLineRead Next(out ReadOnlySpan<byte> line, out long offset, out long end,
+        CancellationToken cancellationToken = default)
     {
         if (_PendingBytes == 0)
         {
@@ -134,7 +147,8 @@ internal sealed class AscChunkLineReader
             offset = _LineStart;
             if (_Position < _Filled)
             {
-                // Perf: IndexOf is vectorised; the scan of a multi-GB file is bounded by this search, not by a byte loop.
+                // Perf: IndexOf is vectorised; the scan of a multi-GB file is bounded by this search, not by a byte
+                // loop.
                 ReadOnlySpan<byte> rest = _Chunk.AsSpan(_Position, _Filled - _Position);
                 int newline = rest.IndexOf((byte)'\n');
                 if (newline >= 0)
@@ -220,7 +234,8 @@ internal sealed class AscChunkLineReader
     }
 
     /// <summary>
-    /// Keeps the tail of a chunk that holds no LF: its bytes are counted, and copied into the carry buffer while the line can
+    /// Keeps the tail of a chunk that holds no LF: its bytes are counted, and copied into the carry buffer while the
+    /// line can
     /// still be within the limit. A line that outgrows the limit is counted only, so the buffer never grows beyond it.
     /// </summary>
     /// <param name="tail">The bytes from the read position to the end of the chunk.</param>
@@ -241,7 +256,8 @@ internal sealed class AscChunkLineReader
         long needed = (long)_CarryLength + tail.Length;
         if (needed > _CarryCapacity)
         {
-            // Security: the line is longer than the limit (or one array): stop buffering, count the rest, report at its LF.
+            // Security: the line is longer than the limit (or one array): stop buffering, count the rest, report at its
+            // LF.
             _CarryOverflow = true;
             _CarryLength = 0;
             return;
@@ -253,7 +269,8 @@ internal sealed class AscChunkLineReader
     }
 
     /// <summary>Grows the carry buffer by doubling to hold <paramref name="needed"/> bytes.</summary>
-    /// <param name="needed">Bytes the buffer must hold; at most <see cref="_CarryCapacity"/> (callers checked it).</param>
+    /// <param name="needed">Bytes the buffer must hold; at most <see cref="_CarryCapacity"/> (callers checked
+    /// it).</param>
     private void _EnsureCarry(int needed)
     {
         if (needed <= _Carry.Length)
@@ -261,7 +278,8 @@ internal sealed class AscChunkLineReader
             return;
         }
 
-        // Perf: doubling keeps the copies linear in the longest carried line; most files never carry more than one CAN line.
+        // Perf: doubling keeps the copies linear in the longest carried line; most files never carry more than one CAN
+        // line.
         long grown = Math.Max(4096, (long)_Carry.Length * 2);
         int size = (int)Math.Min(_CarryCapacity, Math.Max(needed, grown));
         Array.Resize(ref _Carry, size);

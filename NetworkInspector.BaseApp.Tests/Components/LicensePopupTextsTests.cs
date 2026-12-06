@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The texts of the license popup in English and German: the entry count of the summary line (one, none, many, thousands),
-/// the statement, which asks to read and accept and promises no page before acceptance, and the headings of the license table.</summary>
+/// <summary>The texts of the license popup in English and German: the entry count of the summary line (one, none, many,
+/// thousands),
+/// the statement, which asks to read and accept and promises no page before acceptance, and the headings of the license
+/// table.</summary>
 /// <remarks>Pure functions in the test process (Contained).</remarks>
 public sealed class LicensePopupTextsTests
 {

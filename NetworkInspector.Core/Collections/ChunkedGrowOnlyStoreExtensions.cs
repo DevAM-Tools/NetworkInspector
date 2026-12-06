@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Collections;
 
@@ -17,7 +18,8 @@ public static class ChunkedGrowOnlyStoreExtensions
     /// </summary>
     /// <typeparam name="T">Reference entry type; unset slots read as <see langword="null"/>.</typeparam>
     /// <param name="store">The store to read.</param>
-    /// <param name="fromIndex">Index of the first slot; may be negative to pad the start of the buffer with holes.</param>
+    /// <param name="fromIndex">Index of the first slot; may be negative to pad the start of the buffer with
+    /// holes.</param>
     /// <param name="buffer">Destination; the method never writes beyond its length.</param>
     /// <returns>Number of slots written (may include <see langword="null"/> holes).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="store"/> is <see langword="null"/>.</exception>
@@ -54,8 +56,10 @@ public static class ChunkedGrowOnlyStoreExtensions
             }
         }
 
-        // A start above MaxValue has no slots at all. Without this check MaxValue - start is negative, the unsigned compare
-        // below never breaks, the buffer is filled with null holes and reported as read (and start + offset could overflow).
+        // A start above MaxValue has no slots at all. Without this check MaxValue - start is negative, the unsigned
+        // compare
+        // below never breaks, the buffer is filled with null holes and reported as read (and start + offset could
+        // overflow).
         if (start > Ids.ArrayIndexIdRange.MaxValue)
         {
             return count;

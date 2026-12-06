@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Protocols;
 
@@ -8,7 +9,8 @@ namespace NetworkInspector.Core.Protocols;
 /// </summary>
 internal sealed class HeuristicParserEntry
 {
-    /// <summary>Wraps a registered heuristic parser. The table keeps entries in registration order, which decides ties.</summary>
+    /// <summary>Wraps a registered heuristic parser. The table keeps entries in registration order, which decides
+    /// ties.</summary>
     /// <param name="parser">The parser to wrap.</param>
     /// <exception cref="ArgumentNullException"><paramref name="parser"/> is null.</exception>
     internal HeuristicParserEntry(IHeuristicParser parser)

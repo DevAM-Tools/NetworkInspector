@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Tshark;
 
@@ -17,7 +18,8 @@ namespace NetworkInspector.Testing.Tshark;
 internal static class TsharkProcess
 {
     /// <summary>
-    /// Name of the environment variable through which tshark finds its personal configuration directory. The name is fixed by
+    /// Name of the environment variable through which tshark finds its personal configuration directory. The name is
+    /// fixed by
     /// the tool, so it is a constant of the tool contract and not a setting.
     /// </summary>
     internal const string ConfigDirVariable = "WIRESHARK_CONFIG_DIR";
@@ -57,11 +59,13 @@ internal static class TsharkProcess
             // tshark resolves a profile through `<personal>/profiles/<name>/`.
             // Our generator builds `<base>/profiles/<runId>/`, so the parent of that
             // sub-folder is the personal-config dir we expose to tshark.
-            string profilesParent = Path.GetDirectoryName(profileDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+            string profilesParent = Path.GetDirectoryName(profileDir.TrimEnd(Path.DirectorySeparatorChar, Path
+                .AltDirectorySeparatorChar))
                 ?? throw new ArgumentException("profileDir must have a parent directory.", nameof(profileDir));
             string personalDir = Path.GetDirectoryName(profilesParent)
                 ?? throw new ArgumentException("profileDir must live under a 'profiles' folder.", nameof(profileDir));
-            string profileName = Path.GetFileName(profileDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            string profileName = Path.GetFileName(profileDir.TrimEnd(Path.DirectorySeparatorChar, Path
+                .AltDirectorySeparatorChar));
 
             // Preferences embedded in freshly generated profiles sometimes load too late or
             // differ by platform encoding; `-o` is applied before `-r`/dissection so Signal Message
@@ -139,13 +143,17 @@ internal static class TsharkProcess
                 Debug.WriteLine(Invariant($"[TsharkProcess] Failed to kill tshark process: {ex.Message}"));
             }
             // Drain whatever was written before the kill so the tasks complete.
-#pragma warning disable CSC004 // Id: CSC004. Why: sync API; drain tasks end once the process exited or was killed. Scope: 2 lines. User approved.
+            // Id: CSC004. Why: sync API; drain tasks end once the process exited or was killed.
+            // Scope: 2 lines. User approved.
+#pragma warning disable CSC004
             string partialStdout = stdoutTask.GetAwaiter().GetResult();
             string partialStderr = stderrTask.GetAwaiter().GetResult();
 #pragma warning restore CSC004
             return (-1, partialStdout, partialStderr, true);
         }
-#pragma warning disable CSC004 // Id: CSC004. Why: sync API by design; the drain tasks end once the process exited. Scope: this line. User approved.
+        // Id: CSC004. Why: sync API by design; the drain tasks end once the process exited.
+        // Scope: this line. User approved.
+#pragma warning disable CSC004
         return (process.ExitCode, stdoutTask.GetAwaiter().GetResult(), stderrTask.GetAwaiter().GetResult(), false);
 #pragma warning restore CSC004
     }

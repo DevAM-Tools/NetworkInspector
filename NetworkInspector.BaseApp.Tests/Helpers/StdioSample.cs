@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
-/// <summary>The sample apphost in <c>--mcp-stdio</c> mode with a line-based JSON-RPC client on its standard streams.</summary>
-/// <remarks>The client chooses its own request ids, so a test can send the id a forged line used. Every standard output line is
-/// recorded, so a test can check that each one is a JSON-RPC message. Thread safety: one test drives one instance; the output
+/// <summary>The sample apphost in <c>--mcp-stdio</c> mode with a line-based JSON-RPC client on its standard
+/// streams.</summary>
+/// <remarks>The client chooses its own request ids, so a test can send the id a forged line used. Every standard output
+/// line is
+/// recorded, so a test can check that each one is a JSON-RPC message. Thread safety: one test drives one instance; the
+/// output
 /// reader runs on its own task and hands lines over a channel.</remarks>
 internal sealed class StdioSample : IAsyncDisposable
 {
@@ -115,7 +119,8 @@ internal sealed class StdioSample : IAsyncDisposable
         return new StdioSample(new Process { StartInfo = start, EnableRaisingEvents = true }, folder, ownsFolder);
     }
 
-    /// <summary>Initializes the session as client <paramref name="name"/> and sends the initialized notification.</summary>
+    /// <summary>Initializes the session as client <paramref name="name"/> and sends the initialized
+    /// notification.</summary>
     /// <param name="name">The client name.</param>
     /// <returns>The initialize result.</returns>
     public async Task<JsonElement> InitializeAsync(string name = "stdio-test")
@@ -137,9 +142,11 @@ internal sealed class StdioSample : IAsyncDisposable
     /// <param name="arguments">The arguments.</param>
     /// <returns>The result.</returns>
     public Task<JsonElement> CallToolAsync(long id, string tool, object? arguments = null) =>
-        RequestAsync(id, "tools/call", new Dictionary<string, object?> { ["name"] = tool, ["arguments"] = arguments ?? new Dictionary<string, object?>() });
+        RequestAsync(id, "tools/call", new Dictionary<string, object?> { ["name"] = tool, ["arguments"] = arguments ?? new Dictionary<string,
+            object?>() });
 
-    /// <summary>Sends one request and waits for the answer with the same id; other lines (notifications) are skipped.</summary>
+    /// <summary>Sends one request and waits for the answer with the same id; other lines (notifications) are
+    /// skipped.</summary>
     /// <param name="id">The request id.</param>
     /// <param name="method">The method.</param>
     /// <param name="parameters">The params, or null.</param>
@@ -177,7 +184,8 @@ internal sealed class StdioSample : IAsyncDisposable
             }
 
             using JsonDocument message = JsonDocument.Parse(line);
-            if (message.RootElement.TryGetProperty("id", out JsonElement answerId) && answerId.ValueKind == JsonValueKind.Number
+            if (message.RootElement.TryGetProperty("id", out JsonElement answerId) && answerId.ValueKind == JsonValueKind
+                .Number
                 && answerId.GetInt64() == id)
             {
                 if (message.RootElement.TryGetProperty("error", out JsonElement error))
@@ -248,7 +256,9 @@ internal sealed class StdioSample : IAsyncDisposable
                 using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
                 await _Process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is OperationCanceledException or InvalidOperationException or IOException)
+            catch (Exception exception) when (exception is OperationCanceledException
+                or InvalidOperationException
+                or IOException)
             {
                 _Process.Kill(entireProcessTree: true);
             }

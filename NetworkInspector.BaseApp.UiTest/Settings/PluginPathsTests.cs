@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>Plugin paths from the Settings page: folders, a file, a subfolder that is not searched, a missing path, the restart.</summary>
+/// <summary>Plugin paths from the Settings page: folders, a file, a subfolder that is not searched, a missing path, the
+/// restart.</summary>
 [Category("Slow")] // Slow by design: a browser and two sample runs with test plugins.
 public sealed class PluginPathsTests : JourneyTest
 {
@@ -54,7 +56,8 @@ public sealed class PluginPathsTests : JourneyTest
         await Page.SetViewportSizeAsync(2560, 1440);
         await JourneyTest.OpenInteractiveAsync(Page, new Uri(restarted.Root, "plugins").AbsoluteUri);
         await Page.Locator("[data-test=plugins-page]").WaitForAsync();
-        await Assertions.Expect(Page.Locator(".ni-list").First).ToHaveAttributeAsync("data-count", plugins.Length.ToString(CultureInfo.InvariantCulture));
+        await Assertions.Expect(Page.Locator(".ni-list").First).ToHaveAttributeAsync("data-count", plugins.Length.ToString(CultureInfo
+            .InvariantCulture));
         ILocator failedRow = Page.Locator(".ni-list-row", new() { Has = Page.Locator(".ni-entry-state", new() { HasTextRegex = new Regex("^\\s*failed\\s*$") }) });
         await Assertions.Expect(failedRow).ToHaveCountAsync(1);
         string failedText = await failedRow.InnerTextAsync();

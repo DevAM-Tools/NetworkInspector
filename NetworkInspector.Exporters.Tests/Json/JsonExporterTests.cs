@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Json;
 
@@ -89,7 +90,8 @@ internal sealed class JsonExporterTests
         byte[] frameData = FrameGenerators.BuildEthernetIpv4UdpFrame(32);
         Frame frame = TestHarness.CreateFrame(0, 0, frameData);
         ParseOptions options = new(FieldTreeMode.Skip);
-        if (!Packet.TryParse(TestHarness.NextPacketId(), TestHarness.GetStack(), frame, in options, out Packet? skip, out ParseFailure failure)
+        if (!Packet.TryParse(TestHarness.NextPacketId(), TestHarness.GetStack(), frame, in options, out Packet? skip,
+            out ParseFailure failure)
             || skip is null)
         {
             throw new InvalidOperationException(failure.ToString());
@@ -116,7 +118,8 @@ internal sealed class JsonExporterTests
         using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(ms).Build();
         exporter.ErrorTolerance = ErrorToleranceMode.Strict;
         ParseOptions options = new(FieldTreeMode.Skip);
-        Packet skip = TestHarness.ParseFrame(TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(32)), in options);
+        Packet skip = TestHarness.ParseFrame(TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(
+            32)), in options);
         int skippedEvents = 0;
         exporter.ItemSkipped += (_, _) => skippedEvents++;
 
@@ -288,12 +291,14 @@ internal sealed class JsonExporterTests
     [Test]
     public async Task TheCompactFormatRefusesAPacketOfAnotherStackAndKeepsTheEarlierPacketsValid()
     {
-        // The compact format names a field id once per document; the custom stack registers other fields than the standard
+        // The compact format names a field id once per document; the custom stack registers other fields than the
+        // standard
         // stack, so the same id names another field there and a reader would keep the first stack's name.
         using CustomFieldPacketFactory factory = new();
         (Packet standard, Packet custom) = _PacketOfEachStack(factory);
         using MemoryStream stream = new();
-        using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(JsonExportFormat.Compact).Build();
+        using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(JsonExportFormat.Compact)
+            .Build();
         List<ExportErrorEventArgs> errors = [];
         exporter.ItemSkipped += (_, args) => errors.Add(args);
 
@@ -319,7 +324,8 @@ internal sealed class JsonExporterTests
         using CustomFieldPacketFactory factory = new();
         (Packet standard, Packet custom) = _PacketOfEachStack(factory);
         using MemoryStream stream = new();
-        using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(JsonExportFormat.Compact).Build();
+        using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(JsonExportFormat.Compact)
+            .Build();
 
         _ = exporter.OnPacket(standard);
         _ = exporter.OnPacket(custom);
@@ -365,7 +371,8 @@ internal sealed class JsonExporterTests
         using CustomFieldPacketFactory factory = new();
         Frame frame = TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(32));
         ParseOptions skipOptions = new(FieldTreeMode.Skip);
-        if (!Packet.TryParse(TestHarness.NextPacketId(), TestHarness.GetStack(), frame, in skipOptions, out Packet? skip, out ParseFailure failure)
+        if (!Packet.TryParse(TestHarness.NextPacketId(), TestHarness.GetStack(), frame, in skipOptions,
+            out Packet? skip, out ParseFailure failure)
             || skip is null)
         {
             throw new InvalidOperationException(failure.ToString());
@@ -373,7 +380,8 @@ internal sealed class JsonExporterTests
 
         Packet custom = factory.Create(5, "text");
         using MemoryStream stream = new();
-        using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(JsonExportFormat.Compact).Build();
+        using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(JsonExportFormat.Compact)
+            .Build();
 
         _ = exporter.OnPacket(skip);
         bool accepted = exporter.OnPacket(custom);
@@ -385,14 +393,16 @@ internal sealed class JsonExporterTests
     }
 
     /// <summary>
-    /// One packet of the standard test stack and one of the factory's own stack. The ids differ, as in a session where every
+    /// One packet of the standard test stack and one of the factory's own stack. The ids differ, as in a session where
+    /// every
     /// packet has a unique number.
     /// </summary>
     /// <param name="factory">The factory with its own stack.</param>
     /// <returns>A standard-stack packet and a packet of the factory's stack.</returns>
     private static (Packet Standard, Packet Custom) _PacketOfEachStack(CustomFieldPacketFactory factory)
     {
-        Packet standard = TestHarness.ParseFrame(TestHarness.CreateFrame(1, 1_000_000, FrameGenerators.BuildEthernetIpv4UdpFrame(8)));
+        Packet standard = TestHarness.ParseFrame(TestHarness.CreateFrame(1, 1_000_000, FrameGenerators
+            .BuildEthernetIpv4UdpFrame(8)));
         Packet custom = factory.Create(77, "hello");
         while (custom.Id.Value == standard.Id.Value)
         {

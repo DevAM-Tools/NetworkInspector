@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Settings;
 
-/// <summary>Links to Settings below the page: the display cut of address text, the tab lookup, the group keys a link may name, the
-/// sentence of an unknown tab or group in English and German, the page host's handling of a refused Settings tab, and the
+/// <summary>Links to Settings below the page: the display cut of address text, the tab lookup, the group keys a link
+/// may name, the
+/// sentence of an unknown tab or group in English and German, the page host's handling of a refused Settings tab, and
+/// the
 /// parameters of the Plugins page's Plugin paths tool.</summary>
 public sealed class SettingsLinkCodeTests
 {
@@ -75,7 +78,8 @@ public sealed class SettingsLinkCodeTests
     [Arguments("counter:2")]
     public async Task TryFindScopeAnswersProfileForATextNoScopeHas(string text)
     {
-        bool found = SettingsPageModel.TryFindScope(text, [SettingScopeId.Application, new SettingScopeId("counter", "1")], out SettingScopeId scope);
+        bool found = SettingsPageModel.TryFindScope(text, [SettingScopeId.Application, new SettingScopeId("counter", "1")],
+            out SettingScopeId scope);
         bool none = SettingsPageModel.TryFindScope(text, [], out SettingScopeId noScope);
 
         await Assert.That(found).IsFalse();
@@ -106,7 +110,8 @@ public sealed class SettingsLinkCodeTests
 
         IReadOnlyList<string> keys = SettingsPageModel.GroupKeys([plugin, first, second, limit, pluginLimit],
             static owner => owner == "Sample plugin" ? owner : null);
-        IReadOnlyList<string> built = [.. SettingsPageModel.Build([plugin, first, second, limit, pluginLimit], string.Empty,
+        IReadOnlyList<string> built = [.. SettingsPageModel.Build([plugin, first, second, limit, pluginLimit], string
+            .Empty,
             static owner => owner == "Sample plugin" ? owner : null, "Limits", "Base").Select(static group => group.Key)];
 
         await Assert.That(keys).IsEquivalentTo(["plugin:Sample plugin", "plugins", "limits"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -177,9 +182,12 @@ public sealed class SettingsLinkCodeTests
     {
         string hostile = new('z', 100);
 
-        await Assert.That(SettingsPageModel.LinkSentence(_En, hostile, null)).IsEqualTo(PageRegistry.UnknownSettingsTab(hostile));
-        await Assert.That(SettingsPageModel.CutForDisplay(hostile[..64])).IsEqualTo(PageRegistry.CutForDisplay(hostile[..64]));
-        await Assert.That(SettingsPageModel.CutForDisplay(hostile[..65])).IsEqualTo(PageRegistry.CutForDisplay(hostile[..65]));
+        await Assert.That(SettingsPageModel.LinkSentence(_En, hostile, null)).IsEqualTo(PageRegistry.UnknownSettingsTab(
+            hostile));
+        await Assert.That(SettingsPageModel.CutForDisplay(hostile[..64])).IsEqualTo(PageRegistry.CutForDisplay(hostile[
+            ..64]));
+        await Assert.That(SettingsPageModel.CutForDisplay(hostile[..65])).IsEqualTo(PageRegistry.CutForDisplay(hostile[
+            ..65]));
     }
 
     #endregion
@@ -195,7 +203,8 @@ public sealed class SettingsLinkCodeTests
         await Assert.That(PageHost.IsRefusedSettingsTab("counter", tab)).IsFalse();
         await Assert.That(PageHost.IsRefusedSettingsTab("settings", tab with { Parameter = "group" })).IsFalse();
         await Assert.That(PageHost.IsRefusedSettingsTab("settings", tab with { Parameter = null })).IsFalse();
-        await Assert.That(PageHost.IsRefusedSettingsTab("settings", tab with { Code = CommandErrorCode.InvalidState })).IsFalse();
+        await Assert.That(PageHost.IsRefusedSettingsTab("settings", tab with { Code = CommandErrorCode.InvalidState }))
+            .IsFalse();
         await Assert.That(PageHost.IsRefusedSettingsTab("settings", null)).IsFalse();
     }
 
@@ -222,7 +231,8 @@ public sealed class SettingsLinkCodeTests
         SettingsPageParameters parameters = root.GetProperty("parameters").Deserialize<SettingsPageParameters>(BaseJson.Options)!;
 
         await Assert.That(root.GetProperty("page").GetString()).IsEqualTo("settings");
-        await Assert.That(parameters).IsEqualTo(new SettingsPageParameters("application", PluginPathsSetting.Name, PluginPathsSetting.GroupName));
+        await Assert.That(parameters).IsEqualTo(new SettingsPageParameters("application", PluginPathsSetting.Name,
+            PluginPathsSetting.GroupName));
         await Assert.That(PageRegistry.CheckSettingsParameters(parameters, [SettingScopeId.Application])).IsNull();
     }
 

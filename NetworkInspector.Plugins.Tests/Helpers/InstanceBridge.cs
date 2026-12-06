@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Lets a test hand plugin instances to the loader, which takes built-ins as entry types: per plugin name one forwarding
-/// entry type <c>[PluginEntry(name)]</c> is compiled once per test run (cached) and loaded from bytes; its constructor takes the
+/// Lets a test hand plugin instances to the loader, which takes built-ins as entry types: per plugin name one
+/// forwarding
+/// entry type <c>[PluginEntry(name)]</c> is compiled once per test run (cached) and loaded from bytes; its constructor
+/// takes the
 /// instance the current test registered under that name, and every member forwards to it. The instances live in an
-/// <see cref="AsyncLocal{T}"/>, which flows into the loader's pool-thread calls, so parallel tests never see each other's
+/// <see cref="AsyncLocal{T}"/>, which flows into the loader's pool-thread calls, so parallel tests never see each
+/// other's
 /// instances. Thread-safe.
 /// </summary>
 public static class InstanceBridge
@@ -15,9 +19,11 @@ public static class InstanceBridge
     private static readonly AsyncLocal<IReadOnlyDictionary<string, IPlugin>?> _Current = new();
 
     /// <summary>The forwarding types by plugin name; compiled once.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Type>> _Types = new(StringComparer.Ordinal);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Type>> _Types = new(
+        StringComparer.Ordinal);
 
-    /// <summary>Called by a forwarding type's constructor: the instance the current test registered under the name.</summary>
+    /// <summary>Called by a forwarding type's constructor: the instance the current test registered under the
+    /// name.</summary>
     /// <param name="name">The plugin name.</param>
     /// <returns>The instance.</returns>
     /// <exception cref="InvalidOperationException">The current test registered no instance of that name.</exception>
@@ -29,7 +35,8 @@ public static class InstanceBridge
             : throw new InvalidOperationException("No test instance is registered for " + name + ".");
     }
 
-    /// <summary>Registers the instances for the current flow and returns their forwarding entry types in the same order.</summary>
+    /// <summary>Registers the instances for the current flow and returns their forwarding entry types in the same
+    /// order.</summary>
     /// <param name="instances">Plugin instances with distinct <see cref="INamedTestPlugin.Name"/> values.</param>
     /// <returns>The entry types for <see cref="PluginLoaderOptions.BuiltInPlugins"/>.</returns>
     internal static IReadOnlyList<Type> Register(IReadOnlyList<INamedTestPlugin> instances)
@@ -70,7 +77,8 @@ public static class InstanceBridge
             string path = TestAssemblyCompiler.Compile(Path.Combine(folder, "Bridge.dll"),
                 unique, source, [typeof(InstanceBridge).Assembly.Location],
                 informationalVersion: "1.0.0");
-            return System.Reflection.Assembly.Load(File.ReadAllBytes(path)).GetType(unique + ".Forward", throwOnError: true)!; // Non-null: throwOnError.
+            return System.Reflection.Assembly.Load(File.ReadAllBytes(path)).GetType(unique + ".Forward",
+                throwOnError: true)!; // Non-null: throwOnError.
         }
         finally
         {

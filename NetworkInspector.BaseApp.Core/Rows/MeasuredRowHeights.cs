@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Rows;
 
 /// <summary>
-/// Rows of different heights: exact below <see cref="ExactThreshold"/> rows (measured heights, unmeasured rows at the running
+/// Rows of different heights: exact below <see cref="ExactThreshold"/> rows (measured heights, unmeasured rows at the
+/// running
 /// average), row / count above it, where a sum over every row would cost too much and say little.
 /// </summary>
-/// <remarks>Two Fenwick trees over rows 0 to <see cref="ExactThreshold"/> − 1, allocated at the first report: the sum of measured
-/// heights and the count of measured rows. A prefix height of r rows is <c>sum(r) + (r − measured(r)) × average</c>; a fraction maps
-/// back by a descent of the trees in O(log n). Rows at or above the threshold keep the heights of the last reported window (up to
+/// <remarks>Two Fenwick trees over rows 0 to <see cref="ExactThreshold"/> − 1, allocated at the first report: the sum
+/// of measured
+/// heights and the count of measured rows. A prefix height of r rows is <c>sum(r) + (r − measured(r)) × average</c>; a
+/// fraction maps
+/// back by a descent of the trees in O(log n). Rows at or above the threshold keep the heights of the last reported
+/// window (up to
 /// 4,096 rows) for <see cref="EstimatedHeight"/> near the view.
 /// <para>Not thread-safe: one list owns an instance.</para>
 /// <para>Decision: docs/decisions/list-row-heights.md.</para></remarks>
@@ -34,7 +39,8 @@ public sealed class MeasuredRowHeights : IRowHeights
     /// <summary>The height before the first report.</summary>
     private readonly double _Estimated;
 
-    /// <summary>Fenwick tree of measured heights (1-based), or null before the first report below the threshold.</summary>
+    /// <summary>Fenwick tree of measured heights (1-based), or null before the first report below the
+    /// threshold.</summary>
     private double[]? _Sum;
 
     /// <summary>Fenwick tree of measured row counts (1-based).</summary>

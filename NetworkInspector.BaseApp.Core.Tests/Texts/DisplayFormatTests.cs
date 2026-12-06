@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
@@ -17,7 +18,8 @@ public sealed class DisplayFormatTests
         {
             string shown = DisplayFormat.Count(value);
             await Assert.That(shown).IsEqualTo(text);
-            await Assert.That(shown.Contains(' ', StringComparison.Ordinal) || shown.Contains(' ', StringComparison.Ordinal)).IsFalse();
+            await Assert.That(shown.Contains(' ', StringComparison.Ordinal) || shown.Contains(' ', StringComparison
+                .Ordinal)).IsFalse();
         }
 
         // The same forms whatever the thread culture (a German culture groups with '.').
@@ -33,7 +35,8 @@ public sealed class DisplayFormatTests
         }
 
         TimeZoneInfo berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-        await Assert.That(DisplayFormat.Time(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), berlin)).IsEqualTo("2026-01-02 04:04:05");
+        await Assert.That(DisplayFormat.Time(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), berlin)).IsEqualTo(
+            "2026-01-02 04:04:05");
 
         // The editable form of a setting is plain digits.
         using TempFolder folder = new();
@@ -62,8 +65,10 @@ public sealed class DisplayFormatTests
     {
         DateTimeOffset now = new(2026, 11, 24, 19, 30, 0, TimeSpan.Zero);
 
-        string earlier = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 24, 19, 10, 59, TimeSpan.Zero), TimeZoneInfo.Utc, now);
-        string atStart = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 24, 0, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc, now);
+        string earlier = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 24, 19, 10, 59, TimeSpan.Zero),
+            TimeZoneInfo.Utc, now);
+        string atStart = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 24, 0, 0, 0, TimeSpan.Zero),
+            TimeZoneInfo.Utc, now);
 
         await Assert.That(earlier).IsEqualTo("19:10:59");
         await Assert.That(atStart).IsEqualTo("00:00:00");
@@ -74,9 +79,12 @@ public sealed class DisplayFormatTests
     {
         DateTimeOffset now = new(2026, 11, 24, 0, 0, 0, TimeSpan.Zero);
 
-        string beforeMidnight = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 23, 23, 59, 59, TimeSpan.Zero), TimeZoneInfo.Utc, now);
-        string previousDay = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc, now);
-        string laterDay = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 25, 0, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc, now);
+        string beforeMidnight = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 23, 23, 59, 59, TimeSpan
+            .Zero), TimeZoneInfo.Utc, now);
+        string previousDay = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero),
+            TimeZoneInfo.Utc, now);
+        string laterDay = DisplayFormat.TimeOfDayOrFull(new DateTimeOffset(2026, 11, 25, 0, 0, 0, TimeSpan.Zero),
+            TimeZoneInfo.Utc, now);
 
         await Assert.That(beforeMidnight).IsEqualTo("2026-11-23 23:59:59");
         await Assert.That(previousDay).IsEqualTo("2026-11-23 12:00:00");
@@ -100,5 +108,6 @@ public sealed class DisplayFormatTests
 
     [Test]
     public async Task TheTimeOfDayFormRefusesAMissingZone() =>
-        await Assert.That(() => DisplayFormat.TimeOfDayOrFull(DateTimeOffset.UnixEpoch, null!, DateTimeOffset.UnixEpoch)).Throws<ArgumentNullException>();
+        await Assert.That(() => DisplayFormat.TimeOfDayOrFull(DateTimeOffset.UnixEpoch, null!, DateTimeOffset
+            .UnixEpoch)).Throws<ArgumentNullException>();
 }

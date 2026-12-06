@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Messages;
 
@@ -47,7 +48,8 @@ internal sealed class MessageRingTests
     {
         using TempFolder folder = new();
         ManualTimeProvider time = new();
-        if (!LogFile.TryOpen(folder.Combine("logs"), "app", TestLimits.Live(BaseAppLimits.LogFileSize, "off"), TestLimits.Live(BaseAppLimits.LogFiles),
+        if (!LogFile.TryOpen(folder.Combine("logs"), "app", TestLimits.Live(BaseAppLimits.LogFileSize, "off"), TestLimits.Live(
+            BaseAppLimits.LogFiles),
             time, out LogFile? log, out string? problem))
         {
             throw new InvalidOperationException(problem);
@@ -89,14 +91,16 @@ internal sealed class MessageRingTests
         await Assert.That(entries[0].Id.Value).IsEqualTo(1_000_001);
         await Assert.That(entries[^1].Id.Value).IsEqualTo(990_002);
         await Assert.That(entries.Select(static entry => entry.Text).Distinct().Count()).IsEqualTo(10_000);
-        await Assert.That(entries.Zip(entries.Skip(1)).All(static pair => pair.First.Id.Value > pair.Second.Id.Value)).IsTrue();
+        await Assert.That(entries.Zip(entries.Skip(1)).All(static pair => pair.First.Id.Value > pair.Second.Id.Value))
+            .IsTrue();
         MessageCounts counts = hub.Counts;
         await Assert.That(counts.Infos).IsEqualTo(entries.Count(static entry => entry.Type == MessageType.Info));
         await Assert.That(counts.Removed + entries.Count).IsEqualTo(1_000_001);
 
         // Every inserted entry reached the log file or was counted as lost by its bounded queue.
         long written = Directory.GetFiles(folder.Combine("logs")).SelectMany(File.ReadLines)
-            .LongCount(static line => line.Contains(" Info Flood: ", StringComparison.Ordinal) || line.Contains(" Warning messages: ", StringComparison.Ordinal));
+            .LongCount(static line => line.Contains(" Info Flood: ", StringComparison.Ordinal) || line.Contains(" Warning messages: ", StringComparison
+                .Ordinal));
         await Assert.That(written + log.Dropped).IsEqualTo(1_000_001);
     }
 
@@ -121,7 +125,8 @@ internal sealed class MessageRingTests
         await Assert.That(lowered.Length).IsEqualTo(10);
         await Assert.That(lowered.Count(static text => text.Contains("messages.entries", StringComparison.Ordinal))).IsEqualTo(1);
         await Assert.That(lowered.Where(static text => text.StartsWith("m ", StringComparison.Ordinal)).ToArray())
-            .IsEquivalentTo([.. Enumerable.Range(13, 9).Reverse().Select(static index => Invariant($"m {index}"))], CollectionOrdering.Matching);
+            .IsEquivalentTo([.. Enumerable.Range(13, 9).Reverse().Select(static index => Invariant($"m {index}"))],
+                CollectionOrdering.Matching);
         await Assert.That(_Texts(before)).IsEquivalentTo(beforeTexts, CollectionOrdering.Matching);
         await Assert.That(removedAfterLower).IsEqualTo(12);
 
@@ -129,7 +134,8 @@ internal sealed class MessageRingTests
         TestLimits.Set(entries, "40");
         _EmitRange(hub, "r", 1, 40);
         string[] raised = [.. hub.Read().Select(static entry => entry.Text)];
-        await Assert.That(raised).IsEquivalentTo([.. Enumerable.Range(1, 40).Reverse().Select(static index => Invariant($"r {index}"))],
+        await Assert.That(raised).IsEquivalentTo([.. Enumerable.Range(1, 40).Reverse().Select(static index => Invariant(
+            $"r {index}"))],
             CollectionOrdering.Matching);
         await Assert.That(hub.Counts.Removed).IsEqualTo(removedAfterLower + 10);
 
@@ -226,7 +232,8 @@ internal sealed class MessageRingTests
 
         await Assert.That(afterInsert).IsEqualTo(new MessageCounts(1, 1, 3, 1, 1, 0));
 
-        // Eleven messages plus the trim Warning in a ring of ten: e1 and w1 left (the oldest two); the trim Warning arrived.
+        // Eleven messages plus the trim Warning in a ring of ten: e1 and w1 left (the oldest two); the trim Warning
+        // arrived.
         await Assert.That(afterTrim).IsEqualTo(new MessageCounts(0, 1, 9, 0, 1, 2));
         await Assert.That(afterDelete).IsEqualTo(new MessageCounts(0, 1, 8, 0, 1, 2));
         await Assert.That(afterTrim.Errors + afterTrim.Warnings + afterTrim.Infos + afterTrim.Removed).IsEqualTo(12);

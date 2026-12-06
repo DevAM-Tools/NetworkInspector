@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// <c>ni settings describe &lt;key&gt;</c> and <c>ni settings describe --limits</c>: what a setting is and, for a limit, what it
+/// <c>ni settings describe &lt;key&gt;</c> and <c>ni settings describe --limits</c>: what a setting is and, for a
+/// limit, what it
 /// bounds, why it exists, what a smaller and a larger value do, and what <c>off</c> means. The text comes from the
-/// <see cref="LimitDefinition"/>, the one source of every user-facing word about a limit. Output goes to the output writer in
+/// <see cref="LimitDefinition"/>, the one source of every user-facing word about a limit. Output goes to the output
+/// writer in
 /// the text, JSON, or (for <c>--limits</c>) Markdown form. Stateless; thread-safe.
 /// </summary>
 internal static class SettingsDescribe
@@ -74,7 +77,8 @@ internal static class SettingsDescribe
     /// <param name="format">Text or JSON.</param>
     /// <param name="io">Output and error writers.</param>
     /// <returns>The exit code: 0, or 1 for an unknown name.</returns>
-    internal static int RunOne(CliPluginSession session, string key, SettingScope? scope, string? group, DescribeFormat format, CliIo io)
+    internal static int RunOne(CliPluginSession session, string key, SettingScope? scope, string? group,
+        DescribeFormat format, CliIo io)
     {
         if (!SettingsLookup.TryFind(session, key, scope, group, out SettingsLookup.Match? match, out string? error))
         {
@@ -116,7 +120,8 @@ internal static class SettingsDescribe
     /// <param name="format">Text (a table), JSON (an array), or Markdown (a table and one section per limit).</param>
     /// <param name="io">Output and error writers.</param>
     /// <returns>The exit code: 0, or 1 for an unknown group.</returns>
-    internal static int RunLimits(CliPluginSession session, SettingScope? scope, string? group, DescribeFormat format, CliIo io)
+    internal static int RunLimits(CliPluginSession session, SettingScope? scope, string? group, DescribeFormat format,
+        CliIo io)
     {
         if (group is not null && !SettingsLookup.Groups(session, scope).Contains(group, StringComparer.Ordinal))
         {
@@ -275,7 +280,8 @@ internal static class SettingsDescribe
     #region JSON form
 
     /// <summary>
-    /// The JSON form: one object for one key, an array of objects for a listing (an array also when the listing has one entry).
+    /// The JSON form: one object for one key, an array of objects for a listing (an array also when the listing has one
+    /// entry).
     /// Every limit object has the same fields; the numbers are written by <see cref="Utf8JsonWriter"/> directly.
     /// </summary>
     /// <param name="items">The settings with their scopes.</param>
@@ -380,7 +386,8 @@ internal static class SettingsDescribe
         {
             LimitDefinition definition = row.Definition;
             markdown.Append("| `").Append(row.Setting.Name).Append("` | ").Append(_Cell(definition.Texts.Title)).Append(" | ")
-                .Append(_Cell(definition.Format(_DefaultOf(row.Setting)))).Append(" | ").Append(_Cell(_UnitName(definition))).Append(" | ")
+                .Append(_Cell(definition.Format(_DefaultOf(row.Setting)))).Append(" | ").Append(_Cell(_UnitName(
+                    definition))).Append(" | ")
                 .Append(_Cell(definition.FormatRange())).AppendLine(" |");
         }
 
@@ -405,7 +412,8 @@ internal static class SettingsDescribe
     /// <param name="heading">The label of the paragraph.</param>
     /// <param name="paragraph">The paragraph.</param>
     private static void _MarkdownParagraph(StringBuilder markdown, string heading, string paragraph) =>
-        markdown.Append("**").Append(heading).Append(".** ").Append(CliLogFile.SingleLine(paragraph)).AppendLine().AppendLine();
+        markdown.Append("**").Append(heading).Append(".** ").Append(CliLogFile.SingleLine(paragraph)).AppendLine()
+            .AppendLine();
 
     /// <summary>Escapes a table cell: one line, and the pipe character does not end the cell.</summary>
     /// <param name="text">The cell text.</param>
@@ -424,7 +432,8 @@ internal static class SettingsDescribe
             ? value
             : default;
 
-    /// <summary>The default of a limit setting: the fixed number of the definition, or the one the application chose.</summary>
+    /// <summary>The default of a limit setting: the fixed number of the definition, or the one the application
+    /// chose.</summary>
     /// <param name="setting">A limit setting.</param>
     /// <returns>The default value.</returns>
     private static LimitValue _DefaultOf(Setting setting) =>
@@ -434,14 +443,16 @@ internal static class SettingsDescribe
 
     /// <summary>The name of the unit of a limit, for the header of the text and the JSON field <c>unit</c>.</summary>
     /// <param name="definition">The limit.</param>
-    /// <returns>The name of a table unit (<c>bytes</c>, <c>durations</c>, <c>counts</c>), otherwise an example value.</returns>
+    /// <returns>The name of a table unit (<c>bytes</c>, <c>durations</c>, <c>counts</c>), otherwise an example
+    /// value.</returns>
     private static string _UnitName(LimitDefinition definition) =>
         definition.Unit is TableUnit table
             ? table.Name
             : "e.g. " + definition.Unit.Example;
 
     /// <summary>
-    /// Where the default comes from: <c>fixed</c> when it is the number of the definition, <c>application</c> when the application
+    /// Where the default comes from: <c>fixed</c> when it is the number of the definition, <c>application</c> when the
+    /// application
     /// that created the manager chose another default.
     /// </summary>
     /// <param name="setting">The limit setting.</param>

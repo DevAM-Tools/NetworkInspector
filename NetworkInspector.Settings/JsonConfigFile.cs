@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -8,14 +9,18 @@ namespace NetworkInspector.Settings;
 /// testable in isolation. File loads and stream loads both take explicit size and JSON-depth limits.
 /// <para>
 /// Handles path resolution, existence checks, and all I/O and deserialization exceptions,
-/// mapping each failure mode to a human-readable error message. Expected failures are returned as an error string, never
+/// mapping each failure mode to a human-readable error message. Expected failures are returned as an error string,
+/// never
 /// thrown, because a bad or missing configuration file is normal input, not a bug.
 /// </para>
 /// <para>
-/// Security decisions for file loads. Threat 1, path traversal: the path names a file that a settings value refers to (so
+/// Security decisions for file loads. Threat 1, path traversal: the path names a file that a settings value refers to
+/// (so
 /// it is not fully trusted); it is resolved with <see cref="Path.GetFullPath(string)"/> and must stay under a mandatory
-/// base directory, and a missing base denies the load. Accepted residual risk: a symbolic link or junction inside the base
-/// that points outside is followed, because the check is on the normalized path text and does not resolve links. Threat 2, resource
+/// base directory, and a missing base denies the load. Accepted residual risk: a symbolic link or junction inside the
+/// base
+/// that points outside is followed, because the check is on the normalized path text and does not resolve links. Threat
+/// 2, resource
 /// exhaustion: the size and depth limits (see <see cref="SettingsLimits.MaxFileSize"/> and
 /// <see cref="SettingsLimits.MaxJsonDepth"/>) bound memory, parse time, and recursion. Threat 3, information
 /// disclosure: error text uses only the file name, never the resolved path.
@@ -95,7 +100,8 @@ internal static class JsonConfigFile
                 return false;
             }
 
-            // The parser reports a too deep file as a plain failure that names neither the cause nor the limit; the probe counts the
+            // The parser reports a too deep file as a plain failure that names neither the cause nor the limit; the
+            // probe counts the
             // nesting so that the error names the limit, like the size limit does. It runs only after a failure.
             if (!loaded && JsonDepthProbe.FileExceeds(resolvedPath, maxBytes, maxJsonDepth))
             {
@@ -133,8 +139,10 @@ internal static class JsonConfigFile
     }
 
     /// <summary>
-    /// Attempts to deserialize JSON from <paramref name="stream"/> without closing it. The serializer reads forward only, so
-    /// one bounded path serves seekable and non-seekable streams alike: the stream is read through a size cap and parsed with the
+    /// Attempts to deserialize JSON from <paramref name="stream"/> without closing it. The serializer reads forward
+    /// only, so
+    /// one bounded path serves seekable and non-seekable streams alike: the stream is read through a size cap and
+    /// parsed with the
     /// depth limit.
     /// </summary>
     /// <typeparam name="T">Target configuration model type.</typeparam>
@@ -146,9 +154,12 @@ internal static class JsonConfigFile
     /// <param name="error">On failure a human-readable description; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> on success; <see langword="false"/> on any failure.</returns>
     /// <remarks>
-    /// Security: a stream is as untrusted as a file. Posture: secure by default; the caller passes other limits when it needs
-    /// them. Rejected: "the caller bounds the stream", because the first caller that forgets has no protection, and a copy of a
-    /// non-seekable stream into memory without end. Residual risk: with the limits off the stream is read without a bound.
+    /// Security: a stream is as untrusted as a file. Posture: secure by default; the caller passes other limits when it
+    /// needs
+    /// them. Rejected: "the caller bounds the stream", because the first caller that forgets has no protection, and a
+    /// copy of a
+    /// non-seekable stream into memory without end. Residual risk: with the limits off the stream is read without a
+    /// bound.
     /// A too deep stream cannot be read a second time, so its error is the parser's, without the key of the limit.
     /// </remarks>
     internal static bool TryLoadFromStream<T>(
@@ -227,7 +238,8 @@ internal static class JsonConfigFile
     {
         try
         {
-            // The caller's options are read-only once they have been used, so the depth cap goes onto a copy and the type
+            // The caller's options are read-only once they have been used, so the depth cap goes onto a copy and the
+            // type
             // info is re-resolved from it. This allocates per load, which is acceptable: configuration loads are cold.
             // Off maps to a very large ceiling, because System.Text.Json reads 0 as "default of 64".
             JsonSerializerOptions options = new(typeInfo.Options)
@@ -255,7 +267,8 @@ internal static class JsonConfigFile
         }
         catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or FormatException)
         {
-            // The serializer reports an unknown type discriminator, and a converter reports a token of the wrong type, this way.
+            // The serializer reports an unknown type discriminator, and a converter reports a token of the wrong type,
+            // this way.
             // Content of the file is a refused input here, not a bug of the caller.
             error = Invariant($"Failed to parse JSON in '{SettingValidation.Quote(label)}': {SettingValidation.QuoteMessage(ex.Message)}");
             value = null;
@@ -326,9 +339,12 @@ internal static class JsonConfigFile
                 : Path.Combine(baseDirectory, filePath);
             resolvedPath = Path.GetFullPath(candidatePath);
         }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception exception) when (exception is ArgumentException
+            or NotSupportedException
+            or PathTooLongException)
         {
-            // Security: the path comes from a user-editable setting; a form the file system cannot use (a NUL character, a name
+            // Security: the path comes from a user-editable setting; a form the file system cannot use (a NUL
+            // character, a name
             // that is too long) is a refused input, not a bug of the caller, and must not stop a start.
             resolvedPath = string.Empty;
             error = "Configuration file path is not a valid path.";
@@ -346,14 +362,17 @@ internal static class JsonConfigFile
         return true;
     }
 
-    /// <summary>Returns true when <paramref name="path"/> is equal to or nested under <paramref name="baseFullPath"/>.</summary>
+    /// <summary>Returns true when <paramref name="path"/> is equal to or nested under
+    /// <paramref name="baseFullPath"/>.</summary>
     /// <param name="path">The normalized full path to check.</param>
     /// <param name="baseFullPath">The normalized full path of the confining directory.</param>
     /// <returns><see langword="true"/> when the path is the base or lies below it.</returns>
     private static bool _IsPathUnderBase(string path, string baseFullPath)
     {
-        // File names are case-insensitive on Windows and case-sensitive elsewhere; a wrong choice would either reject valid
-        // paths or accept a sibling folder that differs only by case. The trailing separator on the prefix below prevents
+        // File names are case-insensitive on Windows and case-sensitive elsewhere; a wrong choice would either reject
+        // valid
+        // paths or accept a sibling folder that differs only by case. The trailing separator on the prefix below
+        // prevents
         // a sibling such as "<base>-other" from matching "<base>".
         StringComparison comparison = OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Shared;
 
@@ -10,7 +11,8 @@ internal sealed class CaptureFileGuardTests
 {
     #region Corpus
 
-    /// <summary>Format, file extension, capture bytes, and whether the file is opened with the preload backend.</summary>
+    /// <summary>Format, file extension, capture bytes, and whether the file is opened with the preload
+    /// backend.</summary>
     public static IEnumerable<Func<(string Format, bool Preload)>> SourceKinds()
     {
         foreach (string format in new[] { "pcapng", "blf", "asc" })
@@ -177,7 +179,8 @@ internal sealed class CaptureFileGuardTests
         CaptureFileGuard guard = _GuardOf(source);
         Frame? before = source.FrameById(0);
 
-        // Act: another handle appends one byte. The monitor of a file-backed source (default interval) finds it without any
+        // Act: another handle appends one byte. The monitor of a file-backed source (default interval) finds it without
+        // any
         // read call; a preloaded source runs no monitor and keeps serving its copy.
         using (FileStream writer = new(file.Path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
         {
@@ -220,7 +223,8 @@ internal sealed class CaptureFileGuardTests
         guard.StopMonitoring();
         guard.StopMonitoring();
 
-        // Act: the modification time moves; without a monitor only the direct check could see it, and it is switched off.
+        // Act: the modification time moves; without a monitor only the direct check could see it, and it is switched
+        // off.
         File.SetLastWriteTimeUtc(file.Path, DateTime.UtcNow.AddHours(1));
 
         // Assert
@@ -390,7 +394,8 @@ internal sealed class CaptureFileGuardTests
 
     /// <summary>Opens a monitored guard in a separate frame, so no local of the test keeps it reachable.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference _OpenAndForget(string path) => new(CaptureFileGuard.Open(path, TimeSpan.FromMilliseconds(10)));
+    private static WeakReference _OpenAndForget(string path) => new(CaptureFileGuard.Open(path, TimeSpan
+        .FromMilliseconds(10)));
 
     private static bool _CanOpen(string path, FileAccess access, FileShare share)
     {

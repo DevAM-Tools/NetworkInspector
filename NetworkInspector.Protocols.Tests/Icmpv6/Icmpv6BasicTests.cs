@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -23,7 +24,8 @@ internal sealed class Icmpv6BasicTests
     }
 
     /// <summary>
-    /// The body of an error message: the 4-byte word at offset 4 followed by a quoted IPv6 datagram (40-byte header, next
+    /// The body of an error message: the 4-byte word at offset 4 followed by a quoted IPv6 datagram (40-byte header,
+    /// next
     /// header UDP) and the first eight bytes of the original UDP datagram (ports 53 and 40000).
     /// </summary>
     internal static byte[] ErrorBody(uint word, byte nextHeader = 17, int quotedLength = 48)
@@ -99,7 +101,8 @@ internal sealed class Icmpv6BasicTests
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)
         {
-            await ProtocolTestHelper.AssertBytesField(stack, packet, "icmpv6.data", [0xCA, 0xFE, 0xBA, 0xBE]).ConfigureAwait(false);
+            await ProtocolTestHelper.AssertBytesField(stack, packet, "icmpv6.data", [0xCA, 0xFE, 0xBA, 0xBE]).ConfigureAwait(
+                false);
         }
     }
 
@@ -353,7 +356,8 @@ internal sealed class Icmpv6BasicTests
         using (stack)
         {
             await ProtocolTestHelper.AssertDisplayText(stack, packet, "icmpv6", "Internet Control Message Protocol v6, Echo (ping) request (128)");
-            await Assert.That(ReferenceEquals(DisplayTables.GetIcmpv6ContainerTitle(128), DisplayTables.GetIcmpv6ContainerTitle(128))).IsTrue();
+            await Assert.That(ReferenceEquals(DisplayTables.GetIcmpv6ContainerTitle(128), DisplayTables
+                .GetIcmpv6ContainerTitle(128))).IsTrue();
         }
     }
 
@@ -384,7 +388,8 @@ internal sealed class Icmpv6BasicTests
         using Stack stack = ProtocolTestHelper.BuildStack();
         NetworkInspector.Core.Index.PacketIndex index = new(stack);
         Frame parsedFrame = Frame.Create(
-            0, Timestamp.FromSecs(0), frame, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), frame, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry)
+                .Value;
         ParseOptions options = new(index: index);
         bool parsed = Packet.TryParse(0, stack, parsedFrame, in options, out Packet? packet, out _);
 
@@ -428,7 +433,8 @@ internal sealed class Icmpv6BasicTests
     [Arguments((byte)4)]
     public async Task EchoIdentityBehindAQuotedDestinationHeader(byte errorType)
     {
-        byte[] body = [.. ErrorBody(0, nextHeader: 60, quotedLength: 40), 58, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0x12, 0x34, 0, 2];
+        byte[] body = [.. ErrorBody(0, nextHeader: 60, quotedLength: 40), 58, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0x12,
+            0x34, 0, 2];
         body[9] = 16;
         byte[] frame = BuildIcmpV6Frame(errorType, 0, body);
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame);

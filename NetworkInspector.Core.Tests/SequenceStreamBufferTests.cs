@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -10,7 +11,8 @@ internal sealed class SequenceStreamBufferTests
         MaxBufferSize = 1024,
     });
 
-    /// <summary>A one-byte segment whose value is the low byte of <paramref name="index"/>, so a stream position names its content.</summary>
+    /// <summary>A one-byte segment whose value is the low byte of <paramref name="index"/>, so a stream position names
+    /// its content.</summary>
     private static byte[] _OneByte(int index) => [unchecked((byte)index)];
 
     [Test]
@@ -81,7 +83,8 @@ internal sealed class SequenceStreamBufferTests
     {
         // The byte counts are set by reflection: 2 GiB of data are not needed to reach the edge of the int range.
         SequenceStreamBuffer buffer = new(new StreamReassemblyConfig { MaxBufferSize = int.MaxValue });
-        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection
+            .BindingFlags.Instance;
         typeof(SequenceStreamBuffer).GetField("_ContiguousLength", Private)!.SetValue(buffer, int.MaxValue - 10);
         System.Reflection.FieldInfo held = typeof(SequenceStreamBuffer).GetField("_HeldBytes", Private)!;
         System.Reflection.MethodInfo wouldExceed = typeof(SequenceStreamBuffer).GetMethod("_WouldExceedMax", Private)!;
@@ -118,9 +121,11 @@ internal sealed class SequenceStreamBufferTests
     [Test]
     public async Task DescendingSegmentsFormOnePrefix()
     {
-        // Every descending segment starts before the origin, so each one rebuilds the prefix; the segment that fills the
+        // Every descending segment starts before the origin, so each one rebuilds the prefix; the segment that fills
+        // the
         // hole at the front then joins all of them. The test proves content and order, not speed.
-        SequenceStreamBuffer buffer = new(new StreamReassemblyConfig { MaxBufferSize = 100_000, MaxRebases = int.MaxValue });
+        SequenceStreamBuffer buffer = new(new StreamReassemblyConfig { MaxBufferSize = 100_000, MaxRebases = int
+            .MaxValue });
         byte[] one = [7];
         const int count = 10_000;
 
@@ -217,7 +222,8 @@ internal sealed class SequenceStreamBufferTests
     [Test]
     public async Task ShuffledSegmentsBehindAHoleDrainInStreamOrder()
     {
-        // A fixed seed keeps the arrival order the same on every run; the heap must return the lowest segment each time.
+        // A fixed seed keeps the arrival order the same on every run; the heap must return the lowest segment each
+        // time.
         SequenceStreamBuffer buffer = new(new StreamReassemblyConfig { MaxBufferSize = 100_000 });
         await Assert.That(buffer.TryAppend(1000, _OneByte(0), 0)).IsTrue();
         int[] order = [.. Enumerable.Range(2, 4_999)];

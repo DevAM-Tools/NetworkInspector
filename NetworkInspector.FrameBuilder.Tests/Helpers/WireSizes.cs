@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
@@ -29,7 +30,8 @@ internal static class WireSizes
     /// <summary>SOME/IP header from Message ID to Return Code.</summary>
     internal const int SomeIp = 16;
 
-    /// <summary>Classic SocketCAN frame header (Linux <c>struct can_frame</c>): identifier word, DLC, pad, two reserved bytes.</summary>
+    /// <summary>Classic SocketCAN frame header (Linux <c>struct can_frame</c>): identifier word, DLC, pad, two reserved
+    /// bytes.</summary>
     internal const int SocketCanHeader = 8;
 
     /// <summary>Data area of a classic SocketCAN frame.</summary>
@@ -38,7 +40,8 @@ internal static class WireSizes
     /// <summary>Complete classic SocketCAN frame: header plus the full data area.</summary>
     internal const int SocketCanFrame = SocketCanHeader + SocketCanMaxData;
 
-    /// <summary>SocketCAN FD frame header (Linux <c>struct canfd_frame</c>): identifier word, length, flags, two reserved bytes.</summary>
+    /// <summary>SocketCAN FD frame header (Linux <c>struct canfd_frame</c>): identifier word, length, flags, two
+    /// reserved bytes.</summary>
     internal const int SocketCanFdHeader = 8;
 
     /// <summary>Data area of a SocketCAN FD frame.</summary>

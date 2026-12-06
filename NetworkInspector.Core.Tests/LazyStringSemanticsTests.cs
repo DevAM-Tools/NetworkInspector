@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// The contract of <see cref="LazyString"/>: built only on first read, built once however many copies exist, one string for
-/// concurrent first readers (of one location or of different copies), a copy keeps the deferred object, a faulting factory
+/// The contract of <see cref="LazyString"/>: built only on first read, built once however many copies exist, one string
+/// for
+/// concurrent first readers (of one location or of different copies), a copy keeps the deferred object, a faulting
+/// factory
 /// caches empty, and absent versus empty.
 /// </summary>
 internal sealed class LazyStringSemanticsTests
@@ -73,8 +76,10 @@ internal sealed class LazyStringSemanticsTests
             return new string('x', 16);
         })];
 
-        // Dedicated threads, not Task.Run: all eight must be alive at the barrier at the same time. Pool tasks that block on
-        // a barrier starve a pool with fewer idle threads than readers (the pool then grows by about one thread per second),
+        // Dedicated threads, not Task.Run: all eight must be alive at the barrier at the same time. Pool tasks that
+        // block on
+        // a barrier starve a pool with fewer idle threads than readers (the pool then grows by about one thread per
+        // second),
         // which would make this test take seconds on a small machine.
         const int readerCount = 8;
         using Barrier barrier = new(readerCount);
@@ -160,7 +165,8 @@ internal sealed class LazyStringSemanticsTests
                 return new string('c', 16);
             });
 
-        // Each reader owns its copy, so the only shared thing is the deferred object: the memo there must hand every thread
+        // Each reader owns its copy, so the only shared thing is the deferred object: the memo there must hand every
+        // thread
         // the same instance. Dedicated threads for the barrier, as in EightConcurrentFirstReadersSeeOneString.
         const int readerCount = 8;
         using Barrier barrier = new(readerCount);
@@ -206,7 +212,8 @@ internal sealed class LazyStringSemanticsTests
         await Assert.That(firstResult).IsEqualTo(LazyString.FormatFailedText);
         await Assert.That(error.Code).IsEqualTo(LazyStringErrorCode.FactoryFaulted);
         await Assert.That(error.Message).IsEqualTo("boom");
-        // A failed text stays failed: the second read finds the cached marker and still reports the fault (the message of the
+        // A failed text stays failed: the second read finds the cached marker and still reports the fault (the message
+        // of the
         // formatter is not kept, so the error says that an earlier read failed).
         await Assert.That(second).IsFalse();
         await Assert.That(secondResult).IsEqualTo(LazyString.FormatFailedText);

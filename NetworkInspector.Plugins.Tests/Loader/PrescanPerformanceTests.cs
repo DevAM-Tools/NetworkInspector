@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Cost of the cold pre-scan. Runs only on demand (category Perf): timing assertions do not belong in the default run.</summary>
+/// <summary>Cost of the cold pre-scan. Runs only on demand (category Perf): timing assertions do not belong in the
+/// default run.</summary>
 internal sealed class PrescanPerformanceTests
 {
     [Test]
@@ -12,7 +14,8 @@ internal sealed class PrescanPerformanceTests
     [NotInParallel] // Measures elapsed time: tests beside it would stretch the measured time.
     public async Task TwoHundredAndOneColdCandidatesAreInspectedInAtMostOneSecond(RuntimeDllFolder runtime)
     {
-        // One warm-up scan of a different copy pays the one-time JIT and file cache costs; the measured scan is cold for its files.
+        // One warm-up scan of a different copy pays the one-time JIT and file cache costs; the measured scan is cold
+        // for its files.
         using LoaderHarness warmUp = new("perf-warmup");
         string warmFolder = warmUp.Folder.FilePath("plugins");
         runtime.CopyTo(warmFolder);

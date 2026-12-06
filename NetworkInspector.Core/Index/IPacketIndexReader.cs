@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -99,7 +100,8 @@ public interface IPacketIndexReader
     /// </summary>
     /// <param name="fieldId">A field id of this index's own <see cref="Stack"/>.</param>
     /// <returns>
-    /// The live bitmap of packets that contain the field's group, or <see cref="ReadOnlyRoaringBitmap.Empty"/> when the field has no
+    /// The live bitmap of packets that contain the field's group, or <see cref="ReadOnlyRoaringBitmap.Empty"/> when the
+    /// field has no
     /// index group.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -146,7 +148,8 @@ public interface IPacketIndexReader
     /// is set to <see cref="ReadOnlyRoaringBitmap.Empty"/>.
     /// </summary>
     /// <param name="groupId">The index group id to look up; any value, including one of another stack.</param>
-    /// <param name="bitmap">The live bitmap of the group on success; <see cref="ReadOnlyRoaringBitmap.Empty"/> on failure.</param>
+    /// <param name="bitmap">The live bitmap of the group on success; <see cref="ReadOnlyRoaringBitmap.Empty"/> on
+    /// failure.</param>
     /// <returns><see langword="true"/> when <paramref name="groupId"/> is in range for this index.</returns>
     bool TryGetGroupBitmap(IndexGroupId groupId, out ReadOnlyRoaringBitmap bitmap);
 
@@ -157,7 +160,8 @@ public interface IPacketIndexReader
     /// is set to <see cref="ReadOnlyRoaringBitmap.Empty"/>.
     /// </summary>
     /// <param name="protocolId">The protocol id to look up; any value, including one of another stack.</param>
-    /// <param name="bitmap">The live bitmap of the protocol on success; <see cref="ReadOnlyRoaringBitmap.Empty"/> on failure.</param>
+    /// <param name="bitmap">The live bitmap of the protocol on success; <see cref="ReadOnlyRoaringBitmap.Empty"/> on
+    /// failure.</param>
     /// <returns><see langword="true"/> when <paramref name="protocolId"/> is in range for this index.</returns>
     bool TryGetProtocolBitmap(ProtocolId protocolId, out ReadOnlyRoaringBitmap bitmap);
 
@@ -165,12 +169,15 @@ public interface IPacketIndexReader
     /// Attempts to retrieve group-level candidates for the specified field, resolved
     /// via its index group.
     /// Returns <see langword="false"/> when <paramref name="fieldId"/> is out of range,
-    /// or when the field has no index group (unlike <see cref="GetFieldBitmap"/>, which returns an empty bitmap with success
-    /// semantics for a field without a group). Never throws for invalid IDs. On failure <paramref name="bitmap"/> is set to
+    /// or when the field has no index group (unlike <see cref="GetFieldBitmap"/>, which returns an empty bitmap with
+    /// success
+    /// semantics for a field without a group). Never throws for invalid IDs. On failure <paramref name="bitmap"/> is
+    /// set to
     /// <see cref="ReadOnlyRoaringBitmap.Empty"/>.
     /// </summary>
     /// <param name="fieldId">The field id to look up; any value, including one of another stack.</param>
-    /// <param name="bitmap">The live bitmap of the field's group on success; <see cref="ReadOnlyRoaringBitmap.Empty"/> on failure.</param>
+    /// <param name="bitmap">The live bitmap of the field's group on success; <see cref="ReadOnlyRoaringBitmap.Empty"/>
+    /// on failure.</param>
     /// <returns><see langword="true"/> when the field is in range and has an index group.</returns>
     bool TryGetFieldBitmap(FieldId fieldId, out ReadOnlyRoaringBitmap bitmap);
 

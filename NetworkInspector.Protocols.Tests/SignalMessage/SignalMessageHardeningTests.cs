@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SignalMessage;
 
 /// <summary>
-/// Tests for signal message configuration handling: value names whose keys denote the same number, and the allowed range of
+/// Tests for signal message configuration handling: value names whose keys denote the same number, and the allowed
+/// range of
 /// the <c>signal_message.max_enum_values</c> setting.
 /// </summary>
 internal sealed class SignalMessageHardeningTests
@@ -28,7 +30,8 @@ internal sealed class SignalMessageHardeningTests
         ],
     };
 
-    private static (CompiledSignalMessage[] Compiled, List<SettingsLoadWarning> Warnings) _Compile(SignalMessageConfig message)
+    private static (CompiledSignalMessage[] Compiled, List<SettingsLoadWarning> Warnings) _Compile(
+        SignalMessageConfig message)
     {
         List<SettingsLoadWarning> warnings = [];
         CompiledSignalMessage[] compiled = SignalMessageCompiler.CompileMessages(
@@ -81,7 +84,8 @@ internal sealed class SignalMessageHardeningTests
                               "value_names": { "1": "ON" } }]
             }] }
             """;
-        string directory = Path.Combine(TestRunTemp.Root, "ni_spdu_maxenum_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni_spdu_maxenum_" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         _ = Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "signal_message.json");
         try

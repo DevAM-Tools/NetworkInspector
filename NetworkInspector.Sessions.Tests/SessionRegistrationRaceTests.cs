@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
 /// Races between the registration members (<c>TryAddFrameSource</c>, <c>TryAddListener</c>, <c>TryAddValueCache</c>,
-/// <c>TryAddJob</c>, <c>TryUnsubscribe</c>) and <c>TryStart</c> / <c>Shutdown</c>. Where a user callback runs inside the
-/// racy window (a <c>UiName</c> getter, <c>IFrameSource.Start</c>), the test fires the competing call from that callback so
+/// <c>TryAddJob</c>, <c>TryUnsubscribe</c>) and <c>TryStart</c> / <c>Shutdown</c>. Where a user callback runs inside
+/// the
+/// racy window (a <c>UiName</c> getter, <c>IFrameSource.Start</c>), the test fires the competing call from that
+/// callback so
 /// the interleaving is fixed instead of timing dependent. Where no callback exists, the test releases all contenders
 /// together with a barrier and checks an invariant that must hold under every interleaving.
 /// </summary>
@@ -63,7 +66,8 @@ internal sealed class SessionRegistrationRaceTests
     [Test]
     public async Task ConcurrentAddsOfRandomAccessSourcesKeepEveryEntry()
     {
-        // Interleaving: two adders both read the same table, each builds a copy with its own source, the later store wins
+        // Interleaving: two adders both read the same table, each builds a copy with its own source, the later store
+        // wins
         // and the other source is lost from the table (its packets would be unreadable). There is no callback inside
         // that window, so many rounds with all adders released together stand in for a fixed interleaving.
         const int rounds = 20;
@@ -130,7 +134,8 @@ internal sealed class SessionRegistrationRaceTests
     [Test]
     public async Task TryAddFrameSourceThatLosesTheRaceWithTryStartIsRefused()
     {
-        // Interleaving: the phase check passed (Idle), then TryStart runs to completion while the add is still reading the
+        // Interleaving: the phase check passed (Idle), then TryStart runs to completion while the add is still reading
+        // the
         // source name; the add must not slip a never-started source into the started session.
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
@@ -157,9 +162,12 @@ internal sealed class SessionRegistrationRaceTests
     [Test]
     public async Task UnsubscribingASourceWhoseStartWasPublishedCancelsItInsteadOfDisposingIt()
     {
-        // Interleaving: TryStart published the job array and the phase, but has not yet started the second job. Source A
-        // (already running) unsubscribes source B from its own thread in that window. B is still Pending there; removing
-        // and disposing it would drop its random-access entry although TryStart goes on to start it. Many rounds, because
+        // Interleaving: TryStart published the job array and the phase, but has not yet started the second job. Source
+        // A
+        // (already running) unsubscribes source B from its own thread in that window. B is still Pending there;
+        // removing
+        // and disposing it would drop its random-access entry although TryStart goes on to start it. Many rounds,
+        // because
         // the window sits between two thread starts inside TryStart and cannot be pinned without a hook in the product.
         const int rounds = 30;
         int removedSources = 0;
@@ -200,7 +208,8 @@ internal sealed class SessionRegistrationRaceTests
     public async Task ListenerJobIsNotVisibleBeforeItsPublicViewIsLinked()
     {
         // Interleaving: the slot is already in the job list while TryAddListener still builds the public ListenerInfo
-        // (it reads UiName there). A TryUnsubscribe on that job, finding no linked ListenerInfo, would treat the slot as a
+        // (it reads UiName there). A TryUnsubscribe on that job, finding no linked ListenerInfo, would treat the slot
+        // as a
         // user job. The job must not be visible until the registration is complete.
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
@@ -225,7 +234,8 @@ internal sealed class SessionRegistrationRaceTests
     [Test]
     public async Task TryAddListenerThatLosesTheRaceWithShutdownIsRefusedAndLeavesNothingBehind()
     {
-        // Interleaving: the shutdown-phase check passed, then Shutdown runs to completion while the add builds its slot;
+        // Interleaving: the shutdown-phase check passed, then Shutdown runs to completion while the add builds its
+        // slot;
         // the add must not register (and start) a slot nobody will cancel or join any more.
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
@@ -251,7 +261,8 @@ internal sealed class SessionRegistrationRaceTests
     [Test]
     public async Task TryAddListenerWhileTryStartRunsEndsUpStartedAndNotified()
     {
-        // Interleaving: TryStart runs while the listener slot is being built (the phase check saw Idle). Whether TryStart's
+        // Interleaving: TryStart runs while the listener slot is being built (the phase check saw Idle). Whether
+        // TryStart's
         // slot snapshot includes the slot or the add starts it itself, the listener must end up running and notified.
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);

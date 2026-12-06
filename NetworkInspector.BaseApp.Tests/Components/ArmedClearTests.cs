@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The two-press clear: the tools of each state with their exact tooltips (nothing to clear, idle, armed), the presses
+/// <summary>The two-press clear: the tools of each state with their exact tooltips (nothing to clear, idle, armed), the
+/// presses
 /// (arm, clear once, cancel), the disarm, a failing clear, and the refused declarations.</summary>
 public sealed class ArmedClearTests
 {
-    /// <summary>A clear with the English texts of the Messages page that counts its clears and its render requests.</summary>
+    /// <summary>A clear with the English texts of the Messages page that counts its clears and its render
+    /// requests.</summary>
     private sealed class Counted
     {
         /// <summary>Creates the clear.</summary>
@@ -14,7 +17,8 @@ public sealed class ArmedClearTests
         public Counted(Func<Task>? clear = null)
         {
             BaseTexts t = new();
-            Clear = new ArmedClear("messages-clear", t.ClearAll, t.ClearMessagesIdle, t.ClearMessagesArmed, t.Cancel, t.ClearCancelTip,
+            Clear = new ArmedClear("messages-clear", t.ClearAll, t.ClearMessagesIdle, t.ClearMessagesArmed, t.Cancel, t
+                .ClearCancelTip,
                 t.NoMessages, clear ?? (() =>
                 {
                     Clears++;
@@ -49,7 +53,8 @@ public sealed class ArmedClearTests
         await Assert.That(tools[0].Icon).IsEqualTo(Icons.Remove);
         await Assert.That(tools[0].Tooltip).IsEqualTo("Clear all 2 messages (asks once more); the log file keeps them");
         await Assert.That(tools[0].Destructive).IsTrue();
-        await Assert.That(tools[0].State!()).IsEqualTo(new ToolState(true, null, false)); // Non-null: every clear tool has a state.
+        await Assert.That(tools[0].State!()).IsEqualTo(new ToolState(true, null,
+            false)); // Non-null: every clear tool has a state.
         await Assert.That(counted.Clear.Armed).IsFalse();
     }
 
@@ -75,7 +80,8 @@ public sealed class ArmedClearTests
 
         await Assert.That(_Ids(tools)).IsEquivalentTo(["messages-clear", "messages-clear-cancel"], CollectionOrdering.Matching);
         await Assert.That(tools[0].Tooltip).IsEqualTo("Click again to clear all 1 000 messages; the log file keeps them");
-        await Assert.That(tools[0].State!()).IsEqualTo(new ToolState(true, null, true)); // Non-null: every clear tool has a state.
+        await Assert.That(tools[0].State!()).IsEqualTo(new ToolState(true, null,
+            true)); // Non-null: every clear tool has a state.
         await Assert.That(tools[0].Destructive).IsTrue();
         await Assert.That(tools[1].Label).IsEqualTo("Cancel");
         await Assert.That(tools[1].Tooltip).IsEqualTo("Cancel clearing; keep everything");
@@ -146,7 +152,8 @@ public sealed class ArmedClearTests
         IReadOnlyList<Tool> tools = counted.Clear.Tools(0);
 
         await Assert.That(_Ids(tools)).IsEquivalentTo(["messages-clear"]);
-        await Assert.That(tools[0].State!()).IsEqualTo(new ToolState(false, "No messages", false)); // Non-null: every clear tool has a state.
+        await Assert.That(tools[0].State!()).IsEqualTo(new ToolState(false, "No messages",
+            false)); // Non-null: every clear tool has a state.
         await Assert.That(tools[0].Tooltip).IsEqualTo("No messages");
         await Assert.That(counted.Clear.Armed).IsFalse();
     }
@@ -160,7 +167,8 @@ public sealed class ArmedClearTests
             t.NoMessages, static () => throw new InvalidOperationException("clear failed"), () => renders++);
         await clear.Tools(2)[0].Run();
 
-        await Assert.That(async () => await clear.Tools(2)[0].Run()).Throws<InvalidOperationException>().WithMessage("clear failed");
+        await Assert.That(async () => await clear.Tools(2)[0].Run()).Throws<InvalidOperationException>().WithMessage(
+            "clear failed");
 
         await Assert.That(clear.Armed).IsFalse();
         await Assert.That(renders).IsEqualTo(2);
@@ -186,7 +194,8 @@ public sealed class ArmedClearTests
             ? " "
             : name;
 
-        ArgumentException? refused = await Assert.That(() => new ArmedClear(Text("id"), Text("label"), static _ => "idle", static _ => "armed",
+        ArgumentException? refused = await Assert.That(() => new ArmedClear(Text("id"), Text("label"), static _ => "idle",
+            static _ => "armed",
             Text("cancelLabel"), Text("cancelTip"), Text("emptyReason"), static () => Task.CompletedTask, static () => { }))
             .Throws<ArgumentException>();
 

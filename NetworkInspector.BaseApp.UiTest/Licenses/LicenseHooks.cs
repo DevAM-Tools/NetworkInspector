@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using LicenseEntry = NetworkInspector.Licensing.LicenseEntry;
 using LicenseEntryKind = NetworkInspector.Licensing.LicenseEntryKind;
@@ -7,15 +8,23 @@ using SampleApplication = Sample.Application.SampleApplication;
 
 namespace NetworkInspector.BaseApp.UiTest.Licenses;
 
-/// <summary>The hooks of the component list (a table with a heading row where its columns fit, else a card per entry; each entry
-/// opens in place; used by About and the license popup), the About part that holds it, and the shared reads and inventories of the
+/// <summary>The hooks of the component list (a table with a heading row where its columns fit, else a card per entry;
+/// each entry
+/// opens in place; used by About and the license popup), the About part that holds it, and the shared reads and
+/// inventories of the
 /// license journeys.</summary>
-/// <remarks>Stateless; thread-safe. Sync: the hooks of Components/Shared/LicenseEntries.razor (data-test license-headrow with
-/// role=columnheader cells and data-column; data-test license-entry with data-license and data-dependency, its line role=row with
-/// the cells data-field name, version, license, holder, link; in the opened part data-field requiredBy and text; data-license-group;
-/// data-test entry-expand with aria-expanded, license-filter, license-filter-count, license-filter-none, license-filter-clear), of
-/// Components/Pages/AboutPage.razor (the part id <c>licenses</c>, about-license), of Components/Shell/LicensePopup.razor
-/// (license-summary, license-list), and the texts of BaseTexts.LicenseColumn and LicenseHeading (labels and headings).</remarks>
+/// <remarks>
+/// Stateless; thread-safe. Sync: the hooks of Components/Shared/LicenseEntries.razor (data-test license-headrow with
+/// role=columnheader cells and data-column; data-test license-entry with data-license and data-dependency, its line
+/// role=row with
+/// the cells data-field name, version, license, holder, link; in the opened part data-field requiredBy and text;
+/// data-license-group;
+/// data-test entry-expand with aria-expanded, license-filter, license-filter-count, license-filter-none,
+/// license-filter-clear), of
+/// Components/Pages/AboutPage.razor (the part id <c>licenses</c>, about-license), of
+/// Components/Shell/LicensePopup.razor
+/// (license-summary, license-list), and the texts of BaseTexts.LicenseColumn and LicenseHeading (labels and
+/// headings).</remarks>
 internal static class LicenseHooks
 {
     #region Locators
@@ -23,7 +32,8 @@ internal static class LicenseHooks
     /// <summary>The absent value.</summary>
     internal const string None = "—";
 
-    /// <summary>Measures the height of one list row of the density scale (<c>--list-row</c>) with a probe element, in CSS pixels.</summary>
+    /// <summary>Measures the height of one list row of the density scale (<c>--list-row</c>) with a probe element, in
+    /// CSS pixels.</summary>
     internal const string ListRowHeightScript = "() => { const probe = document.createElement('div'); probe.style.height = 'var(--list-row)';"
         + " document.body.append(probe); const height = probe.getBoundingClientRect().height; probe.remove(); return height; }";
 
@@ -53,14 +63,16 @@ internal static class LicenseHooks
         return scope.Locator("[data-test=license-entry][data-license='" + name.Replace("'", "\\'", StringComparison.Ordinal) + "']" + shown);
     }
 
-    /// <summary>The first entry named <c>Avalonia</c> whose license reads MIT, inside <paramref name="scope"/>.</summary>
+    /// <summary>The first entry named <c>Avalonia</c> whose license reads MIT, inside
+    /// <paramref name="scope"/>.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="scope">The list's container.</param>
     /// <returns>The locator.</returns>
     internal static ILocator AvaloniaMit(IPage page, ILocator scope) =>
         Entry(scope, "Avalonia").Filter(new() { Has = page.Locator("[data-field=license]", new() { HasText = "MIT" }) }).First;
 
-    /// <summary>A group of the list (<c>application</c>, <c>components</c>, <c>runtime</c>, <c>assets</c>, <c>plugins</c>).</summary>
+    /// <summary>A group of the list (<c>application</c>, <c>components</c>, <c>runtime</c>, <c>assets</c>,
+    /// <c>plugins</c>).</summary>
     /// <param name="scope">The list's container.</param>
     /// <param name="group">The group id.</param>
     /// <returns>The locator.</returns>
@@ -126,7 +138,8 @@ internal static class LicenseHooks
         return [.. read.RootElement.GetProperty("entries").EnumerateArray().Select(static entry => entry.Clone())];
     }
 
-    /// <summary>The holder of the first entry named <c>Avalonia</c> under license MIT, as <c>license.read</c> names it: the holder
+    /// <summary>The holder of the first entry named <c>Avalonia</c> under license MIT, as <c>license.read</c> names it:
+    /// the holder
     /// <see cref="AvaloniaMit"/> must show when opened.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>The holder line.</returns>
@@ -145,7 +158,8 @@ internal static class LicenseHooks
         throw new InvalidOperationException("license.read names no Avalonia entry under license MIT.");
     }
 
-    /// <summary>Whether one of the four searched facts of an entry (name, version, license, holder) holds <paramref name="text"/>,
+    /// <summary>Whether one of the four searched facts of an entry (name, version, license, holder) holds
+    /// <paramref name="text"/>,
     /// ignoring case: the rule of the component filter.</summary>
     /// <param name="entry">An entry of <c>license.read</c>.</param>
     /// <param name="text">The filter text.</param>
@@ -183,7 +197,8 @@ internal static class LicenseHooks
     /// <exception cref="InvalidOperationException">The sample carries no readable inventory.</exception>
     internal static LicenseInventory SampleInventory()
     {
-        using Stream embedded = typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName)
+        using Stream embedded = typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory
+            .ResourceName)
             ?? throw new InvalidOperationException("The sample carries no license inventory.");
         return LicenseInventory.TryRead(embedded, 64L * 1024 * 1024, out LicenseInventory? own, out string? problem)
             ? own
@@ -192,7 +207,8 @@ internal static class LicenseHooks
 
     /// <summary>The application entry of the sample's own inventory.</summary>
     /// <returns>The entry.</returns>
-    internal static LicenseEntry SampleApplicationEntry() => SampleInventory().Entries.First(static entry => entry.Kind == LicenseEntryKind.Application);
+    internal static LicenseEntry SampleApplicationEntry() => SampleInventory().Entries.First(static entry => entry.Kind
+        == LicenseEntryKind.Application);
 
     /// <summary>A new stream of the inventory as the embedded resource holds it.</summary>
     /// <param name="inventory">The inventory.</param>

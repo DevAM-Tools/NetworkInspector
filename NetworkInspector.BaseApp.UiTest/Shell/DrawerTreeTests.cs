@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using LocalText = NetworkInspector.BaseApp.Core.Texts.LocalText;
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The drawer's app menu tree beyond its card: a tap on an open branch closes it with every branch below it and keeps the
-/// focus there; the focus keeper leaves a focused item that survives a change and a focus the person moved out of the tree; eight
+/// <summary>The drawer's app menu tree beyond its card: a tap on an open branch closes it with every branch below it
+/// and keeps the
+/// focus there; the focus keeper leaves a focused item that survives a change and a focus the person moved out of the
+/// tree; eight
 /// submenu levels fit a 320 px drawer with every level indented and long labels cut instead of widening it.</summary>
-/// <remarks>Code tests of the inline toggle and the focus keeper of wwwroot/shell.js (initMenu, keepMenuFocus) and the drawer's
-/// nested levels in Styles/shell.css. Contained: a headless browser with a touch context of its own and the in-process sample (one
+/// <remarks>Code tests of the inline toggle and the focus keeper of wwwroot/shell.js (initMenu, keepMenuFocus) and the
+/// drawer's
+/// nested levels in Styles/shell.css. Contained: a headless browser with a touch context of its own and the in-process
+/// sample (one
 /// test adds an entry eight levels deep through the builder seam) with its own settings folder. Sync: the node keys of
 /// NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs and the drawer of Shell.razor (data-test=drawer).</remarks>
 [Category("Slow")] // Slow by design: a browser with a touch context and an in-process sample.
@@ -19,7 +24,8 @@ public sealed class DrawerTreeTests : JourneyTest
     /// <summary>The key of the live branch Sample ▸ Counters.</summary>
     private const string _Counters = "app/sample/counters";
 
-    /// <summary>The path of the test application's entry eight submenu levels below its branch; its last level carries a label
+    /// <summary>The path of the test application's entry eight submenu levels below its branch; its last level carries
+    /// a label
     /// longer than the drawer is wide.</summary>
     private const string _EightDeep = "Sample/L1/L2/L3/L4/L5/L6/L7/L8 with a label far longer than any drawer on a phone is wide/Deep";
 
@@ -28,9 +34,11 @@ public sealed class DrawerTreeTests : JourneyTest
     /// <param name="width">The viewport width.</param>
     /// <param name="height">The viewport height.</param>
     /// <returns>The context (the caller disposes it) and its page.</returns>
-    private async Task<(IBrowserContext Context, IPage Page)> _PhoneAsync(UiSample sample, int width = 390, int height = 844)
+    private async Task<(IBrowserContext Context, IPage Page)> _PhoneAsync(UiSample sample, int width = 390, int height =
+        844)
     {
-        IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = width, Height = height } });
+        IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width =
+            width, Height = height } });
         IPage phone = await touch.NewPageAsync();
         await OpenInteractiveAsync(phone, sample.Root.AbsoluteUri);
         return (touch, phone);
@@ -83,7 +91,8 @@ public sealed class DrawerTreeTests : JourneyTest
         await Assertions.Expect(drawer.Locator(Invariant($"[data-menu^='{_Counters}/']"))).ToHaveCountAsync(1);
         string? afterOne = await _FocusedAsync(phone);
 
-        // The person moves the focus to a page entry of the drawer; the last counter goes with Counters: the focus stays there.
+        // The person moves the focus to a page entry of the drawer; the last counter goes with Counters: the focus
+        // stays there.
         ILocator pageEntry = drawer.Locator(".ni-menu-entry[data-page='counter']");
         await pageEntry.FocusAsync();
         _ = await Shells.RunAsync(sample, "sample.counter.remove", "{\"name\":\"Counter 2\"}");

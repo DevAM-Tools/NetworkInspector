@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>The four settings only the web package declares and reads: <c>app.port</c>, <c>app.portAuto</c>, <c>access.requireToken</c>,
+/// <summary>The four settings only the web package declares and reads: <c>app.port</c>, <c>app.portAuto</c>,
+/// <c>access.requireToken</c>,
 /// <c>log.level</c>.</summary>
-/// <remarks>Stateless; thread-safe. The groups <c>app</c>, <c>access</c>, and <c>log</c> exist already (core registers every group
+/// <remarks>Stateless; thread-safe. The groups <c>app</c>, <c>access</c>, and <c>log</c> exist already (core registers
+/// every group
 /// of its table first).</remarks>
 internal static class WebSettings
 {
@@ -12,7 +15,9 @@ internal static class WebSettings
     internal const string Port = "app.port";
 
     /// <summary>Whether the system picks a free port at each start; <see cref="Port"/> is then ignored.</summary>
-    /// <remarks>Sync: NetworkInspector.BaseApp/README.md § Start options (<c>app.portAuto</c> and <c>--port auto</c>).</remarks>
+    /// <remarks>
+    /// Sync: NetworkInspector.BaseApp/README.md § Start options (<c>app.portAuto</c> and <c>--port auto</c>).
+    /// </remarks>
     internal const string PortAuto = "app.portAuto";
 
     /// <summary>Whether every HTTP request needs the access token.</summary>
@@ -36,7 +41,8 @@ internal static class WebSettings
                 "The preferred port on 127.0.0.1; a taken port falls back to a free one. Ignored while app.portAuto is on. Read at start.",
                 SettingActivation.Restart));
 
-            // A switch of its own, not a special value of app.port: the stored number stays a plain port in its range, so turning the
+            // A switch of its own, not a special value of app.port: the stored number stays a plain port in its range,
+            // so turning the
             // switch off brings the stored port back, and the settings package needs no "auto" value form.
             _ = registrar.RegisterSetting(Setting.Bool(PortAuto, "Pick a free port at each start", "app", false,
                 "The system picks a free port on 127.0.0.1 at each start; app.port is then ignored. Read at start.", SettingActivation.Restart));
@@ -56,7 +62,8 @@ internal static class WebSettings
 
     /// <summary>Whether the system picks the port of the run (<c>app.portAuto</c>).</summary>
     /// <param name="composition">The composition.</param>
-    /// <returns><see langword="true"/> when the switch is on; <see langword="false"/> when it is off or cannot be read.</returns>
+    /// <returns><see langword="true"/> when the switch is on; <see langword="false"/> when it is off or cannot be
+    /// read.</returns>
     public static bool ReadPortAuto(CoreComposition composition) =>
         composition.Settings.View(SettingScopeId.Application).GetBoolSetting(PortAuto) == true;
 
@@ -70,5 +77,6 @@ internal static class WebSettings
     /// <param name="composition">The composition.</param>
     /// <returns>The level.</returns>
     public static Microsoft.Extensions.Logging.LogLevel ReadLogLevel(CoreComposition composition) =>
-        BaseLoggerProvider.LevelOf(composition.Settings.View(SettingScopeId.Application).GetEnumSetting(LogLevel)?.Name);
+        BaseLoggerProvider.LevelOf(composition.Settings.View(SettingScopeId.Application).GetEnumSetting(LogLevel)
+            ?.Name);
 }

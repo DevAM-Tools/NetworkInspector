@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Jit;
 
@@ -47,7 +48,8 @@ internal sealed class EvalTreeCodegen : IFilterCodegen
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(resolver);
 
-        // Per-compile state lives on the instance (the emit methods are recursive and share it); reset it so an instance
+        // Per-compile state lives on the instance (the emit methods are recursive and share it); reset it so an
+        // instance
         // can compile more than once, but never concurrently.
         _Resolver = resolver;
         _Error = null;
@@ -61,7 +63,8 @@ internal sealed class EvalTreeCodegen : IFilterCodegen
             return FilterResult.Fail<CompiledFilterProgram>(_Error);
         }
 
-        // The root's Evaluate becomes the FilterEvalFn delegate (one delegate allocation per compile); the flank list is
+        // The root's Evaluate becomes the FilterEvalFn delegate (one delegate allocation per compile); the flank list
+        // is
         // copied so the program does not alias the reusable builder list.
         return new CompiledFilterProgram(root.Evaluate, [.. _Flanks]);
     }
@@ -71,7 +74,8 @@ internal sealed class EvalTreeCodegen : IFilterCodegen
     #region Emission
 
     /// <summary>
-    /// Lowers one AST node. Recursion depth is the expression depth (bounded by the parser's nesting limit). The lambdas
+    /// Lowers one AST node. Recursion depth is the expression depth (bounded by the parser's nesting limit). The
+    /// lambdas
     /// below allocate closures, which is acceptable: they run once per compile, never per packet.
     /// </summary>
     private EvalNode _Emit(FilterNode node)
@@ -104,7 +108,8 @@ internal sealed class EvalTreeCodegen : IFilterCodegen
                     accessor => new ValueEvalNode<ComparePredicate>(accessor, new(compare.Op, compare.Right)));
 
             case InSetNode inSet:
-                return _EmitValue(inSet.Left, accessor => new ValueEvalNode<SetPredicate>(accessor, new(inSet.ValueArray)));
+                return _EmitValue(inSet.Left, accessor => new ValueEvalNode<SetPredicate>(accessor, new(inSet
+                    .ValueArray)));
 
             case InRangeNode inRange:
                 return _EmitValue(
@@ -241,7 +246,8 @@ internal sealed class EvalTreeCodegen : IFilterCodegen
     #region Helpers
 
     /// <summary>
-    /// Records the first error and returns a constant-false node so emission can continue. Only the first error is kept:
+    /// Records the first error and returns a constant-false node so emission can continue. Only the first error is
+    /// kept:
     /// later ones are usually consequences of it.
     /// </summary>
     private ConstEvalNode _Fail(FilterError error)

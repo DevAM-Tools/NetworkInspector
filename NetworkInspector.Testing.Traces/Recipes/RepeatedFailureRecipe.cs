@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces;
 
 /// <summary>
-/// A PCAPNG trace in which every packet fails to parse with the same error: an Ethernet/IPv4 frame whose IPv4 total length is
-/// 24 with the protocol UDP, followed by only four bytes where a UDP header of eight bytes belongs. All frames have identical
+/// A PCAPNG trace in which every packet fails to parse with the same error: an Ethernet/IPv4 frame whose IPv4 total
+/// length is
+/// 24 with the protocol UDP, followed by only four bytes where a UDP header of eight bytes belongs. All frames have
+/// identical
 /// bytes and timestamps 1 ms apart. Used to test that identical messages are shown once. Immutable; thread-safe.
 /// </summary>
 public sealed class RepeatedFailureRecipe : TraceRecipe
@@ -71,14 +74,19 @@ public sealed class RepeatedFailureRecipe : TraceRecipe
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            // The bytes are written by hand because the FrameBuilder layers refuse to build a UDP datagram shorter than its
-            // header. The IPv4 header and its checksum are valid, so the failure is raised by the UDP parser and is the same for
-            // every frame. A fresh array per frame keeps the frames independent of each other (the writer keeps no reference,
+            // The bytes are written by hand because the FrameBuilder layers refuse to build a UDP datagram shorter than
+            // its
+            // header. The IPv4 header and its checksum are valid, so the failure is raised by the UDP parser and is the
+            // same for
+            // every frame. A fresh array per frame keeps the frames independent of each other (the writer keeps no
+            // reference,
             // so reusing one array would also be safe); this is cached test support, not a hot path.
             byte[] frame = new byte[Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength + _TruncatedUdpBytes];
             Ipv4Wire.WriteEthernetAndIpv4(frame, Ipv4Wire.Ipv4HeaderLength + _TruncatedUdpBytes, Ipv4Wire.ProtocolUdp);
-            BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength), 50000);
-            BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength + 2), 6002);
+            BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(Ipv4Wire.EthernetHeaderLength + Ipv4Wire
+                .Ipv4HeaderLength), 50000);
+            BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength
+                + 2), 6002);
             writer.Add(i * _FrameIntervalNanos, frame);
         }
 

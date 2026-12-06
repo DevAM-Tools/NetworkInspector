@@ -1,16 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
 /// <summary>
-/// Checks every value the list's browser module sends before the list uses it. The browser is outside the trust boundary: any
+/// Checks every value the list's browser module sends before the list uses it. The browser is outside the trust
+/// boundary: any
 /// value can be forged by page script or a modified client.
 /// </summary>
 /// <remarks>
 /// Security: threat — forged sizes, steps, shares, and row texts that drive reads beyond the count, overflow a cast to
-/// <see cref="long"/>, or render an unbounded number of rows. Mitigation — finite checks, clamps, digit-only row texts compared
-/// with the count before any read, and <see cref="ListLayout.MaxWindowRows"/>. Rejected — trusting the module because it is our
-/// own code (any page script can call the bridge). Residual risk — a forged viewport of 100,000 px with 1 px rows renders up to
+/// <see cref="long"/>, or render an unbounded number of rows. Mitigation — finite checks, clamps, digit-only row texts
+/// compared
+/// with the count before any read, and <see cref="ListLayout.MaxWindowRows"/>. Rejected — trusting the module because
+/// it is our
+/// own code (any page script can call the bridge). Residual risk — a forged viewport of 100,000 px with 1 px rows
+/// renders up to
 /// 1,000 rows in the person's own window behind the loopback and origin checks.
 /// Thread safety: stateless.
 /// </remarks>
@@ -63,11 +68,13 @@ internal static class ListInput
         return true;
     }
 
-    /// <summary>Reads a fixed row height; values outside 1 to 10,000 px are refused, not clamped (a wrong height moves rows).</summary>
+    /// <summary>Reads a fixed row height; values outside 1 to 10,000 px are refused, not clamped (a wrong height moves
+    /// rows).</summary>
     /// <param name="value">The measured height in px.</param>
     /// <param name="rowPx">The height when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="false"/> for a value that is not finite or out of range.</returns>
-    internal static bool TryReadRowHeight(double value, out double rowPx) => _TryReadRange(value, MinRowHeight, MaxRowHeight, out rowPx);
+    internal static bool TryReadRowHeight(double value, out double rowPx) => _TryReadRange(value, MinRowHeight,
+        MaxRowHeight, out rowPx);
 
     /// <summary>Reads the computed root font size in px (4 to 64); used for rem-based widths.</summary>
     /// <param name="value">The size in px.</param>
@@ -79,7 +86,8 @@ internal static class ListInput
     /// <param name="value">The step.</param>
     /// <param name="pixels">The clamped step when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="false"/> for a value that is not finite.</returns>
-    internal static bool TryReadStep(double value, out double pixels) => _TryClamp(value, -MaxStep, MaxStep, out pixels);
+    internal static bool TryReadStep(double value, out double pixels) => _TryClamp(value, -MaxStep, MaxStep,
+        out pixels);
 
     /// <summary>Reads a thumb share; clamped to 0 to 1.</summary>
     /// <param name="value">The share.</param>
@@ -101,7 +109,8 @@ internal static class ListInput
     /// <param name="text">The text of a <c>data-index</c> attribute.</param>
     /// <param name="count">The rows of the list.</param>
     /// <param name="row">The row when the method returns <see langword="true"/>, else -1.</param>
-    /// <returns><see langword="false"/> for a sign, a space, a non-digit, 20 or more digits, or a row at or above the count.</returns>
+    /// <returns><see langword="false"/> for a sign, a space, a non-digit, 20 or more digits, or a row at or above the
+    /// count.</returns>
     internal static bool TryReadRow(string? text, long count, out long row)
     {
         row = -1;
@@ -122,12 +131,14 @@ internal static class ListInput
 
     /// <summary>
     /// Reads a 1-based row number typed by a person into the go-to input: trims white space, drops the group separators
-    /// <c>,</c> <c>.</c> <c>_</c> <c>'</c> and spaces between digits, accepts 1 to 19 digits, and returns the 0-based row.
+    /// <c>,</c> <c>.</c> <c>_</c> <c>'</c> and spaces between digits, accepts 1 to 19 digits, and returns the 0-based
+    /// row.
     /// </summary>
     /// <param name="text">The typed text, at most <see cref="MaxTypedLength"/> characters.</param>
     /// <param name="count">The rows of the list.</param>
     /// <param name="row">The 0-based row when the method returns <see langword="true"/>, else -1.</param>
-    /// <returns><see langword="false"/> for an empty text, a non-digit, 0, or a number above <paramref name="count"/>.</returns>
+    /// <returns><see langword="false"/> for an empty text, a non-digit, 0, or a number above
+    /// <paramref name="count"/>.</returns>
     internal static bool TryReadRowNumber(string? text, long count, out long row)
     {
         row = -1;
@@ -190,14 +201,17 @@ internal static class ListInput
     }
 
     /// <summary>
-    /// Reads measured row heights: refused when null, empty, longer than the rendered window, or when any value is not finite or
-    /// outside 1 to <see cref="MaxRowHeight"/> px (one bad value means a forged report, so the whole report is refused).
+    /// Reads measured row heights: refused when null, empty, longer than the rendered window, or when any value is not
+    /// finite or
+    /// outside 1 to <see cref="MaxRowHeight"/> px (one bad value means a forged report, so the whole report is
+    /// refused).
     /// </summary>
     /// <param name="heights">The reported heights.</param>
     /// <param name="windowRows">The rendered rows.</param>
     /// <param name="checkedHeights">The heights when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="false"/> for a refused report.</returns>
-    /// <remarks>The height model accepts up to 100,000 px for every caller; this display rule of the list is tighter on purpose.</remarks>
+    /// <remarks>The height model accepts up to 100,000 px for every caller; this display rule of the list is tighter on
+    /// purpose.</remarks>
     internal static bool TryReadHeights(double[]? heights, int windowRows, out ReadOnlySpan<double> checkedHeights)
     {
         checkedHeights = default;
@@ -228,7 +242,8 @@ internal static class ListInput
     /// <param name="value">The width.</param>
     /// <param name="widthPx">The clamped width when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="false"/> for a value that is not finite.</returns>
-    internal static bool TryReadWidth(double value, out double widthPx) => _TryClamp(value, 1, MaxViewport, out widthPx);
+    internal static bool TryReadWidth(double value, out double widthPx) => _TryClamp(value, 1, MaxViewport,
+        out widthPx);
 
     /// <summary>Clamps a repeat count to 1 to <see cref="MaxRepeat"/>.</summary>
     /// <param name="times">The reported count.</param>

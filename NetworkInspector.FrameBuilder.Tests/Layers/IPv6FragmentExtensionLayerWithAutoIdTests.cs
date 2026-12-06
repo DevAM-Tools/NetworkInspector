@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
 using AutoFragmentStack = FB.Stack<
-    FB.UdpLayer, FB.Stack<FB.IPv6FragmentExtensionLayerWithAutoId, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
+    FB.UdpLayer, FB.Stack<FB.IPv6FragmentExtensionLayerWithAutoId, FB.StatelessStack<FB.IPv6Layer,
+        FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
 
 /// <summary>
 /// Proves <see cref="IPv6FragmentExtensionLayerWithAutoId"/> (RFC 8200 §4.5): the zero-initialized and a typical
@@ -27,18 +29,22 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]);
 
     /// <summary>Source address 2001:db8::1.</summary>
-    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 1]);
 
     /// <summary>Destination address 2001:db8::2.</summary>
-    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 2]);
 
-    /// <summary>Ethernet frame budget: 1500 bytes split a 3,000-byte UDP payload into three fragments of 1432 bytes or less.</summary>
+    /// <summary>Ethernet frame budget: 1500 bytes split a 3,000-byte UDP payload into three fragments of 1432 bytes or
+    /// less.</summary>
     private const int _MtuFrameBytes = 1500;
 
     /// <summary>Offset of the Fragment header in an Ethernet / IPv6 frame.</summary>
     private const int _FragmentOffset = WireSizes.Ethernet + WireSizes.IPv6;
 
-    /// <summary>Initializes a fresh session state from <paramref name="layer"/> and writes one header with it.</summary>
+    /// <summary>Initializes a fresh session state from <paramref name="layer"/> and writes one header with
+    /// it.</summary>
     /// <param name="layer">Layer under test.</param>
     /// <returns>The 8 header bytes and the state after the write.</returns>
     private static (byte[] Header, SessionState State) _WriteFirst(IPv6FragmentExtensionLayerWithAutoId layer)
@@ -50,7 +56,8 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
         return (header, state);
     }
 
-    /// <summary>Opens a session on Ethernet (MTU 1500) / IPv6 / the auto-ID Fragment header seeded with <paramref name="seed"/> / UDP.</summary>
+    /// <summary>Opens a session on Ethernet (MTU 1500) / IPv6 / the auto-ID Fragment header seeded with
+    /// <paramref name="seed"/> / UDP.</summary>
     /// <param name="seed">Initial Identification.</param>
     /// <returns>The open session; the caller disposes it.</returns>
     private static Session<AutoFragmentStack, NoTrailer, NoInterceptor> _OpenSession(uint seed)
@@ -80,7 +87,8 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
     #region Header and counter
 
     /// <summary>
-    /// <c>default</c> seeds the counter with 0 and flags the slot as used; its first header is all zero (Next Header left
+    /// <c>default</c> seeds the counter with 0 and flags the slot as used; its first header is all zero (Next Header
+    /// left
     /// for patching) and the counter advances to 1.
     /// </summary>
     [Test]
@@ -100,7 +108,8 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
     [Test]
     public async Task TypicalConstructionWritesPinnedNextHeaderAndSeed()
     {
-        IPv6FragmentExtensionLayerWithAutoId layer = new(initialIdentification: 0xCAFEBABE, nextHeader: Auto.Explicit((byte)17));
+        IPv6FragmentExtensionLayerWithAutoId layer = new(initialIdentification: 0xCAFEBABE, nextHeader: Auto.Explicit(
+            (byte)17));
 
         (byte[] header, SessionState state) = _WriteFirst(layer);
 
@@ -175,7 +184,8 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
     [Arguments(1432, true, "0599")]
     [Arguments(2864, false, "0B30")]
     [Arguments(65528, true, "FFF9")]
-    public async Task PatchFragmentHeaderWritesOffsetAndMoreFlag(int payloadOffset, bool moreFragments, string expectedHex)
+    public async Task PatchFragmentHeaderWritesOffsetAndMoreFlag(int payloadOffset, bool moreFragments,
+        string expectedHex)
     {
         IPv6FragmentExtensionLayerWithAutoId layer = new(initialIdentification: 7);
         (byte[] header, _) = _WriteFirst(layer);
@@ -191,7 +201,8 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
     #region Session composition
 
     /// <summary>
-    /// Two small packets of a session carry the seed and the seed plus one, IPv6 Next Header 44, Fragment Next Header 17,
+    /// Two small packets of a session carry the seed and the seed plus one, IPv6 Next Header 44, Fragment Next Header
+    /// 17,
     /// offset 0 without the M flag, and a UDP checksum that verifies over the pseudo-header of the final destination.
     /// </summary>
     [Test]
@@ -199,8 +210,10 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
     {
         using Session<AutoFragmentStack, NoTrailer, NoInterceptor> session = _OpenSession(seed: 7);
 
-        (List<byte[]> first, BuildStatus firstStatus) = FrameTestHelpers.CollectPacketFrames(session, [1, 2, 3, 4], _MtuFrameBytes);
-        (List<byte[]> second, BuildStatus secondStatus) = FrameTestHelpers.CollectPacketFrames(session, [5, 6, 7, 8], _MtuFrameBytes);
+        (List<byte[]> first, BuildStatus firstStatus) = FrameTestHelpers.CollectPacketFrames(session, [1, 2, 3, 4],
+            _MtuFrameBytes);
+        (List<byte[]> second, BuildStatus secondStatus) = FrameTestHelpers.CollectPacketFrames(session, [5, 6, 7, 8],
+            _MtuFrameBytes);
 
         await Assert.That(firstStatus).IsEqualTo(BuildStatus.Success);
         await Assert.That(secondStatus).IsEqualTo(BuildStatus.Success);
@@ -211,7 +224,8 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
         await Assert.That(first[0][WireSizes.Ethernet + 6]).IsEqualTo((byte)44);
         await Assert.That(first[0][_FragmentOffset]).IsEqualTo((byte)17);
         await Assert.That(_ReadOffsetWord(first[0])).IsEqualTo((ushort)0);
-        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(first[0], WireSizes.Ethernet, 17, _FragmentOffset + 8))
+        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(first[0], WireSizes.Ethernet, 17,
+            _FragmentOffset + 8))
             .IsEqualTo((ushort)0);
     }
 
@@ -224,7 +238,8 @@ internal sealed class IPv6FragmentExtensionLayerWithAutoIdTests
     {
         using Session<AutoFragmentStack, NoTrailer, NoInterceptor> session = _OpenSession(seed: 0x01020304);
 
-        (List<byte[]> fragments, BuildStatus status) = FrameTestHelpers.CollectPacketFrames(session, new byte[3000], _MtuFrameBytes);
+        (List<byte[]> fragments, BuildStatus status) = FrameTestHelpers.CollectPacketFrames(session, new byte[3000],
+            _MtuFrameBytes);
         (List<byte[]> next, _) = FrameTestHelpers.CollectPacketFrames(session, [1, 2], _MtuFrameBytes);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The base pages and the walks over them: by the shared state (<c>ui.navigate</c>), so a hidden menu panel at 320 px
+/// <summary>The base pages and the walks over them: by the shared state (<c>ui.navigate</c>), so a hidden menu panel at
+/// 320 px
 /// does not matter.</summary>
 /// <remarks>Stateless; thread-safe.</remarks>
 internal static class BasePages
@@ -21,12 +23,17 @@ internal static class BasePages
         await Shells.ExpectShownAsync(page, id);
     }
 
-    /// <summary>Whether the page scrolls sideways: the document, or the page area that the shell scrolls in its place.</summary>
+    /// <summary>Whether the page scrolls sideways: the document, or the page area that the shell scrolls in its
+    /// place.</summary>
     /// <param name="page">The page.</param>
     /// <returns>True when the document is wider than the window or the page area is wider than its box.</returns>
-    /// <remarks>The shell keeps the document one viewport high with <c>overflow: hidden</c> on <c>html</c> and <c>body</c>, so the
-    /// document's width never grows; a box that is too wide makes <c>.ni-page-area</c> (<c>overflow: auto</c>) scroll sideways
-    /// instead, which a check of the document alone cannot see. Sync: Styles/shell.css (<c>html, body</c>, <c>.ni-page-area</c>).</remarks>
+    /// <remarks>The shell keeps the document one viewport high with <c>overflow: hidden</c> on <c>html</c> and
+    /// <c>body</c>, so the
+    /// document's width never grows; a box that is too wide makes <c>.ni-page-area</c> (<c>overflow: auto</c>) scroll
+    /// sideways
+    /// instead, which a check of the document alone cannot see.
+    /// Sync: Styles/shell.css (<c>html, body</c>, <c>.ni-page-area</c>).
+    /// </remarks>
     internal static Task<bool> ScrollsSidewaysAsync(IPage page) =>
         page.EvaluateAsync<bool>("""
             () => {
@@ -78,7 +85,8 @@ public sealed class StateSharedTests : JourneyTest
         await Shells.ExpectShownAsync(other, "about");
         string state = await Shells.RunAsync(sample, "ui.state");
 
-        // About (with its licenses) is longer than the window, so its page area scrolls: a wheel over it scrolls A's page area; B keeps its own place.
+        // About (with its licenses) is longer than the window, so its page area scrolls: a wheel over it scrolls A's
+        // page area; B keeps its own place.
         await Page.Locator(".ni-page-area").HoverAsync();
         await Page.Mouse.WheelAsync(0, 500);
         _ = await Page.WaitForFunctionAsync("() => document.querySelector('.ni-page-area').scrollTop > 0");
@@ -98,8 +106,10 @@ public sealed class StateSharedTests : JourneyTest
     }
 }
 
-/// <summary>Disabled controls say why, toasts stay in their window, and list rows carry no handler or tooltip of their own.</summary>
-/// <remarks>Host effect: Contained. The clipboard is the in-page stand-in (<see cref="PageClipboard"/>), so the person's clipboard
+/// <summary>Disabled controls say why, toasts stay in their window, and list rows carry no handler or tooltip of their
+/// own.</summary>
+/// <remarks>Host effect: Contained. The clipboard is the in-page stand-in (<see cref="PageClipboard"/>), so the
+/// person's clipboard
 /// stays untouched.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class UiFeedbackTests : JourneyTest
@@ -153,7 +163,8 @@ public sealed class UiFeedbackTests : JourneyTest
         await Assert.That(listListeners).IsGreaterThan(0);
     }
 
-    /// <summary>The event listeners on every element of <paramref name="selector"/> and their descendants, through the DevTools
+    /// <summary>The event listeners on every element of <paramref name="selector"/> and their descendants, through the
+    /// DevTools
     /// protocol (the page itself cannot read them).</summary>
     /// <param name="cdp">The DevTools session.</param>
     /// <param name="selector">The elements.</param>
@@ -166,7 +177,8 @@ public sealed class UiFeedbackTests : JourneyTest
             ["expression"] = Invariant($"[...document.querySelectorAll(\"{selector}\")].flatMap(e => [e, ...e.querySelectorAll('*')])"),
         });
         string arrayId = array!.Value.GetProperty("result").GetProperty("objectId").GetString()!;
-        JsonElement? properties = await cdp.SendAsync("Runtime.getProperties", new Dictionary<string, object> { ["objectId"] = arrayId, ["ownProperties"] = true });
+        JsonElement? properties = await cdp.SendAsync("Runtime.getProperties", new Dictionary<string, object> { ["objectId"] = arrayId, ["ownProperties"] =
+            true });
         int count = 0;
         foreach (JsonElement property in properties!.Value.GetProperty("result").EnumerateArray())
         {
@@ -184,11 +196,13 @@ public sealed class UiFeedbackTests : JourneyTest
     }
 }
 
-/// <summary>Every base page passes the accessibility checks in both themes and is fully reachable by keyboard.</summary>
+/// <summary>Every base page passes the accessibility checks in both themes and is fully reachable by
+/// keyboard.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class KeyboardA11yTests : JourneyTest
 {
-    /// <summary>Visits the focusable controls by Tab: each step names the control and whether its focus ring shows.</summary>
+    /// <summary>Visits the focusable controls by Tab: each step names the control and whether its focus ring
+    /// shows.</summary>
     private const string _Step = "() => { const e = document.activeElement; if (!e || e === document.body) { return null; }"
         + " if (!e.dataset.niTab) { e.dataset.niTab = String(window.__niTab = (window.__niTab || 0) + 1); }"
         + " const s = getComputedStyle(e); const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
@@ -217,7 +231,8 @@ public sealed class KeyboardA11yTests : JourneyTest
             findings.AddRange(await _TabWalkAsync(id));
         }
 
-        // Enter and Space operate the focused button (the rail's collapse button; the rail starts collapsed, Enter expands it).
+        // Enter and Space operate the focused button (the rail's collapse button; the rail starts collapsed, Enter
+        // expands it).
         ILocator collapse = Page.Locator("[data-test=menu-collapse]");
         await collapse.FocusAsync();
         await Page.Keyboard.PressAsync("Enter");
@@ -283,7 +298,8 @@ public sealed class KeyboardA11yTests : JourneyTest
         }
 
         string[] controls = await Page.EvaluateAsync<string[]>(_Controls);
-        findings.AddRange(controls.Where(static control => control.EndsWith('#')).Select(control => Invariant($"{id}: not reached {control}")));
+        findings.AddRange(controls.Where(static control => control.EndsWith('#')).Select(control => Invariant(
+            $"{id}: not reached {control}")));
         if (!returned)
         {
             findings.Add(Invariant($"{id}: Tab never returned to the first control"));
@@ -335,7 +351,8 @@ public sealed class ReducedMotionTests : JourneyTest
 public sealed class ResponsiveTests : JourneyTest
 {
     /// <summary>The window sizes.</summary>
-    private static readonly (int Width, int Height)[] _Sizes = [(320, 568), (744, 1133), (1280, 900), (1920, 1080), (2560, 1440)];
+    private static readonly (int Width, int Height)[] _Sizes = [(320, 568), (744, 1133), (1280, 900), (1920, 1080), (
+        2560, 1440)];
 
     /// <summary>The visible interactive controls smaller than the floor given as argument.</summary>
     private const string _Small = "(floor) => [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button]')]"
@@ -374,29 +391,34 @@ public sealed class ResponsiveTests : JourneyTest
                         findings.Add(kind + ": scrolls sideways @ " + where);
                     }
 
-                    findings.AddRange((await page.EvaluateAsync<string[]>(_Small, floor)).Select(small => kind + ": " + small + " @ " + where));
+                    findings.AddRange((await page.EvaluateAsync<string[]>(_Small, floor)).Select(small => kind + ": "
+                        + small + " @ " + where));
 
                     // With touch a list row is at least the coarse row height.
                     if (page == touchPage)
                     {
-                        findings.AddRange((await page.EvaluateAsync<string[]>(_LowRows, 36)).Select(low => kind + ": " + low + " @ " + where));
+                        findings.AddRange((await page.EvaluateAsync<string[]>(_LowRows, 36)).Select(low => kind + ": "
+                            + low + " @ " + where));
                     }
                 }
             }
         }
 
-        // At 320 px each Plugins entry is a card: the entry list's card form shows the card's More button, and no column header shows.
+        // At 320 px each Plugins entry is a card: the entry list's card form shows the card's More button, and no
+        // column header shows.
         await Page.SetViewportSizeAsync(320, 568);
         await BasePages.ShowAsync(sample, Page, "plugins");
         await Page.Locator(".ni-list-row[data-index='0'] .ni-entry").WaitForAsync();
         bool card = await Page.Locator(".ni-list-row[data-index='0'] .ni-entry-menu").IsVisibleAsync();
         bool table = await Page.Locator(".ni-list-header").First.IsVisibleAsync();
 
-        // One line per control and size with the places it was found: readable where a flat list would repeat it 90 times.
+        // One line per control and size with the places it was found: readable where a flat list would repeat it 90
+        // times.
         string report = string.Join('\n', findings
             .GroupBy(static finding => finding[..finding.IndexOf(" @ ", StringComparison.Ordinal)], StringComparer.Ordinal)
             .Select(static group => group.Key + " @ "
-                + string.Join(", ", group.Select(static finding => finding[(finding.IndexOf(" @ ", StringComparison.Ordinal) + 3)..]))));
+                + string.Join(", ", group.Select(static finding => finding[(finding.IndexOf(" @ ", StringComparison.Ordinal)
+                    + 3)..]))));
         await Assert.That(findings).IsEmpty().Because(report);
         await Assert.That(card).IsTrue();
         await Assert.That(table).IsFalse();
@@ -407,7 +429,8 @@ public sealed class ResponsiveTests : JourneyTest
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class BaseLanguagesTests : JourneyTest
 {
-    /// <summary>The visible own texts of the page, trimmed; without the texts of the settings register (group titles, setting and
+    /// <summary>The visible own texts of the page, trimmed; without the texts of the settings register (group titles,
+    /// setting and
     /// limit names, descriptions), which the requirement leaves to the settings and limits packages.</summary>
     private const string _Texts = "() => { const out = []; const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
         + " while (walk.nextNode()) { const t = walk.currentNode.nodeValue.trim(); const p = walk.currentNode.parentElement;"
@@ -432,12 +455,14 @@ public sealed class BaseLanguagesTests : JourneyTest
                 findings.Add(id + ": scrolls sideways");
             }
 
-            findings.AddRange((await Page.EvaluateAsync<string[]>(_Texts)).Where(english.Contains).Select(text => id + ": " + text));
+            findings.AddRange((await Page.EvaluateAsync<string[]>(_Texts)).Where(english.Contains).Select(text => id
+                + ": " + text));
         }
 
         await Shells.AppMenuButton(Page).ClickAsync();
         await Assertions.Expect(Page.Locator("[data-test=drawer]")).ToBeVisibleAsync();
-        findings.AddRange((await Page.EvaluateAsync<string[]>(_Texts)).Where(english.Contains).Select(static text => "drawer: " + text));
+        findings.AddRange((await Page.EvaluateAsync<string[]>(_Texts)).Where(english.Contains).Select(static text => "drawer: "
+            + text));
         if (await BasePages.ScrollsSidewaysAsync(Page))
         {
             findings.Add("drawer: scrolls sideways");
@@ -446,12 +471,14 @@ public sealed class BaseLanguagesTests : JourneyTest
         await Assert.That(findings).IsEmpty();
     }
 
-    /// <summary>The English values of the base text set whose German value differs and that no German text uses: read from the sample's own assemblies in a
+    /// <summary>The English values of the base text set whose German value differs and that no German text uses: read
+    /// from the sample's own assemblies in a
     /// collectible load context (this project references no NetworkInspector assembly).</summary>
     /// <returns>The texts.</returns>
     private static HashSet<string> _EnglishOnlyTexts()
     {
-        string dll = typeof(BaseLanguagesTests).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+        string dll = typeof(BaseLanguagesTests).Assembly.GetCustomAttributes(
+            typeof(System.Reflection.AssemblyMetadataAttribute), false)
             .Cast<System.Reflection.AssemblyMetadataAttribute>().First(static attribute => attribute.Key == "SampleApplicationPath").Value!;
         string folder = Path.GetDirectoryName(dll)!;
         System.Runtime.Loader.AssemblyLoadContext context = new("base-texts", isCollectible: true);
@@ -470,9 +497,11 @@ public sealed class BaseLanguagesTests : JourneyTest
             object en = Activator.CreateInstance(englishType)!;
             object de = Activator.CreateInstance(germanType)!;
             System.Reflection.PropertyInfo[] properties = [.. englishType.GetProperties()
-                .Where(static property => property.PropertyType == typeof(string) && property.GetIndexParameters().Length == 0)];
+                .Where(static property => property.PropertyType == typeof(string) && property.GetIndexParameters()
+                    .Length == 0)];
 
-            // A German text that reads like an English one (the German plural "Profile" of the Profiles card on the Profile tab, the
+            // A German text that reads like an English one (the German plural "Profile" of the Profiles card on the
+            // Profile tab, the
             // English "Profile" of the tab) is German, not an untranslated text: such words are left out.
             HashSet<string> german = new(StringComparer.Ordinal);
             foreach (System.Reflection.PropertyInfo property in properties)
@@ -503,7 +532,8 @@ public sealed class BaseLanguagesTests : JourneyTest
     }
 }
 
-/// <summary>Counts and times in the display format: plain-space thousands, the display zone, ISO and raw numbers for agents.</summary>
+/// <summary>Counts and times in the display format: plain-space thousands, the display zone, ISO and raw numbers for
+/// agents.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class FormatsTests : JourneyTest
 {
@@ -512,13 +542,15 @@ public sealed class FormatsTests : JourneyTest
     {
         await using UiSample sample = await UiSample.StartAsync(static builder =>
         {
-            builder.Time = new FixedClock(DateTimeOffset.Parse("2026-11-16T13:05:09Z", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal));
+            builder.Time = new FixedClock(DateTimeOffset.Parse("2026-11-16T13:05:09Z", CultureInfo.InvariantCulture, DateTimeStyles
+                .AssumeUniversal));
             builder.DisplayTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
         });
         await sample.AcceptLicensesAsync();
         await Shells.WaitSettledAsync(sample);
         _ = await Shells.RunAsync(sample, "sample.messages.emit", "{\"text\":\"tick\",\"count\":12345,\"distinct\":false}");
-        await using IBrowserContext berlin = await Browser.NewContextAsync(new() { TimezoneId = "Europe/Berlin", ViewportSize = new() { Width = 1920, Height = 1080 } });
+        await using IBrowserContext berlin = await Browser.NewContextAsync(new() { TimezoneId = "Europe/Berlin", ViewportSize =
+            new() { Width = 1920, Height = 1080 } });
         IPage page = await berlin.NewPageAsync();
         await ListPageJourneys.OpenAsync(page, sample, "messages");
         ILocator row = page.Locator(".ni-list-row[data-state='ready']", new() { HasText = "tick" });
@@ -527,15 +559,18 @@ public sealed class FormatsTests : JourneyTest
         _ = await Shells.RunAsync(sample, "ui.language.set", "{\"value\":\"de\"}");
         await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", "de");
 
-        // The language change renders the page again: read the entry once the hint line is German and the entry shows its type
+        // The language change renders the page again: read the entry once the hint line is German and the entry shows
+        // its type
         // word again (Info in both languages).
         await Assertions.Expect(page.Locator("[data-test=messages-hint]")).ToContainTextAsync("Neueste zuerst");
         await Assertions.Expect(row.Locator(".ni-entry-state")).ToHaveTextAsync("Info");
         string[] german = await _FactsAsync(row);
         using JsonDocument list = JsonDocument.Parse(await Shells.RunAsync(sample, "messages.list", "{\"pageSize\":100}"));
-        JsonElement entry = list.RootElement.GetProperty("entries").EnumerateArray().Single(static entry => entry.GetProperty("text").GetString() == "tick");
+        JsonElement entry = list.RootElement.GetProperty("entries").EnumerateArray().Single(static entry => entry.GetProperty(
+            "text").GetString() == "tick");
 
-        // The fixed clock makes first and latest arrival equal, so the arrival fact shows the one time in the display zone.
+        // The fixed clock makes first and latest arrival equal, so the arrival fact shows the one time in the display
+        // zone.
         foreach (string[] facts in new[] { english, german })
         {
             await Assert.That(facts).IsEquivalentTo(["12 345", "2026-11-16 14:05:09"], CollectionOrdering.Matching);

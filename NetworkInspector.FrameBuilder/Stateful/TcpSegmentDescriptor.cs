@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -42,7 +43,8 @@ public ref struct TcpSegmentDescriptor
         get; set;
     }
 
-    /// <summary>TCP control flags to set. Default: lifecycle-appropriate (SYN / SYN+ACK / ACK / FIN+ACK / RST / PSH+ACK).</summary>
+    /// <summary>TCP control flags to set. Default: lifecycle-appropriate (SYN / SYN+ACK / ACK / FIN+ACK / RST /
+    /// PSH+ACK).</summary>
     public byte Flags
     {
         get; set;

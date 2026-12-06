@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -777,7 +778,8 @@ internal sealed class CacheTests
         object am = amField.GetValue(cache)!;
         System.Reflection.MethodInfo insertFront = am.GetType().GetMethod(
             "InsertFront",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection
+                .BindingFlags.NonPublic)!;
         insertFront.Invoke(am, [42, (99, 1)]);
 
         System.Reflection.FieldInfo amWeightField = typeof(TwoQueueCache<int, int>).GetField(
@@ -794,7 +796,8 @@ internal sealed class CacheTests
     [Test]
     public async Task TwoQueueCache_WeightsWhoseSumExceedsIntRange_StillEvictAndStayWithinBudget()
     {
-        // Two entries of 1.5 billion do not fit into a budget of int.MaxValue; an int sum would wrap to a negative total and
+        // Two entries of 1.5 billion do not fit into a budget of int.MaxValue; an int sum would wrap to a negative
+        // total and
         // let both stay.
         TwoQueueCache<int, int> cache = TwoQueueCache.CreateBounded<int, int>(int.MaxValue, new ValueIsWeightWeigher());
 

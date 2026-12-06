@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests.Helpers;
 
-/// <summary>A read-only stream over bytes that hides its length, as a network or pipe stream does. Not thread-safe.</summary>
+/// <summary>A read-only stream over bytes that hides its length, as a network or pipe stream does. Not
+/// thread-safe.</summary>
 /// <param name="bytes">The content.</param>
 internal sealed class NonSeekableStream(byte[] bytes) : Stream
 {

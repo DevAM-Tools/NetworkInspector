@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Rows;
 
@@ -61,9 +62,12 @@ public sealed class GrowingStoreTests
     {
         const long rows = 100_000_000;
 
-        // Each round measures the writer alone and then with readers, right after each other, so both see the same load of the
-        // machine (other test projects run beside this one); the best round's ratio is the result. The load of the default run
-        // comes and goes, so up to five rounds run and the first round within the bound ends the loop (a calm machine needs one
+        // Each round measures the writer alone and then with readers, right after each other, so both see the same load
+        // of the
+        // machine (other test projects run beside this one); the best round's ratio is the result. The load of the
+        // default run
+        // comes and goes, so up to five rounds run and the first round within the bound ends the loop (a calm machine
+        // needs one
         // round). A lock or wait that lets readers block the writer slows every round, so it still fails.
         const double maxRatio = 1.5;
         const int maxRounds = 5;
@@ -115,7 +119,8 @@ public sealed class GrowingStoreTests
         await Assert.That(bestRatio).IsLessThanOrEqualTo(maxRatio);
     }
 
-    /// <summary>The writer's time for <paramref name="rows"/> appends to a fresh store without readers; the store is garbage afterwards.</summary>
+    /// <summary>The writer's time for <paramref name="rows"/> appends to a fresh store without readers; the store is
+    /// garbage afterwards.</summary>
     /// <param name="rows">The rows.</param>
     /// <returns>The time.</returns>
     private static TimeSpan _WriteAlone(long rows)

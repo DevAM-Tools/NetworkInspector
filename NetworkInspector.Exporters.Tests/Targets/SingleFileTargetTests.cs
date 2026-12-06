@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Targets;
 
@@ -31,8 +32,10 @@ internal enum SingleFileFormat
 }
 
 /// <summary>
-/// Tests that every single-file exporter writes one <see cref="ExportEntryName.Main"/> entry onto a host target, also onto a
-/// forward-only one, with the bytes of the stream shortcut; that an export without an item opens what a file export creates;
+/// Tests that every single-file exporter writes one <see cref="ExportEntryName.Main"/> entry onto a host target, also
+/// onto a
+/// forward-only one, with the bytes of the stream shortcut; that an export without an item opens what a file export
+/// creates;
 /// that a refused entry is an export error; and that a caller stream stays open.
 /// </summary>
 internal sealed class SingleFileTargetTests
@@ -40,7 +43,8 @@ internal sealed class SingleFileTargetTests
     #region Output and run helpers
 
     /// <summary>
-    /// The two packets every packet run offers. Shared, so two runs of one format see the same packet identities and write the same
+    /// The two packets every packet run offers. Shared, so two runs of one format see the same packet identities and
+    /// write the same
     /// bytes (a packet carries its number in the output).
     /// </summary>
     private static readonly Packet[] _Packets = PacketGenerators.CreateEthernetUdpPackets(2);
@@ -60,14 +64,17 @@ internal sealed class SingleFileTargetTests
         /// <summary>A file path (<c>ToFile</c>).</summary>
         File,
 
-        /// <summary>A file path, then a host target: the second call replaces the first (<c>ToFile</c>, <c>ToTarget</c>).</summary>
+        /// <summary>A file path, then a host target: the second call replaces the first (<c>ToFile</c>,
+        /// <c>ToTarget</c>).</summary>
         FileThenTarget,
 
-        /// <summary>A host target, then a file path: the second call replaces the first (<c>ToTarget</c>, <c>ToFile</c>).</summary>
+        /// <summary>A host target, then a file path: the second call replaces the first (<c>ToTarget</c>,
+        /// <c>ToFile</c>).</summary>
         TargetThenFile,
     }
 
-    /// <summary>One output of the kinds above; the members the kind names are set: the path and the target for a replacement kind.</summary>
+    /// <summary>One output of the kinds above; the members the kind names are set: the path and the target for a
+    /// replacement kind.</summary>
     /// <param name="Kind">Which member is set.</param>
     /// <param name="Target">The target of kind <see cref="OutputKind.Target"/>.</param>
     /// <param name="Stream">The stream of kind <see cref="OutputKind.Stream"/>.</param>
@@ -93,29 +100,34 @@ internal sealed class SingleFileTargetTests
         /// <param name="path">The file path of the replaced first call.</param>
         /// <param name="target">The target of the winning second call.</param>
         /// <returns>The output.</returns>
-        internal static Output FileThenTarget(string path, IExportTarget target) => new(OutputKind.FileThenTarget, target, null, path);
+        internal static Output FileThenTarget(string path, IExportTarget target) => new(OutputKind.FileThenTarget,
+            target, null, path);
 
         /// <summary>An output that calls <c>ToTarget</c> and then <c>ToFile</c>.</summary>
         /// <param name="target">The target of the replaced first call.</param>
         /// <param name="path">The file path of the winning second call.</param>
         /// <returns>The output.</returns>
-        internal static Output TargetThenFile(IExportTarget target, string path) => new(OutputKind.TargetThenFile, target, null, path);
+        internal static Output TargetThenFile(IExportTarget target, string path) => new(OutputKind.TargetThenFile,
+            target, null, path);
 
         /// <summary>The target of this output.</summary>
         /// <returns>The target.</returns>
-        /// <exception cref="InvalidOperationException">The output is not of kind <see cref="OutputKind.Target"/>.</exception>
+        /// <exception cref="InvalidOperationException">The output is not of kind
+        /// <see cref="OutputKind.Target"/>.</exception>
         internal IExportTarget AsTarget() => Target
             ?? throw new InvalidOperationException("The output is not a target.");
 
         /// <summary>The stream of this output.</summary>
         /// <returns>The stream.</returns>
-        /// <exception cref="InvalidOperationException">The output is not of kind <see cref="OutputKind.Stream"/>.</exception>
+        /// <exception cref="InvalidOperationException">The output is not of kind
+        /// <see cref="OutputKind.Stream"/>.</exception>
         internal Stream AsStream() => Stream
             ?? throw new InvalidOperationException("The output is not a stream.");
 
         /// <summary>The path of this output.</summary>
         /// <returns>The path.</returns>
-        /// <exception cref="InvalidOperationException">The output is not of kind <see cref="OutputKind.File"/>.</exception>
+        /// <exception cref="InvalidOperationException">The output is not of kind
+        /// <see cref="OutputKind.File"/>.</exception>
         internal string AsPath() => Path
             ?? throw new InvalidOperationException("The output is not a file.");
     }
@@ -125,7 +137,8 @@ internal sealed class SingleFileTargetTests
     /// <param name="Exporter">The exporter, disposed with the run.</param>
     /// <param name="Offer">Offers item number <c>index</c> and returns whether the exporter accepted it.</param>
     /// <param name="Finish">Finishes the export.</param>
-    internal sealed record Run(IErrorTolerantExporter Statistics, IDisposable Exporter, Func<int, bool> Offer, Action Finish)
+    internal sealed record Run(IErrorTolerantExporter Statistics, IDisposable Exporter, Func<int, bool> Offer,
+        Action Finish)
         : IDisposable
     {
         /// <summary>Disposes the exporter.</summary>
@@ -283,8 +296,10 @@ internal sealed class SingleFileTargetTests
     }
 
     /// <summary>
-    /// Compares the output of two runs of one format. PBF writes the start time of the export into its header, so two runs differ
-    /// in the first bytes; for PBF the length and everything after the header must match, for every other format all bytes.
+    /// Compares the output of two runs of one format. PBF writes the start time of the export into its header, so two
+    /// runs differ
+    /// in the first bytes; for PBF the length and everything after the header must match, for every other format all
+    /// bytes.
     /// </summary>
     /// <param name="format">The format of both outputs.</param>
     /// <param name="left">The first output.</param>
@@ -369,7 +384,8 @@ internal sealed class SingleFileTargetTests
             : 0);
         if (File.Exists(path))
         {
-            await Assert.That(SameOutput(format, target.Bytes(string.Empty), await File.ReadAllBytesAsync(path))).IsTrue();
+            await Assert.That(SameOutput(format, target.Bytes(string.Empty), await File.ReadAllBytesAsync(path)))
+                .IsTrue();
         }
     }
 
@@ -424,7 +440,8 @@ internal sealed class SingleFileTargetTests
 
         if (format != SingleFileFormat.Text)
         {
-            // The text exporter buffers its first lines and meets the refusal when the buffer is written, at the latest in
+            // The text exporter buffers its first lines and meets the refusal when the buffer is written, at the latest
+            // in
             // OnFinish; every other format opens its entry with the first item.
             await Assert.That(accepted).IsFalse();
         }

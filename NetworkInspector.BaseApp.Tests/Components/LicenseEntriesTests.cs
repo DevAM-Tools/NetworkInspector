@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The logic of the component list: the admitted plugins of a scan, the groups in their fixed order with plugins and their
-/// dependencies, the literal filter over name, package id, version, license, and holder, the narrowed groups with their count, and
-/// the links that may become anchors, and the license popup's summary line (licenses counted most frequent first, ties by name).</summary>
+/// <summary>The logic of the component list: the admitted plugins of a scan, the groups in their fixed order with
+/// plugins and their
+/// dependencies, the literal filter over name, package id, version, license, and holder, the narrowed groups with their
+/// count, and
+/// the links that may become anchors, and the license popup's summary line (licenses counted most frequent first, ties
+/// by name).</summary>
 /// <remarks>Pure functions in the test process (Contained).</remarks>
 public sealed class LicenseEntriesTests
 {
@@ -19,7 +23,8 @@ public sealed class LicenseEntriesTests
     /// <param name="license">The license.</param>
     /// <param name="requiredBy">What requires it, or null.</param>
     /// <returns>The entry: version 1.0.0, holder <c>Copyright (c) {name}</c>, a link, and a text.</returns>
-    private static LicenseEntry _Entry(LicenseEntryKind kind, string name, string license = "MIT", string? requiredBy = null) =>
+    private static LicenseEntry _Entry(LicenseEntryKind kind, string name, string license = "MIT", string? requiredBy =
+        null) =>
         new(kind, name, "1.0.0", license, "Copyright (c) " + name, license + " text", "https://example.org/" + name, requiredBy);
 
     /// <summary>A plugin identity.</summary>
@@ -36,7 +41,8 @@ public sealed class LicenseEntriesTests
     /// <param name="license">The license.</param>
     /// <param name="holder">The holder, or null.</param>
     /// <returns>The line; link, required by, and text hold the word <c>hidden</c>.</returns>
-    private static LicenseLine _Line(string name, string? packageId = null, string version = "1.0.0", string license = "MIT", string? holder = null) =>
+    private static LicenseLine _Line(string name, string? packageId = null, string version = "1.0.0", string license = "MIT",
+        string? holder = null) =>
         new(0, name, name, packageId, version, license, holder, "https://hidden.example", "hidden", "hidden", Dependency: false);
 
     #endregion
@@ -63,7 +69,8 @@ public sealed class LicenseEntriesTests
 
         IReadOnlyList<PluginLicenses> plugins = LicenseEntries.PluginsOf(rows);
 
-        await Assert.That(plugins.Select(static plugin => plugin.Identity.Name)).IsEquivalentTo(["sample", "bare"], CollectionOrdering.Matching);
+        await Assert.That(plugins.Select(static plugin => plugin.Identity.Name)).IsEquivalentTo(["sample", "bare"],
+            CollectionOrdering.Matching);
         await Assert.That(plugins[0].Entry?.Name).IsEqualTo("Sample.Plugin");
         await Assert.That(plugins[0].Dependencies.Select(static entry => entry.Name))
             .IsEquivalentTo(["Sample.Library", "Sample.Other"], CollectionOrdering.Matching);
@@ -95,9 +102,12 @@ public sealed class LicenseEntriesTests
 
         IReadOnlyList<LicenseGroup> groups = LicenseEntries.GroupsOf(_T, entries, []);
 
-        await Assert.That(groups.Select(static group => group.Id)).IsEquivalentTo(["application", "components", "assets"], CollectionOrdering.Matching);
-        await Assert.That(groups.Select(static group => group.Title)).IsEquivalentTo(["Application", "Components", "Assets"], CollectionOrdering.Matching);
-        await Assert.That(groups[1].Lines.Select(static line => line.Name)).IsEquivalentTo(["B.Component", "A.Component"], CollectionOrdering.Matching)
+        await Assert.That(groups.Select(static group => group.Id)).IsEquivalentTo(["application", "components", "assets"], CollectionOrdering
+            .Matching);
+        await Assert.That(groups.Select(static group => group.Title)).IsEquivalentTo(["Application", "Components", "Assets"], CollectionOrdering
+            .Matching);
+        await Assert.That(groups[1].Lines.Select(static line => line.Name)).IsEquivalentTo(["B.Component", "A.Component"], CollectionOrdering
+            .Matching)
             .Because("inventory order within a group");
         await Assert.That(groups.SelectMany(static group => group.Lines).Select(static line => line.Index))
             .IsEquivalentTo([0, 1, 2, 3], CollectionOrdering.Matching);
@@ -118,10 +128,12 @@ public sealed class LicenseEntriesTests
             ]);
         PluginLicenses bare = new(_Identity("bare", "Bare plugin"), null, []);
 
-        IReadOnlyList<LicenseGroup> groups = LicenseEntries.GroupsOf(_T, [_Entry(LicenseEntryKind.Runtime, "runtime")], [sample, bare]);
+        IReadOnlyList<LicenseGroup> groups = LicenseEntries.GroupsOf(_T, [_Entry(LicenseEntryKind.Runtime, "runtime")], [
+            sample, bare]);
         IReadOnlyList<LicenseLine> lines = groups[1].Lines;
 
-        await Assert.That(groups.Select(static group => group.Id)).IsEquivalentTo(["runtime", "plugins"], CollectionOrdering.Matching);
+        await Assert.That(groups.Select(static group => group.Id)).IsEquivalentTo(["runtime", "plugins"], CollectionOrdering
+            .Matching);
         await Assert.That(lines.Select(static line => line.Name))
             .IsEquivalentTo(["Sample plugin", "Sample.Library", "Sample.Json", "Bare plugin"], CollectionOrdering.Matching);
         await Assert.That(lines[0].PackageId).IsEqualTo("Sample.Plugin");
@@ -188,7 +200,8 @@ public sealed class LicenseEntriesTests
 
         IReadOnlyList<LicenseCount> counts = LicenseEntries.CountLicenses([group]);
 
-        await Assert.That(counts).IsEquivalentTo([new LicenseCount("MIT", 1), new LicenseCount("mit", 1)], CollectionOrdering.Matching);
+        await Assert.That(counts).IsEquivalentTo([new LicenseCount("MIT", 1), new LicenseCount("mit", 1)], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -282,7 +295,8 @@ public sealed class LicenseEntriesTests
         await Assert.That(one.Select(static group => group.Id)).IsEquivalentTo(["runtime"], CollectionOrdering.Matching);
         await Assert.That(oneMatching).IsEqualTo(1);
         await Assert.That(some.Select(static group => group.Id)).IsEquivalentTo(["components", "plugins"], CollectionOrdering.Matching);
-        await Assert.That(some[0].Lines.Select(static line => line.Name)).IsEquivalentTo(["Avalonia", "Avalonia.Skia"], CollectionOrdering.Matching);
+        await Assert.That(some[0].Lines.Select(static line => line.Name)).IsEquivalentTo(["Avalonia", "Avalonia.Skia"], CollectionOrdering
+            .Matching);
         await Assert.That(some[0].Title).IsEqualTo("Components");
         await Assert.That(someMatching).IsEqualTo(3);
         await Assert.That(() => LicenseEntries.Narrow(null!, "a", out _)).Throws<ArgumentNullException>();

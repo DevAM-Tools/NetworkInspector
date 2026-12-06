@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Journeys;
 
@@ -27,7 +28,8 @@ public sealed class StartLinkJourneyTests : JourneyTest
         bool freshSeesAccess = await freshPage.Locator("[data-access-page]").IsVisibleAsync();
         await fresh.CloseAsync();
 
-        // A restart on the same folder: the kept cookie opens nothing. A new page of the same context (the same cookies): the old
+        // A restart on the same folder: the kept cookie opens nothing. A new page of the same context (the same
+        // cookies): the old
         // page reloads on its own once its instance ended and would interrupt the navigation.
         await using UiSample second = await first.RestartAsync();
         IPage after = await Context.NewPageAsync();
@@ -37,7 +39,8 @@ public sealed class StartLinkJourneyTests : JourneyTest
         await Assert.That(link.AbsolutePath).IsEqualTo("/start");
         await Assert.That(link.Query).StartsWith("?key=");
         await Assert.That(link.AbsoluteUri).DoesNotContain(token);
-        // The redirect lands on "/"; once the shell is interactive it may already have moved the address to the start page.
+        // The redirect lands on "/"; once the shell is interactive it may already have moved the address to the start
+        // page.
         await Assert.That(new Uri(landed).AbsolutePath).IsIn("/", "/counter");
         await Assert.That(landed).DoesNotContain("key=");
         await Assert.That(cookie.HttpOnly).IsTrue();

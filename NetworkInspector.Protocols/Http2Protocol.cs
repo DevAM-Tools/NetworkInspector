@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -6,23 +7,30 @@ namespace NetworkInspector.Protocols;
 /// HTTP/2 protocol parser (RFC 7540) for the frames TCP hands over.
 /// Parses the 9-byte frame header of every frame and extracts type, flags, stream ID, and length.
 /// SETTINGS, PING, GOAWAY, WINDOW_UPDATE, and RST_STREAM payloads are decoded into fields. HEADERS and CONTINUATION
-/// header blocks are decoded with the connection's <see cref="HpackDecoder"/>, one per direction of the TCP stream, so a
+/// header blocks are decoded with the connection's <see cref="HpackDecoder"/>, one per direction of the TCP stream, so
+/// a
 /// header that is sent as a reference to an earlier one (<c>:authority</c>, <c>user-agent</c>, cookies) resolves.
 /// <para>
 /// A unit that starts with the client connection preface shows it as <c>http2.magic</c>.
 /// </para>
 /// <para>
-/// Design: TCP reassembles the byte stream into units (the preface, then one frame each, see <c>Http2FrameDetector</c>), so
-/// a DATA frame of 16 KiB is parsed whole instead of as a dozen fragments. The HPACK decoders are connection state: they are
+/// Design: TCP reassembles the byte stream into units (the preface, then one frame each, see
+/// <c>Http2FrameDetector</c>), so
+/// a DATA frame of 16 KiB is parsed whole instead of as a dozen fragments. The HPACK decoders are connection state:
+/// they are
 /// keyed by the TCP stream index and direction that TCP publishes before it dispatches (see
 /// <c>TcpProtocol.TryGetCurrentStream</c>), updated only on the first parse of a packet, and the decoded headers are
 /// recorded per packet layer so every later parse (and the lazy populator) shows the same headers without touching the
-/// decoders. A header block that continues in CONTINUATION frames is collected until END_HEADERS and shown on the frame that
-/// completes it. Without a TCP stream (no enclosing TCP layer) every block is decoded with a fresh, empty decoder, which
-/// resolves everything that does not depend on earlier blocks. Each frame is walked twice: once eagerly in <c>Parse</c> to
+/// decoders. A header block that continues in CONTINUATION frames is collected until END_HEADERS and shown on the frame
+/// that
+/// completes it. Without a TCP stream (no enclosing TCP layer) every block is decoded with a fresh, empty decoder,
+/// which
+/// resolves everything that does not depend on earlier blocks. Each frame is walked twice: once eagerly in <c>Parse</c>
+/// to
 /// record the index groups, and again lazily in the populator to build the fields (see <c>Parse</c>).
 /// </para>
-/// <para>Field tree structure (abridged; per-type flag fields, settings, and header fields follow the same pattern):</para>
+/// <para>Field tree structure (abridged; per-type flag fields, settings, and header fields follow the same
+/// pattern):</para>
 /// <code>
 /// http2: HTTP/2
 /// └── http2.frame: HTTP/2 Frame
@@ -36,10 +44,14 @@ namespace NetworkInspector.Protocols;
 /// </code>
 /// </summary>
 /// <remarks>
-/// <para><b>Thread safety:</b> the same first-parse/replay rule as <see cref="TcpProtocol"/>. The first parse of a packet
-/// mutates the connection state (the HPACK decoders and the pending header blocks); TCP calls it from the serialized ingest
-/// path only and tells this protocol which case it is. Every replay only reads the effect store (lock-free once an entry is
-/// published) and may run on any number of threads, also while further packets are being ingested. The field ids and the
+/// <para><b>Thread safety:</b> the same first-parse/replay rule as <see cref="TcpProtocol"/>. The first parse of a
+/// packet
+/// mutates the connection state (the HPACK decoders and the pending header blocks); TCP calls it from the serialized
+/// ingest
+/// path only and tells this protocol which case it is. Every replay only reads the effect store (lock-free once an
+/// entry is
+/// published) and may run on any number of threads, also while further packets are being ingested. The field ids and
+/// the
 /// populator delegates are assigned in the single-threaded build phase and are read-only thereafter.</para>
 /// </remarks>
 [Protocol("http2", "HyperText Transfer Protocol 2", Description = "HTTP/2 (RFC 7540)")]
@@ -191,7 +203,8 @@ public sealed partial class Http2Protocol : IProtocol
     // to every packet instead of allocating one per parsed segment.
     private LazyPopulator _Populator = null!;
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
@@ -208,7 +221,8 @@ public sealed partial class Http2Protocol : IProtocol
     /// Parses HTTP/2 frames from the TCP segment payload. Uses lazy population.
     /// </summary>
     /// <param name="parentField">The parent field (the TCP layer) that receives the HTTP/2 container.</param>
-    /// <param name="data">The TCP segment payload; the container keeps a view of it (no copy) for lazy population.</param>
+    /// <param name="data">The TCP segment payload; the container keeps a view of it (no copy) for lazy
+    /// population.</param>
     /// <param name="context">The parse context used to record protocol and index group presence.</param>
     /// <returns>
     /// The number of bytes consumed (the whole segment), or a parse error when the segment neither starts with the
@@ -249,8 +263,10 @@ public sealed partial class Http2Protocol : IProtocol
         // populator's per-frame emission guards. This keeps the presence index content-consistent
         // with materialization and free of false positives, at the deliberate cost of repeating the
         // frame walk (and HPACK decode) that the populator performs lazily.
-        // The header blocks are decoded here, once, against the connection's HPACK state (first parse) or read back from the
-        // record (replay). Both the index detection below and the lazy populator use this one result, so they always agree
+        // The header blocks are decoded here, once, against the connection's HPACK state (first parse) or read back
+        // from the
+        // record (replay). Both the index detection below and the lazy populator use this one result, so they always
+        // agree
         // and a replay never touches the decoders.
         HpackDecoder.Header[]?[]? blocks = _ResolveHeaderBlocks(in parentField, data, prefaceLength, out bool limitHit);
         if (limitHit)
@@ -266,7 +282,8 @@ public sealed partial class Http2Protocol : IProtocol
             _DetectFrameGroups(
                 data.Span[prefaceLength..], blocks,
                 out bool hasFlags, out bool hasPayload, out bool hasSettings, out bool hasGoaway,
-                out bool hasPing, out bool hasWindowUpdate, out bool hasRstStream, out bool hasHeader, out bool hasPromise);
+                out bool hasPing, out bool hasWindowUpdate, out bool hasRstStream, out bool hasHeader,
+                    out bool hasPromise);
 
             if (hasPromise)
             {
@@ -339,15 +356,18 @@ public sealed partial class Http2Protocol : IProtocol
     /// the field materialization lazy while the index stays content-consistent.
     /// </summary>
     /// <param name="span">The frames of this layer (after the preface).</param>
-    /// <param name="blocks">The decoded headers per frame, or null when every block must be decoded with a fresh decoder.</param>
+    /// <param name="blocks">The decoded headers per frame, or null when every block must be decoded with a fresh
+    /// decoder.</param>
     /// <param name="hasFlags">A frame of a type with flag fields is present.</param>
-    /// <param name="hasPayload">A frame payload that is not decoded into structured fields is present (raw payload field).</param>
+    /// <param name="hasPayload">A frame payload that is not decoded into structured fields is present (raw payload
+    /// field).</param>
     /// <param name="hasSettings">A SETTINGS frame with at least one entry is present.</param>
     /// <param name="hasGoaway">A GOAWAY frame with its fixed part is present.</param>
     /// <param name="hasPing">A PING frame with its 8 bytes is present.</param>
     /// <param name="hasWindowUpdate">A WINDOW_UPDATE frame with its increment is present.</param>
     /// <param name="hasRstStream">An RST_STREAM frame with its error code is present.</param>
-    /// <param name="hasHeader">A HEADERS or CONTINUATION frame that shows at least one decoded header is present.</param>
+    /// <param name="hasHeader">A HEADERS or CONTINUATION frame that shows at least one decoded header is
+    /// present.</param>
     /// <param name="hasPromise">A valid PUSH_PROMISE carries a promised stream identifier.</param>
     private static void _DetectFrameGroups(
         ReadOnlySpan<byte> span,
@@ -383,7 +403,8 @@ public sealed partial class Http2Protocol : IProtocol
 
             // The payload length comes from the wire (24 bits). It is clamped to the bytes in this segment, so a
             // hostile length can neither read out of range nor cause an allocation; the sum cannot overflow an int
-            // (Length < 2^24 and the span is one TCP segment, far below int.MaxValue). A frame that continues in the next segment is cut here.
+            // (Length < 2^24 and the span is one TCP segment, far below int.MaxValue). A frame that continues in the
+            // next segment is cut here.
             int payloadStart = offset + Http2FrameHeader.Size;
             int payloadEnd = Math.Min(payloadStart + frame.Length, span.Length);
             if (payloadEnd > payloadStart)
@@ -419,7 +440,8 @@ public sealed partial class Http2Protocol : IProtocol
                     case 1: // HEADERS
                     case 5: // PUSH_PROMISE
                     case 9: // CONTINUATION
-                        structured = _DetectHpackHeaders(frame.Type, frame.Flags, payload, blocks, ordinal, ref hasHeader);
+                        structured = _DetectHpackHeaders(frame.Type, frame.Flags, payload, blocks, ordinal,
+                            ref hasHeader);
                         hasPromise |= structured && frame.Type == 5;
                         break;
                     default:
@@ -449,7 +471,8 @@ public sealed partial class Http2Protocol : IProtocol
         byte frameType, byte flags, ReadOnlySpan<byte> payload,
         HpackDecoder.Header[]?[]? blocks, int ordinal, ref bool hasHeader)
     {
-        // Same layout as _ParseFramePayload (one shared definition). Returns false exactly where _ParseFramePayload returns
+        // Same layout as _ParseFramePayload (one shared definition). Returns false exactly where _ParseFramePayload
+        // returns
         // false: a malformed frame keeps its raw payload field.
         if (!_TryGetHeaderBlockFragment(frameType, flags, payload, out ReadOnlySpan<byte> fragment))
         {
@@ -458,7 +481,8 @@ public sealed partial class Http2Protocol : IProtocol
 
         if (blocks is not null)
         {
-            // Connection decoding: the headers of this frame were decoded once on the first parse. Nothing is decoded again.
+            // Connection decoding: the headers of this frame were decoded once on the first parse. Nothing is decoded
+            // again.
             if (ordinal < blocks.Length && blocks[ordinal] is { Length: > 0 })
             {
                 hasHeader = true;
@@ -467,8 +491,10 @@ public sealed partial class Http2Protocol : IProtocol
             return true;
         }
 
-        // No connection state: decode the fragment with a fresh decoder. The result is thrown away, only whether there is at
-        // least one header matters here; the populator decodes it again lazily, the accepted cost named in _DetectFrameGroups.
+        // No connection state: decode the fragment with a fresh decoder. The result is thrown away, only whether there
+        // is at
+        // least one header matters here; the populator decodes it again lazily, the accepted cost named in
+        // _DetectFrameGroups.
         if (!fragment.IsEmpty && new HpackDecoder().Decode(fragment).Count > 0)
         {
             hasHeader = true;
@@ -482,7 +508,8 @@ public sealed partial class Http2Protocol : IProtocol
     /// Processes multiple frames in the same segment if present.
     /// </summary>
     /// <param name="context">The HTTP/2 container and the segment bytes for this expansion.</param>
-    /// <returns>0 on success (the value is not significant for a populator), or an error when the container holds no bytes.</returns>
+    /// <returns>0 on success (the value is not significant for a populator), or an error when the container holds no
+    /// bytes.</returns>
     private ParseResult _PopulateHttp2Fields(in LazyContext context)
     {
         MutField container = context.Container;
@@ -500,8 +527,10 @@ public sealed partial class Http2Protocol : IProtocol
             container.Append(_MagicFieldId, FieldValue.NewBytes(http2Data[..offset]));
         }
 
-        // The headers decoded on the first parse, found by the same (packet, layer) key it recorded them under. Null means
-        // there is no record (no TCP stream, or the first parse recorded nothing): the blocks are then decoded with a fresh
+        // The headers decoded on the first parse, found by the same (packet, layer) key it recorded them under. Null
+        // means
+        // there is no record (no TCP stream, or the first parse recorded nothing): the blocks are then decoded with a
+        // fresh
         // decoder. This never touches the connection's decoders: this method may run on any thread, long after ingest.
         HpackDecoder.Header[]?[]? blocks = null;
         if (container.TryGetEffectLayerKey(http2Data, out int layerKey)
@@ -510,7 +539,8 @@ public sealed partial class Http2Protocol : IProtocol
             blocks = recorded.Blocks;
         }
 
-        // Process all HTTP/2 frames in the data; "ordinal" is the position that indexes the decoded headers of the frame.
+        // Process all HTTP/2 frames in the data; "ordinal" is the position that indexes the decoded headers of the
+        // frame.
         for (int ordinal = 0; offset + Http2FrameHeader.Size <= span.Length; ordinal++)
         {
             if (!Http2FrameHeader.TryParse(span[offset..], out Http2FrameHeader frame))
@@ -553,7 +583,8 @@ public sealed partial class Http2Protocol : IProtocol
                 ReadOnlySpan<byte> payloadSpan = span[payloadStart..payloadEnd];
 
                 // Parse type-specific payloads
-                bool parsed = _ParseFramePayload(in frameContainer, frame.Type, frame.Flags, payloadSpan, payloadData, blocks, ordinal);
+                bool parsed = _ParseFramePayload(in frameContainer, frame.Type, frame.Flags, payloadSpan, payloadData,
+                    blocks, ordinal);
 
                 // If not parsed as structured data, show raw payload
                 if (!parsed)
@@ -614,14 +645,17 @@ public sealed partial class Http2Protocol : IProtocol
     /// <param name="frameContainer">The frame field that receives the payload fields.</param>
     /// <param name="frameType">The frame type octet.</param>
     /// <param name="flags">The frame flags octet.</param>
-    /// <param name="payload">The payload bytes present in the segment (possibly shorter than the declared length).</param>
+    /// <param name="payload">The payload bytes present in the segment (possibly shorter than the declared
+    /// length).</param>
     /// <param name="payloadMemory">The same bytes as memory, for fields that keep a view instead of a copy.</param>
-    /// <param name="blocks">The decoded headers per frame, or null to decode the header block with a fresh decoder.</param>
+    /// <param name="blocks">The decoded headers per frame, or null to decode the header block with a fresh
+    /// decoder.</param>
     /// <param name="ordinal">Position of this frame in the layer, the index into <paramref name="blocks"/>.</param>
     /// <returns>
     /// <see langword="true"/> when the payload became structured fields; <see langword="false"/> when the caller must
     /// add the raw payload (unknown type, or a payload too short or malformed for its type). The length guards are
-    /// deliberately lenient (for example RST_STREAM accepts more than 4 bytes) because a segment can hold a cut-off frame.
+    /// deliberately lenient (for example RST_STREAM accepts more than 4 bytes) because a segment can hold a cut-off
+    /// frame.
     /// </returns>
     private bool _ParseFramePayload(
         in MutField frameContainer, byte frameType, byte flags,
@@ -699,7 +733,8 @@ public sealed partial class Http2Protocol : IProtocol
             case 9: // CONTINUATION — contains HPACK header block fragment
                 {
                     // The layout rules (optional pad length and priority block, fragment, padding) live in one shared
-                    // helper, so the index detection, this walk and the connection decoding agree on where the fragment is.
+                    // helper, so the index detection, this walk and the connection decoding agree on where the fragment
+                    // is.
                     if (!_TryGetHeaderBlockFragment(frameType, flags, payload, out ReadOnlySpan<byte> fragment))
                     {
                         return false;
@@ -713,7 +748,8 @@ public sealed partial class Http2Protocol : IProtocol
                     }
                     if (blocks is not null)
                     {
-                        // Headers decoded once against the connection state; this frame shows none when the entry is empty
+                        // Headers decoded once against the connection state; this frame shows none when the entry is
+                        // empty
                         // (for example a HEADERS frame whose block continues in CONTINUATION frames).
                         if (ordinal < blocks.Length && blocks[ordinal] is { } decoded)
                         {
@@ -722,7 +758,8 @@ public sealed partial class Http2Protocol : IProtocol
                     }
                     else if (!fragment.IsEmpty)
                     {
-                        // No connection state: a fresh decoder resolves everything that does not depend on earlier blocks.
+                        // No connection state: a fresh decoder resolves everything that does not depend on earlier
+                        // blocks.
                         _AppendHeaders(in frameContainer, new HpackDecoder().Decode(fragment));
                     }
 

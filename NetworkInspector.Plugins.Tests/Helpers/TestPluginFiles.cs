@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Paths of the plugin assemblies that the test project copies next to itself (<c>TestPlugins/&lt;name&gt;/&lt;name&gt;.dll</c>) and
-/// a helper that copies one of them into a per-test folder, so tests never load the shared copy. Stateless; thread-safe.
+/// Paths of the plugin assemblies that the test project copies next to itself
+/// (<c>TestPlugins/&lt;name&gt;/&lt;name&gt;.dll</c>) and
+/// a helper that copies one of them into a per-test folder, so tests never load the shared copy. Stateless;
+/// thread-safe.
 /// </summary>
 internal static class TestPluginFiles
 {
@@ -26,7 +29,8 @@ internal static class TestPluginFiles
     /// <summary>Path of the shared copy of the test plugin assembly.</summary>
     internal static string TestPlugins => _PathOf(TestPluginsName);
 
-    /// <summary>Copies <paramref name="source"/> into <paramref name="folder"/> (created when missing) and returns the new path.</summary>
+    /// <summary>Copies <paramref name="source"/> into <paramref name="folder"/> (created when missing) and returns the
+    /// new path.</summary>
     /// <param name="source">File to copy.</param>
     /// <param name="folder">Target folder.</param>
     /// <returns>Full path of the copy.</returns>

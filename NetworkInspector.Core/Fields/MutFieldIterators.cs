@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Fields;
 
@@ -11,7 +12,8 @@ namespace NetworkInspector.Core.Fields;
 /// </para>
 /// When <c>materialize</c> is <see langword="true"/>, lazy parents are materialized before iteration.
 /// <para>
-/// The ref struct and the duck-typed <c>GetEnumerator</c> let <c>foreach</c> run without allocating an enumerator object or
+/// The ref struct and the duck-typed <c>GetEnumerator</c> let <c>foreach</c> run without allocating an enumerator
+/// object or
 /// boxing; being a ref struct also means it cannot outlive the parse (it holds a packet reference but no ownership).
 /// </para>
 /// <para><b>Thread-safety:</b> stack-only value for the thread that iterates; no synchronization of its own.</para>
@@ -63,13 +65,16 @@ public ref struct MutFieldChildEnumerator
     private readonly Packet _Packet;
 
     /// <summary>
-    /// Storage index of the child the cursor is on. Before the first <see cref="MoveNext"/> it is the parent's first child;
-    /// <see cref="FieldBody.NullIndex"/> when the parent has no children, on a skip packet, and once the last child has been passed.
+    /// Storage index of the child the cursor is on. Before the first <see cref="MoveNext"/> it is the parent's first
+    /// child;
+    /// <see cref="FieldBody.NullIndex"/> when the parent has no children, on a skip packet, and once the last child has
+    /// been passed.
     /// </summary>
     private ushort _CurrentIndex;
 
     /// <summary>
-    /// Distinguishes the first <see cref="MoveNext"/> (which must yield the first child that the constructor already positioned
+    /// Distinguishes the first <see cref="MoveNext"/> (which must yield the first child that the constructor already
+    /// positioned
     /// on) from later ones (which advance along the next-sibling link).
     /// </summary>
     private bool _Started;
@@ -91,7 +96,8 @@ public ref struct MutFieldChildEnumerator
             return;
         }
 
-        // Optionally materialize lazy parent before reading its child list; otherwise a lazy container would look empty.
+        // Optionally materialize lazy parent before reading its child list; otherwise a lazy container would look
+        // empty.
         // Fast outer guard: if no lazy fields are pending at all, skip the per-field check.
         if (materialize && packet.HasUnpopulatedLazyFields)
         {
@@ -106,7 +112,8 @@ public ref struct MutFieldChildEnumerator
         _Started = false;
     }
 
-    /// <summary>The current child field as a mutable cursor. Valid only after <see cref="MoveNext"/> returned <see langword="true"/>.</summary>
+    /// <summary>The current child field as a mutable cursor. Valid only after <see cref="MoveNext"/> returned
+    /// <see langword="true"/>.</summary>
     public readonly MutField Current
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -114,7 +121,8 @@ public ref struct MutFieldChildEnumerator
     }
 
     /// <summary>Advances to the next child. Returns <see langword="false"/> after the last child.</summary>
-    /// <returns><see langword="true"/> when <see cref="Current"/> is a child; <see langword="false"/> when there are no more.</returns>
+    /// <returns><see langword="true"/> when <see cref="Current"/> is a child; <see langword="false"/> when there are no
+    /// more.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool MoveNext()
     {
@@ -182,13 +190,15 @@ public readonly ref struct MutFieldDescendantEnumerable
 /// Uses an inline stack (no heap allocation while the stack holds at most 16 entries).
 /// Falls back to a heap-allocated <c>ushort[]</c> for deeper trees.
 /// <para>
-/// <b>Why a stack of indexes:</b> the tree links are child, next and parent indexes, so a pre-order walk needs no recursion
+/// <b>Why a stack of indexes:</b> the tree links are child, next and parent indexes, so a pre-order walk needs no
+/// recursion
 /// and no parent pointer. The stack holds the pending next sibling of every ancestor plus the child just pushed, so its
 /// size is bounded by the tree depth (plus one), not by the number of fields; shallow protocol trees therefore never
 /// leave the inline buffer.
 /// </para>
 /// <para>
-/// The next sibling of a field is captured when the field is popped. A sibling inserted after the field later in the same
+/// The next sibling of a field is captured when the field is popped. A sibling inserted after the field later in the
+/// same
 /// walk is therefore not visited (unlike the direct-child enumerator, which reads the link on every step).
 /// <see cref="Current"/> is valid only after <see cref="MoveNext"/> returned <see langword="true"/>.
 /// </para>
@@ -202,7 +212,8 @@ public ref struct MutFieldDescendantEnumerator
     /// <summary>Whether lazy fields are materialized before the walk descends into them.</summary>
     private readonly bool _Materialize;
 
-    /// <summary>Pending storage indexes in visit order (top = next to visit). Inline up to 16 entries, then spills to the heap.</summary>
+    /// <summary>Pending storage indexes in visit order (top = next to visit). Inline up to 16 entries, then spills to
+    /// the heap.</summary>
     private InlineStack16 _Stack;
 
     /// <summary>Storage index of the field returned by the last successful <see cref="MoveNext"/>.</summary>
@@ -243,7 +254,8 @@ public ref struct MutFieldDescendantEnumerator
         }
     }
 
-    /// <summary>The current descendant field as a mutable cursor. Valid only after <see cref="MoveNext"/> returned <see langword="true"/>.</summary>
+    /// <summary>The current descendant field as a mutable cursor. Valid only after <see cref="MoveNext"/> returned
+    /// <see langword="true"/>.</summary>
     public readonly MutField Current
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -251,7 +263,8 @@ public ref struct MutFieldDescendantEnumerator
     }
 
     /// <summary>Advances to the next descendant in DFS pre-order.</summary>
-    /// <returns><see langword="true"/> when <see cref="Current"/> is a descendant; <see langword="false"/> when the walk is finished.</returns>
+    /// <returns><see langword="true"/> when <see cref="Current"/> is a descendant; <see langword="false"/> when the
+    /// walk is finished.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool MoveNext()
     {
@@ -295,7 +308,8 @@ public ref struct MutFieldDescendantEnumerator
 /// Lightweight inline stack for <see cref="ushort"/> values.
 /// Stores up to 16 entries (32 bytes) directly on the call stack.
 /// Falls back to a heap-allocated array for deeper trees.
-/// <see cref="MutFieldDescendantEnumerator"/> uses it for pending siblings and children so shallow mutable walks need no
+/// <see cref="MutFieldDescendantEnumerator"/> uses it for pending siblings and children so shallow mutable walks need
+/// no
 /// heap allocation, which a <c>Stack&lt;ushort&gt;</c> would always cost.
 /// </summary>
 internal ref struct InlineStack16
@@ -303,7 +317,8 @@ internal ref struct InlineStack16
     /// <summary>Entries that fit into the inline buffer before the stack spills to the heap.</summary>
     private const int _InlineCapacity = 16;
 
-    /// <summary>Fixed-size inline storage (an <c>[InlineArray]</c> struct, so it lives inside this struct, on the stack).</summary>
+    /// <summary>Fixed-size inline storage (an <c>[InlineArray]</c> struct, so it lives inside this struct, on the
+    /// stack).</summary>
     private InlineBuffer16 _InlineBuffer;
 
     /// <summary>Heap storage; null until the first push beyond <see cref="_InlineCapacity"/>.</summary>
@@ -317,8 +332,10 @@ internal ref struct InlineStack16
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Push(ushort value)
     {
-        // Once the stack has spilled, the heap buffer holds every entry and Pop reads from it. Writing to the inline buffer
-        // after the stack shrank below the inline capacity would leave the heap entry stale and Pop would return old data.
+        // Once the stack has spilled, the heap buffer holds every entry and Pop reads from it. Writing to the inline
+        // buffer
+        // after the stack shrank below the inline capacity would leave the heap entry stale and Pop would return old
+        // data.
         if (Count < _InlineCapacity && _HeapBuffer is null)
         {
             _InlineBuffer[Count] = value;
@@ -349,7 +366,8 @@ internal ref struct InlineStack16
     }
 
     /// <summary>
-    /// Slow path: spills to heap when inline capacity is exceeded, and keeps writing to the heap afterwards (the heap buffer stays
+    /// Slow path: spills to heap when inline capacity is exceeded, and keeps writing to the heap afterwards (the heap
+    /// buffer stays
     /// authoritative even when the stack shrinks below the inline capacity again).
     /// </summary>
     /// <param name="value">The storage index to push; <c>Count</c> is incremented by the caller.</param>
@@ -373,7 +391,8 @@ internal ref struct InlineStack16
     [InlineArray(_InlineCapacity)]
     private struct InlineBuffer16
     {
-        /// <summary>The first element; the <see cref="InlineArrayAttribute"/> repeats it to the declared length.</summary>
+        /// <summary>The first element; the <see cref="InlineArrayAttribute"/> repeats it to the declared
+        /// length.</summary>
         private ushort _Element0;
     }
 }

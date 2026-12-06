@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests.Helpers;
 
-/// <summary>Deterministic empty <see cref="IOsNetworkInterfaceProvider"/> shared across in-memory live-capture tests.</summary>
+/// <summary>Deterministic empty <see cref="IOsNetworkInterfaceProvider"/> shared across in-memory live-capture
+/// tests.</summary>
 internal sealed class EmptyOsNetworkInterfaceProvider : IOsNetworkInterfaceProvider
 {
     /// <summary>Shared stateless instance returning an empty adapter list.</summary>
@@ -14,10 +16,13 @@ internal sealed class EmptyOsNetworkInterfaceProvider : IOsNetworkInterfaceProvi
 
 /// <summary>One scripted <c>pcap_next_ex</c> outcome yielded by <see cref="FakePcapNative"/>.</summary>
 /// <param name="ReturnCode"><c>1</c> packet, <c>0</c> timeout, <c>-1</c> error, <c>-2</c> breakloop/EOF.</param>
-/// <param name="HeaderBytes">Raw OS-ABI <c>pcap_pkthdr</c> bytes when <paramref name="ReturnCode"/> is <c>1</c>.</param>
+/// <param name="HeaderBytes">Raw OS-ABI <c>pcap_pkthdr</c> bytes when <paramref name="ReturnCode"/> is
+/// <c>1</c>.</param>
 /// <param name="PayloadBytes">Raw packet bytes when <paramref name="ReturnCode"/> is <c>1</c>.</param>
-/// <param name="ErrorMessage">Native error message returned by <c>GetError</c> when <paramref name="ReturnCode"/> is <c>-1</c>.</param>
-/// <param name="StatsAfter">Optional <see cref="NativePcapStats"/> snapshot applied when this step is delivered.</param>
+/// <param name="ErrorMessage">Native error message returned by <c>GetError</c> when <paramref name="ReturnCode"/> is
+/// <c>-1</c>.</param>
+/// <param name="StatsAfter">Optional <see cref="NativePcapStats"/> snapshot applied when this step is
+/// delivered.</param>
 internal sealed record FakePacketStep(
     int ReturnCode,
     byte[]? HeaderBytes = null,
@@ -28,25 +33,29 @@ internal sealed record FakePacketStep(
 /// <summary>Per-device scripted behavior and recorded state for multi-handle <c>any</c> capture tests.</summary>
 internal sealed class FakeDeviceBehavior
 {
-    /// <summary>Scripted steps dequeued by <see cref="FakePcapNative.NextEx"/> for handles opened on this device.</summary>
+    /// <summary>Scripted steps dequeued by <see cref="FakePcapNative.NextEx"/> for handles opened on this
+    /// device.</summary>
     public ConcurrentQueue<FakePacketStep> Steps { get; } = new();
 
     /// <summary>Optional failure returned by <see cref="FakePcapNative.Create"/>.</summary>
     public string? CreateError { get; set; }
 
-    /// <summary>Return value of <see cref="FakePcapNative.Activate"/> (<c>0</c> = success, <c>&lt; 0</c> = error).</summary>
+    /// <summary>Return value of <see cref="FakePcapNative.Activate"/> (<c>0</c> = success, <c>&lt; 0</c> =
+    /// error).</summary>
     public int ActivateResult { get; set; }
 
     /// <summary>Error string returned by <see cref="FakePcapNative.GetError"/> when activation fails.</summary>
     public string? ActivateError { get; set; }
 
-    /// <summary>Native <c>DLT_*</c> code returned by <see cref="FakePcapNative.DataLink"/> (default <c>1</c> = Ethernet).</summary>
+    /// <summary>Native <c>DLT_*</c> code returned by <see cref="FakePcapNative.DataLink"/> (default <c>1</c> =
+    /// Ethernet).</summary>
     public int DataLinkValue { get; set; } = 1;
 
     /// <summary>Optional BPF compiler failure returned by <see cref="FakePcapNative.TryApplyFilter"/>.</summary>
     public string? FilterError { get; set; }
 
-    /// <summary>When <see langword="true"/>, empty <see cref="Steps"/> returns <c>0</c> (idle timeout) instead of <c>-2</c>.</summary>
+    /// <summary>When <see langword="true"/>, empty <see cref="Steps"/> returns <c>0</c> (idle timeout) instead of
+    /// <c>-2</c>.</summary>
     public bool TimeoutWhenEmpty { get; set; }
 
     /// <summary>Current cumulative <see cref="NativePcapStats"/> returned for this device.</summary>
@@ -208,7 +217,8 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
     /// <summary>Value returned by <see cref="DataLink"/> (default <c>1</c> = <c>DLT_EN10MB</c>).</summary>
     public int DataLinkValue { get; set; } = 1;
 
-    /// <summary>Value returned by <see cref="DltToLinkType"/> (default <c>-1</c> = exercise managed fallback).</summary>
+    /// <summary>Value returned by <see cref="DltToLinkType"/> (default <c>-1</c> = exercise managed
+    /// fallback).</summary>
     public int NativeDltToLinkTypeValue { get; set; } = -1;
 
     /// <summary>Whether <see cref="TryEnableNanoPrecision"/> succeeds.</summary>
@@ -217,10 +227,12 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
     /// <summary>Optional compiler failure returned by <see cref="TryApplyFilter"/>.</summary>
     public string? FilterError { get; set; }
 
-    /// <summary>When <see langword="true"/>, empty queue returns timeout (<c>0</c>) instead of <c>-2</c> until <see cref="BreakLoop"/>.</summary>
+    /// <summary>When <see langword="true"/>, empty queue returns timeout (<c>0</c>) instead of <c>-2</c> until
+    /// <see cref="BreakLoop"/>.</summary>
     public bool TimeoutWhenEmpty { get; set; }
 
-    /// <summary>Optional barrier signalled when <see cref="NextEx"/> enters and waits until <see cref="BreakLoop"/>.</summary>
+    /// <summary>Optional barrier signalled when <see cref="NextEx"/> enters and waits until
+    /// <see cref="BreakLoop"/>.</summary>
     public ManualResetEventSlim? BlockNextExUntilBreakLoop { get; set; }
 
     /// <summary>Optional event set once <see cref="NextEx"/> has entered its blocking section.</summary>
@@ -256,7 +268,8 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
     /// <summary>Number of times <see cref="Close"/> was called.</summary>
     public int CloseCount => Volatile.Read(ref _CloseCount);
 
-    /// <summary>Whether <see cref="Close"/> ever ran while <see cref="NextEx"/> or <see cref="TryGetStats"/> was active.</summary>
+    /// <summary>Whether <see cref="Close"/> ever ran while <see cref="NextEx"/> or <see cref="TryGetStats"/> was
+    /// active.</summary>
     public bool CloseOverlappedActiveCall => Volatile.Read(ref _CloseOverlappedActiveCall) != 0;
 
     /// <summary>Enqueues a scripted packet or control step for <see cref="NextEx"/>.</summary>
@@ -280,7 +293,8 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
         _Steps.Enqueue(new FakePacketStep(1, header, payload, StatsAfter: statsAfter));
     }
 
-    /// <summary>Optional action executed on each <see cref="NextEx"/> call (for spin/yield pacing in race tests).</summary>
+    /// <summary>Optional action executed on each <see cref="NextEx"/> call (for spin/yield pacing in race
+    /// tests).</summary>
     public Action? OnNextEx { get; set; }
 
     /// <summary>Updates the cumulative <see cref="NativePcapStats"/> returned by <see cref="TryGetStats"/>.</summary>
@@ -521,7 +535,8 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
     public int DltToLinkType(int dlt) => NativeDltToLinkTypeValue;
 
     /// <inheritdoc/>
-    public bool TryApplyFilter(nint handle, ReadOnlySpan<byte> filterUtf8NullTerminated, [NotNullWhen(false)] out string? errorMessage)
+    public bool TryApplyFilter(nint handle, ReadOnlySpan<byte> filterUtf8NullTerminated, [NotNullWhen(
+        false)] out string? errorMessage)
     {
         FilterApplyCallCount++;
         int len = filterUtf8NullTerminated.IndexOf((byte)0);
@@ -530,7 +545,8 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
             : filterUtf8NullTerminated;
         LastAppliedFilter = Encoding.UTF8.GetString(textBytes);
 
-        if (_Handles.TryGetValue(handle, out FakeHandleState? state) && state.Behavior?.FilterError is { } deviceFilterError)
+        if (_Handles.TryGetValue(handle, out FakeHandleState? state) && state.Behavior
+            ?.FilterError is { } deviceFilterError)
         {
             errorMessage = deviceFilterError;
             return false;
@@ -719,7 +735,8 @@ internal sealed unsafe class FakePcapNative : IPcapNative, IDisposable
         return _LastError;
     }
 
-    /// <summary>Pins a test byte array for the lifetime of this fake so <see cref="NextEx"/> can return stable pointers.</summary>
+    /// <summary>Pins a test byte array for the lifetime of this fake so <see cref="NextEx"/> can return stable
+    /// pointers.</summary>
     private nint _Pin(byte[] bytes)
     {
         byte[] nonEmpty = bytes.Length == 0

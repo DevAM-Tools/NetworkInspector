@@ -1,27 +1,35 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Dashboard;
 
 /// <summary>The visible columns of one window: a pure function of the layout and the window's measurements.</summary>
-/// <remarks>Why computed in C# and not by CSS: the visible set is the longest prefix of the order that fits the scaled minimum
-/// widths, which CSS cannot express (the module only reports sizes). Perf: two lists of at most <c>ui.widgets</c> entries per
+/// <remarks>Why computed in C# and not by CSS: the visible set is the longest prefix of the order that fits the scaled
+/// minimum
+/// widths, which CSS cannot express (the module only reports sizes). Perf: two lists of at most <c>ui.widgets</c>
+/// entries per
 /// layout or size change, never per frame. Stateless; thread-safe.</remarks>
 internal static class DashboardView
 {
-    /// <summary>Layout width of a divider in px. Sync: the style token <c>divider</c> of <c>StyleValues</c> and <c>--divider</c> in
+    /// <summary>
+    /// Layout width of a divider in px. Sync: the style token <c>divider</c> of <c>StyleValues</c> and
+    /// <c>--divider</c> in
     /// <c>Styles/dashboard.css</c>; <c>DashboardViewTests.DividerConstantEqualsStyleToken</c> compares them.</summary>
     internal const double DividerPx = 8;
 
     /// <summary>Computes the visible and hidden columns.</summary>
     /// <param name="layout">The shared layout.</param>
-    /// <param name="find">Type lookup; columns of unknown types (plugin missing) are kept in the layout but not shown.</param>
+    /// <param name="find">Type lookup; columns of unknown types (plugin missing) are kept in the layout but not
+    /// shown.</param>
     /// <param name="widthPx">The dashboard's own width.</param>
     /// <param name="remPx">The computed root font size (the UI scale scales the minimum widths).</param>
     /// <param name="phone">The window is in the phone band (below 744 layout px).</param>
-    /// <param name="front">This window's front widget (chosen in the widget chooser), shown first; null for none.</param>
+    /// <param name="front">This window's front widget (chosen in the widget chooser), shown first; null for
+    /// none.</param>
     /// <param name="phonePick">The widget chosen in the widget chooser on a phone; null shows the first.</param>
     /// <returns>The view.</returns>
-    internal static DashboardViewResult Compute(DashboardLayout layout, Func<string, WidgetType?> find, double widthPx, double remPx, bool phone,
+    internal static DashboardViewResult Compute(DashboardLayout layout, Func<string, WidgetType?> find, double widthPx,
+        double remPx, bool phone,
         WidgetId? front, WidgetId? phonePick)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -61,7 +69,8 @@ internal static class DashboardView
             return new DashboardViewResult([shown], known, true);
         }
 
-        // The longest prefix that fits. Nothing beside the columns takes room: the widget chooser sits in the page's top row.
+        // The longest prefix that fits. Nothing beside the columns takes room: the widget chooser sits in the page's
+        // top row.
         double rem = double.IsFinite(remPx) && remPx > 0
             ? remPx
             : 16;
@@ -77,20 +86,24 @@ internal static class DashboardView
         {
             // A divider only between stored neighbors that are both docked (dashboard.resize splits such a pair only).
             bool divider = i + 1 < count && known[i + 1].StoredIndex == known[i].StoredIndex + 1
-                && known[i].Column.Placement == WidgetPlacement.Docked && known[i + 1].Column.Placement == WidgetPlacement.Docked;
+                && known[i].Column.Placement == WidgetPlacement.Docked && known[i + 1].Column.Placement
+                    == WidgetPlacement.Docked;
             visible.Add(known[i] with { DividerAfter = divider });
         }
 
         return new DashboardViewResult(visible, known.GetRange(count, known.Count - count), false);
     }
 
-    /// <summary>The entries of the widget chooser: every column of <paramref name="view"/>, shown or hidden, in the stored column order,
+    /// <summary>The entries of the widget chooser: every column of <paramref name="view"/>, shown or hidden, in the
+    /// stored column order,
     /// each with whether it shows in this window.</summary>
     /// <param name="view">The window's view from <see cref="Compute"/>.</param>
     /// <returns>One entry per listed column; empty for a view without columns.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="view"/> is null.</exception>
-    /// <remarks>Why the stored order and not the view's: the front widget and the phone pick reorder the view, while the list keeps the
-    /// order the person arranged, so an entry does not jump when it is chosen. Perf: one array of at most <c>ui.widgets</c> entries
+    /// <remarks>Why the stored order and not the view's: the front widget and the phone pick reorder the view, while
+    /// the list keeps the
+    /// order the person arranged, so an entry does not jump when it is chosen. Perf: one array of at most
+    /// <c>ui.widgets</c> entries
     /// per layout or size change, never per frame.</remarks>
     internal static DashboardChoice[] Choices(DashboardViewResult view)
     {
@@ -118,14 +131,17 @@ internal static class DashboardView
 /// <param name="Column">The column.</param>
 /// <param name="StoredIndex">Its index in the stored order.</param>
 /// <param name="MinWidthRem">The type's minimum width.</param>
-/// <param name="DividerAfter">A divider follows: the next visible column is its docked neighbor in the stored order.</param>
-internal readonly record struct DashboardSlot(DashboardColumn Column, int StoredIndex, double MinWidthRem, bool DividerAfter);
+/// <param name="DividerAfter">A divider follows: the next visible column is its docked neighbor in the stored
+/// order.</param>
+internal readonly record struct DashboardSlot(DashboardColumn Column, int StoredIndex, double MinWidthRem,
+    bool DividerAfter);
 
 /// <summary>The view of one window.</summary>
 /// <param name="Visible">The shown columns, left to right.</param>
 /// <param name="Hidden">The columns that do not fit (the widget chooser lists them with the shown ones).</param>
 /// <param name="Phone">Whether the window is in the phone band (below 744 layout px).</param>
-internal sealed record DashboardViewResult(IReadOnlyList<DashboardSlot> Visible, IReadOnlyList<DashboardSlot> Hidden, bool Phone);
+internal sealed record DashboardViewResult(IReadOnlyList<DashboardSlot> Visible, IReadOnlyList<DashboardSlot> Hidden,
+    bool Phone);
 
 /// <summary>One entry of the widget chooser.</summary>
 /// <param name="Slot">The column with its stored index.</param>

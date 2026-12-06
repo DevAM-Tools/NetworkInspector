@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Pages;
 
@@ -6,11 +7,15 @@ namespace Sample.Application.Pages;
 /// <param name="Instance">Which counter view this is; shown in the heading (<c>Counter 2</c>).</param>
 public sealed record CounterPageParameters(int Instance = 1);
 
-/// <summary>The counter page: its own top row with the page tool Add one, its heading, the counter's display name and palette color
-/// (following every rename at once), a note field (component state only), the value, and a button that adds one through the
+/// <summary>The counter page: its own top row with the page tool Add one, its heading, the counter's display name and
+/// palette color
+/// (following every rename at once), a note field (component state only), the value, and a button that adds one through
+/// the
 /// command pipeline. Its context menu copies the value or resets the counter.</summary>
-/// <remarks>The value follows the counter at most ten times per second: a 100 ms timer re-renders only when the value changed
-/// (the base's refresh coalescer is internal; this is the sample's equivalent). <c>data-render-count</c> counts renders for the
+/// <remarks>The value follows the counter at most ten times per second: a 100 ms timer re-renders only when the value
+/// changed
+/// (the base's refresh coalescer is internal; this is the sample's equivalent). <c>data-render-count</c> counts renders
+/// for the
 /// refresh-cost test.</remarks>
 public partial class CounterPage : IAsyncDisposable
 {
@@ -85,7 +90,8 @@ public partial class CounterPage : IAsyncDisposable
         ? face
         : null;
 
-    /// <summary>Re-renders when a counter's name or color changed (the heading and the counter list; raised on the changing thread).</summary>
+    /// <summary>Re-renders when a counter's name or color changed (the heading and the counter list; raised on the
+    /// changing thread).</summary>
     /// <param name="sender">The registry.</param>
     /// <param name="id">The instance that changed.</param>
     private void _OnFaceChanged(object? sender, TargetInstanceId id)
@@ -109,10 +115,12 @@ public partial class CounterPage : IAsyncDisposable
         ? number.ToString(CultureInfo.InvariantCulture)
         : "none";
 
-    /// <summary>The class that fills the dot: the base's swatch class of the color, or the neutral class without one.</summary>
+    /// <summary>The class that fills the dot: the base's swatch class of the color, or the neutral class without
+    /// one.</summary>
     /// <param name="color">The color; the registry stores only 1 to 10 or null.</param>
     /// <returns>The class.</returns>
-    /// <remarks>Security: the class is built from the checked number only, never from text a caller typed. Sync: the classes
+    /// <remarks>
+    /// Security: the class is built from the checked number only, never from text a caller typed. Sync: the classes
     /// <c>ni-swatch-c1</c> to <c>ni-swatch-c10</c> of the base's Styles/dashboard.css.</remarks>
     private static string _SwatchClass(int? color) => color is { } number
         ? Invariant($"ni-swatch-c{number}")
@@ -141,13 +149,15 @@ public partial class CounterPage : IAsyncDisposable
     /// <summary>Opens the rename popup with the current title (the answer command renames).</summary>
     /// <returns>A task.</returns>
     private async Task _RenameAsync() =>
-        _ = await _OpenAsync(SamplePopups.Rename.Id, JsonSerializer.SerializeToElement(new RenameParameters(_ViewState.Title), BaseJson.Options))
+        _ = await _OpenAsync(SamplePopups.Rename.Id, JsonSerializer.SerializeToElement(new RenameParameters(_ViewState
+            .Title), BaseJson.Options))
             .ConfigureAwait(true);
 
     /// <summary>Opens the New counter form (the answer command creates the counter).</summary>
     /// <returns>A task.</returns>
     private async Task _NewCounterAsync() =>
-        _ = await _OpenAsync(SamplePopups.NewCounter.Popup.Id, JsonSerializer.SerializeToElement(_NoInitial, BaseJson.Options))
+        _ = await _OpenAsync(SamplePopups.NewCounter.Popup.Id, JsonSerializer.SerializeToElement(_NoInitial, BaseJson
+            .Options))
             .ConfigureAwait(true);
 
     /// <summary>Opens the file browser for JSON files and imports the chosen ones.</summary>
@@ -155,29 +165,34 @@ public partial class CounterPage : IAsyncDisposable
     private async Task _ImportAsync()
     {
         FileBrowserParameters browse = new(FileBrowserMode.Open, _ImportStart.Folder, ["*.json"], MultiSelect: true);
-        if (await _OpenAsync(BasePopups.FileBrowser.Id, JsonSerializer.SerializeToElement(browse, BaseJson.Options)).ConfigureAwait(true) is not { } id)
+        if (await _OpenAsync(BasePopups.FileBrowser.Id, JsonSerializer.SerializeToElement(browse, BaseJson.Options))
+            .ConfigureAwait(true) is not { } id)
         {
             return;
         }
 
-        PopupAnswer answer = await _Composition.Popups.WaitAsync(new PopupId(id), CancellationToken.None).ConfigureAwait(true);
+        PopupAnswer answer = await _Composition.Popups.WaitAsync(new PopupId(id), CancellationToken.None)
+            .ConfigureAwait(true);
         if (!answer.Answered || answer.ValuesJson is null)
         {
             return;
         }
 
         FileBrowserResult chosen = JsonSerializer.Deserialize<FileBrowserResult>(answer.ValuesJson, BaseJson.Options)!;
-        CommandResult<SampleImportResult> imported = await _Composition.Commands.RunAsync(SamplePopupCommands.Import, new SampleImportParameters(chosen.Paths),
+        CommandResult<SampleImportResult> imported = await _Composition.Commands.RunAsync(SamplePopupCommands.Import,
+            new SampleImportParameters(chosen.Paths),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
         _ImportText = imported.IsOk
             ? _T.Current.Imported(imported.Value.Imported)
             : imported.Error.Message;
     }
 
-    /// <summary>Starts the counting job (to 100, one step per 100 ms) for the shown counter: the job and its message name counter:{n}.</summary>
+    /// <summary>Starts the counting job (to 100, one step per 100 ms) for the shown counter: the job and its message
+    /// name counter:{n}.</summary>
     /// <returns>A task.</returns>
     private async Task _StartCountingAsync() =>
-        _ = await _Composition.Commands.RunAsync(SamplePopupCommands.JobCount, new SampleCountParameters(100, 100, _Instance), CommandOrigin.Ui, _Options,
+        _ = await _Composition.Commands.RunAsync(SamplePopupCommands.JobCount, new SampleCountParameters(100, 100,
+            _Instance), CommandOrigin.Ui, _Options,
             CancellationToken.None).ConfigureAwait(true);
 
     /// <summary>Opens a popup with <c>ui.popup.open</c> (origin Ui).</summary>
@@ -186,7 +201,8 @@ public partial class CounterPage : IAsyncDisposable
     /// <returns>The popup id, or null when refused.</returns>
     private async Task<long?> _OpenAsync(string type, JsonElement parameters)
     {
-        CommandResult<PopupOpened> opened = await _Composition.Commands.RunAsync(PopupCommands.Open, new PopupOpenParameters(type, parameters),
+        CommandResult<PopupOpened> opened = await _Composition.Commands.RunAsync(PopupCommands.Open,
+            new PopupOpenParameters(type, parameters),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
         if (opened.IsOk)
         {
@@ -204,7 +220,8 @@ public partial class CounterPage : IAsyncDisposable
         _ViewState = _Popups.View.Value;
     }
 
-    /// <summary>Counts the render; starts the refresh loop and the context menu after the first interactive render.</summary>
+    /// <summary>Counts the render; starts the refresh loop and the context menu after the first interactive
+    /// render.</summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     protected override void OnAfterRender(bool firstRender)
     {
@@ -223,7 +240,8 @@ public partial class CounterPage : IAsyncDisposable
         _ContextMenu.Register("sample.counter", _Entries);
         _Composition.Targets.Changed += _OnFaceChanged;
 
-        // A rename between the first read and the subscription raised no handler here: read once more after subscribing.
+        // A rename between the first read and the subscription raised no handler here: read once more after
+        // subscribing.
         InstanceFace? now = _ReadFace();
         if (now != _Face)
         {
@@ -249,7 +267,8 @@ public partial class CounterPage : IAsyncDisposable
     private IReadOnlyList<ContextMenuEntry> _Entries() =>
     [
         new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.CopyValue), Local: _CopyValueAsync),
-        new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.ResetCounter), CommandName: SampleCommands.CounterReset.Name),
+        new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.ResetCounter), CommandName: SampleCommands
+            .CounterReset.Name),
     ];
 
     /// <summary>Copies the value through the base's one clipboard module and shows a toast.</summary>
@@ -264,37 +283,48 @@ public partial class CounterPage : IAsyncDisposable
         await using IJSObjectReference clipboard = await _Js.InvokeAsync<IJSObjectReference>("import", "./_content/NetworkInspector.BaseApp/clipboard.js")
             .ConfigureAwait(true);
         bool copied = await clipboard.InvokeAsync<bool>("writeText", text).ConfigureAwait(true);
-        _Toasts.Show(copied ? _T.Current.Copied : _T.Current.CopyRefused, copied ? ToastKind.Success : ToastKind.Warning);
+        _Toasts.Show(copied
+            ? _T.Current.Copied
+            : _T.Current.CopyRefused, copied
+            ? ToastKind.Success
+            : ToastKind.Warning);
     }
 
     #region Counter list
 
-    /// <summary>The <c>data-ctx</c> key of each counter row's subject, kept across renders and removed when the page goes.</summary>
+    /// <summary>The <c>data-ctx</c> key of each counter row's subject, kept across renders and removed when the page
+    /// goes.</summary>
     private readonly Dictionary<TargetInstanceId, string> _SubjectKeys = [];
 
     /// <summary>The counter instances that exist now, ordered by instance text.</summary>
-    private IReadOnlyList<KeyValuePair<TargetInstanceId, InstanceFace>> _Counters => _Composition.Targets.Snapshot(SampleInstances.Kind);
+    private IReadOnlyList<KeyValuePair<TargetInstanceId, InstanceFace>> _Counters => _Composition.Targets.Snapshot(
+        SampleInstances.Kind);
 
-    /// <summary>Registers the subject <c>counter:{n}</c> of one row with the window's context menus and answers its key: the base builds
-    /// the row's menu from the owner's entries below and the actions of the kind counter (the sample's, then one submenu per plugin).</summary>
+    /// <summary>Registers the subject <c>counter:{n}</c> of one row with the window's context menus and answers its
+    /// key: the base builds
+    /// the row's menu from the owner's entries below and the actions of the kind counter (the sample's, then one
+    /// submenu per plugin).</summary>
     /// <param name="id">The counter instance.</param>
     /// <param name="face">Its face.</param>
     /// <returns>The key for <c>data-ctx</c>; the browser sends only it, never the subject.</returns>
     private string _RowKey(TargetInstanceId id, InstanceFace face)
     {
-        string key = _ContextMenu.RegisterSubject(new Subject(id.Kind, id.Instance), () => _RowEntries(id, face), _SubjectKeys.GetValueOrDefault(id));
+        string key = _ContextMenu.RegisterSubject(new Subject(id.Kind, id.Instance), () => _RowEntries(id, face),
+            _SubjectKeys.GetValueOrDefault(id));
         _SubjectKeys[id] = key;
         return key;
     }
 
-    /// <summary>The owner's entries of a counter row: the header line naming the counter, then Copy (its display name).</summary>
+    /// <summary>The owner's entries of a counter row: the header line naming the counter, then Copy (its display
+    /// name).</summary>
     /// <param name="id">The counter instance.</param>
     /// <param name="face">Its face at the render.</param>
     /// <returns>The entries.</returns>
     private IReadOnlyList<ContextMenuEntry> _RowEntries(TargetInstanceId id, InstanceFace face) =>
     [
         new ContextMenuEntry(LocalText.Of<SampleTexts>(t => t.CounterRow(id.Instance, face.Name))) { IsHeader = true },
-        new ContextMenuEntry(LocalText.Of<BaseTexts>(static t => t.Copy), Local: () => _CopyTextAsync(face.Name)) { Icon = Icons.Copy },
+        new ContextMenuEntry(LocalText.Of<BaseTexts>(static t => t.Copy), Local: () => _CopyTextAsync(face
+            .Name)) { Icon = Icons.Copy },
     ];
 
     #endregion
@@ -307,7 +337,8 @@ public partial class CounterPage : IAsyncDisposable
     private async Task _AddAsync()
     {
         CounterAddParameters one = new(1);
-        _ = await _Composition.Commands.RunAsync(SampleCommands.CounterAdd, one, CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
+        _ = await _Composition.Commands.RunAsync(SampleCommands.CounterAdd, one, CommandOrigin.Ui, _Options,
+            CancellationToken.None).ConfigureAwait(true);
     }
 
     /// <summary>Ends the refresh loop and the context menu registration.</summary>

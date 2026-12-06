@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for TLS over TCP segments: records and handshake messages that span segments or records are reassembled before the
+/// Tests for TLS over TCP segments: records and handshake messages that span segments or records are reassembled before
+/// the
 /// TLS parser runs, and the unit boundary detector behaves on partial, spanning, split-header and non-TLS input.
 /// </summary>
 /// <remarks>
-/// The conversations go through the whole stack (TCP reassembly, then TLS) with the segmentation chosen by the test; the
+/// The conversations go through the whole stack (TCP reassembly, then TLS) with the segmentation chosen by the test;
+/// the
 /// detector tests call <c>TlsRecordDetector</c> directly. Thread safety: every test owns its stack.
 /// </remarks>
 internal sealed class TlsReassemblyTests
@@ -25,7 +28,8 @@ internal sealed class TlsReassemblyTests
             TlsPayloadBuilder.BuildHandshakeMessage(TlsPayloadBuilder.HandshakeType.ClientHello, hello));
     }
 
-    /// <summary>A Certificate handshake message with one certificate of <paramref name="certificateLength"/> bytes.</summary>
+    /// <summary>A Certificate handshake message with one certificate of <paramref name="certificateLength"/>
+    /// bytes.</summary>
     private static byte[] _CertificateMessage(int certificateLength)
     {
         // certificate_list length (3) + [certificate length (3) + certificate]
@@ -40,7 +44,8 @@ internal sealed class TlsReassemblyTests
         return TlsPayloadBuilder.BuildHandshakeMessage(TlsPayloadBuilder.HandshakeType.Certificate, body);
     }
 
-    /// <summary>Cuts one handshake message into records whose payload is at most <paramref name="recordPayload"/> bytes.</summary>
+    /// <summary>Cuts one handshake message into records whose payload is at most <paramref name="recordPayload"/>
+    /// bytes.</summary>
     private static byte[] _RecordsOf(byte[] handshakeMessage, int recordPayload)
     {
         List<byte> bytes = [];
@@ -48,7 +53,8 @@ internal sealed class TlsReassemblyTests
         {
             int length = Math.Min(recordPayload, handshakeMessage.Length - offset);
             bytes.AddRange(TlsPayloadBuilder.BuildRecord(
-                TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, handshakeMessage.AsSpan(offset, length)));
+                TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, handshakeMessage.AsSpan(offset,
+                    length)));
         }
 
         return [.. bytes];
@@ -111,8 +117,10 @@ internal sealed class TlsReassemblyTests
         byte[] message = _CertificateMessage(300);
         byte[] records =
         [
-            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, message.AsSpan(0, 2)),
-            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, message.AsSpan(2)),
+            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, message
+                .AsSpan(0, 2)),
+            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, message
+                .AsSpan(2)),
         ];
         TcpTestConversation conversation = new(serverPort: 443);
         conversation.Handshake();
@@ -146,7 +154,8 @@ internal sealed class TlsReassemblyTests
     [Test]
     public async Task ConsecutiveCompleteRecordsOfOneSegmentAreEachParsed()
     {
-        // The common case: a server sends ServerHello and Certificate in separate records, one segment. No message spans a
+        // The common case: a server sends ServerHello and Certificate in separate records, one segment. No message
+        // spans a
         // record boundary, so no joining happens and every message still shows.
         using Stack stack = ProtocolTestHelper.BuildStack();
         byte[] hello = TlsPayloadBuilder.BuildHandshakeMessage(
@@ -155,7 +164,8 @@ internal sealed class TlsReassemblyTests
         byte[] records =
         [
             .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, hello),
-            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, _CertificateMessage(100)),
+            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12,
+                _CertificateMessage(100)),
         ];
         TcpTestConversation conversation = new(serverPort: 443);
         conversation.Handshake();
@@ -205,13 +215,15 @@ internal sealed class TlsReassemblyTests
     public async Task DetectorExtendsTheUnitOverRecordsOfASpanningMessage()
     {
         byte[] records = _RecordsOf(_CertificateMessage(40_000), recordPayload: 16_384);
-        byte[] applicationData = TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.ApplicationData, TlsPayloadBuilder.Tls12, new byte[10]);
+        byte[] applicationData = TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.ApplicationData,
+            TlsPayloadBuilder.Tls12, new byte[10]);
         byte[] followedByApplicationData = [.. records, .. applicationData];
 
         PduBoundaryResult whole = _Detect(followedByApplicationData);
         PduBoundaryResult cutInTheLastRecord = _Detect(records[..^5]);
 
-        // The unit ends exactly where the handshake message ends; the application data record after it is the next unit.
+        // The unit ends exactly where the handshake message ends; the application data record after it is the next
+        // unit.
         await Assert.That(whole.Length).IsEqualTo(records.Length);
         await Assert.That(cutInTheLastRecord.IsIncomplete).IsTrue();
     }
@@ -219,7 +231,8 @@ internal sealed class TlsReassemblyTests
     [Test]
     public async Task DetectorFramesANonHandshakeRecordAlone()
     {
-        byte[] data = TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.ApplicationData, TlsPayloadBuilder.Tls12, new byte[100]);
+        byte[] data = TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.ApplicationData, TlsPayloadBuilder
+            .Tls12, new byte[100]);
 
         PduBoundaryResult result = _Detect(data);
 
@@ -233,8 +246,10 @@ internal sealed class TlsReassemblyTests
         byte[] message = _CertificateMessage(300);
         byte[] data =
         [
-            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, message.AsSpan(0, 100)),
-            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.ApplicationData, TlsPayloadBuilder.Tls12, new byte[5]),
+            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.Handshake, TlsPayloadBuilder.Tls12, message
+                .AsSpan(0, 100)),
+            .. TlsPayloadBuilder.BuildRecord(TlsPayloadBuilder.ContentType.ApplicationData, TlsPayloadBuilder.Tls12,
+                new byte[5]),
         ];
 
         PduBoundaryResult result = _Detect(data);

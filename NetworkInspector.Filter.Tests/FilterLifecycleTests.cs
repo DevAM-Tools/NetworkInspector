@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests;
 
@@ -267,7 +268,8 @@ internal sealed class FilterLifecycleTests
     [Arguments("$udp { udp.srcport == 53 }", false)]
     [Arguments("dns.qry.name matches \"^a\"", false)]
     [Arguments("udp && !(dns.qry.name matches \"^a\")", false)]
-    public async Task CreatePrecheckObserverOnlyForStatelessUnscopedFiltersWithoutRegex(string expression, bool eligible)
+    public async Task CreatePrecheckObserverOnlyForStatelessUnscopedFiltersWithoutRegex(string expression,
+        bool eligible)
     {
         using Stack stack = FilterTestHelper.BuildStack();
         Filter filter = FilterTestHelper.CompileOrThrow(expression, stack);
@@ -327,7 +329,8 @@ internal sealed class FilterLifecycleTests
         Filter stateful = FilterTestHelper.CompileOrThrow("flank(ip.ttl, changed, within: 1s)", stack);
 
         await Assert.That(() => stateful.RecordVerdict(0, matched: false)).Throws<InvalidOperationException>();
-        await Assert.That(() => Filter.AlwaysMatch.RecordVerdict(0, matched: false)).Throws<InvalidOperationException>();
+        await Assert.That(() => Filter.AlwaysMatch.RecordVerdict(0, matched: false))
+            .Throws<InvalidOperationException>();
     }
 
     #endregion

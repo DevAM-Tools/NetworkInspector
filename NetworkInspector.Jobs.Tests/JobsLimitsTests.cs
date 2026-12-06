@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs.Tests;
 
@@ -54,7 +55,8 @@ internal sealed class JobsLimitsTests
         // The second end trims; LimitHit follows that job's Completion, so the test waits for the hit itself.
         for (int index = 0; index < 2; index++)
         {
-            _ = jobs.TryStart(new JobRequest("Short", "", "test.short", "Tests"), static _ => ValueTask.CompletedTask, out JobHandle? job, out _);
+            _ = jobs.TryStart(new JobRequest("Short", "", "test.short", "Tests"), static _ => ValueTask.CompletedTask, out JobHandle? job,
+                out _);
             await job!.Completion;
         }
 

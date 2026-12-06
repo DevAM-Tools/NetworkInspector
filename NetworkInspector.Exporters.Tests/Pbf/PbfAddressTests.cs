@@ -1,29 +1,38 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using AddressValues = NetworkInspector.Exporters.Tests.Helpers.AddressProbePacketFactory.Values;
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
 /// <summary>
-/// The integer address encodings of both PBF layouts. In the standard layout an address is the value field 5: IPv4 fixed32, MAC
-/// varint, EUI-64 fixed64, and IPv6 and UUID fixed64 for the high half plus field 11 fixed64 for the low half. In the columnar layout
-/// IPv4 is a packed fixed32 column (field 19), MAC and EUI-64 a packed fixed64 column (field 20), and IPv6 and UUID two packed
-/// fixed64 columns (fields 20 and 21, one entry per row). The files are written uncompressed and decoded with the shared protobuf
+/// The integer address encodings of both PBF layouts. In the standard layout an address is the value field 5: IPv4
+/// fixed32, MAC
+/// varint, EUI-64 fixed64, and IPv6 and UUID fixed64 for the high half plus field 11 fixed64 for the low half. In the
+/// columnar layout
+/// IPv4 is a packed fixed32 column (field 19), MAC and EUI-64 a packed fixed64 column (field 20), and IPv6 and UUID two
+/// packed
+/// fixed64 columns (fields 20 and 21, one entry per row). The files are written uncompressed and decoded with the
+/// shared protobuf
 /// scanner, which states the wire types itself; the header reports format version 1.
 /// </summary>
-/// <remarks>Sync: NetworkInspector.Exporters/EXPORTER_GUIDE.md § Rebuilding the display line (integer address forms).</remarks>
+/// <remarks>
+/// Sync: NetworkInspector.Exporters/EXPORTER_GUIDE.md § Rebuilding the display line (integer address forms).
+/// </remarks>
 internal sealed class PbfAddressTests
 {
     #region Exporting and decoding files
 
-    /// <summary>Exports the packets of a factory to an uncompressed PBF file in memory, of the all-fields shape (flat records, no nesting).</summary>
+    /// <summary>Exports the packets of a factory to an uncompressed PBF file in memory, of the all-fields shape (flat
+    /// records, no nesting).</summary>
     /// <param name="factory">The factory that built the packets (and owns their stack).</param>
     /// <param name="values">The address values of each packet, in packet order.</param>
     /// <param name="format">The PBF layout.</param>
     /// <param name="maxPacketsPerBlock">The block size in packets.</param>
     /// <returns>The bytes of the finished file.</returns>
     private static byte[] _Export(
-        AddressProbePacketFactory factory, IReadOnlyList<AddressValues> values, PbfExportFormat format, int maxPacketsPerBlock = 50_000)
+        AddressProbePacketFactory factory, IReadOnlyList<AddressValues> values, PbfExportFormat format,
+            int maxPacketsPerBlock = 50_000)
     {
         using MemoryStream stream = new();
         using PbfExporter exporter = PbfExporter.CreateBuilder()
@@ -44,11 +53,13 @@ internal sealed class PbfAddressTests
         return stream.ToArray();
     }
 
-    /// <summary>The field records of every packet of a standard-layout file: per packet, the registered name and the fields of each record.</summary>
+    /// <summary>The field records of every packet of a standard-layout file: per packet, the registered name and the
+    /// fields of each record.</summary>
     /// <param name="file">The bytes of the PBF file.</param>
     /// <param name="factory">The factory that names the field ids.</param>
     /// <returns>One list per packet, in file order; a record is its field name and its decoded fields.</returns>
-    private static List<List<(string Name, List<PbfField> Fields)>> _StandardPackets(byte[] file, AddressProbePacketFactory factory)
+    private static List<List<(string Name, List<PbfField> Fields)>> _StandardPackets(byte[] file,
+        AddressProbePacketFactory factory)
     {
         (_, List<List<PbfField>> blocks) = PbfFileScanner.FromBytes(file);
         List<List<(string Name, List<PbfField> Fields)>> packets = [];
@@ -56,7 +67,8 @@ internal sealed class PbfAddressTests
         {
             foreach (PbfField packet in block)
             {
-                // A packet message is the length-delimited field 5; the block header's maximum timestamp (also 5) is a varint.
+                // A packet message is the length-delimited field 5; the block header's maximum timestamp (also 5) is a
+                // varint.
                 if (packet.Number != PbfFieldNumbers.PacketField || packet.Payload is null)
                 {
                     continue;
@@ -116,22 +128,26 @@ internal sealed class PbfAddressTests
         return values;
     }
 
-    /// <summary>The packed values of a column field for every block of a columnar file, in file order, per registered field name.</summary>
+    /// <summary>The packed values of a column field for every block of a columnar file, in file order, per registered
+    /// field name.</summary>
     /// <param name="file">The bytes of the PBF file (columnar layout).</param>
     /// <param name="factory">The factory that names the field ids.</param>
     /// <param name="number">The column number: 19, 20, or 21.</param>
     /// <param name="width">4 for fixed32, 8 for fixed64.</param>
     /// <returns>The values of that column per field name; a field without that column is not in the map.</returns>
-    private static Dictionary<string, List<ulong>> _Columns(byte[] file, AddressProbePacketFactory factory, int number, int width)
+    private static Dictionary<string, List<ulong>> _Columns(byte[] file, AddressProbePacketFactory factory, int number,
+        int width)
     {
         (_, List<List<PbfField>> blocks) = PbfFileScanner.FromBytes(file);
         Dictionary<string, List<ulong>> result = [];
         foreach (List<PbfField> block in blocks)
         {
-            foreach (PbfField columnField in block.Where(static field => field.Number == PbfFieldNumbers.ColumnarFieldColumns))
+            foreach (PbfField columnField in block.Where(static field => field.Number == PbfFieldNumbers
+                .ColumnarFieldColumns))
             {
                 List<PbfField> column = PbfFileScanner.Fields(columnField.Payload!);
-                string name = factory.Stack.GetField(new FieldId(checked((int)PbfFileScanner.Value(column, PbfFieldNumbers.ColumnFieldId))))!.Name;
+                string name = factory.Stack.GetField(new FieldId(checked((int)PbfFileScanner.Value(column,
+                    PbfFieldNumbers.ColumnFieldId))))!.Name;
                 PbfField? packed = _Find(column, number);
                 if (packed is null)
                 {
@@ -151,7 +167,8 @@ internal sealed class PbfAddressTests
         return result;
     }
 
-    /// <summary>Whether any field column of a columnar file carries a field with the given number for the named field.</summary>
+    /// <summary>Whether any field column of a columnar file carries a field with the given number for the named
+    /// field.</summary>
     /// <param name="file">The bytes of the PBF file (columnar layout).</param>
     /// <param name="factory">The factory that names the field ids.</param>
     /// <param name="name">The registered field name.</param>
@@ -162,11 +179,13 @@ internal sealed class PbfAddressTests
         (_, List<List<PbfField>> blocks) = PbfFileScanner.FromBytes(file);
         foreach (List<PbfField> block in blocks)
         {
-            foreach (PbfField columnField in block.Where(static field => field.Number == PbfFieldNumbers.ColumnarFieldColumns))
+            foreach (PbfField columnField in block.Where(static field => field.Number == PbfFieldNumbers
+                .ColumnarFieldColumns))
             {
                 List<PbfField> column = PbfFileScanner.Fields(columnField.Payload!);
                 string columnName = factory.Stack
-                    .GetField(new FieldId(checked((int)PbfFileScanner.Value(column, PbfFieldNumbers.ColumnFieldId))))!.Name;
+                    .GetField(new FieldId(checked((int)PbfFileScanner.Value(column, PbfFieldNumbers.ColumnFieldId))))!
+                        .Name;
                 if (columnName == name && _Find(column, number) is not null)
                 {
                     return true;
@@ -182,7 +201,8 @@ internal sealed class PbfAddressTests
     #region Standard layout
 
     /// <summary>
-    /// A standard-layout record carries each address as the integer of its documented wire type (fixed32 for IPv4, varint for MAC,
+    /// A standard-layout record carries each address as the integer of its documented wire type (fixed32 for IPv4,
+    /// varint for MAC,
     /// fixed64 for EUI-64 and for both halves of IPv6 and UUID), and the header reports format version 1.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -196,7 +216,8 @@ internal sealed class PbfAddressTests
 
         (List<PbfField> header, _) = PbfFileScanner.FromBytes(file);
         List<(string Name, List<PbfField> Fields)> packet = _StandardPackets(file, factory).Single();
-        Dictionary<string, List<PbfField>> record = packet.ToDictionary(static entry => entry.Name, static entry => entry.Fields);
+        Dictionary<string, List<PbfField>> record = packet.ToDictionary(static entry => entry.Name, static entry =>
+            entry.Fields);
         PbfField ipv4 = _Find(record["adp.ipv4"], PbfFieldNumbers.FieldValue)!.Value;
         PbfField mac = _Find(record["adp.mac"], PbfFieldNumbers.FieldValue)!.Value;
         PbfField eui64 = _Find(record["adp.eui64"], PbfFieldNumbers.FieldValue)!.Value;
@@ -223,7 +244,8 @@ internal sealed class PbfAddressTests
         await Assert.That(PbfFileScanner.Value(header, PbfFieldNumbers.HeaderVersion)).IsEqualTo(1UL);
     }
 
-    /// <summary>Only the 128-bit address types (IPv6 and UUID) write the low-half field in a standard-layout record.</summary>
+    /// <summary>Only the 128-bit address types (IPv6 and UUID) write the low-half field in a standard-layout
+    /// record.</summary>
     /// <returns>The task that completes when the assertion is done.</returns>
     [Test]
     public async Task OnlyIPv6AndUuidRecordsCarryTheLowHalfField()
@@ -241,7 +263,8 @@ internal sealed class PbfAddressTests
     }
 
     /// <summary>
-    /// A 128-bit value that repeats the previous packet's value omits both halves and sets one same-value flag, and a value that
+    /// A 128-bit value that repeats the previous packet's value omits both halves and sets one same-value flag, and a
+    /// value that
     /// differs only in the low half writes both halves again.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -252,7 +275,8 @@ internal sealed class PbfAddressTests
         AddressValues first = AddressProbePacketFactory.Readable;
         AddressValues changedLow = first with { IPv6 = new IPv6Address(first.IPv6.High, first.IPv6.Low + 1) };
 
-        // The same address twice, then one that differs only in the low half: a reader that restored only the high half would show the
+        // The same address twice, then one that differs only in the low half: a reader that restored only the high half
+        // would show the
         // first packet's low half for the third packet.
         byte[] file = _Export(factory, [first, first, changedLow], PbfExportFormat.Standard);
 
@@ -260,7 +284,8 @@ internal sealed class PbfAddressTests
         List<PbfField> second = packets[1].Single(static entry => entry.Name == "adp.ipv6").Fields;
         List<PbfField> third = packets[2].Single(static entry => entry.Name == "adp.ipv6").Fields;
 
-        // The repeat has neither half and carries the same-value flag (bit 0 of field 8); the changed value has both halves again.
+        // The repeat has neither half and carries the same-value flag (bit 0 of field 8); the changed value has both
+        // halves again.
         await Assert.That(_Find(second, PbfFieldNumbers.FieldValue)).IsNull();
         await Assert.That(_Find(second, PbfFieldNumbers.FieldValueLow)).IsNull();
         await Assert.That(PbfFileScanner.Value(second, PbfFieldNumbers.FieldSameFlags) & 1UL).IsEqualTo(1UL);
@@ -269,7 +294,8 @@ internal sealed class PbfAddressTests
     }
 
     /// <summary>
-    /// Boundary addresses written across several blocks come back unchanged and in feed order, and sorted as unsigned numbers
+    /// Boundary addresses written across several blocks come back unchanged and in feed order, and sorted as unsigned
+    /// numbers
     /// they give the ascending address order.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -289,15 +315,23 @@ internal sealed class PbfAddressTests
         List<ulong> ipv6High = _StandardValues(packets, "adp.ipv6", PbfFieldNumbers.FieldValue);
         List<ulong> ipv6Low = _StandardValues(packets, "adp.ipv6", PbfFieldNumbers.FieldValueLow);
 
-        // Every value comes back unchanged and in feed order; sorted as unsigned numbers they give the ascending address order.
+        // Every value comes back unchanged and in feed order; sorted as unsigned numbers they give the ascending
+        // address order.
         await Assert.That(packets.Count).IsEqualTo(5);
-        await Assert.That(ipv4).IsEquivalentTo(feed.Select(static v => (ulong)v.IPv4.RawValue).ToList(), CollectionOrdering.Matching);
-        await Assert.That(mac).IsEquivalentTo(feed.Select(static v => v.Mac.RawValue).ToList(), CollectionOrdering.Matching);
-        await Assert.That(eui64).IsEquivalentTo(feed.Select(static v => v.Eui64.RawValue).ToList(), CollectionOrdering.Matching);
-        await Assert.That(ipv6High).IsEquivalentTo(feed.Select(static v => v.IPv6.High).ToList(), CollectionOrdering.Matching);
-        await Assert.That(ipv6Low).IsEquivalentTo(feed.Select(static v => v.IPv6.Low).ToList(), CollectionOrdering.Matching);
-        await Assert.That(ipv4.Order().ToList()).IsEquivalentTo(ascending.Select(static v => (ulong)v.IPv4.RawValue).ToList(), CollectionOrdering.Matching);
-        await Assert.That(mac.Order().ToList()).IsEquivalentTo(ascending.Select(static v => v.Mac.RawValue).ToList(), CollectionOrdering.Matching);
+        await Assert.That(ipv4).IsEquivalentTo(feed.Select(static v => (ulong)v.IPv4.RawValue).ToList(),
+            CollectionOrdering.Matching);
+        await Assert.That(mac).IsEquivalentTo(feed.Select(static v => v.Mac.RawValue).ToList(), CollectionOrdering
+            .Matching);
+        await Assert.That(eui64).IsEquivalentTo(feed.Select(static v => v.Eui64.RawValue).ToList(), CollectionOrdering
+            .Matching);
+        await Assert.That(ipv6High).IsEquivalentTo(feed.Select(static v => v.IPv6.High).ToList(), CollectionOrdering
+            .Matching);
+        await Assert.That(ipv6Low).IsEquivalentTo(feed.Select(static v => v.IPv6.Low).ToList(), CollectionOrdering
+            .Matching);
+        await Assert.That(ipv4.Order().ToList()).IsEquivalentTo(ascending.Select(static v => (ulong)v.IPv4.RawValue)
+            .ToList(), CollectionOrdering.Matching);
+        await Assert.That(mac.Order().ToList()).IsEquivalentTo(ascending.Select(static v => v.Mac.RawValue).ToList(),
+            CollectionOrdering.Matching);
     }
 
     /// <summary>The numeric values of one field of every packet of a standard-layout file, in file order.</summary>
@@ -305,7 +339,8 @@ internal sealed class PbfAddressTests
     /// <param name="name">The registered field name.</param>
     /// <param name="number">The field number inside the record.</param>
     /// <returns>One value per packet that carries the field.</returns>
-    private static List<ulong> _StandardValues(List<List<(string Name, List<PbfField> Fields)>> packets, string name, int number)
+    private static List<ulong> _StandardValues(List<List<(string Name, List<PbfField> Fields)>> packets, string name,
+        int number)
     {
         List<ulong> values = [];
         foreach (List<(string Name, List<PbfField> Fields)> packet in packets)
@@ -328,7 +363,8 @@ internal sealed class PbfAddressTests
     #region Columnar layout
 
     /// <summary>
-    /// The columnar layout carries each address as a packed fixed-width integer column: IPv4 in the fixed32 column, the other types in
+    /// The columnar layout carries each address as a packed fixed-width integer column: IPv4 in the fixed32 column, the
+    /// other types in
     /// the fixed64 columns, the low half only for IPv6 and UUID, and no address in the bytes column.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -364,7 +400,8 @@ internal sealed class PbfAddressTests
     }
 
     /// <summary>
-    /// Boundary addresses written across several blocks come back unchanged and in feed order from the packed columns, and sorted
+    /// Boundary addresses written across several blocks come back unchanged and in feed order from the packed columns,
+    /// and sorted
     /// as unsigned numbers they give the ascending address order.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -382,15 +419,23 @@ internal sealed class PbfAddressTests
         Dictionary<string, List<ulong>> high = _Columns(file, factory, PbfFieldNumbers.ColumnFixed64Values, 8);
         Dictionary<string, List<ulong>> low = _Columns(file, factory, PbfFieldNumbers.ColumnFixed64LowValues, 8);
 
-        await Assert.That(fixed32["adp.ipv4"]).IsEquivalentTo(feed.Select(static v => (ulong)v.IPv4.RawValue).ToList(), CollectionOrdering.Matching);
-        await Assert.That(high["adp.mac"]).IsEquivalentTo(feed.Select(static v => v.Mac.RawValue).ToList(), CollectionOrdering.Matching);
-        await Assert.That(high["adp.eui64"]).IsEquivalentTo(feed.Select(static v => v.Eui64.RawValue).ToList(), CollectionOrdering.Matching);
-        await Assert.That(high["adp.ipv6"]).IsEquivalentTo(feed.Select(static v => v.IPv6.High).ToList(), CollectionOrdering.Matching);
-        await Assert.That(low["adp.ipv6"]).IsEquivalentTo(feed.Select(static v => v.IPv6.Low).ToList(), CollectionOrdering.Matching);
-        await Assert.That(high["adp.uuid"]).IsEquivalentTo(feed.Select(static v => v.Uuid.High).ToList(), CollectionOrdering.Matching);
-        await Assert.That(low["adp.uuid"]).IsEquivalentTo(feed.Select(static v => v.Uuid.Low).ToList(), CollectionOrdering.Matching);
+        await Assert.That(fixed32["adp.ipv4"]).IsEquivalentTo(feed.Select(static v => (ulong)v.IPv4.RawValue).ToList(),
+            CollectionOrdering.Matching);
+        await Assert.That(high["adp.mac"]).IsEquivalentTo(feed.Select(static v => v.Mac.RawValue).ToList(), CollectionOrdering
+            .Matching);
+        await Assert.That(high["adp.eui64"]).IsEquivalentTo(feed.Select(static v => v.Eui64.RawValue).ToList(),
+            CollectionOrdering.Matching);
+        await Assert.That(high["adp.ipv6"]).IsEquivalentTo(feed.Select(static v => v.IPv6.High).ToList(), CollectionOrdering
+            .Matching);
+        await Assert.That(low["adp.ipv6"]).IsEquivalentTo(feed.Select(static v => v.IPv6.Low).ToList(), CollectionOrdering
+            .Matching);
+        await Assert.That(high["adp.uuid"]).IsEquivalentTo(feed.Select(static v => v.Uuid.High).ToList(), CollectionOrdering
+            .Matching);
+        await Assert.That(low["adp.uuid"]).IsEquivalentTo(feed.Select(static v => v.Uuid.Low).ToList(), CollectionOrdering
+            .Matching);
         List<ulong> sortedIPv4 = [.. fixed32["adp.ipv4"].Order()];
-        await Assert.That(sortedIPv4).IsEquivalentTo(ascending.Select(static v => (ulong)v.IPv4.RawValue).ToList(), CollectionOrdering.Matching);
+        await Assert.That(sortedIPv4).IsEquivalentTo(ascending.Select(static v => (ulong)v.IPv4.RawValue).ToList(),
+            CollectionOrdering.Matching);
         await Assert.That(high["adp.eui64"].Order().ToList())
             .IsEquivalentTo(ascending.Select(static v => v.Eui64.RawValue).ToList(), CollectionOrdering.Matching);
     }
@@ -400,7 +445,8 @@ internal sealed class PbfAddressTests
     #region Allocation
 
     /// <summary>
-    /// After a warm-up, building a columnar block of 10 000 IPv6 values allocates less than 1 KiB per build, so no object is
+    /// After a warm-up, building a columnar block of 10 000 IPv6 values allocates less than 1 KiB per build, so no
+    /// object is
     /// created for each value.
     /// </summary>
     /// <returns>The task that completes when the assertion is done.</returns>
@@ -409,7 +455,8 @@ internal sealed class PbfAddressTests
     public async Task AWarmColumnarBuildOfTenThousandIPv6ValuesAllocatesNothingPerValue()
     {
         using AddressProbePacketFactory factory = new();
-        AddressValues[] values = [.. Enumerable.Range(0, 5_000).Select(static index => AddressProbePacketFactory.Readable with
+        AddressValues[] values = [.. Enumerable.Range(0, 5_000).Select(static index => AddressProbePacketFactory
+            .Readable with
         {
             IPv6 = new IPv6Address(0x2001_0DB8_0000_0000UL, checked((ulong)index)),
             IPv6Dst = new IPv6Address(0x2001_0DB8_0001_0000UL, checked((ulong)index)),
@@ -426,7 +473,8 @@ internal sealed class PbfAddressTests
             _ = builder.Build();
         }
 
-        // Several rounds, smallest wins: a background allocation on a busy machine (tiering, another test thread's GC bookkeeping)
+        // Several rounds, smallest wins: a background allocation on a busy machine (tiering, another test thread's GC
+        // bookkeeping)
         // can inflate one round, but not every round, while a per-value object would inflate all of them.
         long perBuild = long.MaxValue;
         for (int round = 0; round < 5; round++)
@@ -442,13 +490,15 @@ internal sealed class PbfAddressTests
 
         builder.Dispose();
 
-        // The block holds 10 000 IPv6 values (5 000 packets, two IPv6 fields). The packed columns are written straight into the pooled
+        // The block holds 10 000 IPv6 values (5 000 packets, two IPv6 fields). The packed columns are written straight
+        // into the pooled
         // column buffer; a per-value array or boxed integer would cost at least 10 000 objects, far above this bound.
         await Assert.That(perBuild).IsLessThan(1024);
     }
 
     /// <summary>
-    /// After a warm pass, adding 2 000 IPv6 packets to a standard-layout block allocates less than 8 bytes per written value, so
+    /// After a warm pass, adding 2 000 IPv6 packets to a standard-layout block allocates less than 8 bytes per written
+    /// value, so
     /// no object is created for each value.
     /// </summary>
     /// <returns>The task that completes when the assertion is done.</returns>
@@ -457,15 +507,18 @@ internal sealed class PbfAddressTests
     public async Task AWarmStandardAddOfIPv6PacketsAllocatesNothingPerValue()
     {
         using AddressProbePacketFactory factory = new();
-        AddressValues[] values = [.. Enumerable.Range(0, 2_000).Select(static index => AddressProbePacketFactory.Readable with
+        AddressValues[] values = [.. Enumerable.Range(0, 2_000).Select(static index => AddressProbePacketFactory
+            .Readable with
         {
             IPv6 = new IPv6Address(0x2001_0DB8_0000_0000UL, checked((ulong)index)),
             IPv6Dst = new IPv6Address(0x2001_0DB8_0001_0000UL, checked((ulong)index)),
         })];
         List<Packet> packets = factory.CreateTreePackets(values);
-        StandardBlockBuilder builder = new(32768, factory.Content(ExportShape.Hierarchy), maxPacketsPerBlock: 10_000, maxBlockSize: long.MaxValue);
+        StandardBlockBuilder builder = new(32768, factory.Content(ExportShape.Hierarchy), maxPacketsPerBlock: 10_000,
+            maxBlockSize: long.MaxValue);
 
-        // One warm pass sizes the builder's buffers and the previous-value store; the block is then reset and filled again.
+        // One warm pass sizes the builder's buffers and the previous-value store; the block is then reset and filled
+        // again.
         foreach (Packet packet in packets)
         {
             _ = builder.AddPacket(packet);
@@ -482,7 +535,8 @@ internal sealed class PbfAddressTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         builder.Dispose();
 
-        // 4 000 IPv6 values were written; a heap object per value (a byte array or a boxed integer) would cost at least 24 bytes each.
+        // 4 000 IPv6 values were written; a heap object per value (a byte array or a boxed integer) would cost at least
+        // 24 bytes each.
         await Assert.That(allocated / 4_000).IsLessThan(8);
     }
 

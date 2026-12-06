@@ -1,20 +1,30 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Status;
 
 /// <summary>
-/// The closing work of the application and its plugins: pieces of work that run first in the orderly shutdown, while the jobs, the
-/// settings, and the UI state are still usable, one after another in registration order (the application's first, then the plugins'
-/// in load order). Each piece is bounded by the limit <c>app.closingWait</c>; a piece that overruns is left and named, a piece that
+/// The closing work of the application and its plugins: pieces of work that run first in the orderly shutdown, while
+/// the jobs, the
+/// settings, and the UI state are still usable, one after another in registration order (the application's first, then
+/// the plugins'
+/// in load order). Each piece is bounded by the limit <c>app.closingWait</c>; a piece that overruns is left and named,
+/// a piece that
 /// throws is named, and the shutdown goes on in both cases.
 /// </summary>
-/// <remarks>Thread safety: the pieces are an immutable array replaced by compare-exchange, so a plugin's commit on the loader thread
-/// and the shutdown on the thread of the stop never block each other; the shutdown reads one snapshot. A piece added after the
+/// <remarks>Thread safety: the pieces are an immutable array replaced by compare-exchange, so a plugin's commit on the
+/// loader thread
+/// and the shutdown on the thread of the stop never block each other; the shutdown reads one snapshot. A piece added
+/// after the
 /// shutdown took its snapshot does not run.
-/// <para>Security: a piece is application or plugin code at the end of the run. Threat: a piece that never returns keeps the
-/// process from ending; a piece that throws hides the pieces after it. Mitigation: each piece runs on the pool with its own token,
-/// cancelled at the limit, and the shutdown stops waiting at the limit; every exception is caught and named. Rejected: the plugin
-/// call bound (<c>plugins.callTimeout</c>, two minutes by default), because the end of the application needs its own, shorter
+/// <para>Security: a piece is application or plugin code at the end of the run. Threat: a piece that never returns
+/// keeps the
+/// process from ending; a piece that throws hides the pieces after it. Mitigation: each piece runs on the pool with its
+/// own token,
+/// cancelled at the limit, and the shutdown stops waiting at the limit; every exception is caught and named. Rejected:
+/// the plugin
+/// call bound (<c>plugins.callTimeout</c>, two minutes by default), because the end of the application needs its own,
+/// shorter
 /// bound that the person sets. Residual risk: a left piece keeps its task until the process ends.</para></remarks>
 /// <example><code>
 /// builder.Core.Closing.Add("sample.flush", async cancel => await log.FlushAsync(cancel), SampleOwner.Name);
@@ -25,7 +35,8 @@ public sealed class ClosingWorkRegistry
 {
     #region State
 
-    /// <summary>The longest name of a piece, in characters. A display rule: the name stands in log lines and in the step of
+    /// <summary>The longest name of a piece, in characters. A display rule: the name stands in log lines and in the
+    /// step of
     /// <see cref="ShutdownProgress"/>; the work itself has no size.</summary>
     internal const int MaxNameLength = 64;
 
@@ -48,15 +59,21 @@ public sealed class ClosingWorkRegistry
     #region Add
 
     /// <summary>Registers work that runs first in the orderly shutdown; names are unique per owner.</summary>
-    /// <param name="name">The name in log lines and in the interrupted step: 1 to 64 characters, no control characters, for example
+    /// <param name="name">The name in log lines and in the interrupted step: 1 to 64 characters, no control characters,
+    /// for example
     /// <c>sample.flush</c>.</param>
-    /// <param name="work">The work; its token is cancelled at the limit <c>app.closingWait</c>. It may use the jobs, the settings, the
+    /// <param name="work">The work; its token is cancelled at the limit <c>app.closingWait</c>. It may use the jobs,
+    /// the settings, the
     /// UI state, and commands; it runs on a pool thread.</param>
-    /// <param name="owner">Who registers it, for example the application's display name; named with the work in every message.</param>
+    /// <param name="owner">Who registers it, for example the application's display name; named with the work in every
+    /// message.</param>
     /// <exception cref="ArgumentNullException"><paramref name="work"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="name"/> breaks its rule or is registered by <paramref name="owner"/>
+    /// <exception cref="ArgumentException"><paramref name="name"/> breaks its rule or is registered by
+    /// <paramref name="owner"/>
     /// already, or <paramref name="owner"/> is null, empty, or white space.</exception>
-    /// <example><code>builder.Core.Closing.Add("sample.flush", async cancel => await log.FlushAsync(cancel), SampleOwner.Name);</code></example>
+    /// <example><code>
+    /// builder.Core.Closing.Add("sample.flush", async cancel => await log.FlushAsync(cancel), SampleOwner.Name);
+    /// </code></example>
     public void Add(string name, Func<CancellationToken, Task> work, string owner)
     {
         ArgumentNullException.ThrowIfNull(work);
@@ -69,7 +86,8 @@ public sealed class ClosingWorkRegistry
         _Append(new Piece(name, work, owner, owner, null));
     }
 
-    /// <summary>Registers a plugin's piece at its commit; its owner key is the unique plugin name, so two plugins with the same UI name
+    /// <summary>Registers a plugin's piece at its commit; its owner key is the unique plugin name, so two plugins with
+    /// the same UI name
     /// never collide.</summary>
     /// <param name="name">The name; the builder checked its rule and its uniqueness inside the plugin.</param>
     /// <param name="work">The work.</param>
@@ -86,7 +104,8 @@ public sealed class ClosingWorkRegistry
     /// <summary>Why a name cannot name a piece of closing work, or null when it can.</summary>
     /// <param name="name">The name.</param>
     /// <returns>The sentence, or <see langword="null"/>.</returns>
-    /// <remarks>Security: the name is written into log lines and into the line of a forced end; a control character could forge a
+    /// <remarks>Security: the name is written into log lines and into the line of a forced end; a control character
+    /// could forge a
     /// line. Rejected: escaping it (the name is the application's or plugin's own identifier, never input).</remarks>
     internal static string? NameProblem(string? name)
     {
@@ -140,21 +159,25 @@ public sealed class ClosingWorkRegistry
 
     #region Run
 
-    /// <summary>Runs every piece one after another in registration order, each bounded by <paramref name="limit"/>; a disabled
+    /// <summary>Runs every piece one after another in registration order, each bounded by <paramref name="limit"/>; a
+    /// disabled
     /// plugin's pieces are left out. Sets the step of <paramref name="progress"/> before each piece.</summary>
     /// <param name="limit">Live <c>app.closingWait</c>, read once per piece.</param>
     /// <param name="messages">Where an overrun (Warning) and a failure (Error) are reported.</param>
     /// <param name="progress">The shutdown progress of the run.</param>
-    /// <param name="cancellationToken">Ends the closing work early: the running piece's token is cancelled and the call throws.</param>
+    /// <param name="cancellationToken">Ends the closing work early: the running piece's token is cancelled and the call
+    /// throws.</param>
     /// <returns>A task that completes when every piece ended or was left.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    internal async Task RunAsync(Limit limit, IMessageSink messages, ShutdownProgress progress, CancellationToken cancellationToken)
+    internal async Task RunAsync(Limit limit, IMessageSink messages, ShutdownProgress progress,
+        CancellationToken cancellationToken)
     {
         Piece[] pieces = Volatile.Read(ref _Pieces);
         PluginContainment? containment = Volatile.Read(ref _Containment);
         foreach (Piece piece in pieces)
         {
-            // A disabled plugin's code runs no more (its commands and close lines are left out the same way); it was named when it
+            // A disabled plugin's code runs no more (its commands and close lines are left out the same way); it was
+            // named when it
             // was disabled.
             if (piece.PluginName is { } plugin && containment is not null && containment.IsDisabled(plugin, out _))
             {
@@ -173,16 +196,19 @@ public sealed class ClosingWorkRegistry
     /// <param name="cancellationToken">The caller's token.</param>
     /// <returns>A task that completes when the piece ended or was left.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    private static async Task _RunOneAsync(Piece piece, Limit limit, IMessageSink messages, CancellationToken cancellationToken)
+    private static async Task _RunOneAsync(Piece piece, Limit limit, IMessageSink messages,
+        CancellationToken cancellationToken)
     {
-        // The limit is read once for this piece; the hit sentence names the value this decision used. The range ends at 10 min, so the
+        // The limit is read once for this piece; the hit sentence names the value this decision used. The range ends at
+        // 10 min, so the
         // conversion cannot overflow.
         LimitValue value = limit.Value;
         TimeSpan wait = value.IsOff
             ? Timeout.InfiniteTimeSpan
             : TimeSpan.FromMilliseconds(value.Value);
 
-        // The piece's own token: cancelled at the limit, and with the caller's token. Pool thread: a piece that blocks before it returns
+        // The piece's own token: cancelled at the limit, and with the caller's token. Pool thread: a piece that blocks
+        // before it returns
         // its task must not block the shutdown beyond the limit.
         CancellationTokenSource pieceCancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (!value.IsOff)
@@ -198,7 +224,8 @@ public sealed class ClosingWorkRegistry
         }
         catch (TimeoutException exception) when (task.Exception?.InnerException != exception)
         {
-            // Overrun (the wait's timeout, not a TimeoutException of the piece itself): the piece is left with its token cancelled by
+            // Overrun (the wait's timeout, not a TimeoutException of the piece itself): the piece is left with its
+            // token cancelled by
             // the limit's timer; its source stays alive with it.
             left = true;
             _ObserveLater(task);
@@ -218,7 +245,8 @@ public sealed class ClosingWorkRegistry
         }
         catch (Exception exception)
         {
-            // Catch everything: the piece is foreign code at a top-level boundary of the shutdown; one piece must not stop the others.
+            // Catch everything: the piece is foreign code at a top-level boundary of the shutdown; one piece must not
+            // stop the others.
             messages.Emit(MessageType.Error, _Source,
                 Invariant($"Closing work {piece.Name} of {piece.Owner} failed: {SafeExceptionText.Message(exception)}"), exception);
         }
@@ -236,12 +264,15 @@ public sealed class ClosingWorkRegistry
     /// <param name="work">The work.</param>
     /// <param name="cancellationToken">The piece's token.</param>
     /// <returns>The work's task.</returns>
-    private static Task _Start(Func<CancellationToken, Task> work, CancellationToken cancellationToken) => work(cancellationToken)
+    private static Task _Start(Func<CancellationToken, Task> work, CancellationToken cancellationToken) => work(
+        cancellationToken)
         ?? Task.FromException(new InvalidOperationException("The closing work returned no task."));
 
-    /// <summary>Observes the fault of a left piece, so its exception never surfaces as an unobserved task exception.</summary>
+    /// <summary>Observes the fault of a left piece, so its exception never surfaces as an unobserved task
+    /// exception.</summary>
     /// <param name="task">The left piece.</param>
-    private static void _ObserveLater(Task task) => _ = task.ContinueWith(static ended => _ = ended.Exception, CancellationToken.None,
+    private static void _ObserveLater(Task task) => _ = task.ContinueWith(static ended => _ = ended.Exception,
+        CancellationToken.None,
         TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     #endregion
@@ -254,7 +285,8 @@ public sealed class ClosingWorkRegistry
     /// <param name="owner">The owner named in messages.</param>
     /// <param name="ownerKey">The key of the name's uniqueness: the owner, or the unique plugin name.</param>
     /// <param name="pluginName">The unique plugin name, or null for the application's pieces.</param>
-    private sealed class Piece(string name, Func<CancellationToken, Task> work, string owner, string ownerKey, string? pluginName)
+    private sealed class Piece(string name, Func<CancellationToken, Task> work, string owner, string ownerKey,
+        string? pluginName)
     {
         /// <summary>The name.</summary>
         internal string Name { get; } = name;

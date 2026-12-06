@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// Typed reads of option settings for the source and exporter registrations. Core already parsed and bounded every option
-/// text when the settings were applied, so a missing setting is a programming error (the registration reads a name its own
-/// <c>RegisterOptions</c> never registered) and throws instead of silently using a made-up default. Stateless; thread-safe.
+/// Typed reads of option settings for the source and exporter registrations. Core already parsed and bounded every
+/// option
+/// text when the settings were applied, so a missing setting is a programming error (the registration reads a name its
+/// own
+/// <c>RegisterOptions</c> never registered) and throws instead of silently using a made-up default. Stateless;
+/// thread-safe.
 /// </summary>
 internal static class OptionValues
 {
@@ -66,9 +70,12 @@ internal static class OptionValues
         ?? throw _NotRegistered(name, "enumeration");
 
     /// <summary>
-    /// Reads the registered number of the current value of an enumeration option. A registration whose pairs use the numbers of
-    /// a library enum (for example the DuckDB storage version) casts this number back to that enum, so the pairs and the enum
-    /// cannot drift apart silently: a number outside the enum is refused by the library builder, never mapped to a default.
+    /// Reads the registered number of the current value of an enumeration option. A registration whose pairs use the
+    /// numbers of
+    /// a library enum (for example the DuckDB storage version) casts this number back to that enum, so the pairs and
+    /// the enum
+    /// cannot drift apart silently: a number outside the enum is refused by the library builder, never mapped to a
+    /// default.
     /// </summary>
     /// <param name="options">The applied option settings of the request.</param>
     /// <param name="name">Option name as registered.</param>
@@ -82,7 +89,8 @@ internal static class OptionValues
 
     #region Private Helpers
 
-    /// <summary>Creates the exception for an option that the registration did not register with the expected type.</summary>
+    /// <summary>Creates the exception for an option that the registration did not register with the expected
+    /// type.</summary>
     private static InvalidOperationException _NotRegistered(string name, string type) =>
         new(Invariant($"The option '{name}' is not registered as a {type} setting."));
 

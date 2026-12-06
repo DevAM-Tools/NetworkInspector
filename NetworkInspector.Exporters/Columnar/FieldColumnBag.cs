@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Columnar;
 
@@ -15,19 +16,23 @@ namespace NetworkInspector.Exporters.Columnar;
 /// <para>
 /// <b>Retention:</b> a bag keeps its rows until the batch is flushed, while the packet buffers behind the values may be
 /// recycled. Scalars, strings and the fixed-size addresses are self-contained (inline or immutable), but a
-/// <see cref="FieldType.Bytes"/> value can alias a caller's array, so it is copied into the batch's <see cref="BatchByteArena"/>
+/// <see cref="FieldType.Bytes"/> value can alias a caller's array, so it is copied into the batch's
+/// <see cref="BatchByteArena"/>
 /// on <see cref="Add"/> (no <c>byte[]</c> per value). The Parquet sink, which needs arrays for its byte column, reads
-/// <see cref="BytesValues"/>, which builds them on demand; the DuckDB sink and the PBF columnar builder read <see cref="GetBlob"/> and
+/// <see cref="BytesValues"/>, which builds them on demand; the DuckDB sink and the PBF columnar builder read
+/// <see cref="GetBlob"/> and
 /// allocate nothing.
 /// </para>
 /// <para>
 /// <b>Addresses:</b> the five fixed-size address types (MAC, IPv4, IPv6, EUI-64, UUID) are kept as the inline
 /// <see cref="FieldValueData"/> they arrived as, and a sink reads the integer value of each row through
-/// <see cref="FixedValueSpan"/> and the typed accessors of <see cref="FieldValueData"/>; no byte form of an address exists in the
+/// <see cref="FixedValueSpan"/> and the typed accessors of <see cref="FieldValueData"/>; no byte form of an address
+/// exists in the
 /// bag. Sync: EXPORTER_GUIDE.md § Rebuilding the display line (the stored integer forms).
 /// </para>
 /// <para>
-/// <b>Size estimate:</b> <see cref="EstimatedSizeBytes"/> is a deliberately cheap approximation used only to decide when
+/// <b>Size estimate:</b> <see cref="EstimatedSizeBytes"/> is a deliberately cheap approximation used only to decide
+/// when
 /// a block is full: 8 bytes for the two id columns plus the payload size (strings count 2 bytes per char plus 4 bytes
 /// of overhead). It ignores list growth slack and object headers, so it is neither exact nor a limit.
 /// </para>
@@ -40,13 +45,15 @@ internal sealed class FieldColumnBag
     #region Configuration and state
 
     // Parallel row lists: row i of every populated list belongs together (packet id, position, value, custom strings).
-    // Only the value list of the bag's FieldType grows; the others stay empty. The 256 initial capacity of the id lists is
+    // Only the value list of the bag's FieldType grows; the others stay empty. The 256 initial capacity of the id lists
+    // is
     // a sizing hint, not a limit.
 
     /// <summary>Owning packet id per row.</summary>
     private readonly List<int> _PacketIds = new(256);
 
-    /// <summary>Position per row: the topology node id (hierarchy shape) or the occurrence number (flat shapes).</summary>
+    /// <summary>Position per row: the topology node id (hierarchy shape) or the occurrence number (flat
+    /// shapes).</summary>
     private readonly List<int> _Positions = new(256);
 
     /// <summary>Values of a <see cref="FieldType.Bool"/> bag, one per row.</summary>
@@ -61,24 +68,29 @@ internal sealed class FieldColumnBag
     /// <summary>Values of an <see cref="FieldType.F64"/> bag, one per row.</summary>
     private readonly List<double> _F64Values = new();
 
-    /// <summary>Values of a <see cref="FieldType.Timestamp"/> bag in nanoseconds since the Unix epoch, one per row.</summary>
+    /// <summary>Values of a <see cref="FieldType.Timestamp"/> bag in nanoseconds since the Unix epoch, one per
+    /// row.</summary>
     private readonly List<long> _TimestampValues = new();
 
     /// <summary>Values of a <see cref="FieldType.String"/> bag, one per row.</summary>
     private readonly List<string?> _StringValues = new();
 
-    /// <summary>Locations of the <see cref="FieldType.Bytes"/> payloads in the batch's <see cref="BatchByteArena"/>, one per row.</summary>
+    /// <summary>Locations of the <see cref="FieldType.Bytes"/> payloads in the batch's <see cref="BatchByteArena"/>,
+    /// one per row.</summary>
     private readonly List<ArenaRef> _ByteRefs = new();
 
     /// <summary>
-    /// Address values (MAC, IPv4, IPv6, EUI-64, UUID) stored inline as <see cref="FieldValueData"/>, one per row, so no heap
+    /// Address values (MAC, IPv4, IPv6, EUI-64, UUID) stored inline as <see cref="FieldValueData"/>, one per row, so no
+    /// heap
     /// object is needed while accumulating and the sink reads the integer form straight from the struct.
     /// </summary>
     private readonly List<FieldValueData> _AddressValues = new();
 
     /// <summary>
-    /// <c>byte[]</c> copies of the first rows of a <see cref="FieldType.Bytes"/> bag, built by <see cref="BytesValues"/> on demand
-    /// for the sink that needs arrays. A cache of <see cref="_ByteRefs"/>: it never holds more rows than the bag and is cleared with it.
+    /// <c>byte[]</c> copies of the first rows of a <see cref="FieldType.Bytes"/> bag, built by
+    /// <see cref="BytesValues"/> on demand
+    /// for the sink that needs arrays. A cache of <see cref="_ByteRefs"/>: it never holds more rows than the bag and is
+    /// cleared with it.
     /// </summary>
     private readonly List<byte[]?> _BytesValues = new();
 
@@ -91,16 +103,19 @@ internal sealed class FieldColumnBag
     /// <summary>Custom text per row; null when absent.</summary>
     private readonly List<string?> _CustomTexts = new();
 
-    /// <summary>Running size estimate in bytes (see the class remarks); updated by <see cref="Add"/>, cleared by <see cref="Reset"/>.</summary>
+    /// <summary>Running size estimate in bytes (see the class remarks); updated by <see cref="Add"/>, cleared by
+    /// <see cref="Reset"/>.</summary>
     private long _EstimatedSizeAccumulator { get; set; }
 
-    /// <summary>The value of <see cref="_EstimatedSizeAccumulator"/> before the last row was added (see <see cref="ReplaceLast"/>).</summary>
+    /// <summary>The value of <see cref="_EstimatedSizeAccumulator"/> before the last row was added (see
+    /// <see cref="ReplaceLast"/>).</summary>
     private long _LastRowSizeBefore;
 
     /// <summary>Creates a column bag for the given field.</summary>
     /// <param name="fieldIdValue">The field identifier this bag accumulates values for.</param>
     /// <param name="fieldType">The field's declared value type (from field metadata).</param>
-    /// <param name="arena">Byte store of the owning batch; <see cref="FieldType.Bytes"/> values are copied into it.</param>
+    /// <param name="arena">Byte store of the owning batch; <see cref="FieldType.Bytes"/> values are copied into
+    /// it.</param>
     /// <exception cref="ArgumentNullException"><paramref name="arena"/> is null.</exception>
     internal FieldColumnBag(int fieldIdValue, FieldType fieldType, BatchByteArena arena)
     {
@@ -130,7 +145,8 @@ internal sealed class FieldColumnBag
     internal IReadOnlyList<int> PacketIds => _PacketIds;
 
     /// <summary>
-    /// Positions, one per row, scoped to <see cref="PacketIds"/>: the topology node id in the hierarchy shape, the occurrence
+    /// Positions, one per row, scoped to <see cref="PacketIds"/>: the topology node id in the hierarchy shape, the
+    /// occurrence
     /// number of the value in its packet in the flat shapes. The shape of the owning batch says which of the two it is.
     /// </summary>
     internal IReadOnlyList<int> Positions => _Positions;
@@ -153,11 +169,15 @@ internal sealed class FieldColumnBag
     /// <summary>Values for a <see cref="FieldType.String"/> bag.</summary>
     internal IReadOnlyList<string?> StringValues => _StringValues;
 
-    /// <summary>Values for a <see cref="FieldType.Bytes"/> bag as arrays, one per row; empty for every other type.</summary>
+    /// <summary>Values for a <see cref="FieldType.Bytes"/> bag as arrays, one per row; empty for every other
+    /// type.</summary>
     /// <remarks>
-    /// Built on first access from the arena and cached until <see cref="Reset"/>; rows added later are appended on the next
-    /// access. This costs one array per row, so a sink that can read spans uses <see cref="GetBlob"/> instead (the DuckDB sink and
-    /// the PBF columnar builder do). The address types have no array form: they are read through <see cref="FixedValueSpan"/>.
+    /// Built on first access from the arena and cached until <see cref="Reset"/>; rows added later are appended on the
+    /// next
+    /// access. This costs one array per row, so a sink that can read spans uses <see cref="GetBlob"/> instead (the
+    /// DuckDB sink and
+    /// the PBF columnar builder do). The address types have no array form: they are read through
+    /// <see cref="FixedValueSpan"/>.
     /// </remarks>
     internal IReadOnlyList<byte[]?> BytesValues
     {
@@ -175,7 +195,8 @@ internal sealed class FieldColumnBag
     internal IReadOnlyList<string?> CustomTexts => _CustomTexts;
 
     // Span views for the flush loops of a sink: indexing a span avoids an interface call per cell. A span is valid only
-    // while the bag is not modified (a list that grows moves its array), so a sink takes them inside WriteBatch, where the
+    // while the bag is not modified (a list that grows moves its array), so a sink takes them inside WriteBatch, where
+    // the
     // batch is not written to (see ColumnarPacketBatch thread safety).
 
     /// <summary>Span view of <see cref="PacketIds"/>.</summary>
@@ -209,19 +230,22 @@ internal sealed class FieldColumnBag
     internal ReadOnlySpan<string?> CustomTextSpan => CollectionsMarshal.AsSpan(_CustomTexts);
 
     /// <summary>
-    /// Span view of the address values of a MAC, IPv4, IPv6, EUI-64, or UUID bag, one entry per row; empty for every other type.
+    /// Span view of the address values of a MAC, IPv4, IPv6, EUI-64, or UUID bag, one entry per row; empty for every
+    /// other type.
     /// A sink reads the integer form of row <c>i</c> with the typed accessor that matches <see cref="FieldType"/>
     /// (<see cref="FieldValueData.TryGetAsIPv4"/>, <see cref="FieldValueData.TryGetAsMacAddress"/>, and so on).
     /// </summary>
     /// <remarks>
-    /// Perf: the entries are read in place (<c>ref readonly</c>), so the 24-byte structs are not copied per row. Same validity rule
+    /// Perf: the entries are read in place (<c>ref readonly</c>), so the 24-byte structs are not copied per row. Same
+    /// validity rule
     /// as the other span views: valid only while the bag is not modified.
     /// </remarks>
     internal ReadOnlySpan<FieldValueData> FixedValueSpan => CollectionsMarshal.AsSpan(_AddressValues);
 
     /// <summary>
     /// Appends <c>byte[]</c> copies of the rows that <see cref="_BytesValues"/> does not hold yet. Idempotent and
-    /// incremental: the source is never consumed, so a second call with no new rows does nothing, and rows added later are
+    /// incremental: the source is never consumed, so a second call with no new rows does nothing, and rows added later
+    /// are
     /// appended in row order.
     /// </summary>
     private void _MaterializeBytesValues()
@@ -241,7 +265,8 @@ internal sealed class FieldColumnBag
     /// A view of the batch's arena; empty for an empty value. It is valid until the bag or the arena changes.
     /// </returns>
     /// <remarks>
-    /// Omitted validation: the bag's type is not checked; only a <see cref="FieldType.Bytes"/> bag has arena rows, so another type
+    /// Omitted validation: the bag's type is not checked; only a <see cref="FieldType.Bytes"/> bag has arena rows, so
+    /// another type
     /// fails on the row index (the sinks pick the loop by <see cref="FieldType"/> before they call this).
     /// Writable only because the appender API of DuckDB.NET takes <c>Span&lt;byte&gt;</c>; callers must not write.
     /// </remarks>
@@ -255,12 +280,15 @@ internal sealed class FieldColumnBag
     /// Appends one row from a Core <see cref="FieldValueData"/> payload plus optional custom strings.
     /// </summary>
     /// <param name="packetId">The owning packet's identifier.</param>
-    /// <param name="position">Node id of the field within the packet (hierarchy shape) or occurrence number (flat shapes).</param>
+    /// <param name="position">Node id of the field within the packet (hierarchy shape) or occurrence number (flat
+    /// shapes).</param>
     /// <param name="data">Payload; <see cref="FieldValueData.Type"/> must match <see cref="FieldType"/>.</param>
-    /// <param name="customRepresentation">Optional custom representation (already filtered by the export content).</param>
+    /// <param name="customRepresentation">Optional custom representation (already filtered by the export
+    /// content).</param>
     /// <param name="customText">Optional custom text (already filtered by the export content).</param>
     /// <exception cref="InvalidOperationException">
-    /// The value type of <paramref name="data"/> does not match <see cref="FieldType"/>, or the bag's type has no column.
+    /// The value type of <paramref name="data"/> does not match <see cref="FieldType"/>, or the bag's type has no
+    /// column.
     /// Nothing is added in that case.
     /// </exception>
     /// <remarks>
@@ -274,7 +302,8 @@ internal sealed class FieldColumnBag
         string? customRepresentation,
         string? customText)
     {
-        // The size before this row is remembered at the end of a successful add (a rejected value must not move it), so that
+        // The size before this row is remembered at the end of a successful add (a rejected value must not move it), so
+        // that
         // ReplaceLast can cut exactly this row off again without a second size computation.
         long sizeBeforeRow = _EstimatedSizeAccumulator;
 
@@ -332,7 +361,8 @@ internal sealed class FieldColumnBag
                 _EstimatedSizeAccumulator += 16;
                 break;
             case FieldType.String:
-                // A deferred string whose formatter threw fails the packet with the cause; any other mismatch is a broken column type.
+                // A deferred string whose formatter threw fails the packet with the cause; any other mismatch is a
+                // broken column type.
                 if (!ExportTextReader.TryReadString(in data, out string stringValue))
                 {
                     ThrowBrokenColumnType(FieldIdValue, FieldType.String, data.Type);
@@ -344,7 +374,8 @@ internal sealed class FieldColumnBag
                 break;
             case FieldType.Bytes:
             {
-                // Owned copy in the arena: the value may alias a recycled packet buffer, and the bag outlives the packet until
+                // Owned copy in the arena: the value may alias a recycled packet buffer, and the bag outlives the
+                // packet until
                 // flush. The arena hands out ranges of pooled chunks, so no byte[] is allocated per value.
                 if (!data.TryGetAsBytes(out ReadOnlyMemory<byte> bytes))
                 {
@@ -357,9 +388,12 @@ internal sealed class FieldColumnBag
                 _EstimatedSizeAccumulator += 8 + reference.Length;
                 break;
             }
-            // Fixed-size address types (MAC, IPv4, IPv6, EUI-64, UUID): the type is validated here, but the value is kept
-            // as the inline FieldValueData and a sink turns it into its integer form when it flushes (FixedValueSpan). Perf: no
-            // heap object per value while accumulating; the struct holds the address inline (no reference to a packet buffer),
+            // Fixed-size address types (MAC, IPv4, IPv6, EUI-64, UUID): the type is validated here, but the value is
+            // kept
+            // as the inline FieldValueData and a sink turns it into its integer form when it flushes (FixedValueSpan).
+            // Perf: no
+            // heap object per value while accumulating; the struct holds the address inline (no reference to a packet
+            // buffer),
             // so retaining it after the packet is recycled is safe. Estimates are 8 (ids) + address size.
             case FieldType.MacAddress:
                 if (!data.TryGetAsMacAddress(out _))
@@ -426,7 +460,8 @@ internal sealed class FieldColumnBag
     }
 
     /// <summary>
-    /// Reports a value whose type does not match its column: a broken invariant (a bag is created for one field type and the
+    /// Reports a value whose type does not match its column: a broken invariant (a bag is created for one field type
+    /// and the
     /// export core only adds values of that type), never an expected failure.
     /// </summary>
     /// <param name="fieldIdValue">The field id of the bag.</param>
@@ -434,9 +469,12 @@ internal sealed class FieldColumnBag
     /// <param name="actual">The type of the rejected value.</param>
     /// <exception cref="InvalidOperationException">Always; nothing was added to the bag before this call.</exception>
     /// <remarks>
-    /// Perf: the throw sits in this separate method so the per-value paths (<see cref="Add"/> and the sinks' flush loops, which
-    /// read values through the same typed accessors) contain no throw site, which keeps them small enough to inline and keeps the
-    /// message formatting off the hot path. The Exporters assembly has no shared throw-helper class, and the one of Core is
+    /// Perf: the throw sits in this separate method so the per-value paths (<see cref="Add"/> and the sinks' flush
+    /// loops, which
+    /// read values through the same typed accessors) contain no throw site, which keeps them small enough to inline and
+    /// keeps the
+    /// message formatting off the hot path. The Exporters assembly has no shared throw-helper class, and the one of
+    /// Core is
     /// internal to Core.
     /// </remarks>
     [DoesNotReturn]
@@ -445,7 +483,8 @@ internal sealed class FieldColumnBag
         throw new InvalidOperationException(
             Invariant($"Field {fieldIdValue}: expected {expected} but value type was {actual}."));
 
-    /// <summary>Reports a bag whose declared type has no column; a broken invariant of the batch, see <see cref="ThrowBrokenColumnType"/>.</summary>
+    /// <summary>Reports a bag whose declared type has no column; a broken invariant of the batch, see
+    /// <see cref="ThrowBrokenColumnType"/>.</summary>
     /// <param name="fieldIdValue">The field id of the bag.</param>
     /// <param name="fieldType">The unsupported declared type.</param>
     /// <exception cref="InvalidOperationException">Always.</exception>
@@ -455,7 +494,8 @@ internal sealed class FieldColumnBag
         throw new InvalidOperationException(
             Invariant($"Field {fieldIdValue} has unsupported column type {fieldType}."));
 
-    /// <summary>ReplaceLast was called on a bag without a row: a broken invariant of the staging, reported from a cold helper.</summary>
+    /// <summary>ReplaceLast was called on a bag without a row: a broken invariant of the staging, reported from a cold
+    /// helper.</summary>
     /// <param name="fieldIdValue">The field id of the bag.</param>
     /// <exception cref="InvalidOperationException">Always.</exception>
     [DoesNotReturn]
@@ -465,17 +505,22 @@ internal sealed class FieldColumnBag
 
     /// <summary>
     /// Overwrites the value (and the texts) of the last row, which belongs to the packet being staged
-    /// (<see cref="Occurrences.Last"/>). The row count does not change; the size estimate is adjusted by the difference. A bytes
+    /// (<see cref="Occurrences.Last"/>). The row count does not change; the size estimate is adjusted by the
+    /// difference. A bytes
     /// payload is appended to the arena again; the old bytes stay unused until the batch resets (bounded by the batch).
     /// </summary>
     /// <param name="data">The new payload; its type must match <see cref="FieldType"/>.</param>
     /// <param name="customRepresentation">Custom representation of the new value, or <see langword="null"/>.</param>
     /// <param name="customText">Custom text of the new value, or <see langword="null"/>.</param>
-    /// <exception cref="InvalidOperationException">The bag has no row, or the value type does not match the column.</exception>
+    /// <exception cref="InvalidOperationException">The bag has no row, or the value type does not match the
+    /// column.</exception>
     /// <remarks>
-    /// Implemented as "cut off the last row, add the new one": the packet id and the position of the row stay, so the row keeps
-    /// its place in every parallel list. If the new value is rejected, the old row is already gone; the caller (the batch's
-    /// staging) then fails the whole packet and rolls back to the marks it took before the packet, so no half row survives.
+    /// Implemented as "cut off the last row, add the new one": the packet id and the position of the row stay, so the
+    /// row keeps
+    /// its place in every parallel list. If the new value is rejected, the old row is already gone; the caller (the
+    /// batch's
+    /// staging) then fails the whole packet and rolls back to the marks it took before the packet, so no half row
+    /// survives.
     /// </remarks>
     internal void ReplaceLast(in FieldValueData data, string? customRepresentation, string? customText)
     {
@@ -497,14 +542,16 @@ internal sealed class FieldColumnBag
     }
 
     /// <summary>
-    /// Sets the custom texts of row <paramref name="row"/>; used when deferred texts are evaluated at the end of a packet.
+    /// Sets the custom texts of row <paramref name="row"/>; used when deferred texts are evaluated at the end of a
+    /// packet.
     /// </summary>
     /// <param name="row">Row index, from 0 to <see cref="RowCount"/> - 1.</param>
     /// <param name="customRepresentation">The custom representation, or <see langword="null"/>.</param>
     /// <param name="customText">The custom text, or <see langword="null"/>.</param>
     internal void SetTexts(int row, string? customRepresentation, string? customText)
     {
-        // The size estimate follows the strings: the old ones are subtracted, the new ones added, so the running total stays
+        // The size estimate follows the strings: the old ones are subtracted, the new ones added, so the running total
+        // stays
         // equal to the sum of the rows (the debug check in the batch's Reset compares exactly that).
         _EstimatedSizeAccumulator -= _EstimateStringBytes(_CustomRepresentations[row]);
         _EstimatedSizeAccumulator -= _EstimateStringBytes(_CustomTexts[row]);
@@ -514,7 +561,8 @@ internal sealed class FieldColumnBag
         _EstimatedSizeAccumulator += _EstimateStringBytes(customText);
     }
 
-    /// <summary>The estimated size of a custom string: 2 bytes per char plus 4 bytes of overhead; 0 for an absent string.</summary>
+    /// <summary>The estimated size of a custom string: 2 bytes per char plus 4 bytes of overhead; 0 for an absent
+    /// string.</summary>
     /// <param name="value">The string, or <see langword="null"/>.</param>
     /// <returns>The estimate in bytes.</returns>
     private static long _EstimateStringBytes(string? value) =>
@@ -532,15 +580,19 @@ internal sealed class FieldColumnBag
     /// packet leaves no partial rows behind.
     /// </summary>
     /// <param name="rowCount">Number of rows to keep; must be between 0 and <see cref="RowCount"/>.</param>
-    /// <param name="estimatedSizeBytes">The value of <see cref="EstimatedSizeBytes"/> when the bag held exactly those rows.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rowCount"/> is negative or larger than <see cref="RowCount"/>.</exception>
+    /// <param name="estimatedSizeBytes">The value of <see cref="EstimatedSizeBytes"/> when the bag held exactly those
+    /// rows.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rowCount"/> is negative or larger than
+    /// <see cref="RowCount"/>.</exception>
     internal void TruncateTo(int rowCount, long estimatedSizeBytes)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rowCount);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(rowCount, RowCount);
 
-        // Every parallel list is cut back to the kept row count; a list that never received a row is shorter and stays as
-        // it is. The array cache is cut too, so it never holds a row that no longer exists. The arena is not touched here:
+        // Every parallel list is cut back to the kept row count; a list that never received a row is shorter and stays
+        // as
+        // it is. The array cache is cut too, so it never holds a row that no longer exists. The arena is not touched
+        // here:
         // the batch truncates it to the position it marked before the packet.
         _TrimTo(_PacketIds, rowCount);
         _TrimTo(_Positions, rowCount);

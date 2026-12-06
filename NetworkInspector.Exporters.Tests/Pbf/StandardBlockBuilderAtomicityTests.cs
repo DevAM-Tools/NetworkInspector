@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
 /// <summary>
-/// Atomicity tests for <see cref="StandardBlockBuilder.AddPacket"/>: a packet that fails part-way must leave no trace in
-/// the block. Each test builds the same block twice, once with a failing packet in between and once without, and requires
+/// Atomicity tests for <see cref="StandardBlockBuilder.AddPacket"/>: a packet that fails part-way must leave no trace
+/// in
+/// the block. Each test builds the same block twice, once with a failing packet in between and once without, and
+/// requires
 /// identical bytes.
 /// </summary>
 internal sealed class StandardBlockBuilderAtomicityTests
 {
-    /// <summary>Builds the block of the given packets; <paramref name="failing"/> packets are offered but must be rejected.</summary>
+    /// <summary>Builds the block of the given packets; <paramref name="failing"/> packets are offered but must be
+    /// rejected.</summary>
     private static byte[] _BuildBlock(int maxFieldId, IEnumerable<(Packet Packet, bool Failing)> sequence)
     {
         StandardBlockBuilder builder = new(maxFieldId, ExportContents.Full);
@@ -51,7 +55,8 @@ internal sealed class StandardBlockBuilderAtomicityTests
 
         // The text field id is the first id outside the range, so the failing packet is serialized up to the text field
         // (container and number are marked as seen) and then rejected. Both packets carry the number 7: had the failed
-        // packet's value stayed in the same-as-previous state, the good packet would omit it, and a reader would find no
+        // packet's value stayed in the same-as-previous state, the good packet would omit it, and a reader would find
+        // no
         // value there.
         int maxFieldId = factory.TextFieldId.Value;
 

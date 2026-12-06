@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -14,7 +15,8 @@ internal static class IPv6ExtensionLayerHelpers
     internal const int NextHeaderOffset = 0;
 
     /// <summary>Writes the minimal 8-byte options-style ext header into <paramref name="dst"/>.</summary>
-    /// <param name="dst">Destination span; must be at least <see cref="IPv6OptionsExtensionHeader.Size"/> bytes.</param>
+    /// <param name="dst">Destination span; must be at least <see cref="IPv6OptionsExtensionHeader.Size"/>
+    /// bytes.</param>
     /// <param name="explicitNextHeader">
     /// Explicit NextHeader value; <c>0</c> here means "patch from inner layer"
     /// (real value 0 = HopByHop is unreachable from a chain that already

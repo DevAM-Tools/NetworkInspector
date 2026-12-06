@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace BrokenInventory.Application;
 
-/// <summary>A test application whose embedded license inventory is cut in the middle of an entry: the popup shows the problem and
+/// <summary>A test application whose embedded license inventory is cut in the middle of an entry: the popup shows the
+/// problem and
 /// refuses acceptance.</summary>
 public static class Program
 {

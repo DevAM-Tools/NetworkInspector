@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tables;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.Core.Tables;
 /// The first parser that accepts the data wins (<see cref="TryMatch"/>).
 /// <para>
 /// Order matters: entries are tested in registration order, so an earlier registration wins over a later one when both
-/// accept the same data. Lifecycle and thread safety: like <see cref="ProtocolTable"/>, the table is filled during stack
+/// accept the same data. Lifecycle and thread safety: like <see cref="ProtocolTable"/>, the table is filled during
+/// stack
 /// building (single-threaded) and only read afterwards; it has no synchronization, concurrent readers are safe because
 /// nothing mutates it after building, and registering while another thread reads is not supported. The parsers' own
 /// <c>Test</c> implementations must be safe to call concurrently.
@@ -47,19 +49,23 @@ internal sealed class HeuristicProtocolTable
     internal bool IsEmpty => _Entries.Count == 0;
 
     /// <summary>Appends a parser; it is tested after every parser registered before it. Build phase only.</summary>
-    /// <param name="entry">The parser entry; not validated here (the builder creates it from a non-null parser).</param>
+    /// <param name="entry">The parser entry; not validated here (the builder creates it from a non-null
+    /// parser).</param>
     internal void AddEntry(HeuristicParserEntry entry) => _Entries.Add(entry);
 
     /// <summary>The registered entries in test order (a live view, not a copy).</summary>
     internal IReadOnlyList<HeuristicParserEntry> Entries => _Entries;
 
     /// <summary>
-    /// Tests data against all parsers in registration order and reports the first match. Runs per packet for protocols that
-    /// detect their payload heuristically, hence an indexed loop over the list (no enumerator allocation) and no allocation at
+    /// Tests data against all parsers in registration order and reports the first match. Runs per packet for protocols
+    /// that
+    /// detect their payload heuristically, hence an indexed loop over the list (no enumerator allocation) and no
+    /// allocation at
     /// all.
     /// </summary>
     /// <param name="data">The bytes to test.</param>
-    /// <param name="protocolId">The protocol of the first parser that accepted <paramref name="data"/>; <see cref="ProtocolId.Invalid"/> when none did.</param>
+    /// <param name="protocolId">The protocol of the first parser that accepted <paramref name="data"/>;
+    /// <see cref="ProtocolId.Invalid"/> when none did.</param>
     /// <returns><see langword="true"/> when a parser matched.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryMatch(ReadOnlyMemory<byte> data, out ProtocolId protocolId)

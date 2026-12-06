@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -104,7 +105,8 @@ internal sealed class SessionFrameCacheTests
     /// <summary>
     /// Proves end-to-end spilling <see cref="CachedFrameSource"/> integration inside <see cref="Session"/>:
     /// forward-only source ingesting 4+ MiB under a 1 MiB RAM budget, listener &amp; value cache,
-    /// <see cref="ISessionReader.TryGetPacket"/> / <see cref="ISessionReader.ReadPackets"/>, <see cref="ISession.TryRestart"/>
+    /// <see cref="ISessionReader.TryGetPacket"/> / <see cref="ISessionReader.ReadPackets"/>,
+    /// <see cref="ISession.TryRestart"/>
     /// across spilled frames, and clean spill-file removal on <see cref="ISession.Shutdown()"/>.
     /// </summary>
     [Test]
@@ -138,7 +140,8 @@ internal sealed class SessionFrameCacheTests
                 },
             };
 
-            bool added = session.TryAddFrameSource(streamSource, addOptions, out FrameSourceInfo? srcInfo, out SessionFailure? addFailure);
+            bool added = session.TryAddFrameSource(streamSource, addOptions, out FrameSourceInfo? srcInfo,
+                out SessionFailure? addFailure);
             await Assert.That(added).IsTrue();
             await Assert.That(srcInfo).IsNotNull();
             await Assert.That(addFailure).IsNull();
@@ -192,7 +195,8 @@ internal sealed class SessionFrameCacheTests
         await Assert.That(Directory.GetFileSystemEntries(spillDir)).IsEmpty();
     }
 
-    /// <summary>Verifies <see cref="Session"/> binds profile <c>cache.memoryBudget</c> from the stack's settings manager.</summary>
+    /// <summary>Verifies <see cref="Session"/> binds profile <c>cache.memoryBudget</c> from the stack's settings
+    /// manager.</summary>
     [Test]
     public async Task SessionBindsLiveCacheLimitsFromStackSettings()
     {
@@ -240,7 +244,8 @@ internal sealed class SessionFrameCacheTests
     }
 
     /// <summary>
-    /// Compiles and runs the <see cref="Session"/> disk-spill sample from <c>docs/guides/spilling-frame-cache.md</c> § 2.
+    /// Compiles and runs the <see cref="Session"/> disk-spill sample from <c>docs/guides/spilling-frame-cache.md</c> §
+    /// 2.
     /// Sync: docs/guides/spilling-frame-cache.md (Steps § 2).
     /// </summary>
     [Test]
@@ -266,7 +271,8 @@ internal sealed class SessionFrameCacheTests
             },
         };
 
-        bool added = session.TryAddFrameSource(forwardOnlySource, addOptions, out FrameSourceInfo? info, out SessionFailure? failure);
+        bool added = session.TryAddFrameSource(forwardOnlySource, addOptions, out FrameSourceInfo? info,
+            out SessionFailure? failure);
         _ = session.TryAddListener(listener, out _, out _);
         _ = session.TryStart(out _);
         session.WaitForCompletion();

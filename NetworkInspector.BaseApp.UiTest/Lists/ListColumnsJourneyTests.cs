@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>Columns: resize by drag and by keys, a sort the owner applies, and cards at 320 px without sideways scroll.</summary>
+/// <summary>Columns: resize by drag and by keys, a sort the owner applies, and cards at 320 px without sideways
+/// scroll.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ListColumnsJourneyTests : JourneyTest
 {
@@ -50,8 +52,10 @@ public sealed class ListColumnsJourneyTests : JourneyTest
         bool fits = await Page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth");
         await ShotAsync(Page, "list-320-cards");
 
-        await Assert.That(Math.Abs(dragged - before - 80)).IsLessThanOrEqualTo(1).Because(Invariant($"{before} → {dragged}"));
-        await Assert.That(Math.Abs(keyed - dragged - rem)).IsLessThanOrEqualTo(1).Because(Invariant($"{dragged} → {keyed}"));
+        await Assert.That(Math.Abs(dragged - before - 80)).IsLessThanOrEqualTo(1).Because(Invariant(
+            $"{before} → {dragged}"));
+        await Assert.That(Math.Abs(keyed - dragged - rem)).IsLessThanOrEqualTo(1).Because(Invariant(
+            $"{dragged} → {keyed}"));
         await Assert.That(firstSize?.Trim()).IsEqualTo("40");
         await Assert.That(display).IsEqualTo("block");
         await Assert.That(label).IsEqualTo("\"Time\"");
@@ -61,7 +65,8 @@ public sealed class ListColumnsJourneyTests : JourneyTest
     [Test]
     public async Task GripLeavesTheNextTitleReadable()
     {
-        // The sample's Lists page at 1920 × 1080: the columns Size, Description are the headers 1, 2; Size is end-aligned, so its title
+        // The sample's Lists page at 1920 × 1080: the columns Size, Description are the headers 1, 2; Size is
+        // end-aligned, so its title
         // and its grip both sit at its end, right before the start of the Description title.
         await using UiSample sample = await Shells.StartAcceptedAsync();
         await Page.SetViewportSizeAsync(1920, 1080);
@@ -90,17 +95,21 @@ public sealed class ListColumnsJourneyTests : JourneyTest
 
     /// <summary>What the grip test reads on one page.</summary>
     /// <param name="Inside">Whether the Size grip lies inside the Size header (± 0.5 px).</param>
-    /// <param name="Hit">The text of the column title at the start of the Description title (2 px in, vertical center); empty when
+    /// <param name="Hit">The text of the column title at the start of the Description title (2 px in, vertical center);
+    /// empty when
     /// the point hits no title.</param>
     /// <param name="GripWidth">The width of the Size grip, in CSS px.</param>
-    /// <param name="EndOffset">How far the end of the first row's Size value lies from the end of the Size title, in CSS px.</param>
+    /// <param name="EndOffset">How far the end of the first row's Size value lies from the end of the Size title, in
+    /// CSS px.</param>
     /// <param name="Boxes">The header, grip, and title boxes as text, for the failure message.</param>
     private sealed record GripFacts(bool Inside, string Hit, double GripWidth, double EndOffset, string Boxes);
 
     /// <summary>Reads the Size grip and the Description title of the sample's Lists page in table form.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The facts.</returns>
-    /// <remarks>Sync: samples/Sample.Application/Lists/ListsPage.razor (the end-aligned column <c>size</c> before <c>description</c>,
+    /// <remarks>
+    /// Sync: samples/Sample.Application/Lists/ListsPage.razor (the end-aligned column <c>size</c> before
+    /// <c>description</c>,
     /// the columns 1 and 2 after <c>time</c>).</remarks>
     private static async Task<GripFacts> _GripFactsAsync(IPage page)
     {
@@ -113,11 +122,13 @@ public sealed class ListColumnsJourneyTests : JourneyTest
         bool inside = grip.X >= head.X - 0.5 && grip.X + grip.Width <= head.X + head.Width + 0.5
             && grip.Y >= head.Y - 0.5 && grip.Y + grip.Height <= head.Y + head.Height + 0.5;
 
-        // The topmost element at the start of the Description title must belong to a title, not to the Size grip above it.
+        // The topmost element at the start of the Description title must belong to a title, not to the Size grip above
+        // it.
         string hit = await nextTitle.EvaluateAsync<string>("(title) => { const box = title.getBoundingClientRect();"
             + " return document.elementFromPoint(box.left + 2, box.top + (box.height / 2))"
             + "?.closest('.ni-list-coltitle')?.textContent?.trim() ?? ''; }");
-        // The end-aligned Size value ends where the Size title ends: the cell keeps the header's end padding for the grip.
+        // The end-aligned Size value ends where the Size title ends: the cell keeps the header's end padding for the
+        // grip.
         double sizeTitleEnd = await size.Locator(".ni-list-coltitle").EvaluateAsync<double>("(title) => title.getBoundingClientRect().right");
         double sizeValueEnd = await page.Locator(".ni-list-window .ni-list-row").First.EvaluateAsync<double>(
             "(row) => row.querySelectorAll('[role=gridcell]')[1].querySelector('.ni-list-text').getBoundingClientRect().right");
@@ -127,7 +138,8 @@ public sealed class ListColumnsJourneyTests : JourneyTest
     }
 }
 
-/// <summary>The accessibility contract of a 64-bit list: name, headers, row count and positions, and the focus ring under owner styles.</summary>
+/// <summary>The accessibility contract of a 64-bit list: name, headers, row count and positions, and the focus ring
+/// under owner styles.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ListAccessibilityJourneyTests : JourneyTest
 {
@@ -180,7 +192,8 @@ public sealed class ListAccessibilityJourneyTests : JourneyTest
     }
 }
 
-/// <summary>Rows of one to three lines: the exact end below the threshold, a thumb jump to the middle of 10^9 rows above it.</summary>
+/// <summary>Rows of one to three lines: the exact end below the threshold, a thumb jump to the middle of 10^9 rows
+/// above it.</summary>
 /// <remarks>Not in parallel: measures time in the page; other sample processes break the budget.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 [NotInParallel]
@@ -224,7 +237,8 @@ public sealed class ListRowHeightJourneyTests : JourneyTest
 
         await Assert.That(last).IsEqualTo("999").Because(state);
         await Assert.That(Math.Abs(overhang)).IsLessThanOrEqualTo(0.5);
-        await Assert.That(Math.Abs(long.Parse(first, CultureInfo.InvariantCulture) - 500_000_000)).IsLessThanOrEqualTo(5_000_000);
+        await Assert.That(Math.Abs(long.Parse(first, CultureInfo.InvariantCulture) - 500_000_000)).IsLessThanOrEqualTo(
+            5_000_000);
         await Assert.That(acks).IsGreaterThan(0);
         await Assert.That(slowest).IsLessThanOrEqualTo(200);
         await Assert.That(frames).IsGreaterThan(0);

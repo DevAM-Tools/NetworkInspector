@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The layer over the page rail, the top row, and the page area while the plugins load and start after acceptance: it names every
+/// <summary>The layer over the page rail, the top row, and the page area while the plugins load and start after
+/// acceptance: it names every
 /// plugin still waiting or starting. Not meant for direct use: the shell shows it until every plugin settled.</summary>
 public partial class LoadingScreen : IDisposable
 {
@@ -47,7 +49,8 @@ public partial class LoadingScreen : IDisposable
 
     /// <summary>Reads the plugins still waiting or starting.</summary>
     private void _Read() => _Starting = [.. _Composition.Plugins.Rows()
-        .Where(static row => row.State is PluginState.Waiting or PluginState.Starting).Select(static row => row.UiName)];
+        .Where(static row => row.State is PluginState.Waiting or PluginState.Starting).Select(static row => row
+            .UiName)];
 
     /// <summary>A plugin event (any thread).</summary>
     /// <param name="sender">The host.</param>

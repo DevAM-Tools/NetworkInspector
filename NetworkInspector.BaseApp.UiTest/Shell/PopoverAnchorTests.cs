@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using DashboardJourneys = NetworkInspector.BaseApp.UiTest.Dashboard.DashboardJourneys;
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Popovers open at their trigger, flip or shrink to stay inside the window, follow scrolls, and are never clipped by a
+/// <summary>Popovers open at their trigger, flip or shrink to stay inside the window, follow scrolls, and are never
+/// clipped by a
 /// scroll box: the dashboard's add-widget menu and the popovers of the test widget
 /// <see cref="AnchorProbeWidget"/> (the rightmost of four widgets).</summary>
-/// <remarks>Sync: NetworkInspector.BaseApp/wwwroot/shell.js anchorPopover (<c>data-placed</c>, the gap and the edge margin);
+/// <remarks>
+/// Sync: NetworkInspector.BaseApp/wwwroot/shell.js anchorPopover (<c>data-placed</c>, the gap and the edge margin);
 /// Infrastructure/AnchorProbeWidget (the <c>data-test</c> hook of its block).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class PopoverAnchorTests : JourneyTest
@@ -29,12 +32,14 @@ public sealed class PopoverAnchorTests : JourneyTest
             adds.Add((width, _Gap(trigger, popover), _Overlap(trigger, popover), _Inside(popover, window)));
         }
 
-        // The header tool of the rightmost widget, run from its header menu: its popover opens to the left, ending at the header
+        // The header tool of the rightmost widget, run from its header menu: its popover opens to the left, ending at
+        // the header
         // menu's button (the shown stand-in of the hidden tool), fully inside the window.
         await Page.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(Page, sample);
 
-        // Four columns at 1920 px beside the expanded rail leave the probe's header below 24 rem: its tools are in its header menu
+        // Four columns at 1920 px beside the expanded rail leave the probe's header below 24 rem: its tools are in its
+        // header menu
         // (the rail starts collapsed, which gives the page more width).
         await Shells.ExpandRailAsync(sample, Page);
         ILocator probe = DashboardJourneys.FrameOfType(Page, AnchorProbeWidget.TypeId);
@@ -49,7 +54,8 @@ public sealed class PopoverAnchorTests : JourneyTest
         await Page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(_Popover(Page, AnchorProbeWidget.Head)).ToHaveCountAsync(0);
 
-        // The widget body scrolled down by 400 px, its last line at the body's bottom edge: the bottom popover shows whole.
+        // The widget body scrolled down by 400 px, its last line at the body's bottom edge: the bottom popover shows
+        // whole.
         double[] scroll = await _Body(Page).EvaluateAsync<double[]>("b => { b.scrollTop = 400; return [b.scrollTop, b.scrollHeight, b.clientHeight]; }");
         await _ToLastLineAsync(Page);
         (_, Box bottom, Box bottomWindow) = await _OpenAsync(Page, AnchorProbeWidget.Bottom);
@@ -149,7 +155,8 @@ public sealed class PopoverAnchorTests : JourneyTest
         await Page.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(Page, sample);
 
-        // A transform makes the probe's block the containing block of the fixed popover, with its origin 100 px further right.
+        // A transform makes the probe's block the containing block of the fixed popover, with its origin 100 px further
+        // right.
         await Page.Locator("[data-test=anchor-probe]").EvaluateAsync("block => { block.style.transform = 'translateX(100px)'; }");
         (Box trigger, Box popover, _) = await _OpenAsync(Page, AnchorProbeWidget.Top);
 
@@ -168,7 +175,8 @@ public sealed class PopoverAnchorTests : JourneyTest
     /// <param name="Bottom">The bottom edge.</param>
     private readonly record struct Box(double Left, double Top, double Right, double Bottom);
 
-    /// <summary>Starts the sample with the probe widget and the layout counter, clock, counter, probe (the probe rightmost).</summary>
+    /// <summary>Starts the sample with the probe widget and the layout counter, clock, counter, probe (the probe
+    /// rightmost).</summary>
     /// <returns>The running sample, licenses accepted.</returns>
     private static async Task<UiSample> _StartAsync()
     {
@@ -184,7 +192,8 @@ public sealed class PopoverAnchorTests : JourneyTest
     /// <summary>The probe's widget body (the scroll box of its tall block).</summary>
     /// <param name="page">The page.</param>
     /// <returns>The locator.</returns>
-    private static ILocator _Body(IPage page) => DashboardJourneys.FrameOfType(page, AnchorProbeWidget.TypeId).Locator(".ni-widget-body");
+    private static ILocator _Body(IPage page) => DashboardJourneys.FrameOfType(page, AnchorProbeWidget.TypeId).Locator(
+        ".ni-widget-body");
 
     /// <summary>Scrolls the probe's widget body until its bottom trigger is the last visible line.</summary>
     /// <param name="page">The page.</param>
@@ -203,7 +212,8 @@ public sealed class PopoverAnchorTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Popover(IPage page, string id) => page.Locator(Invariant($"[data-popover='{id}']"));
 
-    /// <summary>Clicks the trigger of a popover, waits until the popover shows, and reads both boxes and the window.</summary>
+    /// <summary>Clicks the trigger of a popover, waits until the popover shows, and reads both boxes and the
+    /// window.</summary>
     /// <param name="page">The page.</param>
     /// <param name="id">The popover id.</param>
     /// <returns>The trigger's box, the popover's box, and the window as a box from 0,0.</returns>
@@ -214,7 +224,8 @@ public sealed class PopoverAnchorTests : JourneyTest
         await trigger.ClickAsync();
         await Assertions.Expect(popover).ToBeVisibleAsync();
         double[] window = await page.EvaluateAsync<double[]>("() => [0, 0, window.innerWidth, window.innerHeight]");
-        return (await _BoxAsync(trigger), await _BoxAsync(popover), new Box(window[0], window[1], window[2], window[3]));
+        return (await _BoxAsync(trigger), await _BoxAsync(popover), new Box(window[0], window[1], window[2], window[
+            3]));
     }
 
     /// <summary>Reads the bounding box of an element.</summary>
@@ -226,7 +237,8 @@ public sealed class PopoverAnchorTests : JourneyTest
         return new Box(edges[0], edges[1], edges[2], edges[3]);
     }
 
-    /// <summary>Whether the topmost element at each corner of a popover (inset 2 px) belongs to it: top left, top right, bottom left,
+    /// <summary>Whether the topmost element at each corner of a popover (inset 2 px) belongs to it: top left, top
+    /// right, bottom left,
     /// bottom right. A clip or a layer above shows as false.</summary>
     /// <param name="popover">The popover.</param>
     /// <returns>Four answers.</returns>
@@ -234,7 +246,8 @@ public sealed class PopoverAnchorTests : JourneyTest
         "e => { const r = e.getBoundingClientRect(); return [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2],"
         + " [r.right - 2, r.bottom - 2]].map(([x, y]) => { const hit = document.elementFromPoint(x, y); return !!hit && e.contains(hit); }); }");
 
-    /// <summary>The gap between a trigger and its popover on the popover's side: below, the popover's top minus the trigger's bottom;
+    /// <summary>The gap between a trigger and its popover on the popover's side: below, the popover's top minus the
+    /// trigger's bottom;
     /// above, the trigger's top minus the popover's bottom. Negative when they overlap.</summary>
     /// <param name="trigger">The trigger.</param>
     /// <param name="popover">The popover.</param>
@@ -247,7 +260,8 @@ public sealed class PopoverAnchorTests : JourneyTest
     /// <param name="trigger">The trigger.</param>
     /// <param name="popover">The popover.</param>
     /// <returns><see langword="true"/> when they share a column of pixels.</returns>
-    private static bool _Overlap(Box trigger, Box popover) => popover.Left < trigger.Right && trigger.Left < popover.Right;
+    private static bool _Overlap(Box trigger, Box popover) => popover.Left < trigger.Right && trigger.Left < popover
+        .Right;
 
     /// <summary>Whether a box lies inside the window (half a pixel of rounding allowed).</summary>
     /// <param name="box">The box.</param>

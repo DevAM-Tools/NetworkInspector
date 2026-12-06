@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -11,7 +12,8 @@ internal sealed class LinBasicTests
     [Test]
     public async Task Parse_EnhancedChecksum()
     {
-        byte[] frame = FrameStack.Start(new LinLayer(0x10, [0x01, 0x02, 0x03, 0x04], checksumType: 2)).CreateWithFixedValues().EmitFrame([]);
+        byte[] frame = FrameStack.Start(new LinLayer(0x10, [0x01, 0x02, 0x03, 0x04], checksumType: 2))
+            .CreateWithFixedValues().EmitFrame([]);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame, LinkType.Lin);
         using (stack)
         {
@@ -26,7 +28,8 @@ internal sealed class LinBasicTests
     [Test]
     public async Task Parse_ClassicChecksum()
     {
-        byte[] frame = FrameStack.Start(new LinLayer(0x3C, [0xAA, 0xBB], checksumType: 1)).CreateWithFixedValues().EmitFrame([]);
+        byte[] frame = FrameStack.Start(new LinLayer(0x3C, [0xAA, 0xBB], checksumType: 1)).CreateWithFixedValues()
+            .EmitFrame([]);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame, LinkType.Lin);
         using (stack)
         {

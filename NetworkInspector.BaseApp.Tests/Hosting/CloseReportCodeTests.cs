@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>The parts of <see cref="CloseReport"/> from plain snapshots: the sections per kind at 0, 1, and 2, the close-line groups,
-/// the base's own jobs line, the job and agent entries, the lost edits per tab, the tab names, the saved list, and the close texts in
+/// <summary>The parts of <see cref="CloseReport"/> from plain snapshots: the sections per kind at 0, 1, and 2, the
+/// close-line groups,
+/// the base's own jobs line, the job and agent entries, the lost edits per tab, the tab names, the saved list, and the
+/// close texts in
 /// singular and plural.</summary>
 /// <remarks>Host effect: contained; no application, no window.</remarks>
 public sealed class CloseReportCodeTests
@@ -16,11 +19,13 @@ public sealed class CloseReportCodeTests
     /// <summary>The German base texts.</summary>
     private static readonly BaseTextsGerman _De = new();
 
-    /// <summary>A target registry with the kind <c>counter</c> and the instance <c>counter:1</c> named <c>Front door</c>.</summary>
+    /// <summary>A target registry with the kind <c>counter</c> and the instance <c>counter:1</c> named
+    /// <c>Front door</c>.</summary>
     /// <returns>The registry.</returns>
     private static TargetRegistry _Targets()
     {
-        TargetRegistry targets = new(new Dictionary<string, LocalText>(StringComparer.Ordinal) { ["counter"] = LocalText.Fixed("Counter") },
+        TargetRegistry targets = new(new Dictionary<string, LocalText>(StringComparer.Ordinal) { ["counter"] = LocalText.Fixed(
+            "Counter") },
             new Dictionary<string, string>(StringComparer.Ordinal), new RecordingSink());
         if (!targets.TryAdd(new TargetInstanceId("counter", "1"), new InstanceFace("Front door", null), out string? problem))
         {
@@ -35,7 +40,8 @@ public sealed class CloseReportCodeTests
     /// <param name="key">The key.</param>
     /// <param name="pending">The pending value, or null for a row without one.</param>
     /// <returns>The row.</returns>
-    private static SettingRow _Row(SettingScopeId scope, string key, string? pending) => new(key, key, string.Empty, "group", "Group", "Base", scope,
+    private static SettingRow _Row(SettingScopeId scope, string key, string? pending) => new(key, key, string.Empty, "group",
+        "Group", "Base", scope,
         "String", "old", "old", pending, pending is null ? SettingRowState.Default : SettingRowState.Edited, null, null, null);
 
     /// <summary>A job snapshot in a state, with an instance or none.</summary>
@@ -50,12 +56,14 @@ public sealed class CloseReportCodeTests
     /// <summary>An agent client row with a stated name.</summary>
     /// <param name="name">The name.</param>
     /// <returns>The row.</returns>
-    private static AgentClientItem _Agent(string name) => new(AgentSurface.Mcp, name, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 1);
+    private static AgentClientItem _Agent(string name) => new(AgentSurface.Mcp, name, DateTimeOffset.UnixEpoch,
+        DateTimeOffset.UnixEpoch, 1);
 
     /// <summary>The kinds of sections in their order.</summary>
     /// <param name="sections">The sections.</param>
     /// <returns>The kinds.</returns>
-    private static string[] _Kinds(IReadOnlyList<CloseSection> sections) => [.. sections.Select(static section => section.Kind)];
+    private static string[] _Kinds(IReadOnlyList<CloseSection> sections) => [.. sections.Select(static section =>
+        section.Kind)];
 
     #endregion
 
@@ -156,10 +164,14 @@ public sealed class CloseReportCodeTests
     [Test]
     public async Task SectionsRefuseNullArguments()
     {
-        await Assert.That(() => CloseReport.SectionsOf(null!, [], [], 0, [], askingWindow: true)).Throws<ArgumentNullException>();
-        await Assert.That(() => CloseReport.SectionsOf(_En, null!, [], 0, [], askingWindow: true)).Throws<ArgumentNullException>();
-        await Assert.That(() => CloseReport.SectionsOf(_En, [], null!, 0, [], askingWindow: true)).Throws<ArgumentNullException>();
-        await Assert.That(() => CloseReport.SectionsOf(_En, [], [], 0, null!, askingWindow: true)).Throws<ArgumentNullException>();
+        await Assert.That(() => CloseReport.SectionsOf(null!, [], [], 0, [], askingWindow: true))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => CloseReport.SectionsOf(_En, null!, [], 0, [], askingWindow: true))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => CloseReport.SectionsOf(_En, [], null!, 0, [], askingWindow: true))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => CloseReport.SectionsOf(_En, [], [], 0, null!, askingWindow: true))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => CloseReport.IsBaseJobsLine(null!)).Throws<ArgumentNullException>();
     }
 
@@ -171,7 +183,8 @@ public sealed class CloseReportCodeTests
     public async Task JobItemsNameRunningAndPendingJobsWithTheirInstance()
     {
         TargetRegistry targets = _Targets();
-        JobSnapshot[] jobs = [_Job(1, JobState.Running, "counter:1"), _Job(2, JobState.Pending, null), _Job(3, JobState.Completed, "counter:1"),
+        JobSnapshot[] jobs = [_Job(1, JobState.Running, "counter:1"), _Job(2, JobState.Pending, null), _Job(3, JobState
+            .Completed, "counter:1"),
             _Job(4, JobState.Running, "counter:9")];
 
         IReadOnlyList<string> items = CloseReport.JobItems(jobs, targets);
@@ -206,7 +219,8 @@ public sealed class CloseReportCodeTests
         await Assert.That(() => CloseReport.JobItems(null!, _Targets())).Throws<ArgumentNullException>();
         await Assert.That(() => CloseReport.JobItems([], null!)).Throws<ArgumentNullException>();
         await Assert.That(() => CloseReport.AgentNames(null!)).Throws<ArgumentNullException>();
-        await Assert.That(() => CloseReport.InstanceName(null!, new TargetInstanceId("counter", "1"))).Throws<ArgumentNullException>();
+        await Assert.That(() => CloseReport.InstanceName(null!, new TargetInstanceId("counter", "1")))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion
@@ -216,7 +230,8 @@ public sealed class CloseReportCodeTests
     [Test]
     public async Task NoPendingValueGivesNoLostEdits()
     {
-        IReadOnlyList<CloseLost> lost = CloseReport.LostEdits([_Row(SettingScopeId.Profile, "ui.theme", null)], _En, _Targets());
+        IReadOnlyList<CloseLost> lost = CloseReport.LostEdits([_Row(SettingScopeId.Profile, "ui.theme", null)], _En,
+            _Targets());
 
         await Assert.That(lost.Count).IsEqualTo(0);
     }
@@ -252,8 +267,10 @@ public sealed class CloseReportCodeTests
         await Assert.That(() => CloseReport.LostEdits(null!, _En, _Targets())).Throws<ArgumentNullException>();
         await Assert.That(() => CloseReport.LostEdits([], null!, _Targets())).Throws<ArgumentNullException>();
         await Assert.That(() => CloseReport.LostEdits([], _En, null!)).Throws<ArgumentNullException>();
-        await Assert.That(() => CloseReport.TabName(SettingScopeId.Profile, null!, _Targets())).Throws<ArgumentNullException>();
-        await Assert.That(() => CloseReport.TabName(SettingScopeId.Profile, _En, null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => CloseReport.TabName(SettingScopeId.Profile, null!, _Targets()))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => CloseReport.TabName(SettingScopeId.Profile, _En, null!))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion
@@ -274,7 +291,8 @@ public sealed class CloseReportCodeTests
     [Arguments(1, "1 running job", "1 agent", "1 other window", "1 window", "1 unapplied edit on Profile")]
     [Arguments(2, "2 running jobs", "2 agents", "2 other windows", "2 windows", "2 unapplied edits on Profile")]
     [Arguments(1000, "1 000 running jobs", "1 000 agents", "1 000 other windows", "1 000 windows", "1 000 unapplied edits on Profile")]
-    public async Task EnglishCountTextsAreSingularOrPlural(int count, string jobs, string agents, string windows, string agentWindows, string edits)
+    public async Task EnglishCountTextsAreSingularOrPlural(int count, string jobs, string agents, string windows,
+        string agentWindows, string edits)
     {
         await Assert.That(_En.CloseRunningJobs(count)).IsEqualTo(jobs);
         await Assert.That(_En.Agents(count)).IsEqualTo(agents);
@@ -286,7 +304,8 @@ public sealed class CloseReportCodeTests
     [Test]
     [Arguments(1, "1 laufender Auftrag", "1 Agent", "1 weiteres Fenster", "1 Fenster", "1 nicht übernommene Änderung in Profil")]
     [Arguments(2, "2 laufende Aufträge", "2 Agenten", "2 weitere Fenster", "2 Fenster", "2 nicht übernommene Änderungen in Profil")]
-    public async Task GermanCountTextsAreSingularOrPlural(int count, string jobs, string agents, string windows, string agentWindows, string edits)
+    public async Task GermanCountTextsAreSingularOrPlural(int count, string jobs, string agents, string windows,
+        string agentWindows, string edits)
     {
         await Assert.That(_De.CloseRunningJobs(count)).IsEqualTo(jobs);
         await Assert.That(_De.Agents(count)).IsEqualTo(agents);
@@ -298,10 +317,13 @@ public sealed class CloseReportCodeTests
     #endregion
 }
 
-/// <summary><see cref="CloseReport.BuildAsync"/> and <see cref="AppExitCommand.ExitAsync"/> on a running sample and without a
-/// composition: the windows the asking window leaves out, a throwing close line of the application left out with one Error, and the
+/// <summary><see cref="CloseReport.BuildAsync"/> and <see cref="AppExitCommand.ExitAsync"/> on a running sample and
+/// without a
+/// composition: the windows the asking window leaves out, a throwing close line of the application left out with one
+/// Error, and the
 /// answer before the composition exists.</summary>
-/// <remarks>Host effect: contained. The sample runs in this process on a loopback port with a fresh settings folder; every call runs in
+/// <remarks>Host effect: contained. The sample runs in this process on a loopback port with a fresh settings folder;
+/// every call runs in
 /// process, so no agent connection is listed; no window, no browser.</remarks>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class CloseReportBuildTests
@@ -312,7 +334,8 @@ public sealed class CloseReportBuildTests
     /// <summary>The windows section of a report, or null when it has none.</summary>
     /// <param name="report">The report.</param>
     /// <returns>The section.</returns>
-    private static CloseSection? _Windows(CloseReport report) => report.Sections.FirstOrDefault(static section => section.Kind == "windows");
+    private static CloseSection? _Windows(CloseReport report) => report.Sections.FirstOrDefault(static section =>
+        section.Kind == "windows");
 
     [Test]
     public async Task AskingWindowIsLeftOutOfTheWindowsCount()
@@ -349,7 +372,8 @@ public sealed class CloseReportBuildTests
         CloseReport second = await CloseReport.BuildAsync(sample.Composition, web, new(), askingWindow: false);
         using JsonDocument messages = await AgentHttp.InProcessAsync(sample, "messages.list", "{\"pageSize\":1000}");
         int errors = messages.RootElement.GetProperty("entries").EnumerateArray()
-            .Count(static entry => entry.GetProperty("type").GetString() == "error" && entry.GetProperty("source").GetString() == _ThrowingOwner);
+            .Count(static entry => entry.GetProperty("type").GetString() == "error" && entry.GetProperty("source").GetString()
+                == _ThrowingOwner);
 
         await Assert.That(errors).IsEqualTo(1);
         await Assert.That(first.Saved.Count).IsEqualTo(5);
@@ -363,9 +387,12 @@ public sealed class CloseReportBuildTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         WebRegistrations web = sample.App.Services.GetRequiredService<WebRegistrations>();
 
-        await Assert.That(async () => await CloseReport.BuildAsync(null!, web, new(), false)).Throws<ArgumentNullException>();
-        await Assert.That(async () => await CloseReport.BuildAsync(sample.Composition, null!, new(), false)).Throws<ArgumentNullException>();
-        await Assert.That(async () => await CloseReport.BuildAsync(sample.Composition, web, null!, false)).Throws<ArgumentNullException>();
+        await Assert.That(async () => await CloseReport.BuildAsync(null!, web, new(), false))
+            .Throws<ArgumentNullException>();
+        await Assert.That(async () => await CloseReport.BuildAsync(sample.Composition, null!, new(), false))
+            .Throws<ArgumentNullException>();
+        await Assert.That(async () => await CloseReport.BuildAsync(sample.Composition, web, null!, false))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]

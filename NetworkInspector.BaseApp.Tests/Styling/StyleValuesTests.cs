@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Styling;
 
@@ -13,8 +14,12 @@ public sealed class StyleValuesTests
     {
         ThemeToken foreground = StyleValues.Colors.Single(token => token.Name == pair.Foreground);
         ThemeToken background = StyleValues.Colors.Single(token => token.Name == pair.Background);
-        _ = ContrastMath.TryParse(light ? foreground.Light : foreground.Dark, out (double R, double G, double B, double A) top);
-        _ = ContrastMath.TryParse(light ? background.Light : background.Dark, out (double R, double G, double B, double A) bottom);
+        _ = ContrastMath.TryParse(light
+            ? foreground.Light
+            : foreground.Dark, out (double R, double G, double B, double A) top);
+        _ = ContrastMath.TryParse(light
+            ? background.Light
+            : background.Dark, out (double R, double G, double B, double A) bottom);
         return ContrastMath.Ratio(ContrastMath.Compose(top, bottom), bottom);
     }
 
@@ -30,7 +35,8 @@ public sealed class StyleValuesTests
                 double ratio = _Ratio(pair, light);
                 if (ratio < pair.Minimum)
                 {
-                    below.Add(Invariant($"{(light ? "light" : "dark")} {pair.Foreground} on {pair.Background}: {ratio:0.00} < {pair.Minimum}"));
+                    below.Add(Invariant(
+                        $"{(light ? "light" : "dark")} {pair.Foreground} on {pair.Background}: {ratio:0.00} < {pair.Minimum}"));
                 }
             }
         }
@@ -42,16 +48,20 @@ public sealed class StyleValuesTests
     [Test]
     public async Task EachWidgetColorIsPairedWithThePageAndThePanel()
     {
-        // The data palette colors are the frame's top edge: each is checked at 3 against the page and the widget's panel, in both
+        // The data palette colors are the frame's top edge: each is checked at 3 against the page and the widget's
+        // panel, in both
         // themes (EveryPairMeetsItsFloor walks the values).
-        string[] palette = [.. StyleValues.Colors.Where(static token => token.Role == TokenRole.Mark).Select(static token => token.Name)];
-        string[] paired = [.. StyleValues.ContrastPairs.Where(static pair => pair.Foreground.StartsWith("data-", StringComparison.Ordinal))
+        string[] palette = [.. StyleValues.Colors.Where(static token => token.Role == TokenRole.Mark).Select(
+            static token => token.Name)];
+        string[] paired = [.. StyleValues.ContrastPairs.Where(static pair => pair.Foreground.StartsWith("data-",
+            StringComparison.Ordinal))
             .Select(static pair => Invariant($"{pair.Foreground} on {pair.Background} at {pair.Minimum}"))];
         string[] expected = [.. Enumerable.Range(1, DataPalette.Count)
             .SelectMany(static n => (string[])[Invariant($"data-{n} on bg at 3"), Invariant($"data-{n} on panel at 3")])];
 
         await Assert.That(palette)
-            .IsEquivalentTo([.. Enumerable.Range(1, DataPalette.Count).Select(static n => Invariant($"data-{n}"))], CollectionOrdering.Matching);
+            .IsEquivalentTo([.. Enumerable.Range(1, DataPalette.Count).Select(static n => Invariant($"data-{n}"))],
+                CollectionOrdering.Matching);
         await Assert.That(paired).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
 
@@ -64,9 +74,11 @@ public sealed class StyleValuesTests
             "layer-drawer", "layer-loading", "layer-gate", "layer-license", "layer-context-menu", "layer-tooltip", "layer-toast", "layer-notice",
         ];
 
-        string[] declared = [.. StyleValues.Values.Where(static value => value.Name.StartsWith("layer-", StringComparison.Ordinal))
+        string[] declared = [.. StyleValues.Values.Where(static value => value.Name.StartsWith("layer-", StringComparison
+            .Ordinal))
             .Select(static value => value.Name)];
-        int[] numbers = [.. order.Select(static name => int.Parse(StyleValues.Values.Single(value => value.Name == name).Value, CultureInfo.InvariantCulture))];
+        int[] numbers = [.. order.Select(static name => int.Parse(StyleValues.Values.Single(value => value.Name == name)
+            .Value, CultureInfo.InvariantCulture))];
 
         await Assert.That(declared).IsEquivalentTo(order, CollectionOrdering.Matching);
         await Assert.That(numbers.Zip(numbers.Skip(1)).All(static pair => pair.First < pair.Second)).IsTrue();

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Columnar;
 
@@ -19,11 +20,13 @@ namespace NetworkInspector.Exporters.Columnar;
 /// <param name="FieldType">The data type of values stored in this field.</param>
 /// <param name="ProtocolIdValue">Identifier of the protocol that owns this field, or -1 if unknown.</param>
 /// <param name="TableName">
-/// <c>field_{FieldIdValue}</c> for a field with a value table; <see langword="null"/> for a structure node (protocol, group)
+/// <c>field_{FieldIdValue}</c> for a field with a value table; <see langword="null"/> for a structure node (protocol,
+/// group)
 /// that only appears in the topology.
 /// </param>
 /// <param name="Description">
-/// Optional field description from <see cref="FieldInfo.Description"/>; <see langword="null"/> when the field has none or is
+/// Optional field description from <see cref="FieldInfo.Description"/>; <see langword="null"/> when the field has none
+/// or is
 /// not registered. Written as the last (nullable) catalog column so existing column positions stay stable.
 /// </param>
 internal sealed record FieldCatalogEntry(

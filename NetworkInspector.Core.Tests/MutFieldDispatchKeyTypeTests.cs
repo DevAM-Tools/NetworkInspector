@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Tests for the key-type check of the keyed dispatch methods of <see cref="MutField"/>: a call whose key type differs from the
-/// table's key type returns an error that names the table and both key types (it used to read as "no protocol for this key"),
+/// Tests for the key-type check of the keyed dispatch methods of <see cref="MutField"/>: a call whose key type differs
+/// from the
+/// table's key type returns an error that names the table and both key types (it used to read as "no protocol for this
+/// key"),
 /// a call of the matching key type still hits and misses as before, and the check adds no allocation on the miss path.
 /// A probe protocol calls every method on every table and records what came back.
 /// </summary>
@@ -35,7 +38,8 @@ internal sealed class MutFieldDispatchKeyTypeTests
         ProtocolTableId boolTable,
         ProtocolTableId anyTable) : IProtocol
     {
-        /// <summary>Measured rounds per allocation path; the smallest round counts (a measurement under load).</summary>
+        /// <summary>Measured rounds per allocation path; the smallest round counts (a measurement under
+        /// load).</summary>
         private const int _AllocationRounds = 5;
 
         public string Name => "kt.probe";
@@ -76,7 +80,8 @@ internal sealed class MutFieldDispatchKeyTypeTests
                 && parentField.TryCallNextProtocolBool(boolTable, false, data, in context).IsNotDispatched
                 && parentField.TryCallNextProtocolAny(anyTable, data, in context).TryGetConsumed(out _);
 
-            // Warm up both paths, then count each in several rounds and keep the smallest round (tech-test.md § Allocation tests):
+            // Warm up both paths, then count each in several rounds and keep the smallest round (tech-test.md §
+            // Allocation tests):
             // a real per-call allocation shows in every round, while runtime work that lands on this thread under load
             // (tiered JIT, a one-time cache fill) shows in one round only.
             _ = parentField.TryCallNextProtocolU64(u64Table, 99, data, in context);
@@ -144,7 +149,8 @@ internal sealed class MutFieldDispatchKeyTypeTests
 
         using Stack stack = builder.Build();
         Frame frame = Frame.Create(
-            1, Timestamp.FromSecs(0), new byte[] { 0x01 }, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            1, Timestamp.FromSecs(0), new byte[] { 0x01 }, LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
         ParseOptions options = new(firstProtocol: probeId);
         if (!Packet.TryParse(0, stack, frame, in options, out Packet? _, out ParseFailure failure))
         {
@@ -155,7 +161,8 @@ internal sealed class MutFieldDispatchKeyTypeTests
     }
 
     /// <summary>
-    /// Each keyed method on a table of another key type returns the table-missing error kind with a text that names the table, the
+    /// Each keyed method on a table of another key type returns the table-missing error kind with a text that names the
+    /// table, the
     /// key type the table has, and the key type of the method; none of them reads as <c>NotDispatched</c>.
     /// </summary>
     [Test]
@@ -175,7 +182,8 @@ internal sealed class MutFieldDispatchKeyTypeTests
         await Assert.That(first.Message).Contains("String").And.Contains("U64");
     }
 
-    /// <summary>The matching key type keeps its behavior: a registered key hits the child, an unknown key is not dispatched.</summary>
+    /// <summary>The matching key type keeps its behavior: a registered key hits the child, an unknown key is not
+    /// dispatched.</summary>
     [Test]
     public async Task TheMatchingKeyTypeStillHitsAndMisses()
     {
@@ -185,7 +193,8 @@ internal sealed class MutFieldDispatchKeyTypeTests
     }
 
     /// <summary>
-    /// The miss path and the hit path of the matching key type allocate nothing: the key-type check builds its error text only on
+    /// The miss path and the hit path of the matching key type allocate nothing: the key-type check builds its error
+    /// text only on
     /// a mismatch (the callee of the hit path allocates nothing either, so any allocation is the dispatch's own).
     /// </summary>
     [Test]

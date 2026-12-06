@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins.Burst;
 
-/// <summary>A test plugin that acts at start: eight threads each emit the Warning <c>Disk slow</c> 125 times, so the message list
-/// shows one row counted 1,000. Its own assembly: it acts at start, so it cannot sit in the passive test plugin assembly.</summary>
+/// <summary>A test plugin that acts at start: eight threads each emit the Warning <c>Disk slow</c> 125 times, so the
+/// message list
+/// shows one row counted 1,000. Its own assembly: it acts at start, so it cannot sit in the passive test plugin
+/// assembly.</summary>
 [PluginEntry("testplugins.burst", "Burst Plugin", "Emits one Warning 1,000 times from eight threads at start.")]
 public sealed class BurstPlugin : ISamplePlugin
 {

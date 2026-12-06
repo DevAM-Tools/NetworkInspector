@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
 /// Shared <c>--filter</c> handling for the CLI commands: compiling an expression against the
-/// protocol stack and evaluating it per packet, reporting failures on the error writer instead of throwing. The helpers are
-/// stateless and thread-safe; a compiled filter is not (it owns evaluation scratch space and a per-packet verdict cache), so the
+/// protocol stack and evaluating it per packet, reporting failures on the error writer instead of throwing. The helpers
+/// are
+/// stateless and thread-safe; a compiled filter is not (it owns evaluation scratch space and a per-packet verdict
+/// cache), so the
 /// one loop of a command that owns a filter must be the only thread that calls it.
 /// </summary>
 internal static class CliFilter
@@ -13,8 +16,10 @@ internal static class CliFilter
     #region Public API
 
     /// <summary>
-    /// Compiles <paramref name="expression"/> against <paramref name="stack"/>. On failure the compile error is written as one line to
-    /// <paramref name="error"/> and <see langword="false"/> is returned, so the caller can exit with <see cref="ExitCode.ArgumentError"/>.
+    /// Compiles <paramref name="expression"/> against <paramref name="stack"/>. On failure the compile error is written
+    /// as one line to
+    /// <paramref name="error"/> and <see langword="false"/> is returned, so the caller can exit with
+    /// <see cref="ExitCode.ArgumentError"/>.
     /// Commands compile before they open any source or output, so a bad expression costs nothing and touches no file.
     /// </summary>
     /// <param name="expression">The filter expression.</param>
@@ -43,7 +48,8 @@ internal static class CliFilter
     /// <summary>
     /// Evaluates <paramref name="filter"/> against <paramref name="packet"/>.
     /// Pass <paramref name="index"/> when the packet was parsed with
-    /// <see cref="Packet.TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/> so protocol
+    /// <see cref="Packet.TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/> so
+    /// protocol
     /// presence stays O(1). Pass <see cref="PacketIndex"/> or <see cref="PacketIndexReaderView"/>
     /// as <typeparamref name="TIndex"/> — do not cast a view to <see cref="IPacketIndexReader"/>
     /// (that boxes).
@@ -52,14 +58,17 @@ internal static class CliFilter
     /// silently drop or keep data.
     /// </summary>
     /// <typeparam name="TIndex">
-    /// The concrete index type, kept generic so the call is not boxed per packet (a struct view passed as an interface would
+    /// The concrete index type, kept generic so the call is not boxed per packet (a struct view passed as an interface
+    /// would
     /// allocate on every call of the packet loop).
     /// </typeparam>
     /// <param name="filter">The compiled filter.</param>
     /// <param name="packet">The packet to judge.</param>
-    /// <param name="index">The protocol index of the loop, or <see langword="null"/> when the packet was parsed without one.</param>
+    /// <param name="index">The protocol index of the loop, or <see langword="null"/> when the packet was parsed without
+    /// one.</param>
     /// <param name="error">Receives the evaluation failure as one line.</param>
-    /// <param name="matched">Whether the packet matches; <see langword="false"/> when the method returns <see langword="false"/>.</param>
+    /// <param name="matched">Whether the packet matches; <see langword="false"/> when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the filter produced a verdict.</returns>
     internal static bool TryMatch<TIndex>(
         IFilter filter,

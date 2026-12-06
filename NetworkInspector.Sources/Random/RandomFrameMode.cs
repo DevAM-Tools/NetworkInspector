@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Random;
 
@@ -26,7 +27,8 @@ public enum RandomFrameMode
     /// Generate Ethernet frames encapsulating IPv4 packets with random payloads.
     /// Fills the entire buffer with random bytes, then patches the required IPv4
     /// header fields (EtherType, version/IHL, total length, DF flag, TTL, checksum).
-    /// The protocol field is left random (a drawn zero is replaced by 1); use <see cref="UdpIPv4"/> for well-formed UDP.
+    /// The protocol field is left random (a drawn zero is replaced by 1); use <see cref="UdpIPv4"/> for well-formed
+    /// UDP.
     /// </summary>
     IPv4 = 2,
 
@@ -34,7 +36,8 @@ public enum RandomFrameMode
     /// Generate Ethernet frames encapsulating IPv6 packets with random payloads.
     /// Fills the entire buffer with random bytes, then patches the required IPv6
     /// header fields (EtherType, version nibble, payload length, hop limit).
-    /// The next-header field is left random (a drawn zero is replaced by 1); use <see cref="UdpIPv6"/> for well-formed UDP.
+    /// The next-header field is left random (a drawn zero is replaced by 1); use <see cref="UdpIPv6"/> for well-formed
+    /// UDP.
     /// </summary>
     IPv6 = 3,
 
@@ -65,7 +68,8 @@ public enum RandomFrameMode
     /// Each frame has a random CAN ID (11-bit or 29-bit extended), a random DLC (0–15)
     /// with the corresponding FD data length (up to 64 bytes), BRS and FDF flags set,
     /// and random data bytes.  Uses <see cref="LinkType.CanSocketcan"/>.
-    /// Byte 4 of the SocketCAN header holds the payload byte count (0–64), as the SocketCAN format and the CAN dissector
+    /// Byte 4 of the SocketCAN header holds the payload byte count (0–64), as the SocketCAN format and the CAN
+    /// dissector
     /// expect; for the DLC codes 9–15 the count (12–64) therefore differs from the code that sized the frame.
     /// </summary>
     CanFd = 7,

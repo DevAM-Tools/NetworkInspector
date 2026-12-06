@@ -1,16 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Pages get the full height between the toolbar and the status bar: the base list pages, the dashboard columns, and the
-/// sample's Lists and Ten lists fill it at a desktop, a notebook, and a phone viewport, also at a UI scale of 140 %.</summary>
-/// <remarks>Collects every measurement first and asserts once at the end, so one run names every page and viewport that fails.
-/// Sync: the class names <c>ni-page-area</c>, <c>ni-list-frame</c>, <c>ni-list-page-list</c>, <c>ni-dash-body</c>, <c>ni-statusbar</c> and the data-test
+/// <summary>Pages get the full height between the toolbar and the status bar: the base list pages, the dashboard
+/// columns, and the
+/// sample's Lists and Ten lists fill it at a desktop, a notebook, and a phone viewport, also at a UI scale of 140
+/// %.</summary>
+/// <remarks>Collects every measurement first and asserts once at the end, so one run names every page and viewport that
+/// fails.
+/// Sync: the class names <c>ni-page-area</c>, <c>ni-list-frame</c>, <c>ni-list-page-list</c>, <c>ni-dash-body</c>,
+/// <c>ni-statusbar</c> and the data-test
 /// hooks of the sample's <c>ListsPage.razor</c> and <c>TenListsPage.razor</c>.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class FillHeightTests : JourneyTest
 {
-    /// <summary>The most a filling box may end above the status bar's top, or the lowest ten list above the bottom of its grid, in CSS
+    /// <summary>The most a filling box may end above the status bar's top, or the lowest ten list above the bottom of
+    /// its grid, in CSS
     /// px.</summary>
     private const double _Gap = 16;
 
@@ -32,7 +38,8 @@ public sealed class FillHeightTests : JourneyTest
         _ = await Shells.RunAsync(sample, "sample.job.count", "{\"to\":1,\"stepMilliseconds\":1}");
         List<string> failures = [];
 
-        // Every viewport with the default dashboard of four widgets; the sample's list pages only where they share the page (not on
+        // Every viewport with the default dashboard of four widgets; the sample's list pages only where they share the
+        // page (not on
         // a phone, where the ten lists stack in one column and the page scrolls by design).
         foreach ((int width, int height) in _Viewports)
         {
@@ -48,7 +55,8 @@ public sealed class FillHeightTests : JourneyTest
         }
 
         // One widget: the single column is as high as the body too.
-        foreach (long widget in new[] { Dashboard.DashboardJourneys.B, Dashboard.DashboardJourneys.C, Dashboard.DashboardJourneys.D })
+        foreach (long widget in new[] { Dashboard.DashboardJourneys.B, Dashboard.DashboardJourneys.C, Dashboard
+            .DashboardJourneys.D })
         {
             using JsonDocument closed = await sample.PostCommandAsync("widget.close", Invariant($"{{\"widget\":{widget}}}"), "confirm=true");
             UiSample.ThrowUnlessOk(closed);
@@ -81,22 +89,27 @@ public sealed class FillHeightTests : JourneyTest
         await probe.Locator("[data-test=anchor-probe]").WaitForAsync();
         await _SettledAsync(Page);
 
-        // The tall content scrolls in the widget body; the page area does not scroll, and the column is as high as the dashboard body.
+        // The tall content scrolls in the widget body; the page area does not scroll, and the column is as high as the
+        // dashboard body.
         double[] widgetBody = await probe.Locator(".ni-widget-body").EvaluateAsync<double[]>("b => [b.scrollHeight, b.clientHeight]");
         double[] area = await Page.Locator(".ni-page-area").EvaluateAsync<double[]>("a => [a.scrollHeight, a.clientHeight]");
         double column = (await _BoxAsync(probe)).Height;
         double dashBody = (await _BoxAsync(Page.Locator(".ni-dash-body"))).Height;
 
-        await Assert.That(widgetBody[0]).IsGreaterThan(widgetBody[1]).Because(Invariant($"widget body {widgetBody[0]} over {widgetBody[1]} px"));
+        await Assert.That(widgetBody[0]).IsGreaterThan(widgetBody[1]).Because(Invariant(
+            $"widget body {widgetBody[0]} over {widgetBody[1]} px"));
         await Assert.That(area[0]).IsLessThanOrEqualTo(area[1] + 1).Because(Invariant($"page area {area[0]} over {area[1]} px"));
         await Assert.That(Math.Abs(column - dashBody)).IsLessThanOrEqualTo(1).Because(Invariant($"column {column} px, dashboard body {dashBody} px"));
     }
 
-    /// <summary>Opens each base list page and books a failure when its list box (the list frame with its go-to bar) does not end at
-    /// the bottom of the page area's content box (± 2 px), or, at a UI scale of 100 %, ends 16 px or more above the status bar.</summary>
+    /// <summary>Opens each base list page and books a failure when its list box (the list frame with its go-to bar)
+    /// does not end at
+    /// the bottom of the page area's content box (± 2 px), or, at a UI scale of 100 %, ends 16 px or more above the
+    /// status bar.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="at">The viewport text of the failure lines.</param>
-    /// <param name="normalText"><see langword="true"/> at a UI scale of 100 %, where the 16 px distance to the status bar holds too; at
+    /// <param name="normalText"><see langword="true"/> at a UI scale of 100 %, where the 16 px distance to the status
+    /// bar holds too; at
     /// 140 % the page area's padding alone is larger.</param>
     /// <param name="failures">Receives one line per failed measurement.</param>
     /// <returns>A task.</returns>
@@ -122,7 +135,8 @@ public sealed class FillHeightTests : JourneyTest
         }
     }
 
-    /// <summary>Opens the dashboard and books a failure for each shown column that is not as high as the dashboard body (± 1 px).</summary>
+    /// <summary>Opens the dashboard and books a failure for each shown column that is not as high as the dashboard body
+    /// (± 1 px).</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="at">The viewport and layout text of the failure lines.</param>
     /// <param name="failures">Receives one line per failed measurement.</param>
@@ -143,12 +157,15 @@ public sealed class FillHeightTests : JourneyTest
         }
     }
 
-    /// <summary>Opens Ten lists and books a failure when the lists do not share the page body: the lowest list ends 16 px or more
-    /// above the bottom of the grid, the grid 16 px or more above the status bar, the heights differ by more than 2 px, or (at the
+    /// <summary>Opens Ten lists and books a failure when the lists do not share the page body: the lowest list ends 16
+    /// px or more
+    /// above the bottom of the grid, the grid 16 px or more above the status bar, the heights differ by more than 2 px,
+    /// or (at the
     /// desktop viewport) a list is lower than 120 px.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="at">The viewport text of the failure lines.</param>
-    /// <param name="desktop"><see langword="true"/> at 1920 × 1080, where each list must be at least 120 px high.</param>
+    /// <param name="desktop"><see langword="true"/> at 1920 × 1080, where each list must be at least 120 px
+    /// high.</param>
     /// <param name="failures">Receives one line per failed measurement.</param>
     /// <returns>A task.</returns>
     private async Task _CheckTenListsAsync(UiSample sample, string at, bool desktop, List<string> failures)
@@ -184,7 +201,8 @@ public sealed class FillHeightTests : JourneyTest
         }
     }
 
-    /// <summary>Opens the sample's Lists page and books a failure when its list does not end at the bottom of the page area's content
+    /// <summary>Opens the sample's Lists page and books a failure when its list does not end at the bottom of the page
+    /// area's content
     /// box (± 2 px).</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="at">The viewport text of the failure lines.</param>
@@ -201,14 +219,17 @@ public sealed class FillHeightTests : JourneyTest
         }
     }
 
-    /// <summary>The bottom of the page area's content box as the window shows it: its visible inner bottom minus its computed
-    /// bottom padding, in CSS px from the top of the viewport. The padding is in rem, so it grows with the UI scale.</summary>
+    /// <summary>The bottom of the page area's content box as the window shows it: its visible inner bottom minus its
+    /// computed
+    /// bottom padding, in CSS px from the top of the viewport. The padding is in rem, so it grows with the UI
+    /// scale.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The bottom.</returns>
     private static Task<double> _ContentBottomAsync(IPage page) => page.Locator(".ni-page-area").EvaluateAsync<double>(
         "(area) => area.getBoundingClientRect().top + area.clientTop + area.clientHeight - parseFloat(getComputedStyle(area).paddingBottom)");
 
-    /// <summary>Waits two animation frames, so the layout of the last render (container rules, measured columns) is applied.</summary>
+    /// <summary>Waits two animation frames, so the layout of the last render (container rules, measured columns) is
+    /// applied.</summary>
     /// <param name="page">The page.</param>
     /// <returns>A task.</returns>
     private static async Task _SettledAsync(IPage page) =>
@@ -219,7 +240,8 @@ public sealed class FillHeightTests : JourneyTest
     /// <returns>The top.</returns>
     private static async Task<double> _StatusTopAsync(IPage page) => (await _BoxAsync(page.Locator(".ni-statusbar"))).Y;
 
-    /// <summary>The box of the first element of a locator; throws when it has none (the element is not rendered).</summary>
+    /// <summary>The box of the first element of a locator; throws when it has none (the element is not
+    /// rendered).</summary>
     /// <param name="locator">The locator.</param>
     /// <returns>The box.</returns>
     /// <exception cref="InvalidOperationException">The element has no box.</exception>

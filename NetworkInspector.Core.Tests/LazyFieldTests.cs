@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -95,7 +96,8 @@ internal sealed class LazyFieldTests
             bool found = false;
             bool containerNeedsMaterialization = false;
             int childIndex = 0;
-            foreach (Field child in root.Children(materialize: false)) // materialize: false — eager-only; do not populate lazy containers
+            foreach (Field child in root.Children(
+                materialize: false)) // materialize: false — eager-only; do not populate lazy containers
             {
                 childIndex++;
                 // Second child is the mock protocol's lazy container
@@ -125,13 +127,16 @@ internal sealed class LazyFieldTests
             // Access children through the mock's lazy container — triggers materialization
             // Navigate past the packet container (first child) to reach the mock container (second child)
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
             // Accessing HasChildren triggers materialization
-            bool hasChildren = container.HasChildren(materialize: true); // materialize: true — navigate/populate children including lazy
+            bool hasChildren = container.HasChildren(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             bool materialized = !container.NeedsLazyMaterialization;
-            ushort childCount = container.ChildCount(materialize: true); // materialize: true — navigate/populate children including lazy
+            ushort childCount = container.ChildCount(
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
             await Assert.That(hasChildren).IsTrue();
             await Assert.That(materialized).IsTrue();
@@ -150,7 +155,8 @@ internal sealed class LazyFieldTests
 
             // DFS iterator materializes lazy fields during traversal
             int fieldCount = 0;
-            foreach (Field _ in packet.IterFieldsDfs(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in packet.IterFieldsDfs(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 fieldCount++;
             }
@@ -187,10 +193,12 @@ internal sealed class LazyFieldTests
             byte[] data = new byte[14];
             Packet packet = _ParseFrame(stack, data, protoId);
 
-            int countFirst = packet.FieldCount(materialize: true); // materialize: true — count after full materialization
+            int countFirst = packet.FieldCount(
+                materialize: true); // materialize: true — count after full materialization
 
             // Second call should be a no-op (MaterializeAll is idempotent)
-            int countSecond = packet.FieldCount(materialize: true); // materialize: true — count after full materialization
+            int countSecond = packet.FieldCount(
+                materialize: true); // materialize: true — count after full materialization
 
             await Assert.That(countFirst).IsEqualTo(countSecond);
             await Assert.That(proto.PopulateCallCount).IsEqualTo(1);
@@ -225,7 +233,8 @@ internal sealed class LazyFieldTests
             string? dstMacStr = null;
             ulong? typeVal = null;
 
-            foreach (Field field in packet.IterFieldsDfs(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field field in packet.IterFieldsDfs(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 if (field.FieldId == proto.DstFieldId)
                 {
@@ -256,7 +265,8 @@ internal sealed class LazyFieldTests
             // Iterate without materialization
             int childCount = 0;
             Field root = packet.RootField();
-            foreach (Field _ in root.Children(materialize: false)) // materialize: false — eager-only; do not populate lazy containers
+            foreach (Field _ in root.Children(
+                materialize: false)) // materialize: false — eager-only; do not populate lazy containers
             {
                 childCount++;
             }
@@ -285,12 +295,14 @@ internal sealed class LazyFieldTests
             Packet packet = _ParseFrame(stack, data, protoId);
 
             // Before materialization: root(1) + 5 packet fields + outer lazy(1) = 7
-            await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(7); // materialize: false — current materialized count only
+            await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(
+                7); // materialize: false — current materialized count only
 
             await Task.Run(packet.MaterializeAll).WaitAsync(TimeSpan.FromSeconds(5));
 
             // After: root(1) + 5 packet fields + outer(1) + outer-child-A(1) + inner(1) + inner-child(1) = 10
-            await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(10); // materialize: false — current materialized count only
+            await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(
+                10); // materialize: false — current materialized count only
             await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
             await Assert.That(proto.OuterCallCount).IsEqualTo(1);
             await Assert.That(proto.InnerCallCount).IsEqualTo(1);
@@ -313,7 +325,8 @@ internal sealed class LazyFieldTests
 
             // Count accepted registry slots.
             int lazyCount = 0;
-            int fieldCount = packet.FieldCount(materialize: false); // materialize: false — current materialized count only
+            int fieldCount = packet.FieldCount(
+                materialize: false); // materialize: false — current materialized count only
             for (int i = 0; i < fieldCount; i++)
             {
                 ushort lazyIndex = packet.GetFieldRef(i).LazyIndex;
@@ -326,9 +339,11 @@ internal sealed class LazyFieldTests
 
             await Assert.That(lazyCount).IsEqualTo(LazyPopulatorRegistry.MaxEntries);
 
-            // Everything that was accepted can be materialized; the refused containers must not keep the packet "pending".
+            // Everything that was accepted can be materialized; the refused containers must not keep the packet
+            // "pending".
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
-            await Task.Run(() => packet.MaterializeAll(), cts.Token).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+            await Task.Run(() => packet.MaterializeAll(), cts.Token).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(
+                false);
             await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
         }
     }

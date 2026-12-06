@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
-/// <summary>A fresh temporary folder that is deleted on dispose (a file still held by an ending process leaves it in place).</summary>
+/// <summary>A fresh temporary folder that is deleted on dispose (a file still held by an ending process leaves it in
+/// place).</summary>
 /// <remarks>Not thread-safe; one per test.</remarks>
 internal sealed class TempFolder : IDisposable
 {

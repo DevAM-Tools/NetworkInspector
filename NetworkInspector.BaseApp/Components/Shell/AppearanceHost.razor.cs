@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The window-level host of every shell frame: it cascades the live <see cref="ShellView"/> (theme, UI scale, language)
-/// and the window's <see cref="ShellCallbacks"/>, sets the appearance on <c>html</c>, and renders the context menu and the toast.
+/// <summary>The window-level host of every shell frame: it cascades the live <see cref="ShellView"/> (theme, UI scale,
+/// language)
+/// and the window's <see cref="ShellCallbacks"/>, sets the appearance on <c>html</c>, and renders the context menu and
+/// the toast.
 /// Not meant for direct use: the shell and the detached layout render it.</summary>
-/// <remarks>A new <see cref="ShellView"/> on every appearance change re-renders the views without re-creating them, so typed
-/// text, scroll positions, and open popups stay when the language changes. Sources (settings applied, profile changed) arrive on
-/// other threads and go through one <see cref="RefreshCoalescer"/>. Subscriptions start after the first interactive render.</remarks>
+/// <remarks>A new <see cref="ShellView"/> on every appearance change re-renders the views without re-creating them, so
+/// typed
+/// text, scroll positions, and open popups stay when the language changes. Sources (settings applied, profile changed)
+/// arrive on
+/// other threads and go through one <see cref="RefreshCoalescer"/>. Subscriptions start after the first interactive
+/// render.</remarks>
 public partial class AppearanceHost : IAsyncDisposable
 {
     /// <summary>The profile appearance.</summary>
@@ -42,7 +48,8 @@ public partial class AppearanceHost : IAsyncDisposable
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>The title of the shown page, cascaded as <see cref="ShellView.PageTitle"/>; null where no page shows.</summary>
+    /// <summary>The title of the shown page, cascaded as <see cref="ShellView.PageTitle"/>; null where no page
+    /// shows.</summary>
     [Parameter]
     public string? PageTitle { get; set; }
 
@@ -77,8 +84,10 @@ public partial class AppearanceHost : IAsyncDisposable
         }
     }
 
-    /// <summary>Registers the callbacks and subscribes after the first interactive render; sets html on every new appearance, and
-    /// the tooltip's note (<see cref="BaseTexts.TooltipContinues"/>) on the first one and on every language change.</summary>
+    /// <summary>Registers the callbacks and subscribes after the first interactive render; sets html on every new
+    /// appearance, and
+    /// the tooltip's note (<see cref="BaseTexts.TooltipContinues"/>) on the first one and on every language
+    /// change.</summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     /// <returns>A task.</returns>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -92,7 +101,8 @@ public partial class AppearanceHost : IAsyncDisposable
         {
             _Reference = DotNetObjectReference.Create(_Callbacks);
             await _Script.RegisterAsync(_Reference).ConfigureAwait(true);
-            _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnAppearance), 10, _Session, _Composition.Messages);
+            _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnAppearance), 10, _Session,
+                _Composition.Messages);
             _Composition.Settings.Applied += _OnSettingsApplied;
             _Composition.Profiles.ProfileChanged += _OnProfileChanged;
 
@@ -101,7 +111,8 @@ public partial class AppearanceHost : IAsyncDisposable
         }
 
         // Perf: a title change alone is no appearance change, so it costs no script call.
-        if (_Applied is null || _Applied.Theme != _View.Theme || _Applied.ScalePercent != _View.ScalePercent || _Applied.Language != _View.Language)
+        if (_Applied is null || _Applied.Theme != _View.Theme || _Applied.ScalePercent != _View.ScalePercent || _Applied
+            .Language != _View.Language)
         {
             // The tooltip's note follows the language only: a theme or scale change sends no second call.
             bool language = _Applied is null || _Applied.Language != _View.Language;
@@ -109,7 +120,8 @@ public partial class AppearanceHost : IAsyncDisposable
             await _Script.SetAppearanceAsync(_View.Theme, _View.ScalePercent, _View.Language).ConfigureAwait(true);
             if (language)
             {
-                await _Script.SetTipNoteAsync(_Composition.Texts.Get<BaseTexts>(_View.Language).TooltipContinues).ConfigureAwait(true);
+                await _Script.SetTipNoteAsync(_Composition.Texts.Get<BaseTexts>(_View.Language).TooltipContinues)
+                    .ConfigureAwait(true);
             }
         }
     }
@@ -130,7 +142,8 @@ public partial class AppearanceHost : IAsyncDisposable
     /// <summary>The appearance now.</summary>
     /// <param name="version">The version of the new view.</param>
     /// <returns>The view.</returns>
-    private ShellView _Read(long version) => new(_Appearance.Language, _Appearance.Theme, _Appearance.ScalePercent, version, PageTitle);
+    private ShellView _Read(long version) => new(_Appearance.Language, _Appearance.Theme, _Appearance.ScalePercent,
+        version, PageTitle);
 
     /// <summary>Settings applied (any thread): signals the coalescer.</summary>
     /// <param name="sender">The service.</param>
@@ -142,7 +155,8 @@ public partial class AppearanceHost : IAsyncDisposable
     /// <param name="args">The event.</param>
     private void _OnProfileChanged(object? sender, ProfileChangedEventArgs args) => _Refresh?.Signal();
 
-    /// <summary>Stops the subscriptions, unregisters the callbacks, and disposes the reference; a gone circuit ends quietly.</summary>
+    /// <summary>Stops the subscriptions, unregisters the callbacks, and disposes the reference; a gone circuit ends
+    /// quietly.</summary>
     /// <returns>A task.</returns>
     public async ValueTask DisposeAsync()
     {

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tables;
 
@@ -11,7 +12,8 @@ public enum ProtocolTableKeyType : byte
     String = 1,
     /// <summary>Binary data (signatures, prefixes), compared by content as a <see cref="BytesKey"/>.</summary>
     Bytes = 2,
-    /// <summary>Boolean branching: one list of protocols for <see langword="true"/> and one for <see langword="false"/>.</summary>
+    /// <summary>Boolean branching: one list of protocols for <see langword="true"/> and one for
+    /// <see langword="false"/>.</summary>
     Bool = 3,
     /// <summary>Catch-all: no key, a single list of protocols that applies to every dispatch.</summary>
     Any = 4,

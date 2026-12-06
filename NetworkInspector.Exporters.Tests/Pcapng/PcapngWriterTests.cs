@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pcapng;
 
@@ -43,7 +44,8 @@ internal sealed class PcapngWriterTests
         Timestamp timestamp = new(1L);
 
         // Resolution 28 would need 10^19, which the table (and the builder range 0..19) never asks for.
-        await Assert.That(() => PcapngWriter.ConvertTimestamp(timestamp, 28)).Throws<System.Diagnostics.UnreachableException>();
+        await Assert.That(() => PcapngWriter.ConvertTimestamp(timestamp, 28))
+            .Throws<System.Diagnostics.UnreachableException>();
         await Assert.That(PcapngWriter.ConvertTimestamp(timestamp, 27)).IsEqualTo(1_000_000_000_000_000_000UL);
     }
 

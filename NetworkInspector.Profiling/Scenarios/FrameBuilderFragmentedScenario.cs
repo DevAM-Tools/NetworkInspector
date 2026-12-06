@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -77,7 +78,8 @@ internal sealed class FrameBuilderFragmentedScenario : FrameBuilderScenarioBase
         for (int i = 0; i < _DatagramCount; i++)
         {
             // One full datagram = N fragment frames.  Drain the iterator.
-            using FrameSequence<StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, NoInterceptor> seq
+            using FrameSequence<StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer,
+                StackEnd>>>, NoTrailer, NoInterceptor> seq
                 = _Stack.Build(_Payload);
             while (seq.MoveNext(dst, out _))
             {

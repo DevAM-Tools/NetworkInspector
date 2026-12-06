@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -209,7 +210,8 @@ internal sealed class PacketRecycleTests
 
             recycled = seed;
         }
-        int recycledCount = recycled.FieldCount(materialize: true); // materialize: true — count after full materialization
+        int recycledCount = recycled.FieldCount(
+            materialize: true); // materialize: true — count after full materialization
 
         await Assert.That(recycledCount).IsEqualTo(freshCount);
     }
@@ -264,7 +266,8 @@ internal sealed class PacketRecycleTests
         await Assert.That(recycled.Id).IsEqualTo(1);
 
         // Verify field count is consistent (not accumulated from two parses)
-        int recycledCount = recycled.FieldCount(materialize: true); // materialize: true — count after full materialization
+        int recycledCount = recycled.FieldCount(
+            materialize: true); // materialize: true — count after full materialization
         await Assert.That(recycledCount).IsEqualTo(firstCount);
     }
 
@@ -383,7 +386,8 @@ internal sealed class PacketRecycleTests
         }
         recycled.MaterializeAll();
 
-        await Assert.That(recycled.FieldCount(materialize: false)).IsEqualTo(freshCount); // materialize: false — current materialized count only
+        await Assert.That(recycled.FieldCount(materialize: false)).IsEqualTo(
+            freshCount); // materialize: false — current materialized count only
     }
 
     // ── Multiple sequential recycles ─────────────────────────────────────────────────
@@ -732,7 +736,8 @@ internal sealed class PacketRecycleTests
     private static List<FieldId> _CollectFieldIds(Packet packet)
     {
         List<FieldId> result = [];
-        foreach (Field field in packet.IterFieldsFlat(materialize: true)) // materialize: true — navigate/populate children including lazy
+        foreach (Field field in packet.IterFieldsFlat(
+            materialize: true)) // materialize: true — navigate/populate children including lazy
         {
             result.Add(field.FieldId);
         }

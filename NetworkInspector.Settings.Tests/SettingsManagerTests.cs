@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -850,7 +851,8 @@ internal sealed class SettingsManagerTests
             Directory.CreateDirectory(dir);
             using (SettingsManager mgr = new(dir, TestLayout.Default))
             {
-                // Save writes only values that differ from their defaults, so the defaults differ from the values under test.
+                // Save writes only values that differ from their defaults, so the defaults differ from the values under
+                // test.
                 mgr.RegisterSetting(Setting.Bool("s.bool", "Bool", string.Empty, false));
                 mgr.RegisterSetting(Setting.String("s.str", "Str", string.Empty, string.Empty));
                 mgr.RegisterSetting(Setting.F64("s.f64", "F64", string.Empty, 0));
@@ -924,7 +926,8 @@ internal sealed class SettingsManagerTests
             Directory.CreateDirectory(dir);
             using (SettingsManager mgr = new(dir, TestLayout.Default))
             {
-                // Save writes only values that differ from their defaults, so the defaults differ from the values under test.
+                // Save writes only values that differ from their defaults, so the defaults differ from the values under
+                // test.
                 mgr.RegisterSetting(Setting.BoolArray("s.bools", "Bools", string.Empty, []));
                 mgr.RegisterSetting(Setting.StringArray("s.strs", "Strs", string.Empty, []));
                 mgr.RegisterSetting(Setting.F64Array("s.f64s", "F64s", string.Empty, []));
@@ -2077,7 +2080,8 @@ internal sealed class SettingsManagerTests
             mgr.GetSetting("test.flag")!.SetPendingValue(SettingValue.Bool(false));
             mgr.ApplyChanges();
             await Assert.That(mgr.Save).Throws<PersistenceSettingsException>().WithMessageContaining("settings.maxFileSize");
-            await Assert.That(() => mgr.SaveChanged(["test.flag"])).Throws<PersistenceSettingsException>().WithMessageContaining("settings.maxFileSize");
+            await Assert.That(() => mgr.SaveChanged(["test.flag"])).Throws<PersistenceSettingsException>().WithMessageContaining(
+                "settings.maxFileSize");
             await Assert.That(new FileInfo(manifest).Length).IsEqualTo(1025L);
             await Assert.That(File.Exists(Path.Combine(dir, "test.json"))).IsFalse();
 
@@ -2119,7 +2123,8 @@ internal sealed class SettingsManagerTests
     }
 
     /// <summary>Limit values with one file size cap; every other limit keeps its default.</summary>
-    /// <param name="maxFileSize">The cap in bytes; inside the range of <see cref="SettingsLimits.MaxFileSize"/>.</param>
+    /// <param name="maxFileSize">The cap in bytes; inside the range of
+    /// <see cref="SettingsLimits.MaxFileSize"/>.</param>
     /// <returns>The limit values.</returns>
     private static SettingsLimitValues _FileSizeLimit(long maxFileSize) =>
         new() { MaxFileSize = LimitValue.Of(maxFileSize) };
@@ -2177,7 +2182,8 @@ internal sealed class SettingsManagerTests
     [Arguments(1_024L, 3L, 2_000L, 1_048_576L)]
     [Arguments(1_024L, 1_025L, 2_000L, 1_048_576L)]
     [Arguments(1_024L, 64L, 99L, 1_048_576L)]
-    public async Task CtorRefusesAZeroOrOutOfRangeLimitAndNamesTheKey(long fileSize, long depth, long lockWait, long textLength)
+    public async Task CtorRefusesAZeroOrOutOfRangeLimitAndNamesTheKey(long fileSize, long depth, long lockWait,
+        long textLength)
     {
         SettingsLimitValues limits = new()
         {
@@ -2198,10 +2204,12 @@ internal sealed class SettingsManagerTests
     {
         SettingsLimitValues limits = new() { MaxFileSize = default };
 
-        await Assert.That(() => new SettingsManager(TestRunTemp.Root, TestLayout.Default, limits)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new SettingsManager(TestRunTemp.Root, TestLayout.Default, limits))
+            .Throws<ArgumentOutOfRangeException>();
 
         // null! is the input under test
-        await Assert.That(() => new SettingsManager(TestRunTemp.Root, TestLayout.Default, null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => new SettingsManager(TestRunTemp.Root, TestLayout.Default, null!))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -2231,7 +2239,8 @@ internal sealed class SettingsManagerTests
         using SettingsManager second = new();
         first.RegisterSetting(setting);
 
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => second.RegisterSetting(setting));
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => second.RegisterSetting(
+            setting));
 
         await Assert.That(exception.Message).Contains("a.flag");
         await Assert.That(second.SettingCount).IsEqualTo(0);
@@ -2333,7 +2342,8 @@ internal sealed class SettingsManagerTests
             string padded = json + new string(' ', 2048);
             await File.WriteAllTextAsync(Path.Combine(dir, "default.json"), padded).ConfigureAwait(false);
 
-            using SettingsManager mgr = new(dir, TestLayout.Default, new SettingsLimitValues { MaxFileSize = LimitValue.Off });
+            using SettingsManager mgr = new(dir, TestLayout.Default, new SettingsLimitValues { MaxFileSize = LimitValue
+                .Off });
             mgr.RegisterSetting(Setting.Bool("test.flag", "Flag", string.Empty, false));
             IReadOnlyList<SettingsLoadWarning> warnings = mgr.Load();
 
@@ -2385,7 +2395,8 @@ internal sealed class SettingsManagerTests
             await File.WriteAllTextAsync(Path.Combine(dir, "default.json"), _NestedJsonObject(5))
                 .ConfigureAwait(false);
 
-            using SettingsManager mgr = new(dir, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(4) });
+            using SettingsManager mgr = new(dir, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth = LimitValue
+                .Of(4) });
             IReadOnlyList<SettingsLoadWarning> warnings = mgr.Load();
 
             await Assert.That(warnings.Count).IsEqualTo(1);
@@ -2408,7 +2419,8 @@ internal sealed class SettingsManagerTests
             await File.WriteAllTextAsync(Path.Combine(dir, "default.json"), _NestedJsonObject(65))
                 .ConfigureAwait(false);
 
-            using SettingsManager mgr = new(dir, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth = LimitValue.Off });
+            using SettingsManager mgr = new(dir, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth = LimitValue
+                .Off });
             IReadOnlyList<SettingsLoadWarning> warnings = mgr.Load();
 
             await Assert.That(warnings).IsEmpty();

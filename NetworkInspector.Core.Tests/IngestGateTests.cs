@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Tests for <see cref="IngestGate"/>: the first-parse versus replay decision, the outermost-only raise of the watermark,
+/// Tests for <see cref="IngestGate"/>: the first-parse versus replay decision, the outermost-only raise of the
+/// watermark,
 /// the publication of effects recorded inside a scope, and the refusal to mutate on a replay.
 /// </summary>
 internal sealed class IngestGateTests
@@ -11,14 +13,16 @@ internal sealed class IngestGateTests
     private readonly record struct TestEffect(int Value);
 
     // The scope is a ref struct, so it cannot live across an await: the scoped work sits in synchronous helpers.
-    /// <summary>Whether the gate treats <paramref name="id"/> as a replay when the stack gave no verdict (an empty context).</summary>
+    /// <summary>Whether the gate treats <paramref name="id"/> as a replay when the stack gave no verdict (an empty
+    /// context).</summary>
     private static bool _IsReplay(IngestGate gate, int id)
     {
         ParseContext context = default;
         return gate.IsReplay(in context, id);
     }
 
-    /// <summary>Whether the gate treats <paramref name="id"/> as a replay when the stack classified the parse as <paramref name="stackVerdict"/>.</summary>
+    /// <summary>Whether the gate treats <paramref name="id"/> as a replay when the stack classified the parse as
+    /// <paramref name="stackVerdict"/>.</summary>
     private static bool _IsReplayWithStackVerdict(IngestGate gate, int id, bool stackVerdict)
     {
         using SettingsManager settingsManager = new();
@@ -160,7 +164,8 @@ internal sealed class IngestGateTests
     {
         IngestGate gate = new();
 
-        // The stack completed id 5 on its own (the packet never reached this gate): the gate must still answer "replay".
+        // The stack completed id 5 on its own (the packet never reached this gate): the gate must still answer
+        // "replay".
         bool replay = _IsReplayWithStackVerdict(gate, 5, stackVerdict: true);
         bool firstParse = _IsReplayWithStackVerdict(gate, 5, stackVerdict: false);
 
@@ -227,8 +232,10 @@ internal sealed class IngestGateTests
     [Test]
     public async Task AReaderThatSeesAReplayAlsoSeesItsEffect()
     {
-        // One writer records an effect for every id inside its scope while four readers poll random ids. Whenever a reader
-        // sees "replay", the effect must already be published; the assertion holds for every interleaving, so it cannot flake.
+        // One writer records an effect for every id inside its scope while four readers poll random ids. Whenever a
+        // reader
+        // sees "replay", the effect must already be published; the assertion holds for every interleaving, so it cannot
+        // flake.
         const int Count = 10_000;
         IngestGate gate = new();
         EffectStore<TestEffect> effects = new();

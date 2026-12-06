@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live;
 
@@ -38,12 +39,14 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     private const int _PcapErrorPromiscPermDenied = -11;
 
     /// <summary>
-    /// Poll <c>pcap_stats</c> at most once every 1,024 frames (power-of-two mask) on the hot path so kernel drop counters
+    /// Poll <c>pcap_stats</c> at most once every 1,024 frames (power-of-two mask) on the hot path so kernel drop
+    /// counters
     /// stay fresh without adding a syscall to every packet. Internal tuning constant.
     /// </summary>
     private const long _StatsPollMask = 1_023;
 
-    /// <summary>Per-adapter native handle, link-layer metadata, and <c>pcap_stats</c> baseline tracked by <see cref="LiveSource"/>.</summary>
+    /// <summary>Per-adapter native handle, link-layer metadata, and <c>pcap_stats</c> baseline tracked by
+    /// <see cref="LiveSource"/>.</summary>
     /// <param name="handle">Activated native <c>pcap_t</c> handle.</param>
     /// <param name="networkInterface">Discovered interface metadata for this slot.</param>
     /// <param name="linkType">Translated <see cref="Core.LinkType"/> for frames read from this handle.</param>
@@ -82,7 +85,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         /// <summary>Whether this handle is still active in multi-handle round-robin polling.</summary>
         public bool Active { get; set; } = true;
 
-        /// <summary>Whether <see cref="_PollSlotStatsInsideGate"/> has recorded an initial <c>pcap_stats</c> baseline.</summary>
+        /// <summary>Whether <see cref="_PollSlotStatsInsideGate"/> has recorded an initial <c>pcap_stats</c>
+        /// baseline.</summary>
         public bool HasStatsBaseline { get; set; }
 
         /// <summary>Last raw 32-bit <c>ps_drop</c> value observed on <see cref="Handle"/>.</summary>
@@ -115,19 +119,23 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>Native capture backend (real <see cref="LibPcapNative"/> in production, fake in tests).</summary>
     private readonly IPcapNative _Native;
 
-    /// <summary>One or more activated native capture handle slots owned by this source and closed once by <see cref="Dispose"/>.</summary>
+    /// <summary>One or more activated native capture handle slots owned by this source and closed once by
+    /// <see cref="Dispose"/>.</summary>
     private readonly LiveHandleSlot[] _Slots;
 
-    /// <summary>Synchronizes concurrent <see cref="NextFrame"/> / <see cref="Stop"/> / <see cref="Dispose"/> native handle access.</summary>
+    /// <summary>Synchronizes concurrent <see cref="NextFrame"/> / <see cref="Stop"/> / <see cref="Dispose"/> native
+    /// handle access.</summary>
     private readonly ReaderGate _NativeGate = new();
 
     /// <summary>Short lock synchronizing reuse and disposal of <see cref="_CancelRegistration"/>.</summary>
     private readonly Lock _CancelRegLock = new();
 
-    /// <summary>Cancelable token currently bound to <see cref="_CancelRegistration"/> on the <see cref="NextFrame"/> loop.</summary>
+    /// <summary>Cancelable token currently bound to <see cref="_CancelRegistration"/> on the <see cref="NextFrame"/>
+    /// loop.</summary>
     private CancellationToken _RegisteredToken;
 
-    /// <summary>Active callback registration signalling <c>pcap_breakloop</c> when <see cref="_RegisteredToken"/> cancels.</summary>
+    /// <summary>Active callback registration signalling <c>pcap_breakloop</c> when <see cref="_RegisteredToken"/>
+    /// cancels.</summary>
     private CancellationTokenRegistration _CancelRegistration;
 
     /// <summary>Immutable options snapshot active for this capture.</summary>
@@ -136,25 +144,30 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>Active snap-length limit snapshot captured at open time for consistent hit messages.</summary>
     private readonly LimitValue _SnapLimit;
 
-    /// <summary>Effective upper bound on accepted packet byte lengths (<see cref="long.MaxValue"/> when <see cref="_SnapLimit"/> is off).</summary>
+    /// <summary>Effective upper bound on accepted packet byte lengths (<see cref="long.MaxValue"/> when
+    /// <see cref="_SnapLimit"/> is off).</summary>
     private readonly long _EffectiveSnapCeiling;
 
-    /// <summary>Integer snap length configured on every native handle and recorded in PCAPNG interface metadata.</summary>
+    /// <summary>Integer snap length configured on every native handle and recorded in PCAPNG interface
+    /// metadata.</summary>
     private readonly int _ConfiguredSnapLen;
 
     /// <summary>OS binary layout of <c>struct pcap_pkthdr</c> used on the hot path.</summary>
     private readonly PcapHeaderLayout _HeaderLayout;
 
-    /// <summary>Byte size of <c>struct pcap_pkthdr</c> for <see cref="_HeaderLayout"/> (16 on Windows, 24 on Linux/macOS).</summary>
+    /// <summary>Byte size of <c>struct pcap_pkthdr</c> for <see cref="_HeaderLayout"/> (16 on Windows, 24 on
+    /// Linux/macOS).</summary>
     private readonly int _HeaderByteLength;
 
     /// <summary>
     /// Optional shared uninitialized frame-payload slab allocator; <see langword="null"/> when
-    /// <see cref="LiveSourceOptions.FrameSlabSize"/> is 0. Allocates slabs lazily on demand so silent interfaces retain 0 bytes.
+    /// <see cref="LiveSourceOptions.FrameSlabSize"/> is 0. Allocates slabs lazily on demand so silent interfaces retain
+    /// 0 bytes.
     /// </summary>
     private readonly FrameSlabAllocator? _Slabs;
 
-    /// <summary>Lifecycle state (<see cref="_StateCreated"/>, <see cref="_StateRunning"/>, or <see cref="_StateStopped"/>).</summary>
+    /// <summary>Lifecycle state (<see cref="_StateCreated"/>, <see cref="_StateRunning"/>, or
+    /// <see cref="_StateStopped"/>).</summary>
     private int _State = _StateCreated;
 
     /// <summary>Non-zero once <see cref="Stop"/> or <see cref="Dispose"/> has requested capture termination.</summary>
@@ -175,7 +188,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>Registry bound in <see cref="Start"/>; cleared on <see cref="Dispose"/>.</summary>
     private FrameInterfaceRegistry? _Registry;
 
-    /// <summary>Monotonic <see cref="Stopwatch"/> timestamp recorded in <see cref="Start"/> for <see cref="LiveSourceOptions.MaxDuration"/>.</summary>
+    /// <summary>Monotonic <see cref="Stopwatch"/> timestamp recorded in <see cref="Start"/> for
+    /// <see cref="LiveSourceOptions.MaxDuration"/>.</summary>
     private long _StartTimestamp;
 
     /// <summary>Next slot index to probe first in multi-handle round-robin <see cref="_NextFrameMulti"/>.</summary>
@@ -196,20 +210,23 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>Total recoverable or fatal read errors reported through <see cref="FrameSkipped"/>.</summary>
     private long _ErrorCount;
 
-    /// <summary>Monotonic 64-bit count of packets dropped by the OS kernel capture buffer summed across all handles.</summary>
+    /// <summary>Monotonic 64-bit count of packets dropped by the OS kernel capture buffer summed across all
+    /// handles.</summary>
     private long _KernelDrops;
 
     /// <summary>Monotonic 64-bit count of packets dropped by the NIC or driver summed across all handles.</summary>
     private long _InterfaceDrops;
 
-    /// <summary>Monotonic count of delivered frames whose wire length exceeded the captured length (cut at the snapshot length).</summary>
+    /// <summary>Monotonic count of delivered frames whose wire length exceeded the captured length (cut at the snapshot
+    /// length).</summary>
     private long _TruncatedFrames;
 
     #endregion
 
     #region Construction and static entry points
 
-    /// <summary>Initializes an opened <see cref="LiveSource"/> around one or more activated native <c>pcap_t</c> handle slots.</summary>
+    /// <summary>Initializes an opened <see cref="LiveSource"/> around one or more activated native <c>pcap_t</c> handle
+    /// slots.</summary>
     private LiveSource(
         LiveHandleSlot[] slots,
         string uiName,
@@ -242,13 +259,17 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             : null;
     }
 
-    /// <summary>Checks whether host <c>Npcap</c> (Windows) or <c>libpcap</c> (Linux/macOS) is installed and loadable.</summary>
-    /// <param name="unavailableReason">Actionable OS-specific installation hint when returning <see langword="false"/>.</param>
-    /// <returns><see langword="true"/> when the capture runtime is ready; <see langword="false"/> otherwise without throwing.</returns>
+    /// <summary>Checks whether host <c>Npcap</c> (Windows) or <c>libpcap</c> (Linux/macOS) is installed and
+    /// loadable.</summary>
+    /// <param name="unavailableReason">Actionable OS-specific installation hint when returning
+    /// <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the capture runtime is ready; <see langword="false"/> otherwise without
+    /// throwing.</returns>
     public static bool IsAvailable([NotNullWhen(false)] out string? unavailableReason) =>
         IsAvailableCore(LibPcapNative.Instance, out unavailableReason);
 
-    /// <summary>Internal seam for <see cref="IsAvailable"/> accepting a deterministic <see cref="IPcapNative"/> test double.</summary>
+    /// <summary>Internal seam for <see cref="IsAvailable"/> accepting a deterministic <see cref="IPcapNative"/> test
+    /// double.</summary>
     internal static bool IsAvailableCore(IPcapNative native, [NotNullWhen(false)] out string? unavailableReason)
     {
         ArgumentNullException.ThrowIfNull(native);
@@ -263,11 +284,14 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         return false;
     }
 
-    /// <summary>Enumerates local operating-system capture interfaces without throwing when drivers or permissions are absent.</summary>
-    /// <param name="interfaces">Discovered correlated interfaces when returning <see langword="true"/> (may be empty).</param>
+    /// <summary>Enumerates local operating-system capture interfaces without throwing when drivers or permissions are
+    /// absent.</summary>
+    /// <param name="interfaces">Discovered correlated interfaces when returning <see langword="true"/> (may be
+    /// empty).</param>
     /// <param name="error">Structured failure diagnostic when returning <see langword="false"/>.</param>
     /// <param name="options">Optional configuration supplying <see cref="LiveSourceOptions.MaxInterfaces"/>.</param>
-    /// <returns><see langword="true"/> on success; <see langword="false"/> on driver, permission, or limit error.</returns>
+    /// <returns><see langword="true"/> on success; <see langword="false"/> on driver, permission, or limit
+    /// error.</returns>
     public static bool TryListInterfaces(
         [NotNullWhen(true)] out IReadOnlyList<LiveInterfaceInfo>? interfaces,
         [NotNullWhen(false)] out LiveCaptureError? error,
@@ -279,7 +303,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             out error,
             options);
 
-    /// <summary>Internal seam for <see cref="TryListInterfaces"/> accepting deterministic native and OS test doubles.</summary>
+    /// <summary>Internal seam for <see cref="TryListInterfaces"/> accepting deterministic native and OS test
+    /// doubles.</summary>
     internal static bool TryListInterfacesCore(
         IPcapNative native,
         IOsNetworkInterfaceProvider osProvider,
@@ -289,16 +314,21 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         InterfaceDiscovery.TryList(native, osProvider, options ?? new LiveSourceOptions(), out interfaces, out error);
 
     /// <summary>
-    /// Resolves <paramref name="interfaceSelector"/> and opens a live capture source on the matching interface, or across
-    /// all available operational and loopback local interfaces when <paramref name="interfaceSelector"/> is <c>"any"</c>.
+    /// Resolves <paramref name="interfaceSelector"/> and opens a live capture source on the matching interface, or
+    /// across
+    /// all available operational and loopback local interfaces when <paramref name="interfaceSelector"/> is
+    /// <c>"any"</c>.
     /// </summary>
     /// <param name="interfaceSelector">
-    /// OS device name, Windows GUID (with or without braces), CLI selector, unique friendly <c>UiName</c>, or case-insensitive <c>"any"</c>.
+    /// OS device name, Windows GUID (with or without braces), CLI selector, unique friendly <c>UiName</c>, or
+    /// case-insensitive <c>"any"</c>.
     /// </param>
-    /// <param name="source">Opened <see cref="LiveSource"/> ready for <see cref="Start"/> when returning <see langword="true"/>.</param>
+    /// <param name="source">Opened <see cref="LiveSource"/> ready for <see cref="Start"/> when returning
+    /// <see langword="true"/>.</param>
     /// <param name="error">Structured failure diagnostic when returning <see langword="false"/>.</param>
     /// <param name="options">Optional capture configuration.</param>
-    /// <returns><see langword="true"/> when at least one capture handle was opened and activated; <see langword="false"/> otherwise.</returns>
+    /// <returns><see langword="true"/> when at least one capture handle was opened and activated;
+    /// <see langword="false"/> otherwise.</returns>
     public static bool TryOpen(
         string interfaceSelector,
         [NotNullWhen(true)] out LiveSource? source,
@@ -312,12 +342,15 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             out error,
             options);
 
-    /// <summary>Opens a live capture handle directly on a previously discovered <see cref="LiveInterfaceInfo"/>.</summary>
+    /// <summary>Opens a live capture handle directly on a previously discovered
+    /// <see cref="LiveInterfaceInfo"/>.</summary>
     /// <param name="networkInterface">Interface returned by <see cref="TryListInterfaces"/>.</param>
-    /// <param name="source">Opened <see cref="LiveSource"/> ready for <see cref="Start"/> when returning <see langword="true"/>.</param>
+    /// <param name="source">Opened <see cref="LiveSource"/> ready for <see cref="Start"/> when returning
+    /// <see langword="true"/>.</param>
     /// <param name="error">Structured failure diagnostic when returning <see langword="false"/>.</param>
     /// <param name="options">Optional capture configuration.</param>
-    /// <returns><see langword="true"/> when the capture handle was opened and activated; <see langword="false"/> otherwise.</returns>
+    /// <returns><see langword="true"/> when the capture handle was opened and activated; <see langword="false"/>
+    /// otherwise.</returns>
     public static bool TryOpen(
         LiveInterfaceInfo networkInterface,
         [NotNullWhen(true)] out LiveSource? source,
@@ -325,7 +358,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         LiveSourceOptions? options = null) =>
         TryOpenCore(networkInterface, LibPcapNative.Instance, out source, out error, options);
 
-    /// <summary>Internal seam for selector-based <see cref="TryOpen(string, out LiveSource?, out LiveCaptureError?, LiveSourceOptions?)"/>.</summary>
+    /// <summary>Internal seam for selector-based
+    /// <see cref="TryOpen(string, out LiveSource?, out LiveCaptureError?, LiveSourceOptions?)"/>.</summary>
     internal static bool TryOpenCore(
         string interfaceSelector,
         IPcapNative native,
@@ -345,7 +379,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         }
 
         LiveSourceOptions effective = options ?? new LiveSourceOptions();
-        if (!InterfaceDiscovery.TryList(native, osProvider, effective, out IReadOnlyList<LiveInterfaceInfo>? interfaces, out error))
+        if (!InterfaceDiscovery.TryList(native, osProvider, effective, out IReadOnlyList<LiveInterfaceInfo>? interfaces,
+            out error))
         {
             return false;
         }
@@ -366,7 +401,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     }
 
     /// <summary>
-    /// Internal seam for interface-based <see cref="TryOpen(LiveInterfaceInfo, out LiveSource?, out LiveCaptureError?, LiveSourceOptions?)"/>.
+    /// Internal seam for interface-based
+    /// <see cref="TryOpen(LiveInterfaceInfo, out LiveSource?, out LiveCaptureError?, LiveSourceOptions?)"/>.
     /// </summary>
     internal static bool TryOpenCore(
         LiveInterfaceInfo networkInterface,
@@ -395,7 +431,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             return false;
         }
 
-        if (!_TryValidateFilterLimit(effective, out string? filter, out bool hasFilter, out int filterUtf8Length, out error))
+        if (!_TryValidateFilterLimit(effective, out string? filter, out bool hasFilter, out int filterUtf8Length,
+            out error))
         {
             return false;
         }
@@ -426,7 +463,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                 LiveSourceOptions.MinReadTimeoutMs,
                 LiveSourceOptions.MaxReadTimeoutMs);
 
-            // The pcap_set_* calls fail only with PCAP_ERROR_ACTIVATED, and this handle is not activated yet; a value the platform
+            // The pcap_set_* calls fail only with PCAP_ERROR_ACTIVATED, and this handle is not activated yet; a value
+            // the platform
             // cannot honor surfaces as the negative status of Activate below, which is evaluated.
             _ = native.SetSnapLen(handle, configuredSnapLen);
             _ = native.SetPromisc(handle, effective.Promiscuous);
@@ -448,7 +486,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             LinkType linkType = DltMap.ToLinkType(rawDlt, native.DltToLinkType(rawDlt));
 
             if (hasFilter
-                && !_TryCompileAndApplyFilter(native, handle, filter!, filterUtf8Length, out string? filterErr)) // Invariant: hasFilter verified non-null.
+                && !_TryCompileAndApplyFilter(native, handle, filter!, filterUtf8Length,
+                    out string? filterErr)) // Invariant: hasFilter verified non-null.
             {
                 string cleanFilterErr = InterfaceSanitizer.SanitizeText(filterErr)
                     ?? "Invalid BPF capture filter.";
@@ -482,16 +521,20 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     }
 
     /// <summary>
-    /// Computes the per-handle OS kernel capture ring-buffer size in bytes across <paramref name="handleCount"/> handles
+    /// Computes the per-handle OS kernel capture ring-buffer size in bytes across <paramref name="handleCount"/>
+    /// handles
     /// using 64-bit integer tapering of <paramref name="bufferLimit"/> (<c>B</c> for <c>1</c> handle,
     /// <c>floor((2 * B) / (N + 1))</c> for <c>N &gt; 1</c> handles), refusing shares below 1 MiB with
     /// <see cref="LiveCaptureErrorCode.LimitExceeded"/>.
     /// </summary>
     /// <param name="bufferLimit">Active <c>live.kernelBufferSize</c> limit value.</param>
     /// <param name="handleCount">Number of candidate capture handles (<c>&gt;= 1</c>).</param>
-    /// <param name="bufferBytes">Computed per-handle buffer size in bytes when returning <see langword="true"/>.</param>
-    /// <param name="error">Structured <see cref="LiveCaptureErrorCode.LimitExceeded"/> diagnostic when returning <see langword="false"/>.</param>
-    /// <returns><see langword="true"/> when the per-handle buffer meets the 1 MiB minimum (or the limit is off); <see langword="false"/> otherwise.</returns>
+    /// <param name="bufferBytes">Computed per-handle buffer size in bytes when returning
+    /// <see langword="true"/>.</param>
+    /// <param name="error">Structured <see cref="LiveCaptureErrorCode.LimitExceeded"/> diagnostic when returning
+    /// <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the per-handle buffer meets the 1 MiB minimum (or the limit is off);
+    /// <see langword="false"/> otherwise.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="handleCount"/> is less than 1.</exception>
     internal static bool TryComputePerHandleBufferSize(
         LimitValue bufferLimit,
@@ -508,11 +551,15 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             return true;
         }
 
-        // Security / Limit: Threat = opening N capture interfaces at full B (64 MiB default) allocates N * B of non-pageable
+        // Security / Limit: Threat = opening N capture interfaces at full B (64 MiB default) allocates N * B of
+        // non-pageable
         // kernel ring-buffer pool, or overflows signed 32-bit arithmetic when 2 * B >= 2 GiB. Mitigation = compute
-        // floor((2L * ceiling) / (handleCount + 1L)) in 64-bit integer math (bounded strictly below 2B for all N >= 1) and
-        // refuse shares below LiveLimits.KernelBufferSize.Minimum (1 MiB) with HitMessage. Rejected alternative = dividing
-        // B / N (halves 2-NIC headroom too aggressively) or adding a second limit key. Residual risk = host kernel pool limits
+        // floor((2L * ceiling) / (handleCount + 1L)) in 64-bit integer math (bounded strictly below 2B for all N >= 1)
+        // and
+        // refuse shares below LiveLimits.KernelBufferSize.Minimum (1 MiB) with HitMessage. Rejected alternative =
+        // dividing
+        // B / N (halves 2-NIC headroom too aggressively) or adding a second limit key. Residual risk = host kernel pool
+        // limits
         // below 2B can still refuse activation, surfaced per handle via Activate.
         long ceiling = bufferLimit.Ceiling;
         long raw = handleCount == 1
@@ -533,7 +580,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         return true;
     }
 
-    /// <summary>Opens multi-interface <c>any</c> capture across all operational or loopback adapters in <paramref name="interfaces"/>.</summary>
+    /// <summary>Opens multi-interface <c>any</c> capture across all operational or loopback adapters in
+    /// <paramref name="interfaces"/>.</summary>
     private static bool _TryOpenAnyCore(
         IReadOnlyList<LiveInterfaceInfo> interfaces,
         IPcapNative native,
@@ -568,12 +616,14 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             return false;
         }
 
-        if (!_TryValidateFilterLimit(effective, out string? filter, out bool hasFilter, out int filterUtf8Length, out error))
+        if (!_TryValidateFilterLimit(effective, out string? filter, out bool hasFilter, out int filterUtf8Length,
+            out error))
         {
             return false;
         }
 
-        if (!TryComputePerHandleBufferSize(effective.KernelBufferSize, candidates.Count, out int perHandleBuffer, out error))
+        if (!TryComputePerHandleBufferSize(effective.KernelBufferSize, candidates.Count, out int perHandleBuffer,
+            out error))
         {
             return false;
         }
@@ -605,7 +655,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                 nint handle = native.Create(candidate.DeviceName, out string? createError);
                 if (handle == 0)
                 {
-                    // Security: Threat = untrusted USB/virtual driver names or native error text injecting terminal escape sequences.
+                    // Security: Threat = untrusted USB/virtual driver names or native error text injecting terminal
+                    // escape sequences.
                     // Mitigation = scrub via InterfaceSanitizer.SanitizeText before recording startup diagnostics.
                     // Rejected alternative = emitting raw driver error strings. Residual risk = none.
                     string cleanCreateErr = InterfaceSanitizer.SanitizeText(createError)
@@ -617,7 +668,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
                 try
                 {
-                    // The pcap_set_* calls fail only with PCAP_ERROR_ACTIVATED, and this handle is not activated yet; a value the
+                    // The pcap_set_* calls fail only with PCAP_ERROR_ACTIVATED, and this handle is not activated yet; a
+                    // value the
                     // platform cannot honor surfaces as the negative status of Activate below, which is evaluated.
                     _ = native.SetSnapLen(handle, configuredSnapLen);
                     _ = native.SetPromisc(handle, effective.Promiscuous);
@@ -647,7 +699,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
                     if (candidates.Count > 1)
                     {
-                        // Without pcap_setnonblock (old libpcap) or when it fails, the handle stays blocking with the 1 ms read
+                        // Without pcap_setnonblock (old libpcap) or when it fails, the handle stays blocking with the 1
+                        // ms read
                         // timeout set above, so round-robin polling still returns within one timeout per idle handle.
                         _ = native.TrySetNonBlock(handle, nonBlocking: true, out _);
                     }
@@ -732,7 +785,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
     #region Properties and events
 
-    /// <summary>Resolved primary capture interface metadata for this source (first opened slot for multi-interface <c>any</c>).</summary>
+    /// <summary>Resolved primary capture interface metadata for this source (first opened slot for multi-interface
+    /// <c>any</c>).</summary>
     public LiveInterfaceInfo Interface { get; }
 
     /// <summary>Translated link-layer header type reported by the primary capture handle.</summary>
@@ -746,7 +800,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         ? Interface.Description
         : null;
 
-    /// <summary>Control-character-sanitized startup diagnostics for candidate adapters skipped while opening multi-interface <c>any</c>.</summary>
+    /// <summary>Control-character-sanitized startup diagnostics for candidate adapters skipped while opening
+    /// multi-interface <c>any</c>.</summary>
     internal IReadOnlyList<string> StartupWarnings { get; }
 
     /// <inheritdoc/>
@@ -770,21 +825,25 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     public bool HasErrors => Volatile.Read(ref _ErrorCount) > 0;
 
     /// <summary>
-    /// Monotonic 64-bit count of packets dropped by the OS kernel capture buffer (<c>ps_drop</c>) summed across all opened handles.
+    /// Monotonic 64-bit count of packets dropped by the OS kernel capture buffer (<c>ps_drop</c>) summed across all
+    /// opened handles.
     /// Thread-safe.
     /// </summary>
     public long KernelDroppedFrameCount => Volatile.Read(ref _KernelDrops);
 
     /// <summary>
-    /// Monotonic 64-bit count of packets dropped by the network interface card or driver (<c>ps_ifdrop</c>) summed across all opened handles.
+    /// Monotonic 64-bit count of packets dropped by the network interface card or driver (<c>ps_ifdrop</c>) summed
+    /// across all opened handles.
     /// Thread-safe.
     /// </summary>
     public long InterfaceDroppedFrameCount => Volatile.Read(ref _InterfaceDrops);
 
     /// <summary>
-    /// Monotonic count of delivered frames that were longer on the wire than the snapshot length, so the kernel kept only their
+    /// Monotonic count of delivered frames that were longer on the wire than the snapshot length, so the kernel kept
+    /// only their
     /// first <c>live.snapLength</c> bytes (the frame holds that prefix). The first cut of a capture also raises
-    /// <see cref="FrameSkipped"/> once with the <c>live.snapLength</c> hit sentence, although the frame itself is delivered.
+    /// <see cref="FrameSkipped"/> once with the <c>live.snapLength</c> hit sentence, although the frame itself is
+    /// delivered.
     /// Thread-safe.
     /// </summary>
     /// <seealso cref="LiveLimits.SnapLength"/>
@@ -884,7 +943,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         cancellationToken.ThrowIfCancellationRequested();
 
         // Perf: reuse one registration across consecutive NextFrame calls sharing the same cancelable token so CLI and
-        // Session loops pay zero per-packet registration atomics; terminal exits and Dispose() release the registration.
+        // Session loops pay zero per-packet registration atomics; terminal exits and Dispose() release the
+        // registration.
         _EnsureCancelRegistration(cancellationToken);
 
         return _Slots.Length == 1
@@ -935,7 +995,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                     {
                         ReadOnlySpan<byte> hdrSpan = new((void*)hdrPtr, _HeaderByteLength);
                         if (PcapPacketHeaderDecoder.TryDecode(
-                                hdrSpan, _HeaderLayout, slot.NanoPrecision, out timestamp, out capturedLength, out originalLength))
+                                hdrSpan, _HeaderLayout, slot.NanoPrecision, out timestamp, out capturedLength,
+                                    out originalLength))
                         {
                             if ((ulong)capturedLength <= (ulong)_EffectiveSnapCeiling)
                             {
@@ -946,7 +1007,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                                 }
                                 else if (dataPtr != 0)
                                 {
-                                    // Perf: bump-allocate from a 64 KiB uninitialized slab (zero per-frame byte[] for frames <= 16 KiB).
+                                    // Perf: bump-allocate from a 64 KiB uninitialized slab
+                                    // (zero per-frame byte[] for frames <= 16 KiB).
                                     payload = _Slabs is not null
                                         ? _Slabs.Allocate(capturedLength)
                                         : GC.AllocateUninitializedArray<byte>(capturedLength);
@@ -981,7 +1043,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                 _NativeGate.Exit(in gateToken);
             }
 
-            // All event callbacks and cancellation throws happen strictly outside _NativeGate so Dispose never deadlocks.
+            // All event callbacks and cancellation throws happen strictly outside _NativeGate so Dispose never
+            // deadlocks.
             if (rc == 1 && headerValid)
             {
                 if (_NextFrameId > ArrayIndexIdRange.MaxValue)
@@ -1074,7 +1137,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         }
     }
 
-    /// <summary>Multi-handle round-robin hot path polling active non-blocking <c>any</c> handles without idle starvation.</summary>
+    /// <summary>Multi-handle round-robin hot path polling active non-blocking <c>any</c> handles without idle
+    /// starvation.</summary>
     private Frame? _NextFrameMulti(FrameInterfaceRegistry registry, CancellationToken cancellationToken)
     {
         while (true)
@@ -1132,7 +1196,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                         {
                             ReadOnlySpan<byte> hdrSpan = new((void*)hdrPtr, _HeaderByteLength);
                             if (PcapPacketHeaderDecoder.TryDecode(
-                                    hdrSpan, _HeaderLayout, slot.NanoPrecision, out timestamp, out capturedLength, out originalLength))
+                                    hdrSpan, _HeaderLayout, slot.NanoPrecision, out timestamp, out capturedLength,
+                                        out originalLength))
                             {
                                 if ((ulong)capturedLength <= (ulong)_EffectiveSnapCeiling)
                                 {
@@ -1143,7 +1208,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                                     }
                                     else if (dataPtr != 0)
                                     {
-                                        // Perf: silent interfaces never reach _Slabs.Allocate, retaining zero slab bytes.
+                                        // Perf: silent interfaces never reach _Slabs.Allocate, retaining zero slab
+                                        // bytes.
                                         payload = _Slabs is not null
                                             ? _Slabs.Allocate(capturedLength)
                                             : GC.AllocateUninitializedArray<byte>(capturedLength);
@@ -1192,7 +1258,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                         continue;
                     }
 
-                    // Single adapter fault (for example unplugged USB NIC): deactivate only this slot and report outside _NativeGate.
+                    // Single adapter fault (for example unplugged USB NIC): deactivate only this slot and report
+                    // outside _NativeGate.
                     nativeError = _Native.GetError(slot.Handle);
                     _PollSlotStatsInsideGate(slot);
                     slot.Active = false;
@@ -1295,7 +1362,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
                 return null;
             }
 
-            // Full sweep saw only idle handles (rc == 0): check cancellation and bounds, then sleep up to 1 ms cooperatively.
+            // Full sweep saw only idle handles (rc == 0): check cancellation and bounds, then sleep up to 1 ms
+            // cooperatively.
             cancellationToken.ThrowIfCancellationRequested();
             if (Volatile.Read(ref _StopRequested) != 0 || _IsBoundReached())
             {
@@ -1314,14 +1382,16 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
     #region Stop and disposal
 
-    /// <summary>Requests a clean stop from any thread, waking any blocked <see cref="NextFrame"/> call via <c>pcap_breakloop</c>.</summary>
+    /// <summary>Requests a clean stop from any thread, waking any blocked <see cref="NextFrame"/> call via
+    /// <c>pcap_breakloop</c>.</summary>
     public void Stop()
     {
         Volatile.Write(ref _StopRequested, 1);
         _SignalBreakLoop();
     }
 
-    /// <summary>Stops capture and releases every owned native <c>pcap_t</c> handle once no native section is active.</summary>
+    /// <summary>Stops capture and releases every owned native <c>pcap_t</c> handle once no native section is
+    /// active.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _Disposed, 1) != 0)
@@ -1347,7 +1417,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
 
     #region Internal helpers
 
-    /// <summary>Validates <see cref="LiveSourceOptions.CaptureFilter"/> against <c>live.maxFilterLength</c> before opening handles.</summary>
+    /// <summary>Validates <see cref="LiveSourceOptions.CaptureFilter"/> against <c>live.maxFilterLength</c> before
+    /// opening handles.</summary>
     private static bool _TryValidateFilterLimit(
         LiveSourceOptions effective,
         out string? filter,
@@ -1402,7 +1473,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         _SwapCancelRegistration(cancellationToken);
     }
 
-    /// <summary>Slow path replacing <see cref="_CancelRegistration"/> when the caller passes a different cancelable token.</summary>
+    /// <summary>Slow path replacing <see cref="_CancelRegistration"/> when the caller passes a different cancelable
+    /// token.</summary>
     /// <param name="cancellationToken">New cancelable token to bind.</param>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _SwapCancelRegistration(CancellationToken cancellationToken)
@@ -1420,7 +1492,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
             {
                 _RegisteredToken = cancellationToken;
                 _CancelRegistration = cancellationToken.UnsafeRegister(
-                    static state => ((LiveSource)state!)._SignalBreakLoop(), // Invariant: state is always this LiveSource.
+                    static state => ((LiveSource)state!)._SignalBreakLoop(),
+                        // Invariant: state is always this LiveSource.
                     this);
             }
         }
@@ -1428,7 +1501,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         previous.Dispose();
     }
 
-    /// <summary>Releases any active <see cref="_CancelRegistration"/> so a long-lived <see cref="CancellationTokenSource"/> never roots this source.</summary>
+    /// <summary>Releases any active <see cref="_CancelRegistration"/> so a long-lived
+    /// <see cref="CancellationTokenSource"/> never roots this source.</summary>
     private void _ReleaseCancelRegistration()
     {
         CancellationTokenRegistration previous;
@@ -1442,7 +1516,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         previous.Dispose();
     }
 
-    /// <summary>Checks whether <see cref="LiveSourceOptions.MaxFrames"/> or <see cref="LiveSourceOptions.MaxDuration"/> has been reached.</summary>
+    /// <summary>Checks whether <see cref="LiveSourceOptions.MaxFrames"/> or <see cref="LiveSourceOptions.MaxDuration"/>
+    /// has been reached.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool _IsBoundReached()
     {
@@ -1466,10 +1541,13 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     /// <param name="capturedLength">Bytes the kernel copied (<c>caplen</c>).</param>
     /// <param name="originalLength">Bytes the packet had on the wire (<c>len</c>).</param>
     /// <remarks>
-    /// The kernel never copies more than <c>pcap_set_snaplen</c> allows, so a longer packet arrives as its prefix. The frame is
+    /// The kernel never copies more than <c>pcap_set_snaplen</c> allows, so a longer packet arrives as its prefix. The
+    /// frame is
     /// still delivered (its headers are usually intact), but the cut must not be silent: every cut is counted in
-    /// <see cref="TruncatedFrameCount"/>, and only the first raises the event so a capture of large segments does not flood
-    /// the subscriber. Rejected: skipping cut frames (loses the headers people capture for) and one event per cut (floods).
+    /// <see cref="TruncatedFrameCount"/>, and only the first raises the event so a capture of large segments does not
+    /// flood
+    /// the subscriber. Rejected: skipping cut frames (loses the headers people capture for) and one event per cut
+    /// (floods).
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _ReportCutAtSnapLength(int capturedLength, int originalLength)
@@ -1489,14 +1567,17 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         });
     }
 
-    /// <summary>Checks whether a non-null header pointer decodes cleanly with zero captured bytes (permitting a null data pointer).</summary>
+    /// <summary>Checks whether a non-null header pointer decodes cleanly with zero captured bytes (permitting a null
+    /// data pointer).</summary>
     private bool _TryDecodeZeroLength(nint hdrPtr, bool nanoPrecision)
     {
         ReadOnlySpan<byte> hdrSpan = new((void*)hdrPtr, _HeaderByteLength);
-        return PcapPacketHeaderDecoder.TryDecode(hdrSpan, _HeaderLayout, nanoPrecision, out _, out int capLen, out _) && capLen == 0;
+        return PcapPacketHeaderDecoder.TryDecode(hdrSpan, _HeaderLayout, nanoPrecision, out _, out int capLen, out _)
+            && capLen == 0;
     }
 
-    /// <summary>Signals <c>pcap_breakloop</c> across all owned handles inside <see cref="_NativeGate"/> when still open.</summary>
+    /// <summary>Signals <c>pcap_breakloop</c> across all owned handles inside <see cref="_NativeGate"/> when still
+    /// open.</summary>
     private void _SignalBreakLoop()
     {
         if (!_NativeGate.TryEnter(out ReaderGateToken token))
@@ -1517,7 +1598,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         }
     }
 
-    /// <summary>Acquires <see cref="_NativeGate"/> briefly to poll final kernel drop counters across all handles before ending capture.</summary>
+    /// <summary>Acquires <see cref="_NativeGate"/> briefly to poll final kernel drop counters across all handles before
+    /// ending capture.</summary>
     private void _PollStatsWithGate()
     {
         if (!_NativeGate.TryEnter(out ReaderGateToken token))
@@ -1535,7 +1617,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         }
     }
 
-    /// <summary>Polls <c>pcap_stats</c> across every slot in <see cref="_Slots"/> while holding <see cref="_NativeGate"/>.</summary>
+    /// <summary>Polls <c>pcap_stats</c> across every slot in <see cref="_Slots"/> while holding
+    /// <see cref="_NativeGate"/>.</summary>
     private void _PollAllStatsInsideGate()
     {
         for (int i = 0; i < _Slots.Length; i++)
@@ -1545,7 +1628,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
     }
 
     /// <summary>
-    /// Queries <c>pcap_stats</c> on <paramref name="slot"/> while the caller holds <see cref="_NativeGate"/> and accumulates
+    /// Queries <c>pcap_stats</c> on <paramref name="slot"/> while the caller holds <see cref="_NativeGate"/> and
+    /// accumulates
     /// 32-bit unsigned deltas into monotonic 64-bit <see cref="_KernelDrops"/> and <see cref="_InterfaceDrops"/>.
     /// </summary>
     private void _PollSlotStatsInsideGate(LiveHandleSlot slot)
@@ -1589,7 +1673,8 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         }
     }
 
-    /// <summary>Encodes <paramref name="filter"/> into a rented null-terminated UTF-8 buffer and applies it to <paramref name="handle"/>.</summary>
+    /// <summary>Encodes <paramref name="filter"/> into a rented null-terminated UTF-8 buffer and applies it to
+    /// <paramref name="handle"/>.</summary>
     private static bool _TryCompileAndApplyFilter(
         IPcapNative native,
         nint handle,
@@ -1610,12 +1695,14 @@ public sealed unsafe class LiveSource : IFrameSource, IErrorTolerantFrameSource
         }
     }
 
-    /// <summary>Maps a negative <c>pcap_activate</c> return status to a structured <see cref="LiveCaptureError"/>.</summary>
+    /// <summary>Maps a negative <c>pcap_activate</c> return status to a structured
+    /// <see cref="LiveCaptureError"/>.</summary>
     private static LiveCaptureError _MapActivationError(int status, string? nativeError, string selector)
     {
         if (status is _PcapErrorPermDenied or _PcapErrorPromiscPermDenied)
         {
-            return new LiveCaptureError(LiveCaptureErrorCode.PermissionDenied, InterfaceDiscovery.BuildPermissionHint(nativeError));
+            return new LiveCaptureError(LiveCaptureErrorCode.PermissionDenied, InterfaceDiscovery.BuildPermissionHint(
+                nativeError));
         }
 
         if (status == _PcapErrorNoSuchDevice)

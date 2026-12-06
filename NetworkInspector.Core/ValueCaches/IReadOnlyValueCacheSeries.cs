@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
@@ -80,7 +81,8 @@ public interface IReadOnlyValueCacheSeries
     /// This method is the untyped interface surface so <see cref="IReadOnlyValueCacheSeries{T}"/>
     /// can expose a typed <see cref="ValueCacheSeriesHandle{T}"/> as <c>Handle</c>.
     /// </summary>
-    /// <returns>A snapshot of the packet-id and timestamp columns; rows published later are not visible on it.</returns>
+    /// <returns>A snapshot of the packet-id and timestamp columns; rows published later are not visible on
+    /// it.</returns>
     ValueCacheSeriesHandle GetHandle();
 
     /// <summary>Packet id at <paramref name="index"/> against the live published <see cref="Count"/>.</summary>
@@ -89,7 +91,8 @@ public interface IReadOnlyValueCacheSeries
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in <c>[0, Count)</c>.</exception>
     int GetPacketId(int index);
 
-    /// <summary>Timestamp (nanoseconds) at <paramref name="index"/> against the live published <see cref="Count"/>.</summary>
+    /// <summary>Timestamp (nanoseconds) at <paramref name="index"/> against the live published
+    /// <see cref="Count"/>.</summary>
     /// <param name="index">Row index in <c>[0, Count)</c>.</param>
     /// <returns>The packet timestamp of that row in nanoseconds.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in <c>[0, Count)</c>.</exception>
@@ -99,12 +102,15 @@ public interface IReadOnlyValueCacheSeries
     /// Returns the published packet-id chunk at <paramref name="chunkIndex"/> clipped to
     /// <paramref name="observedCount"/>. Prefer <see cref="GetHandle"/> or the concrete <c>Handle</c> for scans.
     /// </summary>
-    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by <see cref="ChunkShift"/>).</param>
+    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by
+    /// <see cref="ChunkShift"/>).</param>
     /// <param name="observedCount">
-    /// Exclusive upper bound of the rows to expose, normally a <see cref="Count"/> the caller loaded earlier. A negative value
+    /// Exclusive upper bound of the rows to expose, normally a <see cref="Count"/> the caller loaded earlier. A
+    /// negative value
     /// is treated as 0; a value above the published count is lowered to it, so unpublished rows are never exposed.
     /// </param>
-    /// <param name="span">The rows of the chunk below the bound; empty when the method returns <see langword="false"/>.</param>
+    /// <param name="span">The rows of the chunk below the bound; empty when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the chunk exists and holds at least one row below the bound.</returns>
     bool TryGetPacketIdChunk(int chunkIndex, int observedCount, out ReadOnlySpan<int> span);
 
@@ -112,12 +118,15 @@ public interface IReadOnlyValueCacheSeries
     /// Returns the published timestamp chunk at <paramref name="chunkIndex"/> clipped to
     /// <paramref name="observedCount"/>. Prefer <see cref="GetHandle"/> or the concrete <c>Handle</c> for scans.
     /// </summary>
-    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by <see cref="ChunkShift"/>).</param>
+    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by
+    /// <see cref="ChunkShift"/>).</param>
     /// <param name="observedCount">
-    /// Exclusive upper bound of the rows to expose, normally a <see cref="Count"/> the caller loaded earlier. A negative value
+    /// Exclusive upper bound of the rows to expose, normally a <see cref="Count"/> the caller loaded earlier. A
+    /// negative value
     /// is treated as 0; a value above the published count is lowered to it, so unpublished rows are never exposed.
     /// </param>
-    /// <param name="span">The rows of the chunk below the bound; empty when the method returns <see langword="false"/>.</param>
+    /// <param name="span">The rows of the chunk below the bound; empty when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the chunk exists and holds at least one row below the bound.</returns>
     bool TryGetTimestampChunk(int chunkIndex, int observedCount, out ReadOnlySpan<long> span);
 

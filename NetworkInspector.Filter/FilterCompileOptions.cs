@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter;
 
@@ -63,7 +64,8 @@ public sealed class FilterCompileOptions
     }
 
     /// <summary>
-    /// Overrides the <c>filter.regexTimeout</c> profile setting for the <c>matches</c> operator. The catalog default is one second.
+    /// Overrides the <c>filter.regexTimeout</c> profile setting for the <c>matches</c> operator. The catalog default is
+    /// one second.
     /// <para>
     /// Allowed range: greater than zero and at most <c>int.MaxValue - 1</c> milliseconds (the limit of
     /// <see cref="Regex"/>), or <see cref="Regex.InfiniteMatchTimeout"/> to remove the bound. A value outside the range

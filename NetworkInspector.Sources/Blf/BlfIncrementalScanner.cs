@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf;
 
@@ -51,7 +52,8 @@ internal sealed class BlfIncrementalScanner
     private long _MaxUncompressedContainerSize => _Options?.MaxUncompressedContainerSize
         ?? _FallbackSize;
 
-    // Outer loop state. All scanner fields below are touched by the scanning thread only; the failure counters are plain
+    // Outer loop state. All scanner fields below are touched by the scanning thread only; the failure counters are
+    // plain
     // longs on purpose (the owner polls them from the same thread that calls ScanNext, so no Interlocked is needed).
 
     /// <summary>File offset of the next file-level object to read.</summary>
@@ -65,7 +67,8 @@ internal sealed class BlfIncrementalScanner
 
     // Inner loop state — pending decompressed container (may include a carry-over prefix)
 
-    /// <summary>Decompressed bytes of the container being drained (carry prefix included); null between containers.</summary>
+    /// <summary>Decompressed bytes of the container being drained (carry prefix included); null between
+    /// containers.</summary>
     private byte[]? _PendingContainer;
 
     /// <summary>Read position inside <see cref="_PendingContainer"/> (prefix included).</summary>
@@ -86,7 +89,8 @@ internal sealed class BlfIncrementalScanner
     /// </summary>
     private int _CarryPrefixLength;
 
-    /// <summary>Index row of the container that owns the current carry-over bytes (<see cref="BlfFrameIndex.AddContainer"/>).</summary>
+    /// <summary>Index row of the container that owns the current carry-over bytes
+    /// (<see cref="BlfFrameIndex.AddContainer"/>).</summary>
     private int _CarrySourceRow;
 
     /// <summary>Index row of the container being drained (its own bytes, after any carry prefix).</summary>
@@ -111,10 +115,12 @@ internal sealed class BlfIncrementalScanner
     /// </summary>
     private long _TruncatedObjectCount;
 
-    /// <summary>Frame-producing objects whose header or channel field could not be read (raw or inner). Polled by BlfSource.</summary>
+    /// <summary>Frame-producing objects whose header or channel field could not be read (raw or inner). Polled by
+    /// BlfSource.</summary>
     private long _UnparsableObjectCount;
 
-    /// <summary>Non-padding bytes skipped inside a container to resynchronise on the next <c>LOBJ</c>. Polled by BlfSource.</summary>
+    /// <summary>Non-padding bytes skipped inside a container to resynchronise on the next <c>LOBJ</c>. Polled by
+    /// BlfSource.</summary>
     private long _CorruptedInnerObjectCount;
 
     /// <summary>File-level objects whose declared length runs past the end of the file. Polled by BlfSource.</summary>
@@ -193,7 +199,8 @@ internal sealed class BlfIncrementalScanner
     /// </summary>
     internal long TruncatedObjectCount => _TruncatedObjectCount;
 
-    /// <summary>Frame-producing objects whose header or channel could not be read; reported as <c>MalformedHeader</c>.</summary>
+    /// <summary>Frame-producing objects whose header or channel could not be read; reported as
+    /// <c>MalformedHeader</c>.</summary>
     internal long UnparsableObjectCount => _UnparsableObjectCount;
 
     /// <summary>Corrupt bytes skipped inside containers; reported as <c>CorruptedBlock</c>.</summary>
@@ -223,7 +230,8 @@ internal sealed class BlfIncrementalScanner
         return marks;
     }
 
-    /// <summary>Failure marks in file order; null unless <see cref="RecordMarks"/> is set and a failure was counted.</summary>
+    /// <summary>Failure marks in file order; null unless <see cref="RecordMarks"/> is set and a failure was
+    /// counted.</summary>
     internal List<BlfScanDiagnosticsMark>? Marks
     {
         get; private set;
@@ -242,10 +250,12 @@ internal sealed class BlfIncrementalScanner
     /// </summary>
     /// <exception cref="OperationCanceledException">The token was cancelled between two objects.</exception>
     /// <exception cref="BlfDecompressionLimitExceededException">
-    /// A container declares more than the configured uncompressed size. Deliberately not counted as a corrupt container:
+    /// A container declares more than the configured uncompressed size. Deliberately not counted as a corrupt
+    /// container:
     /// the caller configured the limit and has to decide how to react.
     /// </exception>
-    /// <exception cref="InvalidOperationException">The frame index is full (see <see cref="BlfFrameIndex"/>).</exception>
+    /// <exception cref="InvalidOperationException">The frame index is full (see
+    /// <see cref="BlfFrameIndex"/>).</exception>
     internal bool ScanNext(CancellationToken cancellationToken = default)
     {
         // First: drain any pending container objects. _DrainPendingContainer indexes a container to its end and clears
@@ -274,9 +284,11 @@ internal sealed class BlfIncrementalScanner
             // Block header, LOBJ signature, and skip distance (the same rules random access uses for raw objects). Any
             // violation — a bad signature, a header shorter than 16 bytes, object_length 0 (an endless loop at one
             // offset), or a skip beyond MaxBlockReadSize — triggers corruption recovery: scan for the next LOBJ magic.
-            if (!BlfBlockHeader.TryGetSkipDistance(blockData, out BlfBlockHeader blockHeader, out int skipDistance, _MaxObjectSize))
+            if (!BlfBlockHeader.TryGetSkipDistance(blockData, out BlfBlockHeader blockHeader, out int skipDistance,
+                _MaxObjectSize))
             {
-                if (blockHeader.Signature == BlfConstants.ObjectMagic && blockHeader.ObjectLength > _MaxObjectSize && _Options is not null)
+                if (blockHeader.Signature == BlfConstants.ObjectMagic && blockHeader.ObjectLength > _MaxObjectSize
+                    && _Options is not null)
                 {
                     _RecordMark(FrameReadErrorKind.Other, BlfSource.MaxContainerSizeLimit.HitMessage(
                         Invariant($"BLF object of {blockHeader.ObjectLength} bytes exceeds the container and header allowance"), _Options.MaxContainerSize));
@@ -341,7 +353,8 @@ internal sealed class BlfIncrementalScanner
             {
                 tail = tail[1..];
             }
-            if (!tail.IsEmpty && tail[..Math.Min(4, tail.Length)].SequenceEqual(BlfConstants.ObjectMagicBytes[..Math.Min(4, tail.Length)]))
+            if (!tail.IsEmpty && tail[..Math.Min(4, tail.Length)].SequenceEqual(BlfConstants.ObjectMagicBytes[..Math
+                .Min(4, tail.Length)]))
             {
                 _TruncatedFileObjectCount++;
                 _RecordMark(FrameReadErrorKind.TruncatedStream, "Truncated BLF object header.");
@@ -416,7 +429,8 @@ internal sealed class BlfIncrementalScanner
         ReadOnlySpan<byte> containerHeaderData = objectData[containerHeaderOffset..];
         if (!BlfContainerHeader.TryParse(containerHeaderData, out BlfContainerHeader containerHeader))
         {
-            // Unreachable while the bounds check above holds (the header is a fixed 16-byte structure and at least 16 bytes
+            // Unreachable while the bounds check above holds (the header is a fixed 16-byte structure and at least 16
+            // bytes
             // are left), kept as a safety net: like every other container failure it is counted, so a container that is
             // lost can never vanish without a diagnostic.
             _DropCarryAsTruncated();
@@ -445,7 +459,8 @@ internal sealed class BlfIncrementalScanner
             _Gate?.Wait();
             try
             {
-                decoded = BlfContainer.Decompress(payloadData, compressionMethod, uncompressedSize, _MaxUncompressedContainerSize);
+                decoded = BlfContainer.Decompress(payloadData, compressionMethod, uncompressedSize,
+                    _MaxUncompressedContainerSize);
             }
             finally
             {
@@ -523,7 +538,8 @@ internal sealed class BlfIncrementalScanner
         ReadOnlySpan<byte> containerSpan = _PendingContainer.AsSpan();
 
         // Walk the objects of the decompressed blob. Nothing is copied or decoded here: each frame object only gets an
-        // index entry, and the frame itself is rebuilt from the object header when it is read. The loop runs to the end of
+        // index entry, and the frame itself is rebuilt from the object header when it is read. The loop runs to the end
+        // of
         // the blob; a tail shorter than a block header is handled by _FinishContainer (carry, padding, or garbage).
         while (_ContainerOffset + BlfConstants.BlockHeaderSize <= containerSpan.Length)
         {
@@ -581,8 +597,10 @@ internal sealed class BlfIncrementalScanner
             if (objectStart < _CarryPrefixLength)
             {
                 // Starts in the previous container's tail and continues here: the only case whose header may be split,
-                // so the length is kept. The row and inner offset refer to the container where the object starts. The carry
-                // prefix holds the alignment zeros plus the start of exactly one object (a tail that contained a complete
+                // so the length is kept. The row and inner offset refer to the container where the object starts. The
+                // carry
+                // prefix holds the alignment zeros plus the start of exactly one object (a tail that contained a
+                // complete
                 // object would have been parsed in its own container), so only this first object can begin inside it.
                 _Index.PushSpanningObject(_CarrySourceRow, _CarrySourceInnerOffset + objectStart, skipDistance);
             }
@@ -670,7 +688,8 @@ internal sealed class BlfIncrementalScanner
     /// </summary>
     private void _ProcessAppText(ReadOnlySpan<byte> objectData, long objectFileOffset)
     {
-        // The caller passes the offset where the object starts: _FileOffset has already advanced past the object when the
+        // The caller passes the offset where the object starts: _FileOffset has already advanced past the object when
+        // the
         // outer loop gets here, so using the field would put a wrong StartOffset on the parsed header.
         if (!BlfObjectHeaderParser.TryParse(objectData, objectFileOffset,
                 out BlfObjectInfo objInfo, out _))

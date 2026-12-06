@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources;
 
@@ -17,14 +18,16 @@ namespace NetworkInspector.Sources;
 /// slots whose thread has finished (a finished thread is never inside a section, because sections end in
 /// <c>finally</c>). A walker on an unlinked slot still follows its unchanged <see cref="_Next"/>.
 /// </para>
-/// <para><b>Thread-safety:</b> <see cref="_Gate"/> is written only by the owning thread and read by any thread; the list is
+/// <para><b>Thread-safety:</b> <see cref="_Gate"/> is written only by the owning thread and read by any thread; the
+/// list is
 /// written under a lock and read lock-free.</para>
 /// </remarks>
 internal sealed class ReaderSlot
 {
     #region Constants
 
-    /// <summary>Bytes of one slot on 64-bit (header plus three references); tests and the source guide cite it.</summary>
+    /// <summary>Bytes of one slot on 64-bit (header plus three references); tests and the source guide cite
+    /// it.</summary>
     internal const int SizeInBytes = 40;
 
     #endregion
@@ -38,11 +41,13 @@ internal sealed class ReaderSlot
     [ThreadStatic]
     private static ReaderSlot? _Current;
 
-    /// <summary>Gates of the calling thread's nested sections; null until the first nesting (no allocation on the normal path).</summary>
+    /// <summary>Gates of the calling thread's nested sections; null until the first nesting (no allocation on the
+    /// normal path).</summary>
     [ThreadStatic]
     private static List<ReaderGate>? _Overflow;
 
-    /// <summary>Serialises writers of the slot list (registration and pruning). Readers walk the list without it.</summary>
+    /// <summary>Serialises writers of the slot list (registration and pruning). Readers walk the list without
+    /// it.</summary>
     private static readonly Lock _RegistryLock = new();
 
     /// <summary>
@@ -57,10 +62,12 @@ internal sealed class ReaderSlot
     /// </summary>
     private volatile ReaderGate? _Gate;
 
-    /// <summary>The thread this slot belongs to; <see cref="_PruneFinished"/> unlinks the slot once the thread is not alive.</summary>
+    /// <summary>The thread this slot belongs to; <see cref="_PruneFinished"/> unlinks the slot once the thread is not
+    /// alive.</summary>
     private readonly Thread _Owner;
 
-    /// <summary>Next (older) slot of the list. Changes only when a later registration prunes a finished successor.</summary>
+    /// <summary>Next (older) slot of the list. Changes only when a later registration prunes a finished
+    /// successor.</summary>
     private volatile ReaderSlot? _Next;
 
     #endregion
@@ -108,7 +115,8 @@ internal sealed class ReaderSlot
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Clear() => _Gate = null;
 
-    /// <summary>True when the calling thread is inside a section of <paramref name="gate"/> (slot or overflow).</summary>
+    /// <summary>True when the calling thread is inside a section of <paramref name="gate"/> (slot or
+    /// overflow).</summary>
     internal static bool CurrentHolds(ReaderGate gate)
     {
         if (ReferenceEquals(_Current?._Gate, gate))

@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing;
 
-/// <summary>The rules every license entry must hold, checked when an inventory is built or read. Stateless; thread-safe.</summary>
+/// <summary>The rules every license entry must hold, checked when an inventory is built or read. Stateless;
+/// thread-safe.</summary>
 /// <remarks>
-/// The bounds are format rules of the inventory, not limits: a display field thousands of times longer than a line is a damaged
-/// file (FACT), so no user setting changes them. The size of a whole inventory is bounded by the caller's <c>maxBytes</c>
+/// The bounds are format rules of the inventory, not limits: a display field thousands of times longer than a line is a
+/// damaged
+/// file (FACT), so no user setting changes them. The size of a whole inventory is bounded by the caller's
+/// <c>maxBytes</c>
 /// (<see cref="LicenseInventory.TryRead"/>). Sync: the parameter docs of <see cref="LicenseEntry"/>.
 /// </remarks>
 internal static class LicenseEntryRules
@@ -24,9 +28,11 @@ internal static class LicenseEntryRules
 
     /// <summary>Checks one entry, in the order of its members.</summary>
     /// <param name="entry">The entry; not <see langword="null"/>.</param>
-    /// <param name="problem">The first broken rule, one English sentence, when the method returns <see langword="false"/>.</param>
+    /// <param name="problem">The first broken rule, one English sentence, when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when every rule holds.</returns>
-    /// <remarks>Lengths are UTF-16 code units (<see cref="string.Length"/>). A null member of a non-nullable fact (possible from
+    /// <remarks>Lengths are UTF-16 code units (<see cref="string.Length"/>). A null member of a non-nullable fact
+    /// (possible from
     /// a caller that ignores the annotations) counts as empty.</remarks>
     internal static bool TryValidate(LicenseEntry entry, [NotNullWhen(false)] out string? problem)
     {
@@ -86,12 +92,14 @@ internal static class LicenseEntryRules
     /// <param name="value">The value; <see langword="null"/> fails.</param>
     /// <param name="maximum">The most characters.</param>
     /// <returns><see langword="true"/> when the length is in range.</returns>
-    private static bool _HasLength(string? value, int maximum) => value is not null && value.Length >= 1 && value.Length <= maximum;
+    private static bool _HasLength(string? value, int maximum) => value is not null && value.Length >= 1 && value.Length
+        <= maximum;
 
     /// <summary>Whether a link is an absolute http or https address of at most 2,048 characters.</summary>
     /// <param name="link">The link.</param>
     /// <returns><see langword="true"/> for a valid web link.</returns>
-    /// <remarks>Security: a link is shown to people and may be opened; other schemes (file, javascript, data) are refused.</remarks>
+    /// <remarks>Security: a link is shown to people and may be opened; other schemes (file, javascript, data) are
+    /// refused.</remarks>
     private static bool _IsWebLink(string link) =>
         link.Length <= _MaxLink
         && Uri.TryCreate(link, UriKind.Absolute, out Uri? uri)

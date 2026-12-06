@@ -1,16 +1,25 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The Jobs page as an entry list: one entry per job with its state word and tone, <c>kind · name</c>, the instance badge, a
-/// bar with its percent or a pulse with <c>no total</c>, the status text or failure reason, the duration, and Cancel and Remove in the
-/// entry's menu; the hint line, the order (pending and running first, then ended newest first), the details of a failed job, the empty
+/// <summary>The Jobs page as an entry list: one entry per job with its state word and tone, <c>kind · name</c>, the
+/// instance badge, a
+/// bar with its percent or a pulse with <c>no total</c>, the status text or failure reason, the duration, and Cancel
+/// and Remove in the
+/// entry's menu; the hint line, the order (pending and running first, then ended newest first), the details of a failed
+/// job, the empty
 /// sentence, and the count of running jobs on the rail entry.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
-/// Components/Pages/JobsPage.razor (jobs-page, jobs-hint, data-tool jobs-clear-ended), of Lists/EntryList.razor (ni-entry, data-tone,
-/// ni-entry-stripe, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-fact, ni-entry-empty, data-test=entry-progress with its
-/// progress element or the BusyPulse's ni-pulse and ni-entry-progress-text), the entry's menu (<see cref="ListPageJourneys"/>), of
-/// Components/Shared/InstanceBadge (instance-badge), of Components/Shared/DetailsPanel.razor (details-panel, dd[data-field]), the
+/// <remarks>
+/// Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
+/// Components/Pages/JobsPage.razor (jobs-page, jobs-hint, data-tool jobs-clear-ended), of Lists/EntryList.razor
+/// (ni-entry, data-tone,
+/// ni-entry-stripe, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-fact, ni-entry-empty,
+/// data-test=entry-progress with its
+/// progress element or the BusyPulse's ni-pulse and ni-entry-progress-text), the entry's menu
+/// (<see cref="ListPageJourneys"/>), of
+/// Components/Shared/InstanceBadge (instance-badge), of Components/Shared/DetailsPanel.razor (details-panel,
+/// dd[data-field]), the
 /// agent test plugin's <c>test.job.make</c>, and the texts of BaseTexts named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and running jobs.
 public sealed class JobsPageTests : JourneyTest
@@ -38,13 +47,19 @@ public sealed class JobsPageTests : JourneyTest
     /// <summary>The progress text of a job without a total, in English. Sync: <c>BaseTexts.NoTotal</c>.</summary>
     private const string _NoTotal = "no total";
 
-    /// <summary>The tooltip of the progress text of a job without a total, in English. Sync: <c>BaseTexts.NoTotalTip</c>.</summary>
+    /// <summary>
+    /// The tooltip of the progress text of a job without a total, in English. Sync: <c>BaseTexts.NoTotalTip</c>.
+    /// </summary>
     private const string _NoTotalTip = "The job does not know how much is left";
 
-    /// <summary>The description every job of <c>test.job.make</c> carries. Sync: AgentTestPlugin <c>_MakeJobAsync</c>.</summary>
+    /// <summary>
+    /// The description every job of <c>test.job.make</c> carries. Sync: AgentTestPlugin <c>_MakeJobAsync</c>.
+    /// </summary>
     private const string _MadeDescription = "Settles in the state the test asked for.";
 
-    /// <summary>The owner every job of <c>test.job.make</c> carries. Sync: AgentTestPlugin <c>_MakeJobAsync</c>.</summary>
+    /// <summary>
+    /// The owner every job of <c>test.job.make</c> carries. Sync: AgentTestPlugin <c>_MakeJobAsync</c>.
+    /// </summary>
     private const string _MadeOwner = "Agent test plugin";
 
     /// <summary>The gate that holds the pending job of the state test.</summary>
@@ -53,8 +68,10 @@ public sealed class JobsPageTests : JourneyTest
     /// <summary>A time in the display format, at the start of a text.</summary>
     private static readonly Regex _Time = new("^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d");
 
-    /// <summary>The parts of one entry row, separated by <c>|</c>: tone, state word, title, detail, and whether the stripe and the state
-    /// word have the tone's color; <c>no entry</c> for a row without entry. The colors are computed from the tokens on a probe, so a
+    /// <summary>The parts of one entry row, separated by <c>|</c>: tone, state word, title, detail, and whether the
+    /// stripe and the state
+    /// word have the tone's color; <c>no entry</c> for a row without entry. The colors are computed from the tokens on
+    /// a probe, so a
     /// theme value change keeps the test valid. Sync: the tone tokens of EntryTone (Lists/EntryView.cs).</summary>
     private const string _PartsScript = """
         (row) => {
@@ -91,7 +108,8 @@ public sealed class JobsPageTests : JourneyTest
     /// <param name="title">The entry title, <c>kind · name</c>.</param>
     /// <returns>The locator.</returns>
     private static ILocator _Entry(IPage page, string title) =>
-        _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-title", new() { HasTextRegex = new Regex("^" + Regex.Escape(title) + "$") }) });
+        _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-title", new() { HasTextRegex = new Regex("^" + Regex.Escape(title)
+            + "$") }) });
 
     /// <summary>The ready row at a list position.</summary>
     /// <param name="page">The browser page.</param>
@@ -108,7 +126,8 @@ public sealed class JobsPageTests : JourneyTest
     /// <summary>The parts of one entry row (<see cref="_PartsScript"/>), split.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The parts.</returns>
-    private static async Task<string[]> _PartsAsync(ILocator row) => (await row.EvaluateAsync<string>(_PartsScript)).Split('|');
+    private static async Task<string[]> _PartsAsync(ILocator row) => (await row.EvaluateAsync<string>(_PartsScript))
+        .Split('|');
 
     /// <summary>Hovers an element and returns the text of the shared tooltip once it shows.</summary>
     /// <param name="page">The browser page.</param>
@@ -123,7 +142,8 @@ public sealed class JobsPageTests : JourneyTest
         return await tip.InnerTextAsync();
     }
 
-    /// <summary>Starts the sample and waits until its plugin's warm-up job ended, then removes the ended jobs, so a test sees only its
+    /// <summary>Starts the sample and waits until its plugin's warm-up job ended, then removes the ended jobs, so a
+    /// test sees only its
     /// own jobs.</summary>
     /// <param name="arguments">More arguments of the start.</param>
     /// <returns>The sample.</returns>
@@ -173,7 +193,8 @@ public sealed class JobsPageTests : JourneyTest
         ILocator bar = running.Locator("[data-test=entry-progress] progress");
         await Assertions.Expect(bar).ToBeVisibleAsync();
         string percentText = (await running.Locator(".ni-entry-progress-text").InnerTextAsync()).Trim();
-        int before = int.Parse((await bar.GetAttributeAsync("value"))!, CultureInfo.InvariantCulture); // Non-null: a shown bar has a value.
+        int before = int.Parse((await bar.GetAttributeAsync("value"))!, CultureInfo
+            .InvariantCulture); // Non-null: a shown bar has a value.
         _ = await Page.WaitForFunctionAsync(
             "(before) => Number(document.querySelector(\".ni-list-row[data-index='0'] [data-test=entry-progress] progress\")?.getAttribute('value')) > before",
             before);
@@ -184,7 +205,8 @@ public sealed class JobsPageTests : JourneyTest
         await Assertions.Expect(Page.Locator("[data-test=jobs-hint]")).ToHaveTextAsync(_HintText);
         await Assertions.Expect(Page.Locator("[data-tool=jobs-clear-ended]")).ToBeVisibleAsync();
 
-        // Cancel in the entry's menu: its tooltip, then the entry is cancelled, the rail count goes, Cancel is disabled with its reason.
+        // Cancel in the entry's menu: its tooltip, then the entry is cancelled, the rail count goes, Cancel is disabled
+        // with its reason.
         ILocator demo = _Entry(Page, "sample.count · Count to 100");
         await ListPageJourneys.OpenMenuAsync(demo);
         string cancelTip = await _TipAsync(Page, ListPageJourneys.MenuItem(Page, "Cancel"));
@@ -223,7 +245,8 @@ public sealed class JobsPageTests : JourneyTest
         await using UiSample sample = await _StartWithoutJobsAsync("--set", plugins.Set);
         try
         {
-            // Two ended jobs (the cancelled one ends later), then the pending and the two running jobs in creation order.
+            // Two ended jobs (the cancelled one ends later), then the pending and the two running jobs in creation
+            // order.
             await _MakeAsync(sample, "Copy logs", "failed:disk full");
             await _MakeAsync(sample, "Old import", "cancelled");
             await _MakeAsync(sample, "Waiting copy", "pending", _PendingGate);
@@ -241,7 +264,8 @@ public sealed class JobsPageTests : JourneyTest
                 titles.Add((await _At(Page, index).Locator(".ni-entry-title").InnerTextAsync()).Trim());
             }
 
-            // The job without a total: a pulse and no total with its tooltip; with reduced motion the pulse stands still.
+            // The job without a total: a pulse and no total with its tooltip; with reduced motion the pulse stands
+            // still.
             ILocator live = _Entry(Page, "test.job · Live capture");
             ILocator pulse = live.Locator("[data-test=entry-progress] .ni-pulse");
             await Assertions.Expect(pulse).ToBeVisibleAsync();
@@ -306,7 +330,8 @@ public sealed class JobsPageTests : JourneyTest
     {
         TestPluginCopy plugins = UiSample.CopyTestPlugins("AgentTestPlugin");
         await using UiSample sample = await _StartWithoutJobsAsync("--set", plugins.Set);
-        // The failure reason reads "IOException: {reason}" (AgentTestPlugin _FailWith): 2,000 characters in all, the default of
+        // The failure reason reads "IOException: {reason}" (AgentTestPlugin _FailWith): 2,000 characters in all, the
+        // default of
         // jobs.textLength, so the panel shows it complete.
         string reason = "disk full: " + new string('x', 1_976);
         await _MakeAsync(sample, "Copy logs", "failed:" + reason);

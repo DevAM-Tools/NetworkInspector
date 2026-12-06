@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Helpers;
 
 /// <summary>Paths of the repository the tests run in. Thread-safe (computed once).</summary>
 internal static class RepositoryPaths
 {
-    /// <summary>The folder that holds <c>NetworkInspector.slnx</c>, found by walking up from the test binaries.</summary>
+    /// <summary>The folder that holds <c>NetworkInspector.slnx</c>, found by walking up from the test
+    /// binaries.</summary>
     internal static string Root { get; } = _FindRoot();
 
     /// <summary>Walks up from <see cref="AppContext.BaseDirectory"/>.</summary>

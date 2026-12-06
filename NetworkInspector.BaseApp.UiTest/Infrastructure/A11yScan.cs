@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 
-/// <summary>Own accessibility checks of a page (axe-core is MPL-2.0, outside the allowed licenses): accessible names, icon-only
+/// <summary>Own accessibility checks of a page (axe-core is MPL-2.0, outside the allowed licenses): accessible names,
+/// icon-only
 /// controls, and text contrast. Each check returns its violations as sentences; an empty list passes.</summary>
 internal static class A11yScan
 {
@@ -27,10 +29,12 @@ internal static class A11yScan
                 continue;
             }
 
-            string role = node.TryGetProperty("role", out JsonElement roleElement) && roleElement.TryGetProperty("value", out JsonElement roleValue)
+            string role = node.TryGetProperty("role", out JsonElement roleElement) && roleElement.TryGetProperty("value",
+                out JsonElement roleValue)
                 ? roleValue.GetString() ?? string.Empty
                 : string.Empty;
-            string name = node.TryGetProperty("name", out JsonElement nameElement) && nameElement.TryGetProperty("value", out JsonElement nameValue)
+            string name = node.TryGetProperty("name", out JsonElement nameElement) && nameElement.TryGetProperty("value",
+                out JsonElement nameValue)
                 ? nameValue.GetString() ?? string.Empty
                 : string.Empty;
             if (_NamedRoles.Contains(role) && string.IsNullOrWhiteSpace(name))
@@ -43,12 +47,17 @@ internal static class A11yScan
         return problems;
     }
 
-    /// <summary>Every button without text has an aria-label and a tooltip, and its icon is hidden from assistive technology.</summary>
+    /// <summary>Every button without text has an aria-label and a tooltip, and its icon is hidden from assistive
+    /// technology.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The violations.</returns>
-    /// <remarks>A tooltip is the button's own non-empty <c>data-tip</c>, or for a list card's More button (<c>[data-list-more]</c>)
-    /// the non-empty <c>data-more-tip</c> of its list root, which the tooltip layer shows for it, so no row carries a tip attribute.
-    /// Sync: NetworkInspector.BaseApp/wwwroot/shell.js (tipOf, targetOf) and Lists/VirtualList.razor (data-more-tip).</remarks>
+    /// <remarks>A tooltip is the button's own non-empty <c>data-tip</c>, or for a list card's More button
+    /// (<c>[data-list-more]</c>)
+    /// the non-empty <c>data-more-tip</c> of its list root, which the tooltip layer shows for it, so no row carries a
+    /// tip attribute.
+    /// Sync: NetworkInspector.BaseApp/wwwroot/shell.js (tipOf, targetOf) and Lists/VirtualList.razor
+    /// (data-more-tip).
+    /// </remarks>
     public static async Task<IReadOnlyList<string>> IconOnlyAsync(IPage page) =>
         await page.EvaluateAsync<string[]>("""
             () => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '').flatMap(b => {
@@ -64,7 +73,8 @@ internal static class A11yScan
             })
             """);
 
-    /// <summary>Every visible control with both a visible text and an aria-label names its visible text inside the label (speech
+    /// <summary>Every visible control with both a visible text and an aria-label names its visible text inside the
+    /// label (speech
     /// users say what they see).</summary>
     /// <param name="page">The page.</param>
     /// <returns>The violations.</returns>
@@ -76,7 +86,8 @@ internal static class A11yScan
               .map(e => `The control "${e.innerText.trim()}" has the accessible name "${e.getAttribute('aria-label')}" without its visible text.`)
             """);
 
-    /// <summary>Every visible element with own text reaches 4.5:1 (3:1 for large text) against its first opaque background.</summary>
+    /// <summary>Every visible element with own text reaches 4.5:1 (3:1 for large text) against its first opaque
+    /// background.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The violations.</returns>
     public static async Task<IReadOnlyList<string>> ContrastAsync(IPage page) =>

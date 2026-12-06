@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Collections;
 
@@ -11,11 +12,16 @@ namespace NetworkInspector.Core.Collections;
 /// <remarks>
 /// <para>
 /// <b>Thread-safety:</b> one thread may call <see cref="Append"/> or <see cref="AppendRange"/>; a second append throws
-/// <see cref="InvalidOperationException"/>. <see cref="TryReadPublished"/> and <see cref="ItemRef"/> of published slots are
-/// lock-free for every <typeparamref name="T"/>: every read loads the published count first and reads only below it. The
-/// append writes the slot completely (a plain store) before that count is published with a release store, so the count orders
-/// the slot; the owner of such a count may be this store (<see cref="Count"/>) or an owner that publishes its own count after
-/// the append (<c>ValueCacheSeries</c> does). The store never writes a slot again; an internal owner that updates a slot
+/// <see cref="InvalidOperationException"/>. <see cref="TryReadPublished"/> and <see cref="ItemRef"/> of published slots
+/// are
+/// lock-free for every <typeparamref name="T"/>: every read loads the published count first and reads only below it.
+/// The
+/// append writes the slot completely (a plain store) before that count is published with a release store, so the count
+/// orders
+/// the slot; the owner of such a count may be this store (<see cref="Count"/>) or an owner that publishes its own count
+/// after
+/// the append (<c>ValueCacheSeries</c> does). The store never writes a slot again; an internal owner that updates a
+/// slot
 /// orders its own mutations. <see cref="Clear"/> may run during
 /// <see cref="Append"/>; the append then retries onto the live prefix.
 /// </para>
@@ -57,7 +63,9 @@ public sealed class ChunkedAppendOnlyStore<T>
     /// <param name="chunkShift">Log₂ of slots per chunk; must be in [4, 20].</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="chunkShift"/> is out of range.</exception>
     public ChunkedAppendOnlyStore(int chunkShift)
-        : this(chunkShift, unsetValue: default!) // T is unconstrained; default is the documented unset value, so the compiler cannot prove it.
+        : this(chunkShift,
+            // T is unconstrained; default is the documented unset value, so the compiler cannot prove non-null.
+            unsetValue: default!) // Invariant: default is the documented unset value.
     {
     }
 
@@ -109,7 +117,8 @@ public sealed class ChunkedAppendOnlyStore<T>
         _Store.AppendRange(values);
 
     /// <summary>
-    /// Borrows the published entry. The reference retains its generation across a clear. Reference-typed members retain their own mutability.
+    /// Borrows the published entry. The reference retains its generation across a clear. Reference-typed members retain
+    /// their own mutability.
     /// </summary>
     /// <param name="index">Published entry index (0 … <see cref="Count"/> − 1).</param>
     /// <returns>A reference to the live slot.</returns>
@@ -118,7 +127,8 @@ public sealed class ChunkedAppendOnlyStore<T>
         ref _Store.ItemRef(index);
 
     /// <summary>Compatibility accessor for the owning writer. A mutation to an already published slot requires explicit
-    /// synchronization with every reader of that member. Use <see cref="ReadItemRef"/> to borrow a slot for reading.</summary>
+    /// synchronization with every reader of that member. Use <see cref="ReadItemRef"/> to borrow a slot for
+    /// reading.</summary>
     /// <param name="index">Index in the currently published prefix.</param>
     /// <returns>A writable reference to the retained generation.</returns>
     public ref T ItemRef(int index) => ref _Store.ItemRef(index);
@@ -126,7 +136,8 @@ public sealed class ChunkedAppendOnlyStore<T>
     /// <summary>Returns a slot from one captured generation, or a null reference on a miss.</summary>
     internal ref readonly T PublishedSlotOrNull(int index) => ref _Store.PublishedSlotOrNull(index);
 
-    /// <summary>Borrows the tail of a single generation. Returns a null reference when that generation is empty.</summary>
+    /// <summary>Borrows the tail of a single generation. Returns a null reference when that generation is
+    /// empty.</summary>
     internal ref readonly T PublishedTailOrNull() => ref _Store.PublishedTailOrNull();
 
     /// <summary>
@@ -161,8 +172,10 @@ public sealed class ChunkedAppendOnlyStore<T>
     /// </summary>
     /// <typeparam name="TField">Class type of the field.</typeparam>
     /// <param name="index">Published entry index.</param>
-    /// <param name="getter">Returns a reference to the field inside the live slot; pass a cached static delegate.</param>
-    /// <returns>The field, or <see langword="null"/> when the index is unpublished or <see cref="Clear"/> raced.</returns>
+    /// <param name="getter">Returns a reference to the field inside the live slot; pass a cached static
+    /// delegate.</param>
+    /// <returns>The field, or <see langword="null"/> when the index is unpublished or <see cref="Clear"/>
+    /// raced.</returns>
     public TField? ReadVolatileRefField<TField>(int index, GetRefField<T, TField> getter)
         where TField : class? =>
         _Store.ReadVolatileRefField(index, getter);

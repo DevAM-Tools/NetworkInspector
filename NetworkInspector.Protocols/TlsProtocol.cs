@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -7,9 +8,12 @@ namespace NetworkInspector.Protocols;
 /// Parses TLS record layer and handshake messages including Client/Server Hello.
 /// No decryption — only handshake metadata and record structure are parsed.
 /// Only records that lie completely inside the data handed to <see cref="Parse"/> are decoded. The data is normally a
-/// reassembled unit: TCP buffers the segments of the connection and hands this protocol one record, or the run of handshake
-/// records that completes a handshake message (see <c>TlsRecordDetector</c>), so a Certificate message that spans several
-/// segments and records is parsed whole. A record that is still incomplete (the raw path without reassembly) ends the walk.
+/// reassembled unit: TCP buffers the segments of the connection and hands this protocol one record, or the run of
+/// handshake
+/// records that completes a handshake message (see <c>TlsRecordDetector</c>), so a Certificate message that spans
+/// several
+/// segments and records is parsed whole. A record that is still incomplete (the raw path without reassembly) ends the
+/// walk.
 /// <para>Field tree structure (alert fields <c>tls.alert.level</c> / <c>tls.alert.description</c> sit directly under
 /// <c>tls</c>, like the handshake containers):</para>
 /// <code>
@@ -41,7 +45,8 @@ namespace NetworkInspector.Protocols;
 /// <remarks>
 /// <para>Ordered ingestion records the cipher state at each layer. A replay and its lazy field callbacks use
 /// the recorded state independently of the connection's later records.</para>
-/// <para><b>Index consistency:</b> the lazy populator (<c>_PopulateTls</c> and the <c>_Parse*</c> methods) decides which
+/// <para><b>Index consistency:</b> the lazy populator (<c>_PopulateTls</c> and the <c>_Parse*</c> methods) decides
+/// which
 /// fields exist; the <c>_Detect*</c> methods repeat those decisions eagerly so the packet index can record the
 /// content-dependent groups without materialising the tree. The two sets of methods mirror each other and must be
 /// changed together.</para>
@@ -228,7 +233,8 @@ public sealed partial class TlsProtocol : IProtocol
     // Pre-allocated delegate; wired once in _OnStartCustom (build phase, not per packet).
     private LazyPopulator _Populator = null!;
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
@@ -245,13 +251,16 @@ public sealed partial class TlsProtocol : IProtocol
     /// <summary>
     /// Parses TLS records from the given data. Supports multiple records per segment.
     /// The summary (packet info, container title) and the index groups are produced eagerly; the record, handshake and
-    /// alert fields are lazy via the protocol container. The content type of the first record is not validated here (the
-    /// protocol is dispatched by TCP port, 443 by default), so non-TLS data on that port is summarised by its first byte.
+    /// alert fields are lazy via the protocol container. The content type of the first record is not validated here
+    /// (the
+    /// protocol is dispatched by TCP port, 443 by default), so non-TLS data on that port is summarised by its first
+    /// byte.
     /// </summary>
     /// <param name="parentField">Field that receives the lazy <c>tls</c> container.</param>
     /// <param name="data">Bytes of the TCP payload, starting at the first record header.</param>
     /// <param name="context">Parse context used to record index presence.</param>
-    /// <returns>All of <paramref name="data"/> as consumed, or a <see cref="ParseError"/> when it is shorter than a record header.</returns>
+    /// <returns>All of <paramref name="data"/> as consumed, or a <see cref="ParseError"/> when it is shorter than a
+    /// record header.</returns>
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
         if (data.Length < TlsRecordHeader.Size)
@@ -355,14 +364,16 @@ public sealed partial class TlsProtocol : IProtocol
             }
         }
 
-        // Build summary text from first record. The name comes from a switch over constants (no allocation for known types).
+        // Build summary text from first record. The name comes from a switch over constants (no allocation for known
+        // types).
         string contentTypeName = TlsDisplayTables.GetContentTypeName(firstRecord.ContentType);
 
         // Set packet info (a LazyString: formatted only if the info column is read)
         parentField.SetPacketInfo(LazyString.FormatLazy(
             contentTypeName, static s => string.Create(CultureInfo.InvariantCulture, $"TLS {s}")));
 
-        // Store entire TLS data (a slice of the packet buffer, no copy) in the container; _PopulateTls re-walks it on first access.
+        // Store entire TLS data (a slice of the packet buffer, no copy) in the container; _PopulateTls re-walks it on
+        // first access.
         FieldValue containerValue = FieldValue.NewBytes(data);
         parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, "Transport Layer Security, ", contentTypeName, _Populator);
 
@@ -409,11 +420,13 @@ public sealed partial class TlsProtocol : IProtocol
                 break; // Incomplete record (the raw path without reassembly, or truncated) — stop parsing
             }
 
-            // A handshake message that spans several records is parsed from the joined payloads of those records. Only a
+            // A handshake message that spans several records is parsed from the joined payloads of those records. Only
+            // a
             // handshake record can start such a run; the common case (a message that ends inside its record) takes the
             // single-record path below without any copy.
             if (protection != 1 && record.ContentType == _HandshakeContentType
-                && TlsRecordDetector.TryGetUnit(span, offset, out int runEnd, out int runRecords) == TlsRecordDetector.UnitState.Complete
+                && TlsRecordDetector.TryGetUnit(span, offset, out int runEnd, out int runRecords) == TlsRecordDetector
+                    .UnitState.Complete
                 && runRecords > 1)
             {
                 _ParseSpanningHandshake(in container, tlsData, offset, runRecords);
@@ -433,7 +446,8 @@ public sealed partial class TlsProtocol : IProtocol
                 FieldValue.NewU64(record.Version), versionText);
             recordField.Append(_RecordLengthFieldId, FieldValue.NewU64(record.Length));
 
-            // The payload span is used for parsing; the Memory plus base offset is passed along so that byte fields (random,
+            // The payload span is used for parsing; the Memory plus base offset is passed along so that byte fields
+            // (random,
             // session id, certificates, key exchange) can reference the packet memory directly instead of copying it.
             int payloadOffset = offset + TlsRecordHeader.Size;
             ReadOnlySpan<byte> payload = span[payloadOffset..recordPayloadEnd];
@@ -466,21 +480,25 @@ public sealed partial class TlsProtocol : IProtocol
     }
 
     /// <summary>
-    /// Parses a run of handshake records whose messages cross record boundaries (for example a Certificate message above
+    /// Parses a run of handshake records whose messages cross record boundaries (for example a Certificate message
+    /// above
     /// 16 KiB, or a ClientHello with a post-quantum key share that is cut into two records). The records get their
     /// <c>tls.record</c> nodes as usual; the handshake messages are parsed once from the joined payloads.
     /// </summary>
     /// <remarks>
-    /// Handshake payloads of consecutive handshake records are one byte stream (RFC 8446 section 5.1), so the message fields
+    /// Handshake payloads of consecutive handshake records are one byte stream (RFC 8446 section 5.1), so the message
+    /// fields
     /// are decoded from a joined copy. The copy is owned by the field values that slice it, so it lives as long as the
-    /// packet's fields do. This is the cold path: it runs only for messages that really span records, once per such unit;
+    /// packet's fields do. This is the cold path: it runs only for messages that really span records, once per such
+    /// unit;
     /// all other handshake records are parsed in place without a copy.
     /// </remarks>
     /// <param name="container">The <c>tls</c> container.</param>
     /// <param name="tlsData">The whole TLS unit.</param>
     /// <param name="runStart">Offset of the first record of the run.</param>
     /// <param name="runRecords">Number of records in the run (at least 2).</param>
-    private void _ParseSpanningHandshake(in MutField container, ReadOnlyMemory<byte> tlsData, int runStart, int runRecords)
+    private void _ParseSpanningHandshake(in MutField container, ReadOnlyMemory<byte> tlsData, int runStart,
+        int runRecords)
     {
         ReadOnlySpan<byte> span = tlsData.Span;
 
@@ -504,11 +522,13 @@ public sealed partial class TlsProtocol : IProtocol
     }
 
     /// <summary>
-    /// Copies the payloads of <paramref name="runRecords"/> consecutive handshake records into one array, in record order.
+    /// Copies the payloads of <paramref name="runRecords"/> consecutive handshake records into one array, in record
+    /// order.
     /// </summary>
     /// <param name="span">The TLS unit.</param>
     /// <param name="runStart">Offset of the first record of the run.</param>
-    /// <param name="runRecords">Number of records in the run; the caller validated them with <c>TlsRecordDetector.TryGetUnit</c>.</param>
+    /// <param name="runRecords">Number of records in the run; the caller validated them with
+    /// <c>TlsRecordDetector.TryGetUnit</c>.</param>
     /// <returns>The joined payloads.</returns>
     private static byte[] _JoinHandshakePayloads(ReadOnlySpan<byte> span, int runStart, int runRecords)
     {
@@ -539,8 +559,10 @@ public sealed partial class TlsProtocol : IProtocol
     }
 
     /// <summary>
-    /// Parses one or more handshake messages within a single TLS record. A message that does not fit completely into the
-    /// record payload is not decoded here: a message that spans records is handled by <see cref="_ParseSpanningHandshake"/>
+    /// Parses one or more handshake messages within a single TLS record. A message that does not fit completely into
+    /// the
+    /// record payload is not decoded here: a message that spans records is handled by
+    /// <see cref="_ParseSpanningHandshake"/>
     /// before this method is reached, so what remains is a truncated message (the raw path without reassembly).
     /// </summary>
     /// <param name="recordField">
@@ -664,8 +686,10 @@ public sealed partial class TlsProtocol : IProtocol
         {
             return;
         }
-        // One field per 2-byte suite (a trailing odd byte is ignored). The list length is a 16-bit wire value, so a crafted
-        // message can carry up to 32767 suites; the display text therefore comes from the precomputed table lookup, which
+        // One field per 2-byte suite (a trailing odd byte is ignored). The list length is a 16-bit wire value, so a
+        // crafted
+        // message can carry up to 32767 suites; the display text therefore comes from the precomputed table lookup,
+        // which
         // does not allocate for known suites, instead of per-suite formatting.
         int cipherSuitesEnd = pos + cipherSuitesLen;
         while (pos + 2 <= cipherSuitesEnd)
@@ -715,7 +739,8 @@ public sealed partial class TlsProtocol : IProtocol
     /// <summary>
     /// Parses a TLS Server Hello handshake message (RFC 8446 Section 4.1.3):
     /// version(2) random(32) session_id(1+N) cipher_suite(2) compression_method(1) [extensions(2+N)].
-    /// Parameters as for <c>_ParseClientHello</c>. A HelloRetryRequest has the same layout and is shown as a Server Hello.
+    /// Parameters as for <c>_ParseClientHello</c>. A HelloRetryRequest has the same layout and is shown as a Server
+    /// Hello.
     /// </summary>
     private void _ParseServerHello(
         in MutField hsField, ReadOnlySpan<byte> body,
@@ -811,7 +836,8 @@ public sealed partial class TlsProtocol : IProtocol
         int certsLength = (body[0] << 16) | (body[1] << 8) | body[2];
         hsField.Append(_CertificatesLengthFieldId, FieldValue.NewU64((ulong)certsLength));
 
-        // The declared chain length is attacker-controlled: clamp it to the body so a lying length cannot run past the message.
+        // The declared chain length is attacker-controlled: clamp it to the body so a lying length cannot run past the
+        // message.
         int pos = 3;
         int end = Math.Min(pos + certsLength, body.Length);
         int certIndex = 0;
@@ -847,7 +873,8 @@ public sealed partial class TlsProtocol : IProtocol
     /// <summary>
     /// Parses TLS extensions from a Client Hello or Server Hello (RFC 8446 Section 4.2): each extension is
     /// type(2) length(2) data(length). <paramref name="pos"/> is advanced past the extensions that were consumed.
-    /// An extensions block that is longer than the message, or an extension that is longer than the block, ends the walk
+    /// An extensions block that is longer than the message, or an extension that is longer than the block, ends the
+    /// walk
     /// without decoding that extension.
     /// </summary>
     private void _ParseExtensions(
@@ -957,7 +984,8 @@ public sealed partial class TlsProtocol : IProtocol
                 break;
             }
 
-            // nameType 0 = host_name (RFC 6066 Section 3, the only defined type). Host names are ASCII on the wire (IDNs
+            // nameType 0 = host_name (RFC 6066 Section 3, the only defined type). Host names are ASCII on the wire
+            // (IDNs
             // as A-labels), so ASCII decoding is exact for valid data; other bytes decode to '?' and never throw.
             if (nameType == 0)
             {
@@ -981,7 +1009,8 @@ public sealed partial class TlsProtocol : IProtocol
         }
 
         // ALPN Protocol List length (2 bytes), skipped for the same reason as in _ParseSni (the extension length bounds
-        // the data). Protocol names are opaque byte strings in RFC 7301 but in practice ASCII ("h2", "http/1.1"), so ASCII
+        // the data). Protocol names are opaque byte strings in RFC 7301 but in practice ASCII ("h2", "http/1.1"), so
+        // ASCII
         // decoding is used; other bytes decode to '?'.
         int pos = 2;
         while (pos + 1 <= data.Length)
@@ -999,9 +1028,11 @@ public sealed partial class TlsProtocol : IProtocol
     }
 
     /// <summary>
-    /// Parses a TLS Alert record (2 bytes: level + description, RFC 8446 Section 6). Only the first two payload bytes are
+    /// Parses a TLS Alert record (2 bytes: level + description, RFC 8446 Section 6). Only the first two payload bytes
+    /// are
     /// read and a payload shorter than two bytes produces no fields. There is no decryption: for an alert record
-    /// protected by TLS 1.2 keys the bytes are ciphertext, so the decoded values are only meaningful for plaintext alerts.
+    /// protected by TLS 1.2 keys the bytes are ciphertext, so the decoded values are only meaningful for plaintext
+    /// alerts.
     /// </summary>
     private void _ParseAlert(in MutField recordField, ReadOnlySpan<byte> payload)
     {
@@ -1125,7 +1156,8 @@ public sealed partial class TlsProtocol : IProtocol
 
         // Detect Client Hello vs Server Hello by checking if data starts with a u16 list length
         // consistent with remaining data. If listLen == data.Length - 2, it's Client Hello.
-        // Heuristic: this method does not know the handshake type. A Server Hello entry starts with the group number, which
+        // Heuristic: this method does not know the handshake type. A Server Hello entry starts with the group number,
+        // which
         // would be mistaken for a list length only if the number happened to equal the data size minus 2.
         // _DetectKeyShare repeats the same test and must keep it identical.
         if (data.Length >= 2)
@@ -1218,9 +1250,11 @@ public sealed partial class TlsProtocol : IProtocol
                 break;
             }
 
-            // Mirrors the run detection of _PopulateTls: messages that span records are detected on the joined payloads.
+            // Mirrors the run detection of _PopulateTls: messages that span records are detected on the joined
+            // payloads.
             if (protection != 1 && record.ContentType == _HandshakeContentType
-                && TlsRecordDetector.TryGetUnit(span, offset, out int runEnd, out int runRecords) == TlsRecordDetector.UnitState.Complete
+                && TlsRecordDetector.TryGetUnit(span, offset, out int runEnd, out int runRecords) == TlsRecordDetector
+                    .UnitState.Complete
                 && runRecords > 1)
             {
                 _DetectHandshakeRecords(_JoinHandshakePayloads(span, offset, runRecords), ref flags);
@@ -1422,7 +1456,8 @@ public sealed partial class TlsProtocol : IProtocol
         }
     }
 
-    /// <summary>Mirrors <see cref="_ParseExtensions"/>, flagging the extension group and per-extension groups.</summary>
+    /// <summary>Mirrors <see cref="_ParseExtensions"/>, flagging the extension group and per-extension
+    /// groups.</summary>
     private static void _DetectExtensions(
         ReadOnlySpan<byte> body, ref int pos, ushort extensionsLen, ref TlsGroupFlags flags)
     {
@@ -1551,7 +1586,8 @@ public sealed partial class TlsProtocol : IProtocol
         return 2 + 2 <= end;
     }
 
-    /// <summary>Mirrors <see cref="_ParseSupportedVersions"/>: true when at least one version would be emitted.</summary>
+    /// <summary>Mirrors <see cref="_ParseSupportedVersions"/>: true when at least one version would be
+    /// emitted.</summary>
     private static bool _DetectSupportedVersions(ReadOnlySpan<byte> data)
     {
         if (data.Length == 2)
@@ -1569,7 +1605,8 @@ public sealed partial class TlsProtocol : IProtocol
         return 1 + 2 <= end;
     }
 
-    /// <summary>Mirrors <see cref="_ParseKeyShare"/>: true when at least one key-share entry would be emitted.</summary>
+    /// <summary>Mirrors <see cref="_ParseKeyShare"/>: true when at least one key-share entry would be
+    /// emitted.</summary>
     private static bool _DetectKeyShare(ReadOnlySpan<byte> data)
     {
         int pos = 0;

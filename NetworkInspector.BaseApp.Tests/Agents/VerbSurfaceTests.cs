@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
@@ -28,14 +29,18 @@ public sealed class OneDefinitionTests
             using JsonDocument schema = JsonDocument.Parse(descriptor.GetProperty("parametersSchemaJson").GetString()!);
             await Assert.That(descriptor.GetProperty("name").GetString()).IsEqualTo("sample.counter.add");
             await Assert.That(descriptor.GetProperty("description").GetString()).IsEqualTo(fromRest.GetProperty("description").GetString());
-            await Assert.That(schema.RootElement.GetProperty("properties").EnumerateObject().Select(static member => member.Name).ToArray())
+            await Assert.That(schema.RootElement.GetProperty("properties").EnumerateObject().Select(static member => member.Name)
+                .ToArray())
                 .IsEquivalentTo(["amount"], CollectionOrdering.Matching);
-            await Assert.That(schema.RootElement.GetProperty("properties").GetProperty("amount").GetProperty("type").ToString()).Contains("integer");
-            await Assert.That(schema.RootElement.GetProperty("required").EnumerateArray().Select(static item => item.GetString()!).ToArray())
+            await Assert.That(schema.RootElement.GetProperty("properties").GetProperty("amount").GetProperty("type").ToString()).Contains(
+                "integer");
+            await Assert.That(schema.RootElement.GetProperty("required").EnumerateArray().Select(static item => item
+                .GetString()!).ToArray())
                 .IsEquivalentTo(["amount"], CollectionOrdering.Matching);
         }
 
-        await Assert.That(search.RootElement.GetProperty("commands").EnumerateArray().Select(static command => command.GetProperty("name").GetString())
+        await Assert.That(search.RootElement.GetProperty("commands").EnumerateArray().Select(static command => command
+            .GetProperty("name").GetString())
             .ToArray()).Contains("sample.counter.add");
         await Assert.That(help.ExitCode).IsEqualTo(0).Because(help.Error);
         await Assert.That(help.Output).Contains(fromRest.GetProperty("description").GetString()!);
@@ -51,7 +56,8 @@ public sealed class OneDefinitionTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
         await using McpClient mcp = await McpHttp.ConnectAsync(sample);
-        long before = sample.Composition.Commands.Log.Read().Select(static entry => entry.Sequence).DefaultIfEmpty(0).Max();
+        long before = sample.Composition.Commands.Log.Read().Select(static entry => entry.Sequence).DefaultIfEmpty(0)
+            .Max();
 
         using JsonDocument rest = (await sample.SendAsync(HttpMethod.Post, "/api/commands/sample.counter.add", "{\"amount\":\"x\"}")).Json();
         using JsonDocument overMcp = JsonDocument.Parse(McpHttp.Json(await McpHttp.RunAsync(mcp, "sample.counter.add", "{\"amount\":\"x\"}")));
@@ -68,7 +74,8 @@ public sealed class OneDefinitionTests
         await Assert.That(cli.Error).Contains("InvalidParameters: " + sentence + " (parameter amount)");
         await Assert.That(ui.Error!.Value.Message).IsEqualTo(sentence);
         await Assert.That(entries.Select(static entry => entry.Origin).Order().ToArray())
-            .IsEquivalentTo([CommandOrigin.Ui, CommandOrigin.Cli, CommandOrigin.Rest, CommandOrigin.Mcp], CollectionOrdering.Any);
+            .IsEquivalentTo([CommandOrigin.Ui, CommandOrigin.Cli, CommandOrigin.Rest, CommandOrigin.Mcp],
+                CollectionOrdering.Any);
         await Assert.That(entries.Length).IsEqualTo(4);
     }
 }
@@ -101,7 +108,8 @@ public sealed class LicenseSurfaceTests
     [Property("Card", "TEST-LICENSE-AGENT-ACCEPT")]
     public async Task AcceptNeedsTheCurrentHashOnEverySurface()
     {
-        // The hash of the inventory without a plugin of plugins.paths, read before one is added (the sample's own plugin is in both).
+        // The hash of the inventory without a plugin of plugins.paths, read before one is added (the sample's own
+        // plugin is in both).
         await using InProcessSample plain = await InProcessSample.StartAsync();
         using JsonDocument read = (await plain.SendAsync(HttpMethod.Post, "/api/commands/license.read", "{}")).Json();
         string oldHash = read.RootElement.GetProperty("result").GetProperty("hash").GetString()!;
@@ -129,7 +137,8 @@ public sealed class LicenseSurfaceTests
         await Assert.That(cli.ExitCode).IsEqualTo(0).Because(cli.Error);
         await Assert.That(cli.Output).Contains("Accepted");
         await Assert.That(started.Composition.Licenses.State).IsEqualTo(LicenseGateState.Accepted);
-        await Assert.That(state.RootElement.GetProperty("result").GetProperty("parts").GetProperty("ui.popups").GetProperty("value").GetProperty("stack")
+        await Assert.That(state.RootElement.GetProperty("result").GetProperty("parts").GetProperty("ui.popups").GetProperty("value").GetProperty(
+            "stack")
             .GetArrayLength()).IsEqualTo(0);
     }
 }
@@ -196,10 +205,12 @@ public sealed class ClientLabelTests
     {
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
-        (string Value, CommandOrigin Origin)[] cases = [("cli", CommandOrigin.Cli), ("CLI", CommandOrigin.Rest), ("none", CommandOrigin.Rest)];
+        (string Value, CommandOrigin Origin)[] cases = [("cli", CommandOrigin.Cli), ("CLI", CommandOrigin.Rest), ("none",
+            CommandOrigin.Rest)];
         foreach ((string value, CommandOrigin origin) in cases)
         {
-            long before = sample.Composition.Commands.Log.Read().Select(static entry => entry.Sequence).DefaultIfEmpty(0).Max();
+            long before = sample.Composition.Commands.Log.Read().Select(static entry => entry.Sequence).DefaultIfEmpty(
+                0).Max();
             _ = await sample.SendAsync(HttpMethod.Post, "/api/commands/app.status", "{}", request =>
             {
                 if (value != "none")
@@ -207,7 +218,8 @@ public sealed class ClientLabelTests
                     request.Headers.Add("X-Ni-Client", value);
                 }
             });
-            CommandLogEntry entry = sample.Composition.Commands.Log.Read().First(item => item.Sequence > before && item.Name == "app.status");
+            CommandLogEntry entry = sample.Composition.Commands.Log.Read().First(item => item.Sequence > before && item
+                .Name == "app.status");
             await Assert.That(entry.Origin).IsEqualTo(origin).Because(value);
         }
 
@@ -217,7 +229,8 @@ public sealed class ClientLabelTests
             request.Headers.Add("X-Ni-Client", "cli");
             request.Headers.Add("X-Ni-Client", "cli");
         });
-        await Assert.That(sample.Composition.Commands.Log.Read().First(item => item.Sequence > last).Origin).IsEqualTo(CommandOrigin.Rest);
+        await Assert.That(sample.Composition.Commands.Log.Read().First(item => item.Sequence > last).Origin).IsEqualTo(
+            CommandOrigin.Rest);
     }
 
     [Test]
@@ -225,7 +238,8 @@ public sealed class ClientLabelTests
     {
         await using InProcessSample sample = await InProcessSample.StartAsync(arguments: ["--set", "access.requireToken=true"]);
 
-        RawAnswer labelled = await sample.SendAsync(HttpMethod.Get, "/api/status", null, static request => request.Headers.Add("X-Ni-Client", "cli"));
+        RawAnswer labelled = await sample.SendAsync(HttpMethod.Get, "/api/status", null, static request => request.Headers.Add("X-Ni-Client",
+            "cli"));
 
         await Assert.That(labelled.Status).IsEqualTo(401);
     }
@@ -241,7 +255,8 @@ public sealed class ClientLabelTests
         ProcessResult required = await InProcessVerb.RunAsync(guarded.SettingsPath, new ThrowingReader(), "run", "app.status", "--attach");
         ProcessResult rejected = await InProcessVerb.RunAsync(guarded.SettingsPath, new StringReader("wrong\n"), "run", "app.status", "--attach",
             "--token-stdin");
-        ProcessResult passed = await InProcessVerb.RunAsync(guarded.SettingsPath, new StringReader(token + "\n"), "run", "app.status", "--attach",
+        ProcessResult passed = await InProcessVerb.RunAsync(guarded.SettingsPath, new StringReader(token + "\n"), "run", "app.status",
+            "--attach",
             "--token-stdin", "--json");
 
         await Assert.That(unread.ExitCode).IsEqualTo(0).Because(unread.Error);
@@ -254,12 +269,16 @@ public sealed class ClientLabelTests
     }
 }
 
-/// <summary>The worked calls of docs/agents.md, each the body of one test (in-process host with the token on).</summary>
-/// <remarks>Sync: docs/agents.md § Worked calls. No test reads the Markdown file; the document shows these bodies.</remarks>
+/// <summary>The worked calls of docs/agents.md, each the body of one test (in-process host with the token
+/// on).</summary>
+/// <remarks>
+/// Sync: docs/agents.md § Worked calls. No test reads the Markdown file; the document shows these bodies.
+/// </remarks>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class AgentDocumentTests
 {
-    /// <summary>Starts the sample with the token on and accepted licenses; the token is the one printed at start.</summary>
+    /// <summary>Starts the sample with the token on and accepted licenses; the token is the one printed at
+    /// start.</summary>
     /// <returns>The sample, its token set for every call.</returns>
     private static async Task<InProcessSample> _StartAsync()
     {
@@ -366,7 +385,8 @@ public sealed class AgentDocumentTests
     {
         await using InProcessSample sample = await _StartAsync();
 
-        ProcessResult status = await InProcessVerb.RunAsync(sample.SettingsPath, new StringReader(sample.Token + "\n"), "run", "app.status", "--json",
+        ProcessResult status = await InProcessVerb.RunAsync(sample.SettingsPath, new StringReader(sample.Token + "\n"),
+            "run", "app.status", "--json",
             "--token-stdin");
 
         await Assert.That(status.ExitCode).IsEqualTo(0).Because(status.Error);

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -16,7 +17,8 @@ internal sealed class SessionPacketFrameTests
     [Test]
     public async Task TwoInterleavedPcapngSourcesResolveEveryPacketToItsFrame() =>
         await _AssertSession(
-            [PcapngSource.FromData(_Pcapng(source: 0, count: 400), "a"), PcapngSource.FromData(_Pcapng(source: 1, count: 400), "b")],
+            [PcapngSource.FromData(_Pcapng(source: 0, count: 400), "a"), PcapngSource.FromData(_Pcapng(source: 1,
+                count: 400), "b")],
             expectedPackets: 800);
 
     [Test]
@@ -178,7 +180,8 @@ internal sealed class SessionPacketFrameTests
         public void Dispose() => _Registry = null;
 
         private Frame _Create(int id) =>
-            Frame.Create(id, Timestamp.FromNanos(id * 1_000L), _Frames[id], LinkType.Ethernet, _InterfaceId, _Registry!).Value;
+            Frame.Create(id, Timestamp.FromNanos(id * 1_000L), _Frames[id], LinkType.Ethernet, _InterfaceId, _Registry!)
+                .Value;
 
         private static int[] _BuildIds(int count)
         {

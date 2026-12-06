@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng;
 
@@ -48,9 +49,11 @@ internal readonly ref struct ScannedFrame
     }
 
     /// <summary>
-    /// Direct reference to the packet data in the backing buffer (the in-memory array or the primary mmap view). It is a
+    /// Direct reference to the packet data in the backing buffer (the in-memory array or the primary mmap view). It is
+    /// a
     /// <see cref="ReadOnlySpan{T}"/> so it cannot be stored; copy the bytes before the scan step that produced it ends,
-    /// because a mapped view is only valid while the caller holds its scan lease (<see cref="DataBackend.TryAcquireScanLease"/>).
+    /// because a mapped view is only valid while the caller holds its scan lease
+    /// (<see cref="DataBackend.TryAcquireScanLease"/>).
     /// </summary>
     internal ReadOnlySpan<byte> Data
     {
@@ -70,7 +73,8 @@ internal enum ScanPacketResult
     /// <summary>The packet names an interface that was not declared in this section.</summary>
     SkipNoInterface,
 
-    /// <summary>The packet names an interface whose Interface Description Block was malformed (see <see cref="InterfaceInfo.IsMalformed"/>).</summary>
+    /// <summary>The packet names an interface whose Interface Description Block was malformed (see
+    /// <see cref="InterfaceInfo.IsMalformed"/>).</summary>
     SkipMalformedInterface,
 
     /// <summary>The interface timestamp resolution cannot be represented.</summary>
@@ -93,13 +97,15 @@ internal abstract class ScannerFormat
 /// <remarks>
 /// <b>Thread-safety:</b> the scanner is the single writer (<see cref="AddSection"/>); readers on any thread use
 /// <see cref="SectionCount"/>, <see cref="TryGetSection"/>, and <see cref="TryFindSection"/>. A section is fully built
-/// (SHB options parsed) before it is added, and afterwards only its interface list grows (see <see cref="SectionInfo"/>).
+/// (SHB options parsed) before it is added, and afterwards only its interface list grows (see
+/// <see cref="SectionInfo"/>).
 /// Sections are published before any block they contain is indexed, so <c>FrameById</c> resolves the section of every
 /// indexed block also during a lazy scan.
 /// </remarks>
 internal sealed class PcapNgFormat : ScannerFormat
 {
-    /// <summary>All sections discovered so far, in file order (ascending start offsets). Reference slots publish lock-free.</summary>
+    /// <summary>All sections discovered so far, in file order (ascending start offsets). Reference slots publish
+    /// lock-free.</summary>
     private readonly ChunkedGrowOnlyStore<SectionInfo> _Sections = new(chunkShift: 4);
 
     /// <inheritdoc />
@@ -122,10 +128,12 @@ internal sealed class PcapNgFormat : ScannerFormat
         _Sections.TryGet(index, out section) && section is not null;
 
     /// <summary>
-    /// Section whose start offset is the greatest one ≤ <paramref name="blockOffset"/>: the section that was current when
+    /// Section whose start offset is the greatest one ≤ <paramref name="blockOffset"/>: the section that was current
+    /// when
     /// the scanner read the block at that offset. Any thread. False before the first section.
     /// </summary>
-    internal bool TryFindSection(long blockOffset, out ushort sectionIndex, [NotNullWhen(true)] out SectionInfo? section)
+    internal bool TryFindSection(long blockOffset, out ushort sectionIndex, [NotNullWhen(
+        true)] out SectionInfo? section)
     {
         // Almost every capture has one section starting at 0: answer without a search.
         int count = _Sections.Count;
@@ -204,15 +212,18 @@ internal sealed class LegacyPcapFormat : ScannerFormat
 /// available virtual address space for mmap.
 /// </para>
 /// <para><b>Thread-safety:</b> This class is <b>not</b> thread-safe.
-/// All scanning (<see cref="NextFrame"/>, <see cref="OnSkip"/> and <see cref="OnInterfaceAdded"/> callbacks) occurs on a
+/// All scanning (<see cref="NextFrame"/>, <see cref="OnSkip"/> and <see cref="OnInterfaceAdded"/> callbacks) occurs on
+/// a
 /// single thread, the only writer of the index and the sections. Other threads may read what the scanner has published
 /// through <see cref="Index"/> and <see cref="Format"/> because both publish their entries lock-free.</para>
 /// <para>
-/// Error policy: a corrupt file header throws <see cref="PcapException"/> from the constructor (nothing has been indexed
+/// Error policy: a corrupt file header throws <see cref="PcapException"/> from the constructor (nothing has been
+/// indexed
 /// yet). A corrupt block later in the file keeps every frame found before it: the scanner reports the problem through
 /// <see cref="OnSkip"/> and ends the scan, because a bad length field makes the position of the next block unknowable.
 /// A block or record that is well framed but unusable (unknown interface, a size above a limit of
-/// <see cref="PcapngReadLimits"/>, a legacy record above its snap length) is skipped with a report and scanning continues;
+/// <see cref="PcapngReadLimits"/>, a legacy record above its snap length) is skipped with a report and scanning
+/// continues;
 /// the first section header above <c>pcapng.maxBlockSize</c> opens its section without its options (reported on the
 /// first <see cref="NextFrame"/>). Reports beyond <c>pcapng.maxReportedSkips</c> become one summary and are then only
 /// counted (<see cref="OnUnreportedSkip"/>); a report that ends the scan is always delivered.
@@ -223,8 +234,10 @@ internal sealed class IncrementalScanner
     #region Fields
 
     /// <summary>
-    /// The most sections a file may have: 65,535. Section indexes are a <see cref="ushort"/> (frame entries, interface table);
-    /// a section beyond would wrap onto section 0 and alias its interfaces, so the scan stops there with a report. One value
+    /// The most sections a file may have: 65,535. Section indexes are a <see cref="ushort"/> (frame entries, interface
+    /// table);
+    /// a section beyond would wrap onto section 0 and alias its interfaces, so the scan stops there with a report. One
+    /// value
     /// fewer than a <see cref="ushort"/> holds. A format fact, not a limit.
     /// </summary>
     /// <remarks>Sync: <see cref="PcapngStreamSource"/> applies the same bound and sentence.</remarks>
@@ -248,10 +261,12 @@ internal sealed class IncrementalScanner
     /// <summary>The limit values of the source, fixed when it opened.</summary>
     private readonly PcapngReadLimits _Limits;
 
-    /// <summary>Interface blocks of all sections so far, broken ones included (bounded by <c>pcapng.maxInterfaces</c>).</summary>
+    /// <summary>Interface blocks of all sections so far, broken ones included (bounded by
+    /// <c>pcapng.maxInterfaces</c>).</summary>
     private long _InterfaceCount;
 
-    /// <summary>Problems delivered one by one through <see cref="OnSkip"/> (bounded by <c>pcapng.maxReportedSkips</c>).</summary>
+    /// <summary>Problems delivered one by one through <see cref="OnSkip"/> (bounded by
+    /// <c>pcapng.maxReportedSkips</c>).</summary>
     private long _ReportedCount;
 
     /// <summary>True once the summary of <c>pcapng.maxReportedSkips</c> was delivered.</summary>
@@ -277,8 +292,10 @@ internal sealed class IncrementalScanner
     internal Action<ushort, ushort, SectionInfo, InterfaceInfo>? OnInterfaceAdded;
 
     /// <summary>
-    /// Called once for every problem that is counted without a report of its own: a packet of an interface whose clock was
-    /// already reported, or a problem beyond <c>pcapng.maxReportedSkips</c>. The owner adds it to its skip and error counts,
+    /// Called once for every problem that is counted without a report of its own: a packet of an interface whose clock
+    /// was
+    /// already reported, or a problem beyond <c>pcapng.maxReportedSkips</c>. The owner adds it to its skip and error
+    /// counts,
     /// so the statistics hold every problem. Null in isolated scanner tests.
     /// </summary>
     internal Action? OnUnreportedSkip;
@@ -314,7 +331,8 @@ internal sealed class IncrementalScanner
     /// <exception cref="ArgumentNullException">
     /// <paramref name="backend"/> or <paramref name="limits"/> is <see langword="null"/>.
     /// </exception>
-    /// <exception cref="PcapException">The file format could not be detected or the initial header is corrupt.</exception>
+    /// <exception cref="PcapException">The file format could not be detected or the initial header is
+    /// corrupt.</exception>
     internal IncrementalScanner(DataBackend backend, long fileSize, PcapngReadLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(backend);
@@ -348,9 +366,11 @@ internal sealed class IncrementalScanner
     /// <summary>
     /// Reads the initial SHB via the backend and creates the first section.
     /// </summary>
-    /// <param name="byteSwapped">Whether the file uses swapped byte order (from the byte-order magic of the first SHB).</param>
+    /// <param name="byteSwapped">Whether the file uses swapped byte order (from the byte-order magic of the first
+    /// SHB).</param>
     /// <param name="fileSize">Total file size in bytes.</param>
-    /// <exception cref="PcapException">The first SHB is truncated, oversized, unparsable, or its trailing length disagrees.</exception>
+    /// <exception cref="PcapException">The first SHB is truncated, oversized, unparsable, or its trailing length
+    /// disagrees.</exception>
     private PcapNgFormat _InitializePcapNg(bool byteSwapped, long fileSize)
     {
         // Read just the 8-byte block prefix to obtain blockLength before fetching
@@ -364,8 +384,10 @@ internal sealed class IncrementalScanner
         EndianReader reader = new(byteSwapped);
         uint blockLength = reader.ReadU32(prefix[4..]);
 
-        // The length is attacker-controlled: round it without wrap, then bound it from below (smallest valid SHB) and above
-        // (the block ceiling) before it sizes any read. The same rules protect every later block in the scan loop; here a
+        // The length is attacker-controlled: round it without wrap, then bound it from below (smallest valid SHB) and
+        // above
+        // (the block ceiling) before it sizes any read. The same rules protect every later block in the scan loop; here
+        // a
         // broken length throws because a file whose first block is unusable has no frames to keep.
         if (!PcapPadding.TryRoundBlockLength(blockLength, out uint roundedLength))
         {
@@ -378,7 +400,8 @@ internal sealed class IncrementalScanner
             throw new PcapException(Invariant($"SHB block length {blockLength} is less than minimum {PcapConstants.ShbFixedSize}."));
         }
 
-        // Above pcapng.maxBlockSize the section still opens from its fixed fields (byte order, section length): only its
+        // Above pcapng.maxBlockSize the section still opens from its fixed fields (byte order, section length): only
+        // its
         // options are not read, and the hit is reported by the first NextFrame. Problem avoided: such a file used to be
         // called "not a valid PCAPNG file" although only a setting refused it.
         LimitValue blockLimit = _Limits.MaxBlockSize;
@@ -400,7 +423,8 @@ internal sealed class IncrementalScanner
             throw new PcapException("Failed to parse Section Header Block.");
         }
 
-        if (!PcapngBlockLayout.TryValidatePcapngBlockLength(blockLength, shbData.Slice(readSize - 4, 4), byteSwapped, out _))
+        if (!PcapngBlockLayout.TryValidatePcapngBlockLength(blockLength, shbData.Slice(readSize - 4, 4), byteSwapped,
+            out _))
         {
             throw new PcapException("SHB trailing block_total_length does not match the leading length.");
         }
@@ -410,7 +434,8 @@ internal sealed class IncrementalScanner
         // First SHB starts at file offset 0.
         SectionInfo section = new(byteSwapped, sectionLength, 0);
 
-        // Parse SHB options if present (after the fixed fields, before the trailing length). The section is fully built here,
+        // Parse SHB options if present (after the fixed fields, before the trailing length). The section is fully built
+        // here,
         // before AddSection publishes it, so readers on other threads never see a section without its options.
         // Options area: offset 24 .. blockLength - 4
         int optionsStart = 24; // type(4) + length(4) + byte-order magic(4) + version(4) + section length(8)
@@ -443,9 +468,11 @@ internal sealed class IncrementalScanner
     /// <param name="blockLength">The rounded block length, above the block ceiling.</param>
     /// <param name="fileSize">Total file size in bytes.</param>
     /// <returns>The format state with the first section.</returns>
-    /// <exception cref="PcapException">The block extends past the end of the file or its trailing length disagrees.</exception>
+    /// <exception cref="PcapException">The block extends past the end of the file or its trailing length
+    /// disagrees.</exception>
     /// <param name="blockLimit">The configured limit sampled for this decision.</param>
-    private PcapNgFormat _InitializeOversizePcapNg(bool byteSwapped, uint blockLength, long fileSize, LimitValue blockLimit)
+    private PcapNgFormat _InitializeOversizePcapNg(bool byteSwapped, uint blockLength, long fileSize,
+        LimitValue blockLimit)
     {
         // Only the 24 fixed bytes and the 4 trailing bytes are read: the refused length never sizes a read.
         if (blockLength > fileSize)
@@ -454,7 +481,8 @@ internal sealed class IncrementalScanner
         }
 
         if (!_HasMatchingTrailer(0, blockLength, byteSwapped)
-            || !PcapngPacketBlocks.TryReadShb(_Backend.GetScanSpan(0, SectionHeaderBlock.Size), byteSwapped, blockLength,
+            || !PcapngPacketBlocks.TryReadShb(_Backend.GetScanSpan(0, SectionHeaderBlock.Size), byteSwapped,
+                blockLength,
                 out long sectionLength, out _))
         {
             throw new PcapException("SHB trailing block_total_length does not match the leading length.");
@@ -503,7 +531,8 @@ internal sealed class IncrementalScanner
         uint rawSnapLen = reader.Swap(hdr.SnapLen);
 
         // The link type is the low 16 bits of the 32-bit network field. The snaplen is kept exactly as declared
-        // (0 means not declared) because PcapngReadLimits.TryAcceptLegacyRecord applies the bound for files without one.
+        // (0 means not declared) because PcapngReadLimits.TryAcceptLegacyRecord applies the bound for files without
+        // one.
         LegacyPcapInfo info = new(
             detection.ByteSwapped,
             detection.NanosecondTimestamps,
@@ -529,7 +558,8 @@ internal sealed class IncrementalScanner
     /// <param name="cancellationToken">Checked between complete records.</param>
     internal bool NextFrame(out ScannedFrame frame, CancellationToken cancellationToken = default)
     {
-        // The problem of the first section header is delivered once, before anything else (also when the file holds nothing
+        // The problem of the first section header is delivered once, before anything else (also when the file holds
+        // nothing
         // more), now that the owner has set OnSkip.
         if (_InitialProblem is { } initial)
         {
@@ -558,7 +588,8 @@ internal sealed class IncrementalScanner
     /// The <c>_Offset</c> field is always a <c>long</c>; no int cast is
     /// performed so files beyond 2 GiB are handled correctly.
     /// A block whose framing is corrupt ends the scan through <see cref="_ExhaustCorrupt"/> (the position of the next
-    /// block cannot be trusted); a well-framed but unusable packet block is skipped through <see cref="_ReportPacketSkip"/>
+    /// block cannot be trusted); a well-framed but unusable packet block is skipped through
+    /// <see cref="_ReportPacketSkip"/>
     /// and the scan can continue with the next call.
     /// </summary>
     private bool _NextFramePcapNg(PcapNgFormat format, out ScannedFrame frame, CancellationToken cancellationToken)
@@ -660,8 +691,10 @@ internal sealed class IncrementalScanner
                 return _ExhaustCorrupt("PCAPNG block extends past the end of the file.", FrameReadErrorKind.CorruptedBlock, out frame);
             }
 
-            // A block above pcapng.maxBlockSize lies inside the file (checked above), so its end is known: it is stepped
-            // over with a report instead of ending the scan, and only its trailing length is read to confirm the framing.
+            // A block above pcapng.maxBlockSize lies inside the file (checked above), so its end is known: it is
+            // stepped
+            // over with a report instead of ending the scan, and only its trailing length is read to confirm the
+            // framing.
             LimitValue blockLimit = _Limits.MaxBlockSize;
             if (blockLength > Math.Min(blockLimit.Ceiling, PcapConstants.MaxBlockSizeCeiling))
             {
@@ -677,7 +710,8 @@ internal sealed class IncrementalScanner
                 continue;
             }
 
-            // The cast is safe: blockLength <= the block ceiling < int.MaxValue. The span is a zero-copy view of the backing
+            // The cast is safe: blockLength <= the block ceiling < int.MaxValue. The span is a zero-copy view of the
+            // backing
             // buffer; the whole block is requested once so the parsers below never read past it.
             int readSize = (int)blockLength;
             ReadOnlySpan<byte> blockData = _Backend.GetScanSpan(_Offset, readSize);
@@ -707,7 +741,8 @@ internal sealed class IncrementalScanner
                 case PcapConstants.BlockTypeSHB:
                     if (format.SectionCount >= MaxSections)
                     {
-                        return _ExhaustCorrupt(PcapngReadLimits.SectionLimitMessage(), FrameReadErrorKind.Other, out frame);
+                        return _ExhaustCorrupt(PcapngReadLimits.SectionLimitMessage(), FrameReadErrorKind.Other,
+                            out frame);
                     }
 
                     if (!_ProcessSectionHeader(blockData, format, shbSwap, blockLength, _Offset))
@@ -821,7 +856,8 @@ internal sealed class IncrementalScanner
 
         // The record header fields are stored in the file's byte order (swapped below via EndianReader, since the
         // parsed struct reads them little-endian). The span has the full header
-        // size (checked above), so a parse failure is not expected; the branch is defensive, and it reports the failure like
+        // size (checked above), so a parse failure is not expected; the branch is defensive, and it reports the failure
+        // like
         // every other record-boundary error instead of ending the scan unseen (a scan that stops silently looks like a
         // file that simply ended).
         if (!PcapPacketHeader.TryParse(packetHeader, out PcapPacketHeader rec))
@@ -835,7 +871,8 @@ internal sealed class IncrementalScanner
         uint inclLen = reader.Swap(rec.InclLen);
         // orig_len is parsed but not stored. Frame.Data is captured bytes only.
 
-        // Packet data starts after the 16-byte record header. A record whose data is cut by EOF is reported as truncated,
+        // Packet data starts after the 16-byte record header. A record whose data is cut by EOF is reported as
+        // truncated,
         // never returned as a shortened frame; its length cannot be trusted, so the scan ends there.
         long dataOffset = _Offset + PcapConstants.PcapPacketHeaderSize;
         if (dataOffset + inclLen > fileSize)
@@ -845,7 +882,8 @@ internal sealed class IncrementalScanner
         }
 
         // Bound incl_len by the record limits and the declared snap length before anything reads or copies that many
-        // bytes: a hostile 16-byte header must not request gigabytes. The record ends inside the file, so a refused one is
+        // bytes: a hostile 16-byte header must not request gigabytes. The record ends inside the file, so a refused one
+        // is
         // stepped over with a report and the scan goes on. Same rule and text as the stream reader.
         if (!_Limits.TryAcceptLegacyRecord(
                 inclLen, format.Info.DeclaredSnapLength, out string? problem, out FrameReadErrorKind kind))
@@ -926,7 +964,8 @@ internal sealed class IncrementalScanner
 
     /// <summary>
     /// Processes an Interface Description Block — adds an interface to the current section and reports it through
-    /// <see cref="OnInterfaceAdded"/> (see <see cref="_AddInterface"/> for the bounds). <see cref="_Offset"/> is still the
+    /// <see cref="OnInterfaceAdded"/> (see <see cref="_AddInterface"/> for the bounds). <see cref="_Offset"/> is still
+    /// the
     /// start of this block; the caller advances it afterwards.
     /// </summary>
     /// <returns>False when <c>pcapng.maxInterfaces</c> ended the scan.</returns>
@@ -940,10 +979,13 @@ internal sealed class IncrementalScanner
                 blockLength,
                 out IdbFields idb))
         {
-            // A malformed IDB still occupies its interface index, and it is reported. Problem avoided: packets name their
+            // A malformed IDB still occupies its interface index, and it is reported. Problem avoided: packets name
+            // their
             // interface by the position of its IDB in the section, so dropping the block silently shifted every later
-            // interface by one and decoded their packets with the wrong link type and clock. The placeholder makes the packets
-            // of the broken interface skip (with a message) and keeps the following interfaces where the file puts them.
+            // interface by one and decoded their packets with the wrong link type and clock. The placeholder makes the
+            // packets
+            // of the broken interface skip (with a message) and keeps the following interfaces where the file puts
+            // them.
             long blockOffset = _Offset;
             int placeholderIndex = _AddInterface(format, InterfaceInfo.CreateMalformed());
             if (placeholderIndex >= 0)
@@ -968,17 +1010,21 @@ internal sealed class IncrementalScanner
     private const int _InterfaceLimitReached = int.MinValue;
 
     /// <summary>
-    /// Adds one interface to the current section: a parsed one, or the placeholder of a broken or refused block. Order of
+    /// Adds one interface to the current section: a parsed one, or the placeholder of a broken or refused block. Order
+    /// of
     /// the bounds: the interface limit of the source (every block counts, placeholders included, because each keeps an
-    /// entry for the life of the source; a hit ends the scan, since leaving the block out would move every later interface
+    /// entry for the life of the source; a hit ends the scan, since leaving the block out would move every later
+    /// interface
     /// to the wrong position), then the 65,536 interfaces one section can address (a format fact: the block is ignored
-    /// with a report, and packets that name it skip as undeclared). An interface whose clock 64-bit timestamps cannot hold
+    /// with a report, and packets that name it skip as undeclared). An interface whose clock 64-bit timestamps cannot
+    /// hold
     /// is reported here once; its packets are then only counted.
     /// </summary>
     /// <param name="format">The format state; the interface joins its current section.</param>
     /// <param name="info">The interface.</param>
     /// <returns>
-    /// The interface index; <c>-1</c> when the section is full; <see cref="_InterfaceLimitReached"/> when the interface limit
+    /// The interface index; <c>-1</c> when the section is full; <see cref="_InterfaceLimitReached"/> when the interface
+    /// limit
     /// ended the scan.
     /// </returns>
     private int _AddInterface(PcapNgFormat format, InterfaceInfo info)
@@ -986,7 +1032,8 @@ internal sealed class IncrementalScanner
         LimitValue interfaceLimit = _Limits.MaxInterfaces;
         if (_InterfaceCount >= interfaceLimit.Ceiling)
         {
-            _ = _ExhaustCorrupt(PcapngReadLimits.InterfaceLimitMessage(_InterfaceCount, interfaceLimit), FrameReadErrorKind.Other, out _);
+            _ = _ExhaustCorrupt(PcapngReadLimits.InterfaceLimitMessage(_InterfaceCount, interfaceLimit),
+                FrameReadErrorKind.Other, out _);
             return _InterfaceLimitReached;
         }
 
@@ -1005,7 +1052,8 @@ internal sealed class IncrementalScanner
             return -1;
         }
 
-        // The owner publishes the interface (or reserves the position of a placeholder, which it never registers) before
+        // The owner publishes the interface (or reserves the position of a placeholder, which it never registers)
+        // before
         // any packet of it is indexed.
         _InterfaceCount++;
         OnInterfaceAdded?.Invoke(sectionIndex, (ushort)index, section, info);
@@ -1014,10 +1062,13 @@ internal sealed class IncrementalScanner
     }
 
     /// <summary>
-    /// Steps over a block above <c>pcapng.maxBlockSize</c> whose end lies inside the file. Only its trailing length is read
-    /// (a mismatch means the length cannot be trusted, and the scan ends as for any broken framing); the body is never read
+    /// Steps over a block above <c>pcapng.maxBlockSize</c> whose end lies inside the file. Only its trailing length is
+    /// read
+    /// (a mismatch means the length cannot be trusted, and the scan ends as for any broken framing); the body is never
+    /// read
     /// or copied. A section header still opens its section from its 24 fixed bytes (only its options are lost); an
-    /// interface block keeps its position as a broken interface; any other block, a packet included, is skipped. Each is
+    /// interface block keeps its position as a broken interface; any other block, a packet included, is skipped. Each
+    /// is
     /// reported with the hit sentence.
     /// </summary>
     /// <param name="format">The format state.</param>
@@ -1029,7 +1080,8 @@ internal sealed class IncrementalScanner
     /// Ends the scan (<see cref="IsExhausted"/>) on a broken trailer, the section bound, or the interface limit.
     /// </remarks>
     /// <param name="blockLimit">The configured limit sampled for this decision.</param>
-    private void _StepOverOversizeBlock(PcapNgFormat format, uint blockType, uint blockLength, bool trailingSwap, bool shbSwap, LimitValue blockLimit)
+    private void _StepOverOversizeBlock(PcapNgFormat format, uint blockType, uint blockLength, bool trailingSwap,
+        bool shbSwap, LimitValue blockLimit)
     {
         long blockOffset = _Offset;
         if (!_HasMatchingTrailer(blockOffset, blockLength, trailingSwap))
@@ -1086,7 +1138,8 @@ internal sealed class IncrementalScanner
         }, endsScan: false);
     }
 
-    /// <summary>Whether the trailing length of the block at <paramref name="blockOffset"/> matches its leading length.</summary>
+    /// <summary>Whether the trailing length of the block at <paramref name="blockOffset"/> matches its leading
+    /// length.</summary>
     /// <param name="blockOffset">File offset of the block.</param>
     /// <param name="blockLength">The rounded leading length; the block lies inside the file.</param>
     /// <param name="swap">Byte order of the trailing length.</param>
@@ -1124,7 +1177,8 @@ internal sealed class IncrementalScanner
             out frame);
     }
 
-    /// <summary>Scans a Simple Packet Block. Stored length is min(orig, snap) when that plus pad fits the block.</summary>
+    /// <summary>Scans a Simple Packet Block. Stored length is min(orig, snap) when that plus pad fits the
+    /// block.</summary>
     private ScanPacketResult _TryScanSimplePacket(
         ReadOnlySpan<byte> blockData,
         PcapNgFormat format,
@@ -1190,7 +1244,8 @@ internal sealed class IncrementalScanner
         long dataFileOffset = _Offset + bytesBeforePacketData;
         ushort interfaceId = (ushort)fields.InterfaceId;
 
-        // Only the block start: section, interface, length, and timestamp are re-read from the block by the same parser.
+        // Only the block start: section, interface, length, and timestamp are re-read from the block by the same
+        // parser.
         int frameIndex = _Index.Push(_Offset);
 
         frame = new ScannedFrame
@@ -1219,7 +1274,8 @@ internal sealed class IncrementalScanner
     /// <param name="fileOffset">File offset of the packet block.</param>
     private void _ReportPacketSkip(ScanPacketResult result, long fileOffset)
     {
-        // The clock of the interface was reported once, when its block was read; its packets are counted without a report
+        // The clock of the interface was reported once, when its block was read; its packets are counted without a
+        // report
         // each. Problem avoided: one identical event per packet, without the exponent, flooded the handlers.
         (FrameReadErrorKind kind, string message) = PcapInterfaceProperties.DescribeSkip(result);
         _Report(new FrameReadErrorEventArgs
@@ -1253,13 +1309,15 @@ internal sealed class IncrementalScanner
     /// <summary>
     /// Delivers one problem through <see cref="OnSkip"/>, unless <c>pcapng.maxReportedSkips</c> problems were delivered
     /// already: the first problem beyond becomes the summary with the hit sentence, later ones only reach
-    /// <see cref="OnUnreportedSkip"/>. A problem that ends the scan is always delivered (at most one per scan), so the reason
+    /// <see cref="OnUnreportedSkip"/>. A problem that ends the scan is always delivered (at most one per scan), so the
+    /// reason
     /// a file stops is never hidden.
     /// </summary>
     /// <param name="problem">The problem.</param>
     /// <param name="endsScan">Whether the scan ends with this problem.</param>
     /// <remarks>
-    /// Retention bound: a full scan keeps every delivered problem until the frames in front of it are read, so their number
+    /// Retention bound: a full scan keeps every delivered problem until the frames in front of it are read, so their
+    /// number
     /// is the limit (plus the summary and the end); the counters of the owner still see every problem.
     /// </remarks>
     private void _Report(FrameReadErrorEventArgs problem, bool endsScan)

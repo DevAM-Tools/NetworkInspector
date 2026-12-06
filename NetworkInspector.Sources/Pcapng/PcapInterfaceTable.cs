@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng;
 
 /// <summary>
 /// Registered identity of one PCAPNG / PCAP interface. Immutable; shared by the table and the interface's
 /// <see cref="Format.InterfaceInfo"/>. A reference type on purpose: <see cref="Format.InterfaceInfo.SetRegistered"/>
-/// publishes it with one compare-exchange into a <c>volatile</c> field that <c>FrameById</c> reads on any thread, which a
+/// publishes it with one compare-exchange into a <c>volatile</c> field that <c>FrameById</c> reads on any thread, which
+/// a
 /// two-field struct could not do without tearing. One allocation per interface; interfaces are few.
 /// </summary>
 /// <param name="Id">Registry id of the interface.</param>
@@ -54,7 +56,8 @@ internal sealed class PcapInterfaceTable
 
     /// <summary>
     /// Reserves the index of an interface that cannot be used (a malformed Interface Description Block) without
-    /// registering anything: the slot stays empty, so <see cref="TryGet"/> and <see cref="Contains"/> report it as missing,
+    /// registering anything: the slot stays empty, so <see cref="TryGet"/> and <see cref="Contains"/> report it as
+    /// missing,
     /// while the interfaces after it keep the positions the file gives them. Same ordering rule and result as
     /// <see cref="TryAdd"/>.
     /// </summary>
@@ -87,7 +90,8 @@ internal sealed class PcapInterfaceTable
                 Invariant($"Interface {interfaceIndex} of section {sectionIndex} added out of order (next is {interfaces.Count})."));
         }
 
-        // A null entry is an empty slot (a gap): readers treat a null slot as unresolved, as they do an unpublished one.
+        // A null entry is an empty slot (a gap): readers treat a null slot as unresolved, as they do an unpublished
+        // one.
         PcapInterfaceEntry slot = entry!; // null is deliberate here: it is the empty slot of a gap, see TryAddGap
         interfaces.Append(in slot);
         return true;

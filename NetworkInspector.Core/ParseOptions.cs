@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -8,25 +9,30 @@ namespace NetworkInspector.Core;
 /// <remarks>
 /// <para>
 /// The default watch is <see cref="FieldWatch.None"/>, which accepts nothing.
-/// A null <see cref="Observer"/> makes <c>Packet.TryParse</c> throw <see cref="ArgumentException"/> before the packet is
+/// A null <see cref="Observer"/> makes <c>Packet.TryParse</c> throw <see cref="ArgumentException"/> before the packet
+/// is
 /// created or mutated; it is a caller bug and not a <see cref="ParseFailure"/> code.
 /// </para>
 /// <para><b>Thread-safety:</b> a readonly struct. The observer it points at is not thread-safe.</para>
 /// </remarks>
 public readonly struct ParseObserver
 {
-    /// <summary>The observer called for this parse. Null makes <c>Packet.TryParse</c> throw before the parse starts.</summary>
+    /// <summary>The observer called for this parse. Null makes <c>Packet.TryParse</c> throw before the parse
+    /// starts.</summary>
     public IFieldObserver? Observer { get; init; }
 
     /// <summary>Which fields <see cref="Observer"/> receives. Default is <see cref="FieldWatch.None"/>.</summary>
     public FieldWatch Watch { get; init; }
 
     /// <summary>
-    /// Fields whose custom text and gated custom representation the dissectors build in a parse without field tree. Default
+    /// Fields whose custom text and gated custom representation the dissectors build in a parse without field tree.
+    /// Default
     /// <see cref="FieldWatch.None"/>: nothing is built for this observer. A tree parse builds texts anyway.
     /// <para>
-    /// <b>Why separate from <see cref="Watch"/>:</b> building text costs formatting work, and many observers (filters) need
-    /// values only. An exporter that writes display texts sets this to exactly the fields it exports, so a tree-free parse
+    /// <b>Why separate from <see cref="Watch"/>:</b> building text costs formatting work, and many observers (filters)
+    /// need
+    /// values only. An exporter that writes display texts sets this to exactly the fields it exports, so a tree-free
+    /// parse
     /// formats the texts of those fields and of nothing else.
     /// </para>
     /// </summary>
@@ -52,14 +58,17 @@ public readonly struct ParseObserver
 /// <para>
 /// The primary constructor creates parse choices; omitted arguments match a build parse with no cache, index, or watch.
 /// </para>
-/// <para><b>Thread-safety:</b> a readonly struct. The cache, index, and observers it references have their own contracts.</para>
+/// <para><b>Thread-safety:</b> a readonly struct. The cache, index, and observers it references have their own
+/// contracts.</para>
 /// </remarks>
 /// <param name="fieldTree">Whether the parse writes the field tree. Default builds it.</param>
 /// <param name="cache">Value cache the parse fills, or null to record nothing.</param>
-/// <param name="recordOnReplay">Whether a replay of an already first-parsed id also writes <paramref name="cache"/>.</param>
+/// <param name="recordOnReplay">Whether a replay of an already first-parsed id also writes
+/// <paramref name="cache"/>.</param>
 /// <param name="index">Packet index the parse fills, or null to record no presence.</param>
 /// <param name="firstProtocol">Protocol dispatched after the packet protocol, or null for the stack default.</param>
-/// <param name="observers">Observers called during the parse; empty means no watch calls. The caller keeps the memory alive.</param>
+/// <param name="observers">Observers called during the parse; empty means no watch calls. The caller keeps the memory
+/// alive.</param>
 public readonly struct ParseOptions(
     FieldTreeMode fieldTree = FieldTreeMode.Build,
     ValueCache? cache = null,

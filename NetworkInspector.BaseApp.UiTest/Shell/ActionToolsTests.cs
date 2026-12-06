@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
 /// <summary>An app menu entry and a tool that name one action share its label, icon, tooltip, and state: the sample's
-/// <c>Reset counter 1</c> and the Reset tool of the widget of counter 1 both name <c>sample.counter.reset</c>.</summary>
-/// <remarks>Contained: an in-process sample and headless Edge. Sync: the app menu key <c>app/sample/reset counter 1</c> of the sample's
-/// SampleMenu, the tool id of <c>Tool.ForAction</c> (the action id), and the counter widget's state member <c>counter</c>.</remarks>
+/// <c>Reset counter 1</c> and the Reset tool of the widget of counter 1 both name
+/// <c>sample.counter.reset</c>.</summary>
+/// <remarks>
+/// Contained: an in-process sample and headless Edge. Sync: the app menu key <c>app/sample/reset counter 1</c> of the
+/// sample's
+/// SampleMenu, the tool id of <c>Tool.ForAction</c> (the action id), and the counter widget's state member
+/// <c>counter</c>.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ActionToolsTests : JourneyTest
 {
@@ -55,7 +60,9 @@ public sealed class ActionToolsTests : JourneyTest
         using JsonDocument log = JsonDocument.Parse(await Shells.RunAsync(sample, "commands.log", "{\"pageSize\":1000}"));
         return [.. log.RootElement.GetProperty("entries").EnumerateArray()
             .Where(static entry => entry.GetProperty("name").GetString() == "sample.counter.reset" && entry.GetProperty("origin").GetString() == "ui")
-            .Select(static entry => entry.TryGetProperty("target", out JsonElement target) ? target.GetString() ?? string.Empty : string.Empty)];
+            .Select(static entry => entry.TryGetProperty("target", out JsonElement target)
+                ? target.GetString() ?? string.Empty
+                : string.Empty)];
     }
 
     [Test, Property("Card", "TEST-ACTION-TOOLS")]

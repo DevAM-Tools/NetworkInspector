@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>What a popup layer shows of the shared stack: the page layer and the window layer, the shown page, a gate, an empty stack.</summary>
+/// <summary>What a popup layer shows of the shared stack: the page layer and the window layer, the shown page, a gate,
+/// an empty stack.</summary>
 public sealed class PopupLayerArrangeTests
 {
     /// <summary>An open popup of a page, or a gate when <paramref name="page"/> is null.</summary>
@@ -42,7 +44,8 @@ public sealed class PopupLayerArrangeTests
 
         PopupLayerView view = PopupLayer.Arrange(stack, PopupLayerKind.Page, "counter");
 
-        await Assert.That(view.Entries.Select(static popup => popup.Id.Value)).IsEquivalentTo([1L, 2L, 3L, 4L], CollectionOrdering.Matching);
+        await Assert.That(view.Entries.Select(static popup => popup.Id.Value)).IsEquivalentTo([1L, 2L, 3L, 4L],
+            CollectionOrdering.Matching);
         await Assert.That(view.Shown).IsEquivalentTo([true, false, true, false], CollectionOrdering.Matching);
         await Assert.That(view.TopIndex).IsEqualTo(2);
         await Assert.That(view.ShownCount).IsEqualTo(2);
@@ -69,7 +72,8 @@ public sealed class PopupLayerArrangeTests
 
         PopupLayerView view = PopupLayer.Arrange(stack, PopupLayerKind.Window, "counter");
 
-        await Assert.That(view.Entries.Select(static popup => popup.Id.Value)).IsEquivalentTo([2L, 4L], CollectionOrdering.Matching);
+        await Assert.That(view.Entries.Select(static popup => popup.Id.Value)).IsEquivalentTo([2L, 4L],
+            CollectionOrdering.Matching);
         await Assert.That(view.Shown).IsEquivalentTo([true, true], CollectionOrdering.Matching);
         await Assert.That(view.TopIndex).IsEqualTo(1);
     }
@@ -107,10 +111,12 @@ public sealed class PopupTrailTests
     }
 
     [Test]
-    public async Task NullTitlesThrow() => await Assert.That(() => PopupTrail.Format(null!)).Throws<ArgumentNullException>();
+    public async Task NullTitlesThrow() => await Assert.That(() => PopupTrail.Format(null!))
+        .Throws<ArgumentNullException>();
 }
 
-/// <summary>The title of an open popup: the own title of a confirm and of the close question (read or from its JSON), a file
+/// <summary>The title of an open popup: the own title of a confirm and of the close question (read or from its JSON), a
+/// file
 /// browser's for its setting (read or from its JSON), the type's, and the id of an unknown type.</summary>
 [Category("Slow")] // Slow by design: composes the sample in process.
 public sealed class PopupTitlesTests
@@ -121,7 +127,8 @@ public sealed class PopupTitlesTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         CoreComposition core = sample.Composition;
         ConfirmParameters ask = new("Discard changes?", "Lost.", "Discard", "Keep", Destructive: true);
-        OpenPopup confirm = new(new PopupId(1), BasePopups.Confirm.Id, JsonSerializer.Serialize(ask, BaseJson.Options), null, "counter");
+        OpenPopup confirm = new(new PopupId(1), BasePopups.Confirm.Id, JsonSerializer.Serialize(ask, BaseJson.Options),
+            null, "counter");
         OpenPopup broken = confirm with { ParametersJson = "{" };
         OpenPopup rename = new(new PopupId(2), "sample.rename", "{\"name\":\"A\"}", null, "counter");
         OpenPopup unknown = new(new PopupId(3), "sample.gone", "{}", null, "counter");
@@ -139,15 +146,18 @@ public sealed class PopupTitlesTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         CoreComposition core = sample.Composition;
         FileBrowserParameters forPaths = new(FileBrowserMode.Folder, ForSetting: "plugins.paths");
-        OpenPopup browser = new(new PopupId(4), BasePopups.FileBrowser.Id, JsonSerializer.Serialize(forPaths, BaseJson.Options), null, "settings");
-        OpenPopup plain = browser with { ParametersJson = JsonSerializer.Serialize(new FileBrowserParameters(FileBrowserMode.Open), BaseJson.Options) };
+        OpenPopup browser = new(new PopupId(4), BasePopups.FileBrowser.Id, JsonSerializer.Serialize(forPaths, BaseJson
+            .Options), null, "settings");
+        OpenPopup plain = browser with { ParametersJson = JsonSerializer.Serialize(new FileBrowserParameters(
+            FileBrowserMode.Open), BaseJson.Options) };
         OpenPopup broken = browser with { ParametersJson = "{" };
 
         await Assert.That(PopupTitles.Of(browser, forPaths, core, "en")).IsEqualTo("Choose a folder for plugins.paths");
         await Assert.That(PopupTitles.Of(browser, null, core, "en")).IsEqualTo("Choose a folder for plugins.paths");
         await Assert.That(PopupTitles.Of(browser, null, core, "de")).IsEqualTo("Ordner für plugins.paths wählen");
         await Assert.That(PopupTitles.Of(plain, null, core, "en")).IsEqualTo("Choose a file");
-        await Assert.That(PopupTitles.Of(plain, new FileBrowserParameters(FileBrowserMode.Open), core, "en")).IsEqualTo("Choose a file");
+        await Assert.That(PopupTitles.Of(plain, new FileBrowserParameters(FileBrowserMode.Open), core, "en")).IsEqualTo(
+            "Choose a file");
         await Assert.That(PopupTitles.Of(broken, null, core, "en")).IsEqualTo("Choose a file");
     }
 
@@ -157,7 +167,8 @@ public sealed class PopupTitlesTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         CoreComposition core = sample.Composition;
         CloseQuestionParameters ask = new("Close Sample Application?", [], [], ["The open page"]);
-        OpenPopup close = new(new PopupId(5), BasePopups.CloseQuestion.Id, JsonSerializer.Serialize(ask, BaseJson.Options), null, null);
+        OpenPopup close = new(new PopupId(5), BasePopups.CloseQuestion.Id, JsonSerializer.Serialize(ask, BaseJson
+            .Options), null, null);
         OpenPopup broken = close with { ParametersJson = "{" };
 
         await Assert.That(PopupTitles.Of(close, null, core, "en")).IsEqualTo("Close Sample Application?");

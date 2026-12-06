@@ -1,26 +1,37 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Widgets;
 
-/// <summary>The state of a counter widget: its value, the name the person gave it, and the counter instance it shows, if any.</summary>
-/// <param name="Value">The value, 0 to 1,000,000,000 from the creation popup; plus counts on. Unused while <paramref name="Counter"/> is
+/// <summary>The state of a counter widget: its value, the name the person gave it, and the counter instance it shows,
+/// if any.</summary>
+/// <param name="Value">The value, 0 to 1,000,000,000 from the creation popup; plus counts on. Unused while
+/// <paramref name="Counter"/> is
 /// set: the widget then shows the sample counter.</param>
-/// <param name="Name">The name from the rename widget popup (1 to 100 characters), or null for the type's title (<c>Counter</c>).
+/// <param name="Name">The name from the rename widget popup (1 to 100 characters), or null for the type's title
+/// (<c>Counter</c>).
 /// Left out of the stored state while null, so a layout stored before the name existed restores unchanged.</param>
-/// <param name="Counter">The counter instance the widget stands for (<c>1</c> for <c>counter:1</c>), or null for a widget with a value of
-/// its own. With a counter the widget shows the sample counter, its plus runs <c>sample.counter.add</c>, its header declares the
-/// subject <c>counter:{n}</c>, and its Reset tool is the action <c>sample.counter.reset</c>. Left out of the stored state while null.</param>
+/// <param name="Counter">The counter instance the widget stands for (<c>1</c> for <c>counter:1</c>), or null for a
+/// widget with a value of
+/// its own. With a counter the widget shows the sample counter, its plus runs <c>sample.counter.add</c>, its header
+/// declares the
+/// subject <c>counter:{n}</c>, and its Reset tool is the action <c>sample.counter.reset</c>. Left out of the stored
+/// state while null.</param>
 public sealed record CounterWidgetState(long Value,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition
+        .WhenWritingNull)]
     string? Name = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition
+        .WhenWritingNull)]
     string? Counter = null)
 {
-    /// <summary>Reads a stored counter state strictly (the base's JSON rules: no unknown, duplicate, or missing member).</summary>
+    /// <summary>Reads a stored counter state strictly (the base's JSON rules: no unknown, duplicate, or missing
+    /// member).</summary>
     /// <param name="json">The stored state; untrusted, because a person can edit the layout file.</param>
     /// <param name="state">The state when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> when <paramref name="json"/> is a counter state.</returns>
-    internal static bool TryRead(string json, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CounterWidgetState? state)
+    internal static bool TryRead(string json, [System.Diagnostics.CodeAnalysis.NotNullWhen(
+        true)] out CounterWidgetState? state)
     {
         try
         {
@@ -40,43 +51,56 @@ public sealed record CounterWidgetState(long Value,
 /// <param name="Zone"><c>local</c> or <c>utc</c>.</param>
 public sealed record ClockWidgetState(string Zone);
 
-/// <summary>The sample's widget types, the creation popup and the rename widget popup of the counter, and the default layout.</summary>
+/// <summary>The sample's widget types, the creation popup and the rename widget popup of the counter, and the default
+/// layout.</summary>
 /// <remarks>Immutable; thread-safe.</remarks>
 internal static class SampleWidgets
 {
     /// <summary>The largest start value of a counter widget.</summary>
     internal const long MaxStart = 1_000_000_000;
 
-    /// <summary>The longest name of a counter widget: a display rule (one header line), checked on every answer.</summary>
+    /// <summary>The longest name of a counter widget: a display rule (one header line), checked on every
+    /// answer.</summary>
     internal const int MaxName = 100;
 
-    /// <summary><c>sample.widgetRename</c>: the counter widget's rename widget popup (the view of <c>sample.rename</c>). It has no answer
-    /// command: the widget that opened it stores the answer in its own state, so the Counter page's title stays as it is.</summary>
-    internal static PopupType<RenameParameters, RenameResult> Rename { get; } = new("sample.widgetRename", LocalText.Of<SampleTexts>(static t => t.Rename),
+    /// <summary><c>sample.widgetRename</c>: the counter widget's rename widget popup (the view of
+    /// <c>sample.rename</c>). It has no answer
+    /// command: the widget that opened it stores the answer in its own state, so the Counter page's title stays as it
+    /// is.</summary>
+    internal static PopupType<RenameParameters, RenameResult> Rename { get; } = new("sample.widgetRename", LocalText.Of<SampleTexts>(
+        static t => t.Rename),
         SampleOwner.Name, ["Rename"], checkAnswer: static result => result.Name.Length is < 1 or > MaxName
             ? new CommandError(CommandErrorCode.InvalidParameters, Invariant($"The name must be 1 to {MaxName} characters."), "name")
             : null);
 
     /// <summary><c>sample.counterStart</c>: asks for the start value of a new counter widget.</summary>
     internal static PopupType<CounterWidgetState, CounterWidgetState> CounterStart { get; } = new("sample.counterStart",
-        LocalText.Of<SampleTexts>(static t => t.NewCounterWidget), SampleOwner.Name, ["OK"], checkAnswer: static state => state.Value is < 0 or > MaxStart
+        LocalText.Of<SampleTexts>(static t => t.NewCounterWidget), SampleOwner.Name, ["OK"], checkAnswer: static state =>
+            state.Value is < 0 or > MaxStart
             ? new CommandError(CommandErrorCode.InvalidParameters, Invariant($"The start value must be 0 to {MaxStart}."), "value")
             : null);
 
-    /// <summary>Counter: a persistent widget, state <c>{"value":n}</c> in version 2; its creation popup asks for the start value. Its
-    /// value returns after a restart. Version 1 (layouts stored before versions existed) has the same shape, so the restore step reads
-    /// both strictly; it shows how a type converts an older version and refuses a state that is no counter state.</summary>
+    /// <summary>Counter: a persistent widget, state <c>{"value":n}</c> in version 2; its creation popup asks for the
+    /// start value. Its
+    /// value returns after a restart. Version 1 (layouts stored before versions existed) has the same shape, so the
+    /// restore step reads
+    /// both strictly; it shows how a type converts an older version and refuses a state that is no counter
+    /// state.</summary>
     internal static PersistentWidgetType<CounterWidgetState> Counter { get; } = new("sample.counter",
-        LocalText.Of<SampleTexts>(static t => t.CounterTitle), 18, new CounterWidgetState(0), "Sample Application", stateVersion: 2, CounterStart)
+        LocalText.Of<SampleTexts>(static t => t.CounterTitle), 18, new CounterWidgetState(0), "Sample Application", stateVersion: 2,
+            CounterStart)
     {
-        Restore = static stored => stored.Version <= 2 && CounterWidgetState.TryRead(stored.Json, out CounterWidgetState? state)
+        Restore = static stored => stored.Version <= 2 && CounterWidgetState.TryRead(stored.Json,
+            out CounterWidgetState? state)
             ? WidgetRestore.Ok(state)
             : WidgetRestore.Refused<CounterWidgetState>("not a counter state"),
     };
 
-    /// <summary>Clock: a plain widget, state <c>{"zone":"local"|"utc"}</c> chosen while the application runs; a restart starts it with
+    /// <summary>Clock: a plain widget, state <c>{"zone":"local"|"utc"}</c> chosen while the application runs; a restart
+    /// starts it with
     /// the default zone (the stored layout holds no clock state).</summary>
-    internal static WidgetType<ClockWidgetState> Clock { get; } = new("sample.clock", LocalText.Of<SampleTexts>(static t => t.ClockTitle), 16,
+    internal static WidgetType<ClockWidgetState> Clock { get; } = new("sample.clock", LocalText.Of<SampleTexts>(static t => t
+        .ClockTitle), 16,
         new ClockWidgetState("local"), "Sample Application");
 
     /// <summary>A, B, C, D of the dashboard cards: counter 0, local clock, counter 100, UTC clock.</summary>

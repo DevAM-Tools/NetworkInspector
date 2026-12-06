@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -20,7 +21,8 @@ public sealed class SessionOptions
 
     /// <summary>
     /// No packet index — listeners re-parse in parallel without roaring-bitmap overhead.
-    /// Frames from stream sources are still cached so <see cref="ISessionReader.TryGetPacket(PacketId, out Packet?, out SessionFailure?)"/> works.
+    /// Frames from stream sources are still cached so
+    /// <see cref="ISessionReader.TryGetPacket(PacketId, out Packet?, out SessionFailure?)"/> works.
     /// </summary>
     public static SessionOptions RedissectOnly { get; } = new()
     {
@@ -44,7 +46,8 @@ public sealed class SessionOptions
     /// and fills it during the first parse of each frame. Field and group names are checked with
     /// <see cref="NameValidation.IsValidName"/> at construction and Restart, then resolved on the
     /// current stack. The request itself never changes; a restart
-    /// (<see cref="ISession.TryRestart(Func{FrameInterfaceRegistry, Stack}, RestartOptions, out RestartReport?, out SessionFailure?)"/>)
+    /// (<see cref="ISession.TryRestart(Func{FrameInterfaceRegistry, Stack}, RestartOptions,
+    /// out RestartReport?, out SessionFailure?)"/>)
     /// rebuilds the ingest cache from it
     /// on the new stack and replaces the previous cache.
     /// </summary>

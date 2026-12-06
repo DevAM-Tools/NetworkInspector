@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.FrameBuilder.Tests.Layers;
 /// </summary>
 internal sealed class LinLayerTests
 {
-    /// <summary>0–4 data bytes give a 12-byte header (8 + 4 data), 5–8 data bytes a 16-byte header (8 + 8 data).</summary>
+    /// <summary>0–4 data bytes give a 12-byte header (8 + 4 data), 5–8 data bytes a 16-byte header (8 + 8
+    /// data).</summary>
     /// <param name="dataLength">Number of LIN data bytes.</param>
     /// <param name="expectedSize">Expected header size in bytes.</param>
     [Test]
@@ -24,7 +26,8 @@ internal sealed class LinLayerTests
         await Assert.That(layer.HeaderSize).IsEqualTo(expectedSize);
     }
 
-    /// <summary>One data byte writes length nibble 1, the byte at offset 8 and three zero pad bytes behind it.</summary>
+    /// <summary>One data byte writes length nibble 1, the byte at offset 8 and three zero pad bytes behind
+    /// it.</summary>
     [Test]
     public async Task WriteHeaderOneDataBytePadsThreeZerosAndKeepsLengthNibble()
     {
@@ -41,7 +44,8 @@ internal sealed class LinLayerTests
         await Assert.That(frame[11]).IsEqualTo((byte)0);
     }
 
-    /// <summary>Five data bytes write length nibble 5, the bytes at offsets 8–12 and three zero pad bytes behind them.</summary>
+    /// <summary>Five data bytes write length nibble 5, the bytes at offsets 8–12 and three zero pad bytes behind
+    /// them.</summary>
     [Test]
     public async Task WriteHeaderFiveDataBytesPadsThreeZeros()
     {
@@ -59,7 +63,8 @@ internal sealed class LinLayerTests
         await Assert.That(frame[15]).IsEqualTo((byte)0);
     }
 
-    /// <summary>A checksum type other than 1 (classic) or 2 (enhanced) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A checksum type other than 1 (classic) or 2 (enhanced) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     /// <param name="checksumType">Invalid checksum type.</param>
     [Test]
     [Arguments((byte)0)]
@@ -67,7 +72,8 @@ internal sealed class LinLayerTests
     [Arguments((byte)255)]
     public async Task LinInvalidChecksumTypeThrows(byte checksumType)
     {
-        await Assert.That(() => new LinLayer(frameId: 1, checksumType: checksumType)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LinLayer(frameId: 1, checksumType: checksumType))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary>

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Stress;
 
 /// <summary>
-/// A session shutdown with a timeout disposes sources whose read loop may still be inside <c>NextFrame</c>. On the mapped
-/// backend the sequential path reads the view through a raw pointer, so an unmap under a running copy would be an access
+/// A session shutdown with a timeout disposes sources whose read loop may still be inside <c>NextFrame</c>. On the
+/// mapped
+/// backend the sequential path reads the view through a raw pointer, so an unmap under a running copy would be an
+/// access
 /// violation (a process crash, not an exception). These tests dispose mapped sources from another thread while
 /// <c>NextFrame</c> runs; the reader may only see frames, <c>null</c>, or <see cref="ObjectDisposedException"/>.
 /// </summary>
@@ -70,7 +73,8 @@ internal sealed class DisposeDuringReadStressTests
     [Arguments(ScanMode.Full)]
     public async Task PcapngMappedDisposeInsideNextFrameKeepsTheViewMapped(ScanMode scanMode)
     {
-        // Deterministic variant: the FrameSkipped handler runs inside NextFrame and disposes the source there; NextFrame
+        // Deterministic variant: the FrameSkipped handler runs inside NextFrame and disposes the source there;
+        // NextFrame
         // then keeps reading the view (the next block in lazy mode, the frame copy in full mode). Without a lease held
         // for the whole call the view is unmapped at that point.
         using TempCaptureFile file = new(_BuildPcapngWithBadBlock(), ".pcapng");
@@ -87,7 +91,8 @@ internal sealed class DisposeDuringReadStressTests
     public async Task BlfMappedDisposeInsideNextFrameKeepsTheViewMapped()
     {
         using TempCaptureFile file = new(_BuildBlfWithBadObject(), ".blf");
-        using BlfSource source = BlfSource.Open(file.Path, new BlfSourceOptions { PreloadBudget = null, ScanMode = ScanMode.Lazy });
+        using BlfSource source = BlfSource.Open(file.Path, new BlfSourceOptions { PreloadBudget = null, ScanMode =
+            ScanMode.Lazy });
 
         Exception? failure = _DisposeFromSkipHandler(source);
 
@@ -133,7 +138,8 @@ internal sealed class DisposeDuringReadStressTests
         for (int i = 0; i < _FrameCount; i++)
         {
             uint interfaceId = i == 10 ? 7u : 0u;
-            writer.WriteFrame(interfaceId, (i + 1) * 1_000L, TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [(byte)i]));
+            writer.WriteFrame(interfaceId, (i + 1) * 1_000L, TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [
+                (byte)i]));
         }
 
         return writer.Build();
@@ -151,7 +157,8 @@ internal sealed class DisposeDuringReadStressTests
                 continue;
             }
 
-            _ = gen.AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x100u + (uint)(i & 0xFF), [(byte)i]), (i + 1) * 1_000L);
+            _ = gen.AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x100u + (uint)(i & 0xFF), [(byte)i]), (i + 1)
+                * 1_000L);
         }
 
         return gen.Build();
@@ -191,7 +198,8 @@ internal sealed class DisposeDuringReadStressTests
             return (Exception?)null;
         });
 
-        // Dispose while the reader is in the middle of the file (the event fires on the first frame, long before the end).
+        // Dispose while the reader is in the middle of the file (the event fires on the first frame, long before the
+        // end).
         firstFrame.Wait();
         source.Dispose();
         return await reader.ConfigureAwait(false);
@@ -203,7 +211,8 @@ internal sealed class DisposeDuringReadStressTests
         _ = writer.AddInterface(LinkType.Ethernet, nanosecondResolution: true);
         for (int i = 0; i < _FrameCount; i++)
         {
-            writer.WriteFrame(0, (i + 1) * 1_000L, TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [(byte)i, (byte)(i >> 8)]));
+            writer.WriteFrame(0, (i + 1) * 1_000L, TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [(byte)i,
+                (byte)(i >> 8)]));
         }
 
         return writer.Build();
@@ -214,7 +223,8 @@ internal sealed class DisposeDuringReadStressTests
         BlfCaptureBuilder inner = new();
         for (int i = 0; i < _FrameCount; i++)
         {
-            _ = inner.AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x100u + (uint)(i & 0xFF), [(byte)i]), (i + 1) * 1_000L);
+            _ = inner.AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x100u + (uint)(i & 0xFF), [(byte)i]), (i + 1)
+                * 1_000L);
         }
 
         // Raw objects on top level plus one compressed container: both sequential read paths touch the mapping.
@@ -222,7 +232,8 @@ internal sealed class DisposeDuringReadStressTests
         _ = outer.AddLogContainer(BlfConstants.CompressionLz4, inner);
         for (int i = 0; i < _FrameCount; i++)
         {
-            _ = outer.AddCanFrame(2, TestFrames.BuildSocketCanClassic(0x200u + (uint)(i & 0xFF), [(byte)i]), (_FrameCount + i + 1) * 1_000L);
+            _ = outer.AddCanFrame(2, TestFrames.BuildSocketCanClassic(0x200u + (uint)(i & 0xFF), [(byte)i]),
+                (_FrameCount + i + 1) * 1_000L);
         }
 
         return outer.Build();

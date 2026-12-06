@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// The adapter between SOME/IP-TP and the Core reassembler, driven directly with any arrival order: which options it chooses, how
-/// the key separates transfers, and that the limits of the settings reach the reassembler. The segments carry recognizable bytes
+/// The adapter between SOME/IP-TP and the Core reassembler, driven directly with any arrival order: which options it
+/// chooses, how
+/// the key separates transfers, and that the limits of the settings reach the reassembler. The segments carry
+/// recognizable bytes
 /// (the byte value is the index of the 16-byte block), so a reassembled payload shows which bytes were kept.
 /// </summary>
 internal sealed class SomeIpTpSessionsTests
@@ -155,7 +158,8 @@ internal sealed class SomeIpTpSessionsTests
         await Assert.That(sessions.PendingCount).IsEqualTo(3);
         for (ushort session = 1; session <= 3; session++)
         {
-            await Assert.That(sessions.Add(_Key with { SessionId = session }, 16, _Blocks(session, 1), false, 10 + session).Kind)
+            await Assert.That(sessions.Add(_Key with { SessionId = session }, 16, _Blocks(session, 1), false, 10
+                + session).Kind)
                 .IsEqualTo(FragmentOutcomeKind.Complete);
         }
     }

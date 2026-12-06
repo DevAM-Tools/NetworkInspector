@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -259,9 +260,12 @@ internal sealed class SessionValueCacheTests
         await Assert.That(added).IsTrue();
         await Assert.That(info).IsNotNull();
 
-        // The source drips one more frame every 50 ms, so the packet count only stops moving once the source is released and
-        // the session has completed; read before that, a frame that lands after the wait makes the count one ahead of the
-        // last window. Wait on the last window itself rather than RowsSeen: the listener appends the window after it raises
+        // The source drips one more frame every 50 ms, so the packet count only stops moving once the source is
+        // released and
+        // the session has completed; read before that, a frame that lands after the wait makes the count one ahead of
+        // the
+        // last window. Wait on the last window itself rather than RowsSeen: the listener appends the window after it
+        // raises
         // RowsSeen, so RowsSeen can already match while the window list still ends one batch short.
         source.Release();
         session.WaitForCompletion();
@@ -530,7 +534,8 @@ internal sealed class SessionValueCacheTests
         session.TryStart(out _);
         session.WaitForCompletion();
 
-        bool added = session.TryAddValueCache(listener, _UdpPortRequest(), out ValueCacheInfo? info, out SessionFailure? failure);
+        bool added = session.TryAddValueCache(listener, _UdpPortRequest(), out ValueCacheInfo? info,
+            out SessionFailure? failure);
         await Assert.That(added).IsTrue();
         await Assert.That(info).IsNotNull();
         await Assert.That(failure).IsNull();
@@ -637,7 +642,8 @@ internal sealed class SessionValueCacheTests
         (ValueCacheInfo info, (int From, int To)[] beforeRestart, Exception? restartError) =
             _RestartWhileSlotFills(session, source, listener);
         WaitHelper.WaitUntil(
-            () => (listener.StackChangedCount >= 1 && listener.SeriesCount == frameCount) || listener.UnsubscribedCount > 0);
+            () => (listener.StackChangedCount >= 1 && listener.SeriesCount == frameCount) || listener.UnsubscribedCount
+                > 0);
 
         (int From, int To)[] windows = listener.Windows;
 
@@ -658,7 +664,8 @@ internal sealed class SessionValueCacheTests
     /// stack lease at id 2 (the lease check after the frame read is the authoritative queries check).
     /// Runs on one thread without <c>await</c>: the parse lock is a monitor.
     /// </summary>
-    private static (ValueCacheInfo Info, (int From, int To)[] BeforeRestart, Exception? RestartError) _RestartWhileSlotFills(
+    private static (ValueCacheInfo Info, (int From, int To)[] BeforeRestart,
+        Exception? RestartError) _RestartWhileSlotFills(
         Session session,
         HookRandomAccessSource source,
         RecordingValueCacheListener listener)

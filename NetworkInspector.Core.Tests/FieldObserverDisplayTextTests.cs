@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Custom text for observers in a parse without field tree. The field tree stores the text of a field; a tree-free consumer
+/// Custom text for observers in a parse without field tree. The field tree stores the text of a field; a tree-free
+/// consumer
 /// gets it through <see cref="FieldVisit.CustomText"/> (and <c>Value.CustomRepresentation</c>) when its
-/// <see cref="ParseObserver.DisplayText"/> watch accepts the field. Without that watch nothing is built: formatting text is work
+/// <see cref="ParseObserver.DisplayText"/> watch accepts the field. Without that watch nothing is built: formatting
+/// text is work
 /// that most observers (filters) do not want to pay.
 /// </summary>
 internal sealed class FieldObserverDisplayTextTests
@@ -22,7 +25,8 @@ internal sealed class FieldObserverDisplayTextTests
 
     private static Frame _Frame(Stack stack, byte[] data) =>
         Frame.Create(
-            0, Timestamp.FromSecs(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry)
+                .Value;
 
     private static byte[] _Bytes(string kind) => kind switch
     {
@@ -51,11 +55,14 @@ internal sealed class FieldObserverDisplayTextTests
         return (null, null);
     }
 
-    /// <summary>Text and representation as the observer evaluates them in EndPacket of a parse without field tree.</summary>
-    private static (string? Text, string? Representation) _FromObserver(Stack stack, byte[] data, FieldId id, FieldWatch displayText)
+    /// <summary>Text and representation as the observer evaluates them in EndPacket of a parse without field
+    /// tree.</summary>
+    private static (string? Text, string? Representation) _FromObserver(Stack stack, byte[] data, FieldId id,
+        FieldWatch displayText)
     {
         TextRecorder recorder = new(id);
-        ParseObserver[] entries = [new() { Observer = recorder, Watch = FieldWatch.ForExtraction(stack, id), DisplayText = displayText }];
+        ParseObserver[] entries = [new() { Observer = recorder, Watch = FieldWatch.ForExtraction(stack, id),
+            DisplayText = displayText }];
         ParseOptions options = new(FieldTreeMode.Skip, observers: entries);
         _ = Packet.TryParse(0, stack, _Frame(stack, data), in options, out _, out _);
         return (recorder.Text, recorder.Representation);
@@ -96,7 +103,8 @@ internal sealed class FieldObserverDisplayTextTests
         (string? text, string? representation) = _FromObserver(stack, _Bytes(kind), id, FieldWatch.None);
 
         await Assert.That(text).IsNull();
-        // The UDP header size "8 bytes" is a constant string, built for nobody to pay for; only gated representations are absent.
+        // The UDP header size "8 bytes" is a constant string, built for nobody to pay for; only gated representations
+        // are absent.
         if (kind != "udp")
         {
             await Assert.That(representation).IsNull();
@@ -119,7 +127,8 @@ internal sealed class FieldObserverDisplayTextTests
 
     #region Recorder
 
-    /// <summary>Keeps the text structs of one field and evaluates them in <see cref="EndPacket"/>, as the contract says.</summary>
+    /// <summary>Keeps the text structs of one field and evaluates them in <see cref="EndPacket"/>, as the contract
+    /// says.</summary>
     private sealed class TextRecorder(FieldId watched) : IFieldObserver
     {
         private LazyString _Text;

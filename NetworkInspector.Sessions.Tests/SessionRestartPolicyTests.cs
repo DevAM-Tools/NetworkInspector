@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// <c>TryRestart</c> with options: the job policies, the wait bound, the pending-restart refusal, the self-restart rule, the
-/// report, and the expected refusals as results. Every interleaving is forced with gates; there are no sleeps except the one
-/// documented smallest wait (<see cref="WaitBoundCancelsAJobThatIgnoresItsTokenWhenTheBoundElapses"/>). The only waits are
+/// <c>TryRestart</c> with options: the job policies, the wait bound, the pending-restart refusal, the self-restart
+/// rule, the
+/// report, and the expected refusals as results. Every interleaving is forced with gates; there are no sleeps except
+/// the one
+/// documented smallest wait (<see cref="WaitBoundCancelsAJobThatIgnoresItsTokenWhenTheBoundElapses"/>). The only waits
+/// are
 /// bounded by <see cref="_Timeout"/> so a broken implementation fails instead of hanging.
 /// </summary>
 internal sealed class SessionRestartPolicyTests
@@ -16,7 +20,8 @@ internal sealed class SessionRestartPolicyTests
     private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(30);
 
     /// <summary>Adds a stack-bound job that parks until its token fires or <paramref name="gate"/> opens.</summary>
-    private static JobInfo _AddParkedBoundJob(Session session, string name, ManualResetEventSlim gate, ManualResetEventSlim? running = null)
+    private static JobInfo _AddParkedBoundJob(Session session, string name, ManualResetEventSlim gate,
+        ManualResetEventSlim? running = null)
     {
         bool added = session.TryAddJob(
             name,
@@ -68,7 +73,8 @@ internal sealed class SessionRestartPolicyTests
             out JobInfo? bound,
             out _);
         _ = rig.Session.TryAddJob(
-            "free", "independent", JobStackBinding.Independent, context => gate.Wait(_Timeout, context.CancellationToken), out JobInfo? free, out _);
+            "free", "independent", JobStackBinding.Independent, context => gate.Wait(_Timeout, context.CancellationToken),
+                out JobInfo? free, out _);
         await Assert.That(boundRunning.Wait(_Timeout)).IsTrue();
 
         bool restarted = rig.Session.TryRestart(
@@ -132,7 +138,8 @@ internal sealed class SessionRestartPolicyTests
         using ManualResetEventSlim factoryReturned = new(false);
         JobInfo job = _AddParkedBoundJob(rig.Session, "bound", gate, running);
         await Assert.That(running.Wait(_Timeout)).IsTrue();
-        RestartOptions options = new() { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan.FromSeconds(30) };
+        RestartOptions options = new() { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan
+            .FromSeconds(30) };
 
         RestartReport? report = null;
         Task<bool> restart = RestartRig.OnDedicatedThread(() => rig.Session.TryRestart(
@@ -182,9 +189,11 @@ internal sealed class SessionRestartPolicyTests
             out JobInfo? job,
             out _);
         await Assert.That(running.Wait(_Timeout)).IsTrue();
-        RestartOptions options = new() { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan.FromSeconds(1) };
+        RestartOptions options = new() { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan
+            .FromSeconds(1) };
 
-        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), options, out RestartReport? report, out _);
+        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), options,
+            out RestartReport? report, out _);
         JobStatus statusAtReturn = job!.Status; // Non-null: the add succeeded.
         bool tokenFired = seen.IsCancellationRequested;
         gate.Set();
@@ -280,7 +289,8 @@ internal sealed class SessionRestartPolicyTests
         using RestartRig rig = new(frameCount: 8);
         using ManualResetEventSlim gate = new(false);
         _ = rig.Session.TryAddJob(
-            "free", "independent", JobStackBinding.Independent, context => gate.Wait(_Timeout, context.CancellationToken), out JobInfo? free, out _);
+            "free", "independent", JobStackBinding.Independent, context => gate.Wait(_Timeout, context.CancellationToken),
+                out JobInfo? free, out _);
 
         bool restarted = rig.Session.TryRestart(
             registry => TestHarness.CreateStack(registry),
@@ -306,7 +316,8 @@ internal sealed class SessionRestartPolicyTests
         using RestartRig rig = new(frameCount: 4);
         RestartOptions options = new() { JobWaitTimeout = TimeSpan.FromMilliseconds(milliseconds) };
 
-        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), options, out _, out SessionFailure? failure);
+        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), options, out _,
+            out SessionFailure? failure);
 
         await Assert.That(restarted).IsFalse();
         await Assert.That(failure!.Value.Code).IsEqualTo(SessionErrorCode.RestartOptionOutOfRange);
@@ -323,8 +334,10 @@ internal sealed class SessionRestartPolicyTests
         RestartOptions aboveOneHour = new() { JobWaitTimeout = TimeSpan.FromHours(1) + TimeSpan.FromTicks(1) };
         RestartOptions infinite = new() { JobWaitTimeout = Timeout.InfiniteTimeSpan };
 
-        bool first = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), aboveOneHour, out _, out SessionFailure? firstFailure);
-        bool second = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), infinite, out _, out SessionFailure? secondFailure);
+        bool first = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), aboveOneHour, out _,
+            out SessionFailure? firstFailure);
+        bool second = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), infinite, out _,
+            out SessionFailure? secondFailure);
 
         await Assert.That(first).IsFalse();
         await Assert.That(second).IsFalse();
@@ -361,7 +374,8 @@ internal sealed class SessionRestartPolicyTests
         using RestartRig rig = new(frameCount: 4);
         RestartOptions options = new() { JobPolicy = (RestartJobPolicy)9 };
 
-        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), options, out _, out SessionFailure? failure);
+        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), options, out _,
+            out SessionFailure? failure);
 
         await Assert.That(restarted).IsFalse();
         await Assert.That(failure!.Value.Code).IsEqualTo(SessionErrorCode.RestartOptionOutOfRange);
@@ -381,7 +395,8 @@ internal sealed class SessionRestartPolicyTests
         using ManualResetEventSlim factoryRelease = new(false);
         JobInfo parked = _AddParkedBoundJob(rig.Session, "parked", gate, running);
         await Assert.That(running.Wait(_Timeout)).IsTrue();
-        RestartOptions options = new() { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan.FromSeconds(30) };
+        RestartOptions options = new() { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan
+            .FromSeconds(30) };
 
         Task<bool> restart = RestartRig.OnDedicatedThread(() => rig.Session.TryRestart(
             registry =>
@@ -396,7 +411,8 @@ internal sealed class SessionRestartPolicyTests
         await Assert.That(factoryEntered.Wait(_Timeout)).IsTrue();
 
         // While the factory is parked (the flag is raised at the job check, before the factory).
-        bool boundDuringFactory = rig.Session.TryAddJob("late", "bound", static _ => { }, out _, out SessionFailure? duringFactory);
+        bool boundDuringFactory = rig.Session.TryAddJob("late", "bound", static _ => { }, out _,
+            out SessionFailure? duringFactory);
         bool independentDuringFactory = rig.Session.TryAddJob(
             "free", "independent", JobStackBinding.Independent, static _ => { }, out JobInfo? independent, out _);
 
@@ -455,9 +471,11 @@ internal sealed class SessionRestartPolicyTests
     [Test]
     public async Task ARestartThatFaultedRefusesNewJobsWithTheFaultNotWithRestartPending()
     {
-        using RestartRig rig = new(frameCount: 4, wrapSource: static inner => new HoleRandomAccessSource(inner, holeFrameIndex: 2));
+        using RestartRig rig = new(frameCount: 4, wrapSource: static inner => new HoleRandomAccessSource(inner,
+            holeFrameIndex: 2));
 
-        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out _, out SessionFailure? fault);
+        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out _,
+            out SessionFailure? fault);
         bool added = rig.Session.TryAddJob("x", "after the fault", static _ => { }, out _, out SessionFailure? refusal);
 
         await Assert.That(restarted).IsFalse();
@@ -485,7 +503,8 @@ internal sealed class SessionRestartPolicyTests
             "calls TryRestart",
             token =>
             {
-                boundRestarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out _, out boundFailure);
+                boundRestarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out _,
+                    out boundFailure);
                 boundDone.Set();
             },
             out _,
@@ -530,7 +549,8 @@ internal sealed class SessionRestartPolicyTests
         using ManualResetEventSlim factoryReturned = new(false);
         JobInfo job = _AddParkedBoundJob(rig.Session, "bound", gate, running);
         await Assert.That(running.Wait(_Timeout)).IsTrue();
-        RestartOptions options = new() { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan.FromMinutes(10) };
+        RestartOptions options = new() { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan
+            .FromMinutes(10) };
         ProbeProtocol? probe = null;
 
         SessionFailure? failure = null;
@@ -546,7 +566,8 @@ internal sealed class SessionRestartPolicyTests
             out failure));
         await Assert.That(factoryReturned.Wait(_Timeout)).IsTrue();
 
-        // Shutdown waits for the restart (today's _RestartIdle), the wait notices the flag, and the restart is abandoned.
+        // Shutdown waits for the restart (today's _RestartIdle), the wait notices the flag, and the restart is
+        // abandoned.
         Task shutdown = RestartRig.OnDedicatedThread(() =>
         {
             rig.Session.Shutdown(_Timeout);
@@ -581,7 +602,8 @@ internal sealed class SessionRestartPolicyTests
         _ = rig.Session.TryAddListener(new TestSessionListener(), filter, out ListenerInfo? listener, out _);
 
         // The probe stack defines no udp fields, so the listener's filter cannot be re-bound.
-        bool restarted = rig.Session.TryRestart(registry => ProbeStack.Create(registry, out _), out RestartReport? report, out _);
+        bool restarted = rig.Session.TryRestart(registry => ProbeStack.Create(registry, out _),
+            out RestartReport? report, out _);
         job.Join();
 
         await Assert.That(restarted).IsTrue();
@@ -594,19 +616,22 @@ internal sealed class SessionRestartPolicyTests
     }
 
     [Test]
-    public async Task AFilterThatCannotBeReboundFailsMatchingReadsButNotUnfilteredOnesAndTheListenerStillGetsStackChanged()
+    public async Task
+        AFilterThatCannotBeReboundFailsMatchingReadsButNotUnfilteredOnesAndTheListenerStillGetsStackChanged()
     {
         using RestartRig rig = new(frameCount: 12);
         TestSessionListener listener = new();
         PacketFilter filter = SessionFixture.CompileOrThrow(rig.InitialStack, "udp.dstport == 53");
         _ = rig.Session.TryAddListener(listener, filter, out ListenerInfo? info, out _);
 
-        bool restarted = rig.Session.TryRestart(registry => ProbeStack.Create(registry, out _), out RestartReport? report, out _);
+        bool restarted = rig.Session.TryRestart(registry => ProbeStack.Create(registry, out _),
+            out RestartReport? report, out _);
         WaitHelper.WaitUntil(() => listener.StackChangedCount == 1);
         PacketRef[] destination = new PacketRef[12];
         bool matching = rig.Session.TryReadPackets(
             info!.Id, 0, destination, PacketReadMode.Matching, out _, out _, out FilterError? filterFailure, out _);
-        bool all = rig.Session.TryReadPackets(info.Id, 0, destination, PacketReadMode.All, out int allCount, out _, out _, out _);
+        bool all = rig.Session.TryReadPackets(info.Id, 0, destination, PacketReadMode.All, out int allCount, out _,
+            out _, out _);
 
         await Assert.That(restarted).IsTrue();
         await Assert.That(report!.FiltersNotRebound.Contains(info.Id)).IsTrue();
@@ -622,7 +647,8 @@ internal sealed class SessionRestartPolicyTests
     {
         using RestartRig rig = new(frameCount: 6);
 
-        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out RestartReport? report, out SessionFailure? failure);
+        bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry),
+            out RestartReport? report, out SessionFailure? failure);
 
         await Assert.That(restarted).IsTrue();
         await Assert.That(failure).IsNull();
@@ -643,7 +669,8 @@ internal sealed class SessionRestartPolicyTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
 
-        bool restarted = session.TryRestart(registry => TestHarness.CreateStack(registry), out RestartReport? report, out SessionFailure? failure);
+        bool restarted = session.TryRestart(registry => TestHarness.CreateStack(registry), out RestartReport? report,
+            out SessionFailure? failure);
 
         await Assert.That(restarted).IsFalse();
         await Assert.That(report).IsNull();
@@ -667,7 +694,8 @@ internal sealed class SessionRestartPolicyTests
             out _));
         await Assert.That(factoryEntered.Wait(_Timeout)).IsTrue();
 
-        bool second = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out _, out SessionFailure? failure);
+        bool second = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out _,
+            out SessionFailure? failure);
         factoryRelease.Set();
         bool firstRestarted = await first.WaitAsync(_Timeout);
 
@@ -702,7 +730,8 @@ internal sealed class SessionRestartPolicyTests
     [Test]
     public async Task ARestartRefusedByTheIngestRequestCostsNoRunningJobUnderEveryPolicy()
     {
-        // The refusal depends only on the new stack, so it is decided before the job phase: a running export must survive a
+        // The refusal depends only on the new stack, so it is decided before the job phase: a running export must
+        // survive a
         // restart that cannot happen (a regression would cancel it with StackReplaced and then refuse).
         using RestartRig rig = new(
             frameCount: 4,
@@ -720,7 +749,8 @@ internal sealed class SessionRestartPolicyTests
             out refusals[0]);
         _ = rig.Session.TryRestart(
             registry => ProbeStack.Create(registry, out _),
-            new RestartOptions { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan.FromSeconds(1) },
+            new RestartOptions { JobPolicy = RestartJobPolicy.WaitThenCancel, JobWaitTimeout = TimeSpan.FromSeconds(
+                1) },
             out _,
             out refusals[1]);
 
@@ -737,10 +767,12 @@ internal sealed class SessionRestartPolicyTests
         using RestartRig rig = new(frameCount: 4);
 
         await Assert.That(() => rig.Session.TryRestart(null!, out _, out _)).Throws<ArgumentNullException>();
-        await Assert.That(() => rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), null!, out _, out _))
+        await Assert.That(() => rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), null!, out _,
+            out _))
             .Throws<ArgumentNullException>();
         await Assert.That(() => rig.Session.TryRestart(_ => null!, out _, out _)).Throws<InvalidOperationException>();
-        await Assert.That(() => rig.Session.TryRestart(_ => TestHarness.CreateStack(), out _, out _)).Throws<ArgumentException>();
+        await Assert.That(() => rig.Session.TryRestart(_ => TestHarness.CreateStack(), out _, out _))
+            .Throws<ArgumentException>();
         await Assert.That(rig.Session.Generation).IsEqualTo(0);
     }
 

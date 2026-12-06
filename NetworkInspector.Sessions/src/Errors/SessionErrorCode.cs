@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -24,7 +25,8 @@ public enum SessionErrorCode
     /// <summary>
     /// A job removal was requested but the job is still pending or running.
     /// Cancel the job first and wait for it to finish before removing it. Reported as a
-    /// <see cref="SessionFailure"/> by <c>TryRemoveJob</c>: a caller may poll for it while a job winds down, so it is an
+    /// <see cref="SessionFailure"/> by <c>TryRemoveJob</c>: a caller may poll for it while a job winds down, so it is
+    /// an
     /// expected refusal, not a thrown <see cref="SessionException"/>.
     /// </summary>
     JobStillRunning,
@@ -52,8 +54,10 @@ public enum SessionErrorCode
     /// A mapped frame could not be re-read (<see cref="IRandomAccessFrameSource.FrameById"/>
     /// returned <see langword="null"/>, the mapping slot is missing, or the source is not
     /// random-access). A restart (which then leaves the session <see cref="SessionPhase.Faulted"/> and reports it as a
-    /// <see cref="SessionFailure"/>) and ValueCache PullFill (which throws a <see cref="SessionException"/>) fail closed
-    /// instead of compressing PacketIds or skipping rows, because ids must stay dense and aligned with the packet-to-frame
+    /// <see cref="SessionFailure"/>) and ValueCache PullFill (which throws a <see cref="SessionException"/>) fail
+    /// closed
+    /// instead of compressing PacketIds or skipping rows, because ids must stay dense and aligned with the
+    /// packet-to-frame
     /// mapping. Packet and frame reads report it as a <see cref="SessionFailure"/>.
     /// </summary>
     FrameUnavailable,
@@ -114,7 +118,8 @@ public enum SessionErrorCode
     ValueCacheInvalidRequest,
 
     /// <summary>
-    /// A stack-bound job was refused because a restart is between its job check and its end: a job added then would extend
+    /// A stack-bound job was refused because a restart is between its job check and its end: a job added then would
+    /// extend
     /// the restart's wait or run on into the swap. Reported as a <see cref="SessionFailure"/> by <c>TryAddJob</c>; an
     /// <see cref="Jobs.JobStackBinding.Independent"/> job is accepted. Retry after the restart returned.
     /// </summary>
@@ -122,29 +127,35 @@ public enum SessionErrorCode
 
     /// <summary>
     /// A restart was refused because it was called from the thread of a running stack-bound job: under
-    /// <see cref="RestartJobPolicy.WaitThenCancel"/> it would wait for itself, under <see cref="RestartJobPolicy.CancelNow"/> it
+    /// <see cref="RestartJobPolicy.WaitThenCancel"/> it would wait for itself, under
+    /// <see cref="RestartJobPolicy.CancelNow"/> it
     /// would cancel itself. Use an <see cref="Jobs.JobStackBinding.Independent"/> job or a worker thread. Reported as a
     /// <see cref="SessionFailure"/> by <c>TryRestart</c>; nothing changed.
     /// </summary>
     RestartFromJob,
 
     /// <summary>
-    /// A restart was refused under <see cref="RestartJobPolicy.Refuse"/> because stack-bound jobs are running; the message names
+    /// A restart was refused under <see cref="RestartJobPolicy.Refuse"/> because stack-bound jobs are running; the
+    /// message names
     /// them. Reported as a <see cref="SessionFailure"/> by <c>TryRestart</c>; nothing changed.
     /// </summary>
     JobsRunning,
 
     /// <summary>
-    /// The session is <see cref="SessionPhase.Faulted"/>: a restart failed after the stack was swapped. Every <c>Try*</c> call
-    /// except <c>TryRestart</c> and <c>Shutdown</c> and every packet read reports this code; the message carries the original
+    /// The session is <see cref="SessionPhase.Faulted"/>: a restart failed after the stack was swapped. Every
+    /// <c>Try*</c> call
+    /// except <c>TryRestart</c> and <c>Shutdown</c> and every packet read reports this code; the message carries the
+    /// original
     /// fault (<see cref="ISessionReader.Fault"/>). Reported as a <see cref="SessionFailure"/>.
     /// </summary>
     SessionFaulted,
 
     /// <summary>
     /// Parse options were built for another stack generation than the one the session reads with now (see
-    /// <see cref="ISessionReader.TryGetPacket(PacketId, in ParseOptions, StackView, Packet?, out Packet?, out SessionFailure?)"/>);
-    /// the message names both generations. Rebuild the options on <see cref="ISessionReader.CurrentStack"/>. Reported as a
+    /// <see cref="ISessionReader.TryGetPacket(PacketId, in ParseOptions, StackView,
+    /// Packet?, out Packet?, out SessionFailure?)"/>);
+    /// the message names both generations. Rebuild the options on <see cref="ISessionReader.CurrentStack"/>. Reported
+    /// as a
     /// <see cref="SessionFailure"/>.
     /// </summary>
     OptionsStackMismatch,
@@ -156,20 +167,24 @@ public enum SessionErrorCode
     RestartInProgress,
 
     /// <summary>
-    /// A restart option is outside its documented range (<see cref="RestartOptions.JobWaitTimeout"/>: 1 s .. 1 h); the message
-    /// names the option, the value and the range. Reported as a <see cref="SessionFailure"/> by <c>TryRestart</c>; nothing
+    /// A restart option is outside its documented range (<see cref="RestartOptions.JobWaitTimeout"/>: 1 s .. 1 h); the
+    /// message
+    /// names the option, the value and the range. Reported as a <see cref="SessionFailure"/> by <c>TryRestart</c>;
+    /// nothing
     /// changed.
     /// </summary>
     RestartOptionOutOfRange,
 
     /// <summary>
-    /// An argument of a session helper is unusable in a way the type system cannot express (for example a parse plan whose demands
+    /// An argument of a session helper is unusable in a way the type system cannot express (for example a parse plan
+    /// whose demands
     /// conflict). The message names the problem. Reported as a <see cref="SessionFailure"/>.
     /// </summary>
     InvalidArgument,
 
     /// <summary>
-    /// A filter could not produce a verdict for a packet, so a filtered operation (an export) stopped instead of keeping or dropping
+    /// A filter could not produce a verdict for a packet, so a filtered operation (an export) stopped instead of
+    /// keeping or dropping
     /// data silently. The message carries the reason. Reported as a <see cref="SessionFailure"/>.
     /// </summary>
     FilterFailed,

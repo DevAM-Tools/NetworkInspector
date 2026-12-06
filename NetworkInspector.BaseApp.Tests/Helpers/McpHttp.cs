@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
@@ -8,7 +9,8 @@ internal static class McpHttp
     /// <summary>Connects an MCP client to <c>/mcp</c> of the sample.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="name">The client name of the initialize call.</param>
-    /// <param name="http">The HTTP client to send with (its User-Agent and its one connection), or null for a new one.</param>
+    /// <param name="http">The HTTP client to send with (its User-Agent and its one connection), or null for a new
+    /// one.</param>
     /// <returns>The client; the caller disposes it.</returns>
     public static async Task<McpClient> ConnectAsync(InProcessSample sample, string name = "mcp-test", HttpClient? http = null)
     {

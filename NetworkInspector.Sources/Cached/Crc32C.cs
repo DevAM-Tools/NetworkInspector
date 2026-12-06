@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
 /// <summary>
-/// Hardware-accelerated Castagnoli CRC32C checksum (RFC 3720, polynomial <c>0x1EDC6F41</c>, reflected <c>0x82F63B78</c>)
+/// Hardware-accelerated Castagnoli CRC32C checksum (RFC 3720, polynomial <c>0x1EDC6F41</c>, reflected
+/// <c>0x82F63B78</c>)
 /// with a portable 256-entry scalar fallback. Stateless and thread-safe; allocates zero bytes.
 /// </summary>
 /// <remarks>
@@ -47,14 +49,16 @@ internal static class Crc32C
 
     #region Checksum computation
 
-    /// <summary>Computes the CRC32C digest of <paramref name="data"/> using the widest supported hardware instruction.</summary>
+    /// <summary>Computes the CRC32C digest of <paramref name="data"/> using the widest supported hardware
+    /// instruction.</summary>
     /// <param name="data">Bytes to checksum.</param>
     /// <returns>The 32-bit CRC32C digest.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static uint Compute(ReadOnlySpan<byte> data)
     {
         // Perf: dispatch widest hardware CRC32C instruction first (8 bytes/cycle on x64 SSE4.2 and ARM64) before
-        // falling back to 32-bit intrinsics or the 256-entry scalar table. Keeps verification cost below ~1 us per 64 KiB block.
+        // falling back to 32-bit intrinsics or the 256-entry scalar table. Keeps verification cost below ~1 us per 64
+        // KiB block.
         if (Sse42.X64.IsSupported)
         {
             return _ComputeSse42X64(data);
@@ -157,7 +161,8 @@ internal static class Crc32C
         int end64 = data.Length - sizeof(ulong);
         while (offset <= end64)
         {
-            crc = Crc32.Arm64.ComputeCrc32C(crc, BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset, sizeof(ulong))));
+            crc = Crc32.Arm64.ComputeCrc32C(crc, BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset,
+                sizeof(ulong))));
             offset += sizeof(ulong);
         }
 

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
-/// <summary>The texts of the dashboard's layout transfer in English and German: the import question for one and more widgets with and
-/// without hidden ones, the toast after an import with 0, 1, and more Warnings, and the sentence of an export above the import
+/// <summary>The texts of the dashboard's layout transfer in English and German: the import question for one and more
+/// widgets with and
+/// without hidden ones, the toast after an import with 0, 1, and more Warnings, and the sentence of an export above the
+/// import
 /// limit.</summary>
 public sealed class BaseTextsLayoutTransferTests
 {

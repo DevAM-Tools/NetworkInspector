@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
-/// <summary>The counted and composed texts of the component list's filter in English and German: the match count for one of one,
-/// some of many, and thousands (a space groups them), and the sentence of a text no entry matches, which carries the text as typed.</summary>
+/// <summary>The counted and composed texts of the component list's filter in English and German: the match count for
+/// one of one,
+/// some of many, and thousands (a space groups them), and the sentence of a text no entry matches, which carries the
+/// text as typed.</summary>
 public sealed class BaseTextsLicenseListTests
 {
     [Test]

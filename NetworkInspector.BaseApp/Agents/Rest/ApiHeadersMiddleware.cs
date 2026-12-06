@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents.Rest;
 
-/// <summary>Makes every /api/ answer uncacheable and free of CORS headers, also the answers the framework writes itself.</summary>
+/// <summary>Makes every /api/ answer uncacheable and free of CORS headers, also the answers the framework writes
+/// itself.</summary>
 /// <remarks>
-/// Security: a cached agent answer could be read from a shared browser cache; a CORS header would let a foreign page read
-/// answers. Mitigation: no-store on every answer and no Access-Control-* header ever (no CORS middleware is registered either).
-/// Rejected: setting the header only in RestAnswers (misses 404 and 405 of endpoint routing). Residual risk: none known.
+/// Security: a cached agent answer could be read from a shared browser cache; a CORS header would let a foreign page
+/// read
+/// answers. Mitigation: no-store on every answer and no Access-Control-* header ever (no CORS middleware is registered
+/// either).
+/// Rejected: setting the header only in RestAnswers (misses 404 and 405 of endpoint routing). Residual risk: none
+/// known.
 /// Perf: one OnStarting callback per /api/ request, no closure. Thread-safe: stateless.
 /// </remarks>
 /// <param name="next">The rest of the pipeline.</param>

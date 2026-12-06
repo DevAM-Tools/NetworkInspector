@@ -1,19 +1,31 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The Plugins page: the rows <c>plugins.list</c> answers; each plugin as an entry with name and version over its path, its
-/// kinds, its state as stripe and word, its license, a contribution summary in words, and its load time; the reason of a failed or
-/// skipped plugin as a line of its own; the details panel with the contributions in one closable group per kind and the remaining
-/// fields; long and hostile contribution texts shown complete as characters; many contributions shown fast; the head with the
+/// <summary>The Plugins page: the rows <c>plugins.list</c> answers; each plugin as an entry with name and version over
+/// its path, its
+/// kinds, its state as stripe and word, its license, a contribution summary in words, and its load time; the reason of
+/// a failed or
+/// skipped plugin as a line of its own; the details panel with the contributions in one closable group per kind and the
+/// remaining
+/// fields; long and hostile contribution texts shown complete as characters; many contributions shown fast; the head
+/// with the
 /// pre-scan summary and the Plugin paths tool; the card form on a phone.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; plugin files are fresh
-/// copies in the test's own temporary folders. Sync: the hooks of Components/Pages/PluginsPage.razor (plugins-page, prescan-summary,
-/// data-tool plugin-paths, plugin-reason), of Components/Pages/PluginDetails.razor (plugin-details, contribution-group with data-kind,
-/// contribution-kind-toggle, contribution-kind, ni-plugin-item-name, ni-plugin-item-description), of Components/Shared/DetailsPanel.razor
-/// (details-panel, ni-details-body), Details in the entry's menu (ListPageJourneys), of Lists/EntryList.razor (ni-entry, data-tone,
-/// ni-entry-stripe, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-fact), of Shared/DetailsFields.razor (dd with data-field
-/// name and requiresHost in the details), of the Settings page (ni-tab with data-scope, ni-settings-group, ni-settings-row with
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; plugin
+/// files are fresh
+/// copies in the test's own temporary folders.
+/// Sync: the hooks of Components/Pages/PluginsPage.razor (plugins-page, prescan-summary,
+/// data-tool plugin-paths, plugin-reason), of Components/Pages/PluginDetails.razor (plugin-details, contribution-group
+/// with data-kind,
+/// contribution-kind-toggle, contribution-kind, ni-plugin-item-name, ni-plugin-item-description), of
+/// Components/Shared/DetailsPanel.razor
+/// (details-panel, ni-details-body), Details in the entry's menu (ListPageJourneys), of Lists/EntryList.razor
+/// (ni-entry, data-tone,
+/// ni-entry-stripe, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-fact), of Shared/DetailsFields.razor (dd
+/// with data-field
+/// name and requiresHost in the details), of the Settings page (ni-tab with data-scope, ni-settings-group,
+/// ni-settings-row with
 /// data-key), the test plugins of samples/Sample.Application.TestPlugins.PluginsPage, the sample plugin
 /// (samples/Sample.Application.Plugin), and the texts named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with test plugins.
@@ -21,26 +33,41 @@ public sealed class PluginsPageTests : JourneyTest
 {
     #region Hooks and shared steps
 
-    /// <summary>The note at the end of a bounded tooltip, in English. Sync: <c>BaseTexts.TooltipContinues</c>.</summary>
+    /// <summary>
+    /// The note at the end of a bounded tooltip, in English. Sync: <c>BaseTexts.TooltipContinues</c>.
+    /// </summary>
     private const string _TipContinues = "… the text continues.";
 
     /// <summary>The most characters a tooltip shows before the note. Sync: <c>tipChars</c> of shell.js.</summary>
     private const int _TipChars = 600;
 
-    /// <summary>The description of the Hostile Text Plugin's action: markup and 5,000 letters. Sync: <c>HostileTextPlugin.Description</c>.</summary>
+    /// <summary>
+    /// The description of the Hostile Text Plugin's action: markup and 5,000 letters.
+    /// Sync: <c>HostileTextPlugin.Description</c>.
+    /// </summary>
     private static readonly string _HostileDescription = "<script>alert(1)</script>" + new string('x', 5_000);
 
-    /// <summary>The message the start of the Long Reason Plugin throws, 2,000 characters. Sync: <c>LongReasonPlugin.Message</c>.</summary>
+    /// <summary>
+    /// The message the start of the Long Reason Plugin throws, 2,000 characters.
+    /// Sync: <c>LongReasonPlugin.Message</c>.
+    /// </summary>
     private static readonly string _LongMessage = "long reason: " + new string('r', 1_987);
 
-    /// <summary>The description of <c>sampleplugin.greet</c>. Sync: <c>SamplePlugin.Greet</c> (samples/Sample.Application.Plugin).</summary>
+    /// <summary>
+    /// The description of <c>sampleplugin.greet</c>. Sync: <c>SamplePlugin.Greet</c>
+    /// (samples/Sample.Application.Plugin).
+    /// </summary>
     private const string _GreetDescription = "Greets the target counter: emits the Info message Hello, counter {counter} of the sample plugin and "
         + "answers the same text; counter names the target's instance (run it with the target counter:{counter}).";
 
-    /// <summary>The reason of a file without a plugin entry, in English. Sync: PluginScanner (the row of a directly named file).</summary>
+    /// <summary>
+    /// The reason of a file without a plugin entry, in English. Sync: PluginScanner (the row of a directly named
+    /// file).
+    /// </summary>
     private const string _NotAPlugin = "not a plugin assembly";
 
-    /// <summary>The English heading words of each kind id of <c>plugins.list</c>, singular and plural. Sync: the kind words of
+    /// <summary>
+    /// The English heading words of each kind id of <c>plugins.list</c>, singular and plural. Sync: the kind words of
     /// <c>BaseTexts</c> and the kind ids the base records (BasePluginBuilder, WebPluginBuilder).</summary>
     private static readonly Dictionary<string, (string One, string Many)> _KindWords = new(StringComparer.Ordinal)
     {
@@ -61,8 +88,10 @@ public sealed class PluginsPageTests : JourneyTest
         ["texts"] = ("text set", "text sets"),
     };
 
-    /// <summary>The parts of one entry row, separated by <c>|</c>: tone, state word, title, detail, and whether the stripe and the state
-    /// word have the tone's color; <c>no entry</c> for a row without entry. The colors are computed from the tokens on a probe, so a
+    /// <summary>The parts of one entry row, separated by <c>|</c>: tone, state word, title, detail, and whether the
+    /// stripe and the state
+    /// word have the tone's color; <c>no entry</c> for a row without entry. The colors are computed from the tokens on
+    /// a probe, so a
     /// theme value change keeps the test valid. Sync: the tone tokens of EntryTone (Lists/EntryView.cs).</summary>
     private const string _PartsScript = """
         (row) => {
@@ -89,7 +118,8 @@ public sealed class PluginsPageTests : JourneyTest
         }
         """;
 
-    /// <summary>The groups of an expanded entry in document order, each <c>heading\ttext</c>: the heading's text and every text after
+    /// <summary>The groups of an expanded entry in document order, each <c>heading\ttext</c>: the heading's text and
+    /// every text after
     /// it up to the next heading (the last group also holds the remaining fields).</summary>
     private const string _GroupsScript = """
         (more) => {
@@ -116,7 +146,8 @@ public sealed class PluginsPageTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Rows(IPage page) => page.Locator(".ni-list-row[data-state='ready']");
 
-    /// <summary>The ready rows whose entry title starts with <paramref name="uiName"/> followed by a space or the end.</summary>
+    /// <summary>The ready rows whose entry title starts with <paramref name="uiName"/> followed by a space or the
+    /// end.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="uiName">The UI name, or the file name of a file without a plugin entry.</param>
     /// <returns>The locator.</returns>
@@ -126,16 +157,19 @@ public sealed class PluginsPageTests : JourneyTest
     /// <summary>The parts of one entry row (<see cref="_PartsScript"/>), split.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The parts.</returns>
-    private static async Task<string[]> _PartsAsync(ILocator row) => (await row.EvaluateAsync<string>(_PartsScript)).Split('|');
+    private static async Task<string[]> _PartsAsync(ILocator row) => (await row.EvaluateAsync<string>(_PartsScript))
+        .Split('|');
 
-    /// <summary>The value of a fact: its text without the fact's name (<c>.ni-entry-fact-name</c>, which a card shows before the value
+    /// <summary>The value of a fact: its text without the fact's name (<c>.ni-entry-fact-name</c>, which a card shows
+    /// before the value
     /// and the table form hides).</summary>
     private const string _FactValueScript = """
         (fact) => [...fact.childNodes].filter((node) => !(node.classList && node.classList.contains('ni-entry-fact-name')))
           .map((node) => node.textContent).join('').trim()
         """;
 
-    /// <summary>The fact values of one entry row in order, each without its name (<see cref="_FactValueScript"/>).</summary>
+    /// <summary>The fact values of one entry row in order, each without its name
+    /// (<see cref="_FactValueScript"/>).</summary>
     /// <param name="row">The row.</param>
     /// <returns>The values, trimmed.</returns>
     private static async Task<string[]> _FactsAsync(ILocator row) =>
@@ -166,7 +200,8 @@ public sealed class PluginsPageTests : JourneyTest
         return await tip.InnerTextAsync();
     }
 
-    /// <summary>Opens the details of a plugin with Details in its entry's menu and returns the panel once it shows that plugin.</summary>
+    /// <summary>Opens the details of a plugin with Details in its entry's menu and returns the panel once it shows that
+    /// plugin.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The details panel.</returns>
     private static async Task<ILocator> _OpenDetailsAsync(ILocator row)
@@ -186,7 +221,8 @@ public sealed class PluginsPageTests : JourneyTest
     private static ILocator _GroupHead(ILocator panel, string kind) =>
         panel.Locator(Invariant($"[data-test=contribution-group][data-kind='{kind}'] [data-test=contribution-kind-toggle]"));
 
-    /// <summary>The groups of the open details (<see cref="_GroupsScript"/>) as heading words, count, and text.</summary>
+    /// <summary>The groups of the open details (<see cref="_GroupsScript"/>) as heading words, count, and
+    /// text.</summary>
     /// <param name="more">The details panel.</param>
     /// <returns>The groups; the count is -1 when a heading does not end in <c> · {n}</c>.</returns>
     private static async Task<(string Words, int Count, string Text)[]> _GroupsAsync(ILocator more)
@@ -199,14 +235,16 @@ public sealed class PluginsPageTests : JourneyTest
             string heading = group[..tab];
             Match match = Regex.Match(heading, "^(?<words>.+) · (?<count>\\d+)$");
             groups.Add(match.Success
-                ? (match.Groups["words"].Value, int.Parse(match.Groups["count"].Value, CultureInfo.InvariantCulture), group[(tab + 1)..])
+                ? (match.Groups["words"].Value, int.Parse(match.Groups["count"].Value, CultureInfo.InvariantCulture), group[(tab
+                    + 1)..])
                 : (heading, -1, group[(tab + 1)..]));
         }
 
         return [.. groups];
     }
 
-    /// <summary>The group of a kind with its count in the heading: the words of the kind in the right number, compared ignoring case.</summary>
+    /// <summary>The group of a kind with its count in the heading: the words of the kind in the right number, compared
+    /// ignoring case.</summary>
     /// <param name="groups">The groups.</param>
     /// <param name="kind">The kind id.</param>
     /// <param name="count">The count.</param>
@@ -240,15 +278,20 @@ public sealed class PluginsPageTests : JourneyTest
     /// <param name="entries">The entries.</param>
     /// <param name="name">The unique plugin name.</param>
     /// <returns>The entry.</returns>
-    private static JsonElement _Named(JsonElement[] entries, string name) => entries.Single(entry => entry.GetProperty("name").GetString() == name);
+    private static JsonElement _Named(JsonElement[] entries, string name) => entries.Single(entry => entry.GetProperty(
+        "name").GetString() == name);
 
-    /// <summary>Throws unless every named plugin of <c>plugins.list</c> has its expected state and its reason holds the expected part,
-    /// so a test plugin that did not load as the seed needs fails as setup, not as a missing part of the page.</summary>
+    /// <summary>Throws unless every named plugin of <c>plugins.list</c> has its expected state and its reason holds the
+    /// expected part,
+    /// so a test plugin that did not load as the seed needs fails as setup, not as a missing part of the
+    /// page.</summary>
     /// <param name="entries">The entries.</param>
-    /// <param name="expected">Per plugin (its unique name, or the path of a file without a plugin entry): the state and a part of the
+    /// <param name="expected">Per plugin (its unique name, or the path of a file without a plugin entry): the state and
+    /// a part of the
     /// reason, empty for any.</param>
     /// <exception cref="InvalidOperationException">A plugin is missing or differs; the message names each.</exception>
-    private static void _ThrowUnlessSeeded(JsonElement[] entries, params (string NameOrPath, string State, string Reason)[] expected)
+    private static void _ThrowUnlessSeeded(JsonElement[] entries, params (string NameOrPath, string State,
+        string Reason)[] expected)
     {
         List<string> problems = [];
         foreach ((string nameOrPath, string state, string reason) in expected)
@@ -292,7 +335,8 @@ public sealed class PluginsPageTests : JourneyTest
         List<string> differences = [];
         for (int index = 0; index < rows.Length; index++)
         {
-            // Each entry in load order, its details opened: the title, state word, second line, and facts, then the fields of the details.
+            // Each entry in load order, its details opened: the title, state word, second line, and facts, then the
+            // fields of the details.
             ILocator entry = Page.Locator(Invariant($".ni-list-row[data-index='{index}']"));
             await entry.ScrollIntoViewIfNeededAsync();
             ILocator more = await _OpenDetailsAsync(entry);
@@ -300,7 +344,8 @@ public sealed class PluginsPageTests : JourneyTest
             string uiName = row.GetProperty("uiName").GetString()!;
             string version = row.GetProperty("version").GetString()!;
             string requiresHost = row.GetProperty("requiresHost").GetString()!;
-            string kinds = string.Join(", ", row.GetProperty("kinds").EnumerateArray().Select(static kind => kind.GetString()));
+            string kinds = string.Join(", ", row.GetProperty("kinds").EnumerateArray().Select(static kind => kind
+                .GetString()));
             string path = row.GetProperty("path").GetString()!;
             string title = await _TextOfAsync(entry, ".ni-entry-title");
             string detail = await _TextOfAsync(entry, ".ni-entry-detail");
@@ -309,7 +354,8 @@ public sealed class PluginsPageTests : JourneyTest
             string host = await _TextOfAsync(more, "dd[data-field=requiresHost]");
             string state = await _TextOfAsync(entry, ".ni-entry-state");
 
-            // The UI name with the version; a file the scan could not read (no version) by its file name, which starts with it. An
+            // The UI name with the version; a file the scan could not read (no version) by its file name, which starts
+            // with it. An
             // absent host shows a dash; the path is the second line.
             bool titleMatches = version.Length > 0
                 ? title == uiName + " " + version
@@ -326,16 +372,19 @@ public sealed class PluginsPageTests : JourneyTest
                 ("path", detail, detail == path),
                 ("state", state, state.StartsWith(row.GetProperty("state").GetString()!, StringComparison.Ordinal)),
             ];
-            differences.AddRange(checks.Where(static check => !check.Equal).Select(check => Invariant($"row {index} {check.Field}: {check.Shown}")));
+            differences.AddRange(checks.Where(static check => !check.Equal).Select(check => Invariant(
+                $"row {index} {check.Field}: {check.Shown}")));
         }
 
-        string[] states = [.. rows.Select(static row => row.GetProperty("name").GetString() + "=" + row.GetProperty("state").GetString())];
+        string[] states = [.. rows.Select(static row => row.GetProperty("name").GetString() + "=" + row.GetProperty("state")
+            .GetString())];
 
         await Assert.That(differences).IsEmpty();
         await Assert.That(states).Contains("sample.plugin=loaded");
         await Assert.That(states).Contains("testplugins.marker=loaded");
         await Assert.That(states).Contains("testplugins.otherkind=skipped");
-        await Assert.That(states.Any(static state => state.EndsWith("=failed", StringComparison.Ordinal))).IsTrue().Because(string.Join(',', states));
+        await Assert.That(states.Any(static state => state.EndsWith("=failed", StringComparison.Ordinal))).IsTrue().Because(
+            string.Join(',', states));
     }
 
     #endregion
@@ -348,11 +397,13 @@ public sealed class PluginsPageTests : JourneyTest
         "Answers done; the first command of the Many Contributions Plugin, whose description is long on purpose "
         + "so the details of the plugin must show it complete and wrapped over several lines rather than cut at the end of one line. ", 3))[..300];
 
-    /// <summary>The name of the last command of the Many Contributions Plugin: 128 characters without a space, the longest a command name
+    /// <summary>The name of the last command of the Many Contributions Plugin: 128 characters without a space, the
+    /// longest a command name
     /// may have. Sync: <c>ManyContributionsPlugin.LongName</c>.</summary>
     private static readonly string _LongName = "pluginspage.many.l" + new string('o', 110);
 
-    /// <summary>The script that reads one element's box in lines: its text length, its height in lines of its own line height, and whether
+    /// <summary>The script that reads one element's box in lines: its text length, its height in lines of its own line
+    /// height, and whether
     /// it overflows sideways, separated by <c>|</c>.</summary>
     private const string _WrapScript = """
         (e) => {
@@ -381,9 +432,11 @@ public sealed class PluginsPageTests : JourneyTest
         ILocator entry = _Entry(Page, "Sample plugin");
         await Assertions.Expect(entry).ToHaveCountAsync(1);
         string[] parts = await _PartsAsync(entry);
-        string[] summaryParts = (await _FactsAsync(entry)).Select(static fact => fact.Split(" · ")).FirstOrDefault(static split => split.Contains("1 page")) ?? [];
+        string[] summaryParts = (await _FactsAsync(entry)).Select(static fact => fact.Split(" · ")).FirstOrDefault(
+            static split => split.Contains("1 page")) ?? [];
 
-        // A command of 300 characters of description (the Many Contributions Plugin's first): its name, and below it the whole
+        // A command of 300 characters of description (the Many Contributions Plugin's first): its name, and below it
+        // the whole
         // description on several lines.
         ILocator many = await _OpenDetailsAsync(_Entry(Page, "Many Contributions Plugin"));
         ILocator longItem = many.Locator(".ni-plugin-item", new() { Has = Page.Locator(".ni-plugin-item-name", new() { HasTextRegex = new Regex("^pluginspage\\.many\\.c000$") }) });
@@ -393,7 +446,8 @@ public sealed class PluginsPageTests : JourneyTest
         bool below = await longItem.EvaluateAsync<bool>(
             "i => i.querySelector('.ni-plugin-item-name').getBoundingClientRect().bottom <= i.querySelector('.ni-plugin-item-description').getBoundingClientRect().top + 1");
 
-        // The user selects the sample plugin and opens its details: one group per kind, each set apart from the one before, headed by its
+        // The user selects the sample plugin and opens its details: one group per kind, each set apart from the one
+        // before, headed by its
         // kind and count; the remaining fields follow the groups.
         await entry.Locator(".ni-entry-title").ClickAsync();
         await Page.Keyboard.PressAsync("Enter");
@@ -433,12 +487,14 @@ public sealed class PluginsPageTests : JourneyTest
         await Assert.That(parts[4]).IsEqualTo("true").Because("stripe and state word in the loaded color");
         await Assert.That(summaryParts).Contains("1 page");
         await Assert.That(description).IsEqualTo(_LongDescription);
-        await Assert.That(double.Parse(wrap[1], CultureInfo.InvariantCulture)).IsGreaterThanOrEqualTo(1.9).Because("several lines: " + string.Join('|', wrap));
+        await Assert.That(double.Parse(wrap[1], CultureInfo.InvariantCulture)).IsGreaterThanOrEqualTo(1.9).Because("several lines: "
+            + string.Join('|', wrap));
         await Assert.That(wrap[2]).IsEqualTo("false").Because("wrapped, not cut");
         await Assert.That(below).IsTrue().Because("the description stands below the name");
         await Assert.That(_GroupText(groups, "command", 4)).IsNotNull().Because(headings);
         await Assert.That(groups.Length).IsGreaterThanOrEqualTo(3).Because(headings);
-        await Assert.That(groups.Select(static group => group.Words).Distinct(StringComparer.OrdinalIgnoreCase).Count()).IsEqualTo(groups.Length)
+        await Assert.That(groups.Select(static group => group.Words).Distinct(StringComparer.OrdinalIgnoreCase).Count())
+            .IsEqualTo(groups.Length)
             .Because("one group per kind: " + headings);
         await Assert.That(setApart).IsEmpty().Because("each group set apart by a line and space: " + string.Join(',', setApart));
         await Assert.That(fieldsAfter).IsTrue().Because("the remaining fields follow the groups");
@@ -469,7 +525,8 @@ public sealed class PluginsPageTests : JourneyTest
             ILocator entry = _Entry(page, "Many Contributions Plugin");
             await Assertions.Expect(entry).ToHaveCountAsync(1);
 
-            // The list owns its scrolling: the arrow keys walk to the plugin's entry and show it whole (a browser scroll does not reach a
+            // The list owns its scrolling: the arrow keys walk to the plugin's entry and show it whole (a browser
+            // scroll does not reach a
             // row the list keeps out of its view).
             int index = int.Parse(await entry.GetAttributeAsync("data-index") ?? "-1", CultureInfo.InvariantCulture);
             await page.Locator(".ni-list").First.FocusAsync();
@@ -494,7 +551,8 @@ public sealed class PluginsPageTests : JourneyTest
             // The panel scrolls up and down only; the long name wraps inside it.
             string[] body = (await panel.Locator(".ni-details-body").EvaluateAsync<string>(
                 "b => [b.scrollHeight > b.clientHeight, b.scrollWidth <= b.clientWidth + 1].join('|')")).Split('|');
-            ILocator longName = panel.Locator(".ni-plugin-item-name", new() { HasTextRegex = new Regex("^" + Regex.Escape(_LongName) + "$") });
+            ILocator longName = panel.Locator(".ni-plugin-item-name", new() { HasTextRegex = new Regex("^" + Regex.Escape(_LongName)
+                + "$") });
             await longName.ScrollIntoViewIfNeededAsync();
             string[] wrap = (await longName.EvaluateAsync<string>(_WrapScript)).Split('|');
             int sideways = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - window.innerWidth");
@@ -525,7 +583,8 @@ public sealed class PluginsPageTests : JourneyTest
                 problems.Add(Invariant($"{size}: the panel scrolls {string.Join('|', body)}, the page {sideways} px sideways"));
             }
 
-            if (wrap[0] != "128" || wrap[2] != "false" || (width == 390 && double.Parse(wrap[1], CultureInfo.InvariantCulture) < 1.9))
+            if (wrap[0] != "128" || wrap[2] != "false" || (width == 390 && double.Parse(wrap[1], CultureInfo.InvariantCulture)
+                < 1.9))
             {
                 problems.Add(Invariant($"{size}: the long name reads {string.Join('|', wrap)}"));
             }
@@ -546,7 +605,8 @@ public sealed class PluginsPageTests : JourneyTest
     [Test, Property("Card", "TEST-PLUGIN-PAGE-REASON")]
     public async Task FailedAndSkippedShowTheirReasonAsALineOfItsOwn()
     {
-        // The test plugins, and a .dll without a plugin entry named directly: a non-plugin assembly of the copied folder, in a folder of
+        // The test plugins, and a .dll without a plugin entry named directly: a non-plugin assembly of the copied
+        // folder, in a folder of
         // its own so only the file entry finds it.
         TestPluginCopy plugins = UiSample.CopyTestPlugins("PluginsPage");
         string noEntryFolder = TestRunTemp.CreateFolder("ni-plugin-noentry-").FullName;
@@ -696,7 +756,8 @@ public sealed class PluginsPageTests : JourneyTest
         int added = await Page.EvaluateAsync<int>("() => document.querySelectorAll('[data-test=details-panel] script, .ni-entry script').length");
 
         await Assert.That(shown).IsEqualTo(_HostileDescription);
-        await Assert.That(double.Parse(wrap[1], CultureInfo.InvariantCulture)).IsGreaterThanOrEqualTo(2).Because("wrapped: " + string.Join('|', wrap));
+        await Assert.That(double.Parse(wrap[1], CultureInfo.InvariantCulture)).IsGreaterThanOrEqualTo(2).Because("wrapped: "
+            + string.Join('|', wrap));
         await Assert.That(wrap[2]).IsEqualTo("false").Because("no sideways overflow");
         await Assert.That(sideways).IsLessThanOrEqualTo(0);
         await Assert.That(added).IsEqualTo(0);
@@ -718,7 +779,8 @@ public sealed class PluginsPageTests : JourneyTest
         await Page.SetViewportSizeAsync(1920, 1080);
         await ListPageJourneys.OpenAsync(Page, sample, "plugins");
 
-        // The user opens the sample plugin's details: one heading per kind with its count, the names and descriptions below.
+        // The user opens the sample plugin's details: one heading per kind with its count, the names and descriptions
+        // below.
         ILocator entry = _Entry(Page, "Sample plugin");
         await Assertions.Expect(entry).ToHaveCountAsync(1);
         (string Words, int Count, string Text)[] groups = await _GroupsAsync(await _OpenDetailsAsync(entry));
@@ -729,21 +791,24 @@ public sealed class PluginsPageTests : JourneyTest
         string? pages = _GroupText(groups, "page", 1);
         string? welcome = _GroupText(groups, "welcome", 1);
 
-        // The agent reads the same contributions: each item under the heading of its kind, with its name and its description, and
+        // The agent reads the same contributions: each item under the heading of its kind, with its name and its
+        // description, and
         // each heading's count equal to the items of its kind.
         List<string> differences = [];
         (string Kind, string Name, string Description)[] items = listed.TryGetProperty("items", out JsonElement found)
             ? [.. found.EnumerateArray().Select(static item => (item.GetProperty("kind").GetString() ?? string.Empty,
                 item.GetProperty("name").GetString() ?? string.Empty, item.GetProperty("description").GetString() ?? string.Empty))]
             : [];
-        foreach (IGrouping<string, (string Kind, string Name, string Description)> kind in items.GroupBy(static item => item.Kind))
+        foreach (IGrouping<string, (string Kind, string Name, string Description)> kind in items.GroupBy(static item =>
+            item.Kind))
         {
             string? text = _KindWords.ContainsKey(kind.Key)
                 ? _GroupText(groups, kind.Key, kind.Count())
                 : null;
             foreach ((string _, string name, string description) in kind)
             {
-                if (text is null || !text.Contains(name, StringComparison.Ordinal) || !text.Contains(description, StringComparison.Ordinal))
+                if (text is null || !text.Contains(name, StringComparison.Ordinal) || !text.Contains(description,
+                    StringComparison.Ordinal))
                 {
                     differences.Add(Invariant($"{kind.Key} {kind.Count()}: {name} | {description}"));
                 }

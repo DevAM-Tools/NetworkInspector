@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BaseAppLimits = NetworkInspector.BaseApp.Core.BaseAppLimits;
 using LimitWriter = NetworkInspector.Limits.LimitWriter;
@@ -7,12 +8,17 @@ using TextMatchMode = NetworkInspector.BaseApp.Core.Commands.TextMatchMode;
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The filter modes of the entry lists: the field reads <c>Filter</c>, its mode button offers Contains, Starts with, Ends with,
-/// and Pattern, each mode filters Messages as the agent read <c>messages.list</c> does, the window keeps text and mode after a reload,
+/// <summary>The filter modes of the entry lists: the field reads <c>Filter</c>, its mode button offers Contains, Starts
+/// with, Ends with,
+/// and Pattern, each mode filters Messages as the agent read <c>messages.list</c> does, the window keeps text and mode
+/// after a reload,
 /// and an invalid or too long pattern is named under the field while every entry stays.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
-/// Components/Shared/NarrowBar.razor (narrow-text, data-tool filter-mode with its tooltip, the mode menu's data-mode entries with
-/// aria-checked, data-test filter-problem), of Lists/EntryList.razor (ni-entry-title, ni-entry-empty), and the texts of BaseTexts
+/// <remarks>
+/// Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
+/// Components/Shared/NarrowBar.razor (narrow-text, data-tool filter-mode with its tooltip, the mode menu's data-mode
+/// entries with
+/// aria-checked, data-test filter-problem), of Lists/EntryList.razor (ni-entry-title, ni-entry-empty), and the texts of
+/// BaseTexts
 /// named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class FilterModesTests : JourneyTest
@@ -25,8 +31,11 @@ public sealed class FilterModesTests : JourneyTest
     /// <summary>The placeholder and accessible name of the field. Sync: <c>BaseTexts.FilterPlaceholder</c>.</summary>
     private const string _FilterWord = "Filter";
 
-    /// <summary>The start of the Error the Faulty Parts test plugin's status item emits once per run, when a window first renders the
-    /// status bar. Sync: StatusBar.razor.cs (<c>Status item {id} failed: …</c>), FaultyPartsPlugin (<c>faulty.status</c>).</summary>
+    /// <summary>The start of the Error the Faulty Parts test plugin's status item emits once per run, when a window
+    /// first renders the
+    /// status bar.
+    /// Sync: StatusBar.razor.cs (<c>Status item {id} failed: …</c>), FaultyPartsPlugin (<c>faulty.status</c>).
+    /// </summary>
     private const string _FaultyStatusText = "Status item faulty.status failed";
 
     /// <summary>The ready rows of the list.</summary>
@@ -88,12 +97,15 @@ public sealed class FilterModesTests : JourneyTest
         UiSample.ThrowUnlessOk(cleared);
     }
 
-    /// <summary>Starts the sample with the agent test plugin and seeds the nine messages of the narrowing card (three Errors, two of
+    /// <summary>Starts the sample with the agent test plugin and seeds the nine messages of the narrowing card (three
+    /// Errors, two of
     /// them from a plugin, two Warnings, four Infos) and the port Info: ten entries.</summary>
     /// <param name="page">The browser page that renders the window once before the seed.</param>
     /// <returns>The sample.</returns>
-    /// <remarks>The agent test plugin's assembly also holds the Faulty Parts plugin, whose status item emits one Error per run when a
-    /// window first renders: the window renders first, that Error arrives and is cleared, and only then the seed runs.</remarks>
+    /// <remarks>The agent test plugin's assembly also holds the Faulty Parts plugin, whose status item emits one Error
+    /// per run when a
+    /// window first renders: the window renders first, that Error arrives and is cleared, and only then the seed
+    /// runs.</remarks>
     private static async Task<UiSample> _StartWithTenMessagesAsync(IPage page)
     {
         TestPluginCopy plugins = UiSample.CopyTestPlugins("AgentTestPlugin");
@@ -123,7 +135,8 @@ public sealed class FilterModesTests : JourneyTest
     /// <returns>The texts.</returns>
     private static async Task<string[]> _ListedAsync(UiSample sample, string text, string match)
     {
-        using JsonDocument list = await sample.PostCommandAsync("messages.list", JsonSerializer.Serialize(new { text, match, pageSize = 100 }));
+        using JsonDocument list = await sample.PostCommandAsync("messages.list", JsonSerializer.Serialize(new { text, match,
+            pageSize = 100 }));
         UiSample.ThrowUnlessOk(list);
         return [.. list.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray()
             .Select(static entry => entry.GetProperty("text").GetString() ?? string.Empty)];
@@ -136,7 +149,8 @@ public sealed class FilterModesTests : JourneyTest
     /// <returns><see langword="true"/> when the read answers ok.</returns>
     private static async Task<bool> _AcceptsAsync(UiSample sample, string command, string match)
     {
-        using JsonDocument answer = await sample.PostCommandAsync(command, JsonSerializer.Serialize(new { text = "a", match }));
+        using JsonDocument answer = await sample.PostCommandAsync(command, JsonSerializer.Serialize(new { text = "a",
+            match }));
         return answer.RootElement.TryGetProperty("ok", out JsonElement ok) && ok.GetBoolean();
     }
 
@@ -156,13 +170,15 @@ public sealed class FilterModesTests : JourneyTest
         string? accessibleName = await _Text(Page).GetAttributeAsync("aria-label");
         string? firstMode = await _ModeButton(Page).GetAttributeAsync("data-tip");
 
-        // Starts with port, Ends with 5101, and Pattern ^port \d+ is taken each leave only the port message (case ignored). Every step
+        // Starts with port, Ends with 5101, and Pattern ^port \d+ is taken each leave only the port message (case
+        // ignored). Every step
         // waits for a count the step before did not show, so no step passes on the list of the step before.
         await _PickModeAsync(Page, "startsWith", "Starts with");
         await _Text(Page).FillAsync("port");
         string[] startsWith = await _OnlyPortAsync(Page);
         await _PickModeAsync(Page, "endsWith", "Ends with");
-        await ListPageJourneys.CountAsync(Page, 0); // No message ends with port: the new mode filters the field's text at once.
+        await ListPageJourneys.CountAsync(Page,
+            0); // No message ends with port: the new mode filters the field's text at once.
         await _Text(Page).FillAsync("5101");
         string[] endsWith = await _OnlyPortAsync(Page);
         await _Text(Page).FillAsync("zzz");
@@ -199,7 +215,8 @@ public sealed class FilterModesTests : JourneyTest
         string? checkedMode = await checkedEntry.GetAttributeAsync("data-mode");
         await Page.Keyboard.PressAsync("Escape");
 
-        // The agent reads the same: messages.list with a pattern, and jobs.list and commands.log take every match value.
+        // The agent reads the same: messages.list with a pattern, and jobs.list and commands.log take every match
+        // value.
         string[] agentPattern = await _ListedAsync(sample, "^port \\d+", "pattern");
         string[] modes = ["contains", "startsWith", "endsWith", "pattern"];
         List<string> refused = [];
@@ -254,13 +271,15 @@ public sealed class FilterModesTests : JourneyTest
             "() => { const field = document.querySelector('[data-test=narrow-text]'); const line = document.querySelector('[data-test=filter-problem]');"
             + " return field.getBoundingClientRect().bottom <= line.getBoundingClientRect().top + 1; }");
 
-        // A pattern of 1,025 characters names the limit ui.filterPatternSize with its hit sentence, and all entries stay.
+        // A pattern of 1,025 characters names the limit ui.filterPatternSize with its hit sentence, and all entries
+        // stay.
         string tooLong = new('a', 1_025);
         await _Text(Page).FillAsync(tooLong);
         await Assertions.Expect(_Problem(Page)).ToContainTextAsync("ui.filterPatternSize");
         string hit = (await _Problem(Page).InnerTextAsync()).Trim();
         await ListPageJourneys.CountAsync(Page, 3);
-        bool matchable = TextMatcher.TryCreate(tooLong, TextMatchMode.Pattern, new LimitWriter(BaseAppLimits.UiFilterPatternSize).Limit, out _,
+        bool matchable = TextMatcher.TryCreate(tooLong, TextMatchMode.Pattern, new LimitWriter(BaseAppLimits
+            .UiFilterPatternSize).Limit, out _,
             out string? expectedHit);
 
         // A valid pattern ends the problem.

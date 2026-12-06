@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Protocols;
 
@@ -22,7 +23,8 @@ internal sealed class RootProtocol : IProtocol
     /// No-op — <see cref="RootProtocol"/> does not own any fields beyond the root field
     /// (which is registered by <see cref="StackBuilder"/>).
     /// </summary>
-    /// <param name="builder">The builder; unused, because the root field is registered by <see cref="StackBuilder"/>.</param>
+    /// <param name="builder">The builder; unused, because the root field is registered by
+    /// <see cref="StackBuilder"/>.</param>
     /// <param name="protocolId">The id of this protocol; unused.</param>
     internal static void RegisterWith(IStackBuilder builder, ProtocolId protocolId)
     {

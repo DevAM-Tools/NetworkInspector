@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// Forward-only <see cref="IExportTarget"/> that streams <see cref="ExportEntryName.Main"/> to standard output, delaying stream
-/// activation until the first matched record arrives so zero-match runs write <c>0</c> bytes, flushing after every write and
+/// Forward-only <see cref="IExportTarget"/> that streams <see cref="ExportEntryName.Main"/> to standard output,
+/// delaying stream
+/// activation until the first matched record arrives so zero-match runs write <c>0</c> bytes, flushing after every
+/// write and
 /// record, and latching <see cref="IOException"/> faults so broken pipes exit cleanly with code <c>3</c>.
 /// </summary>
 /// <remarks>
@@ -21,7 +24,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
     private bool _Activated;
     private bool _Discarded;
 
-    /// <summary>Creates a standard-output export target backed by <see cref="CliIo.OutStream"/> (or UTF-8 <see cref="CliIo.Out"/>).</summary>
+    /// <summary>Creates a standard-output export target backed by <see cref="CliIo.OutStream"/> (or UTF-8
+    /// <see cref="CliIo.Out"/>).</summary>
     /// <param name="io">Writers and optional raw standard-output stream of the CLI run.</param>
     /// <exception cref="ArgumentNullException"><paramref name="io"/> is <see langword="null"/>.</exception>
     internal CliStdoutTarget(CliIo io)
@@ -39,7 +43,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
         }
     }
 
-    /// <summary>First <see cref="IOException"/> raised while writing or flushing to standard output, or <see langword="null"/>.</summary>
+    /// <summary>First <see cref="IOException"/> raised while writing or flushing to standard output, or
+    /// <see langword="null"/>.</summary>
     internal IOException? Fault { get; private set; }
 
     #endregion
@@ -63,7 +68,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
 
     /// <summary>
     /// Creates the delayed forward-only stream wrapping standard output for <see cref="StreamExportTarget"/> (with
-    /// <c>ownsStream: true</c> so container-buffering exporters flush every record immediately while leaving the console open).
+    /// <c>ownsStream: true</c> so container-buffering exporters flush every record immediately while leaving the
+    /// console open).
     /// </summary>
     /// <returns>The delayed stream instance.</returns>
     /// <exception cref="InvalidOperationException">The standard-output entry was already opened.</exception>
@@ -80,7 +86,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
     }
 
     /// <summary>
-    /// Marks the target active immediately before the first matched frame or packet is handed to the exporter, flushing any
+    /// Marks the target active immediately before the first matched frame or packet is handed to the exporter, flushing
+    /// any
     /// header bytes an eager plugin exporter buffered during creation.
     /// </summary>
     internal void Activate()
@@ -99,7 +106,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
         ThrowIfFaulted();
     }
 
-    /// <summary>Flushes the destination stream after a record was written and rethrows any latched <see cref="Fault"/>.</summary>
+    /// <summary>Flushes the destination stream after a record was written and rethrows any latched
+    /// <see cref="Fault"/>.</summary>
     internal void AfterRecord()
     {
         ThrowIfFaulted();
@@ -110,7 +118,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
         }
     }
 
-    /// <summary>Marks an unactivated run discarded so <c>OnFinish</c> or <c>Dispose</c> on zero matches writes zero bytes.</summary>
+    /// <summary>Marks an unactivated run discarded so <c>OnFinish</c> or <c>Dispose</c> on zero matches writes zero
+    /// bytes.</summary>
     internal void Discard()
     {
         if (!_Activated)
@@ -120,7 +129,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
         }
     }
 
-    /// <summary>Disposes any internal delayed stream or <c>TextWriter</c> bridge while leaving caller-provided <c>OutStream</c> open.</summary>
+    /// <summary>Disposes any internal delayed stream or <c>TextWriter</c> bridge while leaving caller-provided
+    /// <c>OutStream</c> open.</summary>
     public void Dispose()
     {
         _Stream?.Dispose();
@@ -141,7 +151,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
         }
     }
 
-    /// <summary>Writes <paramref name="buffer"/> to <see cref="_Destination"/> and flushes immediately, latching any I/O failure.</summary>
+    /// <summary>Writes <paramref name="buffer"/> to <see cref="_Destination"/> and flushes immediately, latching any
+    /// I/O failure.</summary>
     private void _WriteAndFlushDestination(ReadOnlySpan<byte> buffer)
     {
         if (buffer.IsEmpty)
@@ -160,7 +171,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
         }
     }
 
-    /// <summary>Flushes <see cref="_Destination"/> and latches any <see cref="IOException"/> or <see cref="ObjectDisposedException"/>.</summary>
+    /// <summary>Flushes <see cref="_Destination"/> and latches any <see cref="IOException"/> or
+    /// <see cref="ObjectDisposedException"/>.</summary>
     private void _FlushDestination()
     {
         try
@@ -173,7 +185,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
         }
     }
 
-    /// <summary>Converts <paramref name="ex"/> to <see cref="IOException"/>, stores the first fault on <see cref="Fault"/>, and returns it.</summary>
+    /// <summary>Converts <paramref name="ex"/> to <see cref="IOException"/>, stores the first fault on
+    /// <see cref="Fault"/>, and returns it.</summary>
     private IOException _LatchFault(Exception ex)
     {
         IOException ioEx = ex as IOException
@@ -187,8 +200,10 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
     #region Stream wrappers
 
     /// <summary>
-    /// Non-closing forward-only stream handed to exporters: buffers pre-activation header bytes in memory until the first matched
-    /// item calls <see cref="Activate"/>, drops buffered and finish-time bytes when zero items matched, and flushes every write once active.
+    /// Non-closing forward-only stream handed to exporters: buffers pre-activation header bytes in memory until the
+    /// first matched
+    /// item calls <see cref="Activate"/>, drops buffered and finish-time bytes when zero items matched, and flushes
+    /// every write once active.
     /// </summary>
     private sealed class DelayedStdoutStream(CliStdoutTarget owner) : Stream
     {
@@ -299,7 +314,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
             {
                 ClearPending();
 
-                // Prevent post-activation empty-document Dispose writes if never activated, and leave the console stream open.
+                // Prevent post-activation empty-document Dispose writes if never activated, and leave the console
+                // stream open.
                 if (!owner._Activated)
                 {
                     owner._Discarded = true;
@@ -321,7 +337,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
         }
     }
 
-    /// <summary>Decodes UTF-8 byte writes onto a <see cref="TextWriter"/> when <see cref="CliIo.OutStream"/> was not supplied.</summary>
+    /// <summary>Decodes UTF-8 byte writes onto a <see cref="TextWriter"/> when <see cref="CliIo.OutStream"/> was not
+    /// supplied.</summary>
     private sealed class TextWriterUtf8Stream(TextWriter writer) : Stream
     {
         private readonly Decoder _Decoder = Encoding.UTF8.GetDecoder();
@@ -368,7 +385,8 @@ internal sealed class CliStdoutTarget : IExportTarget, IDisposable
                 return;
             }
 
-            char[] rented = System.Buffers.ArrayPool<char>.Shared.Rent(Encoding.UTF8.GetMaxCharCount(buffer.Length) + 1);
+            char[] rented = System.Buffers.ArrayPool<char>.Shared.Rent(Encoding.UTF8.GetMaxCharCount(buffer.Length)
+                + 1);
             try
             {
                 int chars = _Decoder.GetChars(buffer, rented, flush: false);

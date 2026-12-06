@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -435,7 +436,8 @@ internal sealed class StackBuilderTests
         ProtocolId protoId = builder.RegisterProtocol(new StubProtocol("tcp", "TCP"));
         StreamReassemblyConfig config = new() { MaxPduSize = 4096, MaxBufferSize = 1024 };
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() => builder.RegisterStreamReassemblyConfig(protoId, config));
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => builder.RegisterStreamReassemblyConfig(protoId,
+            config));
 
         await Assert.That(ex.Message).Contains("MaxBufferSize");
         await Assert.That(builder.GetStreamReassemblyConfig(protoId)).IsNull();
@@ -447,8 +449,10 @@ internal sealed class StackBuilderTests
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
 
-        await Assert.That(() => builder.RegisterStreamReassemblyConfig(new ProtocolId(9999), new())).Throws<NotFoundRegistrationException>();
-        await Assert.That(() => builder.RegisterStreamReassemblyConfig(ProtocolId.Invalid, new())).Throws<NotFoundRegistrationException>();
+        await Assert.That(() => builder.RegisterStreamReassemblyConfig(new ProtocolId(9999), new()))
+            .Throws<NotFoundRegistrationException>();
+        await Assert.That(() => builder.RegisterStreamReassemblyConfig(ProtocolId.Invalid, new()))
+            .Throws<NotFoundRegistrationException>();
     }
 
     [Test]
@@ -458,7 +462,8 @@ internal sealed class StackBuilderTests
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
         int before = builder.PostParserCount;
 
-        await Assert.That(() => builder.RegisterPostParser(new ProtocolId(9999))).Throws<NotFoundRegistrationException>();
+        await Assert.That(() => builder.RegisterPostParser(new ProtocolId(9999)))
+            .Throws<NotFoundRegistrationException>();
         await Assert.That(builder.PostParserCount).IsEqualTo(before);
     }
 
@@ -469,8 +474,10 @@ internal sealed class StackBuilderTests
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
         ProtocolTableId table = builder.RegisterProtocolTable("t.table", "Table", ProtocolTableKeyType.U64);
 
-        await Assert.That(() => builder.RegisterParserInU64Table(table, 1, new ProtocolId(9999))).Throws<NotFoundRegistrationException>();
-        await Assert.That(() => builder.RegisterParserInAnyTable(table, ProtocolId.Invalid)).Throws<NotFoundRegistrationException>();
+        await Assert.That(() => builder.RegisterParserInU64Table(table, 1, new ProtocolId(9999)))
+            .Throws<NotFoundRegistrationException>();
+        await Assert.That(() => builder.RegisterParserInAnyTable(table, ProtocolId.Invalid))
+            .Throws<NotFoundRegistrationException>();
     }
 
     [Test]
@@ -479,7 +486,8 @@ internal sealed class StackBuilderTests
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
 
-        await Assert.That(() => builder.RegisterHeuristicProtocolTable(new ProtocolId(9999), "h.one", "One")).Throws<NotFoundRegistrationException>();
+        await Assert.That(() => builder.RegisterHeuristicProtocolTable(new ProtocolId(9999), "h.one", "One"))
+            .Throws<NotFoundRegistrationException>();
         HeuristicProtocolTableId unowned = builder.RegisterHeuristicProtocolTable(ProtocolId.Invalid, "h.two", "Two");
 
         await Assert.That(unowned.IsValid).IsTrue();
@@ -493,8 +501,10 @@ internal sealed class StackBuilderTests
         int before = builder.ProtocolCount;
 
         StubProtocol stub = new("p.null", "Null");
-        await Assert.That(() => builder.RegisterProtocol(stub, null!)).Throws<ArgumentNullException>(); // Invariant: null on purpose.
-        await Assert.That(() => builder.RegisterProtocol(new StubProtocol("p.null", "Null"), null!)).Throws<ArgumentNullException>(); // Invariant: null on purpose.
+        await Assert.That(() => builder.RegisterProtocol(stub, null!))
+            .Throws<ArgumentNullException>(); // Invariant: null on purpose.
+        await Assert.That(() => builder.RegisterProtocol(new StubProtocol("p.null", "Null"), null!))
+            .Throws<ArgumentNullException>(); // Invariant: null on purpose.
         await Assert.That(builder.ProtocolCount).IsEqualTo(before);
     }
 
@@ -504,9 +514,12 @@ internal sealed class StackBuilderTests
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
 
-        await Assert.That(() => builder.WhenFieldRegistered("a.b", null!)).Throws<ArgumentNullException>(); // Invariant: null on purpose.
-        await Assert.That(() => builder.WhenProtocolRegistered("a.c", null!)).Throws<ArgumentNullException>(); // Invariant: null on purpose.
-        await Assert.That(() => builder.WhenProtocolTableRegistered("a.d", null!)).Throws<ArgumentNullException>(); // Invariant: null on purpose.
+        await Assert.That(() => builder.WhenFieldRegistered("a.b", null!))
+            .Throws<ArgumentNullException>(); // Invariant: null on purpose.
+        await Assert.That(() => builder.WhenProtocolRegistered("a.c", null!))
+            .Throws<ArgumentNullException>(); // Invariant: null on purpose.
+        await Assert.That(() => builder.WhenProtocolTableRegistered("a.d", null!))
+            .Throws<ArgumentNullException>(); // Invariant: null on purpose.
     }
 
     [Test]
@@ -533,10 +546,13 @@ internal sealed class StackBuilderTests
         ProtocolTableId table = builder.RegisterProtocolTable("late.table", "Late", ProtocolTableKeyType.U64);
         using Stack stack = builder.Build();
 
-        await Assert.That(() => builder.RegisterParserInU64Table(table, 1, protoId)).Throws<InvalidOperationException>();
-        await Assert.That(() => builder.RegisterProtocolTable("later.table", "Later", ProtocolTableKeyType.U64)).Throws<InvalidOperationException>();
+        await Assert.That(() => builder.RegisterParserInU64Table(table, 1, protoId))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => builder.RegisterProtocolTable("later.table", "Later", ProtocolTableKeyType.U64))
+            .Throws<InvalidOperationException>();
         await Assert.That(() => builder.RegisterProtocol(new StubProtocol("later", "Later"))).Throws<InvalidOperationException>();
-        await Assert.That(() => builder.RegisterField(protoId, "late.field", "Field", FieldType.U64)).Throws<InvalidOperationException>();
+        await Assert.That(() => builder.RegisterField(protoId, "late.field", "Field", FieldType.U64))
+            .Throws<InvalidOperationException>();
         await Assert.That(() => builder.GetOrCreateIndexGroup("late.group")).Throws<InvalidOperationException>();
         await Assert.That(() => builder.WhenFieldRegistered("late.field", static _ => { })).Throws<InvalidOperationException>();
 
@@ -553,8 +569,10 @@ internal sealed class StackBuilderTests
         using SettingsManager settingsManager = new();
         FrameInterfaceRegistry registry = new();
 
-        await Assert.That(() => new StackBuilder(null!, registry)).Throws<ArgumentNullException>(); // null! is the input under test
-        await Assert.That(() => new StackBuilder(settingsManager, null!)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => new StackBuilder(null!, registry))
+            .Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => new StackBuilder(settingsManager, null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     [Test]
@@ -725,7 +743,8 @@ internal sealed class StackBuilderTests
         // 2 built-in protocols (root, packet) + 1 custom protocol (eth) = 3
         await Assert.That(stack.ProtocolCount).IsEqualTo(3);
         // 3 built-in fields (root, packet.error, packet.choice)
-        // + 6 packet protocol fields (packet, packet.id, packet.timestamp, packet.frame_source_id, packet.info, packet.unparsed_data)
+        // + 6 packet protocol fields
+        // (packet, packet.id, packet.timestamp, packet.frame_source_id, packet.info, packet.unparsed_data)
         // + 2 custom fields (eth.dst, eth.src)
         // = 11
         await Assert.That(stack.FieldCount).IsEqualTo(11);
@@ -1516,7 +1535,8 @@ internal sealed class StackBuilderTests
 
         await Assert.That(builder.GetProtocolsFromU64ProtocolTable(u64, 7).Length).IsEqualTo(1);
         await Assert.That(builder.GetProtocolsFromStringProtocolTable(str, "k")[0]).IsEqualTo(childId);
-        await Assert.That(builder.GetProtocolsFromBytesProtocolTable(bytes, new BytesKey([0x01]))[0]).IsEqualTo(childId);
+        await Assert.That(builder.GetProtocolsFromBytesProtocolTable(bytes, new BytesKey([0x01]))[0]).IsEqualTo(
+            childId);
         await Assert.That(builder.GetProtocolsFromBoolProtocolTable(boolean, false)[0]).IsEqualTo(childId);
         await Assert.That(builder.GetProtocolsFromAnyProtocolTable(any)[0]).IsEqualTo(childId);
         await Assert.That(builder.GetU64TableEntries(u64)!.Any()).IsTrue();
@@ -1526,7 +1546,8 @@ internal sealed class StackBuilderTests
         await Assert.That(builder.GetAnyTableProtocolIds(any)!.Value.Length).IsEqualTo(1);
         bool invalidU64Empty = builder.GetProtocolsFromU64ProtocolTable(ProtocolTableId.Invalid, 0).IsEmpty;
         bool invalidStrEmpty = builder.GetProtocolsFromStringProtocolTable(ProtocolTableId.Invalid, "k").IsEmpty;
-        bool invalidBytesEmpty = builder.GetProtocolsFromBytesProtocolTable(ProtocolTableId.Invalid, new BytesKey([0x01])).IsEmpty;
+        bool invalidBytesEmpty = builder.GetProtocolsFromBytesProtocolTable(ProtocolTableId.Invalid, new BytesKey([
+            0x01])).IsEmpty;
         bool invalidBoolEmpty = builder.GetProtocolsFromBoolProtocolTable(ProtocolTableId.Invalid, true).IsEmpty;
         bool invalidAnyEmpty = builder.GetProtocolsFromAnyProtocolTable(ProtocolTableId.Invalid).IsEmpty;
 
@@ -1603,7 +1624,8 @@ internal sealed class StackBuilderTests
         bool matched = builder.TryMatchHeuristic(tableId, new byte[] { 0x01 }, out ProtocolId matchedId);
         await Assert.That(matched).IsTrue();
         await Assert.That(matchedId).IsEqualTo(child);
-        await Assert.That(builder.TryMatchHeuristic(HeuristicProtocolTableId.Invalid, ReadOnlyMemory<byte>.Empty, out ProtocolId none)).IsFalse();
+        await Assert.That(builder.TryMatchHeuristic(HeuristicProtocolTableId.Invalid, ReadOnlyMemory<byte>.Empty,
+            out ProtocolId none)).IsFalse();
         await Assert.That(none).IsEqualTo(ProtocolId.Invalid);
     }
 
@@ -1662,7 +1684,8 @@ internal sealed class StackBuilderTests
         await Assert.That(builder.GetStringTableEntries(str)!.Any()).IsTrue();
         await Assert.That(builder.GetBytesTableEntries(builder.GetProtocolTableId("t.bytes")!.Value)!.Any()).IsTrue();
         await Assert.That(builder.GetBoolTableEntries(builder.GetProtocolTableId("t.bool")!.Value)!.Any()).IsTrue();
-        await Assert.That(builder.GetAnyTableProtocolIds(builder.GetProtocolTableId("t.any")!.Value)!.Value.Length).IsEqualTo(1);
+        await Assert.That(builder.GetAnyTableProtocolIds(builder.GetProtocolTableId("t.any")!.Value)!.Value.Length)
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -1898,7 +1921,8 @@ internal sealed class StackBuilderTests
             () => builder.RegisterField(r, "q", "Q", FieldType.U64));
         await Assert.That(ex.HolderKind).IsEqualTo(RegistrationHolderKind.Field);
 
-        // The container field is accepted; the name resolves to the protocol first, the field stays reachable through its id.
+        // The container field is accepted; the name resolves to the protocol first, the field stays reachable through
+        // its id.
         Stack stack = builder.Build();
         await Assert.That(stack.GetProtocolId("q")).IsEqualTo(q);
         await Assert.That(stack.GetFieldId("q")).IsEqualTo(container);

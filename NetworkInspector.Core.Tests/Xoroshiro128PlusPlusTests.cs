@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -23,7 +24,8 @@ internal sealed class Xoroshiro128PlusPlusTests
         await Assert.That(implicitSeed.NextU64()).IsEqualTo(explicitSeed.NextU64());
 
         Xoroshiro128PlusPlus[] instances = new Xoroshiro128PlusPlus[1];
-        // First check the scalar generator before entering the rejection sampler, so an absorbing state fails immediately.
+        // First check the scalar generator before entering the rejection sampler, so an absorbing state fails
+        // immediately.
         explicitSeed = new(0);
         await Assert.That(instances[0].NextU64()).IsEqualTo(explicitSeed.NextU64());
         for (int i = 0; i < 16; i++)

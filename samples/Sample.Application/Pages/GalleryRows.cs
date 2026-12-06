@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Pages;
 
@@ -10,9 +11,11 @@ public sealed record GalleryRow(long Number)
     public string Text => Invariant($"Item {Number:N0}");
 }
 
-/// <summary>The fixed rows of the Gallery's lists: <see cref="RowCount"/> rows, never replaced. Thread-safe: immutable after
+/// <summary>The fixed rows of the Gallery's lists: <see cref="RowCount"/> rows, never replaced. Thread-safe: immutable
+/// after
 /// construction.</summary>
-/// <remarks>The base's snapshot source is internal to the base; this is the sample's smallest source over an array.</remarks>
+/// <remarks>The base's snapshot source is internal to the base; this is the sample's smallest source over an
+/// array.</remarks>
 public sealed class GalleryRows : RowSource<GalleryRow>
 {
     /// <summary>How many rows the Gallery's lists hold.</summary>

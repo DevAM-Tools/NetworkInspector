@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for JSON parsing of crafted input: strings that end in a lone backslash and strings that reach the string length
+/// Tests for JSON parsing of crafted input: strings that end in a lone backslash and strings that reach the string
+/// length
 /// limit (65536). JSON is reached through an HTTP body; large bodies arrive as a stream of TCP segments.
 /// </summary>
 internal sealed class JsonHardeningTests
@@ -35,7 +37,8 @@ internal sealed class JsonHardeningTests
     }
 
     /// <summary>
-    /// Sends an HTTP POST with the given JSON body over a fresh TCP connection, split into segments that fit one frame, and
+    /// Sends an HTTP POST with the given JSON body over a fresh TCP connection, split into segments that fit one frame,
+    /// and
     /// returns the packet of the last segment (the one that completes the message and carries the JSON layer).
     /// </summary>
     private static Packet _ParseJsonBody(Stack stack, byte[] body)
@@ -43,8 +46,10 @@ internal sealed class JsonHardeningTests
         const uint clientIsn = 1000;
         const uint serverIsn = 2000;
         _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(serverIsn, clientIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(1));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn + 1, serverIsn + 1, TcpFlags.Ack), 2, Timestamp.FromMillis(2));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(serverIsn, clientIsn + 1, TcpFlags.SynAck), 1, Timestamp
+            .FromMillis(1));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn + 1, serverIsn + 1, TcpFlags.Ack), 2, Timestamp
+            .FromMillis(2));
 
         string head =
             "POST /api HTTP/1.1\r\n" +
@@ -61,7 +66,8 @@ internal sealed class JsonHardeningTests
             int length = Math.Min(_SegmentLength, message.Length - sent);
             last = ProtocolTestHelper.ParseFrame(
                 stack,
-                _ClientFrame(clientIsn + 1 + (uint)sent, serverIsn + 1, TcpFlags.Psh | TcpFlags.Ack, message.AsSpan(sent, length)),
+                _ClientFrame(clientIsn + 1 + (uint)sent, serverIsn + 1, TcpFlags.Psh | TcpFlags.Ack, message.AsSpan(
+                    sent, length)),
                 packetIndex,
                 Timestamp.FromMillis(packetIndex));
             packetIndex++;

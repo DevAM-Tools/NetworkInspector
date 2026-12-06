@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pcapng;
 
 /// <summary>
-/// Tests for the Interface Description Block: the 16-bit link type field, the all-or-nothing write of the block, and the
+/// Tests for the Interface Description Block: the 16-bit link type field, the all-or-nothing write of the block, and
+/// the
 /// handling of interface metadata that an option cannot hold.
 /// </summary>
 internal sealed class PcapngInterfaceBlockTests
@@ -188,7 +190,8 @@ internal sealed class PcapngInterfaceBlockTests
         }
     }
 
-    /// <summary>Writes one IDB and returns the parsed result; <paramref name="omitted"/> receives what the writer left out.</summary>
+    /// <summary>Writes one IDB and returns the parsed result; <paramref name="omitted"/> receives what the writer left
+    /// out.</summary>
     private static PcapngVerifier _WriteInterface(
         string? name,
         string? description,
@@ -200,7 +203,8 @@ internal sealed class PcapngInterfaceBlockTests
         try
         {
             writer.WriteInterfaceDescription(
-                LinkType.Ethernet, 65535, PcapngWriter.TsResolNanoseconds, name, null, description, properties, omitted);
+                LinkType.Ethernet, 65535, PcapngWriter.TsResolNanoseconds, name, null, description, properties,
+                    omitted);
         }
         finally
         {
@@ -223,9 +227,12 @@ internal sealed class PcapngInterfaceBlockTests
             registry.RegisterSource(TestHarness.CreateNullFrameSource());
         }
 
-        FrameInterfaceId interfaceId = registry.Register(new FrameSourceId(0), name, description, LinkType.Ethernet, properties);
-        Frame first = Frame.Create(0, Timestamp.FromNanos(1_000_000_000), new byte[20], LinkType.Ethernet, interfaceId, registry).Value;
-        Frame second = Frame.Create(1, Timestamp.FromNanos(2_000_000_000), new byte[20], LinkType.Ethernet, interfaceId, registry).Value;
+        FrameInterfaceId interfaceId = registry.Register(new FrameSourceId(0), name, description, LinkType.Ethernet,
+            properties);
+        Frame first = Frame.Create(0, Timestamp.FromNanos(1_000_000_000), new byte[20], LinkType.Ethernet, interfaceId,
+            registry).Value;
+        Frame second = Frame.Create(1, Timestamp.FromNanos(2_000_000_000), new byte[20], LinkType.Ethernet, interfaceId,
+            registry).Value;
         return (first, second);
     }
 }

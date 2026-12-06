@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>The layout of the Settings page: it opens on the Profile tab with the Appearance group open and named choice lists, shows
-/// every setting in one column of at most 40 rem at every width and scale, and sets each group apart from its neighbours and its head
+/// <summary>The layout of the Settings page: it opens on the Profile tab with the Appearance group open and named
+/// choice lists, shows
+/// every setting in one column of at most 40 rem at every width and scale, and sets each group apart from its
+/// neighbours and its head
 /// from its rows in both themes.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
-/// Components/Pages/Settings/SettingsPage.razor (ni-tab with data-scope and aria-selected, ni-settings-group with data-group,
-/// ni-settings-group-head with aria-expanded, ni-settings-row with data-key, the Expand all tool), the editor's ni-field-control box
-/// and its select, the form width token (40 rem) of Styling/StyleValues.cs, and the choice labels of BaseTexts (Dark, Light, Dunkel,
+/// <remarks>
+/// Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
+/// Components/Pages/Settings/SettingsPage.razor (ni-tab with data-scope and aria-selected, ni-settings-group with
+/// data-group,
+/// ni-settings-group-head with aria-expanded, ni-settings-row with data-key, the Expand all tool), the editor's
+/// ni-field-control box
+/// and its select, the form width token (40 rem) of Styling/StyleValues.cs, and the choice labels of BaseTexts (Dark,
+/// Light, Dunkel,
 /// Hell) and of the text registry's languages (English, Deutsch).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class SettingsLayoutTests : JourneyTest
@@ -25,9 +32,12 @@ public sealed class SettingsLayoutTests : JourneyTest
     private static readonly string[] _Scales =
         ["90 %", "100 %", "110 %", "120 %", "130 %", "140 %", "150 %", "160 %", "170 %", "180 %", "190 %", "200 %"];
 
-    /// <summary>The boxes of every shown setting row against the one-column rules: one finding per row that starts at another left edge
-    /// than the first row, overlaps the row before it in height, is wider than the form width, or whose value control ends at or past
-    /// the form width from the row's start. The rem is the root font size, so the bound follows the UI scale. Half a pixel absorbs
+    /// <summary>The boxes of every shown setting row against the one-column rules: one finding per row that starts at
+    /// another left edge
+    /// than the first row, overlaps the row before it in height, is wider than the form width, or whose value control
+    /// ends at or past
+    /// the form width from the row's start. The rem is the root font size, so the bound follows the UI scale. Half a
+    /// pixel absorbs
     /// the rounding of fractional layout boxes.</summary>
     private const string _OneColumnFindings = """
         (formWidthRem) => {
@@ -60,9 +70,12 @@ public sealed class SettingsLayoutTests : JourneyTest
         }
         """;
 
-    /// <summary>The look of two adjacent groups (the first open, the second closed): the space between them, each group's border width
-    /// and color, each group's background and the page background behind it, the head's background and title weight, and the row's
-    /// background and label weight. A transparent background is read through to the first ancestor that paints one.</summary>
+    /// <summary>The look of two adjacent groups (the first open, the second closed): the space between them, each
+    /// group's border width
+    /// and color, each group's background and the page background behind it, the head's background and title weight,
+    /// and the row's
+    /// background and label weight. A transparent background is read through to the first ancestor that paints
+    /// one.</summary>
     private const string _GroupLook = """
         () => {
           const paint = (element) => {
@@ -124,10 +137,12 @@ public sealed class SettingsLayoutTests : JourneyTest
     /// <param name="sample">The sample.</param>
     /// <param name="tab">The scope text of the tab.</param>
     /// <param name="where">The viewport and scale, named in each finding.</param>
-    /// <param name="scale">The scale the window must show, for example <c>200%</c> (the root font size the script writes).</param>
+    /// <param name="scale">The scale the window must show, for example <c>200%</c> (the root font size the script
+    /// writes).</param>
     /// <param name="findings">Collects the findings.</param>
     /// <returns>The rows read.</returns>
-    private static async Task<int> _OneColumnAsync(IPage page, ISampleRun sample, string tab, string where, string scale, List<string> findings)
+    private static async Task<int> _OneColumnAsync(IPage page, ISampleRun sample, string tab, string where,
+        string scale, List<string> findings)
     {
         await SettingsJourneys.OpenAsync(page, sample, tab);
         await Assertions.Expect(Shells.Html(page)).ToHaveAttributeAsync("style", new Regex(@"font-size:\s*" + Regex.Escape(scale)));
@@ -145,8 +160,10 @@ public sealed class SettingsLayoutTests : JourneyTest
 
     #region Appearance first
 
-    /// <summary>On a fresh settings folder at 390 × 844 Settings opens from the drawer on the Profile tab, the first tab, with the
-    /// Appearance group first and open and theme, UI scale, and language as named choice lists in view; after the language is Deutsch
+    /// <summary>On a fresh settings folder at 390 × 844 Settings opens from the drawer on the Profile tab, the first
+    /// tab, with the
+    /// Appearance group first and open and theme, UI scale, and language as named choice lists in view; after the
+    /// language is Deutsch
     /// the theme choices read in German; the address <c>settings</c> without a tab opens the same.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-APPEARANCE-FIRST")]
@@ -201,8 +218,10 @@ public sealed class SettingsLayoutTests : JourneyTest
 
     #region One column
 
-    /// <summary>At 1920 × 1080, 1280 × 800, and 390 × 844, and at 1920 × 1080 with UI scale 200 %, the Profile and the Application tab
-    /// with every group open show every row at one left edge, below the row before it, at most 40 rem wide, with its value control
+    /// <summary>At 1920 × 1080, 1280 × 800, and 390 × 844, and at 1920 × 1080 with UI scale 200 %, the Profile and the
+    /// Application tab
+    /// with every group open show every row at one left edge, below the row before it, at most 40 rem wide, with its
+    /// value control
     /// within 40 rem of the row's start.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-ONE-COLUMN")]
@@ -236,8 +255,10 @@ public sealed class SettingsLayoutTests : JourneyTest
 
     #region Group look
 
-    /// <summary>At 1920 × 1080 and 390 × 844, in dark and in light, the first two groups of the Application tab (the first open, the
-    /// second closed) are at least 8 px apart, each has a border or a background that differs from the page behind it, and each head
+    /// <summary>At 1920 × 1080 and 390 × 844, in dark and in light, the first two groups of the Application tab (the
+    /// first open, the
+    /// second closed) are at least 8 px apart, each has a border or a background that differs from the page behind it,
+    /// and each head
     /// differs from a setting row in background or font weight.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-GROUP-LOOK")]
@@ -314,8 +335,10 @@ public sealed class SettingsLayoutTests : JourneyTest
 
     #region Open groups and the fallback tab
 
-    /// <summary>Without a search only the Appearance group of the Profile tab starts open (Dashboard closed, every group of the
-    /// Application tab closed); the person's click closes Appearance; a shown instance tab that ends falls back to Profile.</summary>
+    /// <summary>Without a search only the Appearance group of the Profile tab starts open (Dashboard closed, every
+    /// group of the
+    /// Application tab closed); the person's click closes Appearance; a shown instance tab that ends falls back to
+    /// Profile.</summary>
     /// <returns>A task.</returns>
     [Test]
     public async Task OnlyAppearanceStartsOpenAndAnEndedTabFallsBackToProfile()

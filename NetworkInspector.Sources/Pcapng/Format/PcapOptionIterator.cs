@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -89,7 +90,8 @@ internal ref struct PcapOptionIterator
         // Trust boundary: the option bytes, codes and lengths come from the file. Every length is checked against the
         // data actually present before it is used, so a hostile length cannot make a slice run past the block. The int
         // arithmetic below cannot overflow because the option data is part of a block of at most
-        // PcapConstants.MaxBlockSizeCeiling bytes (whatever pcapng.maxBlockSize says) and a length is a u16. A truncated
+        // PcapConstants.MaxBlockSizeCeiling bytes (whatever pcapng.maxBlockSize says) and a length is a u16. A
+        // truncated
         // entry ends the iteration (no exception: options are metadata, and the packets of the block stay readable).
         // Need at least 4 bytes for the option header (code + length)
         if (_Offset + 4 > _Data.Length)

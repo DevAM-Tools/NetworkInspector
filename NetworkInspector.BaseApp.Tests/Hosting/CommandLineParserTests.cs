@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>The command-line parser: every rule of the usage table, errors over <c>--help</c>, and the usage text.</summary>
+/// <summary>The command-line parser: every rule of the usage table, errors over <c>--help</c>, and the usage
+/// text.</summary>
 public sealed class CommandLineParserTests
 {
     /// <summary>A valid hash of the accept option.</summary>

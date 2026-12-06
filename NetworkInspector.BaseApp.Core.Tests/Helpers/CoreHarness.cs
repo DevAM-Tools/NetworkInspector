@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Helpers;
 
 /// <summary>
-/// The parts of a command pipeline without the composition: a settings manager with every base limit and base setting, a hub
-/// without log, a license gate the test opens, a command registry the test fills, the plugin seam with <c>plugins.callTimeout</c>
-/// at 1 s, a job manager, status fields, and a command journal in the harness folder. Not thread-safe while it is built; the
+/// The parts of a command pipeline without the composition: a settings manager with every base limit and base setting,
+/// a hub
+/// without log, a license gate the test opens, a command registry the test fills, the plugin seam with
+/// <c>plugins.callTimeout</c>
+/// at 1 s, a job manager, status fields, and a command journal in the harness folder. Not thread-safe while it is
+/// built; the
 /// pipeline it builds is.
 /// </summary>
 internal sealed class CoreHarness : IAsyncDisposable
@@ -13,7 +17,8 @@ internal sealed class CoreHarness : IAsyncDisposable
     /// <summary>The temporary folder of the settings and the journal.</summary>
     private readonly TempFolder _Folder = new();
 
-    /// <summary>Whether <see cref="RegisterBaseCommands"/> ran, so <see cref="BuildPipeline"/> binds the base services.</summary>
+    /// <summary>Whether <see cref="RegisterBaseCommands"/> ran, so <see cref="BuildPipeline"/> binds the base
+    /// services.</summary>
     private bool _BaseRegistered;
 
     /// <summary>Creates the harness.</summary>
@@ -31,7 +36,8 @@ internal sealed class CoreHarness : IAsyncDisposable
 
         BaseSettings.RegisterApplication(registrar);
         SetLimit(PluginLimits.CallTimeout, "1 s");
-        Messages = new MessageHub(Time, LimitOf(BaseAppLimits.MessagesEntries), LimitOf(BaseAppLimits.MessagesTextSize), null,
+        Messages = new MessageHub(Time, LimitOf(BaseAppLimits.MessagesEntries), LimitOf(BaseAppLimits.MessagesTextSize),
+            null,
             () => Settings.GetBoolSetting(BaseSettings.MessagesStackTraces) == true);
         Targets = new TargetRegistry(new Dictionary<string, LocalText>(), new Dictionary<string, string>(), Messages);
         Containment = new PluginContainment(LimitOf(PluginLimits.AbandonedCalls), LimitOf(PluginLimits.CallTimeout),
@@ -39,10 +45,13 @@ internal sealed class CoreHarness : IAsyncDisposable
         Jobs = new JobManager(Time, LimitOf(JobsLimits.EndedKept));
         Status.AttachMessages(Messages);
         Services = new BaseServices(Identity, mode, Messages, Jobs, Texts, Status, Commands,
-            new ReadPaging(LimitOf(BaseAppLimits.AgentPageRows), LimitOf(BaseAppLimits.AgentPageDataSize), BaseJson.Options),
+            new ReadPaging(LimitOf(BaseAppLimits.AgentPageRows), LimitOf(BaseAppLimits.AgentPageDataSize), BaseJson
+                .Options),
             LimitOf(BaseAppLimits.JobsTextLength), LimitOf(BaseAppLimits.UiFilterPatternSize));
-        Journal = new CommandJournal(JournalFolder, () => Settings.GetBoolSetting(BaseSettings.CommandsJournalEnabled) == true,
-            LimitOf(BaseAppLimits.CommandsJournalFileSize), LimitOf(BaseAppLimits.CommandsJournalFiles), LimitOf(BaseAppLimits.CommandsJournalLineSize),
+        Journal = new CommandJournal(JournalFolder, () => Settings.GetBoolSetting(BaseSettings.CommandsJournalEnabled)
+            == true,
+            LimitOf(BaseAppLimits.CommandsJournalFileSize), LimitOf(BaseAppLimits.CommandsJournalFiles), LimitOf(
+                BaseAppLimits.CommandsJournalLineSize),
             Messages, Time);
     }
 
@@ -58,7 +67,8 @@ internal sealed class CoreHarness : IAsyncDisposable
     /// <summary>The application settings with every base limit and base setting.</summary>
     internal SettingsManager Settings { get; }
 
-    /// <summary>The hub, without log file; it keeps stack traces while the harness setting <c>messages.stackTraces</c> is on.</summary>
+    /// <summary>The hub, without log file; it keeps stack traces while the harness setting <c>messages.stackTraces</c>
+    /// is on.</summary>
     internal MessageHub Messages { get; }
 
     /// <summary>The license gate.</summary>
@@ -67,7 +77,8 @@ internal sealed class CoreHarness : IAsyncDisposable
     /// <summary>The registry the test fills before <see cref="BuildPipeline"/>.</summary>
     internal CommandRegistry Commands { get; } = new();
 
-    /// <summary>The actions the test adds before <see cref="BuildPipeline"/>, owner the harness application; frozen and bound with the
+    /// <summary>The actions the test adds before <see cref="BuildPipeline"/>, owner the harness application; frozen and
+    /// bound with the
     /// base commands.</summary>
     internal ActionRegistry Actions { get; } = new("Harness App");
 
@@ -114,7 +125,8 @@ internal sealed class CoreHarness : IAsyncDisposable
     internal void Set(string key, string text)
     {
         Setting setting = Expect.NotNull(Settings.GetSetting(key));
-        if (!SettingValueText.TryParse(setting, text, out SettingValue value, out SettingProblem? problem) || !setting.TrySetPendingValue(value, out problem))
+        if (!SettingValueText.TryParse(setting, text, out SettingValue value, out SettingProblem? problem) || !setting
+            .TrySetPendingValue(value, out problem))
         {
             throw new InvalidOperationException(problem?.Message);
         }
@@ -150,8 +162,10 @@ internal sealed class CoreHarness : IAsyncDisposable
         }
 
         Targets = new TargetRegistry(Commands.TargetKindNames, Commands.TargetKindResets, Messages);
-        CommandPipeline pipeline = new(new CommandPipelineParts(Commands, Targets, Messages, Gate, Time, LimitOf(BaseAppLimits.CommandsQueuePerTarget),
-            LimitOf(BaseAppLimits.CommandsParametersSize), LimitOf(BaseAppLimits.CommandsLogEntries), LimitOf(BaseAppLimits.CommandsLogEntrySize), Mode,
+        CommandPipeline pipeline = new(new CommandPipelineParts(Commands, Targets, Messages, Gate, Time, LimitOf(
+            BaseAppLimits.CommandsQueuePerTarget),
+            LimitOf(BaseAppLimits.CommandsParametersSize), LimitOf(BaseAppLimits.CommandsLogEntries), LimitOf(
+                BaseAppLimits.CommandsLogEntrySize), Mode,
             Containment, Journal, Identity.DisplayName));
         if (_BaseRegistered)
         {

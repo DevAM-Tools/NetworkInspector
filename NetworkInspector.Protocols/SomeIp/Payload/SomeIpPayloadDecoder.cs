@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp.Payload;
 
 /// <summary>
-/// The state of one payload decode: what is decoded, with which limits, and how far it got. A <c>ref struct</c> because it is
-/// created on the stack by the populator, passed by reference through the recursion, and never outlives the decode; it holds the
+/// The state of one payload decode: what is decoded, with which limits, and how far it got. A <c>ref struct</c> because
+/// it is
+/// created on the stack by the populator, passed by reference through the recursion, and never outlives the decode; it
+/// holds the
 /// payload memory but allocates nothing.
 /// <para>
-/// The two limits are trust-boundary limits (see <see cref="SomeIpLimits"/>): the nesting depth and the node count bound the work
-/// and the memory of a decode, whatever the description and the payload say. Reaching one is an expected failure, reported as a
-/// diagnostic that names the setting and the value, and it stops the decode: after a limit nothing is decoded any more, because
+/// The two limits are trust-boundary limits (see <see cref="SomeIpLimits"/>): the nesting depth and the node count
+/// bound the work
+/// and the memory of a decode, whatever the description and the payload say. Reaching one is an expected failure,
+/// reported as a
+/// diagnostic that names the setting and the value, and it stops the decode: after a limit nothing is decoded any more,
+/// because
 /// the position behind the cut-off value is unreliable.
 /// </para>
 /// </summary>
@@ -71,15 +77,18 @@ internal ref struct SomeIpDecodeState
     /// <summary>The number of containers that are open right now.</summary>
     internal int Depth;
 
-    /// <summary>The number of value and container nodes appended so far; diagnostics and metadata are not counted.</summary>
+    /// <summary>The number of value and container nodes appended so far; diagnostics and metadata are not
+    /// counted.</summary>
     internal int Nodes;
 
     /// <summary>True once a limit was reached: nothing is decoded any more.</summary>
     internal bool Stopped;
 
     /// <summary>
-    /// True once a diagnostic about missing or unusable bytes was appended. The first shortage is the cause and the later ones are its
-    /// consequences (every value behind a cut-off one is missing too, and so is the remainder behind a tag that hides the position of
+    /// True once a diagnostic about missing or unusable bytes was appended. The first shortage is the cause and the
+    /// later ones are its
+    /// consequences (every value behind a cut-off one is missing too, and so is the remainder behind a tag that hides
+    /// the position of
     /// the next one); one diagnostic per payload says it.
     /// </summary>
     internal bool DataShort;
@@ -92,22 +101,32 @@ internal ref struct SomeIpDecodeState
 }
 
 /// <summary>
-/// Decodes a payload into typed fields by walking the usage sites of a parameter list: base types, strings, arrays, structures,
+/// Decodes a payload into typed fields by walking the usage sites of a parameter list: base types, strings, arrays,
+/// structures,
 /// padding, and the diagnostics for everything that does not fit.
 /// <para>
-/// <b>Contract:</b> a decode never throws for any payload. Every failure becomes a child field <c>someip.payload.error</c> next to
-/// the node it concerns and a defined consumed count (what fits), so the siblings are decoded from a known position or, when the
-/// position is unknown, not at all. The bytes behind the last decoded value are shown as <c>someip.payload.unparsed</c>.
+/// <b>Contract:</b> a decode never throws for any payload. Every failure becomes a child field
+/// <c>someip.payload.error</c> next to
+/// the node it concerns and a defined consumed count (what fits), so the siblings are decoded from a known position or,
+/// when the
+/// position is unknown, not at all. The bytes behind the last decoded value are shown as
+/// <c>someip.payload.unparsed</c>.
 /// </para>
 /// <para>
-/// <b>Why recursion with a depth limit:</b> a description may nest types and the payload may repeat them, so the recursion depth
-/// is attacker-influenced; the limit <c>someip.max_type_depth</c> bounds the stack use of one decode. The compiler already bounds
-/// the depth of the description itself, the limit here bounds what a decode is willing to follow. Rejected alternative: an explicit
-/// stack, which would replace the call stack with a heap allocation per decode to protect against a depth the setting already caps.
+/// <b>Why recursion with a depth limit:</b> a description may nest types and the payload may repeat them, so the
+/// recursion depth
+/// is attacker-influenced; the limit <c>someip.max_type_depth</c> bounds the stack use of one decode. The compiler
+/// already bounds
+/// the depth of the description itself, the limit here bounds what a decode is willing to follow. Rejected alternative:
+/// an explicit
+/// stack, which would replace the call stack with a heap allocation per decode to protect against a depth the setting
+/// already caps.
 /// </para>
 /// <para>
-/// <b>Why a node budget:</b> an array of one-byte elements turns every payload byte into a field; a 64 MiB message would append
-/// 64 million fields. The budget <c>someip.max_payload_nodes</c> bounds the fields of one decode, and the host's own cap per
+/// <b>Why a node budget:</b> an array of one-byte elements turns every payload byte into a field; a 64 MiB message
+/// would append
+/// 64 million fields. The budget <c>someip.max_payload_nodes</c> bounds the fields of one decode, and the host's own
+/// cap per
 /// packet is a second line behind it.
 /// </para>
 /// <para><b>Thread-safety:</b> stateless; all state lives in the <see cref="SomeIpDecodeState"/> of the call.</para>
@@ -138,21 +157,24 @@ internal static class SomeIpPayloadDecoder
         int end = state.Data.Length;
         int offset = 0;
 
-        // A TLV list finds its members by the data id of their tags, in any order; there is no position to miss, so an absent
+        // A TLV list finds its members by the data id of their tags, in any order; there is no position to miss, so an
+        // absent
         // member is no anomaly. The walk returns how far it got, and the rest is the remainder below.
         if (list.IsTlv)
         {
             offset = _WalkTlv(in parent, ref state, list.ById, 0, end);
         }
 
-        // A sequential list decodes its parameters one after the other; the position after one is the start of the next. A list
+        // A sequential list decodes its parameters one after the other; the position after one is the start of the
+        // next. A list
         // without parameters decodes nothing and leaves the whole payload as the remainder.
         for (int i = 0; i < list.SitesCount && !state.Stopped && !list.IsTlv; i++)
         {
             int siteIndex = list.SitesStart + i;
             if (offset >= end)
             {
-                // The payload ends exactly before a parameter: the sender left it out, or an earlier shortage already said so.
+                // The payload ends exactly before a parameter: the sender left it out, or an earlier shortage already
+                // said so.
                 if (!state.DataShort)
                 {
                     state.DataShort = true;
@@ -170,7 +192,8 @@ internal static class SomeIpPayloadDecoder
             offset += _DecodeSite(in parent, ref state, siteIndex, offset, end, supplied: -1, element: -1);
         }
 
-        // What no parameter used is shown, never dropped: the description may be older than the sender, and the bytes may be the
+        // What no parameter used is shown, never dropped: the description may be older than the sender, and the bytes
+        // may be the
         // next field of a newer version. After a limit the count is already explained by the limit diagnostic.
         if (offset < end)
         {
@@ -197,12 +220,14 @@ internal static class SomeIpPayloadDecoder
     /// <param name="state">The decode state.</param>
     /// <param name="siteIndex">Index of the site in the model.</param>
     /// <param name="offset">Start of the value in the payload.</param>
-    /// <param name="end">Exclusive end of the range the value may use: the payload, or the extent of the enclosing container.</param>
+    /// <param name="end">Exclusive end of the range the value may use: the payload, or the extent of the enclosing
+    /// container.</param>
     /// <param name="supplied">
     /// The byte length of the value when an enclosing tag fixed it (no inline length field is read then), otherwise -1.
     /// </param>
     /// <param name="element">The index of the value in its array for the display text, otherwise -1.</param>
-    /// <returns>The number of bytes the value used, including its padding; never more than <c>end - offset</c>.</returns>
+    /// <returns>The number of bytes the value used, including its padding; never more than
+    /// <c>end - offset</c>.</returns>
     private static int _DecodeSite(
         in MutField parent,
         ref SomeIpDecodeState state,
@@ -219,7 +244,8 @@ internal static class SomeIpPayloadDecoder
 
         SomeIpUsageSite site = state.Model.Sites.Span[siteIndex];
 
-        // The limits come first: nothing is appended for a value that would exceed them, and the decode stops, because the
+        // The limits come first: nothing is appended for a value that would exceed them, and the decode stops, because
+        // the
         // position behind a value that was not decoded is unknown.
         if (state.Nodes >= state.MaxNodes)
         {
@@ -237,8 +263,10 @@ internal static class SomeIpPayloadDecoder
             return 0;
         }
 
-        // A site whose entry is broken (invalid or repeated name) has no field. The decode stops here: the length of the value is
-        // only known by trusting the broken entry, and a guessed length would decode the following values from the wrong bytes.
+        // A site whose entry is broken (invalid or repeated name) has no field. The decode stops here: the length of
+        // the value is
+        // only known by trusting the broken entry, and a guessed length would decode the following values from the
+        // wrong bytes.
         // What is left is shown as unparsed by DecodeList.
         if (site.Defect.Length > 0)
         {
@@ -246,7 +274,8 @@ internal static class SomeIpPayloadDecoder
             return 0;
         }
 
-        // A dangling reference or a type the compiler could not build has no decoder. It consumes nothing, so the siblings behind
+        // A dangling reference or a type the compiler could not build has no decoder. It consumes nothing, so the
+        // siblings behind
         // it are decoded as if it were absent; the marker names the missing type.
         if (site.TypeIndex < 0)
         {
@@ -258,10 +287,13 @@ internal static class SomeIpPayloadDecoder
 
         SomeIpTypeInfo type = state.Model.Types.Span[site.TypeIndex];
 
-        // A value of a known extent of zero bytes has no content to read. A string, an array and a structure show as empty
-        // containers by their own rules; every other type shows an empty node, so that a sender that sent the member without a
+        // A value of a known extent of zero bytes has no content to read. A string, an array and a structure show as
+        // empty
+        // containers by their own rules; every other type shows an empty node, so that a sender that sent the member
+        // without a
         // value is visible and not mistaken for one that left the member out.
-        if (supplied == 0 && type.Category is not (SomeIpTypeCategory.Array or SomeIpTypeCategory.Structure or SomeIpTypeCategory.TlvStructure)
+        if (supplied == 0 && type.Category is not (SomeIpTypeCategory.Array or SomeIpTypeCategory
+            .Structure or SomeIpTypeCategory.TlvStructure)
             && !(type.Category == SomeIpTypeCategory.Base && type.Primitive == SomeIpPrimitive.String))
         {
             _DecodeEmpty(in parent, ref state, site, element);
@@ -304,7 +336,8 @@ internal static class SomeIpPayloadDecoder
     }
 
     /// <summary>Skips the alignment bytes behind a value and, in the metadata view, shows them.</summary>
-    private static int _Pad(in MutField parent, ref SomeIpDecodeState state, SomeIpUsageSite site, SomeIpTypeInfo type, int position, int end)
+    private static int _Pad(in MutField parent, ref SomeIpDecodeState state, SomeIpUsageSite site, SomeIpTypeInfo type,
+        int position, int end)
     {
         // The site wins over the type: the same type can be aligned differently where it is used.
         int pad = site.PadTo != 0
@@ -345,7 +378,8 @@ internal static class SomeIpPayloadDecoder
         if (available < width)
         {
             // Everything that is left belongs to the cut-off value; nothing can follow it.
-            _Short(in parent, ref state, string.Create(CultureInfo.InvariantCulture, $"'{site.UiName}' ({type.Name}) needs {width} bytes but only {available} remain."));
+            _Short(in parent, ref state, string.Create(CultureInfo.InvariantCulture,
+                $"'{site.UiName}' ({type.Name}) needs {width} bytes but only {available} remain."));
             return Math.Max(available, 0);
         }
 
@@ -366,7 +400,8 @@ internal static class SomeIpPayloadDecoder
                 _ = value <= long.MaxValue && type.Lookup is not null && type.Lookup.TryGetValue((long)value, out name);
                 node = element < 0 && name is null
                     ? parent.Append(fieldId, FieldValue.NewU64(value))
-                    : parent.AppendWithCustomText(fieldId, FieldValue.NewU64(value), new ElementPrefix(element), new NumberText(name, false, 0, value));
+                    : parent.AppendWithCustomText(fieldId, FieldValue.NewU64(value), new ElementPrefix(element),
+                        new NumberText(name, false, 0, value));
                 break;
             }
 
@@ -380,7 +415,8 @@ internal static class SomeIpPayloadDecoder
                 _ = type.Lookup is not null && type.Lookup.TryGetValue(value, out name);
                 node = element < 0 && name is null
                     ? parent.Append(fieldId, FieldValue.NewI64(value))
-                    : parent.AppendWithCustomText(fieldId, FieldValue.NewI64(value), new ElementPrefix(element), new NumberText(name, true, value, 0));
+                    : parent.AppendWithCustomText(fieldId, FieldValue.NewI64(value), new ElementPrefix(element),
+                        new NumberText(name, true, value, 0));
                 break;
             }
 
@@ -388,9 +424,11 @@ internal static class SomeIpPayloadDecoder
             {
                 float value = BitConverter.Int32BitsToSingle(unchecked((int)_ReadUnsigned(bytes, little)));
 
-                // The field holds the value widened to a double, which is exact; the text shows the shortest text of the single so
+                // The field holds the value widened to a double, which is exact; the text shows the shortest text of
+                // the single so
                 // that 0.1 reads as 0.1 and not as 0.10000000149011612.
-                node = parent.AppendWithCustomText(fieldId, FieldValue.NewF64(value), new ElementPrefix(element), new SingleText(value));
+                node = parent.AppendWithCustomText(fieldId, FieldValue.NewF64(value), new ElementPrefix(element),
+                    new SingleText(value));
                 break;
             }
 
@@ -405,11 +443,13 @@ internal static class SomeIpPayloadDecoder
 
             case SomeIpPrimitive.Bool:
             {
-                // One byte; zero is false and every other value is true, the usual reading of a byte that is not exactly 0 or 1.
+                // One byte; zero is false and every other value is true, the usual reading of a byte that is not
+                // exactly 0 or 1.
                 bool value = bytes[0] != 0;
                 node = element < 0
                     ? parent.Append(fieldId, FieldValue.NewBool(value))
-                    : parent.AppendWithCustomText(fieldId, FieldValue.NewBool(value), new ElementPrefix(element), value);
+                    : parent.AppendWithCustomText(fieldId, FieldValue.NewBool(value), new ElementPrefix(element),
+                        value);
                 break;
             }
 
@@ -419,7 +459,8 @@ internal static class SomeIpPayloadDecoder
                 Uuid value = Uuid.FromBytes(bytes);
                 node = element < 0
                     ? parent.Append(fieldId, FieldValue.NewUuid(value))
-                    : parent.AppendWithCustomText(fieldId, FieldValue.NewUuid(value), new ElementPrefix(element), value);
+                    : parent.AppendWithCustomText(fieldId, FieldValue.NewUuid(value), new ElementPrefix(element),
+                        value);
                 break;
             }
         }
@@ -447,7 +488,8 @@ internal static class SomeIpPayloadDecoder
     /// <summary>Reads up to 8 bytes as an unsigned number in the given byte order.</summary>
     private static ulong _ReadUnsigned(ReadOnlySpan<byte> bytes, bool little)
     {
-        // One loop for every width: the most significant byte is first in network order and last in little-endian order.
+        // One loop for every width: the most significant byte is first in network order and last in little-endian
+        // order.
         ulong value = 0;
         for (int i = 0; i < bytes.Length; i++)
         {
@@ -476,8 +518,10 @@ internal static class SomeIpPayloadDecoder
     #region Length fields
 
     /// <summary>
-    /// Reads a length field of 1, 2 or 4 bytes. The field is untrusted: it is returned as a long, so a 4-byte value above
-    /// <see cref="int.MaxValue"/> is still a plain comparison against the bytes that remain and can never wrap into a small number.
+    /// Reads a length field of 1, 2 or 4 bytes. The field is untrusted: it is returned as a long, so a 4-byte value
+    /// above
+    /// <see cref="int.MaxValue"/> is still a plain comparison against the bytes that remain and can never wrap into a
+    /// small number.
     /// </summary>
     /// <returns>False when fewer than <paramref name="size"/> bytes remain (a diagnostic was appended).</returns>
     private static bool _TryReadLength(
@@ -514,10 +558,12 @@ internal static class SomeIpPayloadDecoder
     }
 
     /// <summary>
-    /// Clamps a declared extent to the bytes that remain and says so once. The declaration is the sender's claim; the bytes that
+    /// Clamps a declared extent to the bytes that remain and says so once. The declaration is the sender's claim; the
+    /// bytes that
     /// are there are the facts.
     /// </summary>
-    private static int _ClampExtent(in MutField parent, ref SomeIpDecodeState state, SomeIpUsageSite site, long declared, int available)
+    private static int _ClampExtent(in MutField parent, ref SomeIpDecodeState state, SomeIpUsageSite site,
+        long declared, int available)
     {
         if (declared <= available)
         {
@@ -559,7 +605,8 @@ internal static class SomeIpPayloadDecoder
         }
         else
         {
-            // The type's own size wins over the member's: the same string type keeps its length field wherever it is used,
+            // The type's own size wins over the member's: the same string type keeps its length field wherever it is
+            // used,
             // while a type without an opinion follows the member.
             int size = type.LengthSizeOverride > 0
                 ? type.LengthSizeOverride
@@ -613,7 +660,8 @@ internal static class SomeIpPayloadDecoder
         int supplied,
         int element)
     {
-        // The element site is the single child of the array site; a description error that left it out leaves nothing to decode.
+        // The element site is the single child of the array site; a description error that left it out leaves nothing
+        // to decode.
         if (site.ChildrenCount != 1)
         {
             _Error(in parent, ref state, string.Create(
@@ -646,17 +694,22 @@ internal static class SomeIpPayloadDecoder
 
         state.Nodes++;
 
-        // A fixed array knows its text up front. A variable one learns its count only after the elements are decoded, so it is
-        // appended with a deferred text over an ArrayText that the code below completes: the text is final at append (field
-        // observers and value caches see the node then and nothing replaces the text later), and nothing is formatted or
+        // A fixed array knows its text up front. A variable one learns its count only after the elements are decoded,
+        // so it is
+        // appended with a deferred text over an ArrayText that the code below completes: the text is final at append
+        // (field
+        // observers and value caches see the node then and nothing replaces the text later), and nothing is formatted
+        // or
         // allocated when nobody wants the text. Rejected alternative: appending the plain word "array" and calling
-        // SetCustomText after the loop — a tree-free consumer never sees that change, and this code runs in a lazy populator,
+        // SetCustomText after the loop — a tree-free consumer never sees that change, and this code runs in a lazy
+        // populator,
         // usually after seal, where a text change would race with readers.
         ArrayText? variableText = null;
         MutField node;
         if (fixedCount)
         {
-            node = parent.AppendWithCustomText(site.FieldId, FieldValue.None, new ElementPrefix(element), "array (fixed ", type.FixedCount, ")");
+            node = parent.AppendWithCustomText(site.FieldId, FieldValue.None, new ElementPrefix(element), "array (fixed ", type
+                .FixedCount, ")");
         }
         else if (parent.WantsCustomText(site.FieldId))
         {
@@ -678,8 +731,10 @@ internal static class SomeIpPayloadDecoder
             }
         }
 
-        // The elements. A fixed array decodes exactly its count; a variable one decodes until its extent is used. An element that
-        // uses no bytes (an empty structure) would repeat forever on a variable array, so it ends the array with a diagnostic.
+        // The elements. A fixed array decodes exactly its count; a variable one decodes until its extent is used. An
+        // element that
+        // uses no bytes (an empty structure) would repeat forever on a variable array, so it ends the array with a
+        // diagnostic.
         state.Depth++;
         int count = 0;
         while (!state.Stopped)
@@ -725,9 +780,12 @@ internal static class SomeIpPayloadDecoder
         state.Depth--;
         _CheckElementBounds(in node, ref state, site, type, count);
 
-        // Completes the deferred text. The count is final here, on every path that leaves the element loop (a limit stops the
-        // loop, it does not return), and before the populator or the parse returns, so no reader can evaluate the text earlier
-        // than the sealed packet allows — and a reader that does see it earlier gets the placeholder "array", never a torn text.
+        // Completes the deferred text. The count is final here, on every path that leaves the element loop (a limit
+        // stops the
+        // loop, it does not return), and before the populator or the parse returns, so no reader can evaluate the text
+        // earlier
+        // than the sealed packet allows — and a reader that does see it earlier gets the placeholder "array", never a
+        // torn text.
         variableText?.Count = count;
 
         if (state.Metadata)
@@ -735,8 +793,10 @@ internal static class SomeIpPayloadDecoder
             _ = node.Append(state.Ids.ArrayCount, FieldValue.NewU64((ulong)count));
         }
 
-        // A length field or a tag fixed the extent, so the array owns all of it even when its elements used less. A fixed array
-        // without a length field owns what its elements used. After a limit the position is unknown: only what was decoded counts.
+        // A length field or a tag fixed the extent, so the array owns all of it even when its elements used less. A
+        // fixed array
+        // without a length field owns what its elements used. After a limit the position is unknown: only what was
+        // decoded counts.
         return state.Stopped || (fixedCount && supplied < 0)
             ? cursor - offset
             : arrayEnd - offset;
@@ -758,7 +818,8 @@ internal static class SomeIpPayloadDecoder
     }
 
     /// <summary>Reports an element count outside the bounds of the description; the elements stay visible.</summary>
-    private static void _CheckElementBounds(in MutField node, ref SomeIpDecodeState state, SomeIpUsageSite site, SomeIpTypeInfo type, int count)
+    private static void _CheckElementBounds(in MutField node, ref SomeIpDecodeState state, SomeIpUsageSite site,
+        SomeIpTypeInfo type, int count)
     {
         if (type.MinElements >= 0 && count < type.MinElements)
         {
@@ -824,7 +885,8 @@ internal static class SomeIpPayloadDecoder
         string kind = tlv
             ? "tlv struct "
             : "struct ";
-        MutField node = parent.AppendWithCustomText(site.FieldId, FieldValue.None, new ElementPrefix(element), kind, type.Name);
+        MutField node = parent.AppendWithCustomText(site.FieldId, FieldValue.None, new ElementPrefix(element), kind,
+            type.Name);
         if (state.Metadata)
         {
             string typeKind = tlv
@@ -837,7 +899,8 @@ internal static class SomeIpPayloadDecoder
             }
         }
 
-        // A structure of a tag-fixed length of zero has no members on the wire; it is an empty node and nothing is missing.
+        // A structure of a tag-fixed length of zero has no members on the wire; it is an empty node and nothing is
+        // missing.
         int membersStart = cursor;
         if (supplied == 0)
         {
@@ -857,7 +920,8 @@ internal static class SomeIpPayloadDecoder
                 int memberSite = site.ChildrenStart + i;
                 if (cursor >= structEnd)
                 {
-                    // The declared extent (or the data) is used up before the member: it does not fit, and neither do the ones behind it.
+                    // The declared extent (or the data) is used up before the member: it does not fit, and neither do
+                    // the ones behind it.
                     SomeIpUsageSite member = state.Model.Sites.Span[memberSite];
                     if (hasExtent)
                     {
@@ -894,8 +958,10 @@ internal static class SomeIpPayloadDecoder
     /// <summary>
     /// Decodes a union: a length field, a type selector, and the alternative the selector names.
     /// <para>
-    /// Wire layout: <c>[length][selector][value]</c>; the length counts the selector and the value, so a union with selector 0
-    /// (empty) has a length of the selector's size and no value. Rejected alternative: treating the length as the value's length
+    /// Wire layout: <c>[length][selector][value]</c>; the length counts the selector and the value, so a union with
+    /// selector 0
+    /// (empty) has a length of the selector's size and no value. Rejected alternative: treating the length as the
+    /// value's length
     /// alone, which would make an empty union the only one whose length is smaller than its selector.
     /// </para>
     /// </summary>
@@ -918,7 +984,8 @@ internal static class SomeIpPayloadDecoder
         }
         else
         {
-            if (!_TryReadLength(in parent, ref state, site, cursor, end, type.UnionLengthSize, little: false, out lengthRead))
+            if (!_TryReadLength(in parent, ref state, site, cursor, end, type.UnionLengthSize, little: false,
+                out lengthRead))
             {
                 return Math.Max(end - offset, 0);
             }
@@ -931,11 +998,16 @@ internal static class SomeIpPayloadDecoder
 
         state.Nodes++;
 
-        // The selector is read before the node is appended, because the node's text depends on it ("(empty)" for selector 0) and
-        // custom text is final at append: a field observer or value cache sees the node when it is appended and never sees a
-        // later change. Reading first costs nothing extra; only the diagnostic for a too-short union moves below the append (it
-        // needs the node as its parent). Rejected alternative: appending "union X" and replacing the text afterwards — that is a
-        // text change a tree-free consumer never sees, and after seal (this code runs in a lazy populator) it would be a data race.
+        // The selector is read before the node is appended, because the node's text depends on it ("(empty)" for
+        // selector 0) and
+        // custom text is final at append: a field observer or value cache sees the node when it is appended and never
+        // sees a
+        // later change. Reading first costs nothing extra; only the diagnostic for a too-short union moves below the
+        // append (it
+        // needs the node as its parent). Rejected alternative: appending "union X" and replacing the text afterwards —
+        // that is a
+        // text change a tree-free consumer never sees, and after seal (this code runs in a lazy populator) it would be
+        // a data race.
         int selectorSize = type.UnionTypeSize;
         bool selectorReadable = unionEnd - cursor >= selectorSize;
         ulong selector = selectorReadable
@@ -969,16 +1041,19 @@ internal static class SomeIpPayloadDecoder
             _ = node.Append(state.Ids.UnionType, FieldValue.NewU64(selector));
         }
 
-        // Selector 0 is the empty union: no alternative is set, and nothing follows the selector. Its text was set at append.
+        // Selector 0 is the empty union: no alternative is set, and nothing follows the selector. Its text was set at
+        // append.
         if (empty)
         {
             return unionEnd - offset;
         }
 
         state.Depth++;
-        if (selector <= uint.MaxValue && site.ChildByKey is { } alternatives && alternatives.TryGetValue((uint)selector, out int alternative))
+        if (selector <= uint.MaxValue && site.ChildByKey is { } alternatives && alternatives.TryGetValue((uint)selector,
+            out int alternative))
         {
-            // The alternative decodes inside the declared extent, with its own length rules: a string alternative reads its own
+            // The alternative decodes inside the declared extent, with its own length rules: a string alternative reads
+            // its own
             // length field, which is why the union does not supply a length.
             _ = _DecodeSite(in node, ref state, alternative, cursor, unionEnd, supplied: -1, element: -1);
         }
@@ -1031,7 +1106,8 @@ internal static class SomeIpPayloadDecoder
             _AppendType(in node, ref state, string.Create(CultureInfo.InvariantCulture, $"bitfield {type.Bits} bits"));
         }
 
-        // The named bits. A bit key beyond the width cannot occur (the compiler dropped it); the shift is guarded all the same
+        // The named bits. A bit key beyond the width cannot occur (the compiler dropped it); the shift is guarded all
+        // the same
         // because the model is data, and a shift by 64 or more would silently repeat bit 0.
         ReadOnlySpan<SomeIpUsageSite> sites = state.Model.Sites.Span;
         for (int i = 0; i < site.ChildrenCount; i++)
@@ -1050,15 +1126,18 @@ internal static class SomeIpPayloadDecoder
     #region TLV
 
     /// <summary>
-    /// Walks the tagged members of a TLV list or structure until the range is used up, a limit is reached, or a tag makes the rest
+    /// Walks the tagged members of a TLV list or structure until the range is used up, a limit is reached, or a tag
+    /// makes the rest
     /// unreadable.
     /// </summary>
     /// <param name="parent">The node that receives the member nodes.</param>
     /// <param name="state">The decode state.</param>
-    /// <param name="byId">Data id to the index of the member site; <see langword="null"/> when the list has no members.</param>
+    /// <param name="byId">Data id to the index of the member site; <see langword="null"/> when the list has no
+    /// members.</param>
     /// <param name="start">Offset of the first tag.</param>
     /// <param name="end">Exclusive end of the range.</param>
-    /// <returns>The bytes used from <paramref name="start"/>; a value below the range when the walk stopped early.</returns>
+    /// <returns>The bytes used from <paramref name="start"/>; a value below the range when the walk stopped
+    /// early.</returns>
     private static int _WalkTlv(
         in MutField parent,
         ref SomeIpDecodeState state,
@@ -1069,7 +1148,8 @@ internal static class SomeIpPayloadDecoder
         int position = start;
         while (!state.Stopped && end - position >= 2)
         {
-            // The budget is checked per tag, not only per decoded value: an unknown member costs a node as well, and a payload of
+            // The budget is checked per tag, not only per decoded value: an unknown member costs a node as well, and a
+            // payload of
             // nothing but short unknown tags would otherwise be free.
             if (state.Nodes >= state.MaxNodes)
             {
@@ -1085,8 +1165,10 @@ internal static class SomeIpPayloadDecoder
             int siteIndex = -1;
             bool known = byId is not null && byId.TryGetValue(tag.DataId, out siteIndex);
 
-            // A member whose entry is broken (invalid or repeated name) ends the walk at its tag, for the reason given at
-            // _DecodeSite: its extent would be read through a type nobody can trust. The bytes from the tag on stay unparsed.
+            // A member whose entry is broken (invalid or repeated name) ends the walk at its tag, for the reason given
+            // at
+            // _DecodeSite: its extent would be read through a type nobody can trust. The bytes from the tag on stay
+            // unparsed.
             if (known && state.Model.Sites.Span[siteIndex].Defect.Length > 0)
             {
                 _Stop(in parent, ref state, state.Model.Sites.Span[siteIndex].Defect);
@@ -1103,10 +1185,12 @@ internal static class SomeIpPayloadDecoder
                 }
             }
 
-            // The extent of the value. A tag whose extent cannot be known ends the walk at that tag: the bytes from it on are the
+            // The extent of the value. A tag whose extent cannot be known ends the walk at that tag: the bytes from it
+            // on are the
             // caller's remainder, because the position of the next tag is unknowable.
             SomeIpTlvExtent extent = SomeIpTlv.TryGetExtent(
-                in tag, data[afterTag..end], memberType, in state.Transform, out int lengthFieldSize, out long valueLength);
+                in tag, data[afterTag..end], memberType, in state.Transform, out int lengthFieldSize,
+                    out long valueLength);
             if (extent == SomeIpTlvExtent.NoLengthField)
             {
                 _Error(in parent, ref state, string.Create(
@@ -1124,7 +1208,8 @@ internal static class SomeIpPayloadDecoder
                 return end - start;
             }
 
-            // The value must fit into what is left; what does not fit is clamped and said once, and the walk ends with it.
+            // The value must fit into what is left; what does not fit is clamped and said once, and the walk ends with
+            // it.
             int valueStart = afterTag + lengthFieldSize;
             long room = (long)end - valueStart;
             bool cut = valueLength > room;
@@ -1139,7 +1224,8 @@ internal static class SomeIpPayloadDecoder
             int valueEnd = valueStart + (int)valueLength;
             if (known)
             {
-                // A value under wire type 4 to 7 has a length from the tag; one under 0 to 3 has the size of its wire type.
+                // A value under wire type 4 to 7 has a length from the tag; one under 0 to 3 has the size of its wire
+                // type.
                 if (state.Metadata)
                 {
                     state.Tag = tag;
@@ -1154,10 +1240,12 @@ internal static class SomeIpPayloadDecoder
             }
             else
             {
-                // A member the description does not define: its bytes stay visible and the walk goes on, so that a newer sender's
+                // A member the description does not define: its bytes stay visible and the walk goes on, so that a
+                // newer sender's
                 // members do not hide the members that are known.
                 state.Nodes++;
-                _ = parent.Append(state.Ids.TlvUnknown, FieldValue.NewBytes(state.Data.Slice(valueStart, valueEnd - valueStart)));
+                _ = parent.Append(state.Ids.TlvUnknown, FieldValue.NewBytes(state.Data.Slice(valueStart, valueEnd
+                    - valueStart)));
                 _Error(in parent, ref state, string.Create(
                     CultureInfo.InvariantCulture,
                     $"The data id {tag.DataId} (wire type {tag.WireType}) is not defined by the description; its {valueEnd - valueStart} bytes are shown unparsed."));
@@ -1222,7 +1310,8 @@ internal static class SomeIpPayloadDecoder
         _Error(in parent, ref state, text);
     }
 
-    /// <summary>Appends the type description of a node (metadata view), and the tag of the TLV member it belongs to.</summary>
+    /// <summary>Appends the type description of a node (metadata view), and the tag of the TLV member it belongs
+    /// to.</summary>
     private static void _AppendType(in MutField node, ref SomeIpDecodeState state, string text)
     {
         _ = node.Append(state.Ids.Type, FieldValue.NewString(text));
@@ -1236,7 +1325,8 @@ internal static class SomeIpPayloadDecoder
 
     #region Display parts
 
-    // Display parts are small value types whose ToString builds the text on first read. The parts API of the field append takes
+    // Display parts are small value types whose ToString builds the text on first read. The parts API of the field
+    // append takes
     // them as they are, so a decode whose texts nobody reads formats nothing.
 
     /// <summary>The "[i] " prefix of an array element; empty for a value that is no element.</summary>
@@ -1249,13 +1339,18 @@ internal static class SomeIpPayloadDecoder
 
     /// <summary>
     /// The text of a variable-length array, completed after its elements are decoded. The array node is appended with a
-    /// deferred text over this object (the generic <c>AppendWithCustomText</c> formats its argument with <see cref="ToString"/>
-    /// on first read), because custom text must be final at append (observers and value caches see the node then) while the
-    /// element count is known only after the element loop. The decoder sets <see cref="Count"/> before the parse of the payload
+    /// deferred text over this object (the generic <c>AppendWithCustomText</c> formats its argument with
+    /// <see cref="ToString"/>
+    /// on first read), because custom text must be final at append (observers and value caches see the node then) while
+    /// the
+    /// element count is known only after the element loop. The decoder sets <see cref="Count"/> before the parse of the
+    /// payload
     /// returns; readers evaluate the text later (the tree on first read, an observer in its end-of-packet call).
     /// <para>
-    /// Allocated only when somebody wants the text (<see cref="MutField.WantsCustomText"/>): one small object per array node,
-    /// plus the box that the deferred text allocates. Not thread-safe by itself: written once by the decoding thread before the
+    /// Allocated only when somebody wants the text (<see cref="MutField.WantsCustomText"/>): one small object per array
+    /// node,
+    /// plus the box that the deferred text allocates. Not thread-safe by itself: written once by the decoding thread
+    /// before the
     /// packet is sealed (or before a lazy populator hands the subtree to readers), read afterwards.
     /// </para>
     /// </summary>
@@ -1264,7 +1359,8 @@ internal static class SomeIpPayloadDecoder
         /// <summary>Element count; -1 until the element loop finished.</summary>
         internal int Count { get; set; } = -1;
 
-        /// <summary>The final text like the former late text; a read before completion shows the placeholder "array".</summary>
+        /// <summary>The final text like the former late text; a read before completion shows the placeholder
+        /// "array".</summary>
         public override string ToString() => Count < 0
             ? "array"
             : _ArrayText(element, Count);

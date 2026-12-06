@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Asc;
 
@@ -172,8 +173,10 @@ internal sealed class AscEthernetParserTests
     [Arguments("00112233\r", false)]
     public async Task EndsPacketFollowsTheHexScan(string line, bool? expected)
     {
-        // "00112233 4455": a hex payload line written with blanks. Its first group is all decimal digits, but a timestamp
-        // has a decimal point, so the line is a continuation and the packet goes on; EndsPacket must say the same as the
+        // "00112233 4455": a hex payload line written with blanks. Its first group is all decimal digits, but a
+        // timestamp
+        // has a decimal point, so the line is a continuation and the packet goes on; EndsPacket must say the same as
+        // the
         // hex scan.
         // Arrange
         byte[] bytes = Encoding.Latin1.GetBytes(line);

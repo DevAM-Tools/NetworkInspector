@@ -1,26 +1,37 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The table form of the base list pages Messages, Jobs, Commands, and Plugins: where all columns fit, one heading row names
-/// each column and every column starts at one x in every entry; a cut cell shows its full value in a tooltip; on a phone the same pages
+/// <summary>The table form of the base list pages Messages, Jobs, Commands, and Plugins: where all columns fit, one
+/// heading row names
+/// each column and every column starts at one x in every entry; a cut cell shows its full value in a tooltip; on a
+/// phone the same pages
 /// show cards; at 1280 px beside the expanded rail no entry paints outside its list.</summary>
-/// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it; the phone is a touch context of
-/// the same browser. Sync: the hooks of Lists/EntryList.razor (ni-entry-list, ni-entry-headrow with role=columnheader and data-column,
-/// ni-entry, ni-entry-stripe, ni-entry-state, ni-entry-head, ni-entry-title, ni-entry-fact with data-fact-index, ni-entry-fact-name,
-/// ni-entry-progress, ni-entry-tools), the agent test plugin's <c>test.messages.raise</c> and <c>test.job.make</c>, and the column titles
+/// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it; the phone is a
+/// touch context of
+/// the same browser.
+/// Sync: the hooks of Lists/EntryList.razor (ni-entry-list, ni-entry-headrow with role=columnheader and data-column,
+/// ni-entry, ni-entry-stripe, ni-entry-state, ni-entry-head, ni-entry-title, ni-entry-fact with data-fact-index,
+/// ni-entry-fact-name,
+/// ni-entry-progress, ni-entry-tools), the agent test plugin's <c>test.messages.raise</c> and <c>test.job.make</c>, and
+/// the column titles
 /// of BaseTexts (<c>Column</c>, <c>FactName…</c>) named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and every base list page at two widths.
 public sealed class EntryTableTests : JourneyTest
 {
     #region Hooks and shared steps
 
-    /// <summary>The text of the long message, longer than the main column of a 1920 px window, so its cell is cut (under the
+    /// <summary>The text of the long message, longer than the main column of a 1920 px window, so its cell is cut
+    /// (under the
     /// tooltip's 600 characters).</summary>
     private static readonly string _LongText = "Entry table long message " + string.Concat(Enumerable.Repeat("with many words that never end ", 12)).TrimEnd();
 
-    /// <summary>The headings each page shows in English, in column order. Sync: <c>BaseTexts.Column</c> (state, type, message, job, command,
-    /// uiName, progress, kinds, license, contributions, loadTime) and the fact names <c>FactNameCount</c>, <c>FactNameArrivals</c>,
+    /// <summary>
+    /// The headings each page shows in English, in column order. Sync: <c>BaseTexts.Column</c> (state, type, message,
+    /// job, command,
+    /// uiName, progress, kinds, license, contributions, loadTime) and the fact names <c>FactNameCount</c>,
+    /// <c>FactNameArrivals</c>,
     /// <c>FactNameDuration</c>, <c>FactNameTime</c>, <c>FactNameOrigin</c>.</summary>
     private static readonly (string Page, string[] Headings)[] _Pages =
     [
@@ -30,9 +41,12 @@ public sealed class EntryTableTests : JourneyTest
         ("plugins", ["State", "Plugin", "Kinds", "License", "Contributions", "Load time"]),
     ];
 
-    /// <summary>The table of one page as JSON: the shown heading texts (the cells with role columnheader), the count of shown entries,
-    /// and one problem per cell whose left edge differs by more than half a pixel from its heading-row cell. Each cell of the heading row
-    /// names its column by <c>data-column</c>: <c>stripe</c>, <c>expand</c>, <c>state</c>, <c>title</c>, <c>fact-{n}</c>,
+    /// <summary>The table of one page as JSON: the shown heading texts (the cells with role columnheader), the count of
+    /// shown entries,
+    /// and one problem per cell whose left edge differs by more than half a pixel from its heading-row cell. Each cell
+    /// of the heading row
+    /// names its column by <c>data-column</c>: <c>stripe</c>, <c>expand</c>, <c>state</c>, <c>title</c>,
+    /// <c>fact-{n}</c>,
     /// <c>progress</c>, <c>tools</c> (the stripe, expand, and More cells have no title).</summary>
     private const string _TableScript = """
         (root) => {
@@ -64,7 +78,8 @@ public sealed class EntryTableTests : JourneyTest
         }
         """;
 
-    /// <summary>The form of one page on a phone as JSON: the shown headings, whether the page scrolls sideways, and the shown names of the
+    /// <summary>The form of one page on a phone as JSON: the shown headings, whether the page scrolls sideways, and the
+    /// shown names of the
     /// facts of its entries (a card leads each fact by its name).</summary>
     private const string _CardScript = """
         (root) => {
@@ -121,8 +136,10 @@ public sealed class EntryTableTests : JourneyTest
         return list;
     }
 
-    /// <summary>Starts the sample with the agent test plugin and seeds two entries per page: a long warning and an info on Messages, a
-    /// job at 40 % and a failed one on Jobs, the calls that seeded them (ok) and a refused call on Commands; Plugins lists the sample's
+    /// <summary>Starts the sample with the agent test plugin and seeds two entries per page: a long warning and an info
+    /// on Messages, a
+    /// job at 40 % and a failed one on Jobs, the calls that seeded them (ok) and a refused call on Commands; Plugins
+    /// lists the sample's
     /// plugins.</summary>
     /// <returns>The sample.</returns>
     private static async Task<UiSample> _StartWithEntriesAsync()
@@ -155,7 +172,8 @@ public sealed class EntryTableTests : JourneyTest
         foreach ((string pageId, string[] headings) in _Pages)
         {
             ILocator list = await _OpenAsync(Page, sample, pageId);
-            TableParts table = JsonSerializer.Deserialize<TableParts>(await list.EvaluateAsync<string>(_TableScript), _Json)!; // Non-null: an object.
+            TableParts table = JsonSerializer.Deserialize<TableParts>(await list.EvaluateAsync<string>(_TableScript),
+                _Json)!; // Non-null: an object.
             if (!table.Headings.SequenceEqual(headings))
             {
                 problems.Add(Invariant($"{pageId}: headings [{string.Join(", ", table.Headings)}], expected [{string.Join(", ", headings)}]"));
@@ -179,13 +197,16 @@ public sealed class EntryTableTests : JourneyTest
         await Assertions.Expect(tip).ToBeVisibleAsync();
         string tipText = (await tip.InnerTextAsync()).Trim();
 
-        // At 390 × 844 with a finger the same pages show cards: no heading, each fact led by its name, nothing sideways.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 390, Height = 844 } });
+        // At 390 × 844 with a finger the same pages show cards: no heading, each fact led by its name, nothing
+        // sideways.
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 390, Height = 844 } });
         IPage phone = await touch.NewPageAsync();
         foreach ((string pageId, _) in _Pages)
         {
             ILocator list = await _OpenAsync(phone, sample, pageId);
-            CardForm card = JsonSerializer.Deserialize<CardForm>(await list.EvaluateAsync<string>(_CardScript), _Json)!; // Non-null: an object.
+            CardForm card = JsonSerializer.Deserialize<CardForm>(await list.EvaluateAsync<string>(_CardScript),
+                _Json)!; // Non-null: an object.
             if (card.Headings > 0 || card.Names == 0 || card.Sideways)
             {
                 problems.Add(Invariant($"{pageId} 390: {card.Headings} headings, {card.Names} fact names, sideways {card.Sideways}"));
@@ -202,7 +223,8 @@ public sealed class EntryTableTests : JourneyTest
     #region Headings inside the grid
 
     /// <summary>In the table form at 1920 × 1080 the column headers are part of the list's grid: its first row holds
-    /// <c>columnheader</c> cells with the titles, before the first data row, and the cells of the rows still start under their headings.</summary>
+    /// <c>columnheader</c> cells with the titles, before the first data row, and the cells of the rows still start
+    /// under their headings.</summary>
     /// <returns>A task.</returns>
     [Test]
     public async Task TheHeadingsAreTheFirstRowOfTheGridAndTheCellsStayUnderThem()
@@ -221,7 +243,8 @@ public sealed class EntryTableTests : JourneyTest
                 && rows.slice(1).every((row) => row.querySelector('[role=columnheader]') === null);
             }
             """);
-        TableParts table = JsonSerializer.Deserialize<TableParts>(await list.EvaluateAsync<string>(_TableScript), _Json)!; // Non-null: an object.
+        TableParts table = JsonSerializer.Deserialize<TableParts>(await list.EvaluateAsync<string>(_TableScript),
+            _Json)!; // Non-null: an object.
 
         await Assert.That(titles.Select(static title => title.Trim())).IsEquivalentTo(["State", "Command", "Time", "Origin", "Duration"],
             CollectionOrdering.Matching);
@@ -233,7 +256,8 @@ public sealed class EntryTableTests : JourneyTest
 
     #region Never wider than the list
 
-    /// <summary>At 1280 × 900 beside the expanded rail each page shows a table or cards, and nothing of an entry or the heading row ends
+    /// <summary>At 1280 × 900 beside the expanded rail each page shows a table or cards, and nothing of an entry or the
+    /// heading row ends
     /// past its list.</summary>
     /// <returns>A task.</returns>
     [Test]

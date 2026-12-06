@@ -1,11 +1,14 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
 /// <summary>
 /// Stores previously seen field values for same-as-previous detection in the JSON Compact
-/// writer. Value comparison uses typed <see cref="FieldValue"/> payloads; custom representation and custom text compare with
-/// <see cref="LazyString.Equals(LazyString)"/>, which builds both texts (ordinal comparison of the strings). The writer emits
+/// writer. Value comparison uses typed <see cref="FieldValue"/> payloads; custom representation and custom text compare
+/// with
+/// <see cref="LazyString.Equals(LazyString)"/>, which builds both texts (ordinal comparison of the strings). The writer
+/// emits
 /// every text that is not flagged, so building it here costs nothing extra.
 /// Distinct from <see cref="PreviousFieldValueStore"/> used by the PBF Standard block builder.
 /// <para>
@@ -13,8 +16,10 @@ namespace NetworkInspector.Exporters;
 /// Value, custom representation and custom text are tracked independently, so each can repeat on its own.
 /// </para>
 /// <para>
-/// <b>Retention:</b> the store keeps only the built string of a text (see <c>_Settled</c>), never the deferred formatter: a
-/// formatter keeps its captured packet state after building, and one stored copy per field id would keep that state alive for
+/// <b>Retention:</b> the store keeps only the built string of a text (see <c>_Settled</c>), never the deferred
+/// formatter: a
+/// formatter keeps its captured packet state after building, and one stored copy per field id would keep that state
+/// alive for
 /// the whole export.
 /// </para>
 /// <para>
@@ -34,14 +39,18 @@ internal sealed class PreviousFieldStore
     #region Configuration and state
 
     /// <summary>
-    /// Largest field count for which the dense arrays are used: 2048, a constant sizing choice, not a limit. Perf: six dense
-    /// arrays of 2048 entries cost about 2048 × (32 + 1 + 8 + 1 + 8 + 1) bytes ≈ 100 KiB per JSON exporter and give one array
-    /// load per comparison; beyond that the dictionaries hold only the ids that occur. PreviousFieldValueStore uses the same value.
+    /// Largest field count for which the dense arrays are used: 2048, a constant sizing choice, not a limit. Perf: six
+    /// dense
+    /// arrays of 2048 entries cost about 2048 × (32 + 1 + 8 + 1 + 8 + 1) bytes ≈ 100 KiB per JSON exporter and give one
+    /// array
+    /// load per comparison; beyond that the dictionaries hold only the ids that occur. PreviousFieldValueStore uses the
+    /// same value.
     /// The JSON exporter passes it as the field count of its state, so its stores take the dense path.
     /// </summary>
     internal const int DenseThreshold = 2048;
 
-    /// <summary>Dense representation: the previous value per field id; null with the dictionary representation.</summary>
+    /// <summary>Dense representation: the previous value per field id; null with the dictionary
+    /// representation.</summary>
     private readonly FieldValue[]? _DenseValues;
 
     /// <summary>Dense representation: whether <see cref="_DenseValues"/> holds a value for the field id.</summary>
@@ -56,13 +65,16 @@ internal sealed class PreviousFieldStore
     /// <summary>Dense representation: the previous custom representation per field id (string-backed).</summary>
     private readonly LazyString[]? _DenseValueCustomTexts;
 
-    /// <summary>Dense representation: whether <see cref="_DenseValueCustomTexts"/> holds a text for the field id.</summary>
+    /// <summary>Dense representation: whether <see cref="_DenseValueCustomTexts"/> holds a text for the field
+    /// id.</summary>
     private readonly bool[]? _DenseHasValueCustomText;
 
-    /// <summary>Dictionary representation: the previous value per field id; null with the dense representation.</summary>
+    /// <summary>Dictionary representation: the previous value per field id; null with the dense
+    /// representation.</summary>
     private readonly Dictionary<int, FieldValue>? _SparseValues;
 
-    /// <summary>Dictionary representation: whether <see cref="_SparseValues"/> holds a value for the field id.</summary>
+    /// <summary>Dictionary representation: whether <see cref="_SparseValues"/> holds a value for the field
+    /// id.</summary>
     private readonly Dictionary<int, bool>? _SparseHasValue;
 
     /// <summary>Dictionary representation: the previous custom text per field id (string-backed).</summary>
@@ -71,16 +83,20 @@ internal sealed class PreviousFieldStore
     /// <summary>Dictionary representation: the previous custom representation per field id (string-backed).</summary>
     private readonly Dictionary<int, LazyString>? _SparseValueCustomTexts;
 
-    /// <summary>Overflow of the dense representation: previous values of field ids outside the dense arrays; created on first use.</summary>
+    /// <summary>Overflow of the dense representation: previous values of field ids outside the dense arrays; created on
+    /// first use.</summary>
     private Dictionary<int, FieldValue>? _OverflowValues;
 
-    /// <summary>Overflow of the dense representation: whether <see cref="_OverflowValues"/> holds a value for the field id.</summary>
+    /// <summary>Overflow of the dense representation: whether <see cref="_OverflowValues"/> holds a value for the field
+    /// id.</summary>
     private Dictionary<int, bool>? _OverflowHasValue;
 
-    /// <summary>Overflow of the dense representation: previous custom texts of field ids outside the dense arrays.</summary>
+    /// <summary>Overflow of the dense representation: previous custom texts of field ids outside the dense
+    /// arrays.</summary>
     private Dictionary<int, LazyString>? _OverflowCustomTexts;
 
-    /// <summary>Overflow of the dense representation: previous custom representations of field ids outside the dense arrays.</summary>
+    /// <summary>Overflow of the dense representation: previous custom representations of field ids outside the dense
+    /// arrays.</summary>
     private Dictionary<int, LazyString>? _OverflowValueCustomTexts;
 
     /// <summary>Creates a store optimized for the given field count.</summary>
@@ -135,7 +151,8 @@ internal sealed class PreviousFieldStore
     }
 
     /// <summary>
-    /// Computes same-as-previous flags using typed value and <see cref="LazyString"/> custom text, then stores the current
+    /// Computes same-as-previous flags using typed value and <see cref="LazyString"/> custom text, then stores the
+    /// current
     /// occurrence as the new previous one.
     /// </summary>
     /// <param name="fieldIdValue">The field ID.</param>
@@ -246,7 +263,8 @@ internal sealed class PreviousFieldStore
         return flags;
     }
 
-    /// <summary>Same comparison as the dense path for the dictionary representation used with a large ID space.</summary>
+    /// <summary>Same comparison as the dense path for the dictionary representation used with a large ID
+    /// space.</summary>
     /// <param name="fieldIdValue">The field ID.</param>
     /// <param name="currentValue">The field's value.</param>
     /// <param name="currentValueCustomText">The value's custom representation.</param>
@@ -288,19 +306,24 @@ internal sealed class PreviousFieldStore
     }
 
     /// <summary>
-    /// The text as a string-backed value, so the store never keeps a deferred formatter (and its captured state) across packets.
+    /// The text as a string-backed value, so the store never keeps a deferred formatter (and its captured state) across
+    /// packets.
     /// </summary>
     /// <param name="text">The text of the current occurrence; absent stays absent.</param>
-    /// <returns><paramref name="text"/> itself when absent; otherwise a <see cref="LazyString"/> over its built string.</returns>
-    /// <remarks>Perf: the build is shared with the writer (a deferred text builds once for all copies), so no second format runs.</remarks>
+    /// <returns><paramref name="text"/> itself when absent; otherwise a <see cref="LazyString"/> over its built
+    /// string.</returns>
+    /// <remarks>Perf: the build is shared with the writer (a deferred text builds once for all copies), so no second
+    /// format runs.</remarks>
     private static LazyString _Settled(LazyString text) =>
         text.IsNull
             ? text
             : new LazyString(ExportTextReader.Read(in text));
 
-    /// <summary>Reads back the stored previous texts of a field id (for tests that prove what the store retains).</summary>
+    /// <summary>Reads back the stored previous texts of a field id (for tests that prove what the store
+    /// retains).</summary>
     /// <param name="fieldIdValue">The field ID.</param>
-    /// <param name="customRepresentation">The stored custom representation, or the absent text when none is stored.</param>
+    /// <param name="customRepresentation">The stored custom representation, or the absent text when none is
+    /// stored.</param>
     /// <param name="customText">The stored custom text, or the absent text when none is stored.</param>
     /// <returns><see langword="true"/> when the field id has a stored previous occurrence.</returns>
     internal bool TryGetStoredTexts(int fieldIdValue, out LazyString customRepresentation, out LazyString customText)

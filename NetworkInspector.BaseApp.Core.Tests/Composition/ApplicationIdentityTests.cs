@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
@@ -20,7 +21,8 @@ internal sealed class ApplicationIdentityTests
         yield return () => (_Valid with { DisplayName = new string('d', 101) }, "DisplayName is longer than 100 characters.");
         yield return () => (_Valid with { DisplayName = "Tab\there" }, "DisplayName holds a control character.");
         yield return () => (_Valid with { SettingsFolderName = "" }, "SettingsFolderName is empty.");
-        yield return () => (_Valid with { SettingsFolderName = new string('f', 65) }, Invariant($"SettingsFolderName '{new string('f', 65)}' is longer than 64 characters."));
+        yield return () => (_Valid with { SettingsFolderName = new string('f', 65) }, Invariant(
+            $"SettingsFolderName '{new string('f', 65)}' is longer than 64 characters."));
         yield return () => (_Valid with { SettingsFolderName = "app." }, "SettingsFolderName 'app.' holds a character other than letters, digits, dots, dashes, and underscores, starts with another character than a letter or digit, or ends with a dot.");
         yield return () => (_Valid with { SettingsFolderName = "-app" }, "SettingsFolderName '-app' holds a character other than letters, digits, dots, dashes, and underscores, starts with another character than a letter or digit, or ends with a dot.");
         yield return () => (_Valid with { SettingsFolderName = "a/b" }, "SettingsFolderName 'a/b' holds a character other than letters, digits, dots, dashes, and underscores, starts with another character than a letter or digit, or ends with a dot.");

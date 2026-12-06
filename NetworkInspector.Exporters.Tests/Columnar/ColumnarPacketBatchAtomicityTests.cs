@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Columnar;
 
 /// <summary>
-/// Atomicity tests for <see cref="ColumnarPacketBatch.AddPacket"/>: a packet that cannot be added completely must leave the
+/// Atomicity tests for <see cref="ColumnarPacketBatch.AddPacket"/>: a packet that cannot be added completely must leave
+/// the
 /// batch exactly as it was before the call.
 /// </summary>
 internal sealed class ColumnarPacketBatchAtomicityTests
@@ -11,7 +13,8 @@ internal sealed class ColumnarPacketBatchAtomicityTests
     #region Packets from a shifted stack
 
     /// <summary>
-    /// Parses a packet on a second stack whose field ids are shifted by one against the thread's standard stack (one extra
+    /// Parses a packet on a second stack whose field ids are shifted by one against the thread's standard stack (one
+    /// extra
     /// field is registered first). Added to a batch that already holds columns from the standard stack, the shifted ids
     /// meet columns of another type, so the batch rejects the packet part-way through.
     /// </summary>
@@ -46,7 +49,8 @@ internal sealed class ColumnarPacketBatchAtomicityTests
         return packet;
     }
 
-    /// <summary>Adds a packet of the shifted stack to the batch, asserts that the batch rejects it, and disposes the stack it came from.</summary>
+    /// <summary>Adds a packet of the shifted stack to the batch, asserts that the batch rejects it, and disposes the
+    /// stack it came from.</summary>
     /// <param name="batch">A batch that already holds columns of the standard stack.</param>
     /// <returns>A task that completes when the rejection has been asserted and the stack is disposed.</returns>
     private static async Task _AssertTheShiftedPacketIsRejectedAsync(ColumnarPacketBatch batch)
@@ -66,7 +70,8 @@ internal sealed class ColumnarPacketBatchAtomicityTests
 
     #region Batch state after a rejected packet
 
-    /// <summary>Proves that a rejected packet leaves every count, size, and row of the batch exactly as it was before the call.</summary>
+    /// <summary>Proves that a rejected packet leaves every count, size, and row of the batch exactly as it was before
+    /// the call.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task RejectedPacketLeavesTheBatchExactlyAsItWas()
@@ -109,7 +114,8 @@ internal sealed class ColumnarPacketBatchAtomicityTests
     }
 
     /// <summary>
-    /// A rejected packet leaves no catalog row behind that its rows do not back: every row with a table has a bag, and every
+    /// A rejected packet leaves no catalog row behind that its rows do not back: every row with a table has a bag, and
+    /// every
     /// structure row (no table) belongs to a node of the topology that remains.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -144,7 +150,8 @@ internal sealed class ColumnarPacketBatchAtomicityTests
     }
 
     /// <summary>
-    /// A rejected packet also returns its bytes to the arena: the frame copied for it is gone, and the next packet's frame
+    /// A rejected packet also returns its bytes to the arena: the frame copied for it is gone, and the next packet's
+    /// frame
     /// reads back correctly.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -160,12 +167,15 @@ internal sealed class ColumnarPacketBatchAtomicityTests
         batch.AddPacket(good[1]);
 
         await Assert.That(batch.FrameBytesList.Count).IsEqualTo(2);
-        await Assert.That(batch.FrameBytesList[1]).IsEquivalentTo(good[1].Frame.Data.ToArray(), CollectionOrdering.Matching);
+        await Assert.That(batch.FrameBytesList[1]).IsEquivalentTo(good[1].Frame.Data.ToArray(), CollectionOrdering
+            .Matching);
     }
 
     /// <summary>
-    /// A packet that fails after the batch copied its additional buffers (the buffer copy comes before the field tree) leaves no
-    /// buffer row, no buffer byte, and no estimate behind, and the next packet's buffers read back correctly: the buffer rows are
+    /// A packet that fails after the batch copied its additional buffers (the buffer copy comes before the field tree)
+    /// leaves no
+    /// buffer row, no buffer byte, and no estimate behind, and the next packet's buffers read back correctly: the
+    /// buffer rows are
     /// rolled back with the rest of the packet.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -174,12 +184,14 @@ internal sealed class ColumnarPacketBatchAtomicityTests
     {
         using BufferProbePacketFactory factory = new();
         using ColumnarPacketBatch batch = new(
-            new ExportContent { Buffers = true }, maxPacketsPerBlock: 100, maxBlockSize: 1024 * 1024, isTimestampSorted: true);
+            new ExportContent { Buffers = true }, maxPacketsPerBlock: 100, maxBlockSize: 1024 * 1024,
+                isTimestampSorted: true);
         batch.AddPacket(factory.CreatePacket([1, 2, 3], [4, 5]));
         long estimatedSize = batch.EstimatedSizeBytes;
         int rows = batch.BufferRowCount;
 
-        // The faulty text of the packet is read while its field tree is added, after its three buffers (one of them large) were copied.
+        // The faulty text of the packet is read while its field tree is added, after its three buffers (one of them
+        // large) were copied.
         factory.FaultyText = true;
         Packet faulty = factory.CreatePacket(new byte[2000], [9], new byte[10]);
         await Assert.That(() => batch.AddPacket(faulty)).Throws<InvalidOperationException>();
@@ -195,12 +207,16 @@ internal sealed class ColumnarPacketBatchAtomicityTests
         batch.AddPacket(factory.CreatePacket([7, 7, 7, 7]));
 
         await Assert.That(batch.BufferRowCount).IsEqualTo(rows + 1);
-        await Assert.That(batch.GetBufferBytes(rows).ToArray()).IsEquivalentTo(new byte[] { 7, 7, 7, 7 }, CollectionOrdering.Matching);
-        await Assert.That(batch.GetBufferBytes(0).ToArray()).IsEquivalentTo(new byte[] { 1, 2, 3 }, CollectionOrdering.Matching);
-        await Assert.That(batch.BufferBytesList[rows]).IsEquivalentTo(new byte[] { 7, 7, 7, 7 }, CollectionOrdering.Matching);
+        await Assert.That(batch.GetBufferBytes(rows).ToArray()).IsEquivalentTo(new byte[] { 7, 7, 7, 7 },
+            CollectionOrdering.Matching);
+        await Assert.That(batch.GetBufferBytes(0).ToArray()).IsEquivalentTo(new byte[] { 1, 2, 3 }, CollectionOrdering
+            .Matching);
+        await Assert.That(batch.BufferBytesList[rows]).IsEquivalentTo(new byte[] { 7, 7, 7, 7 }, CollectionOrdering
+            .Matching);
     }
 
-    /// <summary>Proves that a batch accepts further packets after it rejected one and keeps its size total equal to the sum over its bags.</summary>
+    /// <summary>Proves that a batch accepts further packets after it rejected one and keeps its size total equal to the
+    /// sum over its bags.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task BatchStaysUsableAfterARejectedPacket()
@@ -231,7 +247,8 @@ internal sealed class ColumnarPacketBatchAtomicityTests
 
     #region Truncating a field column bag
 
-    /// <summary>Proves that truncating a bag removes the rows after the given count from every column and restores the size estimate.</summary>
+    /// <summary>Proves that truncating a bag removes the rows after the given count from every column and restores the
+    /// size estimate.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagTruncateRemovesTheRowsAfterTheGivenCount()
@@ -253,7 +270,8 @@ internal sealed class ColumnarPacketBatchAtomicityTests
         await Assert.That(bag.EstimatedSizeBytes).IsEqualTo(sizeAfterFirstRow);
     }
 
-    /// <summary>Proves that truncating an address bag also cuts its inline fixed-size values, so rows and values stay in step.</summary>
+    /// <summary>Proves that truncating an address bag also cuts its inline fixed-size values, so rows and values stay
+    /// in step.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagTruncateKeepsFixedSizePayloadRowsInStep()
@@ -276,7 +294,8 @@ internal sealed class ColumnarPacketBatchAtomicityTests
     private static int _FixedValueCount(FieldColumnBag bag) => bag.FixedValueSpan.Length;
 
     /// <summary>
-    /// Truncating a bytes bag after its arrays were built also cuts the array cache, so a later row is not shadowed by a
+    /// Truncating a bytes bag after its arrays were built also cuts the array cache, so a later row is not shadowed by
+    /// a
     /// stale array.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>

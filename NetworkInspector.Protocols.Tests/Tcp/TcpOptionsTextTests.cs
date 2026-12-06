@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -22,7 +23,8 @@ internal sealed class TcpOptionsTextTests
     private static async Task _AssertText(byte[] optionBytes, string field, string expected)
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
-        Packet packet = ProtocolTestHelper.ParseFrame(stack, _FrameWithOptions(optionBytes), 0, Timestamp.FromMillis(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _FrameWithOptions(optionBytes), 0, Timestamp.FromMillis(
+            0));
 
         await ProtocolTestHelper.AssertDisplayText(stack, packet, field, expected).ConfigureAwait(false);
     }

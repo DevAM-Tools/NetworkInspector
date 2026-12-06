@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// Shared disposal helpers for frame sources opened by CLI commands. Sources are plugin code, so a source that fails to dispose
+/// Shared disposal helpers for frame sources opened by CLI commands. Sources are plugin code, so a source that fails to
+/// dispose
 /// must not keep the others from being released. Stateless; thread-safe for distinct lists.
 /// </summary>
 internal static class CliSourceLifetime
@@ -29,7 +31,8 @@ internal static class CliSourceLifetime
             }
             catch (Exception ex)
             {
-                // Plugin code: whatever a source throws on disposal is reported and the loop goes on with the next source.
+                // Plugin code: whatever a source throws on disposal is reported and the loop goes on with the next
+                // source.
                 error.WriteLine(
                     Invariant($"Warning: failed to dispose source '{source.GetType().Name}': {ex.Message}"));
                 errors ??= [];

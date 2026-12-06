@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -88,23 +89,27 @@ public sealed partial class FrameProtocol : IProtocol
     #region Pre-allocated populators (created once in _OnStartCustom, shared across all packets)
 
     // Why pre-allocated: converting an instance method group to a delegate allocates on every conversion, and this
-    // protocol runs for every packet. All of the three members below are written once in _OnStartCustom (single-threaded
+    // protocol runs for every packet. All of the three members below are written once in _OnStartCustom
+    // (single-threaded
     // build phase) and read-only afterwards, so concurrent Parse calls share them without synchronization.
 
     /// <summary>Pre-allocated delegate for frame field population — captures only 'this'.</summary>
-    private LazyPopulator _Populator = null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
+    private LazyPopulator _Populator =
+        null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
 
     // Sparse dispatch cache built from the link-type protocol table at stack start.
     // Linear scan over typically 1–3 entries; avoids dictionary hash computation per packet.
     private (ulong Key, ProtocolId Id)[] _LinkTypeSparseCache = [];
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
     }
 
-    /// <summary>Creates the shared populator delegates and the link-type dispatch cache once, after the stack is built.</summary>
+    /// <summary>Creates the shared populator delegates and the link-type dispatch cache once, after the stack is
+    /// built.</summary>
     partial void _OnStartCustom(Stack stack)
     {
         // Allocate once — each delegate captures only 'this' (a singleton per registered protocol).
@@ -197,9 +202,12 @@ public sealed partial class FrameProtocol : IProtocol
     /// Parses the root of a packet: creates the lazy <c>frame</c> container (metadata is filled in on first access)
     /// and dispatches the captured bytes to the link-layer protocol registered for the frame's link type.
     /// </summary>
-    /// <param name="parentField">Root field that receives the frame container and the dispatched link-layer protocol.</param>
-    /// <param name="data">The captured frame bytes (the link-layer frame; the frame metadata itself is not in this buffer).</param>
-    /// <param name="context">Parse context; records index presence and carries the stack used to dispatch the payload.</param>
+    /// <param name="parentField">Root field that receives the frame container and the dispatched link-layer
+    /// protocol.</param>
+    /// <param name="data">The captured frame bytes (the link-layer frame; the frame metadata itself is not in this
+    /// buffer).</param>
+    /// <param name="context">Parse context; records index presence and carries the stack used to dispatch the
+    /// payload.</param>
     /// <returns>
     /// The whole <paramref name="data"/> length, or the <see cref="ParseError"/> returned by the link-layer protocol.
     /// A link type without a registered protocol is not an error: the frame is shown with its raw bytes only.
@@ -222,15 +230,18 @@ public sealed partial class FrameProtocol : IProtocol
             context.RecordGroupPresence(_FrameInterfaceGroupId);
         }
 
-        // The frame title and header are display fields. Index presence and payload dispatch still run on an unobserved Skip parse.
+        // The frame title and header are display fields. Index presence and payload dispatch still run on an unobserved
+        // Skip parse.
         if (parentField.HasFieldConsumers)
         {
             parentField.AppendLazyWithCustomText(_ProtocolFieldId, data, "Frame ", frame.Id.Value, ": ", data.Length,
                 " bytes (", GetLinkTypeName(linkType), ")", _Populator);
         }
 
-        // Dispatch to link-layer protocol on parentField (sibling dispatch — all protocols are direct children of root).
-        // Only a real error is propagated; a miss (NotDispatched, unknown link type) leaves the frame with its raw bytes.
+        // Dispatch to link-layer protocol on parentField (sibling dispatch — all protocols are direct children of
+        // root).
+        // Only a real error is propagated; a miss (NotDispatched, unknown link type) leaves the frame with its raw
+        // bytes.
         ParseResult dispatchResult = _DispatchLinkType(in parentField, linkTypeValue, data, in context);
         if (dispatchResult.TryPropagateError(out ParseResult error))
         {

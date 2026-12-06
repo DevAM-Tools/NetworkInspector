@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BaseApplicationBuilder = NetworkInspector.BaseApp.BaseApplicationBuilder;
 using StatusState = NetworkInspector.BaseApp.Components.Shell.StatusState;
@@ -9,13 +10,19 @@ using WidgetStatusPart = NetworkInspector.BaseApp.Widgets.WidgetStatusPart;
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>The status line of a widget: a state (dot and word) and parts with tooltips, set by the view and by the application by
-/// widget id, followed by every window, repainted alone, never a control; a type may declare none; markup and long or many parts stay
+/// <summary>The status line of a widget: a state (dot and word) and parts with tooltips, set by the view and by the
+/// application by
+/// widget id, followed by every window, repainted alone, never a control; a type may declare none; markup and long or
+/// many parts stay
 /// text in one row.</summary>
-/// <remarks>Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Dashboard/WidgetStatusLine.razor (data-test=widget-status,
-/// data-status-state, .ni-status-dot, .ni-widget-status-word, .ni-widget-status-parts, .ni-widget-status-part); the sample's clock and
+/// <remarks>
+/// Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Dashboard/WidgetStatusLine.razor
+/// (data-test=widget-status,
+/// data-status-state, .ni-status-dot, .ni-widget-status-word, .ni-widget-status-parts, .ni-widget-status-part); the
+/// sample's clock and
 /// counter widgets and <c>sample.widget.count</c>; the test plugin types <c>testplugins.nostatus</c> and
-/// <c>testplugins.hostilestatus</c> (samples/Sample.Application.TestPlugins/GaugePlugin.cs); the counter view's <c>data-renders</c>.</remarks>
+/// <c>testplugins.hostilestatus</c> (samples/Sample.Application.TestPlugins/GaugePlugin.cs); the counter view's
+/// <c>data-renders</c>.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and two windows.
 public sealed class WidgetStatusLineTests : JourneyTest
 {
@@ -45,7 +52,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
         await Assertions.Expect(counter.Locator(".ni-widget-status-word")).ToHaveTextAsync("idle");
         await Assertions.Expect(counter.Locator(".ni-widget-status-parts")).ToHaveTextAsync("5 counts");
 
-        // The sample's counting service sets the line by widget id: both windows show busy, counting · 3 of 10 within one second.
+        // The sample's counting service sets the line by widget id: both windows show busy, counting · 3 of 10 within
+        // one second.
         _ = await Shells.RunAsync(sample, "sample.widget.count", "{\"widget\":1,\"to\":10,\"stepMilliseconds\":1500}");
         await Assertions.Expect(counter.Locator(".ni-widget-status-parts")).ToHaveTextAsync("counting · 3 of 10", new() { Timeout = 15_000 });
         await Assertions.Expect(otherCounter.Locator(".ni-widget-status-parts")).ToHaveTextAsync("counting · 3 of 10", new() { Timeout = 1_000 });
@@ -72,7 +80,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
         await _CancelJobsAsync(sample);
         await Assertions.Expect(counter.Locator(".ni-widget-status-parts")).ToHaveTextAsync("5 counts");
 
-        // In a 300 px column the line is one row with an ellipsis, and its tooltip holds the whole line. The line is set once the
+        // In a 300 px column the line is one row with an ellipsis, and its tooltip holds the whole line. The line is
+        // set once the
         // narrow window shows the counter (its view sets its own line when it first renders).
         await Page.SetViewportSizeAsync(320, 568);
         await DashboardJourneys.OpenAsync(Page, sample);
@@ -81,7 +90,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
         await Assertions.Expect(parts).ToHaveTextAsync("5 counts");
         string longPart = string.Concat(Enumerable.Repeat("a long status part ", 6)).TrimEnd();
         _ = await Shells.RunAsync(sample, "widget.setStatus",
-            JsonSerializer.Serialize(new { widget = 1, state = "idle", parts = new[] { new { text = longPart }, new { text = "the end" } } }));
+            JsonSerializer.Serialize(new { widget = 1, state = "idle", parts = new[] { new { text = longPart }, new { text =
+                "the end" } } }));
         await Assertions.Expect(parts).ToHaveTextAsync(longPart + " · the end");
         double width = (await narrow.BoundingBoxAsync())!.Width;
         double height = (await narrow.BoundingBoxAsync())!.Height;
@@ -117,7 +127,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
         ILocator gaugeLine = _Line(Page, gaugeId);
         await Assertions.Expect(counterFrame.Locator("[data-test=widget-status] .ni-widget-status-word")).ToHaveTextAsync("idle");
 
-        // No line on the type that declares none: its body ends at the frame's lower edge, the line's height lower than the counter's.
+        // No line on the type that declares none: its body ends at the frame's lower edge, the line's height lower than
+        // the counter's.
         int noneLines = await noneFrame.Locator("[data-test=widget-status]").CountAsync();
         double counterBodyBottom = await _BottomAsync(counterFrame.Locator(".ni-widget-body"));
         double noneBodyBottom = await _BottomAsync(noneFrame.Locator(".ni-widget-body"));
@@ -143,7 +154,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
         await Assert.That(noneLinesAfter).IsEqualTo(0);
         await Assert.That(Math.Abs(noneBodyBottom - frameInnerBottom)).IsLessThanOrEqualTo(1);
         await Assert.That(Math.Abs(noneBodyBottom - counterBodyBottom - counterLine)).IsLessThanOrEqualTo(1);
-        await Assert.That(Math.Abs(counterLine - statusbar)).IsLessThanOrEqualTo(1).Because(Invariant($"the line is {counterLine} px"));
+        await Assert.That(Math.Abs(counterLine - statusbar)).IsLessThanOrEqualTo(1).Because(Invariant(
+            $"the line is {counterLine} px"));
         await Assert.That(refused.RootElement.GetProperty("ok").GetBoolean()).IsFalse();
         await Assert.That(message).IsEqualTo(Invariant($"The widget {noneId} of type testplugins.nostatus has no status line."));
         await Assert.That(Math.Abs(gaugeHeight - counterLine)).IsLessThanOrEqualTo(1);
@@ -152,7 +164,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
     }
 
     [Test, Property("Card", "TEST-WIDGET-STATUS-LINE-RATE")]
-    [NotInParallel] // Eight threads set the status as fast as they can: tests beside it would compete for the processors.
+    // Eight threads set the status as fast as they can: tests beside it would compete for the processors.
+    [NotInParallel]
     public async Task HundredThousandSetsRepaintTheLineOnlyAndShowTheLastValue()
     {
         StatusesHolder holder = new();
@@ -161,7 +174,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
         await Page.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(Page, sample);
 
-        // Window B gets its size before it loads and is waited for until its dashboard measured: a resize after the load would
+        // Window B gets its size before it loads and is waited for until its dashboard measured: a resize after the
+        // load would
         // measure again and render every frame, the body included, while the statuses flood.
         IPage other = await Context.NewPageAsync();
         await other.SetViewportSizeAsync(1920, 1080);
@@ -175,7 +189,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
 
         string[] rendersBefore = [.. await Task.WhenAll(windows.Select(static window => _RendersAsync(window)))];
 
-        // Eight threads, 100,000 sets: thread t sets the ranges of t, t + 8, …, each a rising row range as the last part.
+        // Eight threads, 100,000 sets: thread t sets the ranges of t, t + 8, …, each a rising row range as the last
+        // part.
         WidgetStatuses statuses = holder.Statuses;
         using Barrier start = new(8);
         Task[] threads = [.. Enumerable.Range(0, 8).Select(thread => Task.Factory.StartNew(() =>
@@ -185,16 +200,19 @@ public sealed class WidgetStatusLineTests : JourneyTest
             {
                 long first = number * 100;
                 _ = statuses.TrySet(new WidgetId(DashboardJourneys.A),
-                    new WidgetStatus(StatusState.Busy, [new WidgetStatusPart("rows"), new WidgetStatusPart(Invariant($"{first} to {first + 99}"))]), out _);
+                    new WidgetStatus(StatusState.Busy, [new WidgetStatusPart("rows"), new WidgetStatusPart(Invariant(
+                        $"{first} to {first + 99}"))]), out _);
             }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default))];
         await Task.WhenAll(threads);
 
         // The last value set, as the dashboard read answers it, shows in both windows.
         using JsonDocument read = JsonDocument.Parse(await Shells.RunAsync(sample, "dashboard.read"));
-        JsonElement status = read.RootElement.GetProperty("widgets").EnumerateArray().First(static item => item.GetProperty("widget").GetInt64() == 1)
+        JsonElement status = read.RootElement.GetProperty("widgets").EnumerateArray().First(static item => item.GetProperty("widget")
+            .GetInt64() == 1)
             .GetProperty("status");
-        string last = string.Join(" · ", status.GetProperty("parts").EnumerateArray().Select(static part => part.GetProperty("text").GetString()));
+        string last = string.Join(" · ", status.GetProperty("parts").EnumerateArray().Select(static part => part.GetProperty("text")
+            .GetString()));
         foreach (IPage window in windows)
         {
             await Assertions.Expect(_Line(window, DashboardJourneys.A).Locator(".ni-widget-status-parts")).ToHaveTextAsync(last);
@@ -209,10 +227,12 @@ public sealed class WidgetStatusLineTests : JourneyTest
             UiSample.ThrowUnlessOk(closed);
         }
 
-        bool closedSet = statuses.TrySet(new WidgetId(DashboardJourneys.C), new WidgetStatus(StatusState.Idle, []), out string? problem);
+        bool closedSet = statuses.TrySet(new WidgetId(DashboardJourneys.C), new WidgetStatus(StatusState.Idle, []),
+            out string? problem);
 
         await Assert.That(status.GetProperty("state").GetString()).IsEqualTo("busy");
-        await Assert.That(repaints.All(static count => count is > 0 and < 100)).IsTrue().Because(string.Join(", ", repaints));
+        await Assert.That(repaints.All(static count => count is > 0 and < 100)).IsTrue().Because(string.Join(", ",
+            repaints));
         await Assert.That(closedSet).IsFalse();
         await Assert.That(problem).IsEqualTo("The widget 3 does not exist: it was closed or never created.");
     }
@@ -274,7 +294,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
 
     #region Steps
 
-    /// <summary>Counts the repaints of a widget's status line: one MutationObserver callback is one rendered batch.</summary>
+    /// <summary>Counts the repaints of a widget's status line: one MutationObserver callback is one rendered
+    /// batch.</summary>
     private const string _CountRepaints = """
         (widget) => {
           window.__niLineRepaints = 0;
@@ -331,7 +352,8 @@ public sealed class WidgetStatusLineTests : JourneyTest
     private static async Task<int> _UiCommandCountAsync(UiSample sample)
     {
         using JsonDocument log = JsonDocument.Parse(await Shells.RunAsync(sample, "commands.log", "{\"pageSize\":1000}"));
-        return log.RootElement.GetProperty("entries").EnumerateArray().Count(static entry => entry.GetProperty("origin").GetString() == "ui");
+        return log.RootElement.GetProperty("entries").EnumerateArray().Count(static entry => entry.GetProperty("origin").GetString()
+            == "ui");
     }
 
     /// <summary>Keeps the run's <see cref="WidgetStatuses"/>, the application's by-id set, from the builder.</summary>

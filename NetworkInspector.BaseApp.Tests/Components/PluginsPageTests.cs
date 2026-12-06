@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The Plugins page's code: what an entry shows (<see cref="PluginsPage.EntryOf"/> and its parts: tone, state word, title,
-/// second line, facts, the contribution summary), the cut of plugin text for one line, the details content (groups by kind, the fields
-/// the entry leaves out), the copy line, the find of the selected plugin by its place, and the kind words of the base texts in English
+/// <summary>The Plugins page's code: what an entry shows (<see cref="PluginsPage.EntryOf"/> and its parts: tone, state
+/// word, title,
+/// second line, facts, the contribution summary), the cut of plugin text for one line, the details content (groups by
+/// kind, the fields
+/// the entry leaves out), the copy line, the find of the selected plugin by its place, and the kind words of the base
+/// texts in English
 /// and German.</summary>
 /// <remarks>Host effect: Contained (in-process values, no browser).</remarks>
 public sealed class PluginsPageEntryTests
@@ -24,7 +28,8 @@ public sealed class PluginsPageEntryTests
     /// <param name="path">The plugin file.</param>
     /// <param name="kinds">The kinds; null for <c>sample</c>.</param>
     /// <param name="license">The license.</param>
-    /// <param name="items">The contributions in record order; the counts are built from them as the host builds them.</param>
+    /// <param name="items">The contributions in record order; the counts are built from them as the host builds
+    /// them.</param>
     /// <param name="loadTime">The load time, or null.</param>
     /// <param name="uiName">The UI name.</param>
     /// <param name="name">The unique name.</param>
@@ -36,7 +41,8 @@ public sealed class PluginsPageEntryTests
         ContributionItem[] all = items ?? [];
         ContributionCount[] counts = [.. all.GroupBy(static item => item.Kind, StringComparer.Ordinal)
             .Select(static group => new ContributionCount(group.Key, group.Count()))];
-        return new PluginRow(uiName, name, version, "2.0.0 ≤ host", kinds ?? ["sample"], path, state, reason, license, counts, loadTime, 2,
+        return new PluginRow(uiName, name, version, "2.0.0 ≤ host", kinds ?? ["sample"], path, state, reason, license, counts, loadTime,
+            2,
             PluginOrigin.Setting, all);
     }
 
@@ -44,7 +50,8 @@ public sealed class PluginsPageEntryTests
     /// <param name="kind">The kind id.</param>
     /// <param name="name">The name; the kind id followed by <c>.x</c> when null.</param>
     /// <returns>The item, described as <c>about {name}</c>.</returns>
-    private static ContributionItem _Item(string kind, string? name = null) => new(kind, name ?? kind + ".x", "about " + (name ?? kind + ".x"));
+    private static ContributionItem _Item(string kind, string? name = null) => new(kind, name ?? kind + ".x", "about " + (name
+        ?? kind + ".x"));
 
     /// <summary>The counts of kinds in the given order.</summary>
     /// <param name="counts">Pairs of kind id and count.</param>
@@ -178,7 +185,8 @@ public sealed class PluginsPageEntryTests
 
     [Test]
     public async Task WaitingPluginHasNoSummaryAndNoLoadTime() =>
-        await Assert.That(PluginsPage.FactsOf(_Row(PluginState.Waiting), _En)).IsEquivalentTo(["sample", "MIT", "", ""], CollectionOrdering.Matching);
+        await Assert.That(PluginsPage.FactsOf(_Row(PluginState.Waiting), _En)).IsEquivalentTo(["sample", "MIT", "", ""],
+            CollectionOrdering.Matching);
 
     [Test]
     public async Task UnreadFileLeavesOutKindsAndAnEmptyLicense() =>
@@ -288,8 +296,10 @@ public sealed class PluginsPageEntryTests
 
         IReadOnlyList<ContributionGroup> groups = PluginsPage.GroupsOf(row);
 
-        await Assert.That(groups.Select(static group => group.Kind)).IsEquivalentTo(["page", "command", "welcome", "zeta"], CollectionOrdering.Matching);
-        await Assert.That(groups[1].Items.Select(static item => item.Name)).IsEquivalentTo(["b", "a"], CollectionOrdering.Matching);
+        await Assert.That(groups.Select(static group => group.Kind)).IsEquivalentTo(["page", "command", "welcome", "zeta"], CollectionOrdering
+            .Matching);
+        await Assert.That(groups[1].Items.Select(static item => item.Name)).IsEquivalentTo(["b", "a"], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -309,9 +319,12 @@ public sealed class PluginsPageEntryTests
     {
         IReadOnlyList<DetailsField> fields = PluginsPage.FieldsOf(_Row(), _En);
 
-        await Assert.That(fields.Select(static field => field.Id)).IsEquivalentTo(["name", "requiresHost", "origin", "faults"], CollectionOrdering.Matching);
-        await Assert.That(fields.Select(static field => field.Label)).IsEquivalentTo(["Name", "Requires host", "Origin", "Faults"], CollectionOrdering.Matching);
-        await Assert.That(fields.Select(static field => field.Value)).IsEquivalentTo(["test.sample", "2.0.0 ≤ host", "Setting", "2"], CollectionOrdering.Matching);
+        await Assert.That(fields.Select(static field => field.Id)).IsEquivalentTo(["name", "requiresHost", "origin", "faults"], CollectionOrdering
+            .Matching);
+        await Assert.That(fields.Select(static field => field.Label)).IsEquivalentTo(["Name", "Requires host", "Origin", "Faults"],
+            CollectionOrdering.Matching);
+        await Assert.That(fields.Select(static field => field.Value)).IsEquivalentTo(["test.sample", "2.0.0 ≤ host", "Setting", "2"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -342,7 +355,8 @@ public sealed class PluginsPageEntryTests
         IReadOnlyList<DetailsField> fields = PluginsPage.FieldsOf(_Row() with { RequiresHost = string.Empty }, _De);
 
         await Assert.That(fields[1].Value).IsEqualTo("—");
-        await Assert.That(fields.Select(static field => field.Label)).IsEquivalentTo(["Name", "Braucht Host", "Herkunft", "Fehler"], CollectionOrdering.Matching);
+        await Assert.That(fields.Select(static field => field.Label)).IsEquivalentTo(["Name", "Braucht Host", "Herkunft", "Fehler"],
+            CollectionOrdering.Matching);
         await Assert.That(fields[2].Value).IsEqualTo("Einstellung");
     }
 
@@ -351,7 +365,8 @@ public sealed class PluginsPageEntryTests
     {
         IReadOnlyList<DetailsField> fields = PluginsPage.FieldsOf(_Row(PluginState.Failed, "boom"), _En);
 
-        await Assert.That(fields.Where(static field => field.Tip is not null).Select(static field => field.Id)).IsEquivalentTo(
+        await Assert.That(fields.Where(static field => field.Tip is not null).Select(static field => field.Id))
+            .IsEquivalentTo(
             ["requiresHost", "origin", "faults"], CollectionOrdering.Matching);
         await Assert.That(fields.Single(static field => field.Id == "faults").Tip)
             .IsEqualTo("Faults contained since the start: exceptions and timeouts of calls into the plugin; refusals do not count");
@@ -433,7 +448,8 @@ public sealed class PluginsPageEntryTests
     [Arguments("welcome", "Welcome content", "Welcome content", "Willkommensinhalt", "Willkommensinhalte")]
     [Arguments("texts", "text set", "text sets", "Textsatz", "Textsätze")]
     [Arguments("custom", "custom", "custom", "custom", "custom")]
-    public async Task EveryKindHasItsWordsInBothNumbersAndLanguages(string kind, string one, string many, string eins, string viele)
+    public async Task EveryKindHasItsWordsInBothNumbersAndLanguages(string kind, string one, string many, string eins,
+        string viele)
     {
         await Assert.That(_En.ContributionKindWords(kind, 1)).IsEqualTo(one);
         await Assert.That(_En.ContributionKindWords(kind, 2)).IsEqualTo(many);

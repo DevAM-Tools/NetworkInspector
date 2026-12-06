@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
@@ -16,7 +17,8 @@ internal static class InterfacesCommand
     /// <param name="args">Arguments after <c>interfaces</c>.</param>
     /// <param name="io">Output and error writers, plus optional test probe.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
-    /// <returns>The CLI exit code (<c>0</c> success, <c>1</c> argument error, <c>2</c> driver/permission/limit error).</returns>
+    /// <returns>The CLI exit code (<c>0</c> success, <c>1</c> argument error, <c>2</c> driver/permission/limit
+    /// error).</returns>
     internal static Task<int> RunAsync(string[] args, CliIo io, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -28,7 +30,8 @@ internal static class InterfacesCommand
 
     #region Private helpers
 
-    /// <summary>Parses arguments, opens settings session so <c>live.maxInterfaces</c> applies, and prints discovered interfaces.</summary>
+    /// <summary>Parses arguments, opens settings session so <c>live.maxInterfaces</c> applies, and prints discovered
+    /// interfaces.</summary>
     private static async Task<int> _RunCoreAsync(string[] args, CliIo io, CancellationToken cancellationToken)
     {
         if (args.Length == 0)
@@ -78,7 +81,8 @@ internal static class InterfacesCommand
         return await CliCommandSupport.RunWithStopAsync(io, async stop =>
         {
             stop.SetStep("starting plugins");
-            (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(builtSettings, io, stop.InputStopToken)
+            (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(builtSettings, io, stop
+                .InputStopToken)
                 .ConfigureAwait(false);
             if (session is null)
             {
@@ -156,13 +160,16 @@ internal static class InterfacesCommand
                 : "-";
 
             output.WriteLine(
-                Invariant($"{PluginsCommand.Cell(item.Selector)}  {PluginsCommand.Cell(item.UiName)}  {status}  {loopback}  ") +
-                Invariant($"{PluginsCommand.Cell(mac)}  {PluginsCommand.Cell(addresses)}  {PluginsCommand.Cell(item.Description)}"));
+                Invariant(
+                    $"{PluginsCommand.Cell(item.Selector)}  {PluginsCommand.Cell(item.UiName)}  "
+                    + $"{status}  {loopback}  {PluginsCommand.Cell(mac)}  "
+                    + $"{PluginsCommand.Cell(addresses)}  {PluginsCommand.Cell(item.Description)}"));
         }
     }
 
     /// <summary>Serializes the interface discovery result as deterministic indented camelCase JSON.</summary>
-    private static string _ToJson(bool available, string? unavailableReason, IReadOnlyList<LiveInterfaceInfo> interfaces)
+    private static string _ToJson(bool available, string? unavailableReason,
+        IReadOnlyList<LiveInterfaceInfo> interfaces)
     {
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true }))

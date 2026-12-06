@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Jobs;
 
@@ -31,7 +32,8 @@ public sealed class JobInfo
 
     #region Properties
 
-    /// <summary>The wrapped job, for the session that owns it (start, cancel, dispose). Not part of the public view.</summary>
+    /// <summary>The wrapped job, for the session that owns it (start, cancel, dispose). Not part of the public
+    /// view.</summary>
     internal Job Job => _Job;
 
     /// <summary>Unique job identifier within the session.</summary>
@@ -47,8 +49,10 @@ public sealed class JobInfo
     public JobStatus Status => _Job.Status;
 
     /// <summary>
-    /// Whether a restart ends this job. <see cref="JobStackBinding.StackBound"/> for every job added without a binding and
-    /// for none of the session's own slots; <see cref="JobStackBinding.Independent"/> for sources, listeners, value caches
+    /// Whether a restart ends this job. <see cref="JobStackBinding.StackBound"/> for every job added without a binding
+    /// and
+    /// for none of the session's own slots; <see cref="JobStackBinding.Independent"/> for sources, listeners, value
+    /// caches
     /// and restart-event subscriptions.
     /// </summary>
     public JobStackBinding Binding => _Job.Binding;
@@ -79,7 +83,8 @@ public sealed class JobInfo
     public Exception? FailureException => _Job.FailureException;
 
     /// <summary>
-    /// The progress the job's work reported through <see cref="JobContext.Progress"/>: status, fraction, count, total, and rate.
+    /// The progress the job's work reported through <see cref="JobContext.Progress"/>: status, fraction, count, total,
+    /// and rate.
     /// Before the start: count 0, total -1, no fraction. Thread-safe; allocates one snapshot per read.
     /// </summary>
     public JobProgressSnapshot Progress => _Job.Progress;
@@ -89,7 +94,8 @@ public sealed class JobInfo
     /// <summary>
     /// Requests cancellation of the job's work delegate. Thread-safe. The request is cooperative: the job reaches
     /// <see cref="JobStatus.Cancelled"/> only when its work observes the token; use <see cref="Join"/> to wait for it.
-    /// The reason is recorded as <see cref="JobEndReason.UserCancelled"/> (a caller of this view is a user of the job); a
+    /// The reason is recorded as <see cref="JobEndReason.UserCancelled"/> (a caller of this view is a user of the job);
+    /// a
     /// restart or the shutdown records its own reason before it cancels, and the first reason wins.
     /// </summary>
     public void Cancel() => _Job.Cancel(JobEndReason.UserCancelled);

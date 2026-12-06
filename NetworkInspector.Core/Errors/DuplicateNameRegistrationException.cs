@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Errors;
 
@@ -35,7 +36,8 @@ public sealed class DuplicateNameRegistrationException : RegistrationException
     /// <summary>The name that was already registered.</summary>
     public string Name { get; }
 
-    /// <summary>The kind of registration that holds the name; <see cref="RegistrationHolderKind.Unknown"/> when not reported.</summary>
+    /// <summary>The kind of registration that holds the name; <see cref="RegistrationHolderKind.Unknown"/> when not
+    /// reported.</summary>
     public RegistrationHolderKind HolderKind { get; }
 
     /// <summary>Creates a duplicate-name exception for the given name.</summary>
@@ -47,9 +49,11 @@ public sealed class DuplicateNameRegistrationException : RegistrationException
     /// <param name="name">The name that was refused.</param>
     /// <param name="holderKind">The kind of the registration that holds the name.</param>
     /// <returns>The exception, ready to be thrown by the core.</returns>
-    internal static DuplicateNameRegistrationException For(string name, RegistrationHolderKind holderKind) => new(name, holderKind);
+    internal static DuplicateNameRegistrationException For(string name, RegistrationHolderKind holderKind) => new(name,
+        holderKind);
 
-    /// <summary>The noun the message uses for <paramref name="kind"/>; "registration" for an unknown or undefined kind.</summary>
+    /// <summary>The noun the message uses for <paramref name="kind"/>; "registration" for an unknown or undefined
+    /// kind.</summary>
     /// <param name="kind">The holder kind.</param>
     /// <returns>"protocol", "field", "field alias group", or "registration".</returns>
     private static string _Describe(RegistrationHolderKind kind) => kind switch

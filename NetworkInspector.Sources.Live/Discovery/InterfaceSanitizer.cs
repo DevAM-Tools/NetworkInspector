@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Discovery;
 
@@ -75,8 +76,10 @@ internal static class InterfaceSanitizer
     /// </summary>
     /// <param name="deviceName">Raw operating-system device name.</param>
     /// <param name="guid">Parsed <see cref="Guid"/> when returning <see langword="true"/>.</param>
-    /// <param name="normalizedGuid">Uppercase brace-free <c>"D"</c>-format GUID string when returning <see langword="true"/>.</param>
-    /// <returns><see langword="true"/> when a Windows NPF adapter GUID was extracted; <see langword="false"/> otherwise.</returns>
+    /// <param name="normalizedGuid">Uppercase brace-free <c>"D"</c>-format GUID string when returning
+    /// <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> when a Windows NPF adapter GUID was extracted; <see langword="false"/>
+    /// otherwise.</returns>
     internal static bool TryExtractWindowsNpcapGuid(string deviceName, out Guid guid, out string normalizedGuid)
     {
         guid = default;

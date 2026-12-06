@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Native;
 
 /// <summary>One address entry extracted from a native <c>pcap_addr_t</c> linked list.</summary>
-/// <param name="AddressText">String representation of an IPv4 or IPv6 address, or empty when carrying link-layer bytes only.</param>
-/// <param name="HardwareBytes">Optional 6-byte hardware MAC address extracted from <c>AF_PACKET</c> or <c>AF_LINK</c>.</param>
+/// <param name="AddressText">String representation of an IPv4 or IPv6 address, or empty when carrying link-layer bytes
+/// only.</param>
+/// <param name="HardwareBytes">Optional 6-byte hardware MAC address extracted from <c>AF_PACKET</c> or
+/// <c>AF_LINK</c>.</param>
 internal readonly record struct NativePcapAddress(string AddressText, byte[]? HardwareBytes);
 
 /// <summary>One capture device extracted from <c>pcap_findalldevs</c>.</summary>
@@ -12,7 +15,8 @@ internal readonly record struct NativePcapAddress(string AddressText, byte[]? Ha
 /// <param name="Description">Optional raw driver description.</param>
 /// <param name="Flags"><c>PCAP_IF_*</c> bitmask reported by <c>libpcap</c>/<c>Npcap</c>.</param>
 /// <param name="Addresses">Addresses attached to this native device.</param>
-internal sealed record NativePcapDevice(string Name, string? Description, uint Flags, IReadOnlyList<NativePcapAddress> Addresses);
+internal sealed record NativePcapDevice(string Name, string? Description, uint Flags,
+    IReadOnlyList<NativePcapAddress> Addresses);
 
 /// <summary>Raw 32-bit unsigned counters returned by <c>pcap_stats</c>.</summary>
 /// <param name="Received">Packets received by the capture filter (<c>ps_recv</c>).</param>
@@ -34,14 +38,17 @@ internal interface IPcapNative
     /// <summary>Whether the native capture library was loaded and all required capture symbols resolved.</summary>
     bool IsAvailable { get; }
 
-    /// <summary>Actionable OS-specific diagnostic explaining why <see cref="IsAvailable"/> is <see langword="false"/>.</summary>
+    /// <summary>Actionable OS-specific diagnostic explaining why <see cref="IsAvailable"/> is
+    /// <see langword="false"/>.</summary>
     string? UnavailableReason { get; }
 
-    /// <summary>Enumerates capture interfaces via <c>pcap_findalldevs</c>, refusing lists exceeding <paramref name="maxDevices"/>.</summary>
+    /// <summary>Enumerates capture interfaces via <c>pcap_findalldevs</c>, refusing lists exceeding
+    /// <paramref name="maxDevices"/>.</summary>
     /// <param name="maxDevices">Maximum device count accepted before setting <paramref name="limitExceeded"/>.</param>
     /// <param name="devices">Enumerated devices on success.</param>
     /// <param name="errorMessage">Native error text on failure.</param>
-    /// <param name="limitExceeded">Set to <see langword="true"/> when native enumeration exceeded <paramref name="maxDevices"/>.</param>
+    /// <param name="limitExceeded">Set to <see langword="true"/> when native enumeration exceeded
+    /// <paramref name="maxDevices"/>.</param>
     /// <returns><see langword="true"/> on success; <see langword="false"/> on driver error or limit overflow.</returns>
     bool TryFindAllDevs(
         int maxDevices,
@@ -85,16 +92,20 @@ internal interface IPcapNative
     /// <returns><c>0</c> on success or a negative <c>PCAP_ERROR_*</c> code.</returns>
     int SetImmediateMode(nint handle, bool immediate);
 
-    /// <summary>Requests nanosecond timestamp precision (<c>pcap_set_tstamp_precision</c>) when supported by the runtime.</summary>
+    /// <summary>Requests nanosecond timestamp precision (<c>pcap_set_tstamp_precision</c>) when supported by the
+    /// runtime.</summary>
     /// <param name="handle">Inactive capture handle.</param>
-    /// <returns><see langword="true"/> if nanosecond precision was accepted; <see langword="false"/> to keep microsecond precision.</returns>
+    /// <returns><see langword="true"/> if nanosecond precision was accepted; <see langword="false"/> to keep
+    /// microsecond precision.</returns>
     bool TryEnableNanoPrecision(nint handle);
 
-    /// <summary>Configures non-blocking packet read mode (<c>pcap_setnonblock</c>) when exported by the host runtime.</summary>
+    /// <summary>Configures non-blocking packet read mode (<c>pcap_setnonblock</c>) when exported by the host
+    /// runtime.</summary>
     /// <param name="handle">Activated capture handle.</param>
     /// <param name="nonBlocking">Whether non-blocking mode should be enabled.</param>
     /// <param name="errorMessage">Native error message when returning <see langword="false"/>.</param>
-    /// <returns><see langword="true"/> when non-blocking mode was set; <see langword="false"/> when unsupported or failed.</returns>
+    /// <returns><see langword="true"/> when non-blocking mode was set; <see langword="false"/> when unsupported or
+    /// failed.</returns>
     bool TrySetNonBlock(nint handle, bool nonBlocking, out string? errorMessage);
 
     /// <summary>Activates a configured capture handle (<c>pcap_activate</c>).</summary>
@@ -107,17 +118,21 @@ internal interface IPcapNative
     /// <returns>Native <c>DLT_*</c> code.</returns>
     int DataLink(nint handle);
 
-    /// <summary>Maps a <c>DLT_*</c> code to <c>LINKTYPE_*</c> via <c>pcap_dlt_to_linktype</c>, or returns <c>-1</c> when unavailable.</summary>
+    /// <summary>Maps a <c>DLT_*</c> code to <c>LINKTYPE_*</c> via <c>pcap_dlt_to_linktype</c>, or returns <c>-1</c>
+    /// when unavailable.</summary>
     /// <param name="dlt">Native <c>DLT_*</c> code.</param>
     /// <returns>Mapped <c>LINKTYPE_*</c> code or <c>-1</c>.</returns>
     int DltToLinkType(int dlt);
 
-    /// <summary>Compiles, attaches, and frees a kernel BPF filter (<c>pcap_compile</c>, <c>pcap_setfilter</c>, <c>pcap_freecode</c>).</summary>
+    /// <summary>Compiles, attaches, and frees a kernel BPF filter (<c>pcap_compile</c>, <c>pcap_setfilter</c>,
+    /// <c>pcap_freecode</c>).</summary>
     /// <param name="handle">Activated capture handle.</param>
     /// <param name="filterUtf8NullTerminated">Null-terminated UTF-8 BPF expression.</param>
     /// <param name="errorMessage">Native compiler diagnostic on failure.</param>
-    /// <returns><see langword="true"/> when the filter was compiled and attached; <see langword="false"/> otherwise.</returns>
-    bool TryApplyFilter(nint handle, ReadOnlySpan<byte> filterUtf8NullTerminated, [NotNullWhen(false)] out string? errorMessage);
+    /// <returns><see langword="true"/> when the filter was compiled and attached; <see langword="false"/>
+    /// otherwise.</returns>
+    bool TryApplyFilter(nint handle, ReadOnlySpan<byte> filterUtf8NullTerminated, [NotNullWhen(
+        false)] out string? errorMessage);
 
     /// <summary>Reads the next packet from the kernel ring buffer (<c>pcap_next_ex</c>).</summary>
     /// <param name="handle">Activated capture handle.</param>
@@ -140,7 +155,8 @@ internal interface IPcapNative
     /// <param name="handle">Capture handle to close.</param>
     void Close(nint handle);
 
-    /// <summary>Returns the last native error string associated with <paramref name="handle"/> (<c>pcap_geterr</c>).</summary>
+    /// <summary>Returns the last native error string associated with <paramref name="handle"/>
+    /// (<c>pcap_geterr</c>).</summary>
     /// <param name="handle">Capture handle.</param>
     /// <returns>Native error message, or a non-empty fallback string.</returns>
     string GetError(nint handle);

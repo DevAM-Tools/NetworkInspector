@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests;
 
@@ -43,7 +44,8 @@ internal sealed class ExporterRegressionTests
         const long nanos = 1_700_000_000_000_123_456;
         using MemoryStream stream = new();
         using AscExporter exporter = AscExporter.CreateBuilder().ToStream(stream).WithTimestampDecimals(9).Build();
-        Frame frame = InterfaceFrameFactory.Create("CAN 1", null, LinkType.CanSocketcan, SocketCanGenerators.BuildCanClassic(1, [1]), nanos);
+        Frame frame = InterfaceFrameFactory.Create("CAN 1", null, LinkType.CanSocketcan, SocketCanGenerators.BuildCanClassic(
+            1, [1]), nanos);
         _ = exporter.OnFrame(frame);
         exporter.OnFinish();
         using AscSource source = AscSource.FromData(stream.ToArray(), "test.asc");
@@ -62,7 +64,8 @@ internal sealed class ExporterRegressionTests
             FrameInterfaceRegistry registry = new();
             FrameSourceId source = registry.RegisterSource(TestHarness.CreateNullFrameSource());
             FrameInterfaceId id = registry.Register(source, name, null, LinkType.Ethernet);
-            _ = exporter.OnFrame(Frame.Create(0, Timestamp.FromNanos(1), new byte[14], LinkType.Ethernet, id, registry).Value);
+            _ = exporter.OnFrame(Frame.Create(0, Timestamp.FromNanos(1), new byte[14], LinkType.Ethernet, id, registry)
+                .Value);
         }
         exporter.OnFinish();
         await Assert.That(Encoding.ASCII.GetString(stream.ToArray()).Contains("second_interface", StringComparison.Ordinal)).IsTrue();
@@ -76,7 +79,8 @@ internal sealed class ExporterRegressionTests
         using ColumnarPacketBatch batch = new(ExportContents.Full, 100, 1024 * 1024, true);
         batch.AddPacket(PacketGenerators.CreateDnsQueryPackets("test.example")[0]);
         int blocked = batch.FieldBags.Keys.Last();
-        using DuckDbBulkWriter writer = new(path, ExportContents.Full, [], 0, 0, DuckDbStorageVersions.DefaultSettingValue);
+        using DuckDbBulkWriter writer = new(path, ExportContents.Full, [], 0, 0, DuckDbStorageVersions
+            .DefaultSettingValue);
         DuckDBConnectionStringBuilder builder = new() { DataSource = path };
         using DuckDBConnection connection = new(builder.ConnectionString);
         connection.Open();
@@ -160,7 +164,8 @@ internal sealed class ExporterRegressionTests
         }
         byte[] before = File.ReadAllBytes(path);
         using CancellationTokenSource cancellation = new();
-        using (DuckDbExporter replacement = DuckDbExporter.CreateBuilder().ToFile(path).WithCancellationToken(cancellation.Token).Build())
+        using (DuckDbExporter replacement = DuckDbExporter.CreateBuilder().ToFile(path).WithCancellationToken(
+            cancellation.Token).Build())
         {
             replacement.OnPacket(packet);
             cancellation.Cancel();
@@ -204,7 +209,8 @@ internal sealed class ExporterRegressionTests
     {
         NetworkInspector.Limits.LimitWriter limit = new(ExporterLimits.BatchPackets);
         ExporterLimits limits = new(packets: limit.Limit);
-        using ColumnarPacketBatch batch = new(ExportContents.Selected(new FieldRequest("ip.src")), 100, long.MaxValue, false, limits);
+        using ColumnarPacketBatch batch = new(ExportContents.Selected(new FieldRequest("ip.src")), 100, long.MaxValue, false,
+            limits);
         Packet packet = PacketGenerators.CreateEthernetUdpPackets(1)[0];
         ExportFieldCollector collector = new(ExportContents.Selected(new FieldRequest("ip.src")), batch);
         _ = ColumnarFeed.TryAdd(batch, collector, packet, out _, out _);
@@ -220,7 +226,8 @@ internal sealed class ExporterRegressionTests
     {
         NetworkInspector.Limits.LimitWriter depth = new(ExporterLimits.NestingDepth);
         _ = depth.TrySet(NetworkInspector.Limits.LimitValue.Off, out _);
-        StandardBlockBuilder block = new(32768, PbfExporter.DefaultContent, limits: new ExporterLimits(depth: depth.Limit));
+        StandardBlockBuilder block = new(32768, PbfExporter.DefaultContent, limits: new ExporterLimits(depth: depth
+            .Limit));
         try
         {
             _ = block.AddPacket(Pbf.PbfInternalTests.CreateDeepPacket(96));
@@ -238,7 +245,8 @@ internal sealed class ExporterRegressionTests
     {
         Frame frame = TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(32));
         ParseOptions options = new(FieldTreeMode.Skip);
-        if (!Packet.TryParse(TestHarness.NextPacketId(), TestHarness.GetStack(), frame, in options, out Packet? packet, out ParseFailure failure)
+        if (!Packet.TryParse(TestHarness.NextPacketId(), TestHarness.GetStack(), frame, in options, out Packet? packet,
+            out ParseFailure failure)
             || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());

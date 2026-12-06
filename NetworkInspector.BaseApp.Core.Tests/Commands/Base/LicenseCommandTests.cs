@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands.Base;
 
-/// <summary>The license and plugin commands: explicit acceptance by agents, texts, marks, and the plugin list.</summary>
-[Category("Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
+/// <summary>The license and plugin commands: explicit acceptance by agents, texts, marks, and the plugin
+/// list.</summary>
+[Category(
+    "Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
 internal sealed class LicenseCommandTests
 {
     [Test, Property("Card", "TEST-LICENSE-AGENT-NO-IMPLICIT")]
@@ -36,7 +39,8 @@ internal sealed class LicenseCommandTests
         JsonCommandAnswer messages = await core.Commands.Run("messages.list");
         CommandResult<LicenseReadResult> read = await core.Commands.Run(LicenseCommands.Read);
         CommandResult<ReadPage<PluginItem>> plugins = await core.Commands.Run(PluginCommands.List);
-        CommandResult<LicenseAcceptResult> accepted = await core.Commands.Run(LicenseCommands.Accept, new LicenseAcceptParameters(read.Value!.Hash));
+        CommandResult<LicenseAcceptResult> accepted = await core.Commands.Run(LicenseCommands.Accept,
+            new LicenseAcceptParameters(read.Value!.Hash));
         JsonCommandAnswer afterwards = await core.Commands.Run("messages.list");
 
         await Assert.That(Expect.Error(messages).Code).IsEqualTo(CommandErrorCode.LicenseNotAccepted);
@@ -53,8 +57,10 @@ internal sealed class LicenseCommandTests
         using TempFolder folder = new();
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
 
-        CommandResult<LicenseTextResult> known = await core.Commands.Run(LicenseCommands.Text, new LicenseTextParameters("Test.Component", "2.1.0"));
-        CommandResult<LicenseTextResult> unknown = await core.Commands.Run(LicenseCommands.Text, new LicenseTextParameters("Test.Component", "9.9.9"));
+        CommandResult<LicenseTextResult> known = await core.Commands.Run(LicenseCommands.Text,
+            new LicenseTextParameters("Test.Component", "2.1.0"));
+        CommandResult<LicenseTextResult> unknown = await core.Commands.Run(LicenseCommands.Text,
+            new LicenseTextParameters("Test.Component", "9.9.9"));
 
         await Assert.That(known.Value!.Text).IsEqualTo("Apache License text of the component.");
         await Assert.That(unknown.Error).IsEqualTo(new CommandError(CommandErrorCode.NotFound, "No license entry Test.Component 9.9.9.", "name"));
@@ -76,7 +82,8 @@ internal sealed class LicenseCommandTests
     public async Task PluginListCarriesRequiresHostAndFaults()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path, static builder => TestComposition.WithTestKind(builder, static kinds =>
+        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path, static builder =>
+            TestComposition.WithTestKind(builder, static kinds =>
         {
             kinds.AddBuiltIn<NeedsNewerHostPlugin>();
             kinds.AddBuiltIn<PathsPlugin>();

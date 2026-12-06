@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>The plugin start and stop of a composition: the loading state, a failed start, and the stop order.</summary>
+/// <summary>The plugin start and stop of a composition: the loading state, a failed start, and the stop
+/// order.</summary>
 [Category("Slow")] // Slow by design: every test composes the whole core and loads plugins.
 [NotInParallel("PluginLifecycle")]
 public sealed class PluginStartTests
@@ -63,7 +65,8 @@ public sealed class PluginStartTests
             kinds.AddBuiltIn<StartFailsPlugin>();
             kinds.AddBuiltIn<StartGatedPlugin>();
         });
-        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin.Ui);
+        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin
+            .Ui);
         await Assert.That(accepted.IsOk).IsTrue();
         Task start = core.StartPluginsWhenAcceptedAsync(CancellationToken.None).AsTask();
         try
@@ -84,7 +87,8 @@ public sealed class PluginStartTests
         IReadOnlyList<PluginRow> settled = core.Plugins.Rows();
         await Assert.That(_Row(settled, "Test.StartGated").State).IsEqualTo(PluginState.Loaded);
         await Assert.That(_Row(settled, "Test.StartFails").State).IsEqualTo(PluginState.Failed);
-        MessageEntry[] errors = [.. core.Messages.Read().Where(static entry => entry.Type == MessageType.Error && entry.Source == "plugin Start Fails Plugin")];
+        MessageEntry[] errors = [.. core.Messages.Read().Where(static entry => entry.Type == MessageType.Error && entry
+            .Source == "plugin Start Fails Plugin")];
         await Assert.That(errors.Length).IsGreaterThanOrEqualTo(1);
     }
 
@@ -144,7 +148,8 @@ public sealed class PluginStartTests
         // A new profile runs the plugin's declaration again.
         await Assert.That(core.Profiles.TryCreate("work", null, out _)).IsTrue();
         await Assert.That(core.Profiles.TrySwitch("work", out _)).IsTrue();
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, SettingsPlugin.LevelKey).ValueText).IsEqualTo("1");
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, SettingsPlugin.LevelKey).ValueText)
+            .IsEqualTo("1");
     }
 
     #endregion

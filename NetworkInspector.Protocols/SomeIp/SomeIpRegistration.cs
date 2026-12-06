@@ -1,21 +1,29 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp;
 
 /// <summary>
-/// The one place where a SOME/IP configuration becomes stack state: it registers the settings, loads and compiles the optional
-/// service description, creates the protocol with the immutable model and the effective settings, binds the ports, configures the
+/// The one place where a SOME/IP configuration becomes stack state: it registers the settings, loads and compiles the
+/// optional
+/// service description, creates the protocol with the immutable model and the effective settings, binds the ports,
+/// configures the
 /// TCP framing and adds the content-based detection to the heuristic tables.
 /// <para>
-/// Everything that can go wrong with the configuration is a <see cref="SettingsLoadWarning"/> on the returned list; nothing is
-/// thrown for file content and nothing is discarded. A missing or broken file never blocks the protocol: SOME/IP is registered with
+/// Everything that can go wrong with the configuration is a <see cref="SettingsLoadWarning"/> on the returned list;
+/// nothing is
+/// thrown for file content and nothing is discarded. A missing or broken file never blocks the protocol: SOME/IP is
+/// registered with
 /// an empty model, so messages decode at header level without names. Callers must inspect the list.
 /// </para>
 /// <para>
 /// A stack registers SOME/IP once. <see cref="ProtocolRegistration.RegisterStandardProtocols"/> calls
-/// <see cref="Register(IStackBuilder)"/>; a custom stack that wants its configuration from a stream or an object calls the matching
-/// overload <em>instead</em>. A second call on the same builder adds a warning and registers nothing, because a protocol name is
-/// unique in a stack. Rejected alternative: merging a second configuration into the first protocol, which would need a mutable
+/// <see cref="Register(IStackBuilder)"/>; a custom stack that wants its configuration from a stream or an object calls
+/// the matching
+/// overload <em>instead</em>. A second call on the same builder adds a warning and registers nothing, because a
+/// protocol name is
+/// unique in a stack. Rejected alternative: merging a second configuration into the first protocol, which would need a
+/// mutable
 /// model and give up the guarantee that a parse never sees a model change.
 /// </para>
 /// <para><b>Thread-safety:</b> not thread-safe; call it during the single-threaded stack build.</para>
@@ -64,8 +72,10 @@ public static class SomeIpRegistration
     public const string DetectDtlsSetting = "someip.detect_dtls";
 
     /// <summary>
-    /// Room in the stream buffer beyond one maximal message: a segment can carry the end of one message and the start of the next,
-    /// and a buffer exactly as large as the message limit would drop a legal message that arrives together with its successor.
+    /// Room in the stream buffer beyond one maximal message: a segment can carry the end of one message and the start
+    /// of the next,
+    /// and a buffer exactly as large as the message limit would drop a legal message that arrives together with its
+    /// successor.
     /// </summary>
     private const int _StreamBufferHeadroom = 1024 * 1024;
 
@@ -74,7 +84,8 @@ public static class SomeIpRegistration
     #region Public API
 
     /// <summary>
-    /// Deserializes a configuration document from <paramref name="stream"/>; the stream is not closed. Compiling and registering
+    /// Deserializes a configuration document from <paramref name="stream"/>; the stream is not closed. Compiling and
+    /// registering
     /// are separate steps (<see cref="Register(IStackBuilder, SomeIpConfig)"/>).
     /// </summary>
     /// <param name="stream">Readable stream positioned at the JSON.</param>
@@ -82,7 +93,8 @@ public static class SomeIpRegistration
     /// <param name="warning">Set when the document is refused; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> when the document was read.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.</exception>
-    public static bool TryLoadConfig(Stream stream, [NotNullWhen(true)] out SomeIpConfig? config, out SettingsLoadWarning? warning)
+    public static bool TryLoadConfig(Stream stream, [NotNullWhen(true)] out SomeIpConfig? config,
+        out SettingsLoadWarning? warning)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -100,12 +112,15 @@ public static class SomeIpRegistration
     }
 
     /// <summary>
-    /// Registers the settings, loads the file named by <see cref="ConfigFileSetting"/> (it may be empty), compiles it, registers the
-    /// protocol with its fields, the port bindings and the TCP framing, and adds the content-based detection to the heuristic
+    /// Registers the settings, loads the file named by <see cref="ConfigFileSetting"/> (it may be empty), compiles it,
+    /// registers the
+    /// protocol with its fields, the port bindings and the TCP framing, and adds the content-based detection to the
+    /// heuristic
     /// tables that exist.
     /// </summary>
     /// <param name="builder">The stack builder during the registration phase.</param>
-    /// <returns>Every warning of the settings, the load, the compile and the registration; empty when there is nothing to report.</returns>
+    /// <returns>Every warning of the settings, the load, the compile and the registration; empty when there is nothing
+    /// to report.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
     public static IReadOnlyList<SettingsLoadWarning> Register(IStackBuilder builder)
     {
@@ -114,19 +129,22 @@ public static class SomeIpRegistration
         List<SettingsLoadWarning> warnings = [];
         _RegisterSettings(builder, warnings);
 
-        // An empty path is not an error: the loader returns false without a warning, and SOME/IP is registered without a model.
+        // An empty path is not an error: the loader returns false without a warning, and SOME/IP is registered without
+        // a model.
         _ = SomeIpConfigLoader.TryLoadFromSettings(builder.Settings, out SomeIpConfig? config, warnings);
         return _RegisterWithConfig(builder, config, warnings);
     }
 
     /// <summary>
-    /// Same as <see cref="Register(IStackBuilder)"/>, but the configuration comes from <paramref name="stream"/> instead of the file
+    /// Same as <see cref="Register(IStackBuilder)"/>, but the configuration comes from <paramref name="stream"/>
+    /// instead of the file
     /// setting. A document that cannot be read is a warning, and SOME/IP is still registered without names.
     /// </summary>
     /// <param name="builder">The stack builder during the registration phase.</param>
     /// <param name="stream">Readable stream positioned at the JSON; not closed.</param>
     /// <returns>Every warning; never <see langword="null"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="stream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="stream"/> is
+    /// <see langword="null"/>.</exception>
     public static IReadOnlyList<SettingsLoadWarning> Register(IStackBuilder builder, Stream stream)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -139,12 +157,14 @@ public static class SomeIpRegistration
     }
 
     /// <summary>
-    /// Same as <see cref="Register(IStackBuilder)"/>, but the configuration is an object the caller built or deserialized.
+    /// Same as <see cref="Register(IStackBuilder)"/>, but the configuration is an object the caller built or
+    /// deserialized.
     /// </summary>
     /// <param name="builder">The stack builder during the registration phase.</param>
     /// <param name="config">The configuration; not modified.</param>
     /// <returns>Every warning; never <see langword="null"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="config"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="config"/> is
+    /// <see langword="null"/>.</exception>
     public static IReadOnlyList<SettingsLoadWarning> Register(IStackBuilder builder, SomeIpConfig config)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -160,13 +180,18 @@ public static class SomeIpRegistration
     #region Registration
 
     /// <summary>
-    /// The shared tail of every overload: validates and compiles the configuration, creates the protocol and wires it into the
-    /// stack. The order matters: the settings are read before the model is compiled (the file limits come from them), the
-    /// protocol is registered before its fields (they need the protocol id), and the bindings come last because they reference it.
+    /// The shared tail of every overload: validates and compiles the configuration, creates the protocol and wires it
+    /// into the
+    /// stack. The order matters: the settings are read before the model is compiled (the file limits come from them),
+    /// the
+    /// protocol is registered before its fields (they need the protocol id), and the bindings come last because they
+    /// reference it.
     /// </summary>
-    private static List<SettingsLoadWarning> _RegisterWithConfig(IStackBuilder builder, SomeIpConfig? config, List<SettingsLoadWarning> warnings)
+    private static List<SettingsLoadWarning> _RegisterWithConfig(IStackBuilder builder, SomeIpConfig? config,
+        List<SettingsLoadWarning> warnings)
     {
-        // A protocol name is unique in a stack. Registering twice is a mistake of the caller; it is reported and changes nothing.
+        // A protocol name is unique in a stack. Registering twice is a mistake of the caller; it is reported and
+        // changes nothing.
         if (builder.GetProtocolId(SomeIpProtocol.ProtocolName) is not null)
         {
             warnings.Add(_Warning(
@@ -178,10 +203,12 @@ public static class SomeIpRegistration
 
         SomeIpSettings settings = _ReadSettings(builder.Settings);
 
-        // Validate the document as a whole (version, size limits), then compile it. A refused document leaves the model empty,
+        // Validate the document as a whole (version, size limits), then compile it. A refused document leaves the model
+        // empty,
         // so the protocol still decodes headers.
         SomeIpCompiledModel model = SomeIpCompiledModel.Empty;
-        if (config is not null && SomeIpConfigLoader.TryAccept(config, settings.ConfigMaxServices, settings.ConfigMaxTypes, warnings))
+        if (config is not null && SomeIpConfigLoader.TryAccept(config, settings.ConfigMaxServices, settings
+            .ConfigMaxTypes, warnings))
         {
             string prefix = _ReadPrefix(builder.Settings, warnings);
             model = SomeIpConfigCompiler.Compile(config, prefix, warnings);
@@ -191,23 +218,32 @@ public static class SomeIpRegistration
         ProtocolId id = builder.RegisterProtocol(protocol);
         protocol.RegisterFields(builder, id);
 
-        // A payload field that the host refused is not fatal (its value is shown under a generic field), but the author of the
+        // A payload field that the host refused is not fatal (its value is shown under a generic field), but the author
+        // of the
         // description needs to know why a parameter does not carry the name they gave it.
         foreach (string problem in protocol.PayloadRegistrationProblems)
         {
             warnings.Add(_Warning(SettingsLoadWarningKind.DeserializationError, ConfigFileSetting, problem));
         }
 
-        // Ports. UDP always listens on the well-known port because service discovery runs there whatever the configuration lists.
-        // TCP gets the well-known port only when the configuration lists no TCP port: a list is the user's statement of where
+        // Ports. UDP always listens on the well-known port because service discovery runs there whatever the
+        // configuration lists.
+        // TCP gets the well-known port only when the configuration lists no TCP port: a list is the user's statement of
+        // where
         // SOME/IP runs, and adding the default behind it would decode unrelated traffic on 30490.
-        _BindPorts(builder, id, UdpProtocol.PortTableName, SomeIpPorts.WithDefault(model.UdpPorts.Span, alwaysWellKnown: true), warnings);
-        _BindPorts(builder, id, TcpProtocol.PortTableName, SomeIpPorts.WithDefault(model.TcpPorts.Span, alwaysWellKnown: false), warnings);
+        _BindPorts(builder, id, UdpProtocol.PortTableName, SomeIpPorts.WithDefault(model.UdpPorts.Span,
+            alwaysWellKnown: true), warnings);
+        _BindPorts(builder, id, TcpProtocol.PortTableName, SomeIpPorts.WithDefault(model.TcpPorts.Span,
+            alwaysWellKnown: false), warnings);
 
-        // Plaintext of an encrypted transport. A protocol that decrypts TLS or DTLS owns the table of its transport (tls.port,
-        // dtls.port) and publishes the marker (PlaintextHandoff) before it hands a unit on; the listed ports are bound there so the
-        // decrypting protocol can dispatch by port, and the protocol still checks the marker against the list. The TLS and DTLS
-        // parsers of this version do not decrypt and register no such table, so a non-empty list is reported: a user who lists a
+        // Plaintext of an encrypted transport. A protocol that decrypts TLS or DTLS owns the table of its transport
+        // (tls.port,
+        // dtls.port) and publishes the marker (PlaintextHandoff) before it hands a unit on; the listed ports are bound
+        // there so the
+        // decrypting protocol can dispatch by port, and the protocol still checks the marker against the list. The TLS
+        // and DTLS
+        // parsers of this version do not decrypt and register no such table, so a non-empty list is reported: a user
+        // who lists a
         // port must learn that it has no effect here, instead of finding "TLS" and nothing above it in the tree.
         _BindPlaintextPorts(builder, id, PlaintextHandoff.TlsPortTableName, "tls_ports", model.TlsPorts.Span, warnings);
         _BindPlaintextPorts(builder, id, PlaintextHandoff.DtlsPortTableName, "dtls_ports", model.DtlsPorts.Span, warnings);
@@ -218,7 +254,8 @@ public static class SomeIpRegistration
             id,
             new StreamReassemblyConfig
             {
-                // TCP hands the parser one contiguous byte array. This representational ceiling also applies with the policy off.
+                // TCP hands the parser one contiguous byte array. This representational ceiling also applies with the
+                // policy off.
                 MaxPduSize = Array.MaxLength,
                 BoundaryDetector = new SomeIpPduDetector(settings.TcpResync),
                 ResyncHeuristic = settings.TcpResync
@@ -229,8 +266,10 @@ public static class SomeIpRegistration
                 BufferHeadroomAboveProtocolPdu = _StreamBufferHeadroom,
             });
 
-        // Content-based detection on both transports. The parser only says "plausible header"; whether the unit is accepted is
-        // decided inside the protocol, where the packet is known. A heuristic table that does not exist (a custom stack without
+        // Content-based detection on both transports. The parser only says "plausible header"; whether the unit is
+        // accepted is
+        // decided inside the protocol, where the packet is known. A heuristic table that does not exist (a custom stack
+        // without
         // it) is skipped without a warning: detection is optional by nature.
         _RegisterHeuristic(builder, UdpProtocol.HeuristicTableName, id, requireWholeFirstMessage: true);
         if (settings.Heuristic)
@@ -241,10 +280,12 @@ public static class SomeIpRegistration
     }
 
     /// <summary>
-    /// Binds each port once the table exists. The table of a transport may be registered after SOME/IP, so the binding is deferred
+    /// Binds each port once the table exists. The table of a transport may be registered after SOME/IP, so the binding
+    /// is deferred
     /// until it appears; a failure inside the callback has no caller to throw to and becomes a warning.
     /// </summary>
-    private static void _BindPorts(IStackBuilder builder, ProtocolId id, string tableName, List<ushort> ports, List<SettingsLoadWarning> warnings)
+    private static void _BindPorts(IStackBuilder builder, ProtocolId id, string tableName, List<ushort> ports,
+        List<SettingsLoadWarning> warnings)
     {
         foreach (ushort port in ports)
         {
@@ -268,19 +309,24 @@ public static class SomeIpRegistration
     }
 
     /// <summary>
-    /// Binds the ports of a plaintext list into the table of the decrypting protocol and warns when no protocol of this stack has
-    /// registered that table yet: the list then has no effect. The callback of a table that exists runs at once, which is how the
-    /// presence is known; a table registered later still receives the ports (the binding is deferred), but the warning stands, so
+    /// Binds the ports of a plaintext list into the table of the decrypting protocol and warns when no protocol of this
+    /// stack has
+    /// registered that table yet: the list then has no effect. The callback of a table that exists runs at once, which
+    /// is how the
+    /// presence is known; a table registered later still receives the ports (the binding is deferred), but the warning
+    /// stands, so
     /// a decrypting protocol must register before SOME/IP, as the standard stack does for TLS and DTLS.
     /// </summary>
     /// <param name="builder">The stack builder.</param>
     /// <param name="id">The SOME/IP protocol.</param>
-    /// <param name="tableName">The table of the transport (<see cref="PlaintextHandoff.TlsPortTableName"/> or the DTLS one).</param>
+    /// <param name="tableName">The table of the transport (<see cref="PlaintextHandoff.TlsPortTableName"/> or the DTLS
+    /// one).</param>
     /// <param name="listName">The configuration list, for the warning text.</param>
     /// <param name="ports">The listed ports.</param>
     /// <param name="warnings">Receives the warning when no table exists.</param>
     private static void _BindPlaintextPorts(
-        IStackBuilder builder, ProtocolId id, string tableName, string listName, ReadOnlySpan<ushort> ports, List<SettingsLoadWarning> warnings)
+        IStackBuilder builder, ProtocolId id, string tableName, string listName, ReadOnlySpan<ushort> ports,
+            List<SettingsLoadWarning> warnings)
     {
         if (ports.Length == 0)
         {
@@ -304,7 +350,8 @@ public static class SomeIpRegistration
     }
 
     /// <summary>Adds the content-based detection to a heuristic table when the stack has it.</summary>
-    private static void _RegisterHeuristic(IStackBuilder builder, string tableName, ProtocolId id, bool requireWholeFirstMessage)
+    private static void _RegisterHeuristic(IStackBuilder builder, string tableName, ProtocolId id,
+        bool requireWholeFirstMessage)
     {
         HeuristicProtocolTableId? table = builder.GetHeuristicProtocolTableId(tableName);
         if (table is not null)
@@ -318,8 +365,10 @@ public static class SomeIpRegistration
     #region Settings
 
     /// <summary>
-    /// Registers the settings group. A second registration on the same builder does nothing (the setting names are unique);
-    /// persisted values that fail to apply become warnings. Each description says what the switch does and what its risk is,
+    /// Registers the settings group. A second registration on the same builder does nothing (the setting names are
+    /// unique);
+    /// persisted values that fail to apply become warnings. Each description says what the switch does and what its
+    /// risk is,
     /// because an end user sees it in a settings dialog without the documentation.
     /// </summary>
     private static void _RegisterSettings(IStackBuilder builder, List<SettingsLoadWarning> warnings)
@@ -344,8 +393,10 @@ public static class SomeIpRegistration
             ConfigFileSetting,
             warnings);
 
-        // Naming choice, not a trust-boundary limit: the value is validated as a host name when it is read (_ReadPrefix), so no
-        // range or size applies. Open by default in the sense that an empty prefix is the short form; a prefix is opt-in.
+        // Naming choice, not a trust-boundary limit: the value is validated as a host name when it is read
+        // (_ReadPrefix), so no
+        // range or size applies. Open by default in the sense that an empty prefix is the short form; a prefix is
+        // opt-in.
         _Check(
             registrar.RegisterStringSetting(
                 FieldPrefixSetting,
@@ -460,10 +511,12 @@ public static class SomeIpRegistration
 
         foreach (LimitDefinition limit in SomeIpLimits.MigratedLimits)
         {
-            _Check(registrar.RegisterMigratedUnsignedLimit(limit, SettingActivation.SessionReset), limit.Key, warnings, limit);
+            _Check(registrar.RegisterMigratedUnsignedLimit(limit, SettingActivation.SessionReset), limit.Key, warnings,
+                limit);
         }
 
-        SettingRegistrationResult endpoints = registrar.RegisterLimit(SomeIpLimits.LearnedEndpoints, SettingActivation.SessionReset);
+        SettingRegistrationResult endpoints = registrar.RegisterLimit(SomeIpLimits.LearnedEndpoints, SettingActivation
+            .SessionReset);
         if (endpoints.Warning is { } warning)
         {
             warnings.Add(warning);
@@ -514,7 +567,8 @@ public static class SomeIpRegistration
             ?? limit.Default;
     }
 
-    /// <summary>Narrows the ports of an array setting; a value outside the port range cannot occur after the range check and is dropped.</summary>
+    /// <summary>Narrows the ports of an array setting; a value outside the port range cannot occur after the range
+    /// check and is dropped.</summary>
     private static ushort[] _ReadPorts(ulong[]? values)
     {
         if (values is null)
@@ -535,7 +589,8 @@ public static class SomeIpRegistration
     }
 
     /// <summary>
-    /// Turns the result of a setting registration into a warning when a persisted value could not be applied. The silent results
+    /// Turns the result of a setting registration into a warning when a persisted value could not be applied. The
+    /// silent results
     /// are a success and the absence of a persisted value.
     /// </summary>
     private static void _Check(
@@ -564,7 +619,8 @@ public static class SomeIpRegistration
                 break;
         }
 
-        // A limit that is out of range names the range, because the user needs it to correct the value; the default stays in force.
+        // A limit that is out of range names the range, because the user needs it to correct the value; the default
+        // stays in force.
         string text = limit is not null && result.LoadResult == SettingLoadResult.OutOfRange
             ? string.Create(
                 CultureInfo.InvariantCulture,
@@ -576,8 +632,10 @@ public static class SomeIpRegistration
     }
 
     /// <summary>
-    /// Reads the field prefix. The value comes from the user's settings (an end user may change it) and becomes part of every
-    /// filter name, so it must be a valid dotted name; an invalid value is reported and not used, which keeps the description
+    /// Reads the field prefix. The value comes from the user's settings (an end user may change it) and becomes part of
+    /// every
+    /// filter name, so it must be a valid dotted name; an invalid value is reported and not used, which keeps the
+    /// description
     /// loadable. Rejected: refusing the whole description for a bad prefix (the author of the file did nothing wrong).
     /// </summary>
     private static string _ReadPrefix(ReadOnlySettingsManagerView settings, List<SettingsLoadWarning> warnings)

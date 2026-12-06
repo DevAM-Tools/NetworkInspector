@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Pcapng;
 
@@ -18,7 +19,8 @@ namespace NetworkInspector.Exporters.Pcapng;
 /// </para>
 /// <para>
 /// Two losses are reported through <see cref="ItemSkipped"/> as advisory events that do not count as skipped frames:
-/// interface metadata that an option cannot hold is left out of the IDB (once per interface), and the first frame cut at
+/// interface metadata that an option cannot hold is left out of the IDB (once per interface), and the first frame cut
+/// at
 /// the snap length raises one event per export (<see cref="TruncatedFrameCount"/> counts all of them).
 /// </para>
 /// <para>
@@ -34,19 +36,23 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     /// <summary>Cancellation token of the export; a cancelled token ends the export at the next frame.</summary>
     private readonly CancellationToken _CancellationToken;
 
-    /// <summary>Snap length in bytes, 1 to <see cref="int.MaxValue"/> (the builder guarantees the range); also written into every IDB.</summary>
+    /// <summary>Snap length in bytes, 1 to <see cref="int.MaxValue"/> (the builder guarantees the range); also written
+    /// into every IDB.</summary>
     private readonly uint _SnapLength;
 
-    /// <summary>Timestamp resolution as a decimal power-of-ten exponent, 0 to 19 (the builder guarantees the range).</summary>
+    /// <summary>Timestamp resolution as a decimal power-of-ten exponent, 0 to 19 (the builder guarantees the
+    /// range).</summary>
     private readonly byte _TsResolution;
 
-    /// <summary>SHB options set on the builder; null when none was set (the first frame's interface may still supply some).</summary>
+    /// <summary>SHB options set on the builder; null when none was set (the first frame's interface may still supply
+    /// some).</summary>
     private readonly ShbOptions? _ShbOptions;
 
     /// <summary>Number of frames after which the export ends; 0 means unlimited.</summary>
     private readonly int _TargetFrameCount;
 
-    /// <summary>Output target; consumed on lazy init and released by <see cref="OnFinish"/> (null afterwards).</summary>
+    /// <summary>Output target; consumed on lazy init and released by <see cref="OnFinish"/> (null
+    /// afterwards).</summary>
     private ExportOutput? _Output;
 
     /// <summary>Active writer; set by the lazy init on the first frame and dropped by <see cref="OnFinish"/>.</summary>
@@ -272,7 +278,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         output?.Dispose();
     }
 
-    /// <summary>Error channel of the finish sequence: marks the error, counts it, and raises <see cref="ItemSkipped"/>.</summary>
+    /// <summary>Error channel of the finish sequence: marks the error, counts it, and raises
+    /// <see cref="ItemSkipped"/>.</summary>
     /// <param name="kind">The error kind of the failed finish step.</param>
     /// <param name="message">The message of the failed finish step.</param>
     private void _ReportFinishError(ExportErrorKind kind, string message)
@@ -297,7 +304,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
 
     /// <summary>Processes a single frame: registers interface if new, writes IDB+EPB.</summary>
     /// <param name="frame">The frame to write.</param>
-    /// <returns>False when the target count is reached or a strict-mode skip stopped the export; true otherwise.</returns>
+    /// <returns>False when the target count is reached or a strict-mode skip stopped the export; true
+    /// otherwise.</returns>
     private bool _HandleFrame(Frame frame)
     {
         _InputIndex++;
@@ -335,8 +343,10 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         if (data.Length > snapLengthInt)
         {
             // Security: the cut itself is a format feature (the EPB keeps the original length), but a silent truncation
-            // would lose data without the caller knowing. The caller is told once per export (like the BLF timestamp clamp)
-            // and every cut frame is counted. Rejected: one event per frame, which would flood a session of jumbo frames.
+            // would lose data without the caller knowing. The caller is told once per export (like the BLF timestamp
+            // clamp)
+            // and every cut frame is counted. Rejected: one event per frame, which would flood a session of jumbo
+            // frames.
             data = data[..snapLengthInt];
             if (TruncatedFrameCount < int.MaxValue)
             {
@@ -390,7 +400,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
             {
                 _OmittedOptions.Clear();
                 _Writer!.WriteInterfaceDescription(
-                    linkType, _SnapLength, _TsResolution, idbName, fcsLength, idbDescription, idbProperties, _OmittedOptions);
+                    linkType, _SnapLength, _TsResolution, idbName, fcsLength, idbDescription, idbProperties,
+                        _OmittedOptions);
                 // IDB written successfully — now commit the interface mapping so that
                 // subsequent frames can reuse the same ID.  Doing this after the write
                 // means a write failure cannot leave a dangling dict entry.
@@ -401,7 +412,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Any error during write — skip frame with error reporting. Only an I/O failure is an I/O error: a caller that
+            // Any error during write — skip frame with error reporting. Only an I/O failure is an I/O error: a caller
+            // that
             // retries on another disk for IoError must not retry a serialization problem.
             ExportErrorKind kind = ex is IOException
                 ? ExportErrorKind.IoError
@@ -415,7 +427,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         }
 
         // The loss of interface metadata is reported once, when its IDB is committed, and outside the try block so a
-        // handler that throws is not mistaken for a write failure. It is raised even when the first EPB of the interface
+        // handler that throws is not mistaken for a write failure. It is raised even when the first EPB of the
+        // interface
         // then failed: the IDB is in the file and its omitted options are gone for good.
         if (interfaceCommitted && _OmittedOptions.Count > 0)
         {
@@ -480,7 +493,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     private bool _Start(Frame? firstFrame)
     {
         // Output already released or never configured: nothing can be written. Note that this path sets the error
-        // flag without raising ItemSkipped or incrementing ErrorCount, so a late call on a disposed exporter does not start
+        // flag without raising ItemSkipped or incrementing ErrorCount, so a late call on a disposed exporter does not
+        // start
         // an error loop.
         if (_Output is null)
         {
@@ -490,7 +504,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
 
         _Started = true;
 
-        // Creates the file or opens stdout on demand, so nothing is touched before the first frame. An open failure (bad
+        // Creates the file or opens stdout on demand, so nothing is touched before the first frame. An open failure
+        // (bad
         // path, missing directory, access denied) or a missing stream goes through the normal error path instead of
         // escaping from OnFrame.
         if (!_Output.TryGetOrCreateUnderlyingStream(out Stream? underlyingStream, out string openFailure))
@@ -515,7 +530,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         return true;
     }
 
-    /// <summary>Latches the fatal state for a failed start, counts it, and raises <see cref="ItemSkipped"/> as item 0.</summary>
+    /// <summary>Latches the fatal state for a failed start, counts it, and raises <see cref="ItemSkipped"/> as item
+    /// 0.</summary>
     /// <param name="message">The failure message for the event.</param>
     private void _ReportStartFailure(string message)
     {
@@ -535,9 +551,11 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
 
     /// <summary>
     /// SHB options for this file: the builder's options, with every option it leaves unset taken from the
-    /// <c>capture.hardware</c> / <c>capture.os</c> / <c>capture.application</c> properties of the first frame's interface.
+    /// <c>capture.hardware</c> / <c>capture.os</c> / <c>capture.application</c> properties of the first frame's
+    /// interface.
     /// </summary>
-    /// <param name="firstFrame">The first frame, or null for an empty export (then only the builder's options apply).</param>
+    /// <param name="firstFrame">The first frame, or null for an empty export (then only the builder's options
+    /// apply).</param>
     /// <returns>The options to write, or null when there are none.</returns>
     private ShbOptions? _EffectiveShbOptions(Frame? firstFrame)
     {
@@ -551,7 +569,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
 
         string? hardware = _ShbOptions?.Hardware ?? _TextProperty(info, PcapInterfacePropertyKeys.CaptureHardware);
         string? os = _ShbOptions?.Os ?? _TextProperty(info, PcapInterfacePropertyKeys.CaptureOs);
-        string? application = _ShbOptions?.Application ?? _TextProperty(info, PcapInterfacePropertyKeys.CaptureApplication);
+        string? application = _ShbOptions?.Application ?? _TextProperty(info, PcapInterfacePropertyKeys
+            .CaptureApplication);
         if (hardware is null && os is null && application is null)
         {
             return _ShbOptions;
@@ -581,14 +600,18 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
 
     /// <summary>Fluent builder for constructing a <see cref="PcapngExporter"/>. Not thread-safe.</summary>
     /// <remarks>
-    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last call before
-    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no resource.
-    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder, because a
+    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last
+    /// call before
+    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no
+    /// resource.
+    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder,
+    /// because a
     /// second <c>Build</c> hands both exporters the same output.
     /// </remarks>
     public sealed class Builder
     {
-        /// <summary>Output target; null until one of <c>ToFile</c>, <c>ToStream</c>, or <c>ToStdout</c> is called.</summary>
+        /// <summary>Output target; null until one of <c>ToFile</c>, <c>ToStream</c>, or <c>ToStdout</c> is
+        /// called.</summary>
         private ExportOutput? _Output;
 
         /// <summary>The user-friendly display name.</summary>
@@ -630,7 +653,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         /// <summary>Sets the output to a file path with a 4 MiB buffer.</summary>
         /// <param name="path">Absolute or relative path of the output file; created with the first frame.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or contains invalid path characters.</exception>
+        /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or contains invalid path
+        /// characters.</exception>
         public Builder ToFile(string path)
         {
             _Output = ExportOutput.File(path);
@@ -652,7 +676,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         }
 
         /// <summary>
-        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its first frame
+        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its
+        /// first frame
         /// and never learns where it lands.
         /// </summary>
         /// <param name="target">The target; a refused entry becomes an export error of the first frame.</param>
@@ -703,12 +728,14 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
 
         /// <summary>
         /// Sets the maximum captured packet length in bytes (must be &gt; 0 and ≤ <see cref="int.MaxValue"/>).
-        /// Frames longer than this are truncated; the EPB keeps the original length. The first truncated frame raises one
+        /// Frames longer than this are truncated; the EPB keeps the original length. The first truncated frame raises
+        /// one
         /// advisory <see cref="ItemSkipped"/> event, and <see cref="TruncatedFrameCount"/> counts them all.
         /// </summary>
         /// <param name="length">Snap length in bytes.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is zero or above <see cref="int.MaxValue"/>.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is zero or above
+        /// <see cref="int.MaxValue"/>.</exception>
         public Builder WithSnapLength(uint length)
         {
             // Zero snap length would truncate every captured payload to empty,
@@ -757,7 +784,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         /// <param name="hardware">Hardware description; at most 65 535 UTF-8 bytes (the 16-bit option length).</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="hardware"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="hardware"/> is longer than an option can hold.</exception>
+        /// <exception cref="ArgumentException"><paramref name="hardware"/> is longer than an option can
+        /// hold.</exception>
         public Builder WithHardware(string hardware)
         {
             _Hardware = _ValidateOption(hardware, nameof(hardware));
@@ -765,7 +793,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         }
 
         /// <summary>Sets the SHB operating system description option.</summary>
-        /// <param name="os">Operating system description; at most 65 535 UTF-8 bytes (the 16-bit option length).</param>
+        /// <param name="os">Operating system description; at most 65 535 UTF-8 bytes (the 16-bit option
+        /// length).</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="os"/> is null.</exception>
         /// <exception cref="ArgumentException"><paramref name="os"/> is longer than an option can hold.</exception>
@@ -779,7 +808,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         /// <param name="application">Application name; at most 65 535 UTF-8 bytes (the 16-bit option length).</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="application"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="application"/> is longer than an option can hold.</exception>
+        /// <exception cref="ArgumentException"><paramref name="application"/> is longer than an option can
+        /// hold.</exception>
         public Builder WithApplication(string application)
         {
             _Application = _ValidateOption(application, nameof(application));
@@ -790,7 +820,8 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         /// <param name="comment">Comment text; at most 65 535 UTF-8 bytes (the 16-bit option length).</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="comment"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="comment"/> is longer than an option can hold.</exception>
+        /// <exception cref="ArgumentException"><paramref name="comment"/> is longer than an option can
+        /// hold.</exception>
         public Builder WithComment(string comment)
         {
             _Comment = _ValidateOption(comment, nameof(comment));
@@ -869,10 +900,13 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         /// <exception cref="ArgumentException">The UTF-8 form is longer than 65 535 bytes.</exception>
         private static string _ValidateOption(string value, string parameterName)
         {
-            // Security: an option longer than its 16-bit length field cannot be written, and the failure would surface only
-            // with the first frame as a failed start that ends the whole export; the mitigation is to refuse the value where
+            // Security: an option longer than its 16-bit length field cannot be written, and the failure would surface
+            // only
+            // with the first frame as a failed start that ends the whole export; the mitigation is to refuse the value
+            // where
             // the configuration is made. Rejected: truncating it, which would store another text than the caller set.
-            // Residual risk: none for values set here; SHB texts inherited from the first frame's interface are not checked.
+            // Residual risk: none for values set here; SHB texts inherited from the first frame's interface are not
+            // checked.
             ArgumentNullException.ThrowIfNull(value, parameterName);
             if (Encoding.UTF8.GetByteCount(value) > ushort.MaxValue)
             {

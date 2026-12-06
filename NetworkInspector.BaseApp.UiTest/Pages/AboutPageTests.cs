@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>About keeps private facts out of the copied program information, and no page, About included, opens before the licenses
+/// <summary>About keeps private facts out of the copied program information, and no page, About included, opens before
+/// the licenses
 /// are accepted.</summary>
-/// <remarks>Host effect: Contained (the sample in the test process, headless Edge; settings and plugin copies in folders of the test
-/// run); Copy info writes the in-page clipboard stand-in (<see cref="PageClipboard"/>), never the person's clipboard. Sync: the hooks of
-/// Components/Pages/AboutPage.razor (about-rows, copy-preview, copy-program-info, about-license, the part id licenses), the test plugin
-/// PathReasonPlugin of samples/Sample.Application.TestPlugins.PluginsPage (its UI name and the words <see cref="_Reason"/>).</remarks>
+/// <remarks>Host effect: Contained (the sample in the test process, headless Edge; settings and plugin copies in
+/// folders of the test
+/// run); Copy info writes the in-page clipboard stand-in (<see cref="PageClipboard"/>), never the person's clipboard.
+/// Sync: the hooks of
+/// Components/Pages/AboutPage.razor (about-rows, copy-preview, copy-program-info, about-license, the part id licenses),
+/// the test plugin
+/// PathReasonPlugin of samples/Sample.Application.TestPlugins.PluginsPage (its UI name and the words
+/// <see cref="_Reason"/>).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class AboutPageTests : JourneyTest
 {
@@ -28,7 +34,8 @@ public sealed class AboutPageTests : JourneyTest
     [Test, Property("Card", "TEST-PAGE-ABOUT-PRIVATE")]
     public async Task CopyHoldsThePluginReasonWithoutPathsTokensOrNames()
     {
-        // The token on, a settings folder named after the user, and a test plugin whose start fails naming its full file path.
+        // The token on, a settings folder named after the user, and a test plugin whose start fails naming its full
+        // file path.
         string settings = TestRunTemp.CreateFolder("ni-about-" + Environment.UserName + "-").FullName;
         TestPluginCopy plugins = UiSample.CopyTestPlugins("PluginsPage");
         string pluginFolder = plugins.Folders["PluginsPage"];
@@ -49,7 +56,8 @@ public sealed class AboutPageTests : JourneyTest
             await Page.Locator("[data-test=about-page] [data-test=copy-program-info]").ClickAsync();
             string copied = await PageClipboard.WaitForTextAsync(Page);
             string[] lines = copied.Split('\n');
-            string? pluginLine = lines.FirstOrDefault(static line => line.Contains(_PathPlugin, StringComparison.Ordinal));
+            string? pluginLine = lines.FirstOrDefault(static line => line.Contains(_PathPlugin, StringComparison
+                .Ordinal));
 
             // The plugin's line with its state and its reason, and no private fact anywhere in the text.
             await Assert.That(pluginLine).IsNotNull().Because(copied);
@@ -75,17 +83,20 @@ public sealed class AboutPageTests : JourneyTest
             }
             catch (IOException)
             {
-                // A file still held by an ending writer: the folder stays in the test run's temporary folder, which the run removes.
+                // A file still held by an ending writer: the folder stays in the test run's temporary folder, which the
+                // run removes.
             }
         }
     }
 
-    /// <summary>Throws unless <c>plugins.list</c> shows the path test plugin failed with a reason that names its full file path: the
+    /// <summary>Throws unless <c>plugins.list</c> shows the path test plugin failed with a reason that names its full
+    /// file path: the
     /// seed of the privacy test, so a missing seed fails as setup and not as a passed privacy check.</summary>
     /// <param name="sample">The sample, plugins settled.</param>
     /// <param name="pluginPath">The full path of the plugin's file.</param>
     /// <returns>A task.</returns>
-    /// <exception cref="InvalidOperationException">The plugin is missing, did not fail, or its reason names no path.</exception>
+    /// <exception cref="InvalidOperationException">The plugin is missing, did not fail, or its reason names no
+    /// path.</exception>
     private static async Task _ThrowUnlessPathReasonAsync(UiSample sample, string pluginPath)
     {
         using JsonDocument list = JsonDocument.Parse(await Shells.RunAsync(sample, "plugins.list", "{\"pageSize\":100}"));
@@ -117,7 +128,8 @@ public sealed class AboutPageTests : JourneyTest
         int pagesAtAddress = await Shells.Host(Page).CountAsync();
         int aboutAtAddress = await about.CountAsync();
 
-        // About and Settings in the rail: the rail lies under the popup's layer, so each click is forced past the actionability check
+        // About and Settings in the rail: the rail lies under the popup's layer, so each click is forced past the
+        // actionability check
         // and lands where the entry is; the popup stays, no page.
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         await Assertions.Expect(popup).ToBeVisibleAsync();

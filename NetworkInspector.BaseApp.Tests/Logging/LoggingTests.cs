@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Logging;
 
-/// <summary>The diagnostic log of the running host: application loggers, the level and file switches, and no secrets on disk.</summary>
+/// <summary>The diagnostic log of the running host: application loggers, the level and file switches, and no secrets on
+/// disk.</summary>
 [Category("Slow")] // Slow by design: every test starts the web host in process.
 public sealed class DiagnosticLogTests
 {
     /// <summary>A Debug line of the counter's logger.</summary>
-    private static readonly Action<ILogger, Exception?> _DebugProbe = LoggerMessage.Define(LogLevel.Debug, new EventId(99), "Counter debug probe");
+    private static readonly Action<ILogger, Exception?> _DebugProbe = LoggerMessage.Define(LogLevel.Debug, new EventId(
+        99), "Counter debug probe");
 
     /// <summary>A client of the host that does not follow redirects.</summary>
     /// <param name="sample">The sample.</param>
@@ -45,7 +48,8 @@ public sealed class DiagnosticLogTests
     {
         await using InProcessSample sample = await InProcessSample.StartAsync(arguments: ["--set", "log.level=debug", "--set", "access.requireToken=true"]);
         string token = sample.PrintedToken()!;
-        string link = sample.Output.ToString().Split('\n', StringSplitOptions.TrimEntries).First(static line => line.StartsWith("http://", StringComparison.Ordinal));
+        string link = sample.Output.ToString().Split('\n', StringSplitOptions.TrimEntries).First(static line => line
+            .StartsWith("http://", StringComparison.Ordinal));
         string key = link[(link.IndexOf("key=", StringComparison.Ordinal) + 4)..];
         using HttpClient client = _NoRedirects(sample);
 
@@ -80,7 +84,8 @@ public sealed class DiagnosticLogTests
         _ = await sample.Http.GetStringAsync(new Uri("/api/status?probe=debug-on", UriKind.Relative));
         IReadOnlyList<string> debugLines = await sample.FlushedLogLinesAsync();
 
-        // Lines written while the file is off carry a probe text; the file is turned back on directly to flush and read.
+        // Lines written while the file is off carry a probe text; the file is turned back on directly to flush and
+        // read.
         await sample.SetSettingAsync("log.fileEnabled", "false");
         for (int index = 0; index < 5; index++)
         {
@@ -106,7 +111,8 @@ public sealed class BaseLoggerProviderTests
     /// <returns>The log file.</returns>
     private static LogFile _Open(string folder)
     {
-        if (!LogFile.TryOpen(folder, "Test", new LimitWriter(BaseAppLimits.LogFileSize).Limit, new LimitWriter(BaseAppLimits.LogFiles).Limit,
+        if (!LogFile.TryOpen(folder, "Test", new LimitWriter(BaseAppLimits.LogFileSize).Limit, new LimitWriter(BaseAppLimits
+            .LogFiles).Limit,
             TimeProvider.System, out LogFile? log, out string? problem))
         {
             throw new InvalidOperationException(problem);
@@ -115,7 +121,8 @@ public sealed class BaseLoggerProviderTests
         return log;
     }
 
-    /// <summary>Writes one line at each level through a provider at <paramref name="minimum"/> and returns the file lines.</summary>
+    /// <summary>Writes one line at each level through a provider at <paramref name="minimum"/> and returns the file
+    /// lines.</summary>
     /// <param name="minimum">The provider level.</param>
     /// <param name="enabled">Whether the file writes.</param>
     /// <returns>The lines.</returns>
@@ -129,7 +136,8 @@ public sealed class BaseLoggerProviderTests
             provider.Attach(log);
             provider.SetLevel(minimum);
             ILogger logger = provider.CreateLogger("Test.Category");
-            foreach (LogLevel level in (LogLevel[])[LogLevel.Debug, LogLevel.Information, LogLevel.Warning, LogLevel.Error])
+            foreach (LogLevel level in (LogLevel[])[LogLevel.Debug, LogLevel.Information, LogLevel.Warning, LogLevel
+                .Error])
             {
                 logger.Log(level, new EventId(1), level, null, static (state, _) => Invariant($"line at {state}"));
             }
@@ -160,10 +168,12 @@ public sealed class BaseLoggerProviderTests
     }
 
     [Test]
-    public async Task NoneWritesNothing() => await Assert.That((await _WriteEachLevelAsync(LogLevel.None, enabled: true)).Count).IsEqualTo(0);
+    public async Task NoneWritesNothing() => await Assert.That((await _WriteEachLevelAsync(LogLevel.None,
+        enabled: true)).Count).IsEqualTo(0);
 
     [Test]
-    public async Task DisabledFileWritesNothing() => await Assert.That((await _WriteEachLevelAsync(LogLevel.Debug, enabled: false)).Count).IsEqualTo(0);
+    public async Task DisabledFileWritesNothing() => await Assert.That((await _WriteEachLevelAsync(LogLevel.Debug,
+        enabled: false)).Count).IsEqualTo(0);
 
     [Test]
     public async Task ExceptionIsSummarizedAndSecretsMasked()

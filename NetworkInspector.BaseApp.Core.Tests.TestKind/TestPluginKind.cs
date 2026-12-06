@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.TestKind;
 
@@ -35,7 +36,8 @@ public sealed class TestPluginBuilder : BasePluginBuilder
 }
 
 /// <summary>
-/// The gate the blocking test plugins wait on. Tests that use it reset it at the start and release it in their cleanup, so the
+/// The gate the blocking test plugins wait on. Tests that use it reset it at the start and release it in their cleanup,
+/// so the
 /// abandoned pool threads end. Thread-safe.
 /// </summary>
 public static class HangingGate

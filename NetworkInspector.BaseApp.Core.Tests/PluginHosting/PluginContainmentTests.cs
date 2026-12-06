@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>The plugin seam: disabled plugins, fault counts, the once-only report, bounded calls, and the answers.</summary>
+/// <summary>The plugin seam: disabled plugins, fault counts, the once-only report, bounded calls, and the
+/// answers.</summary>
 internal sealed class PluginContainmentTests
 {
     #region Helpers
@@ -16,7 +18,8 @@ internal sealed class PluginContainmentTests
     /// <summary>The Errors of the hub.</summary>
     /// <param name="harness">The harness.</param>
     /// <returns>The Errors.</returns>
-    private static MessageEntry[] _Errors(CoreHarness harness) => [.. harness.Messages.Read().Where(static entry => entry.Type == MessageType.Error)];
+    private static MessageEntry[] _Errors(CoreHarness harness) => [.. harness.Messages.Read().Where(static entry =>
+        entry.Type == MessageType.Error)];
 
     #endregion
 
@@ -49,7 +52,8 @@ internal sealed class PluginContainmentTests
         await Assert.That(reasons).IsEquivalentTo(["first"]);
         _ = harness.Containment.IsDisabled("P", out string? text);
         await Assert.That(text).EndsWith("first");
-        await Assert.That(_Errors(harness).Count(static error => error.Text.Contains("handler boom", StringComparison.Ordinal))).IsEqualTo(1);
+        await Assert.That(_Errors(harness).Count(static error => error.Text.Contains("handler boom", StringComparison.Ordinal)))
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -134,7 +138,8 @@ internal sealed class PluginContainmentTests
 
         for (int index = 0; index < 3; index++)
         {
-            _ = await harness.Containment.RunTaskAsync<string>("P", "c1", static () => throw new InvalidOperationException("boom"));
+            _ = await harness.Containment.RunTaskAsync<string>("P", "c1", static () => throw new InvalidOperationException(
+                "boom"));
         }
 
         _ = await harness.Containment.RunAsync<string>("P", "c2", static () => throw new InvalidOperationException("boom"));
@@ -187,7 +192,8 @@ internal sealed class PluginContainmentTests
     {
         await using CoreHarness harness = new();
 
-        bool read = harness.Containment.TryRead<string>("P", "status item", static () => throw new InvalidOperationException("boom"), out _);
+        bool read = harness.Containment.TryRead<string>("P", "status item", static () => throw new InvalidOperationException("boom"),
+            out _);
         bool ok = harness.Containment.TryRead("P", "other", _Answer, out string? value);
 
         await Assert.That(read).IsFalse();
@@ -254,7 +260,8 @@ internal sealed class PluginContainmentTests
         await using CoreHarness harness = new();
 
         CommandResult<Done> refused = harness.Containment.ToAnswer<Done>("a.b", "P", new(false, false, true, default, "refused by the limit"));
-        CommandResult<Done> timedOut = harness.Containment.ToAnswer<Done>("a.b", "P", new(false, true, false, default, null));
+        CommandResult<Done> timedOut = harness.Containment.ToAnswer<Done>("a.b", "P", new(false, true, false, default,
+            null));
         CommandResult<Done> thrown = harness.Containment.ToAnswer<Done>("a.b", "P", new(false, false, false, default, "boom"));
         harness.Containment.MarkDisabled("P", "hung");
         CommandResult<Done> disabled = harness.Containment.ToAnswer<Done>("a.b", "P", new(false, false, true, default, "refused by the limit"));

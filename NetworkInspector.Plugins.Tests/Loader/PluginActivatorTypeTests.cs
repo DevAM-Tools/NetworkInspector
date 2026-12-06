@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Construction of an entry type by type (the built-ins' path): a module is created, other types get a reason.</summary>
+/// <summary>Construction of an entry type by type (the built-ins' path): a module is created, other types get a
+/// reason.</summary>
 internal sealed class PluginActivatorTypeTests
 {
     [Test]
     public async Task AModuleTypeIsCreated()
     {
-        bool created = PluginActivator.TryCreate(typeof(SelectionBuiltInPlugin), out IPluginModule? plugin, out string? reason);
+        bool created = PluginActivator.TryCreate(typeof(SelectionBuiltInPlugin), out IPluginModule? plugin,
+            out string? reason);
 
         await Assert.That(created).IsTrue();
         await Assert.That(plugin).IsTypeOf<SelectionBuiltInPlugin>();

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Helpers;
 
@@ -13,7 +14,8 @@ namespace NetworkInspector.Protocols.Helpers;
 /// </para>
 /// </summary>
 /// <remarks>
-/// <para><b>Thread safety:</b> the table is built once in the type initializer and never modified; safe for concurrent use.</para>
+/// <para><b>Thread safety:</b> the table is built once in the type initializer and never modified; safe for concurrent
+/// use.</para>
 /// </remarks>
 internal static class Crc32
 {
@@ -24,7 +26,8 @@ internal static class Crc32
     /// Computes the CRC-32 over a span of bytes.
     /// </summary>
     /// <param name="data">The data to compute the CRC over.</param>
-    /// <returns>The CRC-32 value (the standard CRC-32 as used by Ethernet, zip and others, e.g. 0xCBF43926 for "123456789").</returns>
+    /// <returns>The CRC-32 value (the standard CRC-32 as used by Ethernet, zip and others, e.g. 0xCBF43926 for
+    /// "123456789").</returns>
     internal static uint Compute(ReadOnlySpan<byte> data)
     {
         // Reflected CRC-32: the register starts as all ones and is inverted at the end (per IEEE 802.3), and bytes

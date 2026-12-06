@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
 /// <summary>
 /// <see cref="PcapngSource.FrameById"/> resolves the registered interface of a re-read packet from the packet's
 /// <c>InterfaceInfo</c> (one field read) and falls back to the interface table for legacy PCAP. These tests prove that
-/// the interface id and link type always equal the sequential frame's, also for interfaces whose IDB arrives in the middle
+/// the interface id and link type always equal the sequential frame's, also for interfaces whose IDB arrives in the
+/// middle
 /// of a lazy scan, and that a second <c>Start</c> keeps the first registration.
 /// </summary>
 internal sealed class PcapngInterfaceResolutionTests
@@ -95,7 +97,8 @@ internal sealed class PcapngInterfaceResolutionTests
     }
 
     /// <summary>
-    /// Scans <paramref name="source"/> on this thread while one reader thread requests frames the scan already returned.
+    /// Scans <paramref name="source"/> on this thread while one reader thread requests frames the scan already
+    /// returned.
     /// Returns every wrong or missing frame (empty when all are right) and checks all ids after the scan.
     /// </summary>
     private static List<string> _ReadWhileScanning(PcapngSource source, int seed)
@@ -173,8 +176,10 @@ internal sealed class PcapngInterfaceResolutionTests
     }
 
     /// <summary>
-    /// Two sections. Each has interface 0 first; interface 1 is declared after the first 40 frames and interface 2 after 80,
-    /// so the lazy scan meets the IDBs in the middle of the file. Frames 0-39 use interface 0, 40-79 interface 1, 80-119
+    /// Two sections. Each has interface 0 first; interface 1 is declared after the first 40 frames and interface 2
+    /// after 80,
+    /// so the lazy scan meets the IDBs in the middle of the file. Frames 0-39 use interface 0, 40-79 interface 1,
+    /// 80-119
     /// interface 2 of the first section; the second section repeats the shape.
     /// </summary>
     private static byte[] _TwoSectionsWithLateInterfaces()
@@ -185,7 +190,8 @@ internal sealed class PcapngInterfaceResolutionTests
             using PcapngCaptureBuilder writer = new();
             for (uint interfaceId = 0; interfaceId < 3; interfaceId++)
             {
-                _ = writer.AddInterface(_LinkTypes[interfaceId], nanosecondResolution: true, name: Invariant($"if{section}-{interfaceId}"));
+                _ = writer.AddInterface(_LinkTypes[interfaceId], nanosecondResolution: true, name: Invariant(
+                    $"if{section}-{interfaceId}"));
                 for (int i = 0; i < _FramesPerInterface; i++)
                 {
                     int index = (section * 3 * _FramesPerInterface) + ((int)interfaceId * _FramesPerInterface) + i;

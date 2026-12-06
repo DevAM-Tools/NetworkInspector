@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Collections;
 
@@ -52,7 +53,8 @@ internal sealed class PackedLongSequenceTests
     [Test]
     public async Task ExtremesAndWrapAroundDeltasRoundTrip()
     {
-        long[] values = [long.MinValue, long.MaxValue, long.MinValue, 0, long.MaxValue, -1, 1, long.MinValue + 1, long.MaxValue - 1];
+        long[] values = [long.MinValue, long.MaxValue, long.MinValue, 0, long.MaxValue, -1, 1, long.MinValue + 1, long
+            .MaxValue - 1];
         long[] repeated = _Generate(200, i => values[i % values.Length]);
 
         await _AssertRoundTrip(repeated);
@@ -361,7 +363,8 @@ internal sealed class PackedLongSequenceTests
     [Test]
     public async Task CachedReadsOfSequencesWithTheSameGroupIndexStayApart()
     {
-        // Arrange: two sequences whose group indexes are equal at every id, read alternately one value at a time (the MRU
+        // Arrange: two sequences whose group indexes are equal at every id, read alternately one value at a time (the
+        // MRU
         // way of the cache then belongs to the other sequence on every second call).
         const int count = 640;
         PackedLongSequence first = _Fill(count, static i => 10_000L + (i * 7L));
@@ -544,7 +547,8 @@ internal sealed class PackedLongSequenceTests
 
                     int index = random.Next(published);
                     bool found = sequence.TryGetCachedWithNext(index, out long read, out long next, out bool hasNext);
-                    if (!found || read != expected[index] || (hasNext && next != expected[index + 1]) || (!hasNext && next != 0))
+                    if (!found || read != expected[index] || (hasNext && next != expected[index + 1]) || (!hasNext
+                        && next != 0))
                     {
                         _ = Interlocked.Increment(ref failures);
                     }
@@ -675,7 +679,8 @@ internal sealed class PackedLongSequenceTests
         await _AssertReads(sequence, values);
     }
 
-    /// <summary>The first difference between <c>TryGetCachedWithNext</c> and the expected values at <paramref name="index"/>, or null.</summary>
+    /// <summary>The first difference between <c>TryGetCachedWithNext</c> and the expected values at
+    /// <paramref name="index"/>, or null.</summary>
     private static string? _CheckWithNext(PackedLongSequence sequence, long[] expected, int index)
     {
         bool found = sequence.TryGetCachedWithNext(index, out long value, out long next, out bool hasNext);

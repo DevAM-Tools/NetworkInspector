@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.UserSettings;
 
 /// <summary>
-/// Where a setting lives: the application scope (one per settings folder), the profile scope (the active profile), or the scope
+/// Where a setting lives: the application scope (one per settings folder), the profile scope (the active profile), or
+/// the scope
 /// of one target instance (<c>counter:1</c>). A scope kind of an instance scope is the pair (target kind, null).
 /// </summary>
 /// <param name="Kind"><c>application</c>, <c>profile</c>, or a target kind.</param>
-/// <param name="Instance">The target instance, or <see langword="null"/> for the application scope, the profile scope, and a
+/// <param name="Instance">The target instance, or <see langword="null"/> for the application scope, the profile scope,
+/// and a
 /// scope kind.</param>
 /// <remarks>Immutable; thread-safe.</remarks>
 /// <seealso cref="SettingsService"/>
@@ -35,7 +38,8 @@ public readonly record struct SettingScopeId(string Kind, string? Instance)
     /// <summary>Whether this is the application or the profile scope, whose applied values are saved.</summary>
     internal bool IsPersisted => Instance is null && (Kind == _ApplicationKind || Kind == _ProfileKind);
 
-    /// <summary>The text form: <c>application</c>, <c>profile</c>, <c>kind:instance</c>, or the bare kind of a scope kind.</summary>
+    /// <summary>The text form: <c>application</c>, <c>profile</c>, <c>kind:instance</c>, or the bare kind of a scope
+    /// kind.</summary>
     /// <returns>The text.</returns>
     public override string ToString() => Instance is null
         ? Kind
@@ -48,7 +52,8 @@ public readonly record struct SettingScopeId(string Kind, string? Instance)
     /// <summary>Parses the text form a command or a run override gives.</summary>
     /// <param name="text">The text.</param>
     /// <param name="scope">The scope when the method returns <see langword="true"/>.</param>
-    /// <param name="problem"><c>Scope '{text}' is not application, profile, or kind:instance.</c> with the text clipped.</param>
+    /// <param name="problem"><c>Scope '{text}' is not application, profile, or kind:instance.</c> with the text
+    /// clipped.</param>
     /// <returns><see langword="true"/> for a valid text.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     internal static bool TryParse(string text, out SettingScopeId scope, [NotNullWhen(false)] out string? problem)

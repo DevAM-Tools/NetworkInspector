@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Interfaces;
 
@@ -8,7 +9,8 @@ namespace NetworkInspector.Core.Interfaces;
 /// Registration failures such as duplicate names or missing tables throw a <see cref="RegistrationException"/>
 /// (argument errors such as a null or empty array throw the usual <see cref="ArgumentException"/> types). Errors are
 /// checked before state mutation, so a rejected registration leaves no partial entry behind and the builder is never
-/// left in an inconsistent state. A subscriber (<c>When*Registered</c>) or a registration callback runs after the commit;
+/// left in an inconsistent state. A subscriber (<c>When*Registered</c>) or a registration callback runs after the
+/// commit;
 /// when it throws, the entry it was called for stays registered. Every registration member throws
 /// <see cref="InvalidOperationException"/> after <see cref="StackBuilder.Build"/>.
 /// <b>Thread-safety:</b> not thread-safe; see <see cref="IStack"/>.
@@ -23,20 +25,25 @@ public interface IStackBuilder : IStack
     /// <summary>
     /// Registers a protocol parser. Returns its unique <see cref="ProtocolId"/>.
     /// <para>
-    /// Protocol, field and field alias group names share one namespace for conflicts: the first registration keeps a name
+    /// Protocol, field and field alias group names share one namespace for conflicts: the first registration keeps a
+    /// name
     /// and a later registration of any of the three kinds is refused. The only exception is the container field of a
     /// protocol, which may carry the name of the protocol that owns it.
     /// </para>
     /// </summary>
     /// <param name="protocol">The protocol implementation to register.</param>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when the protocol name is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidUiNameRegistrationException">Thrown when the protocol UI name is empty or contains control characters.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when the protocol name is not a valid dot-separated
+    /// C-style identifier.</exception>
+    /// <exception cref="InvalidUiNameRegistrationException">Thrown when the protocol UI name is empty or contains
+    /// control characters.</exception>
     /// <exception cref="DuplicateNameRegistrationException">
-    /// Thrown when the protocol name is already held by a protocol, a field or a field alias group; the exception names the kind
+    /// Thrown when the protocol name is already held by a protocol, a field or a field alias group; the exception names
+    /// the kind
     /// of the holder.
     /// </exception>
     /// <returns>The id of the registered protocol.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     ProtocolId RegisterProtocol(IProtocol protocol);
 
     /// <summary>
@@ -50,12 +57,15 @@ public interface IStackBuilder : IStack
     /// protocol ID, and the protocol instance for further setup.
     /// </param>
     /// <returns>The id of the registered protocol.</returns>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when the protocol name is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidUiNameRegistrationException">Thrown when the protocol UI name is empty or contains control characters.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when the protocol name is not a valid dot-separated
+    /// C-style identifier.</exception>
+    /// <exception cref="InvalidUiNameRegistrationException">Thrown when the protocol UI name is empty or contains
+    /// control characters.</exception>
     /// <exception cref="DuplicateNameRegistrationException">
     /// Thrown when the protocol name is already held by a protocol, a field or a field alias group.
     /// </exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     ProtocolId RegisterProtocol<TProtocol>(TProtocol protocol, Action<IStackBuilder, ProtocolId, TProtocol> callback)
         where TProtocol : IProtocol;
 
@@ -63,9 +73,11 @@ public interface IStackBuilder : IStack
 
     #region Field Registration
 
-    /// <summary>Declares that every lazy callback installed on a container emits only fields of the container's protocol,
+    /// <summary>Declares that every lazy callback installed on a container emits only fields of the container's
+    /// protocol,
     /// including descendants produced by nested dispatch. Core's own diagnostic fields remain possible. An undeclared
-    /// container may produce fields owned by any protocol. Make this declaration only for an audited container.</summary>
+    /// container may produce fields owned by any protocol. Make this declaration only for an audited
+    /// container.</summary>
     /// <param name="containerId">The registered container field.</param>
     void DeclareProtocolLocalLazyContainer(FieldId containerId)
     {
@@ -78,12 +90,15 @@ public interface IStackBuilder : IStack
     }
 
     /// <summary>
-    /// Registers a field definition without an index group. The name shares the conflict namespace of protocols and field
-    /// alias groups (see <see cref="RegisterProtocol(IProtocol)"/>); the owning protocol's own container field may carry the
+    /// Registers a field definition without an index group. The name shares the conflict namespace of protocols and
+    /// field
+    /// alias groups (see <see cref="RegisterProtocol(IProtocol)"/>); the owning protocol's own container field may
+    /// carry the
     /// protocol's name.
     /// </summary>
     /// <param name="protocolId">
-    /// The owning protocol (use <see cref="ProtocolId.Invalid"/> for built-in fields). Any other ID must have been returned by
+    /// The owning protocol (use <see cref="ProtocolId.Invalid"/> for built-in fields). Any other ID must have been
+    /// returned by
     /// this builder's protocol registration.
     /// </param>
     /// <param name="name">Machine-readable field name (e.g., "eth.dst"). Must be unique.</param>
@@ -91,15 +106,18 @@ public interface IStackBuilder : IStack
     /// <param name="fieldType">The value type this field carries.</param>
     /// <param name="description">Optional description text.</param>
     /// <returns>The id of the registered field.</returns>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidUiNameRegistrationException">Thrown when <paramref name="uiName"/> is empty or contains control characters.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidUiNameRegistrationException">Thrown when <paramref name="uiName"/> is empty or contains
+    /// control characters.</exception>
     /// <exception cref="DuplicateNameRegistrationException">
     /// Thrown when the field name is already held by a field, a field alias group, or a protocol other than the owner.
     /// </exception>
     /// <exception cref="NotFoundRegistrationException">
     /// Thrown when <paramref name="protocolId"/> is neither <see cref="ProtocolId.Invalid"/> nor a registered protocol.
     /// </exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     FieldId RegisterField(
         ProtocolId protocolId,
         string name,
@@ -125,14 +143,17 @@ public interface IStackBuilder : IStack
     /// </param>
     /// <param name="description">Optional description text.</param>
     /// <returns>The id of the registered field.</returns>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
     /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="indexGroup"/>
     /// is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidUiNameRegistrationException">Thrown when <paramref name="uiName"/> is empty or contains control characters.</exception>
+    /// <exception cref="InvalidUiNameRegistrationException">Thrown when <paramref name="uiName"/> is empty or contains
+    /// control characters.</exception>
     /// <exception cref="DuplicateNameRegistrationException">
     /// Thrown when the field name is already held by a field, a field alias group, or a protocol other than the owner.
     /// </exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     FieldId RegisterFieldInGroup(
         ProtocolId protocolId,
         string name,
@@ -150,10 +171,14 @@ public interface IStackBuilder : IStack
     /// member fields. Returns the assigned <see cref="FieldAliasGroupId"/>.
     /// <para>
     /// Alias groups are metadata-only: the parsing hot path does not consult them, and the
-    /// alias name remains invisible to <see cref="IStack.GetFieldId(string)"/>. An alias name shares the conflict namespace
-    /// of protocol names and field names: it is refused when a protocol or a field holds the name, and a protocol or field
-    /// registered later under an alias name is refused (the first registration keeps the name). Protocol-table names are a
-    /// separate namespace; an alias name can coexist with a protocol-table name of the same string (e.g., <c>"udp.port"</c>)
+    /// alias name remains invisible to <see cref="IStack.GetFieldId(string)"/>. An alias name shares the conflict
+    /// namespace
+    /// of protocol names and field names: it is refused when a protocol or a field holds the name, and a protocol or
+    /// field
+    /// registered later under an alias name is refused (the first registration keeps the name). Protocol-table names
+    /// are a
+    /// separate namespace; an alias name can coexist with a protocol-table name of the same string (e.g.,
+    /// <c>"udp.port"</c>)
     /// without collision.
     /// </para>
     /// <para>
@@ -164,26 +189,33 @@ public interface IStackBuilder : IStack
     /// </para>
     /// </summary>
     /// <param name="protocolId">The protocol that owns this alias group.</param>
-    /// <param name="name">Machine-readable alias name (e.g., "eth.addr"). Must not be held by a protocol, a field or another alias.</param>
+    /// <param name="name">Machine-readable alias name (e.g., "eth.addr"). Must not be held by a protocol, a field or
+    /// another alias.</param>
     /// <param name="description">Optional description text.</param>
     /// <param name="fieldIds">
     /// The canonical member field IDs the alias resolves to. Must be non-empty and free of duplicates.
     /// Every ID must refer to a field already registered on this builder.
     /// </param>
     /// <returns>The id of the registered alias group.</returns>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
     /// <exception cref="DuplicateNameRegistrationException">
-    /// Thrown when the name is already held by an alias group, a protocol or a field; the exception names the kind of the holder.
+    /// Thrown when the name is already held by an alias group, a protocol or a field; the exception names the kind of
+    /// the holder.
     /// </exception>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="fieldIds"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="fieldIds"/> is empty or contains duplicate field IDs.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="fieldIds"/> is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="fieldIds"/> is empty or contains duplicate field
+    /// IDs.</exception>
     /// <exception cref="NotFoundRegistrationException">
     /// Thrown when any element of <paramref name="fieldIds"/> references a field ID not registered on this builder.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// Thrown when any element of <paramref name="fieldIds"/> belongs to a different protocol than <paramref name="protocolId"/>.
+    /// Thrown when any element of <paramref name="fieldIds"/> belongs to a different protocol than
+    /// <paramref name="protocolId"/>.
     /// </exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     FieldAliasGroupId RegisterFieldAliasGroup(
         ProtocolId protocolId,
         string name,
@@ -201,8 +233,10 @@ public interface IStackBuilder : IStack
     /// </summary>
     /// <param name="name">The index group name. Groups with the same name share a single bitmap.</param>
     /// <returns>The id of the existing or newly created group.</returns>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     IndexGroupId GetOrCreateIndexGroup(string name);
 
     #endregion
@@ -215,10 +249,14 @@ public interface IStackBuilder : IStack
     /// <param name="keyType">The key type used for dispatch lookups.</param>
     /// <param name="description">Optional description text.</param>
     /// <returns>The id of the registered table.</returns>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidUiNameRegistrationException">Thrown when <paramref name="uiName"/> is empty or contains control characters.</exception>
-    /// <exception cref="DuplicateNameRegistrationException">Thrown when the table name is already registered.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidUiNameRegistrationException">Thrown when <paramref name="uiName"/> is empty or contains
+    /// control characters.</exception>
+    /// <exception cref="DuplicateNameRegistrationException">Thrown when the table name is already
+    /// registered.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     ProtocolTableId RegisterProtocolTable(
         string name,
         string uiName,
@@ -230,7 +268,8 @@ public interface IStackBuilder : IStack
     /// <param name="key">The key that selects the protocol.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table ID is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInU64Table(ProtocolTableId tableId, ulong key, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a U64 dispatch table by table name.</summary>
@@ -238,7 +277,8 @@ public interface IStackBuilder : IStack
     /// <param name="key">The key that selects the protocol.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table name is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInU64TableByName(string tableName, ulong key, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a string dispatch table by table ID.</summary>
@@ -246,7 +286,8 @@ public interface IStackBuilder : IStack
     /// <param name="key">The key that selects the protocol.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table ID is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInStringTable(ProtocolTableId tableId, string key, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a string dispatch table by table name.</summary>
@@ -254,7 +295,8 @@ public interface IStackBuilder : IStack
     /// <param name="key">The key that selects the protocol.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table name is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInStringTableByName(string tableName, string key, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a bytes dispatch table by table ID.</summary>
@@ -262,7 +304,8 @@ public interface IStackBuilder : IStack
     /// <param name="key">The key that selects the protocol.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table ID is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInBytesTable(ProtocolTableId tableId, BytesKey key, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a bytes dispatch table by table name.</summary>
@@ -270,7 +313,8 @@ public interface IStackBuilder : IStack
     /// <param name="key">The key that selects the protocol.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table name is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInBytesTableByName(string tableName, BytesKey key, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a bool dispatch table by table ID.</summary>
@@ -278,7 +322,8 @@ public interface IStackBuilder : IStack
     /// <param name="key">The key that selects the protocol.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table ID is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInBoolTable(ProtocolTableId tableId, bool key, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a bool dispatch table by table name.</summary>
@@ -286,21 +331,24 @@ public interface IStackBuilder : IStack
     /// <param name="key">The key that selects the protocol.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table name is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInBoolTableByName(string tableName, bool key, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a catch-all dispatch table by table ID.</summary>
     /// <param name="tableId">The catch-all table.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table ID is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInAnyTable(ProtocolTableId tableId, ProtocolId protocolId);
 
     /// <summary>Registers a protocol parser in a catch-all dispatch table by table name.</summary>
     /// <param name="tableName">The registered name of the catch-all table.</param>
     /// <param name="protocolId">The protocol to dispatch to; registered on this builder.</param>
     /// <exception cref="RegistrationException">Thrown when the table name is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterParserInAnyTableByName(string tableName, ProtocolId protocolId);
 
     #endregion
@@ -342,10 +390,12 @@ public interface IStackBuilder : IStack
     /// </para>
     /// </summary>
     /// <param name="protocolId">The protocol this post-parser is associated with.</param>
-    /// <param name="priority">Execution priority. Lower values run first; default is 0. Equal-priority post-parsers run in registration order.</param>
+    /// <param name="priority">Execution priority. Lower values run first; default is 0. Equal-priority post-parsers run
+    /// in registration order.</param>
     /// <param name="description">Optional description text.</param>
     /// <returns>The id of the registered post-parser; it reflects registration order.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     PostParserId RegisterPostParser(
         ProtocolId protocolId,
         int priority = 0,
@@ -361,10 +411,14 @@ public interface IStackBuilder : IStack
     /// <param name="uiName">Human-readable display name.</param>
     /// <param name="description">Optional description text.</param>
     /// <returns>The id of the registered heuristic table.</returns>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidUiNameRegistrationException">Thrown when <paramref name="uiName"/> is empty or contains control characters.</exception>
-    /// <exception cref="DuplicateNameRegistrationException">Thrown when the table name is already registered.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidUiNameRegistrationException">Thrown when <paramref name="uiName"/> is empty or contains
+    /// control characters.</exception>
+    /// <exception cref="DuplicateNameRegistrationException">Thrown when the table name is already
+    /// registered.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     HeuristicProtocolTableId RegisterHeuristicProtocolTable(
         ProtocolId owningProtocolId,
         string name,
@@ -373,9 +427,11 @@ public interface IStackBuilder : IStack
 
     /// <summary>Registers a heuristic parser in a heuristic dispatch table.</summary>
     /// <param name="tableId">The heuristic table that receives the parser.</param>
-    /// <param name="parser">The parser to add; it runs against the bytes handed to the table, in registration order.</param>
+    /// <param name="parser">The parser to add; it runs against the bytes handed to the table, in registration
+    /// order.</param>
     /// <exception cref="RegistrationException">Thrown when the table ID is not found.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterHeuristicParser(HeuristicProtocolTableId tableId, IHeuristicParser parser);
 
     #endregion
@@ -405,8 +461,10 @@ public interface IStackBuilder : IStack
     /// </summary>
     /// <param name="name">The protocol name to wait for.</param>
     /// <param name="callback">Receives the id of the protocol; runs after the commit of that registration.</param>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void WhenProtocolRegistered(string name, Action<ProtocolId> callback);
 
     /// <summary>
@@ -415,8 +473,10 @@ public interface IStackBuilder : IStack
     /// </summary>
     /// <param name="name">The field name to wait for.</param>
     /// <param name="callback">Receives the id of the field; runs after the commit of that registration.</param>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void WhenFieldRegistered(string name, Action<FieldId> callback);
 
     /// <summary>
@@ -425,8 +485,10 @@ public interface IStackBuilder : IStack
     /// </summary>
     /// <param name="name">The protocol table name to wait for.</param>
     /// <param name="callback">Receives the id of the table; runs after the commit of that registration.</param>
-    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid dot-separated C-style identifier.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="InvalidNameRegistrationException">Thrown when <paramref name="name"/> is not a valid
+    /// dot-separated C-style identifier.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void WhenProtocolTableRegistered(string name, Action<ProtocolTableId> callback);
 
     #endregion
@@ -440,8 +502,10 @@ public interface IStackBuilder : IStack
     /// </summary>
     /// <param name="protocolId">The application protocol that requires reassembly.</param>
     /// <param name="config">The reassembly configuration (boundary detector, buffer limits, etc.).</param>
-    /// <exception cref="RegistrationException">Thrown when a config is already registered for the given protocol.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already called.</exception>
+    /// <exception cref="RegistrationException">Thrown when a config is already registered for the given
+    /// protocol.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <see cref="StackBuilder.Build"/> was already
+    /// called.</exception>
     void RegisterStreamReassemblyConfig(ProtocolId protocolId, StreamReassemblyConfig config);
 
     #endregion

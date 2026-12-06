@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests;
 
@@ -65,7 +66,8 @@ internal sealed class StandardTextsTests
     #region Digests
 
     /// <summary>
-    /// SHA-256 of each shipped text with LF line ends. Apache-2.0 is the fetched file unchanged; MIT and BSD-3-Clause have their
+    /// SHA-256 of each shipped text with LF line ends. Apache-2.0 is the fetched file unchanged; MIT and BSD-3-Clause
+    /// have their
     /// holder line replaced by <c>{holder}</c>. Sync: docs/decisions/bundled-assets.md (Standard license texts).
     /// </summary>
     private static readonly Dictionary<string, string> _ShippedDigests = new(StringComparer.Ordinal)
@@ -80,7 +82,8 @@ internal sealed class StandardTextsTests
     {
         foreach ((string file, string digest) in _ShippedDigests)
         {
-            string text = File.ReadAllText(Path.Join(CollectorWorld.Texts, file)).Replace("\r\n", "\n", StringComparison.Ordinal);
+            string text = File.ReadAllText(Path.Join(CollectorWorld.Texts, file)).Replace("\r\n", "\n", StringComparison
+                .Ordinal);
             string actual = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
             int holderLines = text.Split('\n').Count(static line => line == "{holder}");
 

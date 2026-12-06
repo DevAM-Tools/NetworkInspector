@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -16,7 +17,8 @@ internal static class PcapPadding
     /// </summary>
     /// <param name="blockLength">Leading block length from the file.</param>
     /// <param name="rounded">Rounded length when this method returns true; 0 otherwise.</param>
-    /// <returns>True when <paramref name="rounded"/> is a multiple of 4 and not less than <paramref name="blockLength"/>.</returns>
+    /// <returns>True when <paramref name="rounded"/> is a multiple of 4 and not less than
+    /// <paramref name="blockLength"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryRoundBlockLength(uint blockLength, out uint rounded)
     {
@@ -42,7 +44,8 @@ internal static class PcapPadding
     /// For example: PaddedLength(5) → 8, PaddedLength(4) → 4, PaddedLength(0) → 0.
     /// </summary>
     /// <remarks>
-    /// Not overflow-checked (hot path): a length above <c>int.MaxValue − 3</c> wraps negative. Every caller passes a value
+    /// Not overflow-checked (hot path): a length above <c>int.MaxValue − 3</c> wraps negative. Every caller passes a
+    /// value
     /// that is already bounded (an option length is a u16; a captured length is checked against the block length, which
     /// is capped at <c>PcapConstants.MaxBlockSizeCeiling</c>), and the one caller that handles arbitrary values
     /// (<c>PcapngBlockLayout.TryValidatePcapngBlockLength</c>) range-checks first.

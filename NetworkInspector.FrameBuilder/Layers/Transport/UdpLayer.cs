@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -47,7 +48,8 @@ public readonly struct UdpLayer :
     /// <summary>Destination port written big-endian into bytes 2–3.</summary>
     private readonly ushort _DstPort;
 
-    /// <summary>Explicit checksum value when caller pinned one; ignored when <see cref="_ChecksumIsExplicit"/> is false.</summary>
+    /// <summary>Explicit checksum value when caller pinned one; ignored when <see cref="_ChecksumIsExplicit"/> is
+    /// false.</summary>
     private readonly ushort _ExplicitChecksum;
 
     /// <summary><c>true</c> when caller supplied a checksum verbatim; <c>false</c> means auto-compute.</summary>
@@ -128,7 +130,8 @@ public readonly struct UdpLayer :
 
     #region Post-fix phases and checksum
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.InnerChecksum;
@@ -136,7 +139,8 @@ public readonly struct UdpLayer :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         switch (phase)
         {
@@ -168,7 +172,8 @@ public readonly struct UdpLayer :
                         break;
                     }
                     // Caller pinned the checksum; write verbatim.
-                    BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _ChecksumOffset, 2), _ExplicitChecksum);
+                    BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _ChecksumOffset, 2),
+                        _ExplicitChecksum);
                 }
                 else if (!ctx.HasPseudoHeader)
                 {

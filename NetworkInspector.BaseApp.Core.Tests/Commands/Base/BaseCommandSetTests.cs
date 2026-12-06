@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands.Base;
 
@@ -79,7 +80,8 @@ internal sealed class BaseCommandSetTests
     {
         Limit limit = TestLimits.Live(BaseAppLimits.UiFilterPatternSize);
 
-        bool noText = BaseCommandSet.TryFilter(string.Empty, "pattern", limit, out TextMatcher? noMatcher, out CommandError? noError);
+        bool noText = BaseCommandSet.TryFilter(string.Empty, "pattern", limit, out TextMatcher? noMatcher,
+            out CommandError? noError);
         bool unknown = BaseCommandSet.TryFilter("a", "regex", limit, out _, out CommandError? unknownError);
         bool invalid = BaseCommandSet.TryFilter("(", "pattern", limit, out _, out CommandError? invalidError);
         bool valid = BaseCommandSet.TryFilter("port", "STARTSWITH", limit, out TextMatcher? matcher, out _);

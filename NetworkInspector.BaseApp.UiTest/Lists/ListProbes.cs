@@ -1,14 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>In-page probes of the timing journeys: every acknowledgement's latency and a per-frame check that the rows cover each
+/// <summary>In-page probes of the timing journeys: every acknowledgement's latency and a per-frame check that the rows
+/// cover each
 /// list's view without gap or overlap.</summary>
-/// <remarks>Installed with <c>AddInitScriptAsync</c> before the page loads, so nothing is missed. The probes read the DOM only.
-/// Sync: the <c>ni-list-ack</c> event and the class names of <c>VirtualList.razor.js</c> and <c>VirtualList.razor</c>.</remarks>
+/// <remarks>Installed with <c>AddInitScriptAsync</c> before the page loads, so nothing is missed. The probes read the
+/// DOM only.
+/// Sync: the <c>ni-list-ack</c> event and the class names of <c>VirtualList.razor.js</c> and
+/// <c>VirtualList.razor</c>.
+/// </remarks>
 internal static class ListProbes
 {
-    /// <summary>The probe script: <c>window.__niAcks</c> (latency, kind) and <c>window.__niFrames</c> (frames, bad frames, first bad).</summary>
+    /// <summary>The probe script: <c>window.__niAcks</c> (latency, kind) and <c>window.__niFrames</c> (frames, bad
+    /// frames, first bad).</summary>
     internal const string Script = """
         (() => {
           window.__niAcks = [];
@@ -73,7 +79,8 @@ internal static class ListProbes
     internal static async Task<(int Frames, int Bad, string First)> FramesAsync(IPage page)
     {
         JsonElement frames = await page.EvaluateAsync<JsonElement>("() => window.__niFrames");
-        return (frames.GetProperty("frames").GetInt32(), frames.GetProperty("bad").GetInt32(), frames.GetProperty("first").GetString() ?? string.Empty);
+        return (frames.GetProperty("frames").GetInt32(), frames.GetProperty("bad").GetInt32(), frames.GetProperty("first").GetString()
+            ?? string.Empty);
     }
 
     /// <summary>Forgets the acknowledgements and frames so far (after the setup).</summary>

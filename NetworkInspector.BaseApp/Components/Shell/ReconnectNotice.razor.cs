@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The reconnect and ended notice of the document, rendered statically by the document frame in the language of the first
+/// <summary>The reconnect and ended notice of the document, rendered statically by the document frame in the language
+/// of the first
 /// frame. Not meant for direct use.</summary>
-/// <remarks>Static server render: it must exist before any circuit, because it is shown exactly when the circuit is gone.</remarks>
+/// <remarks>Static server render: it must exist before any circuit, because it is shown exactly when the circuit is
+/// gone.</remarks>
 public partial class ReconnectNotice
 {
     /// <summary>The application's identity.</summary>

@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// The message core of the SOME/IP parser: the header tree and its display texts, the names from the configuration, the length
-/// rules and their diagnostics, several messages in one unit, and the identity of a re-parse. Every frame is a UDP datagram to
+/// The message core of the SOME/IP parser: the header tree and its display texts, the names from the configuration, the
+/// length
+/// rules and their diagnostics, several messages in one unit, and the identity of a re-parse. Every frame is a UDP
+/// datagram to
 /// port 30490 built by hand from <see cref="SomeIpBytes"/>, so each test states the wire layout it checks.
 /// </summary>
 internal sealed class SomeIpCoreTests
@@ -60,10 +63,12 @@ internal sealed class SomeIpCoreTests
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
         Packet first = s.Parse(_Udp(SomeIpBytes.Message(0x1111, 0x0001)));
-        Packet second = s.Parse(_Udp(SomeIpBytes.Message(0x2222, 0x0002, clientId: 7, sessionId: 9, messageType: 0x02)));
+        Packet second = s.Parse(_Udp(SomeIpBytes.Message(0x2222, 0x0002, clientId: 7, sessionId: 9,
+            messageType: 0x02)));
         Packet third = s.Parse(_Udp(SomeIpBytes.Message(0x3333, 0x0003, interfaceVersion: 5, returnCode: 0x01)));
 
-        // A filter compares a field with a constant, so what has to hold is that each value occurs in exactly one packet.
+        // A filter compares a field with a constant, so what has to hold is that each value occurs in exactly one
+        // packet.
         await Assert.That(s.U64s(first, "someip.serviceid")[0]).IsEqualTo(0x1111UL);
         await Assert.That(s.U64s(second, "someip.clientid")[0]).IsEqualTo(7UL);
         await Assert.That(s.U64s(second, "someip.sessionid")[0]).IsEqualTo(9UL);
@@ -123,7 +128,8 @@ internal sealed class SomeIpCoreTests
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(_FullExample);
 
-        // The configuration defines versions 1 and 2 of the service; a message of interface version 3 has no definition, but the service
+        // The configuration defines versions 1 and 2 of the service; a message of interface version 3 has no
+        // definition, but the service
         // is still recognisably the same one.
         Packet packet = s.Parse(_Udp(SomeIpBytes.Message(0xF232, 0x0001, interfaceVersion: 3)));
 
@@ -320,7 +326,8 @@ internal sealed class SomeIpCoreTests
     public async Task AnUnknownProtocolVersionIsReportedOnceAndAVersionOfOneIsNot()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        Packet bad = s.ParseIndexed(_Udp(SomeIpBytes.Message(0x1234, 0x0001, protocolVersion: 2)), out PacketIndex badIndex);
+        Packet bad = s.ParseIndexed(_Udp(SomeIpBytes.Message(0x1234, 0x0001, protocolVersion: 2)),
+            out PacketIndex badIndex);
         Packet good = s.ParseIndexed(_Udp(SomeIpBytes.Message(0x1234, 0x0001)), out PacketIndex goodIndex);
 
         List<string> errors = s.Strings(bad, "someip.error.version");
@@ -379,7 +386,8 @@ internal sealed class SomeIpCoreTests
         await Assert.That(errors[0]).Contains("someip.max_messages_per_unit");
         await Assert.That(errors[0]).Contains("10");
 
-        // The five messages behind the limit are shown as raw trailing bytes (80 bytes), not dropped and not left unparsed.
+        // The five messages behind the limit are shown as raw trailing bytes (80 bytes), not dropped and not left
+        // unparsed.
         byte[] all = _Messages(15);
         await Assert.That(s.ByteLengths(cut, "someip.trailing")).IsEquivalentTo(_Single(all.Length - (limit * _HeaderSize)));
         await ProtocolTestHelper.AssertFieldNotPresent(s.Stack, cut, "packet.unparsed_data");
@@ -487,7 +495,8 @@ internal sealed class SomeIpCoreTests
                 + s.Count(packet, "someip.error.truncated") == 1;
             await Assert.That(hasHeader || hasDiagnostic).IsTrue();
 
-            // Consumed bytes (the containers; an incomplete header's container holds the bytes that are also its trailing field)
+            // Consumed bytes (the containers; an incomplete header's container holds the bytes that are also its
+            // trailing field)
             // plus the unparsed data plus the trailing bytes of a complete header must equal the datagram.
             int accounted = s.ByteLengths(packet, "someip").Sum();
             if (s.Count(packet, "someip.error.incomplete") == 0)
@@ -562,7 +571,8 @@ internal sealed class SomeIpCoreTests
         long withSomeIp = _AllocatedPerSkipParse(s, someIp);
         long withoutSomeIp = _AllocatedPerSkipParse(s, plain);
 
-        // The datagram without SOME/IP carries the same number of bytes through the same lower layers; what remains is the
+        // The datagram without SOME/IP carries the same number of bytes through the same lower layers; what remains is
+        // the
         // parser itself, which may allocate the state box of the lazy packet info and nothing else.
         long extra = withSomeIp - withoutSomeIp;
         await Assert.That(extra).IsLessThanOrEqualTo(64).Because(Invariant($"SOME/IP parse allocated {extra} bytes more than the same datagram without it"));
@@ -575,7 +585,8 @@ internal sealed class SomeIpCoreTests
         PacketIndex index = new(s.Stack);
         ParseOptions options = new(index: index, fieldTree: FieldTreeMode.Skip);
         Frame parsed = Frame.Create(
-            0, Timestamp.FromSecs(0), frame, LinkType.Ethernet, FrameInterfaceId.Invalid, s.Stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), frame, LinkType.Ethernet, FrameInterfaceId.Invalid, s.Stack
+                .FrameInterfaceRegistry).Value;
 
         for (int i = 0; i < warmup; i++)
         {

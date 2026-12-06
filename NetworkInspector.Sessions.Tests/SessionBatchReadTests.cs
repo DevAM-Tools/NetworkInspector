@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// The session reads the frames of <c>ReadPackets</c> (both overloads) and of <c>Restart</c> in chunks of 64 packets, one
-/// <see cref="IRandomAccessFrameSource.FramesById"/> call per source. The packets, the nulls, and the errors equal those of
+/// The session reads the frames of <c>ReadPackets</c> (both overloads) and of <c>Restart</c> in chunks of 64 packets,
+/// one
+/// <see cref="IRandomAccessFrameSource.FramesById"/> call per source. The packets, the nulls, and the errors equal
+/// those of
 /// the per-packet read.
 /// </summary>
 internal sealed class SessionBatchReadTests
@@ -86,7 +89,8 @@ internal sealed class SessionBatchReadTests
     [Test]
     public async Task ReadPacketsReturnsZeroWhileQueriesAreDisabled()
     {
-        // A restart disables queries while it re-reads the frames; a read issued from the source hook sees them disabled.
+        // A restart disables queries while it re-reads the frames; a read issued from the source hook sees them
+        // disabled.
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
         using HookRandomAccessSource source = new(TestFrameSource.WithUdpFrames(20));
@@ -288,17 +292,21 @@ internal sealed class SessionBatchReadTests
         switch (kind)
         {
             case "one-pcapng":
-                _ = session.TryAddFrameSource(PcapngSource.FromData(SessionPacketFrameTests.BuildPcapng(0, 200), "one"), out _, out _);
+                _ = session.TryAddFrameSource(PcapngSource.FromData(SessionPacketFrameTests.BuildPcapng(0, 200), "one"),
+                    out _, out _);
                 return 200;
             case "two-interleaved-pcapng":
-                _ = session.TryAddFrameSource(PcapngSource.FromData(SessionPacketFrameTests.BuildPcapng(0, 100), "a"), out _, out _);
-                _ = session.TryAddFrameSource(PcapngSource.FromData(SessionPacketFrameTests.BuildPcapng(1, 100), "b"), out _, out _);
+                _ = session.TryAddFrameSource(PcapngSource.FromData(SessionPacketFrameTests.BuildPcapng(0, 100), "a"),
+                    out _, out _);
+                _ = session.TryAddFrameSource(PcapngSource.FromData(SessionPacketFrameTests.BuildPcapng(1, 100), "b"),
+                    out _, out _);
                 return 200;
             case "gapped":
                 _ = session.TryAddFrameSource(SessionPacketFrameTests.NewGappedSource(150), out _, out _);
                 return 150;
             default:
-                _ = session.TryAddFrameSource(new HoleRandomAccessSource(TestFrameSource.WithUdpFrames(150), holeFrameIndex: 70), out _, out _);
+                _ = session.TryAddFrameSource(new HoleRandomAccessSource(TestFrameSource.WithUdpFrames(150),
+                    holeFrameIndex: 70), out _, out _);
                 return 150;
         }
     }
@@ -319,7 +327,8 @@ internal sealed class SessionBatchReadTests
     }
 
     /// <summary>Reads a range with both overloads and with a per-packet loop; records every difference.</summary>
-    private static void _CompareOverloads(Session session, int start, int length, int total, string label, List<string> problems)
+    private static void _CompareOverloads(Session session, int start, int length, int total, string label,
+        List<string> problems)
     {
         // Reference: the per-id loop of the old implementation.
         int expectedCount = start >= 0 && start < total
@@ -355,7 +364,8 @@ internal sealed class SessionBatchReadTests
     private static bool _Same(Packet? expected, Packet? actual) =>
         expected is null
             ? actual is null
-            : actual is not null && expected.Id.Value == actual.Id.Value && expected.Frame.Data.Span.SequenceEqual(actual.Frame.Data.Span);
+            : actual is not null && expected.Id.Value == actual.Id.Value && expected.Frame.Data.Span.SequenceEqual(
+                actual.Frame.Data.Span);
 
     #endregion
 }

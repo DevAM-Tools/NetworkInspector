@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces.Tests;
 
-/// <summary>The cache protocol of the trace kit: reuse, new files for new parameters, parallel requests, and bad arguments.</summary>
+/// <summary>The cache protocol of the trace kit: reuse, new files for new parameters, parallel requests, and bad
+/// arguments.</summary>
 internal sealed class TraceKitTests
 {
     #region Cache
@@ -119,7 +121,8 @@ internal sealed class TraceKitTests
 
         await Assert.That(() => new TraceKit(string.Empty)).Throws<ArgumentException>();
         await Assert.That(() => new TraceKit("relative/folder")).Throws<ArgumentException>();
-        await Assert.That(async () => await kit.GetAsync(null!, CancellationToken.None)).Throws<ArgumentNullException>();
+        await Assert.That(async () => await kit.GetAsync(null!, CancellationToken.None))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -130,7 +133,8 @@ internal sealed class TraceKitTests
         using CancellationTokenSource cancelled = new();
         await cancelled.CancelAsync();
 
-        await Assert.That(async () => await kit.GetAsync(new MixedEthernetRecipe(100, 1), cancelled.Token)).Throws<OperationCanceledException>();
+        await Assert.That(async () => await kit.GetAsync(new MixedEthernetRecipe(100, 1), cancelled.Token))
+            .Throws<OperationCanceledException>();
 
         await Assert.That(Directory.Exists(folder.Path) && Directory.EnumerateFiles(folder.Path, "*.pcapng").Any()).IsFalse();
     }
@@ -141,9 +145,11 @@ internal sealed class TraceKitTests
         using TempFolder folder = new("kit-failed");
         TraceKit kit = new(folder.Path);
 
-        await Assert.That(async () => await kit.GetAsync(new FailingRecipe(), CancellationToken.None)).Throws<InvalidOperationException>();
+        await Assert.That(async () => await kit.GetAsync(new FailingRecipe(), CancellationToken.None))
+            .Throws<InvalidOperationException>();
 
-        string[] files = [.. Directory.EnumerateFiles(folder.Path).Where(static file => !file.EndsWith(".lock", StringComparison.Ordinal))];
+        string[] files = [.. Directory.EnumerateFiles(folder.Path).Where(static file => !file.EndsWith(".lock",
+            StringComparison.Ordinal))];
         await Assert.That(files.Length).IsEqualTo(0);
         await Assert.That(Directory.EnumerateDirectories(folder.Path).Any()).IsFalse();
     }
@@ -165,7 +171,8 @@ internal sealed class TraceKitTests
 
         public override string CanonicalParameters => "none";
 
-        protected internal override IReadOnlyDictionary<string, string> Write(string tracePath, string sideFileDirectory,
+        protected internal override IReadOnlyDictionary<string, string> Write(string tracePath,
+            string sideFileDirectory,
             CancellationToken cancellationToken)
         {
             File.WriteAllText(tracePath, "half");

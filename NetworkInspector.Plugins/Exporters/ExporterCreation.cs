@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins;
 
 /// <summary>
-/// Creates the <see cref="ExporterCreation{TListener}"/> of a registration. The factories sit on this non-generic class because a
-/// static member on a generic type is refused by rule CA1000; the type argument is the listener and is given at the call:
+/// Creates the <see cref="ExporterCreation{TListener}"/> of a registration. The factories sit on this non-generic class
+/// because a
+/// static member on a generic type is refused by rule CA1000; the type argument is the listener and is given at the
+/// call:
 /// <c>ExporterCreation.ForStreams&lt;IPacketListener&gt;(TryCreate)</c>.
 /// <para>
 /// <b>Thread safety:</b> thread-safe; the class holds no state.
@@ -14,7 +17,8 @@ namespace NetworkInspector.Plugins;
 public static class ExporterCreation
 {
     /// <summary>
-    /// A creation for a format that writes forward through the streams of a host target, which is every format except one whose
+    /// A creation for a format that writes forward through the streams of a host target, which is every format except
+    /// one whose
     /// library opens the file itself.
     /// </summary>
     /// <typeparam name="TListener">The Core listener type.</typeparam>
@@ -29,7 +33,8 @@ public static class ExporterCreation
     }
 
     /// <summary>
-    /// A creation for a format whose library opens the file itself (DuckDB): the host passes a prepared path instead of a target.
+    /// A creation for a format whose library opens the file itself (DuckDB): the host passes a prepared path instead of
+    /// a target.
     /// </summary>
     /// <typeparam name="TListener">The Core listener type.</typeparam>
     /// <param name="create">Creates the listener from a <see cref="FileExportRequest"/>.</param>
@@ -46,7 +51,8 @@ public static class ExporterCreation
 /// <summary>
 /// How an export format receives its output: exactly one of a target of named streams
 /// (<see cref="ExporterCreation.ForStreams{TListener}"/>, every format that writes forward) or a prepared file path
-/// (<see cref="ExporterCreation.ForFile{TListener}"/>, a format whose library opens the file itself, such as DuckDB). The
+/// (<see cref="ExporterCreation.ForFile{TListener}"/>, a format whose library opens the file itself, such as DuckDB).
+/// The
 /// constructor is not public, so a registration cannot hold both or neither. Immutable; thread-safe.
 /// </summary>
 /// <typeparam name="TListener">The Core listener type.</typeparam>
@@ -75,7 +81,8 @@ public sealed class ExporterCreation<TListener>
 
     #region Kind
 
-    /// <summary>Whether the format receives a prepared file path (and so needs a file extension) instead of a target.</summary>
+    /// <summary>Whether the format receives a prepared file path (and so needs a file extension) instead of a
+    /// target.</summary>
     public bool WritesFile => _ForFile is not null;
 
     /// <summary>Gets the stream creation.</summary>

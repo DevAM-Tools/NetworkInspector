@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
@@ -21,7 +22,8 @@ namespace NetworkInspector.Core.ValueCaches;
 /// </summary>
 public readonly struct ReadOnlyValueCacheSeries : IReadOnlyValueCacheSeries
 {
-    /// <summary>The series this view reads. Non-null for any view made with the public constructor; a <c>default</c> view has none.</summary>
+    /// <summary>The series this view reads. Non-null for any view made with the public constructor; a <c>default</c>
+    /// view has none.</summary>
     private readonly ValueCacheSeries _Owner;
 
     /// <summary>Creates a view over <paramref name="owner"/>.</summary>
@@ -48,7 +50,8 @@ public readonly struct ReadOnlyValueCacheSeries : IReadOnlyValueCacheSeries
     /// <inheritdoc/>
     public int Count => _Owner.Count;
 
-    /// <summary>Frozen prefix of the series: <see cref="Count"/> and the monotonic flags are loaded once; later rows are not visible on it.</summary>
+    /// <summary>Frozen prefix of the series: <see cref="Count"/> and the monotonic flags are loaded once; later rows
+    /// are not visible on it.</summary>
     public ValueCacheSeriesHandle Handle => _Owner.Handle;
 
     /// <inheritdoc/>

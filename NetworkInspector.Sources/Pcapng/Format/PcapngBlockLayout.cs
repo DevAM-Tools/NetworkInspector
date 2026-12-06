@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -10,7 +11,8 @@ internal static class PcapngBlockLayout
     #region Constants
 
     /// <summary>
-    /// Bytes before EPB packet data: type(4) + length(4) + interface(4) + ts_hi(4) + ts_lo(4) + cap_len(4) + orig_len(4).
+    /// Bytes before EPB packet data: type(4) + length(4) + interface(4) + ts_hi(4) + ts_lo(4) + cap_len(4) +
+    /// orig_len(4).
     /// </summary>
     internal const int EpbBytesBeforePacketData = 28;
 
@@ -80,7 +82,8 @@ internal static class PcapngBlockLayout
 
     /// <summary>
     /// Validates a legacy PCAP record <c>incl_len</c> against the declared snaplen (0 = not declared, then
-    /// <see cref="PcapConstants.DefaultSnapLength"/> applies) and the shared <see cref="PcapConstants.MaxBlockSize"/> cap.
+    /// <see cref="PcapConstants.DefaultSnapLength"/> applies) and the shared <see cref="PcapConstants.MaxBlockSize"/>
+    /// cap.
     /// The file reader and the stream reader both call this, so they reject the same records with the same text.
     /// </summary>
     /// <param name="inclLen">Captured length from the record header.</param>
@@ -89,7 +92,8 @@ internal static class PcapngBlockLayout
     /// <returns>True when the record may be read; false when it is a malformed header.</returns>
     internal static bool TryValidateLegacyInclLen(uint inclLen, uint declaredSnapLength, out string? reason)
     {
-        // Two independent caps. The absolute size cap (a constant, PcapConstants.MaxBlockSize) stops a file that declares
+        // Two independent caps. The absolute size cap (a constant, PcapConstants.MaxBlockSize) stops a file that
+        // declares
         // a huge snaplen; the snaplen cap below (the file's own declaration, or the constant default when it declares
         // none) stops a record larger than the file claims packets can be. A record over either is a malformed header,
         // reported with the limit named, never truncated.
@@ -118,7 +122,8 @@ internal static class PcapngBlockLayout
 
     /// <summary>
     /// Returns whether captured packet bytes plus 4-byte padding fit in the block before the trailing length.
-    /// On success, <paramref name="captured"/> is <paramref name="capturedLength"/> (not truncated into pad or options).
+    /// On success, <paramref name="captured"/> is <paramref name="capturedLength"/> (not truncated into pad or
+    /// options).
     /// </summary>
     /// <param name="headerBytesBeforeData">Fixed header bytes before packet data (28 for EPB/PB, 12 for SPB).</param>
     /// <param name="blockLength">Total block length including trailing length.</param>

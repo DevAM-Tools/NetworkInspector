@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// End-to-end protection: the header layouts of profiles 04, 44 and 08, the checksum of 04 and 44 over its three regions, the
-/// inner payload under the header, segmented messages, and the degraded forms (unknown profile, payload shorter than the header).
-/// The reference checksum in this file is a bit-by-bit loop written independently of the table-driven production code, and both are
+/// End-to-end protection: the header layouts of profiles 04, 44 and 08, the checksum of 04 and 44 over its three
+/// regions, the
+/// inner payload under the header, segmented messages, and the degraded forms (unknown profile, payload shorter than
+/// the header).
+/// The reference checksum in this file is a bit-by-bit loop written independently of the table-driven production code,
+/// and both are
 /// pinned by the published check value of the algorithm.
 /// </summary>
 internal sealed class SomeIpE2eTests : SomeIpPayloadKit
@@ -18,7 +22,8 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
 
     #region Reference
 
-    /// <summary>CRC-32/AUTOSAR, bit by bit: polynomial 0xF4ACFB13 reflected (0xC8DF352F), initial value and final XOR all ones.</summary>
+    /// <summary>CRC-32/AUTOSAR, bit by bit: polynomial 0xF4ACFB13 reflected (0xC8DF352F), initial value and final XOR
+    /// all ones.</summary>
     private static uint _ReferenceCrc(params byte[][] regions)
     {
         uint crc = 0xFFFF_FFFF;
@@ -39,8 +44,10 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
         return ~crc;
     }
 
-    /// <summary>The payload of a profile 04 or 44 message: length, counter, data id, the checksum over the three regions, the inner bytes.</summary>
-    private static byte[] _Protected(byte[] inner, ushort length, ushort counter, uint dataId, byte[]? region = null, uint? crcOverride = null)
+    /// <summary>The payload of a profile 04 or 44 message: length, counter, data id, the checksum over the three
+    /// regions, the inner bytes.</summary>
+    private static byte[] _Protected(byte[] inner, ushort length, ushort counter, uint dataId, byte[]? region = null,
+        uint? crcOverride = null)
     {
         byte[] head = new SomeIpBytes().U16(length).U16(counter).U32(dataId).ToArray();
         uint crc = crcOverride ?? _ReferenceCrc(region ?? _DefaultRegion, head, inner);
@@ -79,7 +86,8 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
         new Random(7).NextBytes(buffer);
 
         uint whole = SomeIpE2e.Finish(SomeIpE2e.Update(SomeIpE2e.Start(), buffer));
-        uint chained = SomeIpE2e.Finish(SomeIpE2e.Update(SomeIpE2e.Update(SomeIpE2e.Start(), buffer.AsSpan(0, 524_288)), buffer.AsSpan(524_288)));
+        uint chained = SomeIpE2e.Finish(SomeIpE2e.Update(SomeIpE2e.Update(SomeIpE2e.Start(), buffer.AsSpan(0, 524_288)),
+            buffer.AsSpan(524_288)));
 
         await Assert.That(chained).IsEqualTo(whole);
         await Assert.That(whole).IsEqualTo(_ReferenceCrc(buffer));
@@ -104,7 +112,8 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
     {
         using SomeIpTestStack s = _Stack();
         byte[] inner = [7, 0x01, 0x02];
-        byte[] payload = new SomeIpBytes().Bytes([0x00, 0x10, 0x00, 0x07, 0x00, 0x00, 0x00, 0x2A]).U32(0xAABBCCDD).Bytes(inner).ToArray();
+        byte[] payload = new SomeIpBytes().Bytes([0x00, 0x10, 0x00, 0x07, 0x00, 0x00, 0x00, 0x2A]).U32(0xAABBCCDD)
+            .Bytes(inner).ToArray();
 
         Packet p04 = s.Parse(UdpFrame(payload, methodId: 1));
         Packet p44 = s.Parse(UdpFrame(payload, methodId: 2));
@@ -236,13 +245,17 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
         inner[1] = 0x01;
         inner[2] = 0x02;
 
-        // Header bytes of the segments: client 1, session 1, versions 1/1, type 0x20 (TP flag set), E_OK. The sender protected the
+        // Header bytes of the segments: client 1, session 1, versions 1/1, type 0x20 (TP flag set), E_OK. The sender
+        // protected the
         // message without the flag, which is the region below.
         byte[] region = [0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x00];
         byte[] whole = _Protected(inner, 47, 3, 0x42, region);
-        Packet first = s.Parse(SomeIpFrames.TpFrame(0, whole[..16], more: true, service: ServiceId, method: 1, messageType: 0x20));
-        Packet second = s.Parse(SomeIpFrames.TpFrame(16, whole[16..32], more: true, service: ServiceId, method: 1, messageType: 0x20));
-        Packet last = s.Parse(SomeIpFrames.TpFrame(32, whole[32..], more: false, service: ServiceId, method: 1, messageType: 0x20));
+        Packet first = s.Parse(SomeIpFrames.TpFrame(0, whole[..16], more: true, service: ServiceId, method: 1,
+            messageType: 0x20));
+        Packet second = s.Parse(SomeIpFrames.TpFrame(16, whole[16..32], more: true, service: ServiceId, method: 1,
+            messageType: 0x20));
+        Packet last = s.Parse(SomeIpFrames.TpFrame(32, whole[32..], more: false, service: ServiceId, method: 1,
+            messageType: 0x20));
 
         await Assert.That(s.Count(first, "someip.e2e")).IsEqualTo(0);
         await Assert.That(s.Count(second, "someip.e2e")).IsEqualTo(0);
@@ -273,7 +286,8 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
     [Test]
     [Arguments(1, 6, "6 of 12")]
     [Arguments(3, 15, "15 of 16")]
-    public async Task APayloadShorterThanTheHeaderShowsRawBytesAndOneDiagnosticWithTheShortfall(int method, int length, string shortfall)
+    public async Task APayloadShorterThanTheHeaderShowsRawBytesAndOneDiagnosticWithTheShortfall(int method, int length,
+        string shortfall)
     {
         using SomeIpTestStack s = _Stack();
 
@@ -307,8 +321,10 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
             UdpFrame(new byte[20], methodId: 3),
         ];
 
-        // The protection container exists in every case, so its group is exact. The group of the member direction is a superset:
-        // a payload that is too short or of an unknown profile leaves no parameter behind, which only the tree can tell.
+        // The protection container exists in every case, so its group is exact. The group of the member direction is a
+        // superset:
+        // a payload that is too short or of an unknown profile leaves no parameter behind, which only the tree can
+        // tell.
         for (int i = 0; i < frames.Length; i++)
         {
             Packet packet = s.ParseIndexed(frames[i], out PacketIndex index);

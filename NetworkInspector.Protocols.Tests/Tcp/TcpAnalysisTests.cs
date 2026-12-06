@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -34,7 +35,8 @@ internal sealed class TcpAnalysisTests
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ipLayer = new(_ClientIp, _ServerIp);
-        TcpLayer tcpLayer = new(_ClientPort, _ServerPort, seqNum: seqNum, ackNum: ackNum, flags: flags, windowSize: windowSize);
+        TcpLayer tcpLayer = new(_ClientPort, _ServerPort, seqNum: seqNum, ackNum: ackNum, flags: flags,
+            windowSize: windowSize);
         return FrameStack.Start(eth).Then(ipLayer).Then(tcpLayer).CreateWithFixedValues().EmitFrame(payload);
     }
 
@@ -48,7 +50,8 @@ internal sealed class TcpAnalysisTests
     {
         EthernetLayer eth = new(_SrcMac, _DstMac);
         IPv4Layer ipLayer = new(_ServerIp, _ClientIp);
-        TcpLayer tcpLayer = new(_ServerPort, _ClientPort, seqNum: seqNum, ackNum: ackNum, flags: flags, windowSize: windowSize);
+        TcpLayer tcpLayer = new(_ServerPort, _ClientPort, seqNum: seqNum, ackNum: ackNum, flags: flags,
+            windowSize: windowSize);
         return FrameStack.Start(eth).Then(ipLayer).Then(tcpLayer).CreateWithFixedValues().EmitFrame(payload);
     }
 
@@ -216,7 +219,8 @@ internal sealed class TcpAnalysisTests
     }
 
     /// <summary>
-    /// The segment that fills the hole later is reordering: it starts before the end of the data seen so far, was not sent
+    /// The segment that fills the hole later is reordering: it starts before the end of the data seen so far, was not
+    /// sent
     /// before, and arrives right after the peer's last ACK. It is not a retransmission.
     /// </summary>
     [Test]
@@ -226,8 +230,10 @@ internal sealed class TcpAnalysisTests
         _DoHandshake(stack);
 
         byte[] payload100 = new byte[100];
-        ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, payload100), 3, Timestamp.FromMillis(20));
-        ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1201, 2001, TcpFlags.PshAck, payload100), 4, Timestamp.FromMillis(21));
+        ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, payload100), 3, Timestamp
+            .FromMillis(20));
+        ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1201, 2001, TcpFlags.PshAck, payload100), 4, Timestamp
+            .FromMillis(21));
         Packet pLate = ProtocolTestHelper.ParseFrame(
             stack, _ClientFrame(1101, 2001, TcpFlags.PshAck, payload100), 5, Timestamp.FromMillis(22));
 
@@ -560,7 +566,8 @@ internal sealed class TcpAnalysisTests
     }
 
     /// <summary>
-    /// Without scaling in the handshake the factor is -2 and the window is shown unscaled; a connection whose SYN was not
+    /// Without scaling in the handshake the factor is -2 and the window is shown unscaled; a connection whose SYN was
+    /// not
     /// captured has the factor -1 ("unknown") and an unscaled window.
     /// </summary>
     [Test]
@@ -594,7 +601,8 @@ internal sealed class TcpAnalysisTests
     [Test]
     public async Task Analysis_ServerFin_IsFinWait1()
     {
-        // The phase is the state of the side that closed FIRST (the active closer), whichever side that is. A server that
+        // The phase is the state of the side that closed FIRST (the active closer), whichever side that is. A server
+        // that
         // closes first is in FIN_WAIT_1; the peer's CLOSE_WAIT is not a state the connection reports.
         using Stack stack = ProtocolTestHelper.BuildStack();
         _DoHandshake(stack);
@@ -621,16 +629,22 @@ internal sealed class TcpAnalysisTests
     [Test]
     public async Task DupAckCountSurvivesADataSegment()
     {
-        // The receiver repeats the same hole. A data segment of its own with the unchanged ACK number in between must not
+        // The receiver repeats the same hole. A data segment of its own with the unchanged ACK number in between must
+        // not
         // restart the count: only a moving acknowledgement number does.
         using Stack stack = ProtocolTestHelper.BuildStack();
         _DoHandshake(stack);
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3, Timestamp.FromMillis(20));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3, Timestamp
+            .FromMillis(20));
         _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 4, Timestamp.FromMillis(21));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1201, 2001, TcpFlags.PshAck, new byte[100]), 5, Timestamp.FromMillis(22));
-        Packet first = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 6, Timestamp.FromMillis(23));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.PshAck, new byte[10]), 7, Timestamp.FromMillis(24));
-        Packet second = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2011, 1101, TcpFlags.Ack), 8, Timestamp.FromMillis(25));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1201, 2001, TcpFlags.PshAck, new byte[100]), 5, Timestamp
+            .FromMillis(22));
+        Packet first = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 6, Timestamp
+            .FromMillis(23));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.PshAck, new byte[10]), 7, Timestamp
+            .FromMillis(24));
+        Packet second = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2011, 1101, TcpFlags.Ack), 8, Timestamp
+            .FromMillis(25));
 
         await ProtocolTestHelper.AssertU64Field(stack, first, "tcp.analysis.duplicate_ack_num", 1).ConfigureAwait(false);
         await ProtocolTestHelper.AssertU64Field(stack, second, "tcp.analysis.duplicate_ack_num", 2).ConfigureAwait(false);
@@ -642,14 +656,17 @@ internal sealed class TcpAnalysisTests
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
         _DoHandshake(stack);
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3, Timestamp.FromMillis(20));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3, Timestamp
+            .FromMillis(20));
         _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 4, Timestamp.FromMillis(21));
         _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 5, Timestamp.FromMillis(22));
         _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 6, Timestamp.FromMillis(23));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1101, 2001, TcpFlags.PshAck, new byte[100]), 7, Timestamp.FromMillis(24));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1101, 2001, TcpFlags.PshAck, new byte[100]), 7, Timestamp
+            .FromMillis(24));
         _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1201, TcpFlags.Ack), 8, Timestamp.FromMillis(25));
 
-        Packet afterMove = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1201, TcpFlags.Ack), 9, Timestamp.FromMillis(26));
+        Packet afterMove = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1201, TcpFlags.Ack), 9, Timestamp
+            .FromMillis(26));
 
         await ProtocolTestHelper.AssertU64Field(stack, afterMove, "tcp.analysis.duplicate_ack_num", 1).ConfigureAwait(false);
     }
@@ -661,7 +678,8 @@ internal sealed class TcpAnalysisTests
     [Test]
     public async Task SpuriousRetransmissionIsAlsoARetransmission()
     {
-        // Everything it carries was acknowledged, so it is spurious - and it still repeats data, so it is a retransmission.
+        // Everything it carries was acknowledged, so it is spurious - and it still repeats data, so it is a
+        // retransmission.
         using Stack stack = ProtocolTestHelper.BuildStack();
         _DoHandshake(stack);
         byte[] segment = _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]);
@@ -677,11 +695,13 @@ internal sealed class TcpAnalysisTests
     [Test]
     public async Task OneByteMoreThanAcknowledgedIsNotSpurious()
     {
-        // The boundary of "spurious": a repeat that ends exactly at the acknowledgement is spurious, one that carries a single
+        // The boundary of "spurious": a repeat that ends exactly at the acknowledgement is spurious, one that carries a
+        // single
         // new byte beyond it is not.
         using Stack stack = ProtocolTestHelper.BuildStack();
         _DoHandshake(stack);
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3, Timestamp.FromMillis(20));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3, Timestamp
+            .FromMillis(20));
         _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 4, Timestamp.FromMillis(21));
 
         Packet exact = ProtocolTestHelper.ParseFrame(
@@ -716,7 +736,8 @@ internal sealed class TcpAnalysisTests
         _ = ProtocolTestHelper.ParseFrame(stack, segment, 3, Timestamp.FromMillis(100));
         _ = ProtocolTestHelper.ParseFrame(stack, segment, 4, Timestamp.FromMillis(300));
 
-        Packet ack = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 5, Timestamp.FromMillis(310));
+        Packet ack = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1101, TcpFlags.Ack), 5, Timestamp
+            .FromMillis(310));
 
         await ProtocolTestHelper.AssertU64Field(stack, ack, "tcp.analysis.acks_frame", 4).ConfigureAwait(false);
         await ProtocolTestHelper.AssertFieldExists(stack, ack, "tcp.analysis.ambiguous_ack").ConfigureAwait(false);
@@ -732,8 +753,10 @@ internal sealed class TcpAnalysisTests
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
         Packet[] handshake = _DoHandshake(stack);
-        Packet data = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3, Timestamp.FromMillis(20));
-        Packet fin = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1101, 2001, TcpFlags.FinAck), 4, Timestamp.FromMillis(30));
+        Packet data = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3,
+            Timestamp.FromMillis(20));
+        Packet fin = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1101, 2001, TcpFlags.FinAck), 4, Timestamp
+            .FromMillis(30));
 
         // Relative numbers: SYN occupies one, so the SYN's next is 1; the data segment 1..101; the FIN adds one.
         await ProtocolTestHelper.AssertU64Field(stack, handshake[0], "tcp.nxtseq", 1).ConfigureAwait(false);
@@ -746,8 +769,10 @@ internal sealed class TcpAnalysisTests
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
         Packet[] handshake = _DoHandshake(stack);
-        Packet data = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[10]), 3, Timestamp.FromMillis(20));
-        Packet next = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1011, TcpFlags.Ack), 4, Timestamp.FromMillis(21));
+        Packet data = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[10]), 3,
+            Timestamp.FromMillis(20));
+        Packet next = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1011, TcpFlags.Ack), 4, Timestamp
+            .FromMillis(21));
 
         // Each packet shows what the capture held BEFORE it: nothing, SYN, SYN+SYN-ACK, +ACK, +data.
         await ProtocolTestHelper.AssertU64Field(stack, handshake[0], "tcp.completeness", 0).ConfigureAwait(false);
@@ -767,7 +792,8 @@ internal sealed class TcpAnalysisTests
         using Stack stack = ProtocolTestHelper.BuildStack();
         _DoHandshake(stack);
 
-        Packet data = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3, Timestamp.FromMillis(20));
+        Packet data = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.PshAck, new byte[100]), 3,
+            Timestamp.FromMillis(20));
 
         await Assert.That(data.Info).IsEqualTo("49152 → 80 [PSH, ACK] Seq=1 Ack=1 Win=65535 Len=100");
     }
@@ -777,7 +803,8 @@ internal sealed class TcpAnalysisTests
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
 
-        Packet syn = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
+        Packet syn = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(
+            0));
 
         await Assert.That(syn.Info).IsEqualTo("49152 → 80 [SYN] Seq=0 Win=65535 Len=0");
     }
@@ -785,10 +812,13 @@ internal sealed class TcpAnalysisTests
     [Test]
     public async Task AnIdleConnectionAllocatesNoUnackedList()
     {
-        // A connection that never carries data (a port scan) must stay small: the unacked list is created on the first data
+        // A connection that never carries data (a port scan) must stay small: the unacked list is created on the first
+        // data
         // segment, not with the connection. Measured as the allocation of the tracker state object itself.
-        // The first construction pays for type loading and JIT, so it runs before the window. Up to five rounds are measured
-        // and the smallest is kept: a one-off allocation on this thread inflates only its own round, while a real per-object
+        // The first construction pays for type loading and JIT, so it runs before the window. Up to five rounds are
+        // measured
+        // and the smallest is kept: a one-off allocation on this thread inflates only its own round, while a real
+        // per-object
         // cost appears in every round and keeps the proof.
         TcpConnectionState state = new();
         long allocated = long.MaxValue;
@@ -812,9 +842,11 @@ internal sealed class TcpAnalysisTests
         for (int index = 0; index < TcpFlowState.MaxUnacked + 50; index++)
         {
             TcpSegmentView segment = new(
-                Seq: (uint)(1000 + (index * 10)), AckNumber: 1, PayloadLength: 10, Flags: TcpFlags.PshAck, Window: 65535,
+                Seq: (uint)(1000 + (index * 10)), AckNumber: 1, PayloadLength: 10, Flags: TcpFlags.PshAck,
+                    Window: 65535,
                 Nanos: index * 1_000_000L, PacketId: index, SrcPort: 1, DstPort: 2, WindowScaleOption: -1);
-            _ = TcpConnectionTracker.Analyze(connection, isForward: true, in segment, reusedPorts: false, relativeSequenceNumbers: true);
+            _ = TcpConnectionTracker.Analyze(connection, isForward: true, in segment, reusedPorts: false,
+                relativeSequenceNumbers: true);
         }
 
         await Assert.That(connection.Forward.UnackedCount).IsEqualTo(TcpFlowState.MaxUnacked);

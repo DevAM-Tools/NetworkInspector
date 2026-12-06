@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands.Base;
 
-/// <summary>The job commands: cancel as a request, clear with confirm, the failure mapping, and the item's marks.</summary>
+/// <summary>The job commands: cancel as a request, clear with confirm, the failure mapping, and the item's
+/// marks.</summary>
 internal sealed class JobCommandTests
 {
     #region Helpers
@@ -16,7 +18,8 @@ internal sealed class JobCommandTests
     /// <returns>The handle.</returns>
     private static JobHandle _Quick(JobManager jobs, string name)
     {
-        if (!jobs.TryStart(new JobRequest(name, "Ends at once.", "test", "Test Owner"), static _ => ValueTask.CompletedTask, out JobHandle? job, out JobFailure? failure))
+        if (!jobs.TryStart(new JobRequest(name, "Ends at once.", "test", "Test Owner"), static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out JobFailure? failure))
         {
             throw new InvalidOperationException(failure.Value.Message);
         }
@@ -24,7 +27,8 @@ internal sealed class JobCommandTests
         return job;
     }
 
-    /// <summary>Starts a job that loops until cancelled, checking its token after each opening of <paramref name="tick"/>.</summary>
+    /// <summary>Starts a job that loops until cancelled, checking its token after each opening of
+    /// <paramref name="tick"/>.</summary>
     /// <param name="jobs">The manager.</param>
     /// <param name="name">The display name.</param>
     /// <param name="tick">Opened by the test; the job checks its token after every opening.</param>
@@ -94,9 +98,11 @@ internal sealed class JobCommandTests
 
         JsonCommandAnswer refused = await pipeline.Run("jobs.clearEnded", origin: CommandOrigin.Rest);
         int afterRefused = harness.Jobs.Read().Count;
-        JsonCommandAnswer dryRun = await pipeline.Run("jobs.clearEnded", origin: CommandOrigin.Rest, options: new CommandCallOptions(DryRun: true));
+        JsonCommandAnswer dryRun = await pipeline.Run("jobs.clearEnded", origin: CommandOrigin.Rest, options: new CommandCallOptions(
+            DryRun: true));
         int afterDryRun = harness.Jobs.Read().Count;
-        JsonCommandAnswer confirmed = await pipeline.Run("jobs.clearEnded", origin: CommandOrigin.Rest, options: new CommandCallOptions(Confirm: true));
+        JsonCommandAnswer confirmed = await pipeline.Run("jobs.clearEnded", origin: CommandOrigin.Rest,
+            options: new CommandCallOptions(Confirm: true));
 
         await Assert.That(Expect.Error(refused).Parameter).IsEqualTo("confirm");
         await Assert.That(afterRefused).IsEqualTo(2);
@@ -159,7 +165,8 @@ internal sealed class JobCommandTests
         await running.Completion.WaitAsync(_Wait).ContinueWith(static _ => { }, TaskScheduler.Default);
 
         // The running job first, then the ended jobs newest first.
-        await Assert.That(list.Value!.Entries.Select(static job => job.UiName).ToArray()).IsEquivalentTo(["Running", "New", "Old"], CollectionOrdering.Matching);
+        await Assert.That(list.Value!.Entries.Select(static job => job.UiName).ToArray()).IsEquivalentTo(["Running", "New", "Old"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -208,8 +215,10 @@ internal sealed class JobCommandTests
         await job.Completion.WaitAsync(_Wait).ContinueWith(static _ => { }, TaskScheduler.Default);
     }
 
-    /// <summary>The narrowing seed: a completed job matched by name only, one by its status text, one by its kind, a failed one by its
-    /// failure reason, and a running one without the word; the running one is returned so the test can end it.</summary>
+    /// <summary>The narrowing seed: a completed job matched by name only, one by its status text, one by its kind, a
+    /// failed one by its
+    /// failure reason, and a running one without the word; the running one is returned so the test can end
+    /// it.</summary>
     /// <param name="jobs">The manager.</param>
     /// <param name="tick">Ends the running job once cancelled.</param>
     /// <returns>The running job.</returns>
@@ -241,7 +250,8 @@ internal sealed class JobCommandTests
     /// <summary>The display names of a list answer, in its order.</summary>
     /// <param name="result">The answer.</param>
     /// <returns>The names.</returns>
-    private static string[] _Names(CommandResult<ReadPage<JobItem>> result) => [.. result.Value!.Entries.Select(static job => job.UiName)];
+    private static string[] _Names(CommandResult<ReadPage<JobItem>> result) => [.. result.Value!.Entries.Select(
+        static job => job.UiName)];
 
     [Test]
     public async Task StatesNarrowToAnyOfTheGivenStates()
@@ -252,8 +262,10 @@ internal sealed class JobCommandTests
         JobHandle running = await _NarrowingSeedAsync(harness.Jobs, tick);
 
         CommandResult<ReadPage<JobItem>> all = await pipeline.Run(JobCommands.List, new JobListParameters(States: []));
-        CommandResult<ReadPage<JobItem>> one = await pipeline.Run(JobCommands.List, new JobListParameters(States: [JobState.Running]));
-        CommandResult<ReadPage<JobItem>> two = await pipeline.Run(JobCommands.List, new JobListParameters(States: [JobState.Failed, JobState.Running]));
+        CommandResult<ReadPage<JobItem>> one = await pipeline.Run(JobCommands.List, new JobListParameters(States: [
+            JobState.Running]));
+        CommandResult<ReadPage<JobItem>> two = await pipeline.Run(JobCommands.List, new JobListParameters(States: [
+            JobState.Failed, JobState.Running]));
         await _EndAsync(harness, running, tick);
 
         await Assert.That(_Names(all)).IsEquivalentTo(["Watch", "Copy", "Scan", "Export", "Import capture"], CollectionOrdering.Matching);
@@ -290,10 +302,14 @@ internal sealed class JobCommandTests
         using SemaphoreSlim tick = new(0);
         JobHandle running = await _NarrowingSeedAsync(harness.Jobs, tick);
 
-        CommandResult<ReadPage<JobItem>> starts = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "SC", Match: "startsWith"));
-        CommandResult<ReadPage<JobItem>> ends = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "capture", Match: "endsWith"));
-        CommandResult<ReadPage<JobItem>> pattern = await pipeline.Run(JobCommands.List, new JobListParameters(Text: @"^(scan|copy)$", Match: "pattern"));
-        CommandResult<ReadPage<JobItem>> invalid = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "(", Match: "pattern"));
+        CommandResult<ReadPage<JobItem>> starts = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "SC",
+            Match: "startsWith"));
+        CommandResult<ReadPage<JobItem>> ends = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "capture",
+            Match: "endsWith"));
+        CommandResult<ReadPage<JobItem>> pattern = await pipeline.Run(JobCommands.List, new JobListParameters(Text: @"^(scan|copy)$",
+            Match: "pattern"));
+        CommandResult<ReadPage<JobItem>> invalid = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "(",
+            Match: "pattern"));
         await _EndAsync(harness, running, tick);
 
         await Assert.That(_Names(starts)).IsEquivalentTo(["Scan"], CollectionOrdering.Matching);
@@ -312,7 +328,8 @@ internal sealed class JobCommandTests
         using SemaphoreSlim tick = new(0);
         JobHandle running = await _NarrowingSeedAsync(harness.Jobs, tick);
 
-        CommandResult<ReadPage<JobItem>> first = await pipeline.Run(JobCommands.List, new JobListParameters(PageSize: 1, States: [JobState.Completed]));
+        CommandResult<ReadPage<JobItem>> first = await pipeline.Run(JobCommands.List, new JobListParameters(PageSize: 1,
+            States: [JobState.Completed]));
         string cursor = Expect.NotNull(first.Value!.Cursor);
         CommandResult<ReadPage<JobItem>> same = await pipeline.Run(JobCommands.List,
             new JobListParameters(PageSize: 1, Cursor: cursor, States: [JobState.Completed]));
@@ -357,7 +374,8 @@ internal sealed class JobCommandTests
 
         await reported.WaitAsync(_Wait);
         await reason.Completion.WaitAsync(_Wait).ContinueWith(static _ => { }, TaskScheduler.Default);
-        CommandResult<ReadPage<JobItem>> bounded = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "needle"));
+        CommandResult<ReadPage<JobItem>> bounded = await pipeline.Run(JobCommands.List, new JobListParameters(
+            Text: "needle"));
         CommandResult<ReadPage<JobItem>> shown = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "aaa"));
         harness.SetLimit(BaseAppLimits.JobsTextLength, "off");
         CommandResult<ReadPage<JobItem>> whole = await pipeline.Run(JobCommands.List, new JobListParameters(Text: "needle"));

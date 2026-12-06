@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Random;
 
@@ -78,7 +79,8 @@ internal readonly struct TcpStreamEndpoints
     /// <param name="isIpv6">Whether to generate 16-byte IPv6 addresses instead of 4-byte IPv4.</param>
     internal TcpStreamEndpoints(ulong masterSeed, int streamIndex, bool isIpv6)
     {
-        // Derive a per-connection seed. DeriveFrameSeed mixes (masterSeed XOR id), and the random frame modes use ids below
+        // Derive a per-connection seed. DeriveFrameSeed mixes (masterSeed XOR id), and the random frame modes use ids
+        // below
         // 2^32 (a uint frame index), so the offset 2^32 moves the connection ids out of that range and no connection
         // seed equals a frame seed of the same master seed. The payload seeds of TcpStreamFrameBuilder use the next
         // offsets (2 x 2^32 and 3 x 2^32) for the same reason.
@@ -97,7 +99,8 @@ internal readonly struct TcpStreamEndpoints
         rng.FillBytes(ClientIp);
         rng.FillBytes(ServerIp);
 
-        // Ensure unicast MACs (clear the group/multicast bit 0 of the first octet, set the locally-administered bit 1) so
+        // Ensure unicast MACs (clear the group/multicast bit 0 of the first octet, set the locally-administered bit 1)
+        // so
         // the random addresses can never collide with a real vendor address or be read as multicast/broadcast.
         ClientMac[0] = (byte)((ClientMac[0] & 0xFE) | 0x02);
         ServerMac[0] = (byte)((ServerMac[0] & 0xFE) | 0x02);

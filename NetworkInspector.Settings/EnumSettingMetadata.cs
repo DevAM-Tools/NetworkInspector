@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -16,15 +17,18 @@ public sealed class EnumSettingMetadata
 {
     #region Allowed values
 
-    /// <summary>Index into <see cref="_Values"/> by the number of an allowed value; one entry per allowed number.</summary>
+    /// <summary>Index into <see cref="_Values"/> by the number of an allowed value; one entry per allowed
+    /// number.</summary>
     private readonly Dictionary<ulong, int> _NumericToIndex;
 
     /// <summary>Index into <see cref="_Values"/> by the name of an allowed value, compared ignoring case.</summary>
     private readonly Dictionary<string, int> _NameToIndex;
 
     /// <summary>
-    /// The allowed values in registration order. The private array backs the O(1) lookups; AllowedValues exposes it only through
-    /// a read-only wrapper that is created once, so callers can neither cast the public list back to the array and mutate it nor
+    /// The allowed values in registration order. The private array backs the O(1) lookups; AllowedValues exposes it
+    /// only through
+    /// a read-only wrapper that is created once, so callers can neither cast the public list back to the array and
+    /// mutate it nor
     /// cause an allocation per call.
     /// </summary>
     private readonly EnumSettingValue[] _Values;
@@ -34,7 +38,8 @@ public sealed class EnumSettingMetadata
     #region Construction
 
     /// <summary>Creates new enum metadata from allowed values.</summary>
-    /// <param name="allowedValues">The allowed names and numbers; copied, so later changes of the list do not reach the metadata.</param>
+    /// <param name="allowedValues">The allowed names and numbers; copied, so later changes of the list do not reach the
+    /// metadata.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="allowedValues"/> is null.</exception>
     /// <exception cref="ValidationSettingsException">
     /// Thrown when duplicate numeric or name values are present, or an element has no name (a <c>default</c> value).
@@ -43,7 +48,8 @@ public sealed class EnumSettingMetadata
     {
         ArgumentNullException.ThrowIfNull(allowedValues);
 
-        // Copy into a private array: the caller's list may change later, and the metadata must stay immutable. Names are
+        // Copy into a private array: the caller's list may change later, and the metadata must stay immutable. Names
+        // are
         // unique ignoring case and numbers are unique, so every lookup has exactly one answer; a duplicate is a
         // configuration bug and is reported at construction instead of silently shadowing an entry.
         EnumSettingValue[] values = new EnumSettingValue[allowedValues.Count];
@@ -54,7 +60,8 @@ public sealed class EnumSettingMetadata
         {
             EnumSettingValue entry = allowedValues[i];
 
-            // default(EnumSettingValue) has no name (a struct cannot forbid its default value); refuse it here with the position,
+            // default(EnumSettingValue) has no name (a struct cannot forbid its default value); refuse it here with the
+            // position,
             // not with the message of the dictionary lookup below.
             if (entry.Name is null)
             {
@@ -89,7 +96,8 @@ public sealed class EnumSettingMetadata
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="pairs"/> is null.</exception>
     /// <param name="pairs">The allowed names and numbers; not <see langword="null"/>.</param>
     /// <returns>The metadata.</returns>
-    /// <exception cref="ValidationSettingsException">A name or a number appears twice, or a name is missing.</exception>
+    /// <exception cref="ValidationSettingsException">A name or a number appears twice, or a name is
+    /// missing.</exception>
     public static EnumSettingMetadata FromPairs(IEnumerable<(string Name, ulong Value)> pairs)
     {
         ArgumentNullException.ThrowIfNull(pairs);
@@ -117,7 +125,8 @@ public sealed class EnumSettingMetadata
     }
 
     /// <summary>Tries to get an enum value by its name (case-insensitive).</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null (the validation is left to the dictionary lookup).</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null (the validation is left to the
+    /// dictionary lookup).</exception>
     /// <param name="name">The name to look up; compared ignoring case.</param>
     /// <returns>The entry, or <see langword="null"/> when the name is not allowed.</returns>
     public EnumSettingValue? GetByName(string name)
@@ -135,7 +144,8 @@ public sealed class EnumSettingMetadata
     public bool IsAllowedNumeric(ulong value) => _NumericToIndex.ContainsKey(value);
 
     /// <summary>Checks if a name is allowed (case-insensitive).</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null (the validation is left to the dictionary lookup).</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null (the validation is left to the
+    /// dictionary lookup).</exception>
     /// <param name="name">The name to check; compared ignoring case.</param>
     /// <returns><see langword="true"/> when the name is allowed.</returns>
     public bool IsAllowedName(string name) => _NameToIndex.ContainsKey(name);

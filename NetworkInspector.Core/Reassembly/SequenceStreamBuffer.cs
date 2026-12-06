@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Reassembly;
 
 /// <summary>
-/// Sequence-ordered byte stream for transports that number their bytes in a 32-bit serial-number space (TCP is the first user).
+/// Sequence-ordered byte stream for transports that number their bytes in a 32-bit serial-number space (TCP is the
+/// first user).
 /// In-order bytes sit in one contiguous prefix. A hole holds later segments until the cursor reaches them.
 /// Retransmitted bytes at or before the cursor are dropped.
 /// <para>
-/// <b>Sequence arithmetic:</b> the sequence numbers are 32-bit and wrap (as TCP's do). Every ordering test therefore uses the signed
+/// <b>Sequence arithmetic:</b> the sequence numbers are 32-bit and wrap (as TCP's do). Every ordering test therefore
+/// uses the signed
 /// difference <c>(int)(a - b)</c> (serial number arithmetic): negative means <c>a</c> is before <c>b</c>. This is
 /// correct while the two compared numbers are less than 2^31 apart; a segment further away is classified by the sign of
 /// the difference alone (before the cursor, so dropped as a retransmission, or after it, so held behind a hole).
@@ -16,9 +19,11 @@ namespace NetworkInspector.Core.Reassembly;
 /// <b>Memory limit:</b> the sum of the contiguous prefix and all held segments never exceeds
 /// <see cref="StreamReassemblyConfig.MaxBufferSize"/> (threat: a peer that never completes a PDU or leaves holes).
 /// An append that would exceed it returns <see langword="false"/> and the owner moves the stream to its error state;
-/// nothing is truncated silently. A segment that starts before the first byte seen rebuilds the buffer; the number of rebuilds is
+/// nothing is truncated silently. A segment that starts before the first byte seen rebuilds the buffer; the number of
+/// rebuilds is
 /// bounded by <see cref="StreamReassemblyConfig.MaxRebases"/> (threat: quadratic work from descending segments), and
-/// <see cref="TryAppend(uint, ReadOnlyMemory{byte}, int, out StreamAppendRefusal)"/> names the limit that refused a segment.
+/// <see cref="TryAppend(uint, ReadOnlyMemory{byte}, int, out StreamAppendRefusal)"/> names the limit that refused a
+/// segment.
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> one owner thread at a time, the same rule as
@@ -30,15 +35,18 @@ public sealed class SequenceStreamBuffer
     #region Configuration and state
 
     /// <summary>
-    /// Cap on <see cref="BufferedLength"/> in bytes, taken from <see cref="StreamReassemblyConfig.MaxBufferSize"/> (positive
+    /// Cap on <see cref="BufferedLength"/> in bytes, taken from <see cref="StreamReassemblyConfig.MaxBufferSize"/>
+    /// (positive
     /// by that property's validation). Threat, posture, and range are documented there.
     /// </summary>
     private readonly int _MaxBufferSize;
 
-    /// <summary>The most rebuilds of the buffer for a segment that starts before the origin, from <see cref="StreamReassemblyConfig.MaxRebases"/>.</summary>
+    /// <summary>The most rebuilds of the buffer for a segment that starts before the origin, from
+    /// <see cref="StreamReassemblyConfig.MaxRebases"/>.</summary>
     private readonly int _MaxRebases;
 
-    /// <summary>Whether held segments are copied into pooled arrays (<see cref="StreamReassemblyConfig.CopySegments"/>).</summary>
+    /// <summary>Whether held segments are copied into pooled arrays
+    /// (<see cref="StreamReassemblyConfig.CopySegments"/>).</summary>
     private readonly bool _CopySegments;
 
     /// <summary>
@@ -48,7 +56,8 @@ public sealed class SequenceStreamBuffer
     private bool _Initialized;
 
     /// <summary>
-    /// Whether <see cref="Consume"/> was called since the last <see cref="Clear"/>; from then on the left edge is fixed and
+    /// Whether <see cref="Consume"/> was called since the last <see cref="Clear"/>; from then on the left edge is fixed
+    /// and
     /// no rebase happens.
     /// </summary>
     private bool _EverConsumed;
@@ -57,13 +66,16 @@ public sealed class SequenceStreamBuffer
     private uint _NextExpected;
 
     /// <summary>
-    /// Sequence number of the first byte of the prefix while nothing has been consumed; it lets an earlier-arriving segment
-    /// move the left edge backward (see <see cref="_Rebase"/>). After the first <see cref="Consume"/> it is no longer used.
+    /// Sequence number of the first byte of the prefix while nothing has been consumed; it lets an earlier-arriving
+    /// segment
+    /// move the left edge backward (see <see cref="_Rebase"/>). After the first <see cref="Consume"/> it is no longer
+    /// used.
     /// </summary>
     private uint _OriginSeq;
 
     /// <summary>
-    /// Backing array of the contiguous prefix. One array, so a boundary detector sees one span and not a chain of segments.
+    /// Backing array of the contiguous prefix. One array, so a boundary detector sees one span and not a chain of
+    /// segments.
     /// The live bytes are <c>[_Offset, _Offset + _ContiguousLength)</c>.
     /// </summary>
     private byte[] _Contiguous = [];
@@ -78,10 +90,14 @@ public sealed class SequenceStreamBuffer
     private int _ContiguousLength;
 
     /// <summary>
-    /// Segments behind a hole, as a binary min-heap keyed by sequence in serial-number order (so the order survives a 32-bit
-    /// wrap). Why a heap: only the lowest held segment is ever taken (it is the next one the cursor can reach), and a heap
-    /// inserts and removes in O(log k) for every arrival order. A sorted list is O(k) per insert at one of its ends, and the
-    /// sender of the bytes chooses the order (threat: algorithmic complexity). Only the byte cap bounds k. Array-backed, so a
+    /// Segments behind a hole, as a binary min-heap keyed by sequence in serial-number order (so the order survives a
+    /// 32-bit
+    /// wrap). Why a heap: only the lowest held segment is ever taken (it is the next one the cursor can reach), and a
+    /// heap
+    /// inserts and removes in O(log k) for every arrival order. A sorted list is O(k) per insert at one of its ends,
+    /// and the
+    /// sender of the bytes chooses the order (threat: algorithmic complexity). Only the byte cap bounds k.
+    /// Array-backed, so a
     /// held segment costs no allocation of its own.
     /// </summary>
     private readonly PriorityQueue<HeldSegment, uint> _Held = new(SerialNumberComparer.Instance);
@@ -90,23 +106,30 @@ public sealed class SequenceStreamBuffer
     private int _HeldBytes;
 
     /// <summary>
-    /// Which packets delivered the bytes of the contiguous prefix, in stream order. Motivation: a reassembled PDU is shown
+    /// Which packets delivered the bytes of the contiguous prefix, in stream order. Motivation: a reassembled PDU is
+    /// shown
     /// together with the packets that carried its bytes, and only this buffer knows which packet contributed which byte
-    /// (held segments reach the prefix later than they arrived). One entry per append to the prefix, merged when the same
-    /// packet appends twice in a row; <c>End</c> is the running total of bytes appended when the entry was closed, so an
+    /// (held segments reach the prefix later than they arrived). One entry per append to the prefix, merged when the
+    /// same
+    /// packet appends twice in a row; <c>End</c> is the running total of bytes appended when the entry was closed, so
+    /// an
     /// entry covers <c>[previous End, End)</c>. Entries that lie completely before the consumed offset are trimmed in
     /// <see cref="Consume"/>. Memory: one 16-byte entry per contributing segment of the unconsumed prefix, bounded by
-    /// <see cref="_MaxBufferSize"/> entries in the worst case of one-byte segments (the byte cap also bounds the number of entries).
+    /// <see cref="_MaxBufferSize"/> entries in the worst case of one-byte segments (the byte cap also bounds the number
+    /// of entries).
     /// </summary>
     private readonly List<Contributor> _Contributors = [];
 
-    /// <summary>Index of the first live entry of <see cref="_Contributors"/>; the entries before it are dead and compacted in bulk.</summary>
+    /// <summary>Index of the first live entry of <see cref="_Contributors"/>; the entries before it are dead and
+    /// compacted in bulk.</summary>
     private int _ContributorHead;
 
-    /// <summary>Running total of bytes ever appended to the prefix since the last reset; the <c>End</c> of the newest entry.</summary>
+    /// <summary>Running total of bytes ever appended to the prefix since the last reset; the <c>End</c> of the newest
+    /// entry.</summary>
     private long _AppendedTotal;
 
-    /// <summary>Running total of bytes consumed from the prefix since the last reset; the stream offset of the first unread byte.</summary>
+    /// <summary>Running total of bytes consumed from the prefix since the last reset; the stream offset of the first
+    /// unread byte.</summary>
     private long _ConsumedTotal;
 
     /// <summary>Creates a buffer bounded by <see cref="StreamReassemblyConfig.MaxBufferSize"/>.</summary>
@@ -133,14 +156,17 @@ public sealed class SequenceStreamBuffer
     public int BufferedLength => _ContiguousLength + _HeldBytes;
 
     /// <summary>
-    /// How many times an earlier segment moved the left edge backward and rebuilt the prefix (see <see cref="TryAppend(uint, ReadOnlyMemory{byte}, int)"/>).
-    /// A rebase changes what lies in FRONT of already inspected bytes, so an owner that keeps a position into the prefix
+    /// How many times an earlier segment moved the left edge backward and rebuilt the prefix (see
+    /// <see cref="TryAppend(uint, ReadOnlyMemory{byte}, int)"/>).
+    /// A rebase changes what lies in FRONT of already inspected bytes, so an owner that keeps a position into the
+    /// prefix
     /// (a stateful boundary detector) compares this counter after each append and drops its position when it changed.
     /// </summary>
     public int RebaseCount { get; private set; }
 
     /// <summary>
-    /// The contiguous prefix. Valid until the next mutating call (<see cref="TryAppend(uint, ReadOnlyMemory{byte}, int)"/>, <see cref="Consume"/>,
+    /// The contiguous prefix. Valid until the next mutating call
+    /// (<see cref="TryAppend(uint, ReadOnlyMemory{byte}, int)"/>, <see cref="Consume"/>,
     /// <see cref="Clear"/>): an append may move the bytes into a new array or slide them to the array start.
     /// </summary>
     public ReadOnlySpan<byte> ContiguousSpan => _Contiguous.AsSpan(_Offset, _ContiguousLength);
@@ -150,12 +176,14 @@ public sealed class SequenceStreamBuffer
     #region Reading and consuming the prefix
 
     /// <summary>
-    /// Ids of the packets that delivered the first <paramref name="length"/> bytes of the contiguous prefix, in stream order.
+    /// Ids of the packets that delivered the first <paramref name="length"/> bytes of the contiguous prefix, in stream
+    /// order.
     /// A packet whose payload straddles the end of the range is included, so the same packet can be named for two
     /// consecutive prefixes. Appends without a packet id are skipped.
     /// </summary>
     /// <remarks>
-    /// Allocates the result array; it is called once per extracted PDU, which already allocates the PDU copy. Two passes
+    /// Allocates the result array; it is called once per extracted PDU, which already allocates the PDU copy. Two
+    /// passes
     /// (count, fill) give an exact-size array without a temporary list. Thread safety: owner thread only.
     /// </remarks>
     /// <param name="length">Number of leading prefix bytes; clamped to <see cref="ContiguousLength"/>.</param>
@@ -230,7 +258,8 @@ public sealed class SequenceStreamBuffer
 
     /// <summary>Drops <paramref name="count"/> bytes from the front of the contiguous prefix.</summary>
     /// <param name="count">Bytes to drop. Must be between 0 and <see cref="ContiguousLength"/>.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="count"/> is outside that range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="count"/> is outside that
+    /// range.</exception>
     public void Consume(int count)
     {
         if ((uint)count > (uint)_ContiguousLength)
@@ -281,21 +310,26 @@ public sealed class SequenceStreamBuffer
     /// Inserts payload that starts at <paramref name="sequence"/>.
     /// Bytes at or before the contiguous cursor are dropped (retransmission overlap).
     /// A hole holds the segment until the cursor reaches it.
-    /// Returns <see langword="false"/> only when the buffer cap would be exceeded; the cursor does not move in that case.
+    /// Returns <see langword="false"/> only when the buffer cap would be exceeded; the cursor does not move in that
+    /// case.
     /// </summary>
-    /// <param name="sequence">Sequence number of <paramref name="payload"/>[0] in the stream's 32-bit serial-number space.</param>
+    /// <param name="sequence">Sequence number of <paramref name="payload"/>[0] in the stream's 32-bit serial-number
+    /// space.</param>
     /// <param name="payload">Segment payload. Empty is a no-op success.</param>
     /// <returns><see langword="false"/> only when the buffer cap would be exceeded.</returns>
     public bool TryAppend(uint sequence, ReadOnlyMemory<byte> payload) => TryAppend(sequence, payload, NoPacket);
 
     /// <summary>
-    /// Inserts payload like <see cref="TryAppend(uint, ReadOnlyMemory{byte})"/> and remembers which packet delivered it, so
+    /// Inserts payload like <see cref="TryAppend(uint, ReadOnlyMemory{byte})"/> and remembers which packet delivered
+    /// it, so
     /// <see cref="GetContributingPacketIds"/> can later name the packets behind a prefix.
     /// </summary>
-    /// <param name="sequence">Sequence number of <paramref name="payload"/>[0] in the stream's 32-bit serial-number space.</param>
+    /// <param name="sequence">Sequence number of <paramref name="payload"/>[0] in the stream's 32-bit serial-number
+    /// space.</param>
     /// <param name="payload">Segment payload. Empty is a no-op success.</param>
     /// <param name="packetId">
-    /// Opaque id chosen by the caller for the packet (or other unit) that carried the payload; the buffer only stores and returns it.
+    /// Opaque id chosen by the caller for the packet (or other unit) that carried the payload; the buffer only stores
+    /// and returns it.
     /// <see cref="NoPacket"/> when it is not tracked.
     /// </param>
     /// <returns><see langword="false"/> only when the buffer cap would be exceeded.</returns>
@@ -303,13 +337,16 @@ public sealed class SequenceStreamBuffer
         TryAppend(sequence, payload, packetId, out _);
 
     /// <summary>
-    /// Inserts payload like <see cref="TryAppend(uint, ReadOnlyMemory{byte}, int)"/> and says which limit refused it when it
+    /// Inserts payload like <see cref="TryAppend(uint, ReadOnlyMemory{byte}, int)"/> and says which limit refused it
+    /// when it
     /// stored nothing.
     /// </summary>
-    /// <param name="sequence">Sequence number of <paramref name="payload"/>[0] in the stream's 32-bit serial-number space.</param>
+    /// <param name="sequence">Sequence number of <paramref name="payload"/>[0] in the stream's 32-bit serial-number
+    /// space.</param>
     /// <param name="payload">Segment payload. Empty is a no-op success.</param>
     /// <param name="packetId">The packet that carried the payload, or <see cref="NoPacket"/>.</param>
-    /// <param name="refusal">The limit that refused the segment; <see cref="StreamAppendRefusal.None"/> on success.</param>
+    /// <param name="refusal">The limit that refused the segment; <see cref="StreamAppendRefusal.None"/> on
+    /// success.</param>
     /// <returns><see langword="false"/> when the buffer cap or the rebase limit refused the segment.</returns>
     public bool TryAppend(uint sequence, ReadOnlyMemory<byte> payload, int packetId, out StreamAppendRefusal refusal)
     {
@@ -338,10 +375,14 @@ public sealed class SequenceStreamBuffer
         // consumed, move the origin backward and rebuild so the hole is in front, not behind.
         if (_ContiguousLength > 0 && !_EverConsumed && (int)(sequence - _OriginSeq) < 0)
         {
-            // Security: each rebase copies the whole buffer and the sender chooses how often a segment arrives before the
-            // origin, so the number of rebases is a limit (reassembly.maxStreamRebases). Threat: quadratic work from descending
-            // segments. Mitigation: refuse the segment and name the limit. Rejected: skipping the rebase silently (the bytes
-            // would be lost without a trace). Residual: up to the limit many full copies of the buffer per stream direction.
+            // Security: each rebase copies the whole buffer and the sender chooses how often a segment arrives before
+            // the
+            // origin, so the number of rebases is a limit (reassembly.maxStreamRebases). Threat: quadratic work from
+            // descending
+            // segments. Mitigation: refuse the segment and name the limit. Rejected: skipping the rebase silently (the
+            // bytes
+            // would be lost without a trace). Residual: up to the limit many full copies of the buffer per stream
+            // direction.
             if (RebaseCount >= _MaxRebases)
             {
                 refusal = StreamAppendRefusal.RebaseLimit;
@@ -369,11 +410,14 @@ public sealed class SequenceStreamBuffer
     /// <summary>
     /// Rebuilds the buffer around an earlier left edge: a segment arrived whose sequence lies before the origin while
     /// nothing has been consumed yet (capture started mid-stream, or the first seen segment was a reordered later one).
-    /// The old prefix and held segments are copied out, the origin moves to <paramref name="sequence"/>, and everything is
+    /// The old prefix and held segments are copied out, the origin moves to <paramref name="sequence"/>, and everything
+    /// is
     /// inserted again, so the old prefix becomes a held segment behind a hole, or joins the prefix when contiguous.
-    /// Cold path (copies the whole buffer), so allocation is acceptable here. Returns <see langword="false"/> on the cap.
+    /// Cold path (copies the whole buffer), so allocation is acceptable here. Returns <see langword="false"/> on the
+    /// cap.
     /// </summary>
-    /// <param name="sequence">Sequence number of the first byte of <paramref name="payload"/>; lies before the current origin.</param>
+    /// <param name="sequence">Sequence number of the first byte of <paramref name="payload"/>; lies before the current
+    /// origin.</param>
     /// <param name="payload">The earlier segment that moves the left edge.</param>
     /// <param name="packetId">The packet that carried <paramref name="payload"/>, or <see cref="NoPacket"/>.</param>
     /// <returns><see langword="false"/> when the buffer cap would be exceeded.</returns>
@@ -385,8 +429,10 @@ public sealed class SequenceStreamBuffer
             return false;
         }
 
-        // Snapshot the old content as owned arrays first: the buffers below are about to be reset and reused. The prefix is
-        // snapshotted piece by piece, one piece per contributing packet, so the packet ids survive the rebuild (a single
+        // Snapshot the old content as owned arrays first: the buffers below are about to be reset and reused. The
+        // prefix is
+        // snapshotted piece by piece, one piece per contributing packet, so the packet ids survive the rebuild (a
+        // single
         // copy would attribute the whole old prefix to one packet). Nothing was consumed yet (that is the rebase
         // condition), so the contributor offsets are offsets into the prefix.
         List<(uint Sequence, byte[] Data, int PacketId)> previous = [];
@@ -399,7 +445,8 @@ public sealed class SequenceStreamBuffer
                 long end = Math.Min(_Contributors[i].End, prefix.Length);
                 if (end > covered)
                 {
-                    previous.Add((_OriginSeq + (uint)covered, prefix[(int)covered..(int)end].ToArray(), _Contributors[i].PacketId));
+                    previous.Add((_OriginSeq + (uint)covered, prefix[(int)covered..(int)end].ToArray(), _Contributors[i]
+                        .PacketId));
                     covered = end;
                 }
             }
@@ -498,7 +545,8 @@ public sealed class SequenceStreamBuffer
     /// with a cap near <see cref="int.MaxValue"/> the <see cref="int"/> sum would wrap and let the payload in.
     /// </summary>
     /// <param name="payloadLength">Length in bytes of the segment that would be added.</param>
-    /// <returns><see langword="true"/> when the prefix, the held segments, and the payload together exceed the cap.</returns>
+    /// <returns><see langword="true"/> when the prefix, the held segments, and the payload together exceed the
+    /// cap.</returns>
     private bool _WouldExceedMax(int payloadLength) =>
         (long)_ContiguousLength + _HeldBytes + payloadLength > _MaxBufferSize;
 
@@ -515,7 +563,8 @@ public sealed class SequenceStreamBuffer
             uint end = held.Sequence + (uint)held.Data.Length;
             if ((int)(end - _NextExpected) <= 0)
             {
-                // Fully behind the cursor (a retransmission filled the same bytes): its bytes are already in the prefix.
+                // Fully behind the cursor (a retransmission filled the same bytes): its bytes are already in the
+                // prefix.
                 _RemoveLowestHeld();
                 continue;
             }
@@ -543,7 +592,8 @@ public sealed class SequenceStreamBuffer
     /// valid for file-based sources). The pooled array is returned in <see cref="_RemoveLowestHeld"/> or
     /// <see cref="_ReleaseHeld"/>.
     /// </summary>
-    /// <param name="sequence">Sequence number of the first byte of <paramref name="payload"/>; behind the cursor.</param>
+    /// <param name="sequence">Sequence number of the first byte of <paramref name="payload"/>; behind the
+    /// cursor.</param>
     /// <param name="payload">The segment; the caller already checked the buffer cap.</param>
     /// <param name="packetId">The packet that carried <paramref name="payload"/>, or <see cref="NoPacket"/>.</param>
     private void _Hold(uint sequence, ReadOnlyMemory<byte> payload, int packetId)
@@ -573,7 +623,8 @@ public sealed class SequenceStreamBuffer
     }
 
     /// <summary>
-    /// Returns every pooled array of the held segments and empties the heap. Order does not matter here, so the unordered
+    /// Returns every pooled array of the held segments and empties the heap. Order does not matter here, so the
+    /// unordered
     /// enumeration is used. Each pooled array is returned exactly once because the heap is cleared right after.
     /// </summary>
     private void _ReleaseHeld()
@@ -596,7 +647,8 @@ public sealed class SequenceStreamBuffer
     /// larger array. The caller has already checked the buffer cap, so growth never exceeds it.
     /// </summary>
     /// <param name="data">The bytes that continue the prefix; empty is a no-op.</param>
-    /// <param name="packetId">The packet that carried <paramref name="data"/>, or <see cref="NoPacket"/>; recorded for attribution.</param>
+    /// <param name="packetId">The packet that carried <paramref name="data"/>, or <see cref="NoPacket"/>; recorded for
+    /// attribution.</param>
     private void _AppendContiguous(ReadOnlySpan<byte> data, int packetId)
     {
         if (data.IsEmpty)
@@ -634,7 +686,8 @@ public sealed class SequenceStreamBuffer
 
         // Grow by doubling (amortized O(1) copies per byte), capped at the configured maximum. The caller already
         // refused an append past that cap. The new array is a plain allocation, not a pooled rental: it stays alive as
-        // the stream's prefix and ContiguousSpan hands out views of it, so it has no point at which it could be returned.
+        // the stream's prefix and ContiguousSpan hands out views of it, so it has no point at which it could be
+        // returned.
         // The halving test avoids overflow of cap * 2 for caps near int.MaxValue.
         int cap = _Contiguous.Length == 0
             ? newLength
@@ -672,7 +725,8 @@ public sealed class SequenceStreamBuffer
     #region Packet attribution
 
     /// <summary>
-    /// Notes that <paramref name="length"/> bytes were appended to the prefix on behalf of <paramref name="packetId"/>. Two
+    /// Notes that <paramref name="length"/> bytes were appended to the prefix on behalf of <paramref name="packetId"/>.
+    /// Two
     /// appends by the same packet in a row share one entry, so a packet is listed once per contiguous run.
     /// </summary>
     /// <param name="length">Number of bytes appended; positive.</param>
@@ -692,8 +746,10 @@ public sealed class SequenceStreamBuffer
     }
 
     /// <summary>
-    /// Drops the entries that lie completely before the consumed offset. Entries are removed from the front in bulk: the head
-    /// index moves on every call (O(1)), and the list is compacted only when more than half of it is dead, so the shift cost
+    /// Drops the entries that lie completely before the consumed offset. Entries are removed from the front in bulk:
+    /// the head
+    /// index moves on every call (O(1)), and the list is compacted only when more than half of it is dead, so the shift
+    /// cost
     /// is amortized over the entries that were skipped.
     /// </summary>
     private void _TrimContributors()
@@ -719,12 +775,15 @@ public sealed class SequenceStreamBuffer
         _ConsumedTotal = 0;
     }
 
-    /// <summary>One attributed run of the prefix: it ends at stream offset <paramref name="end"/> (running total).</summary>
+    /// <summary>One attributed run of the prefix: it ends at stream offset <paramref name="end"/> (running
+    /// total).</summary>
     /// <param name="end">Running total of bytes appended to the prefix when the run was closed.</param>
-    /// <param name="packetId">The packet that delivered the run, or <see cref="NoPacket"/> when it is not tracked.</param>
+    /// <param name="packetId">The packet that delivered the run, or <see cref="NoPacket"/> when it is not
+    /// tracked.</param>
     private readonly struct Contributor(long end, int packetId)
     {
-        /// <summary>Running total of appended bytes at the end of the run; the run covers <c>[previous End, End)</c>.</summary>
+        /// <summary>Running total of appended bytes at the end of the run; the run covers
+        /// <c>[previous End, End)</c>.</summary>
         internal long End { get; } = end;
 
         /// <summary>The packet that delivered the run, or <see cref="NoPacket"/>.</summary>
@@ -736,26 +795,31 @@ public sealed class SequenceStreamBuffer
     #region Held segment ordering and storage
 
     /// <summary>
-    /// Orders 32-bit sequence numbers in serial-number order. Valid while all compared values lie within 2^31 of each other,
-    /// which is the precondition of this class (all held sequences lie less than 2^31 after the cursor). Stateless; thread-safe.
+    /// Orders 32-bit sequence numbers in serial-number order. Valid while all compared values lie within 2^31 of each
+    /// other,
+    /// which is the precondition of this class (all held sequences lie less than 2^31 after the cursor). Stateless;
+    /// thread-safe.
     /// </summary>
     private sealed class SerialNumberComparer : IComparer<uint>
     {
         /// <summary>The one instance; the comparer has no state.</summary>
         public static readonly SerialNumberComparer Instance = new();
 
-        /// <summary>Negative when <paramref name="x"/> comes before <paramref name="y"/> in the stream, also across a wrap.</summary>
+        /// <summary>Negative when <paramref name="x"/> comes before <paramref name="y"/> in the stream, also across a
+        /// wrap.</summary>
         /// <param name="x">The first sequence number.</param>
         /// <param name="y">The second sequence number.</param>
         /// <returns>The signed 32-bit difference <c>x - y</c>.</returns>
         public int Compare(uint x, uint y) => (int)(x - y);
     }
 
-    /// <summary>One segment held behind a hole: its bytes, the pooled array to return (null when the caller's memory is used), and the packet.</summary>
+    /// <summary>One segment held behind a hole: its bytes, the pooled array to return (null when the caller's memory is
+    /// used), and the packet.</summary>
     /// <param name="sequence">Sequence number of the first byte of the segment.</param>
     /// <param name="data">The segment bytes: a view of <paramref name="owned"/> or of the caller's memory.</param>
     /// <param name="owned">
-    /// The pooled array to return to <see cref="ArrayPool{T}.Shared"/>, or <see langword="null"/> when the caller's memory is used.
+    /// The pooled array to return to <see cref="ArrayPool{T}.Shared"/>, or <see langword="null"/> when the caller's
+    /// memory is used.
     /// </param>
     /// <param name="packetId">The packet that carried the segment, or <see cref="NoPacket"/>.</param>
     private readonly struct HeldSegment(uint sequence, ReadOnlyMemory<byte> data, byte[]? owned, int packetId)
@@ -766,10 +830,12 @@ public sealed class SequenceStreamBuffer
         /// <summary>The segment bytes; valid until the segment is removed from the heap.</summary>
         internal ReadOnlyMemory<byte> Data { get; } = data;
 
-        /// <summary>The pooled array behind <see cref="Data"/> that must be returned on removal, or <see langword="null"/>.</summary>
+        /// <summary>The pooled array behind <see cref="Data"/> that must be returned on removal, or
+        /// <see langword="null"/>.</summary>
         internal byte[]? Owned { get; } = owned;
 
-        /// <summary>Packet that delivered the bytes, kept so the attribution survives the wait behind the hole.</summary>
+        /// <summary>Packet that delivered the bytes, kept so the attribution survives the wait behind the
+        /// hole.</summary>
         internal int PacketId { get; } = packetId;
     }
 

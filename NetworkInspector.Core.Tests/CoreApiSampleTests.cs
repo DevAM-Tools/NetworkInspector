@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// The three ways to read field values from a parse, each as the smallest complete example: the field tree, the value cache, and a
-/// field observer. The bodies of these tests are the samples of <c>NetworkInspector.Core/README.md</c> ("Three Ways To Read Field
+/// The three ways to read field values from a parse, each as the smallest complete example: the field tree, the value
+/// cache, and a
+/// field observer. The bodies of these tests are the samples of <c>NetworkInspector.Core/README.md</c> ("Three Ways To
+/// Read Field
 /// Values"); they are kept as tests so that a change of the API breaks the build before it breaks the documentation.
 /// </summary>
 internal sealed class CoreApiSampleTests
@@ -31,7 +34,8 @@ internal sealed class CoreApiSampleTests
             FrameInterfaceId.Invalid,
             stack.FrameInterfaceRegistry).Value;
 
-    /// <summary>Collects the one field it wants; a real observer would stage it for a file, a table, or a metric.</summary>
+    /// <summary>Collects the one field it wants; a real observer would stage it for a file, a table, or a
+    /// metric.</summary>
     private sealed class PortRecorder(FieldId wanted) : IFieldObserver
     {
         internal List<string> Lines { get; } = [];
@@ -60,7 +64,8 @@ internal sealed class CoreApiSampleTests
 
         // Parse with the default options: the packet keeps a field tree.
         ParseOptions options = new();
-        if (!Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out ParseFailure failure) || packet is null)
+        if (!Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out ParseFailure failure)
+            || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
         }
@@ -73,7 +78,8 @@ internal sealed class CoreApiSampleTests
         FieldLookupCookie cookie = FieldLookupCookie.Start;
         while (packet.TryGetNextField(dstPort, ref cookie, out Field field, materialize: true))
         {
-            // The default display line of the field (label and value, or its custom text alone); the parts stay readable
+            // The default display line of the field (label and value, or its custom text alone); the parts stay
+            // readable
             // for an own line: field.FieldInfo.UiName, field.Value, field.CustomText.
             occurrences.Add(field.ToString(null, CultureInfo.InvariantCulture));
         }
@@ -119,7 +125,8 @@ internal sealed class CoreApiSampleTests
         using Stack stack = _Stack();
         FieldId dstPort = stack.GetFieldId("udp.dstport")!.Value;
 
-        // The observer says what to do with each field, the watch says which fields it gets. `ForExtraction` is the watch for a
+        // The observer says what to do with each field, the watch says which fields it gets. `ForExtraction` is the
+        // watch for a
         // consumer that must see its fields even when they sit in a lazily decoded container.
         PortRecorder recorder = new(dstPort);
         ParseObserver[] observers = [new() { Observer = recorder, Watch = FieldWatch.ForExtraction(stack, dstPort) }];

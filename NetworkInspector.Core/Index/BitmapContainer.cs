@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -7,20 +8,26 @@ namespace NetworkInspector.Core.Index;
 /// Uses hardware POPCNT via <see cref="BitOperations.PopCount(ulong)"/> and
 /// SIMD (Vector256/Vector128) for bulk AND/OR/XOR/ANDNOT operations.
 /// <para>
-/// <b>Why a fixed 8 KiB bit set:</b> one bit per possible low-16-bit value (65536 bits) makes membership and insertion a
+/// <b>Why a fixed 8 KiB bit set:</b> one bit per possible low-16-bit value (65536 bits) makes membership and insertion
+/// a
 /// single word access, and it is the smaller representation once a chunk holds more than
 /// <see cref="ArrayContainer.MaxCapacity"/> values (the array would need more than 8 KiB). The size is fixed by the
-/// 16-bit chunk range, so it is a format constant and not a setting. 8 KiB is also far below the large-object-heap threshold (about 85 KB),
-/// so a bitmap, including the per-operation result bitmaps, is allocated on the normal generational heap and not in the LOH.
+/// 16-bit chunk range, so it is a format constant and not a setting. 8 KiB is also far below the large-object-heap
+/// threshold (about 85 KB),
+/// so a bitmap, including the per-operation result bitmaps, is allocated on the normal generational heap and not in the
+/// LOH.
 /// </para>
 /// <para>
-/// <b>Cardinality bookkeeping:</b> <see cref="Cardinality"/> always equals the number of set bits. <see cref="Add"/> maintains
-/// it incrementally; every bulk operation recomputes it from the words it writes (the SIMD loops count bits in the same pass
+/// <b>Cardinality bookkeeping:</b> <see cref="Cardinality"/> always equals the number of set bits. <see cref="Add"/>
+/// maintains
+/// it incrementally; every bulk operation recomputes it from the words it writes (the SIMD loops count bits in the same
+/// pass
 /// that produces them, so no second pass over the 8 KiB is needed).
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> not thread-safe; mutated in place only by <see cref="Add"/> (the set operations return new
-/// containers and never write into an operand; the run container writes range masks into a fresh container that it still owns).
+/// containers and never write into an operand; the run container writes range masks into a fresh container that it
+/// still owns).
 /// Concurrent readers are made safe one level up by the sequence lock of the owning <see cref="RoaringBitmap"/>, which
 /// discards a read that overlapped a mutation.
 /// </para>
@@ -34,7 +41,8 @@ internal sealed class BitmapContainer : IContainer
     internal const int BitmapSize = 1024;
 
     /// <summary>
-    /// The bit set: bit <c>v % 64</c> of word <c>v / 64</c> is set when the value <c>v</c> is present. Exposed internally so
+    /// The bit set: bit <c>v % 64</c> of word <c>v / 64</c> is set when the value <c>v</c> is present. Exposed
+    /// internally so
     /// the run container can apply range masks directly; anything
     /// that writes it must keep <see cref="Cardinality"/> consistent afterwards.
     /// </summary>
@@ -91,7 +99,8 @@ internal sealed class BitmapContainer : IContainer
         return copy;
     }
 
-    /// <summary>O(1) membership test. Every <see cref="ushort"/> maps to a valid word (0..1023), so no range check is needed.</summary>
+    /// <summary>O(1) membership test. Every <see cref="ushort"/> maps to a valid word (0..1023), so no range check is
+    /// needed.</summary>
     /// <param name="value">The low 16 bits of the id to look up.</param>
     /// <returns><see langword="true"/> when the bit of <paramref name="value"/> is set.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -102,7 +111,8 @@ internal sealed class BitmapContainer : IContainer
         return (Bitmap[word] & bit) != 0;
     }
 
-    /// <summary>Sets the bit for <paramref name="value"/> and keeps <see cref="Cardinality"/> in sync. Always returns <see langword="this"/>.</summary>
+    /// <summary>Sets the bit for <paramref name="value"/> and keeps <see cref="Cardinality"/> in sync. Always returns
+    /// <see langword="this"/>.</summary>
     /// <param name="value">The low 16 bits of the id to add.</param>
     /// <returns><see langword="this"/>; a bitmap container never changes its kind on an add.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -126,8 +136,10 @@ internal sealed class BitmapContainer : IContainer
 
     /// <summary>
     /// Intersection into a new container. Bitmap with bitmap is a SIMD word AND whose result is converted to an
-    /// <see cref="ArrayContainer"/> when it has at most <see cref="ArrayContainer.MaxCapacity"/> values. Any other operand kind
-    /// is delegated to that kind's own intersection (AND is commutative; the array and run containers handle a bitmap operand
+    /// <see cref="ArrayContainer"/> when it has at most <see cref="ArrayContainer.MaxCapacity"/> values. Any other
+    /// operand kind
+    /// is delegated to that kind's own intersection (AND is commutative; the array and run containers handle a bitmap
+    /// operand
     /// themselves without calling back, so this cannot recurse).
     /// </summary>
     /// <param name="other">The container to intersect with; not <see langword="null"/>; not modified.</param>
@@ -140,7 +152,8 @@ internal sealed class BitmapContainer : IContainer
             result.Cardinality = _SimdAnd(
                 Bitmap, bmp.Bitmap, result.Bitmap);
 
-            // Downgrade to array if sparse: at most MaxCapacity values is the range where the array is the smaller form.
+            // Downgrade to array if sparse: at most MaxCapacity values is the range where the array is the smaller
+            // form.
             if (result.Cardinality <= ArrayContainer.MaxCapacity)
             {
                 return BitmapToArray(result);
@@ -202,12 +215,15 @@ internal sealed class BitmapContainer : IContainer
     /// <summary>
     /// Returns a new container with bits set in this and not in <paramref name="other"/>.
     /// Neither operand is mutated. Against another
-    /// <see cref="BitmapContainer"/> the SIMD result is written into one new container in a single pass. The result is converted to an
-    /// <see cref="ArrayContainer"/> when it has at most <see cref="ArrayContainer.MaxCapacity"/> values (a difference can
+    /// <see cref="BitmapContainer"/> the SIMD result is written into one new container in a single pass. The result is
+    /// converted to an
+    /// <see cref="ArrayContainer"/> when it has at most <see cref="ArrayContainer.MaxCapacity"/> values (a difference
+    /// can
     /// be much sparser than this bitmap).
     /// </summary>
     /// <param name="other">The container whose values are removed; not <see langword="null"/>; not modified.</param>
-    /// <returns>A new container that holds the values of this bitmap that are absent from <paramref name="other"/>.</returns>
+    /// <returns>A new container that holds the values of this bitmap that are absent from
+    /// <paramref name="other"/>.</returns>
     public IContainer AndNot(IContainer other)
     {
         if (other is BitmapContainer bmp)
@@ -266,7 +282,8 @@ internal sealed class BitmapContainer : IContainer
     }
 
     /// <summary>
-    /// Symmetric difference into a new container. The result is converted to an <see cref="ArrayContainer"/> when it has at most
+    /// Symmetric difference into a new container. The result is converted to an <see cref="ArrayContainer"/> when it
+    /// has at most
     /// <see cref="ArrayContainer.MaxCapacity"/> values. Neither operand is mutated.
     /// </summary>
     /// <param name="other">The container to combine with; not <see langword="null"/>; not modified.</param>
@@ -384,14 +401,23 @@ internal sealed class BitmapContainer : IContainer
     /// <remarks>
     /// This is the pattern shared by all the bulk operations below:
     /// <list type="bullet">
-    /// <item>The 1024-word arrays are reinterpreted as vectors with <see cref="MemoryMarshal.Cast{TFrom, TTo}(ReadOnlySpan{TFrom})"/>
-    /// (no copy). 1024 is a multiple of both 4 (Vector256) and 2 (Vector128), so the vector loop covers every word and the
+    /// <item>
+    /// The 1024-word arrays are reinterpreted as vectors with
+    /// <see cref="MemoryMarshal.Cast{TFrom, TTo}(ReadOnlySpan{TFrom})"/>
+    /// (no copy). 1024 is a multiple of both 4 (Vector256) and 2 (Vector128), so the vector loop covers every word and
+    /// the
     /// scalar tail only runs when no vector path is available.</item>
-    /// <item>The population count of the result is accumulated in the same loop that produces the words, one scalar POPCNT per
+    /// <item>
+    /// The population count of the result is accumulated in the same loop that produces the words, one scalar POPCNT
+    /// per
     /// 64-bit lane, so <see cref="Cardinality"/> is known without a second pass over the 8 KiB.</item>
-    /// <item><c>Vector256.IsHardwareAccelerated</c> is a JIT-time constant, so the unused branches are removed at compile time.</item>
+    /// <item>
+    /// <c>Vector256.IsHardwareAccelerated</c> is a JIT-time constant, so the unused branches are removed at compile
+    /// time.
+    /// </item>
     /// </list>
-    /// The sources and the destination must be distinct arrays of exactly <see cref="BitmapSize"/> words (the container always
+    /// The sources and the destination must be distinct arrays of exactly <see cref="BitmapSize"/> words (the container
+    /// always
     /// allocates them that size). They may not partially overlap.
     /// </remarks>
     /// <param name="a">The first source words.</param>
@@ -451,7 +477,10 @@ internal sealed class BitmapContainer : IContainer
         return cardinality;
     }
 
-    /// <summary>SIMD OR: dst[i] = a[i] | b[i], returns total popcount. Same shape and preconditions as <see cref="_SimdAnd"/>.</summary>
+    /// <summary>
+    /// SIMD OR: dst[i] = a[i] | b[i], returns total popcount. Same shape and preconditions as
+    /// <see cref="_SimdAnd"/>.
+    /// </summary>
     /// <param name="a">The first source words.</param>
     /// <param name="b">The second source words.</param>
     /// <param name="dst">The destination words; written completely; a distinct array.</param>
@@ -506,7 +535,8 @@ internal sealed class BitmapContainer : IContainer
         return cardinality;
     }
 
-    /// <summary>SIMD ANDNOT: dst[i] = a[i] &amp; ~b[i], returns total popcount. Same shape and preconditions as <see cref="_SimdAnd"/>.</summary>
+    /// <summary>SIMD ANDNOT: dst[i] = a[i] &amp; ~b[i], returns total popcount. Same shape and preconditions as
+    /// <see cref="_SimdAnd"/>.</summary>
     /// <param name="a">The source words to keep.</param>
     /// <param name="b">The source words whose bits are removed.</param>
     /// <param name="dst">The destination words; written completely; a distinct array.</param>
@@ -561,7 +591,8 @@ internal sealed class BitmapContainer : IContainer
         return cardinality;
     }
 
-    /// <summary>SIMD XOR: dst[i] = a[i] ^ b[i], returns total popcount. Same shape and preconditions as <see cref="_SimdAnd"/>.</summary>
+    /// <summary>SIMD XOR: dst[i] = a[i] ^ b[i], returns total popcount. Same shape and preconditions as
+    /// <see cref="_SimdAnd"/>.</summary>
     /// <param name="a">The first source words.</param>
     /// <param name="b">The second source words.</param>
     /// <param name="dst">The destination words; written completely; a distinct array.</param>
@@ -623,9 +654,11 @@ internal sealed class BitmapContainer : IContainer
     /// <summary>
     /// Converts a bitmap container to an array container by extracting all set bits in ascending order.
     /// <para>
-    /// <b>Precondition:</b> <see cref="Cardinality"/> equals the number of set bits (the array is allocated with exactly that
+    /// <b>Precondition:</b> <see cref="Cardinality"/> equals the number of set bits (the array is allocated with
+    /// exactly that
     /// size) and is at most <see cref="ArrayContainer.MaxCapacity"/> in the normal use; callers invoke it right after a
-    /// bulk operation that recomputed the cardinality. A cardinality smaller than the real bit count would overrun the array.
+    /// bulk operation that recomputed the cardinality. A cardinality smaller than the real bit count would overrun the
+    /// array.
     /// </para>
     /// </summary>
     /// <param name="bmp">The bitmap to convert; not mutated.</param>

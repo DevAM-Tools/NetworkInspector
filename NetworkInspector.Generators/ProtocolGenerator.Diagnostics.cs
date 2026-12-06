@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators;
 
@@ -88,7 +89,8 @@ public sealed partial class ProtocolGenerator
             + " DefaultHex must be an even number of hex digits (e.g. \"0102AABB\").",
         category: _DiagCategory, defaultSeverity: DiagnosticSeverity.Error, isEnabledByDefault: true);
 
-    /// <summary>NIGEN012: [Protocol] class is not declared <c>partial</c>; the generated companion file would not compile.</summary>
+    /// <summary>NIGEN012: [Protocol] class is not declared <c>partial</c>; the generated companion file would not
+    /// compile.</summary>
     private static readonly DiagnosticDescriptor _DiagNotPartial = new(
         id: "NIGEN012",
         title: "Protocol class must be partial",
@@ -96,7 +98,8 @@ public sealed partial class ProtocolGenerator
             + " the user-authored declaration must therefore use the 'partial' modifier.",
         category: _DiagCategory, defaultSeverity: DiagnosticSeverity.Error, isEnabledByDefault: true);
 
-    /// <summary>NIGEN013: An attribute payload is missing required positional arguments and the generator skipped it silently.</summary>
+    /// <summary>NIGEN013: An attribute payload is missing required positional arguments and the generator skipped it
+    /// silently.</summary>
     private static readonly DiagnosticDescriptor _DiagAttributePayloadIncomplete = new(
         id: "NIGEN013",
         title: "Attribute payload incomplete",

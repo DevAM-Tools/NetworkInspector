@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -43,7 +44,8 @@ public readonly struct SocketCanFdLayer : IFixPhaseParticipant, IStatelessLayer,
     /// <summary>Real data length in bytes, 0..<see cref="MaxFdData"/>, written into byte 4.</summary>
     private readonly byte _Length;
 
-    /// <summary>Flags byte: <see cref="FdfFlag"/> plus the optional <see cref="BrsFlag"/> and <see cref="EsiFlag"/>.</summary>
+    /// <summary>Flags byte: <see cref="FdfFlag"/> plus the optional <see cref="BrsFlag"/> and
+    /// <see cref="EsiFlag"/>.</summary>
     private readonly byte _Flags;
 
     // Perf: data stored as 8 ulong values for compact in-struct storage of up to 64 bytes; no heap buffer.
@@ -191,7 +193,8 @@ public readonly struct SocketCanFdLayer : IFixPhaseParticipant, IStatelessLayer,
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -199,7 +202,8 @@ public readonly struct SocketCanFdLayer : IFixPhaseParticipant, IStatelessLayer,
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // CAN-FD frames are self-contained and need no post-fix.
     }

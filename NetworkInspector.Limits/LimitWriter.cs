@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits;
 
 /// <summary>
-/// The owner of one live limit and the only object that changes it. Give <see cref="Limit"/> to enforcing code and keep the
-/// writer in the store (a settings manager). Thread-safe: any thread may call <see cref="TrySet"/>; the last write wins.
+/// The owner of one live limit and the only object that changes it. Give <see cref="Limit"/> to enforcing code and keep
+/// the
+/// writer in the store (a settings manager). Thread-safe: any thread may call <see cref="TrySet"/>; the last write
+/// wins.
 /// </summary>
 /// <remarks>
-/// Design: reading and changing are two types so that a component with read access cannot change a limit (a protection could
-/// be switched off by code that only wanted to look). Create one writer per consumer, not per definition. Every published value is
+/// Design: reading and changing are two types so that a component with read access cannot change a limit (a protection
+/// could
+/// be switched off by code that only wanted to look). Create one writer per consumer, not per definition. Every
+/// published value is
 /// valid: <see cref="TrySet"/> checks the range and the flags of the definition first.
 /// </remarks>
 /// <seealso cref="Limit"/>
@@ -17,7 +22,8 @@ public sealed class LimitWriter
 {
     #region Construction
 
-    /// <summary>Creates a writer with a new holder that starts at the default of <paramref name="definition"/>.</summary>
+    /// <summary>Creates a writer with a new holder that starts at the default of
+    /// <paramref name="definition"/>.</summary>
     /// <param name="definition">The declaration; its range and flags rule every later change.</param>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
     public LimitWriter(LimitDefinition definition)
@@ -36,9 +42,11 @@ public sealed class LimitWriter
 
     /// <summary>Changes the value.</summary>
     /// <param name="value">The new value.</param>
-    /// <param name="problem">The key and the reason when the method returns <see langword="false"/>; the value stays as it was.</param>
+    /// <param name="problem">The key and the reason when the method returns <see langword="false"/>; the value stays as
+    /// it was.</param>
     /// <returns>
-    /// <see langword="true"/> when the value is now current: inside the range (or <c>off</c> when allowed), or equal to the
+    /// <see langword="true"/> when the value is now current: inside the range (or <c>off</c> when allowed), or equal to
+    /// the
     /// current value. A read-only limit accepts only its default.
     /// </returns>
     public bool TrySet(LimitValue value, [NotNullWhen(false)] out string? problem)
@@ -61,7 +69,8 @@ public sealed class LimitWriter
             return false;
         }
 
-        // Concurrent writers: the last write wins; every published value is valid, so a reader never sees an invalid one.
+        // Concurrent writers: the last write wins; every published value is valid, so a reader never sees an invalid
+        // one.
         Limit.Publish(value.Bits);
         return true;
     }

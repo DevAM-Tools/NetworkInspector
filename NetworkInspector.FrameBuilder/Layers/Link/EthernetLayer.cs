@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -33,7 +34,8 @@ public readonly struct EthernetLayer :
     /// <summary>Source MAC address written into bytes 6..11.</summary>
     private readonly MacAddress _SrcMac;
 
-    /// <summary>Explicit EtherType when the user pinned one; meaningful only when <see cref="_EtherTypeIsExplicit"/> is <c>true</c>.</summary>
+    /// <summary>Explicit EtherType when the user pinned one; meaningful only when <see cref="_EtherTypeIsExplicit"/> is
+    /// <c>true</c>.</summary>
     private readonly ushort _ExplicitEtherType;
 
     /// <summary>
@@ -76,7 +78,8 @@ public readonly struct EthernetLayer :
     /// Pass <c>1514</c> for "MTU 1500 without FCS in the budget".
     /// </param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public EthernetLayer(MacAddress dstMac, MacAddress srcMac, Auto<ushort> etherType = default, ushort maxFrameSize = 1518)
+    public EthernetLayer(MacAddress dstMac, MacAddress srcMac, Auto<ushort> etherType = default, ushort maxFrameSize =
+        1518)
     {
         _DstMac = dstMac;
         _SrcMac = srcMac;
@@ -133,7 +136,8 @@ public readonly struct EthernetLayer :
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -141,7 +145,8 @@ public readonly struct EthernetLayer :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // Ethernet has no post-fix work in any phase.
     }

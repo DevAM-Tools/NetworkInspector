@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp;
 
@@ -13,7 +14,8 @@ namespace NetworkInspector.Protocols.SomeIp;
 /// the word with <c>0xFFFFFFF0</c> yields the offset in bytes directly (value times 16) without a shift.
 /// Thread safety: immutable value type.
 /// </remarks>
-/// <param name="ByteOffset">Offset of this segment inside the reassembled payload, in bytes (always a multiple of 16).</param>
+/// <param name="ByteOffset">Offset of this segment inside the reassembled payload, in bytes (always a multiple of
+/// 16).</param>
 /// <param name="MoreSegments"><see langword="true"/> when further segments follow this one.</param>
 /// <param name="Reserved">The three reserved bits as a number 0..7 (should be 0 on the wire; not enforced).</param>
 internal readonly record struct SomeIpTpHeader(uint ByteOffset, bool MoreSegments, byte Reserved)

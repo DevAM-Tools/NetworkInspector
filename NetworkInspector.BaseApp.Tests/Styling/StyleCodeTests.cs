@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Styling;
 
@@ -75,13 +76,16 @@ public sealed class StyleSheetWriterTests
 
         foreach (ThemeToken color in StyleValues.Colors)
         {
-            await Assert.That(Regex.Count(dark, Invariant($@"--{Regex.Escape(color.Name)}:"))).IsEqualTo(1).Because(color.Name);
-            await Assert.That(Regex.Count(lightBlock, Invariant($@"--{Regex.Escape(color.Name)}:"))).IsEqualTo(1).Because(color.Name);
+            await Assert.That(Regex.Count(dark, Invariant($@"--{Regex.Escape(color.Name)}:"))).IsEqualTo(1).Because(color
+                .Name);
+            await Assert.That(Regex.Count(lightBlock, Invariant($@"--{Regex.Escape(color.Name)}:"))).IsEqualTo(1).Because(
+                color.Name);
         }
 
         foreach (StyleValue value in StyleValues.Values)
         {
-            await Assert.That(Regex.Count(css, Invariant($@"--{Regex.Escape(value.Name)}:"))).IsEqualTo(1).Because(value.Name);
+            await Assert.That(Regex.Count(css, Invariant($@"--{Regex.Escape(value.Name)}:"))).IsEqualTo(1).Because(value
+                .Name);
         }
 
         await Assert.That(css).Contains("font-display: block");
@@ -120,7 +124,8 @@ public sealed class BaseStylesheetTests
         await Assert.That(sheet.ETag.Length).IsEqualTo(18);
         foreach (string file in BaseStylesheet.Order)
         {
-            await Assert.That(typeof(BaseStylesheet).Assembly.GetManifestResourceNames()).Contains(Invariant($"NetworkInspector.BaseApp.Styles.{file}"));
+            await Assert.That(typeof(BaseStylesheet).Assembly.GetManifestResourceNames()).Contains(Invariant(
+                $"NetworkInspector.BaseApp.Styles.{file}"));
         }
     }
 

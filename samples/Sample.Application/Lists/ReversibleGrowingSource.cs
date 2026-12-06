@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Lists;
 
 /// <summary>
-/// The growing list as the page shows it: forward, it is the feed's source; <see cref="Reverse"/> pauses the writer, freezes the
-/// count, and replaces the rows by the frozen rows in reverse order; <see cref="Restore"/> goes back and resumes the writer.
+/// The growing list as the page shows it: forward, it is the feed's source; <see cref="Reverse"/> pauses the writer,
+/// freezes the
+/// count, and replaces the rows by the frozen rows in reverse order; <see cref="Restore"/> goes back and resumes the
+/// writer.
 /// </summary>
-/// <remarks>Thread safety: thread-safe; the state is one immutable snapshot swapped with <see cref="Volatile"/>. Notices of the
+/// <remarks>Thread safety: thread-safe; the state is one immutable snapshot swapped with <see cref="Volatile"/>.
+/// Notices of the
 /// feed are forwarded only while forward, with this source's generation.</remarks>
 public sealed class ReversibleGrowingSource : RowSource<int>, IDisposable
 {

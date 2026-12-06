@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
 
@@ -11,7 +12,8 @@ namespace NetworkInspector.Sources.Asc.Format;
 /// SocketCAN frame layout (16 bytes):
 ///   [id(4BE) | payload length(1) | flags(1) | reserved(1) | len8_dlc(1) | data(8)]
 /// Byte 4 is the payload byte count (0–8); a DLC of 9–15 is kept in byte 7 (<c>len8_dlc</c>), as the BLF reader does.
-/// The id word is big-endian (the layout of the SocketCAN link type used in capture files), with EFF/RTR/ERR in bits 31/30/29.
+/// The id word is big-endian (the layout of the SocketCAN link type used in capture files), with EFF/RTR/ERR in bits
+/// 31/30/29.
 /// Stateless; safe to call from multiple threads.
 /// </summary>
 internal static class AscCanParser
@@ -31,8 +33,10 @@ internal static class AscCanParser
     private const uint _SocketCanRtr = 0x40000000;
 
     /// <summary>
-    /// The largest channel of a CAN, CAN FD, CAN XL, error-frame or FlexRay line: 65 535. FACT: the channel of the Vector
-    /// formats is an unsigned 16-bit number (the BLF object header stores it in 16 bits, and ASC files are written from the
+    /// The largest channel of a CAN, CAN FD, CAN XL, error-frame or FlexRay line: 65 535. FACT: the channel of the
+    /// Vector
+    /// formats is an unsigned 16-bit number (the BLF object header stores it in 16 bits, and ASC files are written from
+    /// the
     /// same channel), and channels count from 1.
     /// </summary>
     internal const int MaxChannel = ushort.MaxValue;
@@ -54,7 +58,8 @@ internal static class AscCanParser
         ReadOnlySpan<byte> line, int numericBase,
         out AscTimestamp timestamp, out int channel, out byte[] frame)
         => FrameSlabAllocator.ToArray(
-            TryParse(line, numericBase, null, out timestamp, out channel, out ReadOnlyMemory<byte> memory), memory, out frame);
+            TryParse(line, numericBase, null, out timestamp, out channel, out ReadOnlyMemory<byte> memory), memory,
+                out frame);
 
     /// <inheritdoc cref="TryParse(ReadOnlySpan{byte}, int, out AscTimestamp, out int, out byte[])"/>
     /// <param name="line">The full trimmed ASC line (including timestamp).</param>
@@ -86,7 +91,8 @@ internal static class AscCanParser
         }
 
         // The id column may be a number or a database name. A name is resolved from "ID = <decimal>".
-        if (!_TryResolveCanId(ref tokenizer, numericBase, out uint canId, out bool isExtended, out ReadOnlySpan<byte> afterDirection))
+        if (!_TryResolveCanId(ref tokenizer, numericBase, out uint canId, out bool isExtended,
+            out ReadOnlySpan<byte> afterDirection))
         {
             return false;
         }
@@ -97,7 +103,8 @@ internal static class AscCanParser
             return false;
         }
 
-        // Frame type token: "d" = data frame, "r" = remote request. storedLength is the byte count written to the SocketCAN
+        // Frame type token: "d" = data frame, "r" = remote request. storedLength is the byte count written to the
+        // SocketCAN
         // length byte; busDlc is the DLC as the bus carried it (it can be 9-15, which classic CAN still allows).
         bool isRemote = typeToken.Length == 1 && (typeToken[0] == (byte)'r' || typeToken[0] == (byte)'R');
         int storedLength;
@@ -130,7 +137,8 @@ internal static class AscCanParser
             busDlc = dlc;
         }
 
-        // Compose the SocketCAN id word: the identifier is masked to 29 bits (CAN_EFF_MASK) so that a malformed or negative
+        // Compose the SocketCAN id word: the identifier is masked to 29 bits (CAN_EFF_MASK) so that a malformed or
+        // negative
         // id column cannot set the EFF/RTR/ERR flag bits; the flags come only from the line's x suffix and frame type.
         uint socketCanId = canId & 0x1FFFFFFF;
         if (isExtended)
@@ -143,8 +151,10 @@ internal static class AscCanParser
             socketCanId |= _SocketCanRtr;
         }
 
-        // Payload bytes go to a stack scratch first (8 bytes, no allocation); the frame is rented only after the line is
-        // fully validated, so a rejected line leaves the slab untouched. A remote frame has a length but no data tokens.
+        // Payload bytes go to a stack scratch first (8 bytes, no allocation); the frame is rented only after the line
+        // is
+        // fully validated, so a rejected line leaves the slab untouched. A remote frame has a length but no data
+        // tokens.
         Span<byte> dataBytes = stackalloc byte[_MaxDataLength];
         dataBytes.Clear();
 
@@ -177,14 +187,16 @@ internal static class AscCanParser
     #region Helpers
 
     /// <summary>
-    /// Parses a decimal channel token. Shared by the CAN, CAN FD and error parsers. Trailing characters after the number are
+    /// Parses a decimal channel token. Shared by the CAN, CAN FD and error parsers. Trailing characters after the
+    /// number are
     /// not rejected (the consumed count is ignored).
     /// </summary>
     /// <param name="token">The channel column.</param>
     /// <param name="channel">The channel; 0 when the method returns false.</param>
     /// <returns>False for text after the number, a sign, 0, or a value above <see cref="MaxChannel"/>.</returns>
     /// <remarks>
-    /// Security: every distinct channel becomes an interface of the session; a forged file with millions of channel numbers
+    /// Security: every distinct channel becomes an interface of the session; a forged file with millions of channel
+    /// numbers
     /// once filled the interface set of the scan and then the registry. The range is a fact of the format, not a limit.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -203,12 +215,15 @@ internal static class AscCanParser
     }
 
     /// <summary>
-    /// Parses the numeric id column. A trailing <c>x</c> marks an extended (29-bit) id. The number is hexadecimal when the
-    /// file header says <c>base hex</c> (<paramref name="numericBase"/> 16), else decimal; the whole token must be consumed.
+    /// Parses the numeric id column. A trailing <c>x</c> marks an extended (29-bit) id. The number is hexadecimal when
+    /// the
+    /// file header says <c>base hex</c> (<paramref name="numericBase"/> 16), else decimal; the whole token must be
+    /// consumed.
     /// </summary>
     /// <param name="token">The id column.</param>
     /// <param name="numericBase">16 for hex, 10 for dec — from the file header.</param>
-    /// <param name="canId">The identifier without flags. Zero when the method returns false; a negative decimal value is rejected.</param>
+    /// <param name="canId">The identifier without flags. Zero when the method returns false; a negative decimal value
+    /// is rejected.</param>
     /// <param name="isExtended">True when the token ended in <c>x</c>.</param>
     internal static bool TryParseCanId(ReadOnlySpan<byte> token, int numericBase, out uint canId, out bool isExtended)
     {
@@ -247,7 +262,8 @@ internal static class AscCanParser
     }
 
     /// <summary>
-    /// Parses one data byte token: hexadecimal (<paramref name="numericBase"/> 16, at most 255) or decimal (a <see cref="byte"/>).
+    /// Parses one data byte token: hexadecimal (<paramref name="numericBase"/> 16, at most 255) or decimal (a
+    /// <see cref="byte"/>).
     /// Per-byte call inside the payload loop, hence inlined; <c>Utf8Parser</c> works on the bytes without a string.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -255,7 +271,8 @@ internal static class AscCanParser
     {
         if (numericBase == 16)
         {
-            if (System.Buffers.Text.Utf8Parser.TryParse(token, out uint parsed, out int consumed, 'X') && consumed == token.Length && parsed <= 255)
+            if (System.Buffers.Text.Utf8Parser.TryParse(token, out uint parsed, out int consumed, 'X') && consumed
+                == token.Length && parsed <= 255)
             {
                 value = (byte)parsed;
                 return true;

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Headers;
 
@@ -94,7 +95,8 @@ internal readonly struct TcpHeader
     /// NS flag (ECN-Nonce, RFC 3540). Stored in bit 8. Default: <c>false</c>.
     /// </param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ushort MakeDataOffsetFlags(int dataOffsetWords, byte flags, byte reservedNibble = 0, bool nsFlag = false)
+    internal static ushort MakeDataOffsetFlags(int dataOffsetWords, byte flags, byte reservedNibble = 0, bool nsFlag =
+        false)
     {
         // Bit layout (high -> low):
         //   15-12  DataOffset (4 bits)
@@ -151,10 +153,12 @@ internal readonly struct TcpHeader
         };
     }
 
-    /// <summary>Writes the 20 fixed header bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
+    /// <summary>Writes the 20 fixed header bytes in network order; <see langword="false"/> and 0 when the destination
+    /// is shorter.</summary>
     /// <remarks>
     /// Perf: one length check, then fixed-offset big-endian stores on an exact-size slice, so the JIT
-    /// drops the per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
+    /// drops the per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it
+    /// fails.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryWrite(Span<byte> destination, out int bytesWritten)

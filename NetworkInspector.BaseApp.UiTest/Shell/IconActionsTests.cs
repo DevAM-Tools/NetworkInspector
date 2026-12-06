@@ -1,19 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using DashboardJourneys = NetworkInspector.BaseApp.UiTest.Dashboard.DashboardJourneys;
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Every action in a page top row and a widget header is an icon button with an accessible name and a tooltip, or a
+/// <summary>Every action in a page top row and a widget header is an icon button with an accessible name and a tooltip,
+/// or a
 /// control with a visible label; a top row holds at most one such text button.</summary>
-/// <remarks>Menu entries (a page's menu bar, a header menu) are entries of a menu, not actions of the row, and are not walked.
+/// <remarks>Menu entries (a page's menu bar, a header menu) are entries of a menu, not actions of the row, and are not
+/// walked.
 /// Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shared/ToolRow.razor (data-tool),
 /// Dashboard/WidgetFrame.razor (.ni-widget-head), and the counter widget's tools of
 /// samples/Sample.Application/Widgets/CounterWidget.razor.cs (ids, tooltips).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample, every page of the rail.
 public sealed class IconActionsTests : JourneyTest
 {
-    /// <summary>Reads every visible button of the top row and of each widget header: where it is, its text, its accessible name,
+    /// <summary>Reads every visible button of the top row and of each widget header: where it is, its text, its
+    /// accessible name,
     /// and its tooltip.</summary>
     private const string _Collect = """
         () => [...document.querySelectorAll('[data-test=top-row] button, .ni-widget-head button')]
@@ -46,8 +50,10 @@ public sealed class IconActionsTests : JourneyTest
 
             // Each button: an icon button with a name and a tooltip, or a button whose visible text is its label.
             JsonElement found = await Page.EvaluateAsync<JsonElement>(_Collect);
-            Button[] buttons = [.. found.EnumerateArray().Select(static item => new Button(item.GetProperty("Where").GetString()!,
-                item.GetProperty("Text").GetString()!, item.GetProperty("Name").GetString()!, item.GetProperty("Tip").GetString()!))];
+            Button[] buttons = [.. found.EnumerateArray().Select(static item => new Button(item.GetProperty("Where")
+                .GetString()!,
+                item.GetProperty("Text").GetString()!, item.GetProperty("Name").GetString()!, item.GetProperty("Tip")
+                    .GetString()!))];
             foreach (Button button in buttons)
             {
                 bool icon = button.Text.Length == 0 && button.Name.Length > 0 && button.Tip.Length > 0;
@@ -64,7 +70,8 @@ public sealed class IconActionsTests : JourneyTest
             }
         }
 
-        // The counter widget: Rename and Reset are icon buttons whose tooltips name the action (Reset after Add one, so it is enabled).
+        // The counter widget: Rename and Reset are icon buttons whose tooltips name the action (Reset after Add one, so
+        // it is enabled).
         await DashboardJourneys.OpenAsync(Page, sample);
         ILocator counter = DashboardJourneys.FrameOfType(Page, "sample.counter").First;
         await counter.Locator("[data-test=counter-widget-add]").ClickAsync();

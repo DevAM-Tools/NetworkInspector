@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BlfObjectPayloads = NetworkInspector.Exporters.Blf.BlfObjectPayloads;
 
@@ -9,14 +10,19 @@ namespace NetworkInspector.Exporters.Asc;
 /// (.asc) compatible with CANoe, can-utils (candump/canplayer), and NetworkInspector.
 /// <para>
 /// Supports CAN classic, CAN FD, CAN XL, LIN, FlexRay, and Ethernet.
-/// AFDX status, AFDX bus statistics, <c>ETH STAT</c>, and <c>ETH RxEr</c> are not written. AFDX data frames are read back as Ethernet.
+/// AFDX status, AFDX bus statistics, <c>ETH STAT</c>, and <c>ETH RxEr</c> are not written. AFDX data frames are read
+/// back as Ethernet.
 /// Unsupported link types are tracked in <see cref="SkippedCount"/>.
 /// </para>
 /// <para>
-/// A CAN or LIN frame whose header declares more data bytes than its type carries (CAN FD above 64, classic CAN above 8, LIN
-/// above 8) is corrupt and skipped as <see cref="ExportErrorKind.MalformedData"/>. A frame that declares more bytes than the
-/// buffer holds (a capture cut by a snap length) is written with the bytes present; the first such CAN frame and the first such
-/// LIN frame each raise one advisory <see cref="ItemSkipped"/> event (<see cref="ExportErrorKind.MalformedData"/>, not counted
+/// A CAN or LIN frame whose header declares more data bytes than its type carries (CAN FD above 64, classic CAN above
+/// 8, LIN
+/// above 8) is corrupt and skipped as <see cref="ExportErrorKind.MalformedData"/>. A frame that declares more bytes
+/// than the
+/// buffer holds (a capture cut by a snap length) is written with the bytes present; the first such CAN frame and the
+/// first such
+/// LIN frame each raise one advisory <see cref="ItemSkipped"/> event (<see cref="ExportErrorKind.MalformedData"/>, not
+/// counted
 /// as skipped or as an error).
 /// </para>
 /// <para>
@@ -39,10 +45,12 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 {
     #region Timestamp precision range
 
-    /// <summary>Fewest timestamp fraction digits <see cref="Builder.WithTimestampDecimals"/> accepts (microseconds).</summary>
+    /// <summary>Fewest timestamp fraction digits <see cref="Builder.WithTimestampDecimals"/> accepts
+    /// (microseconds).</summary>
     public const int MinTimestampDecimals = 6;
 
-    /// <summary>Most timestamp fraction digits <see cref="Builder.WithTimestampDecimals"/> accepts (nanoseconds).</summary>
+    /// <summary>Most timestamp fraction digits <see cref="Builder.WithTimestampDecimals"/> accepts
+    /// (nanoseconds).</summary>
     public const int MaxTimestampDecimals = 9;
 
     #endregion
@@ -75,12 +83,14 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     private const byte _SocketCanXlfFlag = 0x80;
 
     /// <summary>
-    /// Most data bytes a classic CAN frame carries (protocol fact). A bus DLC of 9-15 still carries 8 bytes and travels in
+    /// Most data bytes a classic CAN frame carries (protocol fact). A bus DLC of 9-15 still carries 8 bytes and travels
+    /// in
     /// <c>len8_dlc</c> (byte 7), so a byte count above 8 in byte 4 is corrupt.
     /// </summary>
     private const int _MaxClassicCanDataLength = 8;
 
-    // The most data bytes a CAN FD frame carries (protocol fact) is BlfObjectPayloads.MaxCanFdDataLength: one definition for
+    // The most data bytes a CAN FD frame carries (protocol fact) is BlfObjectPayloads.MaxCanFdDataLength: one
+    // definition for
     // both frame exporters, so they refuse the same corrupt count.
 
     /// <summary>
@@ -91,13 +101,15 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <summary>Minimum valid DLT_LIN capture: 8-byte header.</summary>
     private const int _LinMinSize = _LinHeaderSize;
 
-    /// <summary>Most data bytes a LIN frame carries (protocol fact); the 4-bit DLT_LIN length field can say up to 15.</summary>
+    /// <summary>Most data bytes a LIN frame carries (protocol fact); the 4-bit DLT_LIN length field can say up to
+    /// 15.</summary>
     private const int _MaxLinDataLength = 8;
 
     /// <summary>
     /// LINKTYPE_FLEXRAY header size: 7 bytes, the same value as <c>FlexRayLinkTypeFrame.MinHeaderSize</c>.
-    /// Layout: measurement header (1 byte; bit 7 = channel B) | error flags (1 byte) | ISO 17458-2 frame header (5 bytes,
-    /// bit-packed: indicator bits, 11-bit frame id, 7-bit payload word count, 11-bit header CRC, 6-bit cycle) | payload.
+    /// Layout: measurement header (1 byte; bit 7 = channel B) | error flags (1 byte) |
+    /// ISO 17458-2 frame header (5 bytes, bit-packed: indicator bits, 11-bit frame id, 7-bit payload word count,
+    /// 11-bit header CRC, 6-bit cycle) | payload.
     /// Only used for the "too short" error message; the parsing itself is done by <c>FlexRayLinkTypeFrame</c>.
     /// </summary>
     private const int _DltFlexRayHeaderSize = 7;
@@ -106,7 +118,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
     #region Configuration and state
 
-    /// <summary>Cooperative cancellation; checked per frame so a cancelled export stops without further writes.</summary>
+    /// <summary>Cooperative cancellation; checked per frame so a cancelled export stops without further
+    /// writes.</summary>
     private readonly CancellationToken _CancellationToken;
 
     /// <summary>Maximum number of frames to write; 0 means unlimited.</summary>
@@ -134,7 +147,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// </summary>
     private long _AnchorNs;
 
-    /// <summary>Latched fatal state (start failure or Strict-mode error); every later <see cref="OnFrame"/> returns <c>false</c>.</summary>
+    /// <summary>Latched fatal state (start failure or Strict-mode error); every later <see cref="OnFrame"/> returns
+    /// <c>false</c>.</summary>
     private bool _HasError;
 
     private int _InputIndex = -1;
@@ -142,17 +156,20 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <summary>Set once <see cref="_Start"/> ran, successful or not, so a failed start is never retried.</summary>
     private bool _Started;
 
-    /// <summary>Latch that makes <see cref="OnFinish"/> idempotent and stops <see cref="OnFrame"/> after the footer is written.</summary>
+    /// <summary>Latch that makes <see cref="OnFinish"/> idempotent and stops <see cref="OnFrame"/> after the footer is
+    /// written.</summary>
     private bool _Finished;
 
     /// <summary>
-    /// Set once the advisory about a CAN frame that carries fewer data bytes than it declares was raised, so a capture cut by
+    /// Set once the advisory about a CAN frame that carries fewer data bytes than it declares was raised, so a capture
+    /// cut by
     /// a snap length reports it once per export (one exporter is one export) and not once per frame.
     /// </summary>
     private bool _ShortCanFrameReported;
 
     /// <summary>
-    /// Set once the advisory about a LIN frame that carries fewer data bytes than it declares was raised, so a capture cut by a
+    /// Set once the advisory about a LIN frame that carries fewer data bytes than it declares was raised, so a capture
+    /// cut by a
     /// snap length reports it once per export (one exporter is one export) and not once per frame.
     /// </summary>
     private bool _ShortLinFrameReported;
@@ -202,7 +219,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         }
 
         // Lazy initialisation: open the file and write the ASC header on the first frame. The first frame's timestamp
-        // becomes the time-zero anchor, so it must be set before the writer is created (the header date derives from it).
+        // becomes the time-zero anchor, so it must be set before the writer is created (the header date derives from
+        // it).
         // Deferring creation also means an export that never receives a frame does not touch the file system here.
         if (!_Started)
         {
@@ -227,7 +245,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         _Finished = true;
 
         // Shared finish sequence: finalize, then release every resource even when a step fails. The release order is
-        // pooled buffers first and the output last (the output close flushes and may throw); ExporterFinish runs every step
+        // pooled buffers first and the output last (the output close flushes and may throw); ExporterFinish runs every
+        // step
         // regardless, and rethrows the collected release failures as one AggregateException afterwards.
         ExporterFinish.Run(
             "ASC",
@@ -261,7 +280,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         output?.Dispose();
     }
 
-    /// <summary>Error channel of the finish sequence: marks the error, counts it, and raises <see cref="ItemSkipped"/>.</summary>
+    /// <summary>Error channel of the finish sequence: marks the error, counts it, and raises
+    /// <see cref="ItemSkipped"/>.</summary>
     /// <param name="kind">Classification of the failed finish step.</param>
     /// <param name="message">Human-readable description of the failure.</param>
     private void _ReportFinishError(ExportErrorKind kind, string message)
@@ -343,10 +363,12 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
     /// <summary>
     /// Lazily opens the output stream and creates the <see cref="AscWriter"/>, whose constructor emits the ASC file
-    /// header. Runs at most once per exporter (<see cref="_Started"/> is set before any failure can happen), so a failed
+    /// header. Runs at most once per exporter (<see cref="_Started"/> is set before any failure can happen), so a
+    /// failed
     /// start is never retried with a half-initialised writer.
     /// </summary>
-    /// <returns><c>true</c> if initialization succeeded; <c>false</c> when the output is gone (a disposed exporter: latched
+    /// <returns><c>true</c> if initialization succeeded; <c>false</c> when the output is gone (a disposed exporter:
+    /// latched
     /// without an error count, so no error loop starts), the output could not be opened, or the writer could not be
     /// created. The last two are counted and reported through <see cref="ItemSkipped"/>.</returns>
     private bool _Start()
@@ -360,7 +382,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         _Started = true;
 
         // Opening the file is where a bad path, a missing directory, or a permission problem shows up. It is reported
-        // through the normal error path instead of escaping from OnFrame (a driver would see an unexpected exception for an
+        // through the normal error path instead of escaping from OnFrame (a driver would see an unexpected exception
+        // for an
         // ordinary I/O failure).
         if (!_Output.TryGetOrCreateUnderlyingStream(out Stream? stream, out string openFailure))
         {
@@ -384,7 +407,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         return true;
     }
 
-    /// <summary>Latches the fatal state for a failed start, counts it, and raises <see cref="ItemSkipped"/> as item 0.</summary>
+    /// <summary>Latches the fatal state for a failed start, counts it, and raises <see cref="ItemSkipped"/> as item
+    /// 0.</summary>
     /// <param name="message">Human-readable description of why the export could not start.</param>
     private void _ReportStartFailure(string message)
     {
@@ -419,7 +443,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// </returns>
     private bool _HandleFrame(Frame frame)
     {
-        // Target reached: refuse the frame so the driver stops. IsFinished reports the same condition to polling callers.
+        // Target reached: refuse the frame so the driver stops. IsFinished reports the same condition to polling
+        // callers.
         if (_TargetFrameCount > 0 && FrameCount >= _TargetFrameCount)
         {
             return false;
@@ -477,7 +502,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <see cref="AscWriter.WriteCanFdMessage"/> based on the FDF flag.
     /// CAN XL frames are handled by <see cref="_HandleCanXlFrame"/> before this method runs.
     /// A frame whose declared payload count is above the protocol maximum is corrupt and skipped as
-    /// <see cref="ExportErrorKind.MalformedData"/>; a frame that declares more bytes than it carries (a capture cut by a snap
+    /// <see cref="ExportErrorKind.MalformedData"/>; a frame that declares more bytes than it carries (a capture cut by
+    /// a snap
     /// length) is written with the bytes present and reported once through <see cref="ItemSkipped"/>.
     /// </summary>
     /// <param name="data">The SocketCAN frame bytes.</param>
@@ -500,12 +526,15 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                 currentIndex);
         }
 
-        // Security: the declared count is a limit the input itself states, so a count above the protocol maximum is refused
-        // and named instead of being clamped into a plausible shorter frame. Rejected: clamping (a corrupt capture would
+        // Security: the declared count is a limit the input itself states, so a count above the protocol maximum is
+        // refused
+        // and named instead of being clamped into a plausible shorter frame. Rejected: clamping (a corrupt capture
+        // would
         // convert without a message). Residual risk: none; the frame is skipped and counted.
         if (parsed == CanParseResult.CountAboveMaximum)
         {
-            return _HandleSkip(ExportErrorKind.MalformedData, _DescribeCountAboveMaximum(isFd, declaredCount), currentIndex);
+            return _HandleSkip(ExportErrorKind.MalformedData, _DescribeCountAboveMaximum(isFd, declaredCount),
+                currentIndex);
         }
 
         if (!_TryGetChannel(frame, out int channel))
@@ -533,7 +562,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
         FrameCount++;
 
-        // The advisory comes after the frame is counted and outside the try block, so a handler that throws is not mistaken
+        // The advisory comes after the frame is counted and outside the try block, so a handler that throws is not
+        // mistaken
         // for a write failure.
         if (parsed == CanParseResult.Truncated)
         {
@@ -545,7 +575,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
     /// <summary>
     /// Raises the advisory about a CAN frame that carries fewer data bytes than it declares (a capture cut by a snap
-    /// length), at most once per export. The frame is written with the bytes present, so it counts as written and is not
+    /// length), at most once per export. The frame is written with the bytes present, so it counts as written and is
+    /// not
     /// counted as skipped or as an error.
     /// </summary>
     /// <param name="declaredCount">The data byte count the frame header declares.</param>
@@ -553,8 +584,10 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <param name="currentIndex">Index of the frame among the offered frames, for the event.</param>
     private void _ReportShortCanFrame(int declaredCount, int presentCount, int currentIndex)
     {
-        // Security: a silent cut would turn a truncated capture into a plausible shorter trace. One event per export tells
-        // the caller; rejected: one event per frame, which floods a session of cut frames (the PCAPNG exporter reports its
+        // Security: a silent cut would turn a truncated capture into a plausible shorter trace. One event per export
+        // tells
+        // the caller; rejected: one event per frame, which floods a session of cut frames (the PCAPNG exporter reports
+        // its
         // snap-length cut the same way). Residual risk: later cut frames are not named.
         if (_ShortCanFrameReported)
         {
@@ -591,7 +624,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                 currentIndex);
         }
 
-        // Compact CAN XL layout: bytes 0-3 priority/VCID word (big-endian), byte 4 flags, byte 5 SDT, bytes 6-7 payload length
+        // Compact CAN XL layout: bytes 0-3 priority/VCID word (big-endian), byte 4 flags, byte 5 SDT, bytes 6-7 payload
+        // length
         // (little-endian), bytes 8-11 acceptance field, then the payload. A CAN XL data field holds 1 to 2048 bytes, so
         // anything else is corrupt; the length is also checked against the buffer because the writer slices the payload
         // from it without further validation.
@@ -635,7 +669,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         ReadOnlySpan<byte> data, long timestampNs, int currentIndex, Frame frame)
     {
         // 1518 is the largest data length the ASC Ethernet record allows and the ASC reader accepts
-        // (AscEthernetParser.MaxDataLength). A longer frame could not be read back, so it is rejected instead of written.
+        // (AscEthernetParser.MaxDataLength). A longer frame could not be read back, so it is rejected instead of
+        // written.
         if (data.Length > 1518)
         {
             return _HandleSkip(
@@ -666,8 +701,10 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// Handles a LIN frame (<see cref="LinkType.Lin"/>).
     /// Parses the BLF-derived DLT_LIN binary format and writes the ASC LIN line.
     /// A frame whose declared data length is above the LIN maximum is corrupt and skipped as
-    /// <see cref="ExportErrorKind.MalformedData"/>; a frame that declares more bytes than it carries (a capture cut by a snap
-    /// length) is written with the bytes present and reported once through <see cref="ItemSkipped"/>, like a cut CAN frame.
+    /// <see cref="ExportErrorKind.MalformedData"/>; a frame that declares more bytes than it carries (a capture cut by
+    /// a snap
+    /// length) is written with the bytes present and reported once through <see cref="ItemSkipped"/>, like a cut CAN
+    /// frame.
     /// </summary>
     /// <param name="data">The DLT_LIN frame bytes.</param>
     /// <param name="timestampNs">Frame timestamp in nanoseconds since the Unix epoch.</param>
@@ -678,7 +715,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         ReadOnlySpan<byte> data, long timestampNs, int currentIndex, Frame frame)
     {
         LinParseResult parsed = _ParseLinFrame(
-            data, out byte frameId, out int declaredLength, out ReadOnlySpan<byte> payload, out byte checksum, out byte checksumTypeBits);
+            data, out byte frameId, out int declaredLength, out ReadOnlySpan<byte> payload, out byte checksum,
+                out byte checksumTypeBits);
         if (parsed == LinParseResult.TooShort)
         {
             return _HandleSkip(
@@ -687,12 +725,15 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                 currentIndex);
         }
 
-        // Security: the declared length is a limit the input itself states, so a length above the protocol maximum is refused
-        // and named instead of being clamped into a plausible shorter frame. Rejected: clamping (a corrupt capture would
+        // Security: the declared length is a limit the input itself states, so a length above the protocol maximum is
+        // refused
+        // and named instead of being clamped into a plausible shorter frame. Rejected: clamping (a corrupt capture
+        // would
         // convert without a message). Residual risk: none; the frame is skipped and counted.
         if (parsed == LinParseResult.LengthAboveMaximum)
         {
-            return _HandleSkip(ExportErrorKind.MalformedData, _DescribeLinLengthAboveMaximum(declaredLength), currentIndex);
+            return _HandleSkip(ExportErrorKind.MalformedData, _DescribeLinLengthAboveMaximum(declaredLength),
+                currentIndex);
         }
 
         if (!_TryGetChannel(frame, out int channel))
@@ -711,7 +752,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
         FrameCount++;
 
-        // The advisory comes after the frame is counted and outside the try block, so a handler that throws is not mistaken
+        // The advisory comes after the frame is counted and outside the try block, so a handler that throws is not
+        // mistaken
         // for a write failure.
         if (parsed == LinParseResult.Truncated)
         {
@@ -723,7 +765,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
     /// <summary>
     /// Raises the advisory about a LIN frame that carries fewer data bytes than it declares (a capture cut by a snap
-    /// length), at most once per export. The frame is written with the bytes present, so it counts as written and is not
+    /// length), at most once per export. The frame is written with the bytes present, so it counts as written and is
+    /// not
     /// counted as skipped or as an error.
     /// </summary>
     /// <param name="declaredLength">The data byte count the DLT_LIN header declares.</param>
@@ -731,8 +774,10 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <param name="currentIndex">Index of the frame among the offered frames, for the event.</param>
     private void _ReportShortLinFrame(int declaredLength, int presentCount, int currentIndex)
     {
-        // Security: a silent cut would turn a truncated capture into a plausible shorter trace. One event per export tells
-        // the caller; rejected: one event per frame, which floods a session of cut frames (the PCAPNG exporter reports its
+        // Security: a silent cut would turn a truncated capture into a plausible shorter trace. One event per export
+        // tells
+        // the caller; rejected: one event per frame, which floods a session of cut frames (the PCAPNG exporter reports
+        // its
         // snap-length cut the same way). Residual risk: later cut frames are not named.
         if (_ShortLinFrameReported)
         {
@@ -753,7 +798,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// Handles a FlexRay frame (<see cref="LinkType.Flexray"/>).
     /// Parses the LINKTYPE_FLEXRAY binary format and writes the ASC FlexRay line.
     /// The channel (1 = A, 2 = B) is derived from the channel bit (bit 7) of the measurement header in byte 0 rather
-    /// than from the interface property, because the frame itself names the physical FlexRay channel it was captured on,
+    /// than from the interface property, because the frame itself names the physical FlexRay channel it was captured
+    /// on,
     /// whereas the interface channel is only a logical numbering of the capture source. Hence no
     /// <see cref="_TryGetChannel"/> call and no <c>Frame</c> parameter here.
     /// </summary>
@@ -789,8 +835,10 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
     /// <summary>
     /// Skips a frame whose line could not be written. An <see cref="IOException"/> is an output failure
-    /// (<see cref="ExportErrorKind.IoError"/>); any other exception, such as the line buffer limit or an argument error of the
-    /// line writer, is a formatting failure (<see cref="ExportErrorKind.SerializationError"/>), so a caller that retries on
+    /// (<see cref="ExportErrorKind.IoError"/>); any other exception, such as the line buffer limit or an argument error
+    /// of the
+    /// line writer, is a formatting failure (<see cref="ExportErrorKind.SerializationError"/>), so a caller that
+    /// retries on
     /// another target for an I/O error does not retry a frame that can never be formatted.
     /// </summary>
     /// <param name="ex">The exception of the line writer.</param>
@@ -855,13 +903,15 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         /// <summary>The frame holds every data byte its header declares.</summary>
         Complete,
 
-        /// <summary>The header declares more data bytes than the buffer holds (a capture cut by a snap length).</summary>
+        /// <summary>The header declares more data bytes than the buffer holds (a capture cut by a snap
+        /// length).</summary>
         Truncated,
 
         /// <summary>The buffer is shorter than the 8-byte SocketCAN header.</summary>
         TooShort,
 
-        /// <summary>The header declares more data bytes than the frame type can carry (FD above 64, classic above 8).</summary>
+        /// <summary>The header declares more data bytes than the frame type can carry (FD above 64, classic above
+        /// 8).</summary>
         CountAboveMaximum,
     }
 
@@ -871,7 +921,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         /// <summary>The frame holds every data byte its header declares.</summary>
         Complete,
 
-        /// <summary>The header declares more data bytes than the buffer holds (a capture cut by a snap length).</summary>
+        /// <summary>The header declares more data bytes than the buffer holds (a capture cut by a snap
+        /// length).</summary>
         Truncated,
 
         /// <summary>The buffer is shorter than the 8-byte DLT_LIN header.</summary>
@@ -922,9 +973,11 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// The ASC writer expects a DLC code (0–15) for CAN FD lines, so FD byte counts are
     /// converted via <see cref="BlfConstants.GetCanFdDlcFromPayloadByteCount"/>.
     /// <para>
-    /// A byte count above the protocol maximum (FD above 64, classic above 8) is corrupt and refused. A count within the
+    /// A byte count above the protocol maximum (FD above 64, classic above 8) is corrupt and refused. A count within
+    /// the
     /// maximum but above the bytes present is a cut capture: the payload holds the bytes present and the verdict is
-    /// <see cref="CanParseResult.Truncated"/>. A remote frame carries no data bytes by design, so it is never truncated.
+    /// <see cref="CanParseResult.Truncated"/>. A remote frame carries no data bytes by design, so it is never
+    /// truncated.
     /// </para>
     /// </remarks>
     /// <param name="data">The SocketCAN frame bytes.</param>
@@ -935,8 +988,10 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <param name="brs">The FD bit-rate-switch flag.</param>
     /// <param name="esi">The FD error-state indicator flag.</param>
     /// <param name="dlc">The bus DLC code (0-15) to write.</param>
-    /// <param name="declaredCount">The payload byte count the header declares (byte 4); 0 for a buffer that is too short.</param>
-    /// <param name="payload">The data bytes to write: the declared count, limited to the bytes present; empty for a remote
+    /// <param name="declaredCount">The payload byte count the header declares (byte 4); 0 for a buffer that is too
+    /// short.</param>
+    /// <param name="payload">The data bytes to write: the declared count, limited to the bytes present; empty for a
+    /// remote
     /// frame.</param>
     /// <returns>The verdict; <paramref name="payload"/> and <paramref name="dlc"/> are only meaningful for
     /// <see cref="CanParseResult.Complete"/> and <see cref="CanParseResult.Truncated"/>.</returns>
@@ -961,7 +1016,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
             return CanParseResult.TooShort;
         }
 
-        // Identifier word: bits 31-29 are the EFF/RTR/ERR flags, bits 28-0 the identifier (11-bit values sit in the low bits).
+        // Identifier word: bits 31-29 are the EFF/RTR/ERR flags, bits 28-0 the identifier (11-bit values sit in the low
+        // bits).
         // The mask drops the flags; EFF and RTR are read from the unmasked word.
         uint socketCanId = BinaryPrimitives.ReadUInt32BigEndian(data);
         rawCanId = socketCanId & 0x1FFFFFFF;
@@ -974,8 +1030,10 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         brs = (fdFlags & _SocketCanBrsFlag) != 0;
         esi = (fdFlags & _SocketCanEsiFlag) != 0;
 
-        // A declared count above the protocol maximum is refused (the caller names the limit). Below it, the count is limited
-        // to the bytes actually present: a capture cut by a snap length still exports the data it has, the caller reports that
+        // A declared count above the protocol maximum is refused (the caller names the limit). Below it, the count is
+        // limited
+        // to the bytes actually present: a capture cut by a snap length still exports the data it has, the caller
+        // reports that
         // once, and the slice below cannot run past the buffer even when the header lies about the length.
         declaredCount = payloadByteCount;
         int available = data.Length - _SocketCanHeaderSize;
@@ -998,14 +1056,16 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
                 : CanParseResult.Complete;
         }
 
-        // Classic CAN: byte 4 is the payload count (0-8). A bus DLC of 9-15 is kept in len8_dlc (byte 7), never in byte 4, so
+        // Classic CAN: byte 4 is the payload count (0-8). A bus DLC of 9-15 is kept in len8_dlc (byte 7), never in byte
+        // 4, so
         // a larger count is corrupt rather than a well-formed long-DLC frame.
         if (payloadByteCount > _MaxClassicCanDataLength)
         {
             return CanParseResult.CountAboveMaximum;
         }
 
-        // A remote frame carries the requested length in byte 4 but no payload bytes, so its DLC is byte 4, not the bytes
+        // A remote frame carries the requested length in byte 4 but no payload bytes, so its DLC is byte 4, not the
+        // bytes
         // present, and it is never truncated.
         int classicLen = Math.Min((int)payloadByteCount, available);
         payload = isRemote
@@ -1029,20 +1089,26 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <list type="bullet">
     /// <item>Byte 0: message format revision.</item>
     /// <item>Byte 4: DLC in bits 7-4, checksum type in bits 1-0 (1 = classic, 2 = enhanced).</item>
-    /// <item>Byte 5: protected identifier; the 6-bit frame id is recovered with <c>&amp; 0x3F</c> (with or without parity).</item>
+    /// <item>
+    /// Byte 5: protected identifier; the 6-bit frame id is recovered with <c>&amp; 0x3F</c> (with or without parity).
+    /// </item>
     /// <item>Byte 6: checksum.</item>
     /// <item>Bytes 8+: data payload.</item>
     /// </list>
     /// <para>
-    /// A declared length above the LIN maximum (8) is corrupt and refused. A length within the maximum but above the bytes
-    /// present is a cut capture: the payload holds the bytes present and the verdict is <see cref="LinParseResult.Truncated"/>.
-    /// A frame that holds every declared byte is <see cref="LinParseResult.Complete"/>; bytes after the declared length are
+    /// A declared length above the LIN maximum (8) is corrupt and refused. A length within the maximum but above the
+    /// bytes
+    /// present is a cut capture: the payload holds the bytes present and the verdict is
+    /// <see cref="LinParseResult.Truncated"/>.
+    /// A frame that holds every declared byte is <see cref="LinParseResult.Complete"/>; bytes after the declared length
+    /// are
     /// ignored.
     /// </para>
     /// </remarks>
     /// <param name="data">The DLT_LIN frame bytes.</param>
     /// <param name="frameId">The plain 6-bit frame id (protected-identifier parity bits removed).</param>
-    /// <param name="declaredLength">The data length the header declares (byte 4, bits 7-4; 0-15); 0 for a buffer that is too short.</param>
+    /// <param name="declaredLength">The data length the header declares (byte 4, bits 7-4; 0-15); 0 for a buffer that
+    /// is too short.</param>
     /// <param name="payload">The data bytes to write: the declared length, limited to the bytes present.</param>
     /// <param name="checksum">The checksum byte.</param>
     /// <param name="checksumTypeBits">The checksum-type bits: 1 = classic, 2 = enhanced, 0 = not stated.</param>
@@ -1051,7 +1117,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <see cref="LinParseResult.TooShort"/>).</returns>
     private static LinParseResult _ParseLinFrame(
         ReadOnlySpan<byte> data,
-        out byte frameId, out int declaredLength, out ReadOnlySpan<byte> payload, out byte checksum, out byte checksumTypeBits)
+        out byte frameId, out int declaredLength, out ReadOnlySpan<byte> payload, out byte checksum,
+            out byte checksumTypeBits)
     {
         frameId = 0;
         declaredLength = 0;
@@ -1069,10 +1136,14 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         checksum = data[6];
         checksumTypeBits = (byte)(data[4] & 0x03);
 
-        // The declared length is a 4-bit field (0-15) but a LIN frame carries 8 data bytes at most, so a larger value is a
-        // corrupt header that the caller refuses and names. Below the maximum the length is limited to the bytes present
-        // (a capture cut by a snap length still exports the data it has, and the caller reports that once), so the slice below
-        // cannot run past the buffer. The buffer holds at least the 8 header bytes (checked above), so the available count is
+        // The declared length is a 4-bit field (0-15) but a LIN frame carries 8 data bytes at most, so a larger value
+        // is a
+        // corrupt header that the caller refuses and names. Below the maximum the length is limited to the bytes
+        // present
+        // (a capture cut by a snap length still exports the data it has, and the caller reports that once), so the
+        // slice below
+        // cannot run past the buffer. The buffer holds at least the 8 header bytes (checked above), so the available
+        // count is
         // never negative.
         declaredLength = data[4] >> 4;
         if (declaredLength > _MaxLinDataLength)
@@ -1091,7 +1162,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// Parses a LINKTYPE_FLEXRAY binary frame.
     /// </summary>
     /// <remarks>
-    /// LINKTYPE_FLEXRAY layout (tcpdump DLT 210 / ISO 17458-2), parsed by <c>FlexRayLinkTypeFrame.TryParseDataFrame</c>:
+    /// LINKTYPE_FLEXRAY layout (tcpdump DLT 210 / ISO 17458-2), parsed by
+    /// <c>FlexRayLinkTypeFrame.TryParseDataFrame</c>:
     /// <list type="bullet">
     /// <item>Byte 0: Measurement header — bit 7 = Channel B, bits [6:0] = type index.</item>
     /// <item>Byte 1: Error flags (not exported to ASC).</item>
@@ -1105,7 +1177,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// <param name="cycle">The cycle counter (0-63).</param>
     /// <param name="headerCrc">The header CRC (11 bits).</param>
     /// <param name="payload">The data bytes, at most 254.</param>
-    /// <returns><see langword="false"/> when the buffer is no complete FlexRay data frame; the outputs are then default.</returns>
+    /// <returns><see langword="false"/> when the buffer is no complete FlexRay data frame; the outputs are then
+    /// default.</returns>
     private static bool _TryParseFlexRayFrame(
         ReadOnlySpan<byte> data,
         out byte channel, out ushort frameId, out byte cycle,
@@ -1138,11 +1211,13 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
     /// <summary>
     /// Resolves the channel number of the frame's interface once per interface, with the lookup shared with the BLF
-    /// exporter (<see cref="InterfaceChannelConverter.TryGetChannel"/>: <c>blf.channel</c>, <c>asc.channel</c>, a trailing
+    /// exporter (<see cref="InterfaceChannelConverter.TryGetChannel"/>: <c>blf.channel</c>, <c>asc.channel</c>, a
+    /// trailing
     /// number in the interface name). Falls back to channel 1 when the interface has no usable hint.
     /// </summary>
     /// <param name="frame">The frame whose interface to inspect.</param>
-    /// <param name="channel">Resolved channel number (also set when the result is <see langword="false"/>, for the message).</param>
+    /// <param name="channel">Resolved channel number (also set when the result is <see langword="false"/>, for the
+    /// message).</param>
     /// <returns><see langword="false"/> when the channel is negative and cannot be written to an ASC line.</returns>
     private bool _TryGetChannel(Frame frame, out int channel)
     {
@@ -1153,7 +1228,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
             return true;
         }
 
-        // Cache hit: no registry lookup and no property parsing per frame. Dictionary is safe here because the exporter is
+        // Cache hit: no registry lookup and no property parsing per frame. Dictionary is safe here because the exporter
+        // is
         // single-threaded (see the class remarks).
         if (_InterfaceChannels.TryGetValue((frame.Registry, frame.InterfaceId), out int cached))
         {
@@ -1163,7 +1239,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
         // Cache miss: resolve once. The fallback is cached too, so an interface without a usable hint is not re-parsed.
         // The property value is not range-checked by the converter. A negative channel would be written as "-3" in the
-        // channel column, which no ASC reader accepts, so such frames are rejected (the BLF exporter validates its channel
+        // channel column, which no ASC reader accepts, so such frames are rejected (the BLF exporter validates its
+        // channel
         // the same way). The upper end is not limited here: the ASC format fixes no common maximum for all bus types.
         channel = defaultChannel;
         if (frame.Registry.TryGet(frame.InterfaceId, out FrameInterfaceInfo? info)
@@ -1196,15 +1273,19 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// Single-use: do not reuse a builder after calling <see cref="Build"/>.
     /// </summary>
     /// <remarks>
-    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last call before
-    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no resource.
-    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder, because a
+    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last
+    /// call before
+    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no
+    /// resource.
+    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder,
+    /// because a
     /// second <c>Build</c> hands both exporters the same output.
     /// </remarks>
     public sealed class Builder
     {
         /// <summary>
-        /// Output target chosen by <see cref="ToFile"/>, <see cref="ToStream"/>, <see cref="ToStdout"/>, or <see cref="ToTarget"/>;
+        /// Output target chosen by <see cref="ToFile"/>, <see cref="ToStream"/>, <see cref="ToStdout"/>, or
+        /// <see cref="ToTarget"/>;
         /// <c>null</c> until set.
         /// </summary>
         private ExportOutput? _Output;
@@ -1234,7 +1315,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         /// </summary>
         /// <param name="path">Path of the file to create; relative paths resolve against the working directory.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or contains invalid path characters.</exception>
+        /// <exception cref="ArgumentException"><paramref name="path"/> is null, empty, or contains invalid path
+        /// characters.</exception>
         public Builder ToFile(string path)
         {
             _Output = ExportOutput.File(path);
@@ -1257,7 +1339,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         }
 
         /// <summary>
-        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its first frame
+        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its
+        /// first frame
         /// and never learns where it lands. Calling this method more than once replaces the previous output target.
         /// </summary>
         /// <param name="target">The target; a refused entry becomes an export error of the first frame.</param>
@@ -1349,8 +1432,10 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         }
 
         /// <summary>
-        /// Sets the number of fraction digits of the line timestamps: <see cref="MinTimestampDecimals"/> (6, microseconds,
-        /// the default and what CANoe writes) to <see cref="MaxTimestampDecimals"/> (9, nanoseconds). Values are rounded
+        /// Sets the number of fraction digits of the line timestamps: <see cref="MinTimestampDecimals"/> (6,
+        /// microseconds,
+        /// the default and what CANoe writes) to <see cref="MaxTimestampDecimals"/> (9, nanoseconds). Values are
+        /// rounded
         /// half up; 9 keeps the full nanosecond resolution of the source frames (the ASC reader keeps nine digits).
         /// </summary>
         /// <param name="decimals">Fraction digits, 6 to 9.</param>

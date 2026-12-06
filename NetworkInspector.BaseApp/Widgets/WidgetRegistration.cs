@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Widgets;
 
@@ -22,9 +23,11 @@ internal abstract class WidgetRegistration(WidgetType type)
     /// <param name="commands">The window's commands.</param>
     /// <param name="cancellationToken">Ends the wait for the popup (the page went away).</param>
     /// <returns>The command's answer, or null when the person cancelled the popup.</returns>
-    internal abstract Task<JsonCommandAnswer?> CreateAsync(PopupLauncher popups, ShellCommands commands, CancellationToken cancellationToken);
+    internal abstract Task<JsonCommandAnswer?> CreateAsync(PopupLauncher popups, ShellCommands commands,
+        CancellationToken cancellationToken);
 
-    /// <summary>The parameters of <c>widget.create</c>, written with <see cref="Utf8JsonWriter"/> (never by concatenation).</summary>
+    /// <summary>The parameters of <c>widget.create</c>, written with <see cref="Utf8JsonWriter"/> (never by
+    /// concatenation).</summary>
     /// <param name="typeId">The type.</param>
     /// <param name="state">The state as JSON.</param>
     /// <returns>The JSON.</returns>
@@ -48,7 +51,8 @@ internal abstract class WidgetRegistration(WidgetType type)
     }
 }
 
-/// <summary>The registration of a type with its view <typeparamref name="TComponent"/> and state <typeparamref name="TState"/>.</summary>
+/// <summary>The registration of a type with its view <typeparamref name="TComponent"/> and state
+/// <typeparamref name="TState"/>.</summary>
 /// <typeparam name="TComponent">The view.</typeparam>
 /// <typeparam name="TState">The state.</typeparam>
 /// <param name="type">The core type.</param>
@@ -60,11 +64,15 @@ internal sealed class WidgetRegistration<TComponent, TState>(WidgetType<TState> 
     private readonly WidgetType<TState> _Type = type;
 
     /// <inheritdoc/>
-    /// <exception cref="JsonException">A stored state that no longer fits <typeparamref name="TState"/>: the frame's boundary shows the
+    /// <exception cref="JsonException">A stored state that no longer fits <typeparamref name="TState"/>: the frame's
+    /// boundary shows the
     /// failure panel (the core checked the state at create and restore, so this is a defect).</exception>
-    /// <remarks>An empty state is the type's default state: a plain widget of a plugin whose kept states were not restored (the base's
-    /// <c>dashboard.restoreKept</c> was refused) has none. Security: the state is read with the strict options of the pipeline (unknown, duplicate, or
-    /// missing members refuse), never with lenient defaults, so a tampered layout file cannot smuggle values past the type. The read
+    /// <remarks>An empty state is the type's default state: a plain widget of a plugin whose kept states were not
+    /// restored (the base's
+    /// <c>dashboard.restoreKept</c> was refused) has none. Security: the state is read with the strict options of the
+    /// pipeline (unknown, duplicate, or
+    /// missing members refuse), never with lenient defaults, so a tampered layout file cannot smuggle values past the
+    /// type. The read
     /// runs inside the frame's error boundary, so a refusal fails this widget only.</remarks>
     internal override RenderFragment Render(WidgetId widget, string stateJson) => builder =>
     {
@@ -79,14 +87,16 @@ internal sealed class WidgetRegistration<TComponent, TState>(WidgetType<TState> 
     };
 
     /// <inheritdoc/>
-    internal override async Task<JsonCommandAnswer?> CreateAsync(PopupLauncher popups, ShellCommands commands, CancellationToken cancellationToken)
+    internal override async Task<JsonCommandAnswer?> CreateAsync(PopupLauncher popups, ShellCommands commands,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(popups);
         ArgumentNullException.ThrowIfNull(commands);
         TState state = _Type.DefaultState;
         if (_Type.CreationPopup is { } popup)
         {
-            PopupOutcome<TState> outcome = await popups.OpenAsync(popup, _Type.DefaultState, cancellationToken).ConfigureAwait(true);
+            PopupOutcome<TState> outcome = await popups.OpenAsync(popup, _Type.DefaultState, cancellationToken)
+                .ConfigureAwait(true);
             if (!outcome.Answered || outcome.Value is not { } answered)
             {
                 return null;
@@ -96,6 +106,7 @@ internal sealed class WidgetRegistration<TComponent, TState>(WidgetType<TState> 
         }
 
         JsonElement json = JsonSerializer.SerializeToElement(state, BaseJson.Options);
-        return await commands.RunAsync(WidgetCommands.Create.Name, CreateParameters(_Type.Id, json)).ConfigureAwait(true);
+        return await commands.RunAsync(WidgetCommands.Create.Name, CreateParameters(_Type.Id, json)).ConfigureAwait(
+            true);
     }
 }

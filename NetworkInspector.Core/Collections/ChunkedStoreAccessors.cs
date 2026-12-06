@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Collections;
 
@@ -12,7 +13,8 @@ namespace NetworkInspector.Core.Collections;
 public delegate int GetSortKey<T>(in T item);
 
 /// <summary>
-/// Returns a by-ref class field of a packed slot so <see cref="ChunkedAppendOnlyStore{T}.ReadVolatileRefField{TField}"/>
+/// Returns a by-ref class field of a packed slot so
+/// <see cref="ChunkedAppendOnlyStore{T}.ReadVolatileRefField{TField}"/>
 /// can <see cref="Volatile"/>-read the published location.
 /// </summary>
 /// <typeparam name="T">Packed entry type.</typeparam>

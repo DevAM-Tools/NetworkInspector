@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for the SOME/IP configuration compiler: services and versions, member kinds, the type graph, the name rule, name
+/// Tests for the SOME/IP configuration compiler: services and versions, member kinds, the type graph, the name rule,
+/// name
 /// collisions, duplicates, cycles, partial loading, invalid values, and that the shipped examples compile cleanly.
 /// </summary>
 internal sealed class SomeIpConfigCompilerTests
 {
-    private static (SomeIpCompiledModel Model, List<SettingsLoadWarning> Warnings) _Compile(string json, string prefix = "")
+    private static (SomeIpCompiledModel Model, List<SettingsLoadWarning> Warnings) _Compile(string json, string prefix =
+        "")
     {
         List<SettingsLoadWarning> warnings = [];
         using MemoryStream stream = new(Encoding.UTF8.GetBytes(json));
@@ -35,7 +38,8 @@ internal sealed class SomeIpConfigCompilerTests
         [.. model.Sites.ToArray().Select(static site => site.RegisteredName)];
 
     private static bool _Mentions(List<SettingsLoadWarning> warnings, string first, string second) =>
-        warnings.Any(w => w.Message.Contains(first, StringComparison.Ordinal) && w.Message.Contains(second, StringComparison.Ordinal));
+        warnings.Any(w => w.Message.Contains(first, StringComparison.Ordinal) && w.Message.Contains(second,
+            StringComparison.Ordinal));
 
     #region Services and members
 
@@ -54,8 +58,10 @@ internal sealed class SomeIpConfigCompilerTests
         await Assert.That(warnings.Count).IsEqualTo(0);
         await Assert.That(model.Services.Length).IsEqualTo(2);
         await Assert.That(v2 && v1).IsTrue();
-        await Assert.That(model.Services.Span[index2].Members.Span[model.Services.Span[index2].MemberById[1]].Name).IsEqualTo("New");
-        await Assert.That(model.Services.Span[index1].Members.Span[model.Services.Span[index1].MemberById[1]].Name).IsEqualTo("Old");
+        await Assert.That(model.Services.Span[index2].Members.Span[model.Services.Span[index2].MemberById[1]].Name)
+            .IsEqualTo("New");
+        await Assert.That(model.Services.Span[index1].Members.Span[model.Services.Span[index1].MemberById[1]].Name)
+            .IsEqualTo("Old");
         await Assert.That(v3).IsFalse();
         await Assert.That(anyName).IsTrue();
         await Assert.That(name).IsEqualTo("Svc");
@@ -106,7 +112,8 @@ internal sealed class SomeIpConfigCompilerTests
                 "4": { "name": "speed", "type_reference": "speed" } } }
             """;
 
-        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(_Method(1, "Get", "[]", "[\"message\"]"), Types)));
+        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(_Method(1, "Get", "[]",
+            "[\"message\"]"), Types)));
 
         SomeIpMemberInfo member = model.Services.Span[0].Members.Span[0];
         List<SomeIpTypeCategory> categories = [.. model.Types.ToArray().Select(static t => t.Category)];
@@ -198,7 +205,8 @@ internal sealed class SomeIpConfigCompilerTests
             _Method(1, "SetTemperature", "[ { \"name\": \"request\", \"type_reference\": \"temperature_request\" } ]"),
             _Method(2, "_private1"));
 
-        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(members, _TemperatureTypes, name: "ClimateControl", major: 2)));
+        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(members,
+            _TemperatureTypes, name: "ClimateControl", major: 2)));
 
         List<string> names = _Names(model);
         await Assert.That(warnings.Count).IsEqualTo(0);
@@ -230,7 +238,8 @@ internal sealed class SomeIpConfigCompilerTests
             _Method(5, "R", "[ { \"name\": \"rows\", \"type_reference\": \"rows_t\" } ]"),
             _Method(6, "B", "[ { \"name\": \"flags\", \"type_reference\": \"flags_t\" } ]"));
 
-        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(members, Types, name: "S")));
+        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(members, Types,
+            name: "S")));
 
         List<string> names = _Names(model);
         await Assert.That(warnings.Count).IsEqualTo(0);
@@ -245,7 +254,8 @@ internal sealed class SomeIpConfigCompilerTests
         }
 
         // The getter request has no site: a getter asks for the value and carries none.
-        SomeIpMemberInfo getter = model.Services.Span[0].Members.ToArray().Single(static m => m.Kind == SomeIpMemberKind.FieldGetter);
+        SomeIpMemberInfo getter = model.Services.Span[0].Members.ToArray().Single(static m => m.Kind == SomeIpMemberKind
+            .FieldGetter);
         await Assert.That(getter.In.SitesCount).IsEqualTo(0);
         await Assert.That(getter.Segment).IsEqualTo("F_get");
     }
@@ -269,7 +279,8 @@ internal sealed class SomeIpConfigCompilerTests
     [Arguments("Door.Front")]
     public async Task AServiceNameThatBreaksTheSegmentRuleIsRefused(string name)
     {
-        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(_Method(1, "Get"), name: name)));
+        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(_Method(1, "Get"),
+            name: name)));
 
         await Assert.That(warnings.Count).IsEqualTo(1);
         await Assert.That(model.Services.Length).IsEqualTo(0);
@@ -302,7 +313,8 @@ internal sealed class SomeIpConfigCompilerTests
         SomeIpServiceInfo service = model.Services.Span[0];
         await Assert.That(warnings.Count).IsEqualTo(2);
         await Assert.That(service.MemberById.ContainsKey(1)).IsFalse();
-        await Assert.That(model.Sites.Span[service.Members.Span[service.MemberById[2]].In.SitesStart].Defect).Contains("a.b");
+        await Assert.That(model.Sites.Span[service.Members.Span[service.MemberById[2]].In.SitesStart].Defect).Contains(
+            "a.b");
     }
 
     [Test]
@@ -310,7 +322,8 @@ internal sealed class SomeIpConfigCompilerTests
     {
         const string Types = """{ "category": "structure", "name": "rec", "members": [ { "name": "a", "type_reference": "uint8" }, { "name": "zone-id", "type_reference": "uint8" } ] }""";
 
-        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(_Method(1, "Get", "[ { \"name\": \"p\", \"type_reference\": \"rec\" } ]"), Types)));
+        (SomeIpCompiledModel model, List<SettingsLoadWarning> warnings) = _Compile(_File(_Service(_Method(1, "Get", "[ { \"name\": \"p\", \"type_reference\": \"rec\" } ]"),
+            Types)));
 
         SomeIpUsageSite parameter = model.Sites.Span[model.Services.Span[0].Members.Span[0].In.SitesStart];
         SomeIpUsageSite broken = model.Sites.Span[parameter.ChildrenStart + 1];
@@ -345,7 +358,8 @@ internal sealed class SomeIpConfigCompilerTests
             ", ",
             """{ "kind": "field", "name": "Fan", "get_id": 3, "type_reference": "uint8" }""",
             _Method(4, "Fan_get"));
-        (SomeIpCompiledModel accessor, List<SettingsLoadWarning> accessorWarnings) = _Compile(_File(_Service(withField)));
+        (SomeIpCompiledModel accessor, List<SettingsLoadWarning> accessorWarnings) = _Compile(_File(_Service(
+            withField)));
 
         await Assert.That(methodWarnings.Count).IsEqualTo(1);
         await Assert.That(_Mentions(methodWarnings, "methods[1]", "methods[0]")).IsTrue();
@@ -445,7 +459,8 @@ internal sealed class SomeIpConfigCompilerTests
         await Assert.That(warnings.Count).IsEqualTo(0);
         await Assert.That(_Names(model).Contains(expected)).IsTrue();
         await Assert.That(service.Path.EndsWith("ClimateControl.v2", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(service.Members.Span[0].Path).IsEqualTo(expected[..expected.IndexOf(".req.", StringComparison.Ordinal)]);
+        await Assert.That(service.Members.Span[0].Path).IsEqualTo(expected[..expected.IndexOf(".req.", StringComparison
+            .Ordinal)]);
         await Assert.That(service.GroupName).IsEqualTo("someip.payload.ClimateControl.v2");
         await Assert.That(service.Members.Span[0].GroupName).IsEqualTo("someip.payload.ClimateControl.v2.SetTemperature");
     }
@@ -497,7 +512,8 @@ internal sealed class SomeIpConfigCompilerTests
         await Assert.That(warnings.Count(static w => w.Message.Contains("repeats methods[0]", StringComparison.Ordinal))).IsEqualTo(2);
         await Assert.That(model.Services.Length).IsEqualTo(1);
         await Assert.That(service.Members.Span[service.MemberById[1]].Name).IsEqualTo("First");
-        await Assert.That(model.Types.Span[model.Sites.Span[service.Members.Span[0].In.SitesStart].TypeIndex].Primitive).IsEqualTo(SomeIpPrimitive.UInt8);
+        await Assert.That(model.Types.Span[model.Sites.Span[service.Members.Span[0].In.SitesStart].TypeIndex].Primitive)
+            .IsEqualTo(SomeIpPrimitive.UInt8);
     }
 
     [Test]
@@ -517,7 +533,8 @@ internal sealed class SomeIpConfigCompilerTests
 
         SomeIpMemberInfo member = model.Services.Span[0].Members.Span[0];
         SomeIpUsageSite[] sites = model.Sites.ToArray();
-        SomeIpTypeCategory CategoryOf(int offset) => model.Types.Span[sites[member.Out.SitesStart + offset].TypeIndex].Category;
+        SomeIpTypeCategory CategoryOf(int offset) => model.Types.Span[sites[member.Out.SitesStart + offset].TypeIndex]
+            .Category;
         await Assert.That(warnings.Count).IsEqualTo(2);
         await Assert.That(_Mentions(warnings, "'A'", "'B'")).IsTrue();
         await Assert.That(_Mentions(warnings, "'X'", "'Y'")).IsTrue();
@@ -585,7 +602,8 @@ internal sealed class SomeIpConfigCompilerTests
     [Arguments("type", """{ "category": "base_type", "name": "t", "type_reference": "uint8", "lookup_values": { "-1": "x" } }""", "lookup key '-1'")]
     [Arguments("type", """{ "category": "base_type", "name": "t", "type_reference": "uint8", "size_of_length": 2 }""", "size_of_length")]
     [Arguments("type", """{ "category": "union", "name": "t", "members": { "0": { "type_reference": "uint8" } } }""", "member key '0'")]
-    public async Task AnInvalidValueIsOneWarningNamingTheNodeAndTheRuleAndTheRestLoads(string kind, string node, string expected)
+    public async Task AnInvalidValueIsOneWarningNamingTheNodeAndTheRuleAndTheRestLoads(string kind, string node,
+        string expected)
     {
         string service = kind == "service"
             ? node
@@ -735,11 +753,13 @@ internal sealed class SomeIpConfigCompilerTests
     public async Task TheSchemaVersionOfEveryExampleHasTheMajorTheLoaderSupports()
     {
         foreach (string path in ShippedConfigFixture.AllExamplePaths()
-            .Where(static p => p.Contains(Invariant($"{Path.DirectorySeparatorChar}someip{Path.DirectorySeparatorChar}"), StringComparison.Ordinal)))
+            .Where(static p => p.Contains(Invariant($"{Path.DirectorySeparatorChar}someip{Path.DirectorySeparatorChar}"),
+                StringComparison.Ordinal)))
         {
             using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
             string version = document.RootElement.GetProperty("schema_version").GetString()!;
-            await Assert.That(version.Split('.')[0]).IsEqualTo(SomeIpConfigLoader.SupportedMajorVersion.ToString(CultureInfo.InvariantCulture));
+            await Assert.That(version.Split('.')[0]).IsEqualTo(SomeIpConfigLoader.SupportedMajorVersion.ToString(
+                CultureInfo.InvariantCulture));
         }
     }
 
@@ -752,7 +772,8 @@ internal sealed class SomeIpConfigCompilerTests
         int variants = 0;
         List<string> failures = [];
         foreach (string path in ShippedConfigFixture.AllExamplePaths()
-            .Where(static p => p.Contains(Invariant($"{Path.DirectorySeparatorChar}someip{Path.DirectorySeparatorChar}"), StringComparison.Ordinal)))
+            .Where(static p => p.Contains(Invariant($"{Path.DirectorySeparatorChar}someip{Path.DirectorySeparatorChar}"),
+                StringComparison.Ordinal)))
         {
             string text = File.ReadAllText(path);
             int slots = _CountSlots(System.Text.Json.Nodes.JsonNode.Parse(text)!);
@@ -816,7 +837,8 @@ internal sealed class SomeIpConfigCompilerTests
         return count;
     }
 
-    /// <summary>Mutates the slot with the given pre-order index (the order <see cref="_CountSlots"/> counts in).</summary>
+    /// <summary>Mutates the slot with the given pre-order index (the order <see cref="_CountSlots"/> counts
+    /// in).</summary>
     private static bool _Mutate(System.Text.Json.Nodes.JsonNode node, int target, string mutation)
     {
         int index = 0;

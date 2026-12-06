@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The page contract: the application's start page, a hidden base page, and the page row of <c>ui.pages</c>.</summary>
+/// <summary>The page contract: the application's start page, a hidden base page, and the page row of
+/// <c>ui.pages</c>.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class PageContractTests : JourneyTest
 {
@@ -25,11 +27,13 @@ public sealed class PageContractTests : JourneyTest
         await Assert.That(counter.GetProperty("title").GetString()).IsEqualTo("Counter");
         await Assert.That(counter.GetProperty("icon").GetString()).IsEqualTo("sample.flask");
         await Assert.That(counter.GetProperty("place").GetString()).IsEqualTo("application");
-        await Assert.That(counter.GetProperty("parameters").EnumerateArray().Select(static name => name.GetString() ?? string.Empty)).IsEquivalentTo(["instance"]);
+        await Assert.That(counter.GetProperty("parameters").EnumerateArray().Select(static name => name.GetString() ?? string
+            .Empty)).IsEquivalentTo(["instance"]);
     }
 }
 
-/// <summary>A page removed while open: every window goes to the start page with a notice; menus and page lists follow.</summary>
+/// <summary>A page removed while open: every window goes to the start page with a notice; menus and page lists
+/// follow.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class PageDynamicTests : JourneyTest
 {
@@ -66,7 +70,8 @@ public sealed class PageDynamicTests : JourneyTest
     }
 }
 
-/// <summary>Navigation by an agent reaches every window; unknown pages list the ids; deep links and middle clicks work.</summary>
+/// <summary>Navigation by an agent reaches every window; unknown pages list the ids; deep links and middle clicks
+/// work.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class PageNavigateTests : JourneyTest
 {
@@ -91,7 +96,8 @@ public sealed class PageNavigateTests : JourneyTest
         await Assertions.Expect(deep.Locator(".counter-title")).ToHaveTextAsync("Counter 2");
         await fresh.CloseAsync();
 
-        IPage tab = await Context.RunAndWaitForPageAsync(() => Shells.Entry(Page, "messages").ClickAsync(new() { Button = MouseButton.Middle }));
+        IPage tab = await Context.RunAndWaitForPageAsync(() => Shells.Entry(Page, "messages").ClickAsync(new() { Button =
+            MouseButton.Middle }));
         await tab.WaitForURLAsync("**/messages");
 
         JsonElement error = nope.RootElement.GetProperty("error");
@@ -147,8 +153,10 @@ public sealed class PageFaultTests : JourneyTest
 }
 
 /// <summary>Identity facts and the Welcome and About pages.</summary>
-/// <remarks>Host effect: Contained (the sample in the test process, headless Edge); Copy info writes the in-page clipboard stand-in
-/// (<see cref="PageClipboard"/>), never the person's clipboard. Hooks of About: Components/Pages/AboutPage.razor (about-rows,
+/// <remarks>Host effect: Contained (the sample in the test process, headless Edge); Copy info writes the in-page
+/// clipboard stand-in
+/// (<see cref="PageClipboard"/>), never the person's clipboard. Hooks of About: Components/Pages/AboutPage.razor
+/// (about-rows,
 /// copy-preview, copy-program-info, about-license, the part id licenses).</remarks>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class WelcomeAboutTests : JourneyTest
@@ -161,7 +169,8 @@ public sealed class WelcomeAboutTests : JourneyTest
         await Shells.WaitSettledAsync(sample);
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
 
-        // The title is the identity's display name; under load the interactive head can paint it a moment after the shell.
+        // The title is the identity's display name; under load the interactive head can paint it a moment after the
+        // shell.
         await Assertions.Expect(Page).ToHaveTitleAsync("Sample Application");
         string title = await Page.TitleAsync();
         using JsonDocument status = JsonDocument.Parse(await sample.Http.GetStringAsync(new Uri("/api/status", UriKind.Relative)));
@@ -169,12 +178,14 @@ public sealed class WelcomeAboutTests : JourneyTest
             ? result
             : status.RootElement;
         string version = app.GetProperty("version").GetString()!;
-        string? informational = FileVersionInfo.GetVersionInfo(Path.ChangeExtension(RunningSample.AppPath("SampleApplicationPath"), ".dll")).ProductVersion;
+        string? informational = FileVersionInfo.GetVersionInfo(Path.ChangeExtension(RunningSample.AppPath("SampleApplicationPath"), ".dll"))
+            .ProductVersion;
         await Shells.OpenFromRailAsync(Page, "about");
         string rows = await Page.Locator("[data-test=about-rows]").InnerTextAsync();
         string pluginRows = await Shells.RunAsync(sample, "plugins.list", "{\"pageSize\":100}");
 
-        // The default settings folder carries the identity's folder name: the attach record of this instance lives below it.
+        // The default settings folder carries the identity's folder name: the attach record of this instance lives
+        // below it.
         string record = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SampleApplication", "run",
             Invariant($"{sample.ProcessId}-{sample.Root.Port}.json"));
 
@@ -200,7 +211,8 @@ public sealed class WelcomeAboutTests : JourneyTest
         _ = await Shells.RunAsync(sample, "ui.navigate", "{\"page\":\"welcome\"}");
         await Shells.ExpectShownAsync(Page, "welcome");
 
-        // The display name as heading, the sample's and the sample plugin's content, and the agent card with the printed address.
+        // The display name as heading, the sample's and the sample plugin's content, and the agent card with the
+        // printed address.
         ILocator welcome = Page.Locator("[data-test=welcome-page]");
         await Assertions.Expect(welcome.Locator(".ni-welcome-title")).ToHaveTextAsync("Sample Application");
         await Assertions.Expect(welcome.Locator("[data-test=sample-welcome]")).ToBeVisibleAsync();
@@ -224,7 +236,8 @@ public sealed class WelcomeAboutTests : JourneyTest
     {
         await using UiSample sample = await Shells.StartAcceptedAsync();
         await Shells.WaitSettledAsync(sample);
-        string version = (await _StatusAsync(sample)).GetProperty("version").GetString()!; // app.status always names the version
+        string version = (await _StatusAsync(sample)).GetProperty("version")
+            .GetString()!; // app.status always names the version
         NetworkInspector.Licensing.LicenseEntry application = Licenses.LicenseHooks.SampleApplicationEntry();
         await PageClipboard.InstallAsync(Context);
         await Page.SetViewportSizeAsync(1280, 900);
@@ -232,7 +245,8 @@ public sealed class WelcomeAboutTests : JourneyTest
         await Shells.OpenFromRailAsync(Page, "about");
         ILocator about = Page.Locator("[data-test=about-page]");
 
-        // The program card: name, version, runtime and system, start mode, the license state with sha256 once before the short hash,
+        // The program card: name, version, runtime and system, start mode, the license state with sha256 once before
+        // the short hash,
         // the application's rows, and the plugin counts with each plugin's state.
         await Assertions.Expect(about.Locator("[data-test=sample-about]")).ToBeVisibleAsync();
         string card = await about.Locator("[data-test=about-rows]").InnerTextAsync();
@@ -270,7 +284,8 @@ public sealed class WelcomeAboutTests : JourneyTest
         await Assert.That(copied).IsEqualTo(shown);
         await Assert.That(copied).Contains("Version: " + version);
         await Assert.That(copied).Contains("Runtime: .NET");
-        await Assert.That(licenseText).Contains(_Words(application.Text)[..Math.Min(80, _Words(application.Text).Length)]);
+        await Assert.That(licenseText).Contains(_Words(application.Text)[..Math.Min(80, _Words(application.Text)
+            .Length)]);
         await Assert.That(componentsFollow).IsTrue();
     }
 
@@ -286,7 +301,8 @@ public sealed class WelcomeAboutTests : JourneyTest
         return app.Clone();
     }
 
-    /// <summary>The text with every run of white space as one space, trimmed: a license text compares the same whether its hard line
+    /// <summary>The text with every run of white space as one space, trimmed: a license text compares the same whether
+    /// its hard line
     /// breaks became paragraphs or spaces.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The words.</returns>

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
-/// Heuristic parser that recognizes a sample payload in TCP data on any port. TCP consults its heuristic table only when port
-/// dispatch did not consume the payload, so protocols with a port registration keep priority. Stateless and thread-safe.
+/// Heuristic parser that recognizes a sample payload in TCP data on any port. TCP consults its heuristic table only
+/// when port
+/// dispatch did not consume the payload, so protocols with a port registration keep priority. Stateless and
+/// thread-safe.
 /// </summary>
 /// <param name="protocolId">The sample protocol this parser identifies.</param>
 internal sealed class SampleHeuristicParser(ProtocolId protocolId) : IHeuristicParser

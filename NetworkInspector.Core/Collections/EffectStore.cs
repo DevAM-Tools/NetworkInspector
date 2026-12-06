@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Collections;
 
@@ -90,7 +91,8 @@ public sealed class EffectStore<TEffect> where TEffect : struct
     /// <summary>Default chunk shift: 2^14 = 16 384 rows per inner array.</summary>
     private const int _DefaultChunkShift = 14;
 
-    /// <summary>Packed rows in ascending packet-id order; owns chunking, growth, and publication of the row count.</summary>
+    /// <summary>Packed rows in ascending packet-id order; owns chunking, growth, and publication of the row
+    /// count.</summary>
     private readonly ChunkedAppendOnlyStore<Entry> _Entries;
 
     /// <summary>
@@ -186,7 +188,9 @@ public sealed class EffectStore<TEffect> where TEffect : struct
                 {
                     throw new InvalidOperationException(
                         "Effect rows must be recorded in non-decreasing packet-id order. "
-                        + Invariant($"Tail is {tail.PacketId.ToString(CultureInfo.InvariantCulture)}, got {packetId.ToString(CultureInfo.InvariantCulture)}."));
+                        + Invariant(
+                            $"Tail is {tail.PacketId}, "
+                            + $"got {packetId}."));
                 }
 
                 // Same packet: add a nested layer to the existing row instead of a new row, so the row id stays unique
@@ -238,10 +242,12 @@ public sealed class EffectStore<TEffect> where TEffect : struct
     {
         // Locate the row. The key-extractor is a static lambda, so the compiler caches the delegate and a lookup
         // allocates nothing (replays run for every re-parse of every packet).
-        // Entry is ISortKeyed (SortKey = PacketId); the extension caches one static getter per entry type, so this allocates nothing.
+        // Entry is ISortKeyed (SortKey = PacketId); the extension caches one static getter per entry type, so this
+        // allocates nothing.
         int index = _Entries.BinarySearch(packetId);
         // Search can race a clear and refill. Read the id, effect and chain head from one retained slot.
-        // The writer never rewrites its id or inline effect. The acquire pairs with publication of immutable layer nodes.
+        // The writer never rewrites its id or inline effect. The acquire pairs with publication of immutable layer
+        // nodes.
         ref readonly Entry entry = ref _Entries.PublishedSlotOrNull(index);
         if (Unsafe.IsNullRef(in entry) || entry.PacketId != packetId)
         {
@@ -270,14 +276,18 @@ public sealed class EffectStore<TEffect> where TEffect : struct
     }
 
     /// <summary>
-    /// Drops all recorded effects. A concurrent <see cref="TryGet"/> may finish reading an already acquired row or miss.
+    /// Drops all recorded effects. A concurrent <see cref="TryGet"/> may finish reading an already acquired row or
+    /// miss.
     /// Must run while ingest is idle.
     /// </summary>
-    /// <exception cref="InvalidOperationException">A <see cref="Record"/> runs at the same time (misuse; ingest must be idle).</exception>
+    /// <exception cref="InvalidOperationException">A <see cref="Record"/> runs at the same time (misuse; ingest must be
+    /// idle).</exception>
     public void Clear()
     {
-        // Same misuse detector as Record: an overlap would throw out of Record (its tail row vanishes between the count read and
-        // the row access) or link a nested layer into the replaced generation, where it is lost. Failing loudly beats both.
+        // Same misuse detector as Record: an overlap would throw out of Record (its tail row vanishes between the count
+        // read and
+        // the row access) or link a nested layer into the replaced generation, where it is lost. Failing loudly beats
+        // both.
         if (Interlocked.CompareExchange(ref _RecordGate, 1, 0) != 0)
         {
             throw new InvalidOperationException("Clear must not overlap Record.");

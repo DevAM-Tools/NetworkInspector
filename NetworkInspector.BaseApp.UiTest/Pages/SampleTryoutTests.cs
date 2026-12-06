@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using JsonNode = System.Text.Json.Nodes.JsonNode;
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The sample as the place to try every base feature: its own plugin loads without configuration, the one Demo page creates
-/// messages, runs jobs, and stacks popups, also on a phone, the Gallery shows every base component, and the developer page shows what
+/// <summary>The sample as the place to try every base feature: its own plugin loads without configuration, the one Demo
+/// page creates
+/// messages, runs jobs, and stacks popups, also on a phone, the Gallery shows every base component, and the developer
+/// page shows what
 /// an agent reads.</summary>
-/// <remarks>The in-process sample finds its application folder <c>plugins/sample</c> next to this test assembly: the test project's
+/// <remarks>The in-process sample finds its application folder <c>plugins/sample</c> next to this test assembly: the
+/// test project's
 /// build copies the sample plugin there, as the sample's build does next to its executable.</remarks>
 [Category("Slow")] // Slow by design: a browser and in-process samples with plugins.
 public sealed class SampleTryoutTests : JourneyTest
@@ -22,7 +26,8 @@ public sealed class SampleTryoutTests : JourneyTest
         await Page.SetViewportSizeAsync(1280, 900);
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         await Assertions.Expect(Page.Locator("[data-test=license-popup]")).ToBeVisibleAsync();
-        // Each popup entry as "{package or name} {version} ": a plugin line shows its UI name with its package id as the name's tooltip.
+        // Each popup entry as "{package or name} {version} ": a plugin line shows its UI name with its package id as
+        // the name's tooltip.
         IReadOnlyList<string> licenses = await Page.Locator("[data-test=license-popup] [data-test=license-entry]").EvaluateAllAsync<string[]>(
             "all => all.map(e => { const n = e.querySelector('[data-field=name]'); return (n.dataset.tip || n.textContent.trim()) + ' '"
             + " + e.querySelector('[data-field=version]').textContent.trim() + ' '; })");
@@ -87,7 +92,9 @@ public sealed class SampleTryoutTests : JourneyTest
     internal static readonly string[] GalleryComponents = ["IconButton", "Badge", "Card", "Toolbar", "ToolRow", "MenuBar", "Popover", "Tooltip",
         "BusyPulse", "PasteButton", "VirtualList", "DetailsPanel", "EntryList", "ContextMenu", "ConfirmPopup", "OptionForm", "FileBrowser"];
 
-    /// <summary>For a section of the Demo page: <c>[whether the page scrolls sideways, the widest right edge of its buttons, the
+    /// <summary>
+    /// For a section of the Demo page: <c>[whether the page scrolls sideways, the widest right edge of its buttons,
+    /// the
     /// viewport width]</c>, in CSS pixels.</summary>
     private const string _SectionFitScript = """
         (section) => [document.documentElement.scrollWidth > window.innerWidth ? 1 : 0,
@@ -141,7 +148,8 @@ public sealed class SampleTryoutTests : JourneyTest
             && jobs.Any(static job => job.GetProperty("uiName").GetString() == "Very long status"
                 && job.TryGetProperty("statusShortened", out JsonElement mark) && mark.ValueKind == JsonValueKind.String));
 
-        // Popups: three stacked page popups on the Demo page, the trail names all three; then a widget popup on the dashboard.
+        // Popups: three stacked page popups on the Demo page, the trail names all three; then a widget popup on the
+        // dashboard.
         await Page.Locator("[data-test=demo-popup-stack]").ClickAsync();
         ILocator popups = Page.Locator("[data-test=popup-layer] .ni-popup");
         await Assertions.Expect(popups).ToHaveCountAsync(3);
@@ -182,7 +190,8 @@ public sealed class SampleTryoutTests : JourneyTest
         foreach ((string type, string text) in new[] { ("info", "Info from the Messages demo"), ("warning", "Warning from the Messages demo"),
             ("error", "Error from the Messages demo"), ("error", "Error with an exception from the Messages demo") })
         {
-            await Assert.That(messages.Count(message => message.Type == type && message.Text == text)).IsEqualTo(1).Because(text);
+            await Assert.That(messages.Count(message => message.Type == type && message.Text == text)).IsEqualTo(1)
+                .Because(text);
         }
 
         await Assert.That(jobs.Any(static job => job.GetProperty("uiName").GetString() == "Count to 100"
@@ -190,14 +199,17 @@ public sealed class SampleTryoutTests : JourneyTest
         await Assert.That(jobs.Any(static job => job.GetProperty("uiName").GetString() == "Failing demo"
             && job.GetProperty("state").GetString() == "failed")).IsTrue();
         await Assert.That(jobs.Any(static job => job.GetProperty("uiName").GetString() == "Very long status"
-            && job.TryGetProperty("statusShortened", out JsonElement mark) && mark.GetString()!.Contains("characters kept", StringComparison.Ordinal)))
+            && job.TryGetProperty("statusShortened", out JsonElement mark) && mark.GetString()!.Contains("characters kept", StringComparison
+                .Ordinal)))
             .IsTrue().Because(string.Join(" | ", jobs.Select(static job => job.GetProperty("uiName").GetString())));
         await Assert.That(types).IsEquivalentTo(["sample.rename", "base.confirm", "base.fileBrowser"], CollectionOrdering.Matching);
         await Assert.That(trail).IsEqualTo(string.Join(" › ", titles));
-        await Assert.That(cards).IsEquivalentTo(GalleryComponents.Select(static name => name + "=" + name), CollectionOrdering.Matching);
+        await Assert.That(cards).IsEquivalentTo(GalleryComponents.Select(static name => name + "=" + name),
+            CollectionOrdering.Matching);
     }
 
-    /// <summary>The messages of <c>messages.list</c> once at least <paramref name="count"/> came from the Messages section; bounded,
+    /// <summary>The messages of <c>messages.list</c> once at least <paramref name="count"/> came from the Messages
+    /// section; bounded,
     /// 10 s.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="count">How many messages whose text names the Messages demo the test waits for.</param>
@@ -220,19 +232,22 @@ public sealed class SampleTryoutTests : JourneyTest
         }
     }
 
-    /// <summary>The entries of <c>jobs.list</c> once <paramref name="done"/> holds for them; bounded, 15 s (the failing job fails after
+    /// <summary>The entries of <c>jobs.list</c> once <paramref name="done"/> holds for them; bounded, 15 s (the failing
+    /// job fails after
     /// three steps of 100 ms; the long-status job reports at its start).</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="done">Whether the entries show what the test waits for.</param>
     /// <returns>The entries, cloned out of the answer.</returns>
     /// <remarks>Polls: the jobs run in the application; REST has no event of a job's change.</remarks>
-    private static async Task<IReadOnlyList<JsonElement>> _JobsAsync(ISampleRun sample, Func<IReadOnlyList<JsonElement>, bool> done)
+    private static async Task<IReadOnlyList<JsonElement>> _JobsAsync(ISampleRun sample, Func<IReadOnlyList<JsonElement>,
+        bool> done)
     {
         Stopwatch watch = Stopwatch.StartNew();
         while (true)
         {
             using JsonDocument list = JsonDocument.Parse(await Shells.RunAsync(sample, "jobs.list", "{\"pageSize\":100}"));
-            JsonElement[] jobs = [.. list.RootElement.GetProperty("entries").EnumerateArray().Select(static job => job.Clone())];
+            JsonElement[] jobs = [.. list.RootElement.GetProperty("entries").EnumerateArray().Select(static job => job
+                .Clone())];
             if (done(jobs) || watch.Elapsed > TimeSpan.FromSeconds(15))
             {
                 return jobs;
@@ -247,7 +262,8 @@ public sealed class SampleTryoutTests : JourneyTest
 
     #region Developer page
 
-    /// <remarks>The link to the debugging guide is checked by its address and its new-tab form, not followed: following it would open
+    /// <remarks>The link to the debugging guide is checked by its address and its new-tab form, not followed: following
+    /// it would open
     /// a tab of the repository on the web.</remarks>
     [Test, Property("Card", "TEST-BASE-SAMPLE-DEVPAGE")]
     public async Task DeveloperPageShowsTheFacts()
@@ -296,7 +312,8 @@ public sealed class SampleTryoutTests : JourneyTest
         await Shells.ExpectShownAsync(Page, "developer");
         IReadOnlyList<string> replayed = await _ReplayedAsync(sample, replayable.Length);
 
-        await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(shownState), JsonNode.Parse(restState))).IsTrue().Because(shownState + " ≠ " + restState);
+        await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(shownState), JsonNode.Parse(restState))).IsTrue().Because(
+            shownState + " ≠ " + restState);
         await Assert.That(logPath).StartsWith(Path.Combine(sample.SettingsPath, "logs") + Path.DirectorySeparatorChar);
         await Assert.That(logPath).EndsWith(".log");
         await Assert.That(levelBefore).IsEqualTo("warning");
@@ -309,7 +326,9 @@ public sealed class SampleTryoutTests : JourneyTest
         await Assert.That(guideTarget).IsEqualTo("_blank");
     }
 
-    /// <summary>The address of the debugging guide in the repository. Sync: <c>DeveloperPage.GuideLink</c> of the sample (internal
+    /// <summary>
+    /// The address of the debugging guide in the repository. Sync: <c>DeveloperPage.GuideLink</c> of the sample
+    /// (internal
     /// there) and the path of docs/guides/debugging.md.</summary>
     private const string _DebuggingGuideAddress = "https://github.com/DevAM-Tools/NetworkInspector/blob/main/docs/guides/debugging.md";
 
@@ -321,7 +340,8 @@ public sealed class SampleTryoutTests : JourneyTest
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         await Shells.ExpectShownAsync(Page, "counter");
 
-        // Help ▸ Debugging guide, after the Gallery tour, runs its command (ui.navigate to the developer page) with origin ui.
+        // Help ▸ Debugging guide, after the Gallery tour, runs its command (ui.navigate to the developer page) with
+        // origin ui.
         await Shells.AppMenuButton(Page).ClickAsync();
         await Shells.AppMenuNode(Page, "help").ClickAsync();
         ILocator entry = Shells.AppMenuNode(Page, "help/guide/debugging");
@@ -349,7 +369,8 @@ public sealed class SampleTryoutTests : JourneyTest
         await Assert.That(text).IsEqualTo("Debugging guide: how to find the cause of a fault");
     }
 
-    /// <summary>The names of the newest <paramref name="count"/> entries of <c>commands.log</c> with origin replay, oldest first, once
+    /// <summary>The names of the newest <paramref name="count"/> entries of <c>commands.log</c> with origin replay,
+    /// oldest first, once
     /// that many exist; bounded, 20 s.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="count">How many replayed entries the test waits for.</param>
@@ -384,16 +405,21 @@ public sealed class SampleTryoutTests : JourneyTest
     private static async Task<IReadOnlyList<PluginListRow>> _PluginRowsAsync(ISampleRun sample)
     {
         using JsonDocument list = JsonDocument.Parse(await Shells.RunAsync(sample, "plugins.list", "{\"pageSize\":100}"));
-        return [.. list.RootElement.GetProperty("entries").EnumerateArray().Select(static row => new PluginListRow(row.GetProperty("name").GetString()!,
-            row.GetProperty("state").GetString()!, row.TryGetProperty("origin", out JsonElement origin) ? origin.GetString()! : string.Empty))];
+        return [.. list.RootElement.GetProperty("entries").EnumerateArray().Select(static row => new PluginListRow(row
+            .GetProperty("name").GetString()!,
+            row.GetProperty("state").GetString()!, row.TryGetProperty("origin", out JsonElement origin)
+                ? origin.GetString()!
+                : string.Empty))];
     }
 
-    /// <summary>The rows of <c>plugins.list</c> once every named plugin has a row in an end state (not waiting, not starting) and the
+    /// <summary>The rows of <c>plugins.list</c> once every named plugin has a row in an end state (not waiting, not
+    /// starting) and the
     /// plugins settled; bounded, 30 s, as a guard against a hang.</summary>
     /// <param name="sample">The sample, licenses accepted.</param>
     /// <param name="names">The unique plugin names to wait for.</param>
     /// <returns>The rows.</returns>
-    /// <exception cref="TimeoutException">A named plugin did not end its start within 30 s; the message lists the rows.</exception>
+    /// <exception cref="TimeoutException">A named plugin did not end its start within 30 s; the message lists the
+    /// rows.</exception>
     /// <remarks>Polls the state: REST has no change event of the plugin rows.</remarks>
     private static async Task<IReadOnlyList<PluginListRow>> _EndedRowsAsync(ISampleRun sample, params string[] names)
     {

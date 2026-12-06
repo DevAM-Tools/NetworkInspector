@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Blf;
 
@@ -773,7 +774,8 @@ internal sealed class BlfExporterTests
     [Test]
     public async Task AnFdFrameOnChannel255IsWritten()
     {
-        Frame frame = _CreateFrameOnChannel(255L, SocketCanGenerators.BuildCanFd(0x123, [0x01, 0x02]), LinkType.CanSocketcan);
+        Frame frame = _CreateFrameOnChannel(255L, SocketCanGenerators.BuildCanFd(0x123, [0x01, 0x02]), LinkType
+            .CanSocketcan);
         using MemoryStream stream = new();
         using BlfExporter exporter = BlfExporter.CreateBuilder().ToStream(stream).Build();
 
@@ -816,7 +818,8 @@ internal sealed class BlfExporterTests
     {
         BlfExporter.Builder builder = BlfExporter.CreateBuilder();
 
-        await Assert.That(() => builder.WithCompressionLevel((BlfCompressionLevel)level)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => builder.WithCompressionLevel((BlfCompressionLevel)level))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

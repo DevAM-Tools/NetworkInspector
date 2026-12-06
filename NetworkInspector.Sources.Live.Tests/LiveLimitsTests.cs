@@ -1,16 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
 /// <summary>
-/// Unit tests for <see cref="LiveLimits"/> catalog integrity and <see cref="LiveSourceOptions"/> validation and live binding.
+/// Unit tests for <see cref="LiveLimits"/> catalog integrity and <see cref="LiveSourceOptions"/> validation and live
+/// binding.
 /// Thread-safety: stateless test fixture.
 /// </summary>
 internal sealed class LiveLimitsTests
 {
     #region Catalog and option validation tests
 
-    /// <summary>Verifies <see cref="LiveLimits.All"/> passes <see cref="LimitCatalog.Check"/> with expected defaults and ranges.</summary>
+    /// <summary>Verifies <see cref="LiveLimits.All"/> passes <see cref="LimitCatalog.Check"/> with expected defaults
+    /// and ranges.</summary>
     [Test]
     public async Task LiveLimitsCatalogIsValidUniqueAndAllowsOff()
     {
@@ -35,7 +38,8 @@ internal sealed class LiveLimitsTests
         await Assert.That(LiveLimits.MaxInterfaces.AllowOff).IsTrue();
     }
 
-    /// <summary>Verifies default values, inclusive boundary values, and <see cref="LimitValue.Off"/> on <see cref="LiveSourceOptions"/>.</summary>
+    /// <summary>Verifies default values, inclusive boundary values, and <see cref="LimitValue.Off"/> on
+    /// <see cref="LiveSourceOptions"/>.</summary>
     [Test]
     public async Task LiveSourceOptionsAcceptDefaultsBoundariesAndOff()
     {
@@ -85,28 +89,42 @@ internal sealed class LiveLimitsTests
         await Assert.That(offOpts.MaxInterfaces.IsOff).IsTrue();
     }
 
-    /// <summary>Verifies out-of-range options and limits throw <see cref="ArgumentOutOfRangeException"/> or <see cref="ArgumentNullException"/>.</summary>
+    /// <summary>Verifies out-of-range options and limits throw <see cref="ArgumentOutOfRangeException"/> or
+    /// <see cref="ArgumentNullException"/>.</summary>
     [Test]
     public async Task LiveSourceOptionsRejectOutOfRangeValues()
     {
-        await Assert.That(() => new LiveSourceOptions { ReadTimeout = TimeSpan.Zero }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { ReadTimeout = TimeSpan.FromSeconds(61) }).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { ReadTimeout = TimeSpan.Zero })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { ReadTimeout = TimeSpan.FromSeconds(61) })
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new LiveSourceOptions { MaxFrames = -1 }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { MaxDuration = TimeSpan.Zero }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { MaxDuration = TimeSpan.FromMilliseconds(-5) }).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { MaxDuration = TimeSpan.Zero })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { MaxDuration = TimeSpan.FromMilliseconds(-5) })
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new LiveSourceOptions { FrameSlabSize = 512 }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { SnapLength = LimitValue.Of(63) }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { SnapLength = LimitValue.Of((16L << 20) + 1) }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { KernelBufferSize = LimitValue.Of((1L << 20) - 1) }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { KernelBufferSize = LimitValue.Of((long)int.MaxValue + 1) }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { MaxFilterLength = LimitValue.Of(63) }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { MaxFilterLength = LimitValue.Of((1L << 20) + 1) }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { MaxInterfaces = LimitValue.Of(0) }).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new LiveSourceOptions { MaxInterfaces = LimitValue.Of(65_537) }).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { SnapLength = LimitValue.Of(63) })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { SnapLength = LimitValue.Of((16L << 20) + 1) })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { KernelBufferSize = LimitValue.Of((1L << 20) - 1) })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { KernelBufferSize = LimitValue.Of((long)int.MaxValue + 1) })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { MaxFilterLength = LimitValue.Of(63) })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { MaxFilterLength = LimitValue.Of((1L << 20) + 1) })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { MaxInterfaces = LimitValue.Of(0) })
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new LiveSourceOptions { MaxInterfaces = LimitValue.Of(65_537) })
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new LiveSourceOptions { LiveLimits = null! }).Throws<ArgumentNullException>();
     }
 
-    /// <summary>Verifies <see cref="LiveSourceOptions.LiveLimits"/> supplies unset limits while explicit values win.</summary>
+    /// <summary>Verifies <see cref="LiveSourceOptions.LiveLimits"/> supplies unset limits while explicit values
+    /// win.</summary>
     [Test]
     public async Task LiveLimitsHolderSuppliesUnsetValuesWhileExplicitOverridesWin()
     {

@@ -1,18 +1,27 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Files;
 
-/// <summary>The opt-in restriction of file access by agents: with <c>access.restrictAgentFiles</c> on, a path from origin Rest,
-/// Mcp, Cli, or Replay must lie in <c>access.agentReadFolders</c> (reading) or <c>access.agentWriteFolders</c> (writing). Ui and
+/// <summary>The opt-in restriction of file access by agents: with <c>access.restrictAgentFiles</c> on, a path from
+/// origin Rest,
+/// Mcp, Cli, or Replay must lie in <c>access.agentReadFolders</c> (reading) or <c>access.agentWriteFolders</c>
+/// (writing). Ui and
 /// Plugin are never restricted. Open by default.</summary>
-/// <remarks>Stateless apart from the bound settings; thread-safe: every call reads the live application settings (lock-free reads
+/// <remarks>Stateless apart from the bound settings; thread-safe: every call reads the live application settings
+/// (lock-free reads
 /// of the settings package), so a change applies at once.
-/// <para>Security: threat — an agent reads or writes files outside the folders the user allowed, through <c>..</c>, a prefix
-/// without separator (<c>allowedX</c> next to <c>allowed</c>), or a link whose target leaves the folder. Mitigation — the path is
+/// <para>Security: threat — an agent reads or writes files outside the folders the user allowed, through <c>..</c>, a
+/// prefix
+/// without separator (<c>allowedX</c> next to <c>allowed</c>), or a link whose target leaves the folder. Mitigation —
+/// the path is
 /// made absolute, each existing prefix is resolved through symbolic links and junctions
-/// (<see cref="FileSystemInfo.ResolveLinkTarget(bool)"/>) before the next segment is appended, the allowed folders are resolved the
-/// same way, and the match is "equal, or starts with the folder plus a separator" (ignoring case on Windows and macOS). Rejected —
-/// a string prefix test on the raw path. Residual risk — a link created after the check and before the use (a race by a process
+/// (<see cref="FileSystemInfo.ResolveLinkTarget(bool)"/>) before the next segment is appended, the allowed folders are
+/// resolved the
+/// same way, and the match is "equal, or starts with the folder plus a separator" (ignoring case on Windows and macOS).
+/// Rejected —
+/// a string prefix test on the raw path. Residual risk — a link created after the check and before the use (a race by a
+/// process
 /// of the same user), and agents can still read what Ui-origin commands they trigger read.</para></remarks>
 public sealed class AgentFileAccess
 {
@@ -47,7 +56,8 @@ public sealed class AgentFileAccess
     /// <param name="parameter">The parameter the refusal names, for example <c>paths</c>.</param>
     /// <param name="error"><c>NotAllowed</c> naming the path and <c>access.agentReadFolders</c>.</param>
     /// <returns><see langword="true"/> when allowed.</returns>
-    public bool TryCheckRead(string path, CommandOrigin origin, string parameter, [NotNullWhen(false)] out CommandError? error) =>
+    public bool TryCheckRead(string path, CommandOrigin origin, string parameter, [NotNullWhen(
+        false)] out CommandError? error) =>
         _TryCheck(path, origin, parameter, ValueRules.AgentReadFolders, out error);
 
     /// <summary>Checks a path an origin wants to write.</summary>
@@ -56,7 +66,8 @@ public sealed class AgentFileAccess
     /// <param name="parameter">The parameter the refusal names.</param>
     /// <param name="error"><c>NotAllowed</c> naming the path and <c>access.agentWriteFolders</c>.</param>
     /// <returns><see langword="true"/> when allowed.</returns>
-    public bool TryCheckWrite(string path, CommandOrigin origin, string parameter, [NotNullWhen(false)] out CommandError? error) =>
+    public bool TryCheckWrite(string path, CommandOrigin origin, string parameter, [NotNullWhen(
+        false)] out CommandError? error) =>
         _TryCheck(path, origin, parameter, ValueRules.AgentWriteFolders, out error);
 
     /// <summary>The longest path echoed in a sentence; longer ones end with an ellipsis.</summary>
@@ -66,7 +77,8 @@ public sealed class AgentFileAccess
     private static readonly SearchValues<char> _Separators =
         SearchValues.Create([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
 
-    /// <summary>A path for a sentence: whole up to 1,024 characters (a refusal must name the path), else its start.</summary>
+    /// <summary>A path for a sentence: whole up to 1,024 characters (a refusal must name the path), else its
+    /// start.</summary>
     /// <param name="path">The path (untrusted).</param>
     /// <returns>The text.</returns>
     internal static string ClipPath(string path) => TextClip.WithEllipsis(path, _MaxEcho);
@@ -74,9 +86,11 @@ public sealed class AgentFileAccess
     /// <summary>Whether an origin is an agent's (restricted when the switch is on).</summary>
     /// <param name="origin">The origin.</param>
     /// <returns><see langword="true"/> for Rest, Mcp, Cli, and Replay.</returns>
-    internal static bool IsAgent(CommandOrigin origin) => origin is CommandOrigin.Rest or CommandOrigin.Mcp or CommandOrigin.Cli or CommandOrigin.Replay;
+    internal static bool IsAgent(CommandOrigin origin) => origin is CommandOrigin.Rest or CommandOrigin
+        .Mcp or CommandOrigin.Cli or CommandOrigin.Replay;
 
-    /// <summary>Resolves a path through every link on its way: each existing prefix is replaced by its final link target before the
+    /// <summary>Resolves a path through every link on its way: each existing prefix is replaced by its final link
+    /// target before the
     /// next segment is appended.</summary>
     /// <param name="path">The path.</param>
     /// <returns>The resolved, absolute path without a trailing separator (except a root).</returns>
@@ -103,7 +117,8 @@ public sealed class AgentFileAccess
             }
 
             string next = Path.Join(current.AsSpan(), segment);
-            // Perf: check FileAttributes once; allocate FileSystemInfo only when an existing entry is a symbolic link or junction.
+            // Perf: check FileAttributes once; allocate FileSystemInfo only when an existing entry is a symbolic link
+            // or junction.
             if (_TryGetReparseTarget(next, out string? resolvedTarget))
             {
                 next = resolvedTarget;
@@ -117,7 +132,8 @@ public sealed class AgentFileAccess
             : current;
     }
 
-    /// <summary>Resolves the final target when <paramref name="path"/> exists and is a reparse point (symbolic link or junction).</summary>
+    /// <summary>Resolves the final target when <paramref name="path"/> exists and is a reparse point (symbolic link or
+    /// junction).</summary>
     /// <param name="path">The absolute prefix to inspect.</param>
     /// <param name="targetPath">The resolved absolute target when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> when <paramref name="path"/> is a link whose final target resolved.</returns>
@@ -175,13 +191,15 @@ public sealed class AgentFileAccess
     /// <param name="listKey">The folder list setting.</param>
     /// <param name="error">The refusal.</param>
     /// <returns><see langword="true"/> when allowed.</returns>
-    private bool _TryCheck(string path, CommandOrigin origin, string parameter, string listKey, [NotNullWhen(false)] out CommandError? error)
+    private bool _TryCheck(string path, CommandOrigin origin, string parameter, string listKey, [NotNullWhen(
+        false)] out CommandError? error)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(parameter);
         error = null;
         SettingsManager? settings = Volatile.Read(ref _Settings);
-        if (!IsAgent(origin) || settings is null || settings.GetBoolSetting(BaseSettings.AccessRestrictAgentFiles) != true)
+        if (!IsAgent(origin) || settings is null || settings.GetBoolSetting(BaseSettings.AccessRestrictAgentFiles)
+            != true)
         {
             return true;
         }
@@ -192,9 +210,15 @@ public sealed class AgentFileAccess
         {
             resolved = Resolve(path);
         }
-        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception exception) when (exception is ArgumentException
+            or IOException
+            or UnauthorizedAccessException
+            or NotSupportedException)
         {
-            error = new CommandError(CommandErrorCode.NotAllowed, Invariant($"{clipped} is outside the folders of {listKey}."), parameter);
+            error = new CommandError(
+                CommandErrorCode.NotAllowed,
+                Invariant($"{clipped} is outside the folders of {listKey}."),
+                parameter);
             return false;
         }
 
@@ -207,7 +231,10 @@ public sealed class AgentFileAccess
                     return true;
                 }
             }
-            catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+            catch (Exception exception) when (exception is ArgumentException
+                or IOException
+                or UnauthorizedAccessException
+                or NotSupportedException)
             {
                 // A folder of the list that cannot be resolved allows nothing; the other folders still count.
             }

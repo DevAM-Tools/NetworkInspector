@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Protocols;
 
 #region Lazy populator context and delegate
 
-/// <summary>A lazy field's cursor, input value and optional shared state. The input is available in Build and Skip.</summary>
+/// <summary>A lazy field's cursor, input value and optional shared state. The input is available in Build and
+/// Skip.</summary>
 /// <remarks>
 /// A callback can run after Parse returns and on a different thread. Use the input value, packet-owned immutable data,
 /// immutable protocol settings or existing replay records. Shared state must outlive the callback. A materializing read
-/// can reenter the writer. A callback writes only under its claimed container and descendants created during that claim.
+/// can reenter the writer. A callback writes only under its claimed container and descendants created during that
+/// claim.
 /// Complete all readers before recycling the packet. Perform protocol dispatch and index mutation in Parse.
 /// Core records callback failures and depth-limit errors under the container and releases the claim.
 /// </remarks>

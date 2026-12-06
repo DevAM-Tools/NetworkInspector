@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests.Helpers;
 
 /// <summary>
 /// Minimal Ethernet-level protocol that makes the life cycle of a <see cref="Stack"/> observable: it counts its
-/// <see cref="IProtocol.OnShutdown"/> calls (which <see cref="Stack.Dispose"/> triggers exactly once), it can park a parse
-/// on a test gate, it records a shutdown that overlaps a parse, and its lazy populator fails after the shutdown the way a
+/// <see cref="IProtocol.OnShutdown"/> calls (which <see cref="Stack.Dispose"/> triggers exactly once), it can park a
+/// parse
+/// on a test gate, it records a shutdown that overlaps a parse, and its lazy populator fails after the shutdown the way
+/// a
 /// protocol that reads a released resource (for example a settings lock) fails.
 ///
 /// <para>
-/// Thread-safety: the counters are <see cref="Interlocked"/>/volatile; the parse hook is set before the parse it is meant
+/// Thread-safety: the counters are <see cref="Interlocked"/>/volatile; the parse hook is set before the parse it is
+/// meant
 /// for starts and read with a volatile load.
 /// </para>
 /// </summary>
@@ -37,21 +41,25 @@ internal sealed class ProbeProtocol : IProtocol
     /// <inheritdoc/>
     public string UiName => "Probe";
 
-    /// <summary>When true, <see cref="OnShutdown"/> throws after it counted, so the stack reports a shutdown diagnostic.</summary>
+    /// <summary>When true, <see cref="OnShutdown"/> throws after it counted, so the stack reports a shutdown
+    /// diagnostic.</summary>
     internal bool ThrowOnShutdown { get; init; }
 
     internal Action? ShutdownHook { get; set; }
 
-    /// <summary>How many times <see cref="Stack.Dispose"/> (or <see cref="Stack.Shutdown"/>) reached this protocol.</summary>
+    /// <summary>How many times <see cref="Stack.Dispose"/> (or <see cref="Stack.Shutdown"/>) reached this
+    /// protocol.</summary>
     internal int ShutdownCount => Volatile.Read(ref _ShutdownCount);
 
-    /// <summary>How many times a shutdown ran while at least one parse of this protocol was still inside <see cref="Parse"/>.</summary>
+    /// <summary>How many times a shutdown ran while at least one parse of this protocol was still inside
+    /// <see cref="Parse"/>.</summary>
     internal int ShutdownDuringParseCount => Volatile.Read(ref _ShutdownDuringParseCount);
 
     /// <summary>How many parses entered <see cref="Parse"/>.</summary>
     internal int ParseCount => Volatile.Read(ref _ParseCount);
 
-    /// <summary>The packet of the most recent parse that entered <see cref="Parse"/>; the ingest recycle for a source frame.</summary>
+    /// <summary>The packet of the most recent parse that entered <see cref="Parse"/>; the ingest recycle for a source
+    /// frame.</summary>
     internal Packet? LastParsedPacket => _LastParsedPacket;
 
     /// <summary>Field id of the eagerly appended value.</summary>
@@ -67,7 +75,8 @@ internal sealed class ProbeProtocol : IProtocol
 
     #region Public API
 
-    /// <summary>Sets the callback every parse runs first; <see langword="null"/> clears it. Set before the parse it should catch.</summary>
+    /// <summary>Sets the callback every parse runs first; <see langword="null"/> clears it. Set before the parse it
+    /// should catch.</summary>
     internal void SetParseHook(Action? hook) => _ParseHook = hook;
 
     /// <summary>Registers the fields. Called once by the stack factory while the builder is open.</summary>

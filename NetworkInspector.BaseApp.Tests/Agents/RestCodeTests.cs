@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
@@ -129,13 +130,16 @@ public sealed class RestQueryTests
 
         // The published schema names exactly the members the hand-written error path writes.
         JsonElement schema = document.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("Error");
-        string[] top = [.. schema.GetProperty("properties").EnumerateObject().Select(static member => member.Name).Order(StringComparer.Ordinal)];
+        string[] top = [.. schema.GetProperty("properties").EnumerateObject().Select(static member => member.Name).Order(
+            StringComparer.Ordinal)];
         string[] inner = [.. schema.GetProperty("properties").GetProperty("error").GetProperty("properties").EnumerateObject()
             .Select(static member => member.Name).Order(StringComparer.Ordinal)];
 
-        await Assert.That(top).IsEquivalentTo(body.RootElement.EnumerateObject().Select(static member => member.Name).Order(StringComparer.Ordinal).ToArray(),
+        await Assert.That(top).IsEquivalentTo(body.RootElement.EnumerateObject().Select(static member => member.Name)
+            .Order(StringComparer.Ordinal).ToArray(),
             CollectionOrdering.Matching);
-        await Assert.That(inner).IsEquivalentTo(body.RootElement.GetProperty("error").EnumerateObject().Select(static member => member.Name)
+        await Assert.That(inner).IsEquivalentTo(body.RootElement.GetProperty("error").EnumerateObject().Select(
+            static member => member.Name)
             .Order(StringComparer.Ordinal).ToArray(), CollectionOrdering.Matching);
     }
 }

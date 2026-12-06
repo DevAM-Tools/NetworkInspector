@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Jit;
 
 /// <summary>
 /// The output of code generation: the root delegate plus the mutable runtime state it closes over.
 /// <para>
-/// <b>Thread-safety:</b> not thread-safe. The flank trackers hold per-filter state, so one program belongs to exactly one
+/// <b>Thread-safety:</b> not thread-safe. The flank trackers hold per-filter state, so one program belongs to exactly
+/// one
 /// <see cref="Filter"/> instance (a derived filter compiles its own program).
 /// </para>
 /// </summary>

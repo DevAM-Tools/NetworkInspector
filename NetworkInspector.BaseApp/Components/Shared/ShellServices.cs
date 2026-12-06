@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>The preferred side of a popover relative to its trigger; the popover flips to the other side when the preferred one lacks
+/// <summary>The preferred side of a popover relative to its trigger; the popover flips to the other side when the
+/// preferred one lacks
 /// room in the window.</summary>
 public enum PopoverPlacement : byte
 {
@@ -30,7 +32,8 @@ public enum ToastKind : byte
 }
 
 /// <summary>The one way to open a popover in a window: at most one popover is open per window.</summary>
-/// <remarks>Scoped (one per window); used on the circuit's dispatcher only. The rule "one open popover per window" has its one
+/// <remarks>Scoped (one per window); used on the circuit's dispatcher only. The rule "one open popover per window" has
+/// its one
 /// home in the window's session, which this service wraps.</remarks>
 public sealed class PopoverService
 {
@@ -86,7 +89,8 @@ public sealed class ToastService
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        // Fire and observe: the script call ends quietly when the circuit is gone; the toast is a convenience, never a result.
+        // Fire and observe: the script call ends quietly when the circuit is gone; the toast is a convenience, never a
+        // result.
         _ = _ShowAsync(text, kind);
     }
 
@@ -94,7 +98,8 @@ public sealed class ToastService
     /// <param name="text">The text.</param>
     /// <param name="kind">The kind.</param>
     /// <returns>A task.</returns>
-    private async Task _ShowAsync(string text, ToastKind kind) => await _Script.ShowToastAsync(text, kind).ConfigureAwait(true);
+    private async Task _ShowAsync(string text, ToastKind kind) => await _Script.ShowToastAsync(text, kind)
+        .ConfigureAwait(true);
 }
 
 /// <summary>One entry of a context menu.</summary>
@@ -104,40 +109,50 @@ public sealed class ToastService
 /// <param name="Target">Target instance <c>kind:instance</c> of the command, or null.</param>
 /// <param name="Local">A window-local action (for example Copy); runs instead of a command.</param>
 /// <param name="DisabledReason">Shown as tooltip; the entry is disabled when set.</param>
-/// <param name="Children">Submenu entries; the entry opens them instead of running. From the tablet band (744 layout px) they fly out to the side (flipped
+/// <param name="Children">Submenu entries; the entry opens them instead of running. From the tablet band (744 layout
+/// px) they fly out to the side (flipped
 /// at the window edge); below the tablet band (744 layout px) they show inline, indented.</param>
-/// <remarks>The parts below are optional. An entry is one of four forms, in this order: a header line (<see cref="IsHeader"/>), a
-/// text block (<see cref="TextBlock"/>), a submenu (<see cref="Children"/>), or an item. A header line and a text block are no menu
+/// <remarks>The parts below are optional. An entry is one of four forms, in this order: a header line
+/// (<see cref="IsHeader"/>), a
+/// text block (<see cref="TextBlock"/>), a submenu (<see cref="Children"/>), or an item. A header line and a text block
+/// are no menu
 /// items: the arrow keys skip them and they run nothing. Sync: ContextMenu.razor (the forms and their classes) and
 /// Styles/overlays.css § Context menu.</remarks>
 /// <example><code>
 /// new ContextMenuEntry(LocalText.Of&lt;BaseTexts&gt;(t =&gt; t.RowHeader(7))) { IsHeader = true },
-/// new ContextMenuEntry(copy, Children: [new ContextMenuEntry(text, Local: CopyAsync) { Detail = "12 ch", Tooltip = rowText }])
+/// new ContextMenuEntry(copy, Children: [new ContextMenuEntry(text, Local: CopyAsync) { Detail = "12 ch", Tooltip =
+/// rowText }])
 /// { Icon = Icons.Copy },
 /// </code></example>
 public sealed record ContextMenuEntry(LocalText Label, string? CommandName = null, string? ParametersJson = null,
     string? Target = null, Func<ValueTask>? Local = null, LocalText? DisabledReason = null,
     IReadOnlyList<ContextMenuEntry>? Children = null)
 {
-    /// <summary>The icon before the label (a name of <c>Icons</c> or an application icon; an unknown name draws the neutral icon), or
+    /// <summary>The icon before the label (a name of <c>Icons</c> or an application icon; an unknown name draws the
+    /// neutral icon), or
     /// null for none.</summary>
     public string? Icon { get; init; }
 
-    /// <summary>A short muted text at the end of the entry, already in the window language (for example <c>12 ch</c>), or null.</summary>
+    /// <summary>A short muted text at the end of the entry, already in the window language (for example <c>12 ch</c>),
+    /// or null.</summary>
     public string? Detail { get; init; }
 
-    /// <summary>The tooltip of an enabled entry, or null; a disabled entry shows <see cref="DisabledReason"/> instead. The tooltip
+    /// <summary>The tooltip of an enabled entry, or null; a disabled entry shows <see cref="DisabledReason"/> instead.
+    /// The tooltip
     /// layer bounds what shows, as for every tooltip.</summary>
     public LocalText? Tooltip { get; init; }
 
-    /// <summary>Whether the entry is the header line that names what the menu is about (its <see cref="Label"/>); no menu item.</summary>
+    /// <summary>Whether the entry is the header line that names what the menu is about (its <see cref="Label"/>); no
+    /// menu item.</summary>
     public bool IsHeader { get; init; }
 
-    /// <summary>A block of text that wraps within the menu width (line feeds kept), for a long value the menu is about; no menu item.
+    /// <summary>A block of text that wraps within the menu width (line feeds kept), for a long value the menu is about;
+    /// no menu item.
     /// Null for every other form.</summary>
     public string? TextBlock { get; init; }
 
-    /// <summary>Whether the base built the entry from an action: a run that succeeds shows a toast that names the result.</summary>
+    /// <summary>Whether the base built the entry from an action: a run that succeeds shows a toast that names the
+    /// result.</summary>
     internal bool IsAction { get; init; }
 }
 
@@ -146,15 +161,21 @@ public sealed record ContextMenuEntry(LocalText Label, string? CommandName = nul
 /// <param name="ClientX">Client x.</param>
 /// <param name="ClientY">Client y.</param>
 /// <param name="ReturnFocusId">The id of the element focus returns to, or empty.</param>
-internal sealed record OpenContextMenu(IReadOnlyList<ContextMenuEntry> Entries, double ClientX, double ClientY, string ReturnFocusId);
+internal sealed record OpenContextMenu(IReadOnlyList<ContextMenuEntry> Entries, double ClientX, double ClientY,
+    string ReturnFocusId);
 
-/// <summary>The context menus of one window: views register entries per <c>data-ctx</c> key or a subject the element stands for, or
+/// <summary>The context menus of one window: views register entries per <c>data-ctx</c> key or a subject the element
+/// stands for, or
 /// open computed entries.</summary>
 /// <remarks>Scoped (one per window); used on the circuit's dispatcher only.
-/// Security: the browser names a menu only by its <c>data-ctx</c> key; the subject behind a key is the one this window registered
-/// itself, so a forged key opens nothing and a browser can never name a subject. Threat: a page that let the browser send
-/// <c>counter:99</c> or a 1 MiB value would hand it to an action. Rejected: subjects in <c>data-*</c> attributes read back from the
-/// browser. Residual risk: none beyond the command pipeline's own checks, which every action's command passes.</remarks>
+/// Security: the browser names a menu only by its <c>data-ctx</c> key; the subject behind a key is the one this window
+/// registered
+/// itself, so a forged key opens nothing and a browser can never name a subject. Threat: a page that let the browser
+/// send
+/// <c>counter:99</c> or a 1 MiB value would hand it to an action. Rejected: subjects in <c>data-*</c> attributes read
+/// back from the
+/// browser. Residual risk: none beyond the command pipeline's own checks, which every action's command
+/// passes.</remarks>
 public sealed class ContextMenuService
 {
     /// <summary>The prefix of the keys of registered subjects; a view's own keys may not start with it.</summary>
@@ -173,20 +194,32 @@ public sealed class ContextMenuService
     /// <param name="actions">The actions of the run, or null for none.</param>
     internal ContextMenuService(ActionRegistry? actions = null) => _Actions = actions;
 
-    /// <summary>Registers the subject an element stands for and returns the key for its <c>data-ctx</c>: its menu, built when it opens,
-    /// holds the owner's entries, then the application's actions for the subject's kind, then one submenu per plugin (named after the
-    /// plugin, in load order) with that plugin's actions. Each registration has a key of its own, so two owners of one subject (a list row
-    /// and a widget header) never remove each other's menu; an owner that registers again on each render passes back its key.</summary>
+    /// <summary>Registers the subject an element stands for and returns the key for its <c>data-ctx</c>: its menu,
+    /// built when it opens,
+    /// holds the owner's entries, then the application's actions for the subject's kind, then one submenu per plugin
+    /// (named after the
+    /// plugin, in load order) with that plugin's actions. Each registration has a key of its own, so two owners of one
+    /// subject (a list row
+    /// and a widget header) never remove each other's menu; an owner that registers again on each render passes back
+    /// its key.</summary>
     /// <param name="subject">The subject, for example <c>counter:1</c>.</param>
     /// <param name="ownerEntries">The owner's entries, or null for none.</param>
-    /// <param name="key">The key an earlier call of the same owner answered, to update that registration in place; null for a new one.
+    /// <param name="key">The key an earlier call of the same owner answered, to update that registration in place; null
+    /// for a new one.
     /// A key this window does not hold gets a new key.</param>
-    /// <returns>The key, generated by this window (never derived from the subject's text); remove it with <see cref="Unregister"/>.</returns>
+    /// <returns>The key, generated by this window (never derived from the subject's text); remove it with
+    /// <see cref="Unregister"/>.</returns>
     /// <exception cref="ArgumentException">The subject's kind or value is null.</exception>
-    /// <remarks>An undeclared kind shows the owner's entries only and writes one Warning per kind and run (the action registry's rule).
-    /// A disabled action shows its reason in the window language; one whose check throws is left out with one Error.</remarks>
-    /// <example><code>_key = menus.RegisterSubject(new Subject("counter", "1"), () => [copyEntry], _key); // &lt;li data-ctx="@_key"&gt;</code></example>
-    public string RegisterSubject(Subject subject, Func<IReadOnlyList<ContextMenuEntry>>? ownerEntries, string? key = null)
+    /// <remarks>An undeclared kind shows the owner's entries only and writes one Warning per kind and run (the action
+    /// registry's rule).
+    /// A disabled action shows its reason in the window language; one whose check throws is left out with one
+    /// Error.</remarks>
+    /// <example><code>
+    /// // &lt;li data-ctx="@_key"&gt;
+    /// _key = menus.RegisterSubject(new Subject("counter", "1"), () => [copyEntry], _key);
+    /// </code></example>
+    public string RegisterSubject(Subject subject, Func<IReadOnlyList<ContextMenuEntry>>? ownerEntries, string? key =
+        null)
     {
         if (subject.Kind is null || subject.Value is null)
         {
@@ -202,10 +235,12 @@ public sealed class ContextMenuService
         return key;
     }
 
-    /// <summary>The menu of a subject: the owner's entries, the application's actions, one submenu per plugin with its actions.</summary>
+    /// <summary>The menu of a subject: the owner's entries, the application's actions, one submenu per plugin with its
+    /// actions.</summary>
     /// <param name="subject">The subject.</param>
     /// <param name="owner">The owner's entries.</param>
-    /// <returns>The entries; empty when neither the owner nor an action offers one (the menu then does not open).</returns>
+    /// <returns>The entries; empty when neither the owner nor an action offers one (the menu then does not
+    /// open).</returns>
     internal IReadOnlyList<ContextMenuEntry> SubjectEntries(Subject subject, IReadOnlyList<ContextMenuEntry> owner)
     {
         IReadOnlyList<SubjectAction> actions = _Actions?.ForSubject(subject) ?? [];
@@ -220,7 +255,8 @@ public sealed class ContextMenuService
             }
         }
 
-        // One submenu per plugin, named after it, in load order (the order of the actions); a plugin without actions shows none.
+        // One submenu per plugin, named after it, in load order (the order of the actions); a plugin without actions
+        // shows none.
         List<(string Plugin, List<ContextMenuEntry> Children)> plugins = [];
         foreach (SubjectAction action in actions)
         {
@@ -247,14 +283,16 @@ public sealed class ContextMenuService
         return entries;
     }
 
-    /// <summary>The menu entry of an evaluated action: its label, icon, and tooltip; its command with the parameters and target the base
+    /// <summary>The menu entry of an evaluated action: its label, icon, and tooltip; its command with the parameters
+    /// and target the base
     /// built from the registered subject; disabled with its reason.</summary>
     /// <param name="action">The action.</param>
     /// <returns>The entry.</returns>
     internal static ContextMenuEntry ToEntry(SubjectAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        return new ContextMenuEntry(action.Definition.Label, action.Definition.CommandName, action.Parameters, action.Target,
+        return new ContextMenuEntry(action.Definition.Label, action.Definition.CommandName, action.Parameters, action
+            .Target,
             DisabledReason: action.State.Enabled
                 ? null
                 : action.State.Reason)
@@ -271,7 +309,8 @@ public sealed class ContextMenuService
     /// <summary>Raised after the menu opened or closed.</summary>
     internal event Action? Changed;
 
-    /// <summary>Registers the entries of elements with <c>data-ctx="<paramref name="key"/>"</c>; a second registration replaces
+    /// <summary>Registers the entries of elements with <c>data-ctx="<paramref name="key"/>"</c>; a second registration
+    /// replaces
     /// the first.</summary>
     /// <param name="key">The key, 1 to 128 characters.</param>
     /// <param name="entries">Computes the entries when the menu opens.</param>

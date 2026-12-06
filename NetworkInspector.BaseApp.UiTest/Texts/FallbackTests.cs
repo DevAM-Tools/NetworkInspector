@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Texts;
 
@@ -32,6 +33,7 @@ public sealed class FallbackTests : JourneyTest
 
         await Assert.That(note).IsEqualTo(typed);
         await Assert.That(untranslated).Contains("SampleTexts.CounterValue");
-        await Assert.That(untranslated.Where(static item => item.StartsWith("SampleTexts.", StringComparison.Ordinal))).IsEquivalentTo(["SampleTexts.CounterValue"]);
+        await Assert.That(untranslated.Where(static item => item.StartsWith("SampleTexts.", StringComparison.Ordinal)))
+            .IsEquivalentTo(["SampleTexts.CounterValue"]);
     }
 }

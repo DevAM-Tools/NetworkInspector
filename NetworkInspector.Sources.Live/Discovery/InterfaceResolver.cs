@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Discovery;
 
-/// <summary>Distinguishes a single matched <see cref="LiveInterfaceInfo"/> from multi-interface <c>any</c> capture.</summary>
+/// <summary>Distinguishes a single matched <see cref="LiveInterfaceInfo"/> from multi-interface <c>any</c>
+/// capture.</summary>
 internal enum InterfaceResolutionKind : byte
 {
     /// <summary>Selector matched one concrete <see cref="LiveInterfaceInfo"/> entry.</summary>
     Single = 0,
 
-    /// <summary>Selector requested multi-interface capture across all available operational or loopback local interfaces.</summary>
+    /// <summary>Selector requested multi-interface capture across all available operational or loopback local
+    /// interfaces.</summary>
     Any = 1,
 }
 
@@ -21,11 +24,14 @@ internal static class InterfaceResolver
     #region Selector resolution
 
     /// <summary>Finds the single <see cref="LiveInterfaceInfo"/> matching <paramref name="selector"/>.</summary>
-    /// <param name="selector">Exact OS device name, Windows GUID (with or without braces), CLI selector, or friendly <c>UiName</c>.</param>
+    /// <param name="selector">Exact OS device name, Windows GUID (with or without braces), CLI selector, or friendly
+    /// <c>UiName</c>.</param>
     /// <param name="interfaces">Discovered local capture interfaces.</param>
     /// <param name="match">Resolved interface when returning <see langword="true"/>.</param>
-    /// <param name="error">Structured error (<c>InvalidOption</c>, <c>AmbiguousInterface</c>, or <c>InterfaceNotFound</c>) on failure.</param>
-    /// <returns><see langword="true"/> when exactly one single interface matched; <see langword="false"/> otherwise.</returns>
+    /// <param name="error">Structured error (<c>InvalidOption</c>, <c>AmbiguousInterface</c>, or
+    /// <c>InterfaceNotFound</c>) on failure.</param>
+    /// <returns><see langword="true"/> when exactly one single interface matched; <see langword="false"/>
+    /// otherwise.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="interfaces"/> is <see langword="null"/>.</exception>
     internal static bool TryResolve(
         string selector,
@@ -33,7 +39,8 @@ internal static class InterfaceResolver
         [NotNullWhen(true)] out LiveInterfaceInfo? match,
         [NotNullWhen(false)] out LiveCaptureError? error)
     {
-        if (!TryResolveSelector(selector, interfaces, out InterfaceResolutionKind kind, out LiveInterfaceInfo? singleMatch, out error))
+        if (!TryResolveSelector(selector, interfaces, out InterfaceResolutionKind kind,
+            out LiveInterfaceInfo? singleMatch, out error))
         {
             match = null;
             return false;
@@ -59,13 +66,17 @@ internal static class InterfaceResolver
     /// (<see cref="InterfaceResolutionKind.Any"/>).
     /// </summary>
     /// <param name="selector">
-    /// Exact OS device name, Windows GUID (with or without braces), CLI selector, friendly <c>UiName</c>, or case-insensitive <c>any</c>.
+    /// Exact OS device name, Windows GUID (with or without braces), CLI selector, friendly <c>UiName</c>, or
+    /// case-insensitive <c>any</c>.
     /// </param>
     /// <param name="interfaces">Discovered local capture interfaces.</param>
     /// <param name="kind">Resolution kind when returning <see langword="true"/>.</param>
-    /// <param name="singleMatch">Matched interface when <paramref name="kind"/> is <see cref="InterfaceResolutionKind.Single"/>.</param>
-    /// <param name="error">Structured error (<c>InvalidOption</c>, <c>AmbiguousInterface</c>, or <c>InterfaceNotFound</c>) on failure.</param>
-    /// <returns><see langword="true"/> when <paramref name="selector"/> resolved; <see langword="false"/> otherwise.</returns>
+    /// <param name="singleMatch">Matched interface when <paramref name="kind"/> is
+    /// <see cref="InterfaceResolutionKind.Single"/>.</param>
+    /// <param name="error">Structured error (<c>InvalidOption</c>, <c>AmbiguousInterface</c>, or
+    /// <c>InterfaceNotFound</c>) on failure.</param>
+    /// <returns><see langword="true"/> when <paramref name="selector"/> resolved; <see langword="false"/>
+    /// otherwise.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="interfaces"/> is <see langword="null"/>.</exception>
     internal static bool TryResolveSelector(
         string selector,
@@ -157,13 +168,16 @@ internal static class InterfaceResolver
         return false;
     }
 
-    /// <summary>Matches <paramref name="selector"/> against <see cref="LiveInterfaceInfo.UiName"/> using <paramref name="comparison"/>.</summary>
+    /// <summary>Matches <paramref name="selector"/> against <see cref="LiveInterfaceInfo.UiName"/> using
+    /// <paramref name="comparison"/>.</summary>
     /// <param name="selector">Trimmed selector string.</param>
     /// <param name="interfaces">Candidate interfaces.</param>
     /// <param name="comparison">String comparison rule.</param>
     /// <param name="match">Unique matching interface when returning <see langword="true"/>.</param>
-    /// <param name="error">Set to <see cref="LiveCaptureErrorCode.AmbiguousInterface"/> when two or more interfaces share the same name.</param>
-    /// <returns><see langword="true"/> on a unique match; <see langword="false"/> on zero matches or ambiguity.</returns>
+    /// <param name="error">Set to <see cref="LiveCaptureErrorCode.AmbiguousInterface"/> when two or more interfaces
+    /// share the same name.</param>
+    /// <returns><see langword="true"/> on a unique match; <see langword="false"/> on zero matches or
+    /// ambiguity.</returns>
     private static bool _TryMatchByUiName(
         string selector,
         IReadOnlyList<LiveInterfaceInfo> interfaces,

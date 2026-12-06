@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
@@ -58,16 +59,19 @@ internal static class MeasurementCsv
         // "R" keeps every double round-trippable so the report sees exactly what the child measured.
         ScenarioMeasurement m = measurement;
         writer.Write(string.Create(CultureInfo.InvariantCulture, $"{m.Scenario},{variant},{run},{m.WorkUnitName},"));
-        writer.Write(string.Create(CultureInfo.InvariantCulture, $"{m.Iterations},{m.WorkUnits},{m.NetSeconds:R},{m.Throughput:R},"));
+        writer.Write(string.Create(CultureInfo.InvariantCulture,
+            $"{m.Iterations},{m.WorkUnits},{m.NetSeconds:R},{m.Throughput:R},"));
         writer.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
             $"{m.AllocBytesPerUnit:R},{m.Gen0},{m.Gen1},{m.Gen2},{m.PausePercent:R},{m.RetainedBytesPerUnit:R}"));
     }
 
     /// <summary>
-    /// Reads every row of <paramref name="path"/>. Returns <see langword="false"/> with a message naming the file and line
+    /// Reads every row of <paramref name="path"/>. Returns <see langword="false"/> with a message naming the file and
+    /// line
     /// when the file is missing, the header is neither <see cref="Header"/> nor <see cref="LegacyHeader"/>, or a row is
-    /// malformed (wrong column count, variant other than <c>A</c>/<c>B</c>, unparsable number, or a throughput that is not
+    /// malformed (wrong column count, variant other than <c>A</c>/<c>B</c>, unparsable number, or a throughput that is
+    /// not
     /// positive). Rows of a legacy file carry <see cref="double.NaN"/> as retained bytes.
     /// </summary>
     internal static bool TryRead(string path, out List<MeasurementRow> rows, out string error)
@@ -185,7 +189,8 @@ internal static class MeasurementCsv
         row = new MeasurementRow(
             c[1][0],
             run,
-            new ScenarioMeasurement(c[0], c[3], iterations, units, net, throughput, alloc, gen0, gen1, gen2, pause, retained));
+            new ScenarioMeasurement(c[0], c[3], iterations, units, net, throughput, alloc, gen0, gen1, gen2, pause,
+                retained));
         return true;
     }
 

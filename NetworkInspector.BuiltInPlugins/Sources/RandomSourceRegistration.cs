@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -36,15 +37,19 @@ internal static class RandomSourceRegistration
     private const double _NanosecondsPerSecond = 1e9;
 
     /// <summary>
-    /// Largest frame size of the IPv4 modes (IPv4, UDP over IPv4, TCP over IPv4): Ethernet header 14 plus the 16-bit IPv4 total
-    /// length 65 535 = 65 549 bytes. Limit record: value 65 549 · threat: none from outside, a larger frame would wrap the 16-bit
-    /// length fields into a frame that contradicts its own header · constant (a fact of the format, the same bound as the Core
+    /// Largest frame size of the IPv4 modes (IPv4, UDP over IPv4, TCP over IPv4): Ethernet header 14 plus the 16-bit
+    /// IPv4 total
+    /// length 65 535 = 65 549 bytes. Limit record: value 65 549 · threat: none from outside, a larger frame would wrap
+    /// the 16-bit
+    /// length fields into a frame that contradicts its own header · constant (a fact of the format, the same bound as
+    /// the Core
     /// options class) · posture: not a posture question, the generated data would be wrong.
     /// </summary>
     private const int _MaxFrameSizeIpv4 = 14 + ushort.MaxValue;
 
     /// <summary>
-    /// Largest frame size of the IPv6 modes (IPv6, UDP over IPv6, TCP over IPv6): Ethernet header 14 plus IPv6 header 40 plus the
+    /// Largest frame size of the IPv6 modes (IPv6, UDP over IPv6, TCP over IPv6): Ethernet header 14 plus IPv6 header
+    /// 40 plus the
     /// 16-bit payload length 65 535 = 65 589 bytes. Limit record: as for <see cref="_MaxFrameSizeIpv4"/>.
     /// </summary>
     private const int _MaxFrameSizeIpv6 = 14 + 40 + ushort.MaxValue;
@@ -54,7 +59,8 @@ internal static class RandomSourceRegistration
     #region Fields
 
     /// <summary>
-    /// Mode names in the order of their numbers: the number is the stored value of the enumeration setting, the name is the
+    /// Mode names in the order of their numbers: the number is the stored value of the enumeration setting, the name is
+    /// the
     /// text people type. <c>udp4</c> (index 4) is the default.
     /// </summary>
     private static readonly (string Name, ulong Value, RandomFrameMode Mode)[] _Modes =
@@ -81,7 +87,8 @@ internal static class RandomSourceRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the random source plugin adds with <see cref="IPluginBuilder.AddSource"/>.</summary>
+    /// <summary>Creates the registration the random source plugin adds with
+    /// <see cref="IPluginBuilder.AddSource"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static SourceRegistration Create() => new(
         Kind: Kind,
@@ -99,12 +106,17 @@ internal static class RandomSourceRegistration
     /// <summary>Registers the options of the random source.</summary>
     private static void _RegisterOptions(SettingsRegistrar options)
     {
-        // The defaults deliberately differ from RandomSourceOptions, which is the library default: here the seed is fixed (42)
-        // and the mode is UDP over IPv4, so two runs of the command line produce the same frames (the class default draws a
+        // The defaults deliberately differ from RandomSourceOptions, which is the library default: here the seed is
+        // fixed (42)
+        // and the mode is UDP over IPv4, so two runs of the command line produce the same frames (the class default
+        // draws a
         // clock-derived seed and uses FullRandom). Callers that want other frames set the options.
-        // Limits: count up to the dense frame id range every source shares. Frame sizes and the rate are bounded by the format of
-        // the chosen mode and by the count, so those bounds depend on other options and are checked in _TryCreate (the setting
-        // bounds only cover what holds for every mode: sizes up to int.MaxValue, rates 0.001 to 1e9 frames per second, which
+        // Limits: count up to the dense frame id range every source shares. Frame sizes and the rate are bounded by the
+        // format of
+        // the chosen mode and by the count, so those bounds depend on other options and are checked in _TryCreate (the
+        // setting
+        // bounds only cover what holds for every mode: sizes up to int.MaxValue, rates 0.001 to 1e9 frames per second,
+        // which
         // keeps the interval between 1 ns and 1e12 ns).
         options.RegisterI64Setting(_CountOption, "Frames", "", 1000, min: 0, max: ArrayIndexIdRange.MaxCount,
             description: "Number of frames to generate; 0 generates frames until the source is stopped.");
@@ -134,9 +146,12 @@ internal static class RandomSourceRegistration
     }
 
     /// <summary>
-    /// Checks the largest frame size against the format of the mode. The IP and UDP length fields are 16 bits wide, so the IPv4
-    /// modes allow 65 549 bytes and the IPv6 modes 65 589; <c>fullrandom</c> and <c>ethernet</c> have no length field and allow
-    /// the largest array (one array of that size is allocated per frame). The CAN modes and the TCP stream modes ignore the
+    /// Checks the largest frame size against the format of the mode. The IP and UDP length fields are 16 bits wide, so
+    /// the IPv4
+    /// modes allow 65 549 bytes and the IPv6 modes 65 589; <c>fullrandom</c> and <c>ethernet</c> have no length field
+    /// and allow
+    /// the largest array (one array of that size is allocated per frame). The CAN modes and the TCP stream modes ignore
+    /// the
     /// frame sizes and are not checked.
     /// </summary>
     private static bool _TryCheckMaxFrameSize(long maxSize, RandomFrameMode mode, string modeName,
@@ -164,11 +179,14 @@ internal static class RandomSourceRegistration
 
     /// <summary>
     /// Checks that the timestamps of the last frame fit in 64 bits: frame index times interval must not exceed
-    /// <see cref="long.MaxValue"/>. The largest index is the count minus one, or the largest frame id for an unlimited source
-    /// (about 4.29e9 ns, a rate of at least 0.233 frames per second). The source computes <c>BaseTimestamp + index * interval</c>
+    /// <see cref="long.MaxValue"/>. The largest index is the count minus one, or the largest frame id for an unlimited
+    /// source
+    /// (about 4.29e9 ns, a rate of at least 0.233 frames per second). The source computes
+    /// <c>BaseTimestamp + index * interval</c>
     /// in 64 bits, so the product has to be bounded here and in the Core options class.
     /// </summary>
-    private static bool _TryCheckInterval(long interval, double rate, int count, [NotNullWhen(false)] out PluginError? error)
+    private static bool _TryCheckInterval(long interval, double rate, int count, [NotNullWhen(
+        false)] out PluginError? error)
     {
         long largestIndex = count > 0
             ? count - 1L
@@ -218,7 +236,8 @@ internal static class RandomSourceRegistration
             return false;
         }
 
-        // The bounds of the settings make every cast safe: counts and sizes are at most int.MaxValue, the rate is between
+        // The bounds of the settings make every cast safe: counts and sizes are at most int.MaxValue, the rate is
+        // between
         // 0.001 and 1e9 frames per second, so the interval is between 1 ns and 1e12 ns.
         string modeName = OptionValues.GetEnumName(values, _ModeOption);
         RandomFrameMode mode = _ModeByName[modeName];
@@ -226,8 +245,10 @@ internal static class RandomSourceRegistration
         double rate = OptionValues.GetF64(values, _RateOption);
         long interval = (long)Math.Round(_NanosecondsPerSecond / rate);
 
-        // The ranges that depend on other options. The Core options class enforces the same bounds at construction, but it names
-        // its own properties; checking here names the option of this source and its range, so the user sees what to change.
+        // The ranges that depend on other options. The Core options class enforces the same bounds at construction, but
+        // it names
+        // its own properties; checking here names the option of this source and its range, so the user sees what to
+        // change.
         if (!_TryCheckMaxFrameSize(maxSize, mode, modeName, out error)
             || !_TryCheckInterval(interval, rate, count, out error))
         {

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -118,7 +119,8 @@ public readonly struct EndianReader(bool byteSwapped)
 
     /// <summary>Conditionally reverses the byte order of an already-loaded 16-bit value.</summary>
     /// <param name="value">Value in native machine order.</param>
-    /// <returns>The value with reversed bytes when the source order differs from the machine order, otherwise unchanged.</returns>
+    /// <returns>The value with reversed bytes when the source order differs from the machine order, otherwise
+    /// unchanged.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ushort Swap(ushort value)
     {
@@ -131,7 +133,8 @@ public readonly struct EndianReader(bool byteSwapped)
 
     /// <summary>Conditionally reverses the byte order of an already-loaded 32-bit value.</summary>
     /// <param name="value">Value in native machine order.</param>
-    /// <returns>The value with reversed bytes when the source order differs from the machine order, otherwise unchanged.</returns>
+    /// <returns>The value with reversed bytes when the source order differs from the machine order, otherwise
+    /// unchanged.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Swap(uint value)
     {
@@ -144,7 +147,8 @@ public readonly struct EndianReader(bool byteSwapped)
 
     /// <summary>Conditionally reverses the byte order of an already-loaded 64-bit unsigned value.</summary>
     /// <param name="value">Value in native machine order.</param>
-    /// <returns>The value with reversed bytes when the source order differs from the machine order, otherwise unchanged.</returns>
+    /// <returns>The value with reversed bytes when the source order differs from the machine order, otherwise
+    /// unchanged.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong Swap(ulong value)
     {
@@ -157,7 +161,8 @@ public readonly struct EndianReader(bool byteSwapped)
 
     /// <summary>Conditionally reverses the byte order of an already-loaded 64-bit signed value.</summary>
     /// <param name="value">Value in native machine order.</param>
-    /// <returns>The value with reversed bytes when the source order differs from the machine order, otherwise unchanged.</returns>
+    /// <returns>The value with reversed bytes when the source order differs from the machine order, otherwise
+    /// unchanged.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public long Swap(long value)
     {

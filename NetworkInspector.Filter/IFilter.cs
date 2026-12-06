@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter;
 
@@ -37,7 +38,8 @@ public interface IFilter
         get;
     }
 
-    /// <summary>Whether evaluation carries state across packets and therefore requires ascending packet order.</summary>
+    /// <summary>Whether evaluation carries state across packets and therefore requires ascending packet
+    /// order.</summary>
     bool IsStateful
     {
         get;
@@ -55,7 +57,8 @@ public interface IFilter
         get;
     }
 
-    /// <summary>The stack this filter was compiled against; <see langword="null"/> for the always-match filter.</summary>
+    /// <summary>The stack this filter was compiled against; <see langword="null"/> for the always-match
+    /// filter.</summary>
     IStack? Stack
     {
         get;
@@ -101,7 +104,8 @@ public interface IFilter
     /// (<c>constrained.callvirt</c>).
     /// </typeparam>
     /// <exception cref="ArgumentNullException"><paramref name="packet"/> is <see langword="null"/>.</exception>
-    bool TryIsMatch<TIndex>(Packet packet, TIndex? index, out bool matched, [NotNullWhen(false)] out FilterError? failure)
+    bool TryIsMatch<TIndex>(Packet packet, TIndex? index, out bool matched, [NotNullWhen(
+        false)] out FilterError? failure)
         where TIndex : IPacketIndexReader;
 
     /// <summary>
@@ -119,7 +123,8 @@ public interface IFilter
     /// matching packets among IDs with complete index entries. Evaluate all other IDs separately.
     /// </para>
     /// </summary>
-    /// <exception cref="ArgumentNullException"><paramref name="index"/> is <see langword="null"/> (or a view over no index).</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="index"/> is <see langword="null"/> (or a view over no
+    /// index).</exception>
     bool TryBuildCandidates<TIndex>(TIndex index, [NotNullWhen(true)] out RoaringBitmap? candidates)
         where TIndex : IPacketIndexReader;
 
@@ -127,7 +132,8 @@ public interface IFilter
     /// Tests whether <paramref name="packetId"/> can possibly match using live presence bitmaps.
     /// No bitmap is copied; newly committed packets become visible on later calls without
     /// obtaining a new view. An uncovered ID in a built-in index remains a candidate. For a custom reader, the caller
-    /// must ensure that each queried ID is fully indexed. Returns <see langword="false"/> when the expression offers nothing
+    /// must ensure that each queried ID is fully indexed. Returns <see langword="false"/> when the expression offers
+    /// nothing
     /// to prune on (including every stateful filter). When this returns <see langword="true"/>,
     /// <paramref name="isCandidate"/> is the prune verdict — packets with
     /// <paramref name="isCandidate"/> false need not reach <see cref="TryIsMatch"/>.
@@ -136,7 +142,8 @@ public interface IFilter
     /// that boxes. Let <typeparamref name="TIndex"/> be the struct or <see cref="PacketIndex"/>.
     /// </para>
     /// </summary>
-    /// <exception cref="ArgumentNullException"><paramref name="index"/> is <see langword="null"/> (or a view over no index).</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="index"/> is <see langword="null"/> (or a view over no
+    /// index).</exception>
     bool TryIsPresenceCandidate<TIndex>(TIndex index, uint packetId, out bool isCandidate)
         where TIndex : IPacketIndexReader;
 
@@ -156,7 +163,8 @@ public interface IFilter
     /// <param name="derived">Receives the new, independent filter on success.</param>
     /// <param name="failure">Receives the bind error, for example a name the new stack does not know.</param>
     /// <exception cref="ArgumentNullException"><paramref name="stack"/> is <see langword="null"/>.</exception>
-    bool TryDerive(IStack stack, [NotNullWhen(true)] out IFilter? derived, [NotNullWhen(false)] out FilterError? failure);
+    bool TryDerive(IStack stack, [NotNullWhen(true)] out IFilter? derived, [NotNullWhen(
+        false)] out FilterError? failure);
 
     #endregion
 }

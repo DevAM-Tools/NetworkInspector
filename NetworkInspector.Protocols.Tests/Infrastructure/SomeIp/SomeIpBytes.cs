@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure.SomeIp;
 
 /// <summary>
-/// A byte writer for hand-built SOME/IP messages and payloads. Every multi-byte method writes big-endian, which is the byte order of
+/// A byte writer for hand-built SOME/IP messages and payloads. Every multi-byte method writes big-endian, which is the
+/// byte order of
 /// SOME/IP unless a configuration says otherwise; the little-endian variants exist for the types that ask for it.
 /// <para>
-/// Why a writer of its own and not the frame builder: the frame builder emits well-formed messages, and the tests have to
-/// produce the malformed ones as well (a length that contradicts the data, a wrong version, a header cut short). Writing the bytes
-/// by hand also keeps each test readable as the wire layout it checks. <b>Thread-safety:</b> not thread-safe, one instance per test.
+/// Why a writer of its own and not the frame builder: the frame builder emits well-formed messages, and the tests have
+/// to
+/// produce the malformed ones as well (a length that contradicts the data, a wrong version, a header cut short).
+/// Writing the bytes
+/// by hand also keeps each test readable as the wire layout it checks. <b>Thread-safety:</b> not thread-safe, one
+/// instance per test.
 /// </para>
 /// </summary>
 internal sealed class SomeIpBytes
@@ -90,7 +95,8 @@ internal sealed class SomeIpBytes
     internal byte[] ToArray() => [.. _Bytes];
 
     /// <summary>
-    /// Builds one complete SOME/IP message: the 16-byte header and the payload. The length field is <c>8 + payload length</c>
+    /// Builds one complete SOME/IP message: the 16-byte header and the payload. The length field is
+    /// <c>8 + payload length</c>
     /// unless <paramref name="lengthOverride"/> is given, which lets a test write the header that contradicts its data.
     /// </summary>
     /// <param name="serviceId">Service id.</param>

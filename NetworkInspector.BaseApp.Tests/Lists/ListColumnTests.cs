@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
@@ -88,7 +89,8 @@ public sealed class ListColumnSetTests
     /// <summary>The facts of a column of 6 rem with a minimum of 4.</summary>
     /// <param name="id">The id.</param>
     /// <returns>The facts.</returns>
-    internal static ListColumnFacts _Facts(string id) => new(id, id.ToUpperInvariant(), 6, 4, ListAlign.Start, false, null);
+    internal static ListColumnFacts _Facts(string id) => new(id, id.ToUpperInvariant(), 6, 4, ListAlign.Start, false,
+        null);
 }
 
 /// <summary>The generated container rule and the sort cycle.</summary>
@@ -124,7 +126,8 @@ public sealed class ColumnRuleTests
     [Test]
     public async Task NumbersLeadTheTableAndRaiseTheThresholdByTheirWidth()
     {
-        // 13 characters (9 999 999 999) of 0.6 rem each and the gap of 0.5 rem: 8.3 rem more than the 4 rem of columns and the 1.5 rem track.
+        // 13 characters (9 999 999 999) of 0.6 rem each and the gap of 0.5 rem: 8.3 rem more than the 4 rem of columns
+        // and the 1.5 rem track.
         string rule = VirtualList<long>.ColumnRule("ni-list-7", 4, 13);
 
         await Assert.That(rule).StartsWith("@container ni-list-7 (min-width: 13.80rem)");
@@ -134,7 +137,8 @@ public sealed class ColumnRuleTests
     }
 }
 
-/// <summary>The row numbers of a list that shows them: the characters of the widest number and the text of one.</summary>
+/// <summary>The row numbers of a list that shows them: the characters of the widest number and the text of
+/// one.</summary>
 public sealed class ListNumberTests
 {
     [Test]
@@ -169,9 +173,12 @@ public sealed class ListNumberTests
     [Test]
     public async Task SortCyclesAscendingThenDescending()
     {
-        await Assert.That(ListSortRequest.Next("size", null)).IsEqualTo(new ListSortRequest("size", ListSortDirection.Ascending));
-        await Assert.That(ListSortRequest.Next("size", ListSortDirection.Ascending).Direction).IsEqualTo(ListSortDirection.Descending);
-        await Assert.That(ListSortRequest.Next("size", ListSortDirection.Descending).Direction).IsEqualTo(ListSortDirection.Ascending);
+        await Assert.That(ListSortRequest.Next("size", null)).IsEqualTo(new ListSortRequest("size", ListSortDirection
+            .Ascending));
+        await Assert.That(ListSortRequest.Next("size", ListSortDirection.Ascending).Direction).IsEqualTo(ListSortDirection
+            .Descending);
+        await Assert.That(ListSortRequest.Next("size", ListSortDirection.Descending).Direction).IsEqualTo(ListSortDirection
+            .Ascending);
     }
 }
 
@@ -231,7 +238,8 @@ public sealed class ListMeasureInputTests
     /// <param name="heights">The report.</param>
     /// <param name="window">The rendered rows.</param>
     /// <returns>The length.</returns>
-    private static int _AcceptedLength(double[] heights, int window) => ListInput.TryReadHeights(heights, window, out ReadOnlySpan<double> accepted)
+    private static int _AcceptedLength(double[] heights, int window) => ListInput.TryReadHeights(heights, window,
+        out ReadOnlySpan<double> accepted)
         ? accepted.Length
         : -1;
 
@@ -284,8 +292,10 @@ public sealed class ListMeasureControllerTests
         await Assert.That(result).IsEqualTo(ListInputResult.Changed);
         await Assert.That(list.Position.Row).IsEqualTo(before.Row);
         await Assert.That(list.Acknowledged).IsEqualTo(3);
-        await Assert.That(list.Measure(4, (list.Window.First - 1).ToString(CultureInfo.InvariantCulture), [40])).IsEqualTo(ListInputResult.Changed);
-        await Assert.That(list.Measure(5, list.Window.End.ToString(CultureInfo.InvariantCulture), [40])).IsEqualTo(ListInputResult.Changed);
+        await Assert.That(list.Measure(4, (list.Window.First - 1).ToString(CultureInfo.InvariantCulture), [40]))
+            .IsEqualTo(ListInputResult.Changed);
+        await Assert.That(list.Measure(5, list.Window.End.ToString(CultureInfo.InvariantCulture), [40])).IsEqualTo(
+            ListInputResult.Changed);
     }
 
     [Test]
@@ -330,7 +340,8 @@ public sealed class ListMeasureControllerTests
     private static (ListController<long> List, ComputedSource Source) _Measured(long count)
     {
         ComputedSource source = new(count);
-        ListController<long> list = new(source, new MeasuredRowHeights(20), ListLimits.Reads(4), static () => { }, new RecordingLogger());
+        ListController<long> list = new(source, new MeasuredRowHeights(20), ListLimits.Reads(4), static () => { },
+            new RecordingLogger());
         list.Start();
         _ = list.Scroll(1, 0, 600, 0, 16);
         return (list, source);

@@ -1,23 +1,32 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits;
 
 /// <summary>
-/// The single declaration of a limit: its key, unit, fixed default, hard range, whether it may be switched off or changed, and
-/// the seven end-user texts. The setting, the command-line option, the help, the hit text, and any user interface all read
+/// The single declaration of a limit: its key, unit, fixed default, hard range, whether it may be switched off or
+/// changed, and
+/// the seven end-user texts. The setting, the command-line option, the help, the hit text, and any user interface all
+/// read
 /// this one object. Immutable and thread-safe.
 /// </summary>
 /// <remarks>
 /// Declare a definition as a static property of the catalog class of the project that enforces the limit
 /// (<c>public static LimitDefinition MaxEntrySize { get; } = new(...)</c>) and list it in the catalog's <c>All</c>. The
-/// constructor rejects an inconsistent declaration (a default outside the range, a key that names its unit, a missing text) so
-/// that a self-contradicting limit never reaches a user; a failure there is a bug of the declaring code, not an expected failure.
-/// <para>The default is one number the declaring code chose for the machine it sized the application for; nothing here reads
+/// constructor rejects an inconsistent declaration (a default outside the range, a key that names its unit, a missing
+/// text) so
+/// that a self-contradicting limit never reaches a user; a failure there is a bug of the declaring code, not an
+/// expected failure.
+/// <para>The default is one number the declaring code chose for the machine it sized the application for; nothing here
+/// reads
 /// the memory or the processors of the machine the code runs on.</para>
-/// <para>Hard range: <see cref="Minimum"/> and <see cref="Maximum"/> are the only accepted numbers. <see cref="LimitValue.Off"/>
-/// is accepted unless <see cref="AllowOff"/> is <see langword="false"/> (a ceiling that protects other users or the system).
+/// <para>Hard range: <see cref="Minimum"/> and <see cref="Maximum"/> are the only accepted numbers.
+/// <see cref="LimitValue.Off"/>
+/// is accepted unless <see cref="AllowOff"/> is <see langword="false"/> (a ceiling that protects other users or the
+/// system).
 /// <see cref="ReadOnly"/> says the value cannot change after creation: only the default is valid.</para>
-/// <para>Enforcing code does not read the definition per item: it reads <see cref="Limit.Ceiling"/> of a <see cref="Limit"/>.
+/// <para>Enforcing code does not read the definition per item: it reads <see cref="Limit.Ceiling"/> of a
+/// <see cref="Limit"/>.
 /// Members that build text allocate and belong on cold paths (describe, hit, parse).</para>
 /// <para>Architecture: docs/architecture.md § Limits.</para>
 /// </remarks>
@@ -35,41 +44,52 @@ public sealed class LimitDefinition
 
     /// <summary>Declares a limit.</summary>
     /// <param name="key">
-    /// The settings key <c>group.localName</c>: a lower-case group (dot-separated segments of letters and digits) and a local
-    /// name that starts with a lower-case letter followed by letters, digits, or <c>_</c>, and does not end with a word of the
+    /// The settings key <c>group.localName</c>: a lower-case group (dot-separated segments of letters and digits) and a
+    /// local
+    /// name that starts with a lower-case letter followed by letters, digits, or <c>_</c>, and does not end with a word
+    /// of the
     /// unit (<see cref="ILimitUnit.ForbiddenKeySuffixes"/>).
     /// </param>
     /// <param name="unit">What the values measure; parses and formats the text form.</param>
-    /// <param name="defaultValue">The default in the base unit; inside [<paramref name="minimum"/>, <paramref name="maximum"/>].</param>
-    /// <param name="minimum">The smallest accepted value in the base unit; at least 0 and at least <see cref="ILimitUnit.SmallestMinimum"/>.</param>
+    /// <param name="defaultValue">The default in the base unit; inside [<paramref name="minimum"/>,
+    /// <paramref name="maximum"/>].</param>
+    /// <param name="minimum">The smallest accepted value in the base unit; at least 0 and at least
+    /// <see cref="ILimitUnit.SmallestMinimum"/>.</param>
     /// <param name="maximum">The largest accepted value in the base unit; not below <paramref name="minimum"/>.</param>
-    /// <param name="texts">The seven end-user texts; none may be empty; <see cref="LimitTexts.Title"/> is the UI name.</param>
+    /// <param name="texts">The seven end-user texts; none may be empty; <see cref="LimitTexts.Title"/> is the UI
+    /// name.</param>
     /// <param name="allowOff">
-    /// Whether the user may switch the limit off with <c>off</c>. <see langword="false"/> for a ceiling that protects other
+    /// Whether the user may switch the limit off with <c>off</c>. <see langword="false"/> for a ceiling that protects
+    /// other
     /// users or the system; the value <c>off</c> is then refused like a number outside the range.
     /// </param>
     /// <param name="readOnly">Whether the value is fixed after creation: the default is the only valid value.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The key, range, default, or a text is invalid; the message names the key and the field.</exception>
+    /// <exception cref="ArgumentException">The key, range, default, or a text is invalid; the message names the key and
+    /// the field.</exception>
     public LimitDefinition(string key, ILimitUnit unit, long defaultValue, long minimum, long maximum, LimitTexts texts,
         bool allowOff = true, bool readOnly = false)
         : this(key, unit, defaultValue, minimum, maximum, texts, allowOff, readOnly, legacyKey: false)
     {
     }
 
-    /// <summary>Preserves a published settings key with a historical unit suffix when migrating it to a shared limit.</summary>
+    /// <summary>Preserves a published settings key with a historical unit suffix when migrating it to a shared
+    /// limit.</summary>
     /// <remarks>All other key, range and text rules apply. New settings use the regular constructor.</remarks>
-    public static LimitDefinition FromLegacyKey(string key, ILimitUnit unit, long defaultValue, long minimum, long maximum, LimitTexts texts) =>
+    public static LimitDefinition FromLegacyKey(string key, ILimitUnit unit, long defaultValue, long minimum,
+        long maximum, LimitTexts texts) =>
         new(key, unit, defaultValue, minimum, maximum, texts, allowOff: true, readOnly: false, legacyKey: true);
 
-    private LimitDefinition(string key, ILimitUnit unit, long defaultValue, long minimum, long maximum, LimitTexts texts,
+    private LimitDefinition(string key, ILimitUnit unit, long defaultValue, long minimum, long maximum,
+        LimitTexts texts,
         bool allowOff, bool readOnly, bool legacyKey)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(texts);
 
-        // The key first: every later message names it. The default is checked against the range after the range itself is sound.
+        // The key first: every later message names it. The default is checked against the range after the range itself
+        // is sound.
         _CheckKey(key, unit, legacyKey);
         _CheckRange(key, unit, minimum, maximum);
         _CheckDefault(key, defaultValue, minimum, maximum);
@@ -96,11 +116,13 @@ public sealed class LimitDefinition
     /// <summary>The settings key, for example <c>archive.maxEntrySize</c>.</summary>
     public string Key { get; }
 
-    /// <summary>The settings group: the part of <see cref="Key"/> before the last dot, for example <c>archive</c>.</summary>
+    /// <summary>The settings group: the part of <see cref="Key"/> before the last dot, for example
+    /// <c>archive</c>.</summary>
     public string Group { get; }
 
     /// <summary>
-    /// The name inside the group: the part of <see cref="Key"/> after the last dot, for example <c>maxEntrySize</c>; also
+    /// The name inside the group: the part of <see cref="Key"/> after the last dot, for example <c>maxEntrySize</c>;
+    /// also
     /// the name of an option that exposes the limit.
     /// </summary>
     public string LocalName { get; }
@@ -120,13 +142,16 @@ public sealed class LimitDefinition
     /// <summary>The largest accepted value in the base unit.</summary>
     public long Maximum { get; }
 
-    /// <summary>The seven texts that explain the limit to the user; <see cref="LimitTexts.Title"/> is the UI name.</summary>
+    /// <summary>The seven texts that explain the limit to the user; <see cref="LimitTexts.Title"/> is the UI
+    /// name.</summary>
     public LimitTexts Texts { get; }
 
-    /// <summary>Whether the user may switch the limit off; when not, <see cref="LimitValue.Off"/> is refused everywhere a value is checked.</summary>
+    /// <summary>Whether the user may switch the limit off; when not, <see cref="LimitValue.Off"/> is refused everywhere
+    /// a value is checked.</summary>
     public bool AllowOff { get; }
 
-    /// <summary>Whether the value is fixed after creation; a store refuses every value but <see cref="DefaultValue"/>.</summary>
+    /// <summary>Whether the value is fixed after creation; a store refuses every value but
+    /// <see cref="DefaultValue"/>.</summary>
     public bool ReadOnly { get; }
 
     #endregion
@@ -137,7 +162,8 @@ public sealed class LimitDefinition
     /// <param name="value">The value to check.</param>
     /// <param name="problem">The key and the allowed range when the method returns <see langword="false"/>.</param>
     /// <returns>
-    /// <see langword="true"/> for a value inside the range, and for <see cref="LimitValue.Off"/> when <see cref="AllowOff"/> is
+    /// <see langword="true"/> for a value inside the range, and for <see cref="LimitValue.Off"/> when
+    /// <see cref="AllowOff"/> is
     /// <see langword="true"/>. Read-only is not checked here: it belongs to the holder of the value.
     /// </returns>
     public bool TryValidate(LimitValue value, [NotNullWhen(false)] out string? problem)
@@ -158,11 +184,13 @@ public sealed class LimitDefinition
     /// </summary>
     /// <param name="value">The value to check.</param>
     /// <param name="problem">
-    /// <c>allowed {range}</c> when the method returns <see langword="false"/>; for <see cref="LimitValue.Off"/> of a limit that
+    /// <c>allowed {range}</c> when the method returns <see langword="false"/>; for <see cref="LimitValue.Off"/> of a
+    /// limit that
     /// cannot be switched off, <c>off is not accepted; allowed {range}</c>.
     /// </param>
     /// <returns>
-    /// <see langword="true"/> for a value inside the range, and for <see cref="LimitValue.Off"/> when <see cref="AllowOff"/> is
+    /// <see langword="true"/> for a value inside the range, and for <see cref="LimitValue.Off"/> when
+    /// <see cref="AllowOff"/> is
     /// <see langword="true"/>.
     /// </returns>
     public bool TryValidateRange(LimitValue value, [NotNullWhen(false)] out string? problem)
@@ -187,10 +215,12 @@ public sealed class LimitDefinition
         return false;
     }
 
-    /// <summary>Throws when <paramref name="value"/> is outside the hard range; for <see langword="init"/> accessors of option properties.</summary>
+    /// <summary>Throws when <paramref name="value"/> is outside the hard range; for <see langword="init"/> accessors of
+    /// option properties.</summary>
     /// <param name="value">The value to check.</param>
     /// <param name="parameterName">The name of the property or parameter that carries the value.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range; the message holds the key and the allowed range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the range; the message holds the key and the
+    /// allowed range.</exception>
     public void ThrowIfInvalid(LimitValue value, string parameterName)
     {
         if (!TryValidate(value, out string? problem))
@@ -203,10 +233,12 @@ public sealed class LimitDefinition
 
     #region Text form
 
-    /// <summary>Parses the text form of a value: a number in the form of the <see cref="Unit"/>, or <c>off</c> when allowed.</summary>
+    /// <summary>Parses the text form of a value: a number in the form of the <see cref="Unit"/>, or <c>off</c> when
+    /// allowed.</summary>
     /// <param name="text">The text, for example <c>256MiB</c>, <c>90s</c>, <c>10_000</c>, or <c>off</c>.</param>
     /// <param name="value">The value when the method returns <see langword="true"/>.</param>
-    /// <param name="problem">The key, what is wrong, and what to write instead, when the method returns <see langword="false"/>.</param>
+    /// <param name="problem">The key, what is wrong, and what to write instead, when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the text is exactly representable and inside the range.</returns>
     public bool TryParse(ReadOnlySpan<char> text, out LimitValue value, [NotNullWhen(false)] out string? problem)
     {
@@ -221,14 +253,18 @@ public sealed class LimitDefinition
     }
 
     /// <summary>
-    /// Parses the shape of a value text without the range check and without the key in front of the problem. A store with
-    /// codecs of its own uses it, then applies the range with <see cref="TryValidateRange"/> and names the setting itself.
+    /// Parses the shape of a value text without the range check and without the key in front of the problem. A store
+    /// with
+    /// codecs of its own uses it, then applies the range with <see cref="TryValidateRange"/> and names the setting
+    /// itself.
     /// </summary>
     /// <param name="text">The text to parse; space, tab, carriage return, and line feed around it are ignored.</param>
     /// <param name="value">The value when the method returns <see langword="true"/>.</param>
-    /// <param name="problem">What is wrong and what to write instead, when the method returns <see langword="false"/>.</param>
+    /// <param name="problem">What is wrong and what to write instead, when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns>
-    /// <see langword="true"/> when the text is exactly representable (it may still be outside the range); the text <c>off</c>
+    /// <see langword="true"/> when the text is exactly representable (it may still be outside the range); the text
+    /// <c>off</c>
     /// is refused here when <see cref="AllowOff"/> is <see langword="false"/>.
     /// </returns>
     /// <remarks>
@@ -240,7 +276,8 @@ public sealed class LimitDefinition
     {
         value = default;
 
-        // Space, tab, CR, and LF are never significant at either end; empty and "off" are decided here so that no unit repeats
+        // Space, tab, CR, and LF are never significant at either end; empty and "off" are decided here so that no unit
+        // repeats
         // the rule. Other Unicode white space is refused like any other character, as in the value types.
         ReadOnlySpan<char> trimmed = text.Trim(" \t\r\n");
         if (trimmed.IsEmpty)
@@ -298,7 +335,8 @@ public sealed class LimitDefinition
 
     #region Declaration checks
 
-    /// <summary>Checks the key: group and name present, group lower case, name without a word of its unit at the end.</summary>
+    /// <summary>Checks the key: group and name present, group lower case, name without a word of its unit at the
+    /// end.</summary>
     /// <param name="key">The key to check.</param>
     /// <param name="unit">The unit whose forbidden key suffixes the name must not end with.</param>
     /// <param name="legacyKey">Allow a published key to retain its existing unit suffix.</param>
@@ -314,8 +352,10 @@ public sealed class LimitDefinition
         ReadOnlySpan<char> group = key.AsSpan(0, lastDot);
         ReadOnlySpan<char> name = key.AsSpan(lastDot + 1);
 
-        // Each group segment: lower-case letter first, then lower-case letters and digits. This library keeps no reserved group
-        // name: a store that reserves one (the settings library reserves "default") refuses the key where it becomes a setting.
+        // Each group segment: lower-case letter first, then lower-case letters and digits. This library keeps no
+        // reserved group
+        // name: a store that reserves one (the settings library reserves "default") refuses the key where it becomes a
+        // setting.
         int segmentStart = 0;
         for (int index = 0; index <= group.Length; index++)
         {
@@ -335,7 +375,8 @@ public sealed class LimitDefinition
             throw _Invalid(key, nameof(key), "the name starts with a lower-case letter and has letters, digits, and _ only");
         }
 
-        // A key never says the unit (it is part of the value and shown by the definition), so that changing the unit of a limit
+        // A key never says the unit (it is part of the value and shown by the definition), so that changing the unit of
+        // a limit
         // never makes a key lie. The unit knows which endings say it: maxItems is fine, waitMs is not.
         if (legacyKey)
         {
@@ -356,7 +397,8 @@ public sealed class LimitDefinition
 
     /// <summary>Checks one segment of a group name.</summary>
     /// <param name="segment">The text between two dots.</param>
-    /// <returns><see langword="true"/> for a lower-case ASCII letter followed by lower-case letters and digits.</returns>
+    /// <returns><see langword="true"/> for a lower-case ASCII letter followed by lower-case letters and
+    /// digits.</returns>
     private static bool _IsGroupSegment(ReadOnlySpan<char> segment)
     {
         if (segment.IsEmpty || !char.IsAsciiLetterLower(segment[0]))
@@ -377,7 +419,8 @@ public sealed class LimitDefinition
 
     /// <summary>Checks the local name of a key (lowerCamel or snake_case).</summary>
     /// <param name="name">The text after the last dot.</param>
-    /// <returns><see langword="true"/> for a lower-case ASCII letter followed by ASCII letters, digits, and underscores.</returns>
+    /// <returns><see langword="true"/> for a lower-case ASCII letter followed by ASCII letters, digits, and
+    /// underscores.</returns>
     private static bool _IsLocalName(ReadOnlySpan<char> name)
     {
         if (name.IsEmpty || !char.IsAsciiLetterLower(name[0]))
@@ -401,7 +444,8 @@ public sealed class LimitDefinition
     /// <param name="unit">The unit.</param>
     /// <param name="minimum">The smallest value.</param>
     /// <param name="maximum">The largest value.</param>
-    /// <exception cref="ArgumentException">The range is negative, reversed, or may be below the smallest minimum of the unit.</exception>
+    /// <exception cref="ArgumentException">The range is negative, reversed, or may be below the smallest minimum of the
+    /// unit.</exception>
     private static void _CheckRange(string key, ILimitUnit unit, long minimum, long maximum)
     {
         if (minimum < 0)
@@ -414,7 +458,8 @@ public sealed class LimitDefinition
             throw _Invalid(key, nameof(minimum), "the minimum is above the maximum");
         }
 
-        // A zero duration would make every wait fail at once; "no wait" is spelled off, not 0. The unit says which of its values
+        // A zero duration would make every wait fail at once; "no wait" is spelled off, not 0. The unit says which of
+        // its values
         // are like that, so a domain unit with the same trap declares it once.
         if (minimum < unit.SmallestMinimum)
         {
@@ -441,7 +486,8 @@ public sealed class LimitDefinition
     /// <summary>Checks the seven texts.</summary>
     /// <param name="key">The key, for messages.</param>
     /// <param name="texts">The texts to check.</param>
-    /// <exception cref="ArgumentException">A text is empty, contains a control character, or has the wrong ending.</exception>
+    /// <exception cref="ArgumentException">A text is empty, contains a control character, or has the wrong
+    /// ending.</exception>
     private static void _CheckTexts(string key, LimitTexts texts)
     {
         _CheckText(key, nameof(texts.Title), texts.Title);
@@ -460,8 +506,9 @@ public sealed class LimitDefinition
     }
 
     /// <summary>
-    /// The name of the constructor parameter that carries the texts, for <see cref="ArgumentException.ParamName"/> of a text
-    /// refusal (the static checks have no parameter to take <c>nameof</c> of). Sync: the <c>texts</c> parameter of the constructor.
+    /// The name of the constructor parameter that carries the texts, for <see cref="ArgumentException.ParamName"/> of a
+    /// text refusal (the static checks have no parameter to take <c>nameof</c> of).
+    /// Sync: the <c>texts</c> parameter of the constructor.
     /// </summary>
     private const string _TextsParameter = "texts";
 
@@ -479,7 +526,8 @@ public sealed class LimitDefinition
         }
     }
 
-    /// <summary>Checks that a text is present and free of control characters (line breaks would break tables and one-line help).</summary>
+    /// <summary>Checks that a text is present and free of control characters (line breaks would break tables and
+    /// one-line help).</summary>
     /// <param name="key">The key, for messages.</param>
     /// <param name="field">The name of the text field, for messages.</param>
     /// <param name="text">The text to check.</param>
@@ -505,12 +553,14 @@ public sealed class LimitDefinition
     /// <param name="parameter">The constructor parameter that is wrong; also named in the message.</param>
     /// <param name="detail">What is wrong.</param>
     /// <returns>The exception to throw.</returns>
-    private static ArgumentException _Invalid(string key, string parameter, string detail) => _Invalid(key, parameter, parameter, detail);
+    private static ArgumentException _Invalid(string key, string parameter, string detail) => _Invalid(key, parameter,
+        parameter, detail);
 
     /// <summary>Creates the exception for a broken declaration.</summary>
     /// <param name="key">The key, for the message.</param>
     /// <param name="parameter">The constructor parameter that holds the wrong data.</param>
-    /// <param name="field">The field inside the parameter that is wrong; named in the message so a person finds it.</param>
+    /// <param name="field">The field inside the parameter that is wrong; named in the message so a person finds
+    /// it.</param>
     /// <param name="detail">What is wrong.</param>
     /// <returns>The exception to throw.</returns>
     private static ArgumentException _Invalid(string key, string parameter, string field, string detail) =>

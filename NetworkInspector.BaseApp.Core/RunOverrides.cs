@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core;
 
@@ -10,8 +11,10 @@ namespace NetworkInspector.BaseApp.Core;
 internal delegate bool ExtraValueRule(string key, SettingValue value, [NotNullWhen(false)] out string? problem);
 
 /// <summary>
-/// The <c>--set</c> values of one run: applied to every settings manager that holds their key, never saved. Thread-safe: the
-/// overrides are immutable after construction and the applied keys are a concurrent set, because a profile switch and a plugin's
+/// The <c>--set</c> values of one run: applied to every settings manager that holds their key, never saved.
+/// Thread-safe: the
+/// overrides are immutable after construction and the applied keys are a concurrent set, because a profile switch and a
+/// plugin's
 /// late settings apply them while pages read <see cref="IsSetForThisRun"/>.
 /// </summary>
 /// <seealso cref="RunOverride"/>
@@ -19,13 +22,15 @@ internal sealed class RunOverrides
 {
     #region State
 
-    /// <summary>The overrides in command-line order, one per key; a later override of a key replaced the earlier one in place.</summary>
+    /// <summary>The overrides in command-line order, one per key; a later override of a key replaced the earlier one in
+    /// place.</summary>
     private readonly List<RunOverride> _Ordered;
 
     /// <summary>The keys a manager held and applied in this run (ordinal).</summary>
     private readonly ConcurrentDictionary<string, byte> _Applied = new(StringComparer.Ordinal);
 
-    /// <summary>Takes the overrides in command-line order; a later override of the same key wins (ordinal key compare). The
+    /// <summary>Takes the overrides in command-line order; a later override of the same key wins (ordinal key compare).
+    /// The
     /// command-line parser refuses a repeated key, so this rule serves programmatic callers only.</summary>
     /// <param name="overrides">The overrides of the run.</param>
     /// <exception cref="ArgumentNullException"><paramref name="overrides"/> or one of its items is null.</exception>
@@ -55,21 +60,28 @@ internal sealed class RunOverrides
 
     #region Apply
 
-    /// <summary>The rules the settings library does not model, or <see langword="null"/> when there are none. One table checks
-    /// every way a value enters (the Settings page, <c>settings.set</c>, and a run override), so a run override is refused like
+    /// <summary>The rules the settings library does not model, or <see langword="null"/> when there are none. One table
+    /// checks
+    /// every way a value enters (the Settings page, <c>settings.set</c>, and a run override), so a run override is
+    /// refused like
     /// the same value typed on the page.</summary>
     internal ExtraValueRule? ExtraRule { get; set; }
 
     /// <summary>Applies every override whose key <paramref name="manager"/> holds: parses the text with
-    /// <see cref="SettingValueText.TryParse(IReadOnlySetting, string, out SettingValue, out SettingProblem?)"/>, sets it pending,
+    /// <see cref="SettingValueText.TryParse(IReadOnlySetting, string, out SettingValue, out SettingProblem?)"/>, sets
+    /// it pending,
     /// and applies only that key. Nothing is saved.</summary>
     /// <param name="manager">The settings manager of one scope.</param>
-    /// <param name="problem">The first refused value as <c>--set {key}: {text} is not one of {names}</c> when the setting is an
-    /// enumeration and the text names none of its values, otherwise <c>--set {key}: {SettingProblem.Message}</c>; a refusal of
+    /// <param name="problem">The first refused value as <c>--set {key}: {text} is not one of {names}</c> when the
+    /// setting is an
+    /// enumeration and the text names none of its values, otherwise <c>--set {key}: {SettingProblem.Message}</c>; a
+    /// refusal of
     /// <see cref="ExtraRule"/> already names the key and is used as it is.</param>
-    /// <returns><see langword="false"/> when a value is refused; the manager then holds no value of that override.</returns>
+    /// <returns><see langword="false"/> when a value is refused; the manager then holds no value of that
+    /// override.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="manager"/> is null.</exception>
-    /// <remarks>Invariant: the core never calls <c>SettingsManager.Save()</c>; it saves with <c>SaveChanged(keys)</c> and only
+    /// <remarks>Invariant: the core never calls <c>SettingsManager.Save()</c>; it saves with <c>SaveChanged(keys)</c>
+    /// and only
     /// keys a user applied, so a run override is never written.</remarks>
     internal bool TryApplyTo(SettingsManager manager, [NotNullWhen(false)] out string? problem)
     {
@@ -83,7 +95,8 @@ internal sealed class RunOverrides
             }
 
             // Parse with the library, then the extra rule; only a value both accept becomes pending and applied.
-            if (!SettingValueText.TryParse(setting, item.ValueText, out SettingValue value, out SettingProblem? parseProblem))
+            if (!SettingValueText.TryParse(setting, item.ValueText, out SettingValue value,
+                out SettingProblem? parseProblem))
             {
                 problem = _ParseRefusal(setting, item, parseProblem);
                 return false;
@@ -141,12 +154,14 @@ internal sealed class RunOverrides
 
     #region Queries
 
-    /// <summary>Whether <paramref name="key"/> holds a value of this run (state SetForThisRun on the Settings page).</summary>
+    /// <summary>Whether <paramref name="key"/> holds a value of this run (state SetForThisRun on the Settings
+    /// page).</summary>
     /// <param name="key">The setting key.</param>
     /// <returns><see langword="true"/> when a manager applied an override of the key.</returns>
     internal bool IsSetForThisRun(string key) => _Applied.ContainsKey(key);
 
-    /// <summary>The overrides no manager held so far, in command-line order; checked after every scope is open.</summary>
+    /// <summary>The overrides no manager held so far, in command-line order; checked after every scope is
+    /// open.</summary>
     internal IReadOnlyList<RunOverride> Unapplied
     {
         get

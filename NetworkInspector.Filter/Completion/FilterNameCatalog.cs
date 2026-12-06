@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Completion;
 
@@ -64,17 +65,20 @@ internal sealed class FilterNameCatalog
 
         foreach (ProtocolInfo protocol in stack.Protocols.Span)
         {
-            _ = byName.TryAdd(protocol.Name, new FilterCompletionItem(protocol.Name, FilterCompletionKind.Protocol, FieldType.None));
+            _ = byName.TryAdd(protocol.Name, new FilterCompletionItem(protocol.Name, FilterCompletionKind.Protocol,
+                FieldType.None));
         }
 
         foreach (FieldInfo field in stack.Fields.Span)
         {
-            _ = byName.TryAdd(field.Name, new FilterCompletionItem(field.Name, FilterCompletionKind.Field, field.FieldType));
+            _ = byName.TryAdd(field.Name, new FilterCompletionItem(field.Name, FilterCompletionKind.Field, field
+                .FieldType));
         }
 
         foreach (FieldAliasGroupInfo alias in stack.FieldAliasGroups.Span)
         {
-            _ = byName.TryAdd(alias.Name, new FilterCompletionItem(alias.Name, FilterCompletionKind.FieldAlias, _AliasType(stack, alias)));
+            _ = byName.TryAdd(alias.Name, new FilterCompletionItem(alias.Name, FilterCompletionKind.FieldAlias,
+                _AliasType(stack, alias)));
         }
 
         FilterCompletionItem[] entries = [.. byName.Values];
@@ -151,7 +155,8 @@ internal sealed class FilterNameCatalog
 
     /// <summary>
     /// Returns the known name closest to <paramref name="name"/> by edit distance (insert, delete, substitute,
-    /// swap of two neighbours; ignoring case), or <see langword="null"/> when nothing is near enough. A name that equals
+    /// swap of two neighbours; ignoring case), or <see langword="null"/> when nothing is near enough. A name that
+    /// equals
     /// an entry exactly (ordinal) is never suggested, but one that differs only in case is. The allowed
     /// distance grows with the length — 1 up to 4 characters, 2 up to 10, else 3 — so short names are not
     /// "corrected" into unrelated ones. Ties go to the alphabetically first name. Runs only on the error path.
@@ -191,11 +196,13 @@ internal sealed class FilterNameCatalog
     /// <summary>
     /// Optimal-string-alignment distance between two names, ignoring case. Returns <paramref name="cutoff"/> as
     /// soon as two consecutive rows have all cells at or above it, because the caller only wants distances below the
-    /// cutoff. Allocation-free while <paramref name="right"/> has at most 127 characters (stack rows), pooled rows beyond.
+    /// cutoff. Allocation-free while <paramref name="right"/> has at most 127 characters (stack rows), pooled rows
+    /// beyond.
     /// </summary>
     private static int _Distance(string left, string right, int cutoff)
     {
-        // Three rolling rows instead of the full matrix: two-back (for the swap), previous, current. Names are short, so the
+        // Three rolling rows instead of the full matrix: two-back (for the swap), previous, current. Names are short,
+        // so the
         // rows live on the stack (at most 384 ints = 1.5 KB); longer names rent from the pool to keep the stack frame
         // bounded. A rented array holds stale values, which is fine: every cell is written before it is read.
         int width = right.Length + 1;

@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>What a tool row renders: icon buttons with their hooks, tooltips, and states, the hidden More button, the refused
-/// parameters, a failing tool left out, and the More menu that a fold report fills (a forged report included).</summary>
-/// <remarks>Renders with the static HTML renderer: the fold module does not run, so the tests send its report themselves.</remarks>
+/// <summary>What a tool row renders: icon buttons with their hooks, tooltips, and states, the hidden More button, the
+/// refused
+/// parameters, a failing tool left out, and the More menu that a fold report fills (a forged report
+/// included).</summary>
+/// <remarks>Renders with the static HTML renderer: the fold module does not run, so the tests send its report
+/// themselves.</remarks>
 [Category("Slow")] // Slow by design: composes the sample in process once for the class (the row's messages).
 public sealed class ToolRowRenderTests
 {
@@ -162,7 +166,8 @@ public sealed class ToolRowRenderTests
     /// <summary>The tool ids of the elements in document order.</summary>
     /// <param name="html">The HTML.</param>
     /// <returns>The ids.</returns>
-    private static string[] _Ids(string html) => [.. Regex.Matches(html, "data-tool=\"([^\"]+)\"").Select(static match => match.Groups[1].Value)];
+    private static string[] _Ids(string html) => [.. Regex.Matches(html, "data-tool=\"([^\"]+)\"").Select(static match => match.Groups[1]
+        .Value)];
 
     /// <summary>One tool row rendered statically in a host that captures it, with the services it injects.</summary>
     private sealed class Rendered : IAsyncDisposable
@@ -215,7 +220,8 @@ public sealed class ToolRowRenderTests
                     [nameof(Host.Owner)] = owner,
                     [nameof(Host.Capture)] = (Action<ToolRow>)(row => rendered._Row = row),
                 });
-                rendered._Root = await rendered._Renderer.Dispatcher.InvokeAsync(() => rendered._Renderer.RenderComponentAsync<Host>(parameters));
+                rendered._Root = await rendered._Renderer.Dispatcher.InvokeAsync(() => rendered._Renderer
+                    .RenderComponentAsync<Host>(parameters));
                 return rendered;
             }
             catch (Exception)
@@ -232,7 +238,8 @@ public sealed class ToolRowRenderTests
         /// <summary>Sends a fold report as the module would.</summary>
         /// <param name="ids">The ids.</param>
         /// <returns>A task.</returns>
-        public Task ReportAsync(string?[]? ids) => _Renderer.Dispatcher.InvokeAsync(() => _Row!.OnFoldedAsync(ids)); // Non-null: StartAsync rendered.
+        public Task ReportAsync(string?[]? ids) => _Renderer.Dispatcher.InvokeAsync(() => _Row!.OnFoldedAsync(
+            ids)); // Non-null: StartAsync rendered.
 
         /// <summary>Opens the More menu through the window's popovers (the id from the More button).</summary>
         /// <returns>A task.</returns>
@@ -297,7 +304,8 @@ public sealed class ToolRowRenderTests
             throw new InvalidOperationException("No interop expected.");
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             throw new InvalidOperationException("No interop expected.");
     }
 }

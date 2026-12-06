@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using InternetChecksum = NetworkInspector.Protocols.Helpers.InternetChecksum;
 
@@ -11,7 +12,8 @@ internal sealed class InternetChecksumTests
 {
     #region Helpers
 
-    /// <summary>RFC 1071 reference: big-endian words, an odd last byte padded on the right, full end-around carry.</summary>
+    /// <summary>RFC 1071 reference: big-endian words, an odd last byte padded on the right, full end-around
+    /// carry.</summary>
     private static ushort _Reference(ReadOnlySpan<byte> data, ulong pseudoHeaderSum = 0)
     {
         UInt128 sum = pseudoHeaderSum;
@@ -78,11 +80,13 @@ internal sealed class InternetChecksumTests
     public async Task FoldKeepsCarriesOfLargePseudoHeaderSums()
     {
         byte[] data = _Pattern(70);
-        ulong[] pseudoSums = [0, 0xFFFF, 0x1_0000_0000, 0xFFFF_FFFF_FFFF, 0x0001_0000_0000_0000, ulong.MaxValue - 0x1_0000];
+        ulong[] pseudoSums = [0, 0xFFFF, 0x1_0000_0000, 0xFFFF_FFFF_FFFF, 0x0001_0000_0000_0000, ulong.MaxValue
+            - 0x1_0000];
 
         foreach (ulong pseudoSum in pseudoSums)
         {
-            await Assert.That(InternetChecksum.ComputeWithPseudoHeader(data, pseudoSum)).IsEqualTo(_Reference(data, pseudoSum));
+            await Assert.That(InternetChecksum.ComputeWithPseudoHeader(data, pseudoSum)).IsEqualTo(_Reference(data,
+                pseudoSum));
         }
     }
 

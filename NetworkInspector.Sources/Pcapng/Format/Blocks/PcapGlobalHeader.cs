@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 
@@ -9,14 +10,17 @@ namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 /// if magic matches a swapped variant.
 /// </summary>
 /// <remarks>
-/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of a
-/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value type.
+/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of
+/// a
+/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value
+/// type.
 /// </remarks>
 internal readonly struct PcapGlobalHeader
 {
     /// <summary>
     /// Magic number identifying format, byte order, and timestamp resolution (microseconds or nanoseconds). Read as
-    /// little-endian first; a swapped variant (see <see cref="PcapConstants"/>) means every other field must be byte-swapped.
+    /// little-endian first; a swapped variant (see <see cref="PcapConstants"/>) means every other field must be
+    /// byte-swapped.
     /// </summary>
     public uint Magic
     {
@@ -62,7 +66,8 @@ internal readonly struct PcapGlobalHeader
     /// <summary>Header size in bytes.</summary>
     internal const int Size = 24;
 
-    /// <summary>Decodes the 24-byte global header; <see langword="false"/> with a default value when fewer bytes are present.</summary>
+    /// <summary>Decodes the 24-byte global header; <see langword="false"/> with a default value when fewer bytes are
+    /// present.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryParse(ReadOnlySpan<byte> source, out PcapGlobalHeader value)
     {

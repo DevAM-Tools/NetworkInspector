@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -107,7 +108,8 @@ internal sealed class ErrorTypesTests
     {
         // The stack builder keeps its own errors; the settings library does not borrow them.
         await Assert.That(typeof(InvalidNameRegistrationException).IsAssignableTo(typeof(SettingsException))).IsFalse();
-        await Assert.That(typeof(InvalidUiNameRegistrationException).IsAssignableTo(typeof(SettingsException))).IsFalse();
+        await Assert.That(typeof(InvalidUiNameRegistrationException).IsAssignableTo(typeof(SettingsException)))
+            .IsFalse();
     }
 
     [Test]
@@ -128,7 +130,8 @@ internal sealed class ErrorTypesTests
             FrameInterfaceId.Invalid,
             stack.FrameInterfaceRegistry).Value;
 
-        // An unsealed packet: after Seal an append under the root is refused before the limit is checked (only the thread that
+        // An unsealed packet: after Seal an append under the root is refused before the limit is checked (only the
+        // thread that
         // claimed a container appends under it), so the limit is reached through the pre-Seal path.
         _ = protoId;
         Packet packet = new(0, stack, frame, FieldTreeMode.Build);

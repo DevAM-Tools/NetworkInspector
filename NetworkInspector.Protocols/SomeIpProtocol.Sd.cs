@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
 /// <summary>
-/// The service discovery part of the SOME/IP parser. A discovery message (message id 0xFFFF8100) is announced to the index by an
+/// The service discovery part of the SOME/IP parser. A discovery message (message id 0xFFFF8100) is announced to the
+/// index by an
 /// eager scan and expanded on demand by a lazy populator, both driven by the one walk of <see cref="SomeIpSdDecoder"/>.
 /// <para>
 /// Field tree under the discovery container (<c>someip_sd</c>, lazy):
@@ -13,7 +15,8 @@ namespace NetworkInspector.Protocols;
 /// ├── someip_sd.flags: 0xC0 (.reboot .unicast .initial_events)
 /// ├── someip_sd.reserved, someip_sd.entries_length
 /// ├── someip_sd.entries: Entries Array (2 entries)
-/// │   ├── someip_sd.entry: Offer Service (Service ID 0xF232 (ClimateControl), Instance ID 0x0001, Version 2.0, Options: 0-0)
+/// │   ├── someip_sd.entry: Offer Service (Service ID 0xF232 (ClimateControl), Instance ID 0x0001, Version 2.0,
+/// Options: 0-0)
 /// │   │   ├── .type .index1 .index2 .n_opt_1 .n_opt_2 .options_referenced
 /// │   │   ├── .serviceid .service.name .instanceid .majorver .ttl
 /// │   │   ├── .minorver | .reserved .initial_events .reserved2 .counter .eventgroupid .eventgroup.name
@@ -26,15 +29,18 @@ namespace NetworkInspector.Protocols;
 /// │   │   ├── .config (+ .config.item (+ .key .value))* | .lb_priority .lb_weight | .data
 /// │   │   └── someip_sd.error.option_unknown | option_wrong_length | l4_unsupported | config_malformed
 /// │   └── someip_sd.options.raw                     [bytes that are not a decodable option]
-/// └── someip_sd.error.truncated | entries_malformed | entries_empty | options_truncated | options_bytes_left | too_many_options
+/// └── someip_sd.error.truncated | entries_malformed | entries_empty |
+///     options_truncated | options_bytes_left | too_many_options
 /// </code>
 /// </summary>
 public sealed partial class SomeIpProtocol
 {
     #region Fields: container and fixed part
 
-    // The group names of service discovery are camel case on purpose: the generator builds the group field names from them
-    // (someipSd.error.entriesMalformed becomes _SomeipSdErrorEntriesMalformedGroupId), and an underscore would carry into an
+    // The group names of service discovery are camel case on purpose: the generator builds the group field names from
+    // them
+    // (someipSd.error.entriesMalformed becomes _SomeipSdErrorEntriesMalformedGroupId), and an underscore would carry
+    // into an
     // identifier. The lazy container holds the payload bytes as its value, so a viewer can highlight them.
     [BytesField("someip_sd", "SOME/IP-SD", IndexGroup = "someipSd")]
     private FieldId _SdContainerFieldId;
@@ -236,19 +242,24 @@ public sealed partial class SomeIpProtocol
 
     #region State
 
-    /// <summary>The lazy populator of the discovery container; one delegate per protocol instance, created with it.</summary>
+    /// <summary>The lazy populator of the discovery container; one delegate per protocol instance, created with
+    /// it.</summary>
     private readonly LazyPopulator _SdPopulator;
 
-    /// <summary>Field id of each diagnostic, indexed by the bit number of its <see cref="SomeIpSdErrors"/> flag (13 entries).</summary>
+    /// <summary>Field id of each diagnostic, indexed by the bit number of its <see cref="SomeIpSdErrors"/> flag (13
+    /// entries).</summary>
     private FieldId[] _SdErrorFieldIds = [];
 
     /// <summary>Index group of each diagnostic, indexed like <see cref="_SdErrorFieldIds"/>.</summary>
     private IndexGroupId[] _SdErrorGroupIds = [];
 
     /// <summary>
-    /// Fills the per-diagnostic tables once the fields and groups exist. Runs during the single-threaded stack build; the tables
-    /// are read-only afterwards, so a parse indexes them without a lock. A table indexed by the flag's bit number replaces a
-    /// 13-way branch in two places (the index recording and the population), which is why both stay in step with the enum.
+    /// Fills the per-diagnostic tables once the fields and groups exist. Runs during the single-threaded stack build;
+    /// the tables
+    /// are read-only afterwards, so a parse indexes them without a lock. A table indexed by the flag's bit number
+    /// replaces a
+    /// 13-way branch in two places (the index recording and the population), which is why both stay in step with the
+    /// enum.
     /// </summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
@@ -257,7 +268,8 @@ public sealed partial class SomeIpProtocol
         builder.DeclareProtocolLocalLazyContainer(_TimingFieldId);
         _SdErrorFieldIds =
         [
-            _SdErrorTruncatedFieldId, _SdErrorEntriesMalformedFieldId, _SdErrorEntriesEmptyFieldId, _SdErrorEntryUnknownFieldId,
+            _SdErrorTruncatedFieldId, _SdErrorEntriesMalformedFieldId, _SdErrorEntriesEmptyFieldId,
+                _SdErrorEntryUnknownFieldId,
             _SdErrorOfferWithoutEndpointFieldId, _SdErrorOptionsTruncatedFieldId,
             _SdErrorOptionsBytesLeftFieldId, _SdErrorOptionUnknownFieldId, _SdErrorOptionWrongLengthFieldId,
             _SdErrorL4UnsupportedFieldId, _SdErrorConfigMalformedFieldId, _SdErrorTooManyOptionsFieldId,
@@ -266,16 +278,20 @@ public sealed partial class SomeIpProtocol
         [
             _SomeipSdErrorTruncatedGroupId, _SomeipSdErrorEntriesMalformedGroupId, _SomeipSdErrorEntriesEmptyGroupId,
             _SomeipSdErrorEntryUnknownGroupId, _SomeipSdErrorOfferWithoutEndpointGroupId,
-            _SomeipSdErrorOptionsTruncatedGroupId, _SomeipSdErrorOptionsBytesLeftGroupId, _SomeipSdErrorOptionUnknownGroupId,
-            _SomeipSdErrorOptionWrongLengthGroupId, _SomeipSdErrorL4UnsupportedGroupId, _SomeipSdErrorConfigMalformedGroupId,
+            _SomeipSdErrorOptionsTruncatedGroupId, _SomeipSdErrorOptionsBytesLeftGroupId,
+                _SomeipSdErrorOptionUnknownGroupId,
+            _SomeipSdErrorOptionWrongLengthGroupId, _SomeipSdErrorL4UnsupportedGroupId,
+                _SomeipSdErrorConfigMalformedGroupId,
             _SomeipSdErrorTooManyOptionsGroupId,
         ];
 
-        // The payload fields come last: they register fields of their own and need the fallback ids that the declared fields
+        // The payload fields come last: they register fields of their own and need the fallback ids that the declared
+        // fields
         // received before this hook ran.
         _RegisterPayloadFields(builder, protocolId);
 
-        // The DTLS protocol for the opt-in detection. It may register after this protocol, so the id arrives through a callback.
+        // The DTLS protocol for the opt-in detection. It may register after this protocol, so the id arrives through a
+        // callback.
         builder.WhenProtocolRegistered("dtls", id => _DtlsProtocolId = id);
     }
 
@@ -288,8 +304,10 @@ public sealed partial class SomeIpProtocol
     #region Parse branch
 
     /// <summary>
-    /// Handles the payload of a discovery message: scans it, records exactly the groups the lazy subtree will hold, and appends
-    /// the lazy container. A payload shorter than the fixed part has no container; the diagnostic goes on the message container
+    /// Handles the payload of a discovery message: scans it, records exactly the groups the lazy subtree will hold, and
+    /// appends
+    /// the lazy container. A payload shorter than the fixed part has no container; the diagnostic goes on the message
+    /// container
     /// and the caller keeps the bytes as raw payload.
     /// </summary>
     /// <param name="container">The message container.</param>
@@ -298,7 +316,8 @@ public sealed partial class SomeIpProtocol
     /// <param name="isReplay">Whether this is a re-parse: the scan then learns no ports.</param>
     /// <param name="summary">The packet-info text of the message when a container was appended.</param>
     /// <returns>True when the discovery container was appended and the payload is accounted for.</returns>
-    private bool _AppendSd(in MutField container, ReadOnlyMemory<byte> sd, in ParseContext context, bool isReplay, out string? summary)
+    private bool _AppendSd(in MutField container, ReadOnlyMemory<byte> sd, in ParseContext context, bool isReplay,
+        out string? summary)
     {
         summary = null;
 
@@ -315,7 +334,9 @@ public sealed partial class SomeIpProtocol
         if (container.TryGetEffectLayerKey(sd, out int key))
         {
             int id = container.Packet.Id.Value;
-            bool evicted = isReplay ? _EndpointEvictions.TryGet(id, key, out _) : learnedPorts is not null && learnedPorts.Evictions != previousEvictions;
+            bool evicted = isReplay
+                ? _EndpointEvictions.TryGet(id, key, out _)
+                : learnedPorts is not null && learnedPorts.Evictions != previousEvictions;
             if (evicted)
             {
                 if (!isReplay)
@@ -372,8 +393,10 @@ public sealed partial class SomeIpProtocol
     }
 
     /// <summary>
-    /// Records the index groups of a scan: the container, the entries and the options when they are emitted, and one group per
-    /// diagnostic. A group is recorded exactly when the lazy subtree holds a field of it; the scan and the population are driven by
+    /// Records the index groups of a scan: the container, the entries and the options when they are emitted, and one
+    /// group per
+    /// diagnostic. A group is recorded exactly when the lazy subtree holds a field of it; the scan and the population
+    /// are driven by
     /// the same walk, so the two cannot differ.
     /// </summary>
     private void _RecordSdGroups(in ParseContext context, in SomeIpSdScan scan)
@@ -402,7 +425,8 @@ public sealed partial class SomeIpProtocol
         }
     }
 
-    /// <summary>The sentence of a diagnostic. Constants: a diagnostic names the rule, the bytes are in the tree next to it.</summary>
+    /// <summary>The sentence of a diagnostic. Constants: a diagnostic names the rule, the bytes are in the tree next to
+    /// it.</summary>
     private static string _SdErrorText(SomeIpSdErrors error) => error switch
     {
         SomeIpSdErrors.Truncated => "The service discovery payload ends before the bytes that it declares.",
@@ -424,7 +448,8 @@ public sealed partial class SomeIpProtocol
 
     #region Population
 
-    /// <summary>Builds the subtree of the discovery container from its stored payload bytes. Reads nothing else but the immutable model.</summary>
+    /// <summary>Builds the subtree of the discovery container from its stored payload bytes. Reads nothing else but the
+    /// immutable model.</summary>
     private ParseResult _PopulateSd(in LazyContext context)
     {
         MutField container = context.Container;
@@ -439,8 +464,10 @@ public sealed partial class SomeIpProtocol
     }
 
     /// <summary>
-    /// Appends the events of the walk to the tree. It lives inside the protocol because it reads its field ids; it holds the
-    /// containers it appends to, which is why it is a <c>ref struct</c> (a <see cref="MutField"/> cannot be stored otherwise).
+    /// Appends the events of the walk to the tree. It lives inside the protocol because it reads its field ids; it
+    /// holds the
+    /// containers it appends to, which is why it is a <c>ref struct</c> (a <see cref="MutField"/> cannot be stored
+    /// otherwise).
     /// </summary>
     private ref struct SdPopulateVisitor : ISomeIpSdVisitor
     {
@@ -461,12 +488,17 @@ public sealed partial class SomeIpProtocol
 
         public void Container(byte flags, uint reserved, uint entriesLength)
         {
-            // The flags byte: bit 7 reboot, bit 6 unicast, bit 5 explicit initial data request; the other five bits are reserved
+            // The flags byte: bit 7 reboot, bit 6 unicast, bit 5 explicit initial data request; the other five bits are
+            // reserved
             // and shown only in the number.
-            MutField flagsField = _Sd.AppendWithCustomText(_Owner._SdFlagsFieldId, FieldValue.NewU64(flags), new LazyString(DisplayTables.FormatHexU8(flags)));
-            flagsField.Append(_Owner._SdFlagsRebootFieldId, FieldValue.NewBool((flags & SomeIpSdDecoder.RebootFlagMask) != 0));
-            flagsField.Append(_Owner._SdFlagsUnicastFieldId, FieldValue.NewBool((flags & SomeIpSdDecoder.UnicastFlagMask) != 0));
-            flagsField.Append(_Owner._SdFlagsInitialEventsFieldId, FieldValue.NewBool((flags & SomeIpSdDecoder.InitialEventsFlagMask) != 0));
+            MutField flagsField = _Sd.AppendWithCustomText(_Owner._SdFlagsFieldId, FieldValue.NewU64(flags),
+                new LazyString(DisplayTables.FormatHexU8(flags)));
+            flagsField.Append(_Owner._SdFlagsRebootFieldId, FieldValue.NewBool((flags & SomeIpSdDecoder.RebootFlagMask)
+                != 0));
+            flagsField.Append(_Owner._SdFlagsUnicastFieldId, FieldValue.NewBool((flags & SomeIpSdDecoder
+                .UnicastFlagMask) != 0));
+            flagsField.Append(_Owner._SdFlagsInitialEventsFieldId, FieldValue.NewBool((flags & SomeIpSdDecoder
+                .InitialEventsFlagMask) != 0));
             _Sd.Append(_Owner._SdReservedFieldId, FieldValue.NewU64(reserved));
             _Sd.Append(_Owner._SdEntriesLengthFieldId, FieldValue.NewU64(entriesLength));
         }
@@ -489,7 +521,8 @@ public sealed partial class SomeIpProtocol
             int firstCount = entry[3] >> 4;
             int secondCount = entry[3] & 0x0F;
 
-            // Names: the model knows the service by id and interface version; a version it does not define still gives the name.
+            // Names: the model knows the service by id and interface version; a version it does not define still gives
+            // the name.
             SomeIpCompiledModel model = _Owner.Model;
             bool hasModel = !model.Services.IsEmpty;
             string? serviceName = null;
@@ -526,7 +559,8 @@ public sealed partial class SomeIpProtocol
             string? eventgroupName = null;
             eventgroupNames?.TryGetValue(eventgroup, out eventgroupName);
 
-            // The summary of the entry: what a reader needs without expanding it. Built here because the population is the lazy
+            // The summary of the entry: what a reader needs without expanding it. Built here because the population is
+            // the lazy
             // path (an entry is expanded on demand), and it is stored as the display text of the container.
             string typeName = SomeIpTables.SdEntryTypeName(type, ttlZero);
             string summary = eventgroupEntry
@@ -540,21 +574,26 @@ public sealed partial class SomeIpProtocol
                         instance)}, Version {major}.{BinaryPrimitives.ReadUInt32BigEndian(entry[12..])}, Options: {references})");
 
             MutField field = _Entries.AppendWithCustomText(
-                _Owner._SdEntryFieldId, FieldValue.NewBytes(_Bytes.Slice(offset, entry.Length)), new LazyString(summary));
-            field.AppendWithCustomText(_Owner._SdEntryTypeFieldId, FieldValue.NewU64(type), new LazyString(SomeIpTables.SdEntryType(type, ttlZero)));
+                _Owner._SdEntryFieldId, FieldValue.NewBytes(_Bytes.Slice(offset, entry.Length)), new LazyString(
+                    summary));
+            field.AppendWithCustomText(_Owner._SdEntryTypeFieldId, FieldValue.NewU64(type), new LazyString(SomeIpTables
+                .SdEntryType(type, ttlZero)));
             field.Append(_Owner._SdEntryIndex1FieldId, FieldValue.NewU64((ulong)firstIndex));
             field.Append(_Owner._SdEntryIndex2FieldId, FieldValue.NewU64((ulong)secondIndex));
             field.Append(_Owner._SdEntryNumOpt1FieldId, FieldValue.NewU64((ulong)firstCount));
             field.Append(_Owner._SdEntryNumOpt2FieldId, FieldValue.NewU64((ulong)secondCount));
             field.Append(_Owner._SdEntryOptionsReferencedFieldId, FieldValue.NewString(references));
-            field.AppendWithCustomText(_Owner._SdEntryServiceIdFieldId, FieldValue.NewU64(service), new HexId(service), serviceSuffix);
+            field.AppendWithCustomText(_Owner._SdEntryServiceIdFieldId, FieldValue.NewU64(service), new HexId(service),
+                serviceSuffix);
             if (serviceName is not null && !special)
             {
                 field.Append(_Owner._SdEntryServiceNameFieldId, FieldValue.NewString(serviceName));
             }
 
-            field.AppendWithCustomText(_Owner._SdEntryInstanceIdFieldId, FieldValue.NewU64(instance), new HexId(instance), _Any(instance == 0xFFFF));
-            field.AppendWithCustomText(_Owner._SdEntryMajorVerFieldId, FieldValue.NewU64(major), major, _Any(major == 0xFF));
+            field.AppendWithCustomText(_Owner._SdEntryInstanceIdFieldId, FieldValue.NewU64(instance), new HexId(
+                instance), _Any(instance == 0xFFFF));
+            field.AppendWithCustomText(_Owner._SdEntryMajorVerFieldId, FieldValue.NewU64(major), major, _Any(major
+                == 0xFF));
             string ttlSuffix = ttl == 0xFFFFFF
                 ? " (infinite)"
                 : "";
@@ -562,15 +601,19 @@ public sealed partial class SomeIpProtocol
 
             if (eventgroupEntry)
             {
-                // Eventgroup entries: byte 12 is reserved; byte 13 holds the initial data request in its top bit, three reserved
-                // bits (4-6) and a counter in its low nibble; bytes 14 and 15 are the eventgroup id. A non-zero reserved value is
-                // shown and not judged: the specification tells the sender to write zero and the receiver to ignore the field.
+                // Eventgroup entries: byte 12 is reserved; byte 13 holds the initial data request in its top bit, three
+                // reserved
+                // bits (4-6) and a counter in its low nibble; bytes 14 and 15 are the eventgroup id. A non-zero
+                // reserved value is
+                // shown and not judged: the specification tells the sender to write zero and the receiver to ignore the
+                // field.
                 field.Append(_Owner._SdEntryReservedFieldId, FieldValue.NewU64(entry[12]));
                 field.Append(_Owner._SdEntryInitialEventsFieldId, FieldValue.NewBool((entry[13] & 0x80) != 0));
                 field.Append(_Owner._SdEntryReserved2FieldId, FieldValue.NewU64((ulong)((entry[13] >> 4) & 0x07)));
                 field.Append(_Owner._SdEntryCounterFieldId, FieldValue.NewU64((ulong)(entry[13] & 0x0F)));
                 field.AppendWithCustomText(
-                    _Owner._SdEntryEventgroupIdFieldId, FieldValue.NewU64(eventgroup), new HexId(eventgroup), _EventgroupSuffix(eventgroup, eventgroupName));
+                    _Owner._SdEntryEventgroupIdFieldId, FieldValue.NewU64(eventgroup), new HexId(eventgroup),
+                        _EventgroupSuffix(eventgroup, eventgroupName));
                 if (eventgroupName is not null)
                 {
                     field.Append(_Owner._SdEntryEventgroupNameFieldId, FieldValue.NewString(eventgroupName));
@@ -579,7 +622,8 @@ public sealed partial class SomeIpProtocol
             else if (type is SomeIpSdDecoder.TypeFind or SomeIpSdDecoder.TypeOffer)
             {
                 uint minor = BinaryPrimitives.ReadUInt32BigEndian(entry[12..]);
-                field.AppendWithCustomText(_Owner._SdEntryMinorVerFieldId, FieldValue.NewU64(minor), minor, _Any(minor == uint.MaxValue));
+                field.AppendWithCustomText(_Owner._SdEntryMinorVerFieldId, FieldValue.NewU64(minor), minor, _Any(minor
+                    == uint.MaxValue));
             }
 
             _AppendErrors(in field, errors);
@@ -593,7 +637,8 @@ public sealed partial class SomeIpProtocol
         public void OptionsBegin(int optionBytes) =>
             _Options = _Sd.AppendWithCustomText(_Owner._SdOptionsFieldId, FieldValue.None, "Options Array (", optionBytes, " bytes)");
 
-        public void Option(int index, int offset, ReadOnlySpan<byte> option, SomeIpSdOptionKind kind, SomeIpSdErrors errors)
+        public void Option(int index, int offset, ReadOnlySpan<byte> option, SomeIpSdOptionKind kind,
+            SomeIpSdErrors errors)
         {
             byte type = option[2];
             string typeName = SomeIpTables.SdOptionTypeName(type);
@@ -606,13 +651,15 @@ public sealed partial class SomeIpProtocol
                     byte protocol = option[9];
                     ushort port = BinaryPrimitives.ReadUInt16BigEndian(option[10..]);
                     field = _AppendOptionContainer(offset, option.Length,
-                        string.Create(CultureInfo.InvariantCulture, $"{typeName} ({address}:{port} ({_ProtocolWord(protocol)}))"));
+                        string.Create(CultureInfo.InvariantCulture,
+                            $"{typeName} ({address}:{port} ({_ProtocolWord(protocol)}))"));
                     _AppendOptionHead(in field, option, type);
                     field.Append(_Owner._SdOptionIpv4FieldId, FieldValue.NewIPv4(address));
 
                     // The reserved byte between the address and the protocol (byte 8): shown, not judged.
                     field.Append(_Owner._SdOptionReserved2FieldId, FieldValue.NewU64(option[8]));
-                    field.AppendWithCustomText(_Owner._SdOptionProtoFieldId, FieldValue.NewU64(protocol), new LazyString(SomeIpTables.L4Protocol(protocol)));
+                    field.AppendWithCustomText(_Owner._SdOptionProtoFieldId, FieldValue.NewU64(protocol),
+                        new LazyString(SomeIpTables.L4Protocol(protocol)));
                     field.Append(_Owner._SdOptionPortFieldId, FieldValue.NewU64(port));
                     break;
                 }
@@ -623,13 +670,15 @@ public sealed partial class SomeIpProtocol
                     byte protocol = option[21];
                     ushort port = BinaryPrimitives.ReadUInt16BigEndian(option[22..]);
                     field = _AppendOptionContainer(offset, option.Length,
-                        string.Create(CultureInfo.InvariantCulture, $"{typeName} ([{address}]:{port} ({_ProtocolWord(protocol)}))"));
+                        string.Create(CultureInfo.InvariantCulture,
+                            $"{typeName} ([{address}]:{port} ({_ProtocolWord(protocol)}))"));
                     _AppendOptionHead(in field, option, type);
                     field.Append(_Owner._SdOptionIpv6FieldId, FieldValue.NewIPv6(address));
 
                     // The reserved byte between the address and the protocol (byte 20): shown, not judged.
                     field.Append(_Owner._SdOptionReserved2FieldId, FieldValue.NewU64(option[20]));
-                    field.AppendWithCustomText(_Owner._SdOptionProtoFieldId, FieldValue.NewU64(protocol), new LazyString(SomeIpTables.L4Protocol(protocol)));
+                    field.AppendWithCustomText(_Owner._SdOptionProtoFieldId, FieldValue.NewU64(protocol),
+                        new LazyString(SomeIpTables.L4Protocol(protocol)));
                     field.Append(_Owner._SdOptionPortFieldId, FieldValue.NewU64(port));
                     break;
                 }
@@ -651,13 +700,16 @@ public sealed partial class SomeIpProtocol
                     break;
 
                 default:
-                    // An undefined type, or a defined type of the wrong size: the bytes behind the type are shown raw, because
+                    // An undefined type, or a defined type of the wrong size: the bytes behind the type are shown raw,
+                    // because
                     // guessing at a layout would show values that are not there.
-                    field = _AppendOptionContainer(offset, option.Length, string.Create(CultureInfo.InvariantCulture, $"{typeName}"));
+                    field = _AppendOptionContainer(offset, option.Length, string.Create(CultureInfo.InvariantCulture,
+                        $"{typeName}"));
                     _AppendOptionHead(in field, option, type);
                     if (option.Length > 3)
                     {
-                        field.Append(_Owner._SdOptionDataFieldId, FieldValue.NewBytes(_Bytes.Slice(offset + 3, option.Length - 3)));
+                        field.Append(_Owner._SdOptionDataFieldId, FieldValue.NewBytes(_Bytes.Slice(offset + 3, option
+                            .Length - 3)));
                     }
 
                     break;
@@ -670,13 +722,17 @@ public sealed partial class SomeIpProtocol
             _Options.Append(_Owner._SdOptionsRawFieldId, FieldValue.NewBytes(_Bytes.Slice(offset, raw.Length)));
 
         private MutField _AppendOptionContainer(int offset, int length, string summary) =>
-            _Options.AppendWithCustomText(_Owner._SdOptionFieldId, FieldValue.NewBytes(_Bytes.Slice(offset, length)), new LazyString(summary));
+            _Options.AppendWithCustomText(_Owner._SdOptionFieldId, FieldValue.NewBytes(_Bytes.Slice(offset, length)),
+                new LazyString(summary));
 
-        /// <summary>Appends the option length and type, followed by the discardable flag and reserved bits when present.</summary>
+        /// <summary>Appends the option length and type, followed by the discardable flag and reserved bits when
+        /// present.</summary>
         private readonly void _AppendOptionHead(in MutField field, ReadOnlySpan<byte> option, byte type)
         {
-            field.Append(_Owner._SdOptionLengthFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(option)));
-            field.AppendWithCustomText(_Owner._SdOptionTypeFieldId, FieldValue.NewU64(type), new LazyString(SomeIpTables.SdOptionType(type)));
+            field.Append(_Owner._SdOptionLengthFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(
+                option)));
+            field.AppendWithCustomText(_Owner._SdOptionTypeFieldId, FieldValue.NewU64(type), new LazyString(SomeIpTables
+                .SdOptionType(type)));
             if (option.Length > 3)
             {
                 field.Append(_Owner._SdOptionDiscardableFieldId, FieldValue.NewBool((option[3] & 0x80) != 0));
@@ -687,11 +743,16 @@ public sealed partial class SomeIpProtocol
         /// <summary>A configuration option: the items as children, the whole text as one string.</summary>
         private MutField _AppendConfiguration(int offset, ReadOnlySpan<byte> option, string typeName, byte type)
         {
-            // One pass over the items with the one item rule of the decoder, so the walk and the population agree where the list
-            // ends. The item text comes from the network, so it goes through the text decoder like every payload string: control
-            // characters and invalid bytes are escaped, and a capture cannot repaint a console that prints the tree (threat:
-            // spoofing and tampering of what the analyst reads; rejected: a plain UTF-8 conversion, which passes an ESC sequence
-            // through; residual risk: a backslash in the data is not escaped, see SomeIpTextDecoder). The decoder takes memory, so
+            // One pass over the items with the one item rule of the decoder, so the walk and the population agree where
+            // the list
+            // ends. The item text comes from the network, so it goes through the text decoder like every payload
+            // string: control
+            // characters and invalid bytes are escaped, and a capture cannot repaint a console that prints the tree
+            // (threat:
+            // spoofing and tampering of what the analyst reads; rejected: a plain UTF-8 conversion, which passes an ESC
+            // sequence
+            // through; residual risk: a backslash in the data is not escaped, see SomeIpTextDecoder). The decoder takes
+            // memory, so
             // each item is sliced from the payload by its position instead of copied.
             List<string> itemTexts = [];
             if (option.Length > 4)
@@ -706,19 +767,23 @@ public sealed partial class SomeIpProtocol
                         break;
                     }
 
-                    itemTexts.Add(SomeIpTextDecoder.Decode(_Bytes.Slice(offset + 4 + itemStart, item.Length), SomeIpStringEncoding.Utf8));
+                    itemTexts.Add(SomeIpTextDecoder.Decode(_Bytes.Slice(offset + 4 + itemStart, item.Length),
+                        SomeIpStringEncoding.Utf8));
                 }
             }
 
             string text = string.Join(", ", itemTexts);
-            MutField field = _AppendOptionContainer(offset, option.Length, string.Create(CultureInfo.InvariantCulture, $"{typeName} ({text})"));
+            MutField field = _AppendOptionContainer(offset, option.Length, string.Create(CultureInfo.InvariantCulture,
+                $"{typeName} ({text})"));
             _AppendOptionHead(in field, option, type);
             field.Append(_Owner._SdOptionConfigFieldId, FieldValue.NewString(text));
             foreach (string itemText in itemTexts)
             {
-                MutField itemField = field.AppendWithCustomText(_Owner._SdOptionConfigItemFieldId, FieldValue.None, new LazyString(itemText));
+                MutField itemField = field.AppendWithCustomText(_Owner._SdOptionConfigItemFieldId, FieldValue.None,
+                    new LazyString(itemText));
 
-                // key=value: the key is everything before the first '=', the value everything after it (of the decoded text); an
+                // key=value: the key is everything before the first '=', the value everything after it (of the decoded
+                // text); an
                 // item without '=' is a key without a value (a flag).
                 int equals = itemText.IndexOf('=', StringComparison.Ordinal);
                 if (equals < 0)
@@ -728,7 +793,8 @@ public sealed partial class SomeIpProtocol
                 else
                 {
                     itemField.Append(_Owner._SdOptionConfigItemKeyFieldId, FieldValue.NewString(itemText[..equals]));
-                    itemField.Append(_Owner._SdOptionConfigItemValueFieldId, FieldValue.NewString(itemText[(equals + 1)..]));
+                    itemField.Append(_Owner._SdOptionConfigItemValueFieldId, FieldValue.NewString(itemText[(equals
+                        + 1)..]));
                 }
             }
 
@@ -774,8 +840,10 @@ public sealed partial class SomeIpProtocol
         };
 
         /// <summary>
-        /// The options an entry references, as the specification defines them: the run of <paramref name="firstCount"/> options from
-        /// <paramref name="firstIndex"/> and the run of <paramref name="secondCount"/> options from <paramref name="secondIndex"/>.
+        /// The options an entry references, as the specification defines them: the run of <paramref name="firstCount"/>
+        /// options from
+        /// <paramref name="firstIndex"/> and the run of <paramref name="secondCount"/> options from
+        /// <paramref name="secondIndex"/>.
         /// "0-2,5-6" for two runs, "5-6" when only the second exists, "None" for no run.
         /// </summary>
         private static string _OptionRuns(int firstIndex, int firstCount, int secondIndex, int secondCount)

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -7,8 +8,10 @@ namespace NetworkInspector.Protocols.Tcp;
 /// Precomputed 256-entry table eliminates per-packet string building.
 /// </summary>
 /// <remarks>
-/// Every possible flags byte maps to a fixed string built once in the static initializer, so formatting a packet's flags
-/// is one array read with no allocation. Thread safety: the table is never modified after type initialization and is safe
+/// Every possible flags byte maps to a fixed string built once in the static initializer, so formatting a packet's
+/// flags
+/// is one array read with no allocation. Thread safety: the table is never modified after type initialization and is
+/// safe
 /// to read from any thread.
 /// </remarks>
 internal static class TcpFlagsFormatter
@@ -29,7 +32,8 @@ internal static class TcpFlagsFormatter
     /// Returns a display string for the given TCP flags byte,
     /// listing active flag names separated by commas (for example <c>SYN, ACK</c>), or <c>None</c> when no bit is set.
     /// </summary>
-    /// <param name="flags">The TCP flags byte (header byte 13). The NS flag lives in byte 12 and is not part of it.</param>
+    /// <param name="flags">The TCP flags byte (header byte 13). The NS flag lives in byte 12 and is not part of
+    /// it.</param>
     /// <returns>The shared, preformatted display string (do not mutate or rely on a new instance per call).</returns>
     internal static string Format(byte flags) => _FlagsTable[flags];
 
@@ -49,7 +53,8 @@ internal static class TcpFlagsFormatter
     /// helper arrays below are acceptable here; the packet path never calls it.
     /// </summary>
     /// <param name="flags">Flags byte.</param>
-    /// <returns>Comma separated flag names in the order FIN, SYN, RST, PSH, ACK, URG, ECE, CWR, or <c>None</c>.</returns>
+    /// <returns>Comma separated flag names in the order FIN, SYN, RST, PSH, ACK, URG, ECE, CWR, or
+    /// <c>None</c>.</returns>
     private static string _BuildFlagString(byte flags)
     {
         if (flags == 0)
@@ -58,7 +63,8 @@ internal static class TcpFlagsFormatter
         }
 
         // Build flag names in the order of the bits from LEAST to most significant, so a handshake answer reads
-        // "SYN, ACK" and a data segment "PSH, ACK" - the order users know from other packet analyzers, and the order the
+        // "SYN, ACK" and a data segment "PSH, ACK" - the order users know from other packet analyzers, and the order
+        // the
         // documented field tree shows. The final string is created directly with string.Create (exact length known up
         // front) instead of string.Join over an intermediate list. names[i] and masks[i] must stay index-aligned.
         ReadOnlySpan<string> names =

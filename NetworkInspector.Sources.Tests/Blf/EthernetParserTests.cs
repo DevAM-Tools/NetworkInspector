@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -43,7 +44,8 @@ internal sealed class EthernetParserTests
         // A priority tag (TCI 0: priority 0, VID 0) is a real 802.1Q tag: 81 00 00 00, then the EtherType.
         await Assert.That(ok).IsTrue();
         await Assert.That(frame.Length).IsEqualTo(20);
-        await Assert.That(frame.AsSpan(12, 6).ToArray()).IsEquivalentTo(new byte[] { 0x81, 0x00, 0x00, 0x00, 0x08, 0x00 });
+        await Assert.That(frame.AsSpan(12, 6).ToArray()).IsEquivalentTo(new byte[] { 0x81, 0x00, 0x00, 0x00, 0x08,
+            0x00 });
     }
 
     [Test]

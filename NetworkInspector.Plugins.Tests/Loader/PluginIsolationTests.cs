@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// One misbehaving plugin never takes the application down: every failure kind of the test plugin assembly becomes a Failed
+/// One misbehaving plugin never takes the application down: every failure kind of the test plugin assembly becomes a
+/// Failed
 /// record with a reason, the healthy plugin next to it loads, and nothing of a failed plugin is published.
 /// </summary>
 internal sealed class PluginIsolationTests
@@ -39,7 +41,8 @@ internal sealed class PluginIsolationTests
         await Assert.That(failed.State).IsEqualTo(PluginState.Failed);
         await Assert.That(Expect.NotNull(failed.Reason)).Contains("static constructor threw");
         await Assert.That(Expect.NotNull(failed.Reason)).Contains("static boom");
-        await Assert.That(report.Plugins.Single(static record => record.Identity.EntryType == _Namespace + "HealthyTestPlugin").State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(report.Plugins.Single(static record => record.Identity.EntryType == _Namespace + "HealthyTestPlugin").State)
+            .IsEqualTo(PluginState.Loaded);
     }
 
     [Test]
@@ -88,22 +91,27 @@ internal sealed class PluginIsolationTests
 
         PluginLoadReport report = await _LoadAllAsync(harness);
 
-        PluginRecord internalType = report.Plugins.Single(static record => record.Identity.EntryType == _Namespace + "InternalPlugin");
-        PluginRecord generic = report.Plugins.Single(static record => record.Identity.EntryType.StartsWith(_Namespace + "GenericPlugin", StringComparison.Ordinal));
+        PluginRecord internalType = report.Plugins.Single(static record => record.Identity.EntryType == _Namespace
+            + "InternalPlugin");
+        PluginRecord generic = report.Plugins.Single(static record => record.Identity.EntryType.StartsWith(_Namespace
+            + "GenericPlugin", StringComparison.Ordinal));
         PluginRecord noConstructor = report.Plugins.Single(static record => record.Identity.Name == "Test.NoDefaultCtor");
         await Assert.That(internalType.Reason).IsEqualTo(Invariant($"Entry type '{_Namespace}InternalPlugin' must be public."));
         await Assert.That(Expect.NotNull(generic.Reason)).EndsWith("must not be generic.");
         await Assert.That(noConstructor.Reason).IsEqualTo(Invariant($"Entry type '{_Namespace}NoDefaultCtorPlugin' needs a public parameterless constructor."));
-        await Assert.That(new[] { internalType, generic, noConstructor }.All(static record => record.State == PluginState.Failed)).IsTrue();
+        await Assert.That(new[] { internalType, generic, noConstructor }.All(static record => record.State
+            == PluginState.Failed)).IsTrue();
 
         // An abstract base class is a base, not an entry type: no record at all.
-        await Assert.That(report.Plugins.Any(static record => record.Identity.EntryType.Contains("AbstractPluginBase", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(report.Plugins.Any(static record => record.Identity.EntryType.Contains("AbstractPluginBase", StringComparison
+            .Ordinal))).IsFalse();
     }
 
     [Test]
     public async Task ASecondPluginWithTheSameNameAndVersionIsSkippedAndTheFirstStaysLoaded()
     {
-        // Both plugins live in the test plugin assembly, so both have its version; HealthyTestPlugin sorts first by entry type.
+        // Both plugins live in the test plugin assembly, so both have its version; HealthyTestPlugin sorts first by
+        // entry type.
         using LoaderHarness harness = new("isolation-duplicate");
 
         PluginLoadReport report = await _LoadAllAsync(harness);
@@ -129,14 +137,16 @@ internal sealed class PluginIsolationTests
         PluginRecord[] named = [.. report.Plugins.Where(static record => record.Identity.Name == "Test.Healthy")];
         PluginRecord loaded = named.Single(static record => record.State == PluginState.Loaded);
         await Assert.That(loaded.Identity.BuiltIn).IsTrue();
-        await Assert.That(named.Where(static record => !record.Identity.BuiltIn).Select(static record => record.Reason ?? string.Empty))
+        await Assert.That(named.Where(static record => !record.Identity.BuiltIn).Select(static record => record.Reason
+            ?? string.Empty))
             .IsEquivalentTo(["a built-in plugin has this name", "a built-in plugin has this name"]);
     }
 
     [Test]
     public async Task NamesCompareIgnoringCase()
     {
-        // Built-ins compete only with each other, by the same rule as files: equal versions keep the first in load order.
+        // Built-ins compete only with each other, by the same rule as files: equal versions keep the first in load
+        // order.
         using LoaderHarness harness = new("isolation-case");
 
         PluginLoadReport report = await harness.LoadAsync([], [typeof(CaseBuiltInUpper), typeof(CaseBuiltInLower)]);
@@ -150,7 +160,8 @@ internal sealed class PluginIsolationTests
     [Category("Slow")]
     public async Task EveryFailingPluginIsAOneLineFailedRowAndPublishesNothingWhileTheHealthyOneLoads()
     {
-        // Slow by design: compiles two plugins. Their files sort after the test plugin assembly, so HealthyTestPlugin owns
+        // Slow by design: compiles two plugins. Their files sort after the test plugin assembly, so HealthyTestPlugin
+        // owns
         // the source kind TestHealthy before the conflicting plugin commits.
         using LoaderHarness harness = new("isolation-card");
         using LifecycleContexts contexts = new();
@@ -197,7 +208,8 @@ internal sealed class PluginIsolationTests
             """, informationalVersion: "1.0.0");
 
         PluginLoadReport loaded = await harness.LoadAsync([folder]);
-        PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
+        PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For,
+            TimeSpan.FromSeconds(5),
             LoaderHarness.Texts, CancellationToken.None);
 
         string[] failing = ["Test.StaticCtorThrows", "Test.ConfigureThrows", "Test.StartThrows", "Test.Conflict", "Test.EarlyCommitter"];
@@ -239,7 +251,8 @@ internal sealed class PluginIsolationTests
         await Assert.That(failed.State).IsEqualTo(PluginState.Failed);
         await Assert.That(Expect.NotNull(failed.Reason)).Contains("Commit is the application's call");
         await Assert.That(harness.Registry.TryGetSource("TestEarlyCommit", out _, out _)).IsFalse();
-        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Test.AfterEarly").State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Test.AfterEarly").State).IsEqualTo(
+            PluginState.Loaded);
         await Assert.That(harness.Registry.TryGetSource("TestAfterEarly", out _, out _)).IsTrue();
     }
 

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
-/// Reads the facts of one plugin candidate with System.Reflection.Metadata: entry candidates with their identity and host
-/// requirement, the informational version, and the embedded license inventory. Never loads the assembly and never runs its
+/// Reads the facts of one plugin candidate with System.Reflection.Metadata: entry candidates with their identity and
+/// host
+/// requirement, the informational version, and the embedded license inventory. Never loads the assembly and never runs
+/// its
 /// code. Stateless; thread-safe (the scan runs it in parallel, one file per call).
 /// </summary>
 /// <remarks>
@@ -13,7 +16,8 @@ namespace NetworkInspector.Plugins.Loader;
 /// Security: every value comes from an untrusted file in a folder the user pointed at. Attribute blobs and the license
 /// resource are measured before they are decoded or read and refused above the <c>plugins.metadataSize</c> ceiling; a
 /// constructor of a plugin's own look-alike attribute never counts. Rejected: loading the assembly to ask it (runs type
-/// initializers and module constructors of a file nobody accepted yet) and Mono.Cecil (a new dependency for what the in-box
+/// initializers and module constructors of a file nobody accepted yet) and Mono.Cecil (a new dependency for what the
+/// in-box
 /// reader does). Residual risk: a crafted image can still make the in-box reader throw; every such exception becomes an
 /// unreadable or non-assembly result for that one file.
 /// </remarks>
@@ -22,10 +26,12 @@ internal static class PluginMetadataReader
     #region Contract names
 
     /// <summary>The namespace of the abstractions.</summary>
-    private static readonly string _AbstractionsNamespace = typeof(IPluginModule).Namespace!; // Non-null: a namespaced type.
+    private static readonly string _AbstractionsNamespace = typeof(IPluginModule)
+        .Namespace!; // Non-null: a namespaced type.
 
     /// <summary>The name of the abstractions assembly.</summary>
-    private static readonly string _AbstractionsAssembly = typeof(IPluginModule).Assembly.GetName().Name!; // Non-null: a loaded assembly has a name.
+    private static readonly string _AbstractionsAssembly = typeof(IPluginModule).Assembly.GetName()
+        .Name!; // Non-null: a loaded assembly has a name.
 
     /// <summary>The name of the non-generic module interface.</summary>
     private static readonly string _ModuleName = typeof(IPluginModule).Name;
@@ -50,12 +56,15 @@ internal static class PluginMetadataReader
     #region Inspect
 
     /// <summary>
-    /// Reads the facts of one candidate; never loads the assembly and never runs its code. Every read problem yields a result
+    /// Reads the facts of one candidate; never loads the assembly and never runs its code. Every read problem yields a
+    /// result
     /// instead of an exception, because candidates come from a folder the user pointed at.
     /// </summary>
     /// <param name="path">Full path of the candidate.</param>
-    /// <param name="metadataCeiling">The ceiling of <c>plugins.metadataSize</c> read once for this scan (<see cref="long.MaxValue"/> when off).</param>
-    /// <returns>The facts; <see cref="ScannedFile.Cacheable"/> is false when the file could not be read or a value was over the ceiling.</returns>
+    /// <param name="metadataCeiling">The ceiling of <c>plugins.metadataSize</c> read once for this scan
+    /// (<see cref="long.MaxValue"/> when off).</param>
+    /// <returns>The facts; <see cref="ScannedFile.Cacheable"/> is false when the file could not be read or a value was
+    /// over the ceiling.</returns>
     internal static ScannedFile Inspect(string path, long metadataCeiling)
     {
         FileInfo info = new(path);
@@ -63,14 +72,18 @@ internal static class PluginMetadataReader
         long ticks = 0;
         try
         {
-            // Stamps before the read: a stamp from before the read can only be older than the content, so a file replaced
+            // Stamps before the read: a stamp from before the read can only be older than the content, so a file
+            // replaced
             // during the read differs from its stamp at the next scan and is read again.
             length = info.Length;
             ticks = info.LastWriteTimeUtc.Ticks;
 
-            // FileShare.ReadWrite | Delete: never block an installer. LeaveOpen: the license window reads the same stream after
-            // the PEReader read headers and metadata (PrefetchMetadata keeps no image, so GetSectionData is not available).
-            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096,
+            // FileShare.ReadWrite | Delete: never block an installer. LeaveOpen: the license window reads the same
+            // stream after
+            // the PEReader read headers and metadata (PrefetchMetadata keeps no image, so GetSectionData is not
+            // available).
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+                4096,
                 FileOptions.RandomAccess);
             using PEReader pe = new(stream, PEStreamOptions.PrefetchMetadata | PEStreamOptions.LeaveOpen);
             if (!pe.HasMetadata)
@@ -92,8 +105,10 @@ internal static class PluginMetadataReader
             }
 
             string version = _ReadVersion(reader, metadataCeiling, out long versionSize, ref overLimit);
-            (long licenseSize, string? licenseProblem, LicenseInventory? licenses) = _ReadLicenses(pe, reader, stream, metadataCeiling, ref overLimit);
-            return new ScannedFile(info.FullName, length, ticks, true, version, versionSize, licenseSize, licenseProblem, licenses, entries,
+            (long licenseSize, string? licenseProblem, LicenseInventory? licenses) = _ReadLicenses(pe, reader, stream,
+                metadataCeiling, ref overLimit);
+            return new ScannedFile(info.FullName, length, ticks, true, version, versionSize, licenseSize,
+                licenseProblem, licenses, entries,
                 Cacheable: !overLimit);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -125,7 +140,8 @@ internal static class PluginMetadataReader
     /// <summary>A file that could not be read; never cached.</summary>
     /// <param name="fullPath">The full path.</param>
     /// <returns>The result.</returns>
-    private static ScannedFile _Unreadable(string fullPath) => new(fullPath, 0, 0, false, null, -1, -1, null, null, [], Cacheable: false);
+    private static ScannedFile _Unreadable(string fullPath) => new(fullPath, 0, 0, false, null, -1, -1, null, null, [],
+        Cacheable: false);
 
     /// <summary>Whether the assembly references the abstractions; compares names without allocating.</summary>
     /// <param name="reader">The metadata.</param>
@@ -148,7 +164,8 @@ internal static class PluginMetadataReader
     #region Entries
 
     /// <summary>
-    /// The entry candidates: classes (no interface, not abstract) that list <c>IPluginModule</c> of the abstractions or carry
+    /// The entry candidates: classes (no interface, not abstract) that list <c>IPluginModule</c> of the abstractions or
+    /// carry
     /// <c>[PluginEntry]</c>, in ordinal name order.
     /// </summary>
     /// <param name="reader">The metadata.</param>
@@ -197,17 +214,20 @@ internal static class PluginMetadataReader
     /// <param name="interfaces">Receives a plain interface.</param>
     /// <param name="builders">Receives the builder of an <c>IPluginModule&lt;TBuilder&gt;</c> instance.</param>
     /// <returns><see langword="true"/> when the interface is the abstractions' <c>IPluginModule</c>.</returns>
-    private static bool _AddInterface(MetadataReader reader, EntityHandle target, List<InterfaceRef> interfaces, List<InterfaceRef> builders)
+    private static bool _AddInterface(MetadataReader reader, EntityHandle target, List<InterfaceRef> interfaces,
+        List<InterfaceRef> builders)
     {
         switch (target.Kind)
         {
             case HandleKind.TypeReference:
                 InterfaceRef reference = _Reference(reader, (TypeReferenceHandle)target);
                 interfaces.Add(reference);
-                return reference.Name == _ModuleName && reference.Namespace == _AbstractionsNamespace && reference.Scope == _AbstractionsAssembly;
+                return reference.Name == _ModuleName && reference.Namespace == _AbstractionsNamespace && reference.Scope
+                    == _AbstractionsAssembly;
             case HandleKind.TypeDefinition:
                 TypeDefinition own = reader.GetTypeDefinition((TypeDefinitionHandle)target);
-                interfaces.Add(new InterfaceRef(reader.GetString(own.Namespace), reader.GetString(own.Name), string.Empty));
+                interfaces.Add(new InterfaceRef(reader.GetString(own.Namespace), reader.GetString(own.Name), string
+                    .Empty));
                 return false;
             case HandleKind.TypeSpecification:
                 if (_TryReadModuleBuilder(reader, (TypeSpecificationHandle)target, out InterfaceRef builder))
@@ -235,14 +255,16 @@ internal static class PluginMetadataReader
     }
 
     /// <summary>
-    /// Decodes a generic instance <c>IPluginModule&lt;TBuilder&gt;</c> of the abstractions and returns its builder; any other
+    /// Decodes a generic instance <c>IPluginModule&lt;TBuilder&gt;</c> of the abstractions and returns its builder; any
+    /// other
     /// shape is ignored.
     /// </summary>
     /// <param name="reader">The metadata.</param>
     /// <param name="handle">The type specification.</param>
     /// <param name="builder">The builder when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> for a module instance with one type argument.</returns>
-    private static bool _TryReadModuleBuilder(MetadataReader reader, TypeSpecificationHandle handle, out InterfaceRef builder)
+    private static bool _TryReadModuleBuilder(MetadataReader reader, TypeSpecificationHandle handle,
+        out InterfaceRef builder)
     {
         builder = default;
         BlobReader blob = reader.GetBlobReader(reader.GetTypeSpecification(handle).Signature);
@@ -264,7 +286,8 @@ internal static class PluginMetadataReader
         }
 
         InterfaceRef module = _Reference(reader, (TypeReferenceHandle)generic);
-        if (module.Name != _GenericModuleName || module.Namespace != _AbstractionsNamespace || module.Scope != _AbstractionsAssembly
+        if (module.Name != _GenericModuleName || module.Namespace != _AbstractionsNamespace || module.Scope
+            != _AbstractionsAssembly
             || blob.ReadCompressedInteger() != 1 || blob.ReadSignatureTypeCode() != SignatureTypeCode.TypeHandle)
         {
             return false;
@@ -297,7 +320,8 @@ internal static class PluginMetadataReader
     /// <param name="builders">The kind builders.</param>
     /// <param name="overLimit">Set when a blob is over the ceiling.</param>
     /// <returns>The candidate.</returns>
-    private static ScannedEntry _ReadEntry(MetadataReader reader, TypeDefinition type, CustomAttributeHandle entryAttribute, long ceiling,
+    private static ScannedEntry _ReadEntry(MetadataReader reader, TypeDefinition type,
+        CustomAttributeHandle entryAttribute, long ceiling,
         List<InterfaceRef> interfaces, List<InterfaceRef> builders, ref bool overLimit)
     {
         // Declaration rules decided from metadata alone, so the assembly stays unloaded.
@@ -331,18 +355,23 @@ internal static class PluginMetadataReader
             }
         }
 
-        (string? hostMinimum, string? hostMaximum, string? hostProblem, long hostBlobSize) = _ReadHost(reader, type, ceiling, ref overLimit);
-        return new ScannedEntry(name, declarationProblem, !entryAttribute.IsNil, entryProblem, entryValues[0], entryValues[1], entryValues[2],
+        (string? hostMinimum, string? hostMaximum, string? hostProblem, long hostBlobSize) = _ReadHost(reader, type,
+            ceiling, ref overLimit);
+        return new ScannedEntry(name, declarationProblem, !entryAttribute.IsNil, entryProblem, entryValues[0],
+            entryValues[1], entryValues[2],
             hostMinimum, hostMaximum, hostProblem, entryBlobSize, hostBlobSize, interfaces, builders);
     }
 
-    /// <summary>Reads <c>[PluginRequiresHost]</c>: one string minimum and the named string <c>MaximumExclusive</c>.</summary>
+    /// <summary>Reads <c>[PluginRequiresHost]</c>: one string minimum and the named string
+    /// <c>MaximumExclusive</c>.</summary>
     /// <param name="reader">The metadata.</param>
     /// <param name="type">The type.</param>
     /// <param name="ceiling">The metadata ceiling.</param>
     /// <param name="overLimit">Set when the blob is over the ceiling.</param>
-    /// <returns>The minimum (null without the attribute), the maximum, the problem, and the blob size (-1 without the attribute).</returns>
-    private static (string? Minimum, string? Maximum, string? Problem, long BlobSize) _ReadHost(MetadataReader reader, TypeDefinition type,
+    /// <returns>The minimum (null without the attribute), the maximum, the problem, and the blob size (-1 without the
+    /// attribute).</returns>
+    private static (string? Minimum, string? Maximum, string? Problem, long BlobSize) _ReadHost(MetadataReader reader,
+        TypeDefinition type,
         long ceiling, ref bool overLimit)
     {
         CustomAttributeHandle handle = _FindAttribute(reader, type, _HostAttributeName);
@@ -371,7 +400,8 @@ internal static class PluginMetadataReader
             string? maximum = null;
             foreach (CustomAttributeNamedArgument<string> named in value.NamedArguments)
             {
-                if (named.Kind != CustomAttributeNamedArgumentKind.Property || named.Name != _MaximumArgument || named.Type != _StringType)
+                if (named.Kind != CustomAttributeNamedArgumentKind.Property || named.Name != _MaximumArgument || named
+                    .Type != _StringType)
                 {
                     return (null, null, "the [PluginRequiresHost] arguments cannot be read", size);
                 }
@@ -390,7 +420,8 @@ internal static class PluginMetadataReader
         }
     }
 
-    /// <summary>Decodes an attribute with exactly <paramref name="count"/> string arguments into <paramref name="values"/>.</summary>
+    /// <summary>Decodes an attribute with exactly <paramref name="count"/> string arguments into
+    /// <paramref name="values"/>.</summary>
     /// <param name="attribute">The attribute.</param>
     /// <param name="count">The expected argument count.</param>
     /// <param name="values">Receives the values (a null argument stays null).</param>
@@ -424,14 +455,17 @@ internal static class PluginMetadataReader
     }
 
     /// <summary>
-    /// The custom attribute of the abstractions with the given name: its constructor is a member reference of a type reference in
-    /// the abstractions namespace and assembly. A plugin's own look-alike (a method definition constructor) never counts.
+    /// The custom attribute of the abstractions with the given name: its constructor is a member reference of a type
+    /// reference in
+    /// the abstractions namespace and assembly. A plugin's own look-alike (a method definition constructor) never
+    /// counts.
     /// </summary>
     /// <param name="reader">The metadata.</param>
     /// <param name="type">The type.</param>
     /// <param name="attributeName">The attribute type name.</param>
     /// <returns>The attribute, or a nil handle.</returns>
-    private static CustomAttributeHandle _FindAttribute(MetadataReader reader, TypeDefinition type, string attributeName)
+    private static CustomAttributeHandle _FindAttribute(MetadataReader reader, TypeDefinition type,
+        string attributeName)
     {
         foreach (CustomAttributeHandle handle in type.GetCustomAttributes())
         {
@@ -448,7 +482,8 @@ internal static class PluginMetadataReader
             }
 
             InterfaceRef attributeType = _Reference(reader, (TypeReferenceHandle)constructor.Parent);
-            if (attributeType.Name == attributeName && attributeType.Namespace == _AbstractionsNamespace && attributeType.Scope == _AbstractionsAssembly)
+            if (attributeType.Name == attributeName && attributeType.Namespace == _AbstractionsNamespace
+                && attributeType.Scope == _AbstractionsAssembly)
             {
                 return handle;
             }
@@ -457,15 +492,20 @@ internal static class PluginMetadataReader
         return default;
     }
 
-    /// <summary>Full name with the namespace of the outermost type and <c>+</c> between nested types, like <see cref="Type.FullName"/>.</summary>
+    /// <summary>Full name with the namespace of the outermost type and <c>+</c> between nested types, like
+    /// <see cref="Type.FullName"/>.</summary>
     /// <param name="reader">The metadata.</param>
     /// <param name="type">The type definition.</param>
     /// <returns>The name.</returns>
-    /// <exception cref="BadImageFormatException">The nesting does not end: a cycle in the NestedClass table of a damaged file.</exception>
+    /// <exception cref="BadImageFormatException">The nesting does not end: a cycle in the NestedClass table of a
+    /// damaged file.</exception>
     /// <remarks>
-    /// Security: the nesting comes from an untrusted file, and the metadata reader checks table shapes, not cycles. A recursive walk
-    /// would overflow the stack on a cycle, which ends the process before anybody accepted the file. A chain holds every type
-    /// definition at most once (format fact), so a longer one is refused through <see cref="_NextDeclaring"/>. Rejected: a fixed
+    /// Security: the nesting comes from an untrusted file, and the metadata reader checks table shapes, not cycles. A
+    /// recursive walk
+    /// would overflow the stack on a cycle, which ends the process before anybody accepted the file. A chain holds
+    /// every type
+    /// definition at most once (format fact), so a longer one is refused through <see cref="_NextDeclaring"/>.
+    /// Rejected: a fixed
     /// depth constant (an arbitrary bound below what the format allows).
     /// </remarks>
     private static string _FullName(MetadataReader reader, TypeDefinition type)
@@ -489,12 +529,15 @@ internal static class PluginMetadataReader
             : ns + "." + joined;
     }
 
-    /// <summary>Public means visible outside the assembly: a public top-level type, or a nested public type of public declaring types.</summary>
+    /// <summary>Public means visible outside the assembly: a public top-level type, or a nested public type of public
+    /// declaring types.</summary>
     /// <param name="reader">The metadata.</param>
     /// <param name="type">The type definition.</param>
     /// <returns><see langword="true"/> when public.</returns>
-    /// <exception cref="BadImageFormatException">The nesting does not end: a cycle in the NestedClass table of a damaged file.</exception>
-    /// <remarks>Security: walks the untrusted nesting iteratively with the bound of <see cref="_NextDeclaring"/>; see <see cref="_FullName"/>.</remarks>
+    /// <exception cref="BadImageFormatException">The nesting does not end: a cycle in the NestedClass table of a
+    /// damaged file.</exception>
+    /// <remarks>Security: walks the untrusted nesting iteratively with the bound of <see cref="_NextDeclaring"/>; see
+    /// <see cref="_FullName"/>.</remarks>
     private static bool _IsPublic(MetadataReader reader, TypeDefinition type)
     {
         // A nested type is public only while every declaring type up to a public top-level type is public too.
@@ -508,7 +551,8 @@ internal static class PluginMetadataReader
                 return true;
             }
 
-            if (visibility != TypeAttributes.NestedPublic || _NextDeclaring(reader, current, ref steps) is not { } declaring)
+            if (visibility != TypeAttributes.NestedPublic || _NextDeclaring(reader, current,
+                ref steps) is not { } declaring)
             {
                 return false;
             }
@@ -531,7 +575,8 @@ internal static class PluginMetadataReader
             return null;
         }
 
-        // Invariant: a real chain visits each type definition at most once, so it ends within TypeDefinitions.Count steps.
+        // Invariant: a real chain visits each type definition at most once, so it ends within TypeDefinitions.Count
+        // steps.
         if (++steps > reader.TypeDefinitions.Count)
         {
             throw new BadImageFormatException("The nesting of a type does not end.");
@@ -545,7 +590,8 @@ internal static class PluginMetadataReader
     #region Version and licenses
 
     /// <summary>
-    /// The informational version cut at the first <c>+</c>; without the attribute or with an unreadable one the assembly version
+    /// The informational version cut at the first <c>+</c>; without the attribute or with an unreadable one the
+    /// assembly version
     /// <c>major.minor.build</c>.
     /// </summary>
     /// <param name="reader">The metadata.</param>
@@ -575,7 +621,8 @@ internal static class PluginMetadataReader
 
             TypeReference type = reader.GetTypeReference((TypeReferenceHandle)constructor.Parent);
             if (!reader.StringComparer.Equals(type.Name, nameof(AssemblyInformationalVersionAttribute))
-                || !reader.StringComparer.Equals(type.Namespace, typeof(AssemblyInformationalVersionAttribute).Namespace!)) // Non-null: System.Reflection.
+                || !reader.StringComparer.Equals(type.Namespace, typeof(AssemblyInformationalVersionAttribute)
+                    .Namespace!)) // Non-null: System.Reflection.
             {
                 continue;
             }
@@ -603,7 +650,8 @@ internal static class PluginMetadataReader
     }
 
     /// <summary>
-    /// Reads the embedded license inventory from the resources directory of the CLI header without loading the assembly.
+    /// Reads the embedded license inventory from the resources directory of the CLI header without loading the
+    /// assembly.
     /// </summary>
     /// <param name="pe">The PE reader (headers).</param>
     /// <param name="reader">The metadata.</param>
@@ -612,19 +660,24 @@ internal static class PluginMetadataReader
     /// <param name="overLimit">Set when the resource is over the ceiling.</param>
     /// <returns>The resource size (-1 without one), the problem, and the inventory.</returns>
     /// <remarks>
-    /// Security: the resource length is an untrusted size field. It is validated against the directory before anything is
-    /// read, refused above the ceiling before the bytes are read, and the read is a window of exactly that size; the whole
+    /// Security: the resource length is an untrusted size field. It is validated against the directory before anything
+    /// is
+    /// read, refused above the ceiling before the bytes are read, and the read is a window of exactly that size; the
+    /// whole
     /// resource is never read to measure it.
     /// </remarks>
-    private static (long Size, string? Problem, LicenseInventory? Licenses) _ReadLicenses(PEReader pe, MetadataReader reader, Stream stream,
+    private static (long Size, string? Problem, LicenseInventory? Licenses) _ReadLicenses(PEReader pe,
+        MetadataReader reader, Stream stream,
         long ceiling, ref bool overLimit)
     {
-        // ECMA-335 II.24.2.4: the CLI header's Resources directory holds, per embedded resource, a 4-byte little-endian length and
+        // ECMA-335 II.24.2.4: the CLI header's Resources directory holds, per embedded resource, a 4-byte little-endian
+        // length and
         // the bytes, at ManifestResource.Offset from the start of the directory.
         foreach (ManifestResourceHandle handle in reader.ManifestResources)
         {
             ManifestResource resource = reader.GetManifestResource(handle);
-            if (!resource.Implementation.IsNil || !reader.StringComparer.Equals(resource.Name, LicenseInventory.ResourceName))
+            if (!resource.Implementation.IsNil || !reader.StringComparer.Equals(resource.Name, LicenseInventory
+                .ResourceName))
             {
                 continue;
             }
@@ -653,7 +706,8 @@ internal static class PluginMetadataReader
             }
 
             using BoundedReadStream window = new(stream, size);
-            return LicenseInventory.TryRead(window, Math.Max(1, size), out LicenseInventory? inventory, out string? problem)
+            return LicenseInventory.TryRead(window, Math.Max(1, size), out LicenseInventory? inventory,
+                out string? problem)
                 ? (size, null, inventory)
                 : (size, "the license inventory cannot be read: " + problem, null);
         }

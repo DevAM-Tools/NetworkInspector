@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// Shared wakeup signal coordinating two or more <see cref="CliMultiLiveSourcePump"/> instances in one CLI command run so the
+/// Shared wakeup signal coordinating two or more <see cref="CliMultiLiveSourcePump"/> instances in one CLI command run
+/// so the
 /// consumer loop sleeps cooperatively only when every active live pump is currently empty.
 /// </summary>
 /// <remarks>
-/// Thread safety: producers call <see cref="Notify"/> from pump threads; the CLI loop thread calls <see cref="WaitForAny"/> and
+/// Thread safety: producers call <see cref="Notify"/> from pump threads; the CLI loop thread calls
+/// <see cref="WaitForAny"/> and
 /// <see cref="Dispose"/>. Synchronization uses a short <see cref="Lock"/> over registration/refcount and a
 /// <see cref="ManualResetEventSlim"/> for cross-thread wakeup.
 /// </remarks>
@@ -55,7 +58,8 @@ internal sealed class CliLiveReadySignal : IDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Reset before re-checking HasPending under _Gate so a concurrent Notify() between the caller's poll sweep and _Event.Wait
+        // Reset before re-checking HasPending under _Gate so a concurrent Notify() between the caller's poll sweep and
+        // _Event.Wait
         // can never be missed.
         lock (_Gate)
         {
@@ -78,7 +82,8 @@ internal sealed class CliLiveReadySignal : IDisposable
         _Event.Wait(cancellationToken);
     }
 
-    /// <summary>Decrements the active pump reference count and disposes the underlying event once the last pump disposes.</summary>
+    /// <summary>Decrements the active pump reference count and disposes the underlying event once the last pump
+    /// disposes.</summary>
     public void Dispose()
     {
         lock (_Gate)
@@ -102,12 +107,16 @@ internal sealed class CliLiveReadySignal : IDisposable
 }
 
 /// <summary>
-/// Bounded background-reader adapter wrapping a live <see cref="IFrameSource"/> when two or more CLI sources are combined,
-/// allowing <see cref="RoundRobinSourceIterator"/> to poll ready frames non-blockingly so a silent adapter never stalls active ones.
+/// Bounded background-reader adapter wrapping a live <see cref="IFrameSource"/> when two or more CLI sources are
+/// combined,
+/// allowing <see cref="RoundRobinSourceIterator"/> to poll ready frames non-blockingly so a silent adapter never stalls
+/// active ones.
 /// </summary>
 /// <remarks>
-/// Thread safety: one dedicated background thread reads <see cref="_Inner"/> into a fixed 16-slot ring buffer guarded by a short
-/// <see cref="Lock"/>; the CLI loop thread polls <see cref="TryDequeue"/> and sleeps on <see cref="CliLiveReadySignal"/> when all
+/// Thread safety: one dedicated background thread reads <see cref="_Inner"/> into a fixed 16-slot ring buffer guarded
+/// by a short
+/// <see cref="Lock"/>; the CLI loop thread polls <see cref="TryDequeue"/> and sleeps on
+/// <see cref="CliLiveReadySignal"/> when all
 /// sources are idle.
 /// </remarks>
 internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrameSource
@@ -116,7 +125,8 @@ internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrame
 
     /// <summary>Bounded hand-off ring capacity per live source.</summary>
     /// <remarks>
-    /// Internal tuning, not a limit: holds at most 16 already-captured frames between the reader thread and the CLI loop while
+    /// Internal tuning, not a limit: holds at most 16 already-captured frames between the reader thread and the CLI
+    /// loop while
     /// overload tail-dropping stays in the OS kernel capture ring buffer (<c>live.kernelBufferSize</c>).
     /// </remarks>
     private const int _QueueCapacity = 16;
@@ -215,7 +225,8 @@ internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrame
         }
     }
 
-    /// <summary>The live source this pump owns and reads on its background thread; for counters read after the run.</summary>
+    /// <summary>The live source this pump owns and reads on its background thread; for counters read after the
+    /// run.</summary>
     internal IFrameSource Inner => _Inner;
 
     /// <summary>Whether the pump currently holds a queued frame/error or has reached end-of-stream.</summary>
@@ -234,7 +245,8 @@ internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrame
     public void Start(FrameSourceId sourceId, FrameInterfaceRegistry interfaceRegistry) =>
         _Inner.Start(sourceId, interfaceRegistry);
 
-    /// <summary>Starts the dedicated background reader thread after <see cref="_Inner"/> has been registered and started.</summary>
+    /// <summary>Starts the dedicated background reader thread after <see cref="_Inner"/> has been registered and
+    /// started.</summary>
     internal void StartPump()
     {
         Thread thread = new(_ReadLoop)
@@ -252,9 +264,12 @@ internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrame
     /// Polls one ready frame without blocking when the inner live source is currently silent.
     /// </summary>
     /// <param name="cancellationToken">Cancels the read on stop signal.</param>
-    /// <param name="frame">The dequeued frame when returning <see langword="true"/> and <paramref name="exhausted"/> is <see langword="false"/>.</param>
-    /// <param name="exhausted"><see langword="true"/> when the inner source returned <see langword="null"/> (EOF).</param>
-    /// <returns><see langword="true"/> when a frame or EOF was consumed; <see langword="false"/> when the live source is currently idle.</returns>
+    /// <param name="frame">The dequeued frame when returning <see langword="true"/> and <paramref name="exhausted"/> is
+    /// <see langword="false"/>.</param>
+    /// <param name="exhausted"><see langword="true"/> when the inner source returned <see langword="null"/>
+    /// (EOF).</param>
+    /// <returns><see langword="true"/> when a frame or EOF was consumed; <see langword="false"/> when the live source
+    /// is currently idle.</returns>
     internal bool TryDequeue(CancellationToken cancellationToken, out Frame? frame, out bool exhausted)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -309,7 +324,8 @@ internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrame
         return false;
     }
 
-    /// <summary>Waits cooperatively until at least one live pump in this command run has a frame or EOF ready.</summary>
+    /// <summary>Waits cooperatively until at least one live pump in this command run has a frame or EOF
+    /// ready.</summary>
     /// <param name="cancellationToken">Cancels the wait when the run stops.</param>
     internal void WaitAnyReady(CancellationToken cancellationToken) => _ReadySignal.WaitForAny(cancellationToken);
 
@@ -340,9 +356,11 @@ internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrame
         {
             while (true)
             {
-                // Wait for a free slot. TryDequeue signals _SpaceAvailable after it released _Gate, so a Set() of an earlier
+                // Wait for a free slot. TryDequeue signals _SpaceAvailable after it released _Gate, so a Set() of an
+                // earlier
                 // dequeue can arrive after this Reset() while the ring is still full: the event is only a wake-up hint.
-                // Invariant: the count is re-checked under _Gate after every wake-up, so the enqueue below always has a slot.
+                // Invariant: the count is re-checked under _Gate after every wake-up, so the enqueue below always has a
+                // slot.
                 while (true)
                 {
                     lock (_Gate)
@@ -383,7 +401,8 @@ internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrame
                         return;
                     }
 
-                    // Invariant: only this thread enqueues and the wait loop above left a free slot; a full ring here would
+                    // Invariant: only this thread enqueues and the wait loop above left a free slot; a full ring here
+                    // would
                     // overwrite the oldest unread frame.
                     Debug.Assert(_Count < _QueueCapacity, "The live pump ring is full at enqueue.");
                     tail = (_Head + _Count) % _QueueCapacity;
@@ -421,7 +440,8 @@ internal sealed class CliMultiLiveSourcePump : IFrameSource, IErrorTolerantFrame
         }
     }
 
-    /// <summary>Stops the background reader thread, joins it, and disposes the inner source and synchronization primitives.</summary>
+    /// <summary>Stops the background reader thread, joins it, and disposes the inner source and synchronization
+    /// primitives.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _Disposed, 1) == 1)

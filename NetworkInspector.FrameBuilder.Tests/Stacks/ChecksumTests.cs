@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Stacks;
 
@@ -74,7 +75,8 @@ internal sealed class ChecksumTests
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
         TcpLayer tcp = new(1234, 80, flags: TcpFlags.PshAck);
         byte[] buf = new byte[eth.HeaderSize + ip.HeaderSize + tcp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().Build(_Payload).MoveNext(buf, out int total);
+        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().Build(_Payload).MoveNext(buf,
+            out int total);
 
         // Read source and destination IP for pseudo-header verification
         int ipOffset = WireSizes.Ethernet;
@@ -95,7 +97,8 @@ internal sealed class ChecksumTests
         IPv6Layer ip6 = new(_SrcIpv6, _DstIpv6);
         TcpLayer tcp = new(1234, 80, flags: TcpFlags.PshAck);
         byte[] buf = new byte[eth.HeaderSize + ip6.HeaderSize + tcp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip6).Then(tcp).CreateWithFixedValues().Build(_Payload).MoveNext(buf, out int total);
+        FB.FrameStack.Start(eth).Then(ip6).Then(tcp).CreateWithFixedValues().Build(_Payload).MoveNext(buf,
+            out int total);
 
         int ipOffset = WireSizes.Ethernet;
         int tcpOffset = ipOffset + WireSizes.IPv6;
@@ -119,7 +122,8 @@ internal sealed class ChecksumTests
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
         UdpLayer udp = new(5353, 5353);
         byte[] buf = new byte[eth.HeaderSize + ip.HeaderSize + udp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().Build(_Payload).MoveNext(buf, out int total);
+        FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().Build(_Payload).MoveNext(buf,
+            out int total);
 
         int ipOffset = WireSizes.Ethernet;
         int udpOffset = ipOffset + WireSizes.IPv4;
@@ -143,7 +147,8 @@ internal sealed class ChecksumTests
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
         IcmpV4EchoLayer icmp = new(identifier: 1, sequenceNumber: 1);
         byte[] buf = new byte[eth.HeaderSize + ip.HeaderSize + icmp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(icmp).CreateWithFixedValues().Build(_Payload).MoveNext(buf, out int total);
+        FB.FrameStack.Start(eth).Then(ip).Then(icmp).CreateWithFixedValues().Build(_Payload).MoveNext(buf,
+            out int total);
 
         int icmpOffset = WireSizes.Ethernet + WireSizes.IPv4;
         ushort verification = ChecksumUtils.IPv4Header(buf.AsSpan(icmpOffset, total - icmpOffset));
@@ -162,7 +167,8 @@ internal sealed class ChecksumTests
         IPv6Layer ip6 = new(_SrcIpv6, _DstIpv6);
         IcmpV6EchoLayer icmp = new(identifier: 1, sequenceNumber: 1);
         byte[] buf = new byte[eth.HeaderSize + ip6.HeaderSize + icmp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip6).Then(icmp).CreateWithFixedValues().Build(_Payload).MoveNext(buf, out int total);
+        FB.FrameStack.Start(eth).Then(ip6).Then(icmp).CreateWithFixedValues().Build(_Payload).MoveNext(buf,
+            out int total);
 
         int icmpOffset = WireSizes.Ethernet + WireSizes.IPv6;
         ReadOnlySpan<byte> srcIp = buf.AsSpan(WireSizes.Ethernet + 8, 16);

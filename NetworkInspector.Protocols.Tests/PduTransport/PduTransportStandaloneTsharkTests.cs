@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.PduTransport;
 
@@ -30,11 +31,13 @@ internal sealed class PduTransportStandaloneTsharkTests
         _ = Directory.CreateDirectory(work);
         string pduJson = Path.Combine(work, "pdutr.json");
 
-        string personalRoot = Path.Combine(TestRunTemp.Root, "ni_ws_personal_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string personalRoot = Path.Combine(TestRunTemp.Root, "ni_ws_personal_" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         _ = Directory.CreateDirectory(personalRoot);
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
@@ -52,9 +55,11 @@ internal sealed class PduTransportStandaloneTsharkTests
                 string decodeAs = Invariant(
                     $"udp.port=={AutomotivePduBench.UdpPduTransportDestinationPort.ToString(CultureInfo.InvariantCulture)},pdu_transport");
 
-                string profileDir = TsharkPduTransportSignalMessageUatProfile.CreateProfileDirectoryUnderEphemeralPersonalDir(personalRoot, "ni_standalone");
+                string profileDir = TsharkPduTransportSignalMessageUatProfile
+                    .CreateProfileDirectoryUnderEphemeralPersonalDir(personalRoot, "ni_standalone");
                 TsharkPduTransportSignalMessageUatProfile.EmitPduTransportUdpDescriptors(
-                    profileDir, AutomotivePduBench.UdpPduTransportDestinationPort, AutomotivePduBench.PduTransportRegistry);
+                    profileDir, AutomotivePduBench.UdpPduTransportDestinationPort, AutomotivePduBench
+                        .PduTransportRegistry);
 
                 await TsharkAssert.AssertEquivalentMany(
                     stack,

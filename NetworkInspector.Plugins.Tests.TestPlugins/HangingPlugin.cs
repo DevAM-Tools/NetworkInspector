@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>
-/// A plugin that hangs in <c>StartAsync</c> or <c>StopAsync</c> until its token is cancelled, but only when its own application
-/// setting asks for it (<c>test.hanging.start</c>, <c>test.hanging.stop</c>, both false by default). Tests that load the whole
-/// folder therefore stay fast, and the timeout tests switch the setting on. Thread safety: sequential lifecycle calls only.
+/// A plugin that hangs in <c>StartAsync</c> or <c>StopAsync</c> until its token is cancelled, but only when its own
+/// application
+/// setting asks for it (<c>test.hanging.start</c>, <c>test.hanging.stop</c>, both false by default). Tests that load
+/// the whole
+/// folder therefore stay fast, and the timeout tests switch the setting on. Thread safety: sequential lifecycle calls
+/// only.
 /// </summary>
 [PluginEntry("Test.Hanging", "Hanging", "Hangs when its settings say so.")]
 public sealed class HangingPlugin : IPlugin

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 using UdpConnectionKey = NetworkInspector.Protocols.Udp.UdpConnectionKey;
@@ -7,20 +8,24 @@ using UdpStreamTracker = NetworkInspector.Protocols.Udp.UdpStreamTracker;
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for UDP parsing of crafted input (a length below the header size, a zero checksum over IPv6) and for the stream
+/// Tests for UDP parsing of crafted input (a length below the header size, a zero checksum over IPv6) and for the
+/// stream
 /// table limit <c>udp.max_tracked_streams</c> (secure default 10000, same behavior as <c>tcp.max_tracked_streams</c>).
 /// </summary>
 internal sealed class UdpHardeningTests
 {
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]);
-    private static readonly IPv6Address _V6Src = IPv6Address.FromBytes([0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01]);
-    private static readonly IPv6Address _V6Dst = IPv6Address.FromBytes([0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x02]);
+    private static readonly IPv6Address _V6Src = IPv6Address.FromBytes([0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0x01]);
+    private static readonly IPv6Address _V6Dst = IPv6Address.FromBytes([0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0x02]);
 
     private const int _EthernetIpv4UdpOffset = 14 + 20;
     private const int _EthernetIpv6UdpOffset = 14 + 40;
 
-    private static byte[] _Ipv4Frame(ushort srcPort = 40000, ushort dstPort = 4000, uint srcIp = 0xAC100164, uint dstIp = 0xAC100101)
+    private static byte[] _Ipv4Frame(ushort srcPort = 40000, ushort dstPort = 4000, uint srcIp = 0xAC100164,
+        uint dstIp = 0xAC100101)
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ip = new(new IPv4Address(srcIp), new IPv4Address(dstIp));
@@ -37,9 +42,12 @@ internal sealed class UdpHardeningTests
     }
 
     /// <summary>
-    /// Parses an IPv6 frame as packet 1, right after an IPv4 frame as packet 0. The IP protocols keep per-thread address caches
-    /// keyed by packet id only, and the tests of one run share threads: without the IPv4 frame, an IPv4 pair left behind for
-    /// packet id 1 by another test could be mistaken for the enclosing layer of this IPv6 packet. The IPv4 frame replaces that
+    /// Parses an IPv6 frame as packet 1, right after an IPv4 frame as packet 0. The IP protocols keep per-thread
+    /// address caches
+    /// keyed by packet id only, and the tests of one run share threads: without the IPv4 frame, an IPv4 pair left
+    /// behind for
+    /// packet id 1 by another test could be mistaken for the enclosing layer of this IPv6 packet. The IPv4 frame
+    /// replaces that
     /// cache entry with one for id 0, which does not match.
     /// </summary>
     private static Packet _ParseIpv6Frame(Stack stack, byte[] ipv6Frame)
@@ -192,7 +200,8 @@ internal sealed class UdpHardeningTests
     [Test]
     public async Task StreamLimitFieldIsIndexedExactly()
     {
-        // A limit of 0 refuses the very first tuple, so one frame is enough to exercise the limit path in the exactness check.
+        // A limit of 0 refuses the very first tuple, so one frame is enough to exercise the limit path in the exactness
+        // check.
         byte[] frame = _Ipv4Frame(srcPort: 40001);
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame, ("udp.max_tracked_streams", SettingValue.U64(0)))

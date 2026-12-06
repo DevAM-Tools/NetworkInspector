@@ -1,30 +1,46 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Json;
 
 /// <summary>
-/// Writes the flat shapes (selected fields, all fields) of the JSON exporter from a committed <see cref="RowFieldStage"/>.
+/// Writes the flat shapes (selected fields, all fields) of the JSON exporter from a committed
+/// <see cref="RowFieldStage"/>.
 /// <list type="bullet">
-///   <item><b>Selected fields:</b> <c>{"id":5,"timestamp":…[,"info":…],"fields":{"ip.src":["10.0.0.1","192.168.0.1"],"udp.dstport":53}}</c>
+///   <item>
+///     <b>Selected fields:</b>
+///     <c>{"id":5,"timestamp":…[,"info":…],"fields":{"ip.src":["10.0.0.1","192.168.0.1"],"udp.dstport":53}}</c>
 ///     — a map keyed by field name; the key is omitted when the packet lacks the field.</item>
-///   <item><b>All fields:</b> <c>{"id":5,"timestamp":…[,"info":…],"fields":[{"name":"ip.src","occurrence":0,"value":"10.0.0.1"},…]}</c>
+///   <item>
+///     <b>All fields:</b>
+///     <c>{"id":5,"timestamp":…[,"info":…],"fields":[{"name":"ip.src","occurrence":0,"value":"10.0.0.1"},…]}</c>
 ///     — one entry per occurrence in production order.</item>
-///   <item>Both shapes write <c>"frame_bytes":"…"</c> (the frame as standard Base64) after <c>info</c> when the content asks for it,
-///     and <c>"buffers":[{"index":1,"bytes":"…"}]</c> (the additional packet buffers) after that when the content asks for them and
+///   <item>
+///     Both shapes write <c>"frame_bytes":"…"</c> (the frame as standard Base64) after <c>info</c> when the content
+///     asks for it,
+/// and <c>"buffers":[{"index":1,"bytes":"…"}]</c> (the additional packet buffers) after that when the content asks for
+/// them and
 ///     the packet has one.</item>
 /// </list>
 /// <para>
-/// <b>Why a separate writer:</b> the tree writers walk a field tree; the flat shapes have no tree (they come from a tree-free
-/// parse) and no same-as-previous state. Keys are the full names in every <see cref="JsonExportFormat"/> (the compact format's
-/// short keys and deduplication exist to shrink repeated tree records, which flat records do not have). <c>Pretty</c> indents with
+/// <b>Why a separate writer:</b> the tree writers walk a field tree; the flat shapes have no tree (they come from a
+/// tree-free
+/// parse) and no same-as-previous state. Keys are the full names in every <see cref="JsonExportFormat"/> (the compact
+/// format's
+/// short keys and deduplication exist to shrink repeated tree records, which flat records do not have). <c>Pretty</c>
+/// indents with
 /// two spaces; <c>Compact</c> and <c>Array</c> write one line per packet.
 /// </para>
 /// <para>
-/// <b>Types:</b> a field selected with <see cref="Occurrences.All"/> is always an array (also with one value), so a consumer can
-/// rely on one JSON type per key; <see cref="Occurrences.First"/> and <see cref="Occurrences.Last"/> are scalars. Values use the
-/// same mapping as the tree writers (<see cref="JsonHelpers.WriteFieldValueData"/>): numbers, booleans, base-64 bytes, quoted
+/// <b>Types:</b> a field selected with <see cref="Occurrences.All"/> is always an array (also with one value), so a
+/// consumer can
+/// rely on one JSON type per key; <see cref="Occurrences.First"/> and <see cref="Occurrences.Last"/> are scalars.
+/// Values use the
+/// same mapping as the tree writers (<see cref="JsonHelpers.WriteFieldValueData"/>): numbers, booleans, base-64 bytes,
+/// quoted
 /// addresses and timestamps. With custom texts on, an occurrence is an object
-/// <c>{"value":…,"custom_representation":"…","custom_text":"…"}</c> (a text key is omitted when the value has no such text);
+/// <c>{"value":…,"custom_representation":"…","custom_text":"…"}</c> (a text key is omitted when the value has no such
+/// text);
 /// with both off it is the plain value.
 /// </para>
 /// <para><b>Thread safety:</b> stateless; every call works on the buffer it is given.</para>
@@ -41,7 +57,8 @@ internal static class FlatWriter
     /// <param name="indent">Whether to indent with two spaces (the <c>Pretty</c> format).</param>
     /// <param name="buffer">Target buffer; the packet object is appended without a trailing newline.</param>
     internal static void WriteSelected(
-        Packet packet, RowFieldStage stage, FieldSelection selection, ExportContent content, bool indent, ref PooledBuffer buffer)
+        Packet packet, RowFieldStage stage, FieldSelection selection, ExportContent content, bool indent,
+            ref PooledBuffer buffer)
     {
         int level = _WritePacketHeader(packet, content, indent, ref buffer);
         buffer.Write("\"fields\":"u8);
@@ -126,7 +143,8 @@ internal static class FlatWriter
     /// <param name="content">The content (info and text members).</param>
     /// <param name="indent">Whether to indent with two spaces (the <c>Pretty</c> format).</param>
     /// <param name="buffer">Target buffer; the packet object is appended without a trailing newline.</param>
-    internal static void WriteAll(Packet packet, RowFieldStage stage, ExportContent content, bool indent, ref PooledBuffer buffer)
+    internal static void WriteAll(Packet packet, RowFieldStage stage, ExportContent content, bool indent,
+        ref PooledBuffer buffer)
     {
         int level = _WritePacketHeader(packet, content, indent, ref buffer);
         buffer.Write("\"fields\":"u8);
@@ -186,18 +204,22 @@ internal static class FlatWriter
     #region Packet header
 
     /// <summary>
-    /// Writes the opening brace and the packet keys (<c>id</c>, <c>timestamp</c>, <c>info</c> when the content asks for it and
-    /// the packet has one, <c>frame_bytes</c> when the content asks for it, and <c>buffers</c> when the content asks for it and the
+    /// Writes the opening brace and the packet keys (<c>id</c>, <c>timestamp</c>, <c>info</c> when the content asks for
+    /// it and
+    /// the packet has one, <c>frame_bytes</c> when the content asks for it, and <c>buffers</c> when the content asks
+    /// for it and the
     /// packet has an additional buffer); each key is followed by a comma, so the caller writes <c>fields</c> next.
     /// </summary>
     /// <param name="packet">The packet (id, timestamp, info, frame, additional buffers).</param>
-    /// <param name="content">The content; decides whether <c>info</c>, <c>frame_bytes</c>, and <c>buffers</c> are written.</param>
+    /// <param name="content">The content; decides whether <c>info</c>, <c>frame_bytes</c>, and <c>buffers</c> are
+    /// written.</param>
     /// <param name="indent">Whether to indent with two spaces.</param>
     /// <param name="buffer">Target buffer.</param>
     /// <returns>The indent level of the packet object.</returns>
     private static int _WritePacketHeader(Packet packet, ExportContent content, bool indent, ref PooledBuffer buffer)
     {
-        // Pretty output sits inside the outer array, one level in, like the tree writer; the other formats start at the margin.
+        // Pretty output sits inside the outer array, one level in, like the tree writer; the other formats start at the
+        // margin.
         int level = indent
             ? 1
             : 0;
@@ -214,7 +236,8 @@ internal static class FlatWriter
         JsonHelpers.WriteI64(ref buffer, packet.Timestamp.AsNanos);
         buffer.WriteByte((byte)',');
 
-        // "info" is omitted when empty, like in the tree writers. Reading it costs the summary line of every packet, so a content
+        // "info" is omitted when empty, like in the tree writers. Reading it costs the summary line of every packet, so
+        // a content
         // without info never touches it.
         if (content.Info)
         {
@@ -229,7 +252,8 @@ internal static class FlatWriter
             }
         }
 
-        // "frame_bytes" is the opt-in copy of the frame as standard Base64, the same key and form as in the tree writers; an empty
+        // "frame_bytes" is the opt-in copy of the frame as standard Base64, the same key and form as in the tree
+        // writers; an empty
         // frame is "". It is encoded here, inside OnPacket, because the packet's buffers are recycled afterwards.
         if (content.FrameBytes)
         {
@@ -240,8 +264,10 @@ internal static class FlatWriter
             buffer.WriteByte((byte)',');
         }
 
-        // "buffers" is the opt-in list of the additional packet buffers (see JsonHelpers.WriteBuffers), the same key and form as in the
-        // tree writers, omitted for a packet without any. The packet's buffers are the same whether the packet was parsed with or
+        // "buffers" is the opt-in list of the additional packet buffers (see JsonHelpers.WriteBuffers), the same key
+        // and form as in the
+        // tree writers, omitted for a packet without any. The packet's buffers are the same whether the packet was
+        // parsed with or
         // without a field tree, so the flat shapes list the same buffers as the tree shapes.
         if (content.Buffers && packet.BufferCount > 1)
         {
@@ -260,12 +286,14 @@ internal static class FlatWriter
 
     #region Values and texts
 
-    /// <summary>Writes one occurrence: the plain value, or an object with the texts when the content asks for them.</summary>
+    /// <summary>Writes one occurrence: the plain value, or an object with the texts when the content asks for
+    /// them.</summary>
     /// <param name="stage">The committed stage; owns the bytes arena of the entry.</param>
     /// <param name="entry">The staged occurrence.</param>
     /// <param name="content">The content; decides whether the text members are written.</param>
     /// <param name="buffer">Target buffer.</param>
-    private static void _WriteOccurrence(RowFieldStage stage, in RowFieldStage.Entry entry, ExportContent content, ref PooledBuffer buffer)
+    private static void _WriteOccurrence(RowFieldStage stage, in RowFieldStage.Entry entry, ExportContent content,
+        ref PooledBuffer buffer)
     {
         if (!content.CustomText && !content.CustomRepresentation)
         {
@@ -279,7 +307,8 @@ internal static class FlatWriter
         buffer.WriteByte((byte)'}');
     }
 
-    /// <summary>Writes the optional text members of an occurrence object (a key is omitted when the value has no such text).</summary>
+    /// <summary>Writes the optional text members of an occurrence object (a key is omitted when the value has no such
+    /// text).</summary>
     /// <param name="entry">The staged occurrence.</param>
     /// <param name="content">The content; decides which text members are written.</param>
     /// <param name="buffer">Target buffer.</param>
@@ -304,7 +333,8 @@ internal static class FlatWriter
     /// <param name="buffer">Target buffer.</param>
     private static void _WriteValue(RowFieldStage stage, in RowFieldStage.Entry entry, ref PooledBuffer buffer)
     {
-        // A bytes payload lives in the stage's arena and is encoded straight from that span (Perf: no array per value); scalars,
+        // A bytes payload lives in the stage's arena and is encoded straight from that span (Perf: no array per value);
+        // scalars,
         // strings, and addresses are inline in the entry and go through the shared value mapping.
         if (entry.Type == FieldType.Bytes)
         {
@@ -330,11 +360,13 @@ internal static class FlatWriter
         }
     }
 
-    /// <summary>A line break and the indentation of <paramref name="level"/> in the indented format; nothing otherwise.</summary>
+    /// <summary>A line break and the indentation of <paramref name="level"/> in the indented format; nothing
+    /// otherwise.</summary>
     /// <param name="indent">Whether the output is indented; nothing is written otherwise.</param>
     /// <param name="level">Indentation level (2 spaces each).</param>
     /// <param name="buffer">Target buffer.</param>
-    /// <param name="leadingNewline">Whether a line break precedes the indentation; <see langword="false"/> for the first line.</param>
+    /// <param name="leadingNewline">Whether a line break precedes the indentation; <see langword="false"/> for the
+    /// first line.</param>
     private static void _Break(bool indent, int level, ref PooledBuffer buffer, bool leadingNewline = true)
     {
         if (!indent)

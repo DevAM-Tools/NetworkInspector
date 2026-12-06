@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
-/// <summary>The operating system's WebView of one window (<see cref="NativeWebView"/>): its data below the identity's default settings
+/// <summary>The operating system's WebView of one window (<see cref="NativeWebView"/>): its data below the identity's
+/// default settings
 /// location, DevTools closed, and the engine's events handed on as plain values.</summary>
 /// <remarks>UI thread only; created by <see cref="AvaloniaDesktopPlatform.CreateWebView"/>.</remarks>
 /// <seealso cref="IShellWebView"/>
@@ -26,7 +28,8 @@ internal sealed class NativeShellWebView : IShellWebView
         _DataFolder = dataFolder;
         _DataStoreId = dataStoreId;
 
-        // Windows: WebView2 only; the legacy EdgeHTML control lacks the clipboard and key behavior this window relies on.
+        // Windows: WebView2 only; the legacy EdgeHTML control lacks the clipboard and key behavior this window relies
+        // on.
         if (OperatingSystem.IsWindows())
         {
             _WebView.AdapterPreference = [WebViewAdapterType.WebView2];
@@ -75,7 +78,8 @@ internal sealed class NativeShellWebView : IShellWebView
         _ = await _WebView.InvokeScript(script).ConfigureAwait(true);
     }
 
-    /// <summary>Puts the WebView's data below the identity's default settings location and closes the DevTools.</summary>
+    /// <summary>Puts the WebView's data below the identity's default settings location and closes the
+    /// DevTools.</summary>
     /// <param name="sender">The web view.</param>
     /// <param name="e">The request.</param>
     private void _OnEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
@@ -97,7 +101,8 @@ internal sealed class NativeShellWebView : IShellWebView
                 wpe.CacheDirectory = Path.Combine(_DataFolder, "cache");
                 break;
 
-            // WebKit on macOS keeps a persistent store where the system puts it; one identifier per identity shares it among the windows.
+            // WebKit on macOS keeps a persistent store where the system puts it; one identifier per identity shares it
+            // among the windows.
             case AppleWKWebViewEnvironmentRequestedEventArgs webKit:
                 webKit.DataStoreIdentifier = _DataStoreId;
                 break;

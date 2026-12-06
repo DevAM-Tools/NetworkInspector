@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Stateful;
 
@@ -39,7 +40,8 @@ internal sealed class FlankRuntime
     private bool _HasLast;
 
     // Armed-mode "Arm" candidate: the oldest in-window sample that matched from:. Valid only when _Armed is set;
-    // the stored values are ignored (and may be stale) while the flag is false, which is why clearing only resets flags.
+    // the stored values are ignored (and may be stale) while the flag is false, which is why clearing only resets
+    // flags.
     private bool _Armed;
     private FieldValueData _ArmValue;
     private long _ArmNanos;
@@ -62,7 +64,8 @@ internal sealed class FlankRuntime
     /// <param name="to">Optional arrival-region endpoint.</param>
     /// <param name="by">Optional numeric-delta predicate.</param>
     /// <param name="isAnyChange">Whether any value change fires; the parser sets it when no condition is given.</param>
-    /// <param name="window">The mandatory proximity window. Parameters are not validated: the parser enforces the argument rules.</param>
+    /// <param name="window">The mandatory proximity window. Parameters are not validated: the parser enforces the
+    /// argument rules.</param>
     public FlankRuntime(
         ValueAccessor accessor,
         FlankEndpoint? from,

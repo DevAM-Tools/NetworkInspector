@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Widgets;
 
-/// <summary>The counter widget: its name, its value, a plus button, and header tools that rename it (in a widget popup over this
-/// widget only) and reset it; every change is one <c>widget.setState</c>, so every window shows the new state.</summary>
+/// <summary>The counter widget: its name, its value, a plus button, and header tools that rename it (in a widget popup
+/// over this
+/// widget only) and reset it; every change is one <c>widget.setState</c>, so every window shows the new
+/// state.</summary>
 public partial class CounterWidget : IDisposable
 {
     /// <summary>The sample texts.</summary>
@@ -18,7 +21,8 @@ public partial class CounterWidget : IDisposable
     private string _Name => State.Name
         ?? _T.Current.CounterTitle;
 
-    /// <summary>The renders of this body so far: the UI tests read it (<c>data-renders</c>) to prove that a status set never renders
+    /// <summary>The renders of this body so far: the UI tests read it (<c>data-renders</c>) to prove that a status set
+    /// never renders
     /// the body. Not thread-safe: the render runs on the component's dispatcher.</summary>
     private long _Renders;
 
@@ -29,8 +33,10 @@ public partial class CounterWidget : IDisposable
     /// <summary>The value and language the status line was last set for, or null before the first set.</summary>
     private (long Value, string? Language)? _StatusOf;
 
-    /// <summary>Sets the status line from the state, <c>idle</c> and the value as counts, when the value or the language changed: a
-    /// render for another reason (the frame's popover, a tool) leaves a line the counting service set by widget id as it is.</summary>
+    /// <summary>Sets the status line from the state, <c>idle</c> and the value as counts, when the value or the
+    /// language changed: a
+    /// render for another reason (the frame's popover, a tool) leaves a line the counting service set by widget id as
+    /// it is.</summary>
     protected override void OnParametersSet()
     {
         (long, string?) now = (_ShownValue, _View?.Language);
@@ -41,10 +47,16 @@ public partial class CounterWidget : IDisposable
         }
     }
 
-    /// <summary>The header tools, built per render in the window language: Rename, and Reset. A widget of a counter instance takes its
-    /// Reset from the action <c>sample.counter.reset</c> (label, icon, tooltip, and state), the same action as the app menu entry
-    /// <c>Reset counter 1</c>, so the two never drift apart; a widget with a value of its own resets that value, disabled at 0 with its
-    /// reason. Sync: the UI tests (data-tool=counter-widget-rename, counter-widget-reset, sample.counter.reset; tooltips and reason).</summary>
+    /// <summary>The header tools, built per render in the window language: Rename, and Reset. A widget of a counter
+    /// instance takes its
+    /// Reset from the action <c>sample.counter.reset</c> (label, icon, tooltip, and state), the same action as the app
+    /// menu entry
+    /// <c>Reset counter 1</c>, so the two never drift apart; a widget with a value of its own resets that value,
+    /// disabled at 0 with its
+    /// reason.
+    /// Sync: the UI tests (data-tool=counter-widget-rename, counter-widget-reset, sample.counter.reset; tooltips and
+    /// reason).
+    /// </summary>
     protected override IReadOnlyList<Tool> Tools => Subject is { } subject
         ?
         [
@@ -54,10 +66,12 @@ public partial class CounterWidget : IDisposable
         :
         [
             new("counter-widget-rename", _T.Current.Rename, Icons.Hash, _T.Current.RenameCounterTip, _RenameAsync),
-            new("counter-widget-reset", _T.Current.ResetToZero, Icons.Rotate, _T.Current.ResetThisCounterTip, _ResetAsync, state: _ResetState),
+            new("counter-widget-reset", _T.Current.ResetToZero, Icons.Rotate, _T.Current.ResetThisCounterTip, _ResetAsync,
+                state: _ResetState),
         ];
 
-    /// <summary>The counter instance the widget stands for (<c>counter:{n}</c>), or null for a widget with a value of its own: the frame's
+    /// <summary>The counter instance the widget stands for (<c>counter:{n}</c>), or null for a widget with a value of
+    /// its own: the frame's
     /// header then opens the subject's context menu with the counter's actions.</summary>
     protected override Subject? Subject => State.Counter is { } counter
         ? new Subject(SampleInstances.Kind, counter)
@@ -71,7 +85,8 @@ public partial class CounterWidget : IDisposable
     [Inject]
     private CoreComposition _Composition { get; set; } = null!;
 
-    /// <summary>The shown value: the sample counter for a widget of a counter instance, else the widget's own value.</summary>
+    /// <summary>The shown value: the sample counter for a widget of a counter instance, else the widget's own
+    /// value.</summary>
     private long _ShownValue => State.Counter is null
         ? State.Value
         : _Counter.Read();
@@ -103,7 +118,8 @@ public partial class CounterWidget : IDisposable
         ? new ToolState(false, _T.Current.AlreadyZero)
         : new ToolState();
 
-    /// <summary>Adds one: to the sample counter through <c>sample.counter.add</c> (origin Ui) for a widget of a counter instance, else to the
+    /// <summary>Adds one: to the sample counter through <c>sample.counter.add</c> (origin Ui) for a widget of a counter
+    /// instance, else to the
     /// widget's own value.</summary>
     /// <returns>A task.</returns>
     private async Task _AddAsync()
@@ -122,18 +138,23 @@ public partial class CounterWidget : IDisposable
     /// <returns>A task.</returns>
     private Task _ResetAsync() => SetStateAsync(State with { Value = 0 });
 
-    /// <summary>Asks for a new name in the rename widget popup and stores it on Rename; Cancel, Escape, a close, or a refused open
+    /// <summary>Asks for a new name in the rename widget popup and stores it on Rename; Cancel, Escape, a close, or a
+    /// refused open
     /// change nothing.</summary>
     /// <returns>A task.</returns>
-    /// <remarks>The wait is not tied to this rendering: a detach disposes it while the popup moves to the widget's window, and the
-    /// answer given there must still arrive. The popup bounds the wait: the answer, the widget's close, or the shutdown ends it.</remarks>
+    /// <remarks>The wait is not tied to this rendering: a detach disposes it while the popup moves to the widget's
+    /// window, and the
+    /// answer given there must still arrive. The popup bounds the wait: the answer, the widget's close, or the shutdown
+    /// ends it.</remarks>
     private async Task _RenameAsync()
     {
-        PopupOutcome<RenameResult> outcome = await OpenPopupAsync(SampleWidgets.Rename, new RenameParameters(_Name), CancellationToken.None)
+        PopupOutcome<RenameResult> outcome = await OpenPopupAsync(SampleWidgets.Rename, new RenameParameters(_Name),
+            CancellationToken.None)
             .ConfigureAwait(true);
         if (outcome is { Answered: true, Button: "Rename", Value: { } value })
         {
-            // The state this rendering saw last: the popup covered the body, so the person could not count meanwhile (a rendering a
+            // The state this rendering saw last: the popup covered the body, so the person could not count meanwhile (a
+            // rendering a
             // detach disposed keeps the state of that moment).
             await SetStateAsync(State with { Name = value.Name }).ConfigureAwait(true);
         }

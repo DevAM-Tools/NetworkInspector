@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
 using DhcpV6Stack = FB.StatelessStack<
-    FB.DhcpV6Layer, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
+    FB.DhcpV6Layer, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer,
+        FB.StackEnd>>>>;
 
 /// <summary>
 /// Proves the exact wire bytes of <see cref="DhcpV6Layer"/> against the RFC 8415 §8 message layout and the §21.1
@@ -26,10 +28,12 @@ internal sealed class DhcpV6LayerTests
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]);
 
     /// <summary>Link-local client address fe80::1.</summary>
-    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1]);
 
     /// <summary>All_DHCP_Relay_Agents_and_Servers address ff02::1:2.</summary>
-    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2]);
+    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+        0, 2]);
 
     /// <summary>
     /// SOLICIT options: Client Identifier (1) with a DUID-LL of type 3, hardware type 1 and the client MAC; Elapsed
@@ -42,7 +46,8 @@ internal sealed class DhcpV6LayerTests
         new(6, new byte[] { 0x00, 0x17, 0x00, 0x18 }),
     ];
 
-    /// <summary>The SOLICIT message of <see cref="_SolicitOptions"/> with transaction id 0xABCDEF, field by field.</summary>
+    /// <summary>The SOLICIT message of <see cref="_SolicitOptions"/> with transaction id 0xABCDEF, field by
+    /// field.</summary>
     private const string _SolicitHex =
         "01ABCDEF" + "0001000A" + "00030001AABBCCDDEEFF" + "00080002" + "0000" + "00060004" + "00170018";
 
@@ -60,7 +65,8 @@ internal sealed class DhcpV6LayerTests
 
     #region Messages
 
-    /// <summary>A SOLICIT writes msg-type 1, the 24-bit transaction id and each option as code, length and data.</summary>
+    /// <summary>A SOLICIT writes msg-type 1, the 24-bit transaction id and each option as code, length and
+    /// data.</summary>
     [Test]
     public async Task SolicitWritesHeaderAndOptions()
     {
@@ -88,7 +94,8 @@ internal sealed class DhcpV6LayerTests
         byte[] message = _Message(new DhcpV6Layer(msgType: 2, xid24: 0x00FFFFFF, []));
 
         ArgumentOutOfRangeException? error =
-            await Assert.That(() => new DhcpV6Layer(msgType: 2, xid24: 0x01000000, [])).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(() => new DhcpV6Layer(msgType: 2, xid24: 0x01000000, []))
+                .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(Convert.ToHexString(message)).IsEqualTo("02FFFFFF");
         await Assert.That(error?.ParamName).IsEqualTo("xid24");
@@ -119,7 +126,8 @@ internal sealed class DhcpV6LayerTests
     [Test]
     public async Task ComposesUnderUdpWithLengthFieldsAndChecksum()
     {
-        CreatedStack<DhcpV6Stack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+        CreatedStack<DhcpV6Stack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac,
+            _SrcMac))
             .Then(new IPv6Layer(_SrcIp, _DstIp))
             .Then(new UdpLayer(546, 547))
             .Then(new DhcpV6Layer(msgType: 1, xid24: 0x00ABCDEF, _SolicitOptions))
@@ -140,7 +148,8 @@ internal sealed class DhcpV6LayerTests
         await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(UdpOffset + 4, 2)))
             .IsEqualTo((ushort)(WireSizes.Udp + messageLength));
         await Assert.That(Convert.ToHexString(frame.AsSpan(UdpOffset + WireSizes.Udp))).IsEqualTo(_SolicitHex);
-        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 17, UdpOffset)).IsEqualTo((ushort)0);
+        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 17, UdpOffset))
+            .IsEqualTo((ushort)0);
     }
 
     #endregion

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// The text recorded for a caught protocol exception: the message alone, or the message, a newline, and the stack trace.
+/// The text recorded for a caught protocol exception: the message alone, or the message, a newline, and the stack
+/// trace.
 /// </summary>
 internal sealed class PacketExceptionTextTests
 {

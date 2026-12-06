@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -23,9 +24,11 @@ namespace NetworkInspector.FrameBuilder;
 /// </para>
 /// </remarks>
 /// <param name="TotalHeaderSize">Sum of the header sizes in bytes (<see cref="IStackNode.TotalHeaderSize"/>).</param>
-/// <param name="MaxFrameLength">Smallest MTU in bytes; <see cref="int.MaxValue"/> without one (<see cref="IStackNode.MaxFrameLength"/>).</param>
+/// <param name="MaxFrameLength">Smallest MTU in bytes; <see cref="int.MaxValue"/> without one
+/// (<see cref="IStackNode.MaxFrameLength"/>).</param>
 /// <param name="Depth">Number of layers (<see cref="IStackNode.Depth"/>).</param>
-/// <param name="HasFragmentable"><see langword="true"/> when a layer is <see cref="IFragmentable"/> (<see cref="IStackNode.HasFragmentable"/>).</param>
+/// <param name="HasFragmentable"><see langword="true"/> when a layer is <see cref="IFragmentable"/>
+/// (<see cref="IStackNode.HasFragmentable"/>).</param>
 /// <param name="ActivePhases">Phases in which at least one layer acts (<see cref="IFixPhaseParticipant"/>).</param>
 /// <param name="IsPrecomputed"><see langword="true"/> when the other members hold the values of the stack.</param>
 /// <seealso cref="FixPhaseMask"/>
@@ -43,7 +46,8 @@ internal readonly record struct StackLayoutDescriptor(
     /// <typeparam name="TStack">Concrete cons-list type.</typeparam>
     /// <param name="stack">Stack values whose layout is read.</param>
     /// <returns>The layout with <see cref="IsPrecomputed"/> set.</returns>
-    /// <exception cref="OverflowException">The header sizes sum beyond <see cref="int.MaxValue"/> (broken layer contract).</exception>
+    /// <exception cref="OverflowException">The header sizes sum beyond <see cref="int.MaxValue"/> (broken layer
+    /// contract).</exception>
     /// <remarks>Cost: one walk per member; the JIT folds the type-constant ones.</remarks>
     internal static StackLayoutDescriptor Compute<TStack>(in TStack stack)
         where TStack : struct, IStackNode
@@ -87,7 +91,8 @@ internal readonly record struct StackLayoutDescriptor(
 
     /// <summary>Returns <see langword="true"/> when at least one layer acts in <paramref name="phase"/>.</summary>
     /// <param name="phase">A defined <see cref="FixPhase"/> value (0 to 4).</param>
-    /// <returns><see langword="true"/> when the engine must run the post-fix walk of <paramref name="phase"/>.</returns>
+    /// <returns><see langword="true"/> when the engine must run the post-fix walk of
+    /// <paramref name="phase"/>.</returns>
     /// <remarks>
     /// Omitted validation: the engine passes only the five defined phases, so the shift stays inside the byte.
     /// Sync: <see cref="FixPhaseMask"/> (bit <c>1 &lt;&lt; phase</c>).

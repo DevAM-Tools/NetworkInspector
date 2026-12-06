@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
@@ -19,7 +20,8 @@ internal sealed class ChecksumUtilsTests
         await Assert.That(result).IsEqualTo((ushort)0xFFFF);
     }
 
-    /// <summary>A single byte <c>0x01</c> counts as the high byte of a word (<c>0x0100</c>), giving <c>0xFEFF</c>.</summary>
+    /// <summary>A single byte <c>0x01</c> counts as the high byte of a word (<c>0x0100</c>), giving
+    /// <c>0xFEFF</c>.</summary>
     [Test]
     public async Task OnesComplementSingleByteTreatsAsHighByte()
     {
@@ -117,7 +119,8 @@ internal sealed class ChecksumUtilsTests
         await Assert.That(verification).IsEqualTo((ushort)0);
     }
 
-    /// <summary>A trailing odd byte is padded as a high byte and the carry is folded: <c>FF FF 01</c> yields <c>0xFEFF</c>.</summary>
+    /// <summary>A trailing odd byte is padded as a high byte and the carry is folded: <c>FF FF 01</c> yields
+    /// <c>0xFEFF</c>.</summary>
     [Test]
     public async Task OnesComplementOddLengthHandlesTrailingByte()
     {

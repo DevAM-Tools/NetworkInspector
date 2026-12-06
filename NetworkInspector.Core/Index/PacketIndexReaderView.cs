@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -31,7 +32,8 @@ public readonly struct PacketIndexReaderView : IPacketIndexReader
     #region Wrapped index
 
     /// <summary>
-    /// The wrapped index. The only field, so the struct is one reference wide: passing it by value costs the same as passing the
+    /// The wrapped index. The only field, so the struct is one reference wide: passing it by value costs the same as
+    /// passing the
     /// class, and a generic call site specialized for this struct type lets the JIT inline the forwarding bodies below.
     /// Not nullable-annotated because only <c>default(PacketIndexReaderView)</c> can hold null (see the type remarks).
     /// </summary>

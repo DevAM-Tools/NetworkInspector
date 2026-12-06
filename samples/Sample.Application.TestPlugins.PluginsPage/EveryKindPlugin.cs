@@ -1,13 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins.PluginsPage;
 
-/// <summary>A test plugin with exactly one contribution of every kind a sample plugin can add: a command, a page, a popup, a widget, a
-/// settings group, a status field, a status item, an app menu entry, an app menu submenu, an action, a subject kind, a close line,
-/// a piece of closing work, Welcome content, and a text set. <c>plugins.list</c> must count each of the fifteen kinds once for it.</summary>
-/// <remarks>Every part is quiet where it shows: the status item reads null (hidden), the close line provider answers no line, the
-/// closing work does nothing, the popup and the widget are never opened or placed by a test. The command is the one the action and
-/// the menu entry run, so it is still the one command. Sync: PluginContributionsTests (the plugin name and the fifteen kinds).</remarks>
+/// <summary>A test plugin with exactly one contribution of every kind a sample plugin can add: a command, a page, a
+/// popup, a widget, a
+/// settings group, a status field, a status item, an app menu entry, an app menu submenu, an action, a subject kind, a
+/// close line,
+/// a piece of closing work, Welcome content, and a text set. <c>plugins.list</c> must count each of the fifteen kinds
+/// once for it.</summary>
+/// <remarks>Every part is quiet where it shows: the status item reads null (hidden), the close line provider answers no
+/// line, the
+/// closing work does nothing, the popup and the widget are never opened or placed by a test. The command is the one the
+/// action and
+/// the menu entry run, so it is still the one command.
+/// Sync: PluginContributionsTests (the plugin name and the fifteen kinds).
+/// </remarks>
 [PluginEntry("testplugins.pluginspage.everykind", "Every Kind Plugin", "Adds exactly one contribution of every kind a sample plugin can add.")]
 public sealed class EveryKindPlugin : ISamplePlugin
 {
@@ -45,7 +53,8 @@ public sealed class EveryKindPlugin : ISamplePlugin
         builder.AddAction(new ActionDefinition("pluginspage.everykind.act", LocalText.Fixed("Run every kind"), null,
             LocalText.Fixed("Runs the command of the Every Kind Plugin"), _SubjectKind, Run.Name, static _ => "{}"));
 
-        // The web kinds: the page, the popup, the widget, the status item, the app menu entry in the submenu whose parts the plugin
+        // The web kinds: the page, the popup, the widget, the status item, the app menu entry in the submenu whose
+        // parts the plugin
         // declares, the Welcome content.
         builder.AddPage<PluginsPageTestPage>(new PageDeclaration("pluginspage-every", LocalText.Fixed("Every kind page"), Icons.Plugins,
             MenuPlace.Application, 913, ReachableBeforeAcceptance: false, ParametersType: null, builder.Plugin.Name));

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Csv;
 
@@ -102,7 +103,8 @@ internal sealed class CsvExporterTests
         await Assert.That(lines[0]).IsEqualTo("No.;Time;Info;Length");
     }
 
-    /// <summary>A delimiter that occurs in an unquoted cell (number, timestamp, or hex) would split it and shift every later column.</summary>
+    /// <summary>A delimiter that occurs in an unquoted cell (number, timestamp, or hex) would split it and shift every
+    /// later column.</summary>
     /// <param name="delimiter">An ASCII letter, a digit, or one of <c>-+.:</c>.</param>
     [Test]
     [Arguments(':')]
@@ -119,17 +121,20 @@ internal sealed class CsvExporterTests
     {
         CsvExporter.Builder builder = CsvExporter.CreateBuilder();
 
-        await Assert.That(() => builder.WithDelimiter(delimiter)).Throws<ArgumentOutOfRangeException>().WithMessageContaining("unquoted cells");
+        await Assert.That(() => builder.WithDelimiter(delimiter)).Throws<ArgumentOutOfRangeException>()
+            .WithMessageContaining("unquoted cells");
     }
 
-    /// <summary>The usual delimiters stay accepted, and a time-like export reads back with the original column count.</summary>
+    /// <summary>The usual delimiters stay accepted, and a time-like export reads back with the original column
+    /// count.</summary>
     [Test]
     public async Task TheUsualDelimitersStayAcceptedAndKeepTheColumnCountOfTheTimestampCell()
     {
         foreach (char delimiter in new[] { ',', ';', '\t', '|', ' ', '\'', '#' })
         {
             using MemoryStream ms = new();
-            using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(ms).WithBom(false).WithDelimiter(delimiter).Build();
+            using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(ms).WithBom(false).WithDelimiter(
+                delimiter).Build();
             Packet[] packets = PacketGenerators.CreateEthernetUdpPackets(1);
 
             bool accepted = exporter.OnPacket(packets[0]);
@@ -138,7 +143,8 @@ internal sealed class CsvExporterTests
             string[] lines = _SplitCsvLines(_GetCsvString(ms));
             await Assert.That(accepted).IsTrue();
 
-            // Four columns (number, time, info, length): the info of the probe packet holds no delimiter, so the count is exact.
+            // Four columns (number, time, info, length): the info of the probe packet holds no delimiter, so the count
+            // is exact.
             await Assert.That(lines[1].Split(delimiter).Length >= 4).IsTrue();
             await Assert.That(lines[0]).IsEqualTo(string.Join(delimiter, "No.", "Time", "Info", "Length"));
         }
@@ -489,7 +495,8 @@ internal sealed class CsvExporterTests
         {
             ThrowAfterByte = 0,
         };
-        using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false).WithHeader(false).Build();
+        using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false).WithHeader(false)
+            .Build();
         List<ExportErrorEventArgs> errors = [];
         exporter.ItemSkipped += (_, error) => errors.Add(error);
 
@@ -507,7 +514,8 @@ internal sealed class CsvExporterTests
     {
         using CustomFieldPacketFactory factory = new();
         using MemoryStream stream = new();
-        using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false).WithColumn(CsvColumnKind.Info).Build();
+        using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false).WithColumn(
+            CsvColumnKind.Info).Build();
         List<ExportErrorEventArgs> errors = [];
         exporter.ItemSkipped += (_, error) => errors.Add(error);
 

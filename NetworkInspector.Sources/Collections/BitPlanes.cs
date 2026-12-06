@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Collections;
 
@@ -8,22 +9,27 @@ namespace NetworkInspector.Sources.Collections;
 /// population count per plane (<c>POPCNT</c> on x64, <c>CNT</c> on ARM64), independent of the lane position.
 /// </summary>
 /// <remarks>
-/// Stateless; all members are thread-safe. Sums are modulo 2^64 by design: the callers store wrap-around deltas and rely
+/// Stateless; all members are thread-safe. Sums are modulo 2^64 by design: the callers store wrap-around deltas and
+/// rely
 /// on unchecked arithmetic to read every <see cref="long"/> back exactly.
 /// </remarks>
 internal static class BitPlanes
 {
     #region Public API
 
-    /// <summary>Mask of lanes 0..<paramref name="lane"/> inclusive. Lane 63 yields all ones (2 &lt;&lt; 63 wraps to 0).</summary>
+    /// <summary>Mask of lanes 0..<paramref name="lane"/> inclusive. Lane 63 yields all ones (2 &lt;&lt; 63 wraps to
+    /// 0).</summary>
     /// <remarks>Caller guarantees <c>0 ≤ lane ≤ 63</c>.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ulong InclusivePrefixMask(int lane) => unchecked((2UL << lane) - 1);
 
-    /// <summary>Writes the low <paramref name="width"/> bits of each value into the first <paramref name="width"/> planes.</summary>
+    /// <summary>Writes the low <paramref name="width"/> bits of each value into the first <paramref name="width"/>
+    /// planes.</summary>
     /// <remarks>
-    /// Caller guarantees <c>values.Length ≤ 64</c>, <c>planes.Length ≥ width</c>, and that no value has bits at or above
-    /// <paramref name="width"/>; the planes are cleared first, so stale words of a reused buffer never leak into a group.
+    /// Caller guarantees <c>values.Length ≤ 64</c>, <c>planes.Length ≥ width</c>, and that no value has bits at or
+    /// above
+    /// <paramref name="width"/>; the planes are cleared first, so stale words of a reused buffer never leak into a
+    /// group.
     /// </remarks>
     internal static void Scatter(ReadOnlySpan<ulong> values, int width, Span<ulong> planes)
     {
@@ -112,7 +118,8 @@ internal static class BitPlanes
         return sumA;
     }
 
-    /// <summary>Mask of the lanes whose value equals <paramref name="value"/> (only the plane bits are compared).</summary>
+    /// <summary>Mask of the lanes whose value equals <paramref name="value"/> (only the plane bits are
+    /// compared).</summary>
     /// <remarks>
     /// Bits of <paramref name="value"/> at or above <c>planes.Length</c> are not compared: every stored lane has zeros
     /// there, so the caller must pass a value that fits the stored width, otherwise a larger value would match lanes

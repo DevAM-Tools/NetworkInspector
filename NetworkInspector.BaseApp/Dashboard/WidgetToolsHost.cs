@@ -1,18 +1,28 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Dashboard;
 
-/// <summary>The declared tools of a widget view in its frame's header: a <see cref="ToolRow"/> for the wide header and, for the
-/// narrow header, the same tools as the entries of the header menu (built from the data, never a second copy of the buttons).
+/// <summary>The declared tools of a widget view in its frame's header: a <see cref="ToolRow"/> for the wide header and,
+/// for the
+/// narrow header, the same tools as the entries of the header menu (built from the data, never a second copy of the
+/// buttons).
 /// Draws nothing while the view declares no tool, so the frame shows no header menu then.</summary>
 /// <remarks>
-/// It renders again whenever the view handed its tools (<see cref="WidgetFrameContext.ToolsChanged"/>, after each render of the view),
-/// so the tools' states follow the view without rendering the whole frame, which would render the view again. It reads each tool's
-/// state check once per render (<see cref="ToolRow.Check"/>): a check that throws, or a disabled state without a reason, leaves the
-/// tool out of the row and the menu with one Error per tool, frame, and Retry (<c>Tool {id} of {owner} failed: …</c>), and the row
-/// gets only the tools that passed; the frame's Retry clears the failed tools, so each is checked again. CSS shows the row from
-/// 24 rem of header width and the entries below it, inside the open header menu (Styles/dashboard.css § Header). A plain component
-/// class because a Razor component cannot be internal. Not thread-safe: the renderer calls it on the window's dispatcher.
+/// It renders again whenever the view handed its tools (<see cref="WidgetFrameContext.ToolsChanged"/>, after each
+/// render of the view),
+/// so the tools' states follow the view without rendering the whole frame, which would render the view again. It reads
+/// each tool's
+/// state check once per render (<see cref="ToolRow.Check"/>): a check that throws, or a disabled state without a
+/// reason, leaves the
+/// tool out of the row and the menu with one Error per tool, frame, and Retry (<c>Tool {id} of {owner} failed: …</c>),
+/// and the row
+/// gets only the tools that passed; the frame's Retry clears the failed tools, so each is checked again. CSS shows the
+/// row from
+/// 24 rem of header width and the entries below it, inside the open header menu (Styles/dashboard.css § Header). A
+/// plain component
+/// class because a Razor component cannot be internal. Not thread-safe: the renderer calls it on the window's
+/// dispatcher.
 /// </remarks>
 /// <seealso cref="WidgetFrame"/>
 /// <seealso cref="ToolRow"/>
@@ -40,7 +50,8 @@ internal sealed class WidgetToolsHost : ComponentBase, IDisposable
     [Inject]
     private CoreComposition _Composition { get; set; } = null!;
 
-    /// <summary>The window's services: the command runner of the tools of actions, looked up only when the view declares one.</summary>
+    /// <summary>The window's services: the command runner of the tools of actions, looked up only when the view
+    /// declares one.</summary>
     [Inject]
     private IServiceProvider _Services { get; set; } = null!;
 
@@ -100,7 +111,8 @@ internal sealed class WidgetToolsHost : ComponentBase, IDisposable
         builder.AddComponentParameter(3, nameof(ToolRow.Owner), Owner);
         builder.CloseComponent();
 
-        // The narrow header: one menu entry per tool, icon and label, the tooltip or the reason; a disabled entry runs nothing.
+        // The narrow header: one menu entry per tool, icon and label, the tooltip or the reason; a disabled entry runs
+        // nothing.
         // Sync: ToolRow.razor (the More menu's entries have the same form).
         builder.OpenElement(4, "div");
         builder.AddAttribute(5, "class", "ni-widget-tool-menu");

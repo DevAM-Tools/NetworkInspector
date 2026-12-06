@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
 /// <summary>
-/// Tests for <see cref="TcpOptionsBuilder"/>: every single-option method writes exactly the bytes of its RFC encoding, and
+/// Tests for <see cref="TcpOptionsBuilder"/>: every single-option method writes exactly the bytes of its RFC encoding,
+/// and
 /// the bundled SYN option set is the same bytes as its parts.
 /// </summary>
 internal sealed class TcpOptionsBuilderTests
@@ -46,7 +48,8 @@ internal sealed class TcpOptionsBuilderTests
         await Assert.That(builder.Build().Data.ToArray()).IsEquivalentTo(new byte[] { 0x01, 0x03, 0x03, 0x0E });
     }
 
-    /// <summary>A Window Scale shift of 15, above the RFC 7323 maximum of 14, throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A Window Scale shift of 15, above the RFC 7323 maximum of 14, throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task WindowScaleAboveFourteenThrows()
     {
@@ -102,7 +105,8 @@ internal sealed class TcpOptionsBuilderTests
         }).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>SACK with five blocks, more than the 40-byte option area holds, throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>SACK with five blocks, more than the 40-byte option area holds, throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task SackWithFiveBlocksThrows()
     {
@@ -114,7 +118,8 @@ internal sealed class TcpOptionsBuilderTests
         }).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>An unknown option with a 2-byte value writes its kind, length 4 (kind + length + value) and the value.</summary>
+    /// <summary>An unknown option with a 2-byte value writes its kind, length 4 (kind + length + value) and the
+    /// value.</summary>
     [Test]
     public async Task UnknownOptionDerivesTheLengthFromThePayload()
     {
@@ -129,7 +134,8 @@ internal sealed class TcpOptionsBuilderTests
     #region Bundled SYN options
 
     /// <summary>
-    /// The SYN bundle equals MSS 1460, SACK-Permitted, NOP, NOP, Timestamps(0, 0), NOP and Window Scale 7 written one by
+    /// The SYN bundle equals MSS 1460, SACK-Permitted, NOP, NOP, Timestamps(0, 0), NOP and Window Scale 7 written one
+    /// by
     /// one: 22 bytes padded to 24.
     /// </summary>
     [Test]

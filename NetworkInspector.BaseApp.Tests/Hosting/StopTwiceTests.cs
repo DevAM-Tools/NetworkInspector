@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>The first stop signal ends the sample in order and says that it is stopping; when the shutdown still waits a second later,
-/// one more line names the step and says that a second signal ends it at once; a second signal during the shutdown ends it within one
-/// second with exit code 130 and a line naming the step it interrupted; files the shutdown was writing stay whole, and the next start
+/// <summary>The first stop signal ends the sample in order and says that it is stopping; when the shutdown still waits
+/// a second later,
+/// one more line names the step and says that a second signal ends it at once; a second signal during the shutdown ends
+/// it within one
+/// second with exit code 130 and a line naming the step it interrupted; files the shutdown was writing stay whole, and
+/// the next start
 /// reads them without a Warning.</summary>
-/// <remarks>Host effect: contained. Every run is the sample in this process; the signals go through the stop seam of the host
-/// (<see cref="AppStop.Signal"/>), never as a console event, and the forced end completes the run's result instead of ending the
-/// test process. The signal tests run on <see cref="ManualTimers"/>, so the one second of the waiting line passes only when the test
+/// <remarks>Host effect: contained. Every run is the sample in this process; the signals go through the stop seam of
+/// the host
+/// (<see cref="AppStop.Signal"/>), never as a console event, and the forced end completes the run's result instead of
+/// ending the
+/// test process. The signal tests run on <see cref="ManualTimers"/>, so the one second of the waiting line passes only
+/// when the test
 /// moves the clock, never by a slow shutdown on a loaded machine.</remarks>
 [Category("Slow")] // Slow by design: whole applications in process.
 public sealed class StopTwiceTests
@@ -74,10 +81,13 @@ public sealed class StopTwiceTests
         await Assert.That(code).IsEqualTo(130);
         await Assert.That(took).IsLessThan(TimeSpan.FromSeconds(1));
         await Assert.That(lines).IsEquivalentTo([_FirstLine, waiting, forced], CollectionOrdering.Matching);
-        await Assert.That(log.Any(line => line.EndsWith(forced, StringComparison.Ordinal))).IsTrue().Because(string.Join('\n', log));
-        await Assert.That(log.Any(static line => line.Contains(" Info ", StringComparison.Ordinal) && line.EndsWith(_FirstLine, StringComparison.Ordinal)))
+        await Assert.That(log.Any(line => line.EndsWith(forced, StringComparison.Ordinal))).IsTrue().Because(string
+            .Join('\n', log));
+        await Assert.That(log.Any(static line => line.Contains(" Info ", StringComparison.Ordinal) && line.EndsWith(
+            _FirstLine, StringComparison.Ordinal)))
             .IsTrue();
-        await Assert.That(log.Any(line => line.Contains(" Info ", StringComparison.Ordinal) && line.EndsWith(waiting, StringComparison.Ordinal)))
+        await Assert.That(log.Any(line => line.Contains(" Info ", StringComparison.Ordinal) && line.EndsWith(waiting,
+            StringComparison.Ordinal)))
             .IsTrue().Because(string.Join('\n', log));
     }
 
@@ -101,11 +111,14 @@ public sealed class StopTwiceTests
     public async Task SignalWhilePluginsStartEndsInOrderWithCodeZero()
     {
         HeldStartPlugin.Reset();
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds.AddBuiltIn<HeldStartPlugin>(),
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+            .AddBuiltIn<HeldStartPlugin>(),
             new ManualTimers());
 
-        // The licenses are accepted, so the plugins load and start; the held plugin's start runs until its token is cancelled.
-        CommandResult<LicenseAcceptResult> accepted = await sample.Composition.Licenses.AcceptAsync(sample.Composition.Licenses.Hash, CommandOrigin.Ui);
+        // The licenses are accepted, so the plugins load and start; the held plugin's start runs until its token is
+        // cancelled.
+        CommandResult<LicenseAcceptResult> accepted = await sample.Composition.Licenses.AcceptAsync(sample.Composition
+            .Licenses.Hash, CommandOrigin.Ui);
         await HeldStartPlugin.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         bool settled = sample.Composition.Plugins.AllSettled;
         sample.App.Stop.Signal();
@@ -131,7 +144,8 @@ public sealed class StopTwiceTests
             CommandKind.Read,
             reachableBeforeAcceptance: true);
 
-        // 1. Standalone verb: one signal stops cleanly (0), runs closing work, writes no waiting line, and leaves no temp files.
+        // 1. Standalone verb: one signal stops cleanly (0), runs closing work, writes no waiting line, and leaves no
+        // temp files.
         string standaloneFolder = TestRunTemp.CreateFolder("ni-verb-stop-standalone-").FullName;
         using CancellationTokenSource standaloneFallback = new();
         Task<int>? standaloneRun = null;
@@ -162,7 +176,8 @@ public sealed class StopTwiceTests
             BaseApp standaloneApp = standaloneBuilder.Build();
             StringWriter standaloneOut = new();
             StringWriter standaloneErr = new();
-            HostSeams standaloneSeams = new(standaloneOut, standaloneErr, TextReader.Null, new NoBrowser(), standaloneTime,
+            HostSeams standaloneSeams = new(standaloneOut, standaloneErr, TextReader.Null, new NoBrowser(),
+                standaloneTime,
                 OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
 
             standaloneRun = standaloneApp.RunAsync(standaloneSeams, standaloneFallback.Token);
@@ -197,7 +212,8 @@ public sealed class StopTwiceTests
             Directory.Delete(standaloneFolder, recursive: true);
         }
 
-        // 2. Attached verb: one signal cancels the client call (0) while the attached server stays running and answers app.status.
+        // 2. Attached verb: one signal cancels the client call (0) while the attached server stays running and answers
+        // app.status.
         TaskCompletionSource attachedEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using ManualResetEventSlim releaseServerCall = new(false);
         await using (InProcessSample server = await InProcessSample.StartAsync(builder =>
@@ -250,7 +266,8 @@ public sealed class StopTwiceTests
             _ = await Task.Run(() => releaseServerCall.Wait(TimeSpan.FromSeconds(10)));
         }
 
-        // 3. Standalone verb with stubborn command: 1 s waiting line names the step, and second signal ends within 1 s with code 130.
+        // 3. Standalone verb with stubborn command: 1 s waiting line names the step, and second signal ends within
+        // 1 s with code 130.
         string stubbornFolder = TestRunTemp.CreateFolder("ni-verb-stop-stubborn-").FullName;
         using ManualResetEventSlim releaseStubborn = new(false);
         AppStop? stubbornStop = null;
@@ -297,7 +314,8 @@ public sealed class StopTwiceTests
             await Assert.That(stubbornCode).IsEqualTo(ExitCodes.Interrupted);
             await Assert.That(stubbornCode).IsEqualTo(130);
             await Assert.That(took).IsLessThan(TimeSpan.FromSeconds(1));
-            await Assert.That(_Lines(stubbornErr)).IsEquivalentTo([_FirstLine, expectedWaiting, expectedForced], CollectionOrdering.Matching);
+            await Assert.That(_Lines(stubbornErr)).IsEquivalentTo([_FirstLine, expectedWaiting, expectedForced],
+                CollectionOrdering.Matching);
         }
         finally
         {
@@ -312,7 +330,8 @@ public sealed class StopTwiceTests
     }
 
     /// <summary>
-    /// Code tests for <see cref="VerbRunner"/> and <see cref="AppStop.SetActivity"/>: parameter guards, <c>--token-stdin</c>
+    /// Code tests for <see cref="VerbRunner"/> and <see cref="AppStop.SetActivity"/>: parameter guards,
+    /// <c>--token-stdin</c>
     /// read cancellation and step naming, pre-build cancellation, and non-cancelled command failure preservation.
     /// </summary>
     [Test]
@@ -324,18 +343,24 @@ public sealed class StopTwiceTests
         {
             // 1. Parameter guards on VerbRunner.RunAsync and ReadTokenAsync.
             BaseApplicationBuilder guardBuilder = BaseApplication.CreateBuilder(["help", "--settings-path", folder], identity);
-            HostSeams guardSeams = new(StringWriter.Null, StringWriter.Null, TextReader.Null, new NoBrowser(), new ManualTimers(),
+            HostSeams guardSeams = new(StringWriter.Null, StringWriter.Null, TextReader.Null, new NoBrowser(),
+                new ManualTimers(),
                 OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
             CommandLine parsedHelp = CommandLineParser.Parse(["help", "--settings-path", folder]);
-            await Assert.That(async () => await VerbRunner.RunAsync(null!, parsedHelp, guardBuilder.Core, guardBuilder.Web, guardSeams, CancellationToken.None))
+            await Assert.That(async () => await VerbRunner.RunAsync(null!, parsedHelp, guardBuilder.Core, guardBuilder
+                .Web, guardSeams, CancellationToken.None))
                 .Throws<ArgumentNullException>();
-            await Assert.That(async () => await VerbRunner.RunAsync(identity, null!, guardBuilder.Core, guardBuilder.Web, guardSeams, CancellationToken.None))
+            await Assert.That(async () => await VerbRunner.RunAsync(identity, null!, guardBuilder.Core, guardBuilder
+                .Web, guardSeams, CancellationToken.None))
                 .Throws<ArgumentNullException>();
-            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, null!, guardBuilder.Web, guardSeams, CancellationToken.None))
+            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, null!, guardBuilder.Web,
+                guardSeams, CancellationToken.None))
                 .Throws<ArgumentNullException>();
-            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, guardBuilder.Core, null!, guardSeams, CancellationToken.None))
+            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, guardBuilder.Core, null!,
+                guardSeams, CancellationToken.None))
                 .Throws<ArgumentNullException>();
-            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, guardBuilder.Core, guardBuilder.Web, null!, CancellationToken.None))
+            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, guardBuilder.Core,
+                guardBuilder.Web, null!, CancellationToken.None))
                 .Throws<ArgumentNullException>();
             await Assert.That(async () => await VerbRunner.ReadTokenAsync(null!)).Throws<ArgumentNullException>();
 
@@ -349,14 +374,16 @@ public sealed class StopTwiceTests
                     typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
                 BaseApp preApp = preBuilder.Build();
                 StringWriter preErr = new();
-                HostSeams preSeams = new(StringWriter.Null, preErr, TextReader.Null, new NoBrowser(), new ManualTimers(),
+                HostSeams preSeams = new(StringWriter.Null, preErr, TextReader.Null, new NoBrowser(),
+                    new ManualTimers(),
                     OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
                 int preCode = await preApp.RunAsync(preSeams, preCancelled.Token);
                 await Assert.That(preCode).IsEqualTo(ExitCodes.Done);
                 await Assert.That(_Lines(preErr)).IsEmpty();
             }
 
-            // 3. Attached --token-stdin blocked on stdin: 1st signal cancels stdin read cleanly (0), and 1 s waiting hint names 'reading the access token'.
+            // 3. Attached --token-stdin blocked on stdin: 1st signal cancels stdin read cleanly (0), and 1 s waiting
+            // hint names 'reading the access token'.
             await using (InProcessSample server = await InProcessSample.StartAsync())
             {
                 ManualTimers tokenTime = new();
@@ -467,14 +494,16 @@ public sealed class StopTwiceTests
         }
     }
 
-    /// <summary>A <see cref="TextReader"/> whose async read waits on the caller's <see cref="CancellationToken"/>.</summary>
+    /// <summary>A <see cref="TextReader"/> whose async read waits on the caller's
+    /// <see cref="CancellationToken"/>.</summary>
     private sealed class BlockingTextReader : TextReader
     {
         /// <summary>Completes once <see cref="ReadAsync(Memory{char}, CancellationToken)"/> has been entered.</summary>
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         /// <inheritdoc/>
-        public override async ValueTask<int> ReadAsync(Memory<char> buffer, CancellationToken cancellationToken = default)
+        public override async ValueTask<int> ReadAsync(Memory<char> buffer, CancellationToken cancellationToken =
+            default)
         {
             _ = Entered.TrySetResult();
             await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
@@ -522,7 +551,8 @@ public sealed class StopTwiceTests
             sample.App.Stop.Signal();
             code = await sample.Run.WaitAsync(TimeSpan.FromSeconds(10));
 
-            // The folder as a process that ended at this moment leaves it (files a running writer locks are left out, as the
+            // The folder as a process that ended at this moment leaves it (files a running writer locks are left out,
+            // as the
             // operating system releases their locks with the process).
             _CopyFolder(sample.SettingsPath, copy);
         }
@@ -607,7 +637,8 @@ public sealed class StopTwiceTests
         throw new TimeoutException(Invariant($"{path} was not written."));
     }
 
-    /// <summary>Copies every file of a folder that can be read now; a file another handle holds exclusively is left out.</summary>
+    /// <summary>Copies every file of a folder that can be read now; a file another handle holds exclusively is left
+    /// out.</summary>
     /// <param name="source">The folder.</param>
     /// <param name="target">The copy.</param>
     private static void _CopyFolder(string source, string target)
@@ -618,7 +649,8 @@ public sealed class StopTwiceTests
             _ = Directory.CreateDirectory(Path.GetDirectoryName(to)!); // Non-null: a file below the copy.
             try
             {
-                using FileStream from = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using FileStream from = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare
+                    .Delete);
                 using FileStream into = new(to, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 from.CopyTo(into);
             }
@@ -629,15 +661,18 @@ public sealed class StopTwiceTests
         }
     }
 
-    /// <summary>Starts the sample again on a folder, reads its Warnings and Errors, <c>commands.logEntries</c>, and whether a stale
+    /// <summary>Starts the sample again on a folder, reads its Warnings and Errors, <c>commands.logEntries</c>, and
+    /// whether a stale
     /// temporary UI state file is left, then ends it.</summary>
     /// <param name="folder">The settings folder.</param>
     /// <returns>The Warnings and Errors, the limit's value, and whether a temporary file is left.</returns>
-    private static async Task<(MessageEntry[] Problems, long LogEntries, bool StaleLeft)> _StartAgainAsync(string folder)
+    private static async Task<(MessageEntry[] Problems, long LogEntries, bool StaleLeft)> _StartAgainAsync(
+        string folder)
     {
         BaseApp app = InProcessSample.Build(folder, null);
         TaskCompletionSource<RunningApp> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        HostSeams seams = new(TextWriter.Null, TextWriter.Null, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false,
+        HostSeams seams = new(TextWriter.Null, TextWriter.Null, TextReader.Null, new NoBrowser(), TimeProvider.System,
+            OwnsProcess: false,
             PortOverride: 0, IPAddress.Loopback, running => started.TrySetResult(running));
         Task<int> run = app.RunAsync(seams, CancellationToken.None);
         RunningApp running = await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
@@ -653,14 +688,17 @@ public sealed class StopTwiceTests
     #endregion
 }
 
-/// <summary>A built-in test plugin whose start runs until its token is cancelled, so a test can stop the application while the
+/// <summary>A built-in test plugin whose start runs until its token is cancelled, so a test can stop the application
+/// while the
 /// plugins are still starting.</summary>
-/// <remarks>Static state: only <see cref="StopTwiceTests.SignalWhilePluginsStartEndsInOrderWithCodeZero"/> loads it.</remarks>
+/// <remarks>Static state: only <see cref="StopTwiceTests.SignalWhilePluginsStartEndsInOrderWithCodeZero"/> loads
+/// it.</remarks>
 [PluginEntry("test.heldstart", "Held Start Plugin", "Its start runs until the application stops.")]
 public sealed class HeldStartPlugin : ISamplePlugin
 {
     /// <summary>Completes when the start began.</summary>
-    internal static TaskCompletionSource Entered { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal static TaskCompletionSource Entered { get; private set; } = new(TaskCreationOptions
+        .RunContinuationsAsynchronously);
 
     /// <summary>Starts a fresh signal before a run.</summary>
     internal static void Reset() => Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);

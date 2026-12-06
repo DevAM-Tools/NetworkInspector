@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
 /// The <see cref="ISession.Restarted"/> event: one slot (queue, thread, independent job) per handler, delivered off the
-/// restarting thread, in generation order, never blocking the restart and never letting one handler influence another. Every
+/// restarting thread, in generation order, never blocking the restart and never letting one handler influence another.
+/// Every
 /// interleaving is forced with gates; there are no sleeps. The only waits are bounded by <see cref="_Timeout"/>.
 /// </summary>
 internal sealed class SessionRestartEventTests
@@ -18,7 +20,8 @@ internal sealed class SessionRestartEventTests
     private static readonly int[] _ExpectedOneTwo = [1, 2];
 
     /// <summary>The jobs of the session that belong to restart-event subscriptions.</summary>
-    private static JobInfo[] _EventJobs(Session session) => [.. session.GetJobs().Where(static job => job.UiName == "restart-event")];
+    private static JobInfo[] _EventJobs(Session session) => [.. session.GetJobs().Where(static job => job.UiName
+        == "restart-event")];
 
     #endregion
 
@@ -163,7 +166,8 @@ internal sealed class SessionRestartEventTests
         }
 
         await Assert.That(healthyGotBoth).IsTrue();
-        await Assert.That((throwingJob.Status, throwingJob.EndReason)).IsEqualTo((JobStatus.Failed, JobEndReason.Failed));
+        await Assert.That((throwingJob.Status, throwingJob.EndReason)).IsEqualTo((JobStatus.Failed, JobEndReason
+            .Failed));
         await Assert.That(throwingJob.FailureException?.Message).IsEqualTo("boom");
         await Assert.That(Volatile.Read(ref throwingCalls)).IsEqualTo(1);
         await Assert.That(reads).IsTrue();
@@ -182,15 +186,18 @@ internal sealed class SessionRestartEventTests
         {
             lock (seen)
             {
-                seen.Add((notification.Generation, session.Generation, session.QueriesEnabled, notification.Succeeded, notification.Report is not null));
+                seen.Add((notification.Generation, session.Generation, session.QueriesEnabled, notification.Succeeded,
+                    notification.Report is not null));
             }
 
             _ = both.Signal();
         };
         rig.Session.Restarted += handler;
 
-        // The handler runs asynchronously, so the first notification is awaited before the second restart: only then "the
-        // session already reads the generation of the notification" can be asserted for it (a later restart would move it).
+        // The handler runs asynchronously, so the first notification is awaited before the second restart: only then
+        // "the
+        // session already reads the generation of the notification" can be asserted for it (a later restart would move
+        // it).
         _ = rig.RestartOntoStandard();
         WaitHelper.WaitUntil(() => both.CurrentCount == 1);
         _ = rig.RestartOntoStandard();
@@ -210,7 +217,8 @@ internal sealed class SessionRestartEventTests
     [Test]
     public async Task AFaultedRestartDeliversANotificationThatSaysSo()
     {
-        using RestartRig rig = new(frameCount: 6, wrapSource: static inner => new HoleRandomAccessSource(inner, holeFrameIndex: 2));
+        using RestartRig rig = new(frameCount: 6, wrapSource: static inner => new HoleRandomAccessSource(inner,
+            holeFrameIndex: 2));
         using ManualResetEventSlim delivered = new(false);
         RestartNotification? received = null;
         rig.Session.Restarted += notification =>
@@ -398,7 +406,8 @@ internal sealed class SessionRestartEventTests
 
         JobStatus statusWhileStuck = job.Status;
         release.Set();
-        // The session disposed the job at shutdown (the budget was zero), so Join is not allowed any more: poll the status.
+        // The session disposed the job at shutdown (the budget was zero), so Join is not allowed any more: poll the
+        // status.
         WaitHelper.WaitUntil(() => job.Status == JobStatus.Cancelled);
 
         await Assert.That(thrown).IsNotNull();

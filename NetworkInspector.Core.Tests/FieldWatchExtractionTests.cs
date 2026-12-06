@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
 /// <see cref="FieldWatch.ForExtraction"/>: a watch for consumers that must not lose a listed field. A watch made with
-/// <see cref="FieldWatch.Only(IStack, FieldId)"/> expands a deferred container only when the container or a field of its index
-/// group is watched, so a field inside a container outside that group is silently missing in a parse without field tree.
+/// <see cref="FieldWatch.Only(IStack, FieldId)"/> expands a deferred container only when the container or a field of
+/// its index
+/// group is watched, so a field inside a container outside that group is silently missing in a parse without field
+/// tree.
 /// </summary>
 internal sealed class FieldWatchExtractionTests
 {
@@ -53,7 +56,8 @@ internal sealed class FieldWatchExtractionTests
         {
             FieldId foreign = new(stack.FieldCount + 5);
 
-            await Assert.That(() => FieldWatch.ForExtraction(stack, ReadOnlySpan<FieldId>.Empty)).Throws<ArgumentException>();
+            await Assert.That(() => FieldWatch.ForExtraction(stack, ReadOnlySpan<FieldId>.Empty))
+                .Throws<ArgumentException>();
             await Assert.That(() => FieldWatch.ForExtraction(stack, foreign)).Throws<ArgumentException>();
         }
     }
@@ -100,7 +104,8 @@ internal sealed class FieldWatchExtractionTests
         ParseObserver[] entries = [new() { Observer = recorder, Watch = watch }];
         ParseOptions options = new(FieldTreeMode.Skip, observers: entries, firstProtocol: first);
         Frame frame = Frame.Create(
-            0, Timestamp.FromSecs(0), new byte[16], LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), new byte[16], LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
         _ = Packet.TryParse(0, stack, frame, in options, out _, out _);
         return [.. recorder.U64.Where(static value => value != 0)]; // the container reports 0 (no U64 value)
     }

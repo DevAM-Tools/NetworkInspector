@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
 /// <summary>
-/// Tests for <see cref="InputQuote"/> and for the failure messages of the <c>Parse</c> members of the six value types, which
+/// Tests for <see cref="InputQuote"/> and for the failure messages of the <c>Parse</c> members of the six value types,
+/// which
 /// quote refused input through it: length cap, ellipsis, and control characters replaced.
 /// </summary>
 internal sealed class InputQuoteTests
@@ -62,7 +64,8 @@ internal sealed class InputQuoteTests
 
     #region Parse failure messages
 
-    /// <summary>One <c>Parse</c> member per row: the six types, each through the string and the span interface.</summary>
+    /// <summary>One <c>Parse</c> member per row: the six types, each through the string and the span
+    /// interface.</summary>
     /// <returns>A name for the row and the call that parses the given text.</returns>
     public static System.Collections.Generic.IEnumerable<Func<(string Name, Action<string> Parse)>> ParseMembers()
     {
@@ -82,7 +85,8 @@ internal sealed class InputQuoteTests
 
     [Test, Property("Card", "TEST-VALUES-PARSE-QUOTE")]
     [MethodDataSource(nameof(ParseMembers))]
-    public async Task ParseFailureQuotesAtMostThirtyTwoCharactersWithoutControlCharacters((string Name, Action<string> Parse) member)
+    public async Task ParseFailureQuotesAtMostThirtyTwoCharactersWithoutControlCharacters((string Name,
+        Action<string> Parse) member)
     {
         string input = "x\u001b[2J" + new string('y', 100);
 
@@ -93,7 +97,8 @@ internal sealed class InputQuoteTests
         await Assert.That(error.Message).Contains("'x\uFFFD[2J" + new string('y', 27) + "…'");
     }
 
-    /// <summary>Tells whether <paramref name="text"/> holds a character that <see cref="char.IsControl(char)"/> calls control.</summary>
+    /// <summary>Tells whether <paramref name="text"/> holds a character that <see cref="char.IsControl(char)"/> calls
+    /// control.</summary>
     private static bool _HasControlCharacter(string text)
     {
         foreach (char c in text)
@@ -107,11 +112,13 @@ internal sealed class InputQuoteTests
         return false;
     }
 
-    /// <summary>Calls the explicit <see cref="IParsable{TSelf}.Parse(string, IFormatProvider?)"/> of <typeparamref name="T"/>.</summary>
+    /// <summary>Calls the explicit <see cref="IParsable{TSelf}.Parse(string, IFormatProvider?)"/> of
+    /// <typeparamref name="T"/>.</summary>
     private static void _ParseString<T>(string s)
         where T : IParsable<T> => T.Parse(s, null);
 
-    /// <summary>Calls the explicit <see cref="ISpanParsable{TSelf}.Parse(ReadOnlySpan{char}, IFormatProvider?)"/> of <typeparamref name="T"/>.</summary>
+    /// <summary>Calls the explicit <see cref="ISpanParsable{TSelf}.Parse(ReadOnlySpan{char}, IFormatProvider?)"/> of
+    /// <typeparamref name="T"/>.</summary>
     private static void _ParseSpan<T>(string s)
         where T : ISpanParsable<T> => T.Parse(s.AsSpan(), null);
 

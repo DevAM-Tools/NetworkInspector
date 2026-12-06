@@ -1,28 +1,40 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The narrowing of the entry lists: Messages, Jobs, and Commands narrow by a text and by chips with counts, show how many
-/// entries the narrowing hides, clear it with one tool, keep it in the window after a reload and out of other windows; a narrowing that
+/// <summary>The narrowing of the entry lists: Messages, Jobs, and Commands narrow by a text and by chips with counts,
+/// show how many
+/// entries the narrowing hides, clear it with one tool, keep it in the window after a reload and out of other windows;
+/// a narrowing that
 /// hides everything says so, follows new arrivals, and reads its text literally.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; a second window is a page of
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; a second
+/// window is a page of
 /// a new browser context (its own session storage), never a second page of the same context. Sync: the hooks of
-/// Components/Shared/NarrowBar.razor (narrow-text, data-facet with data-choice and aria-pressed, narrow-hidden, data-tool narrow-clear),
-/// of Lists/EntryList.razor (ni-entry-title, ni-entry-state, ni-entry-fact with data-fact-index (a call's origin is its second fact),
+/// Components/Shared/NarrowBar.razor (narrow-text, data-facet with data-choice and aria-pressed, narrow-hidden,
+/// data-tool narrow-clear),
+/// of Lists/EntryList.razor (ni-entry-title, ni-entry-state, ni-entry-fact with data-fact-index (a call's origin is its
+/// second fact),
 /// ni-entry-empty), of Components/Shared/InstanceBadge
-/// (instance-badge), the facet ids of the pages (Messages: type, source, instance; Jobs: state, instance; Commands: origin, outcome,
+/// (instance-badge), the facet ids of the pages (Messages: type, source, instance; Jobs: state, instance; Commands:
+/// origin, outcome,
 /// instance), and the texts of BaseTexts named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser, in-process samples, and running jobs.
 public sealed class NarrowingTests : JourneyTest
 {
     #region Hooks and shared steps
 
-    /// <summary>The sentence of a narrowed Messages list that hides every entry, in English. Sync: <c>BaseTexts.NoMatch</c> with
+    /// <summary>
+    /// The sentence of a narrowed Messages list that hides every entry, in English. Sync: <c>BaseTexts.NoMatch</c>
+    /// with
     /// <c>MessagesWord</c>.</summary>
     private const string _NoMessageMatches = "No messages match; clear the filter to see all.";
 
-    /// <summary>The start of the Error the Faulty Parts test plugin's status item emits once per run, when a window first renders the
-    /// status bar. Sync: StatusBar.razor.cs (<c>Status item {id} failed: …</c>), FaultyPartsPlugin (<c>faulty.status</c>).</summary>
+    /// <summary>The start of the Error the Faulty Parts test plugin's status item emits once per run, when a window
+    /// first renders the
+    /// status bar.
+    /// Sync: StatusBar.razor.cs (<c>Status item {id} failed: …</c>), FaultyPartsPlugin (<c>faulty.status</c>).
+    /// </summary>
     private const string _FaultyStatusText = "Status item faulty.status failed";
 
     /// <summary>The ready rows of the list.</summary>
@@ -35,7 +47,8 @@ public sealed class NarrowingTests : JourneyTest
     /// <param name="title">The entry title.</param>
     /// <returns>The locator.</returns>
     private static ILocator _Entry(IPage page, string title) =>
-        _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-title", new() { HasTextRegex = new Regex("^" + Regex.Escape(title) + "$") }) });
+        _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-title", new() { HasTextRegex = new Regex("^" + Regex.Escape(title)
+            + "$") }) });
 
     /// <summary>The chip of a facet whose text starts with <paramref name="label"/>.</summary>
     /// <param name="page">The browser page.</param>
@@ -72,11 +85,14 @@ public sealed class NarrowingTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Clear(IPage page) => page.Locator("[data-tool=narrow-clear]");
 
-    /// <summary>The texts of every ready row's element <paramref name="selector"/>, for a failure message and a check over all rows.</summary>
+    /// <summary>The texts of every ready row's element <paramref name="selector"/>, for a failure message and a check
+    /// over all rows.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="selector">The selector inside a row, for example <c>.ni-entry-state</c>.</param>
-    /// <returns>The trimmed texts without a fact's name, one per row; an empty text for a row without the element.</returns>
-    private static async Task<string[]> _RowTextsAsync(IPage page, string selector) => await _Rows(page).EvaluateAllAsync<string[]>(
+    /// <returns>The trimmed texts without a fact's name, one per row; an empty text for a row without the
+    /// element.</returns>
+    private static async Task<string[]> _RowTextsAsync(IPage page, string selector) => await _Rows(page)
+        .EvaluateAllAsync<string[]>(
         "(rows, selector) => rows.map((row) => { const part = row.querySelector(selector); return part ? [...part.childNodes]"
         + ".filter((node) => !(node.classList && node.classList.contains('ni-entry-fact-name'))).map((node) => node.textContent).join('').trim()"
         + " : ''; })", selector);
@@ -90,12 +106,15 @@ public sealed class NarrowingTests : JourneyTest
         UiSample.ThrowUnlessOk(cleared);
     }
 
-    /// <summary>Starts the sample with the agent test plugin and seeds the nine messages of TEST-UI-PAGE-NARROW: three Errors (two from
+    /// <summary>Starts the sample with the agent test plugin and seeds the nine messages of TEST-UI-PAGE-NARROW: three
+    /// Errors (two from
     /// a plugin, one of them for counter 1, and one of the application), two Warnings, and four Infos.</summary>
     /// <param name="page">The browser page that renders the window once before the seed.</param>
     /// <returns>The sample.</returns>
-    /// <remarks>The agent test plugin's assembly also holds the Faulty Parts plugin, whose status item emits one Error per run when a
-    /// window first renders: the window renders first, that Error arrives and is cleared, and only then the seed runs.</remarks>
+    /// <remarks>The agent test plugin's assembly also holds the Faulty Parts plugin, whose status item emits one Error
+    /// per run when a
+    /// window first renders: the window renders first, that Error arrives and is cleared, and only then the seed
+    /// runs.</remarks>
     private static async Task<UiSample> _StartWithNineMessagesAsync(IPage page)
     {
         TestPluginCopy plugins = UiSample.CopyTestPlugins("AgentTestPlugin");
@@ -107,7 +126,8 @@ public sealed class NarrowingTests : JourneyTest
         await _ClearMessagesAsync(sample);
         await ListPageJourneys.CountAsync(page, 0);
 
-        // The seed: plugin Errors through the agent test plugin (its source names the plugin), the rest from the application.
+        // The seed: plugin Errors through the agent test plugin (its source names the plugin), the rest from the
+        // application.
         _ = await Shells.RunAsync(sample, "test.messages.raise", "{\"text\":\"Disk full\",\"source\":\"Sample plugin\",\"instance\":\"counter:1\"}");
         _ = await Shells.RunAsync(sample, "test.messages.raise", "{\"text\":\"Link lost\",\"source\":\"Sample plugin\"}");
         _ = await Shells.RunAsync(sample, "sample.messages.emit", "{\"text\":\"Counter jammed\",\"count\":1,\"type\":\"error\"}");
@@ -128,7 +148,8 @@ public sealed class NarrowingTests : JourneyTest
         await Page.SetViewportSizeAsync(1920, 1080);
         await using UiSample sample = await _StartWithNineMessagesAsync(Page);
 
-        // Messages: the type chips count; Error narrows to three and six hidden; the text plugin to two; counter 1 to one.
+        // Messages: the type chips count; Error narrows to three and six hidden; the text plugin to two; counter 1 to
+        // one.
         ILocator error = _Chip(Page, "type", "Error");
         await Assertions.Expect(error).ToHaveCountAsync(1);
         string[] typeChips = [await _ChipTextAsync(error), await _ChipTextAsync(_Chip(Page, "type", "Warning")),
@@ -146,7 +167,8 @@ public sealed class NarrowingTests : JourneyTest
         await Assertions.Expect(_Entry(Page, "Disk full")).ToHaveCountAsync(1);
 
         // A second window (its own context) shows all nine while the first narrows.
-        await using IBrowserContext secondContext = await Browser.NewContextAsync(new() { ViewportSize = new() { Width = 1920, Height = 1080 } });
+        await using IBrowserContext secondContext = await Browser.NewContextAsync(new() { ViewportSize = new() { Width =
+            1920, Height = 1080 } });
         secondContext.SetDefaultTimeout(60_000);
         IPage second = await secondContext.NewPageAsync();
         await ListPageJourneys.OpenAsync(second, sample, "messages");
@@ -167,7 +189,8 @@ public sealed class NarrowingTests : JourneyTest
         await Assertions.Expect(_Hidden(Page)).ToBeHiddenAsync();
         string clearedText = await _Text(Page).InputValueAsync();
 
-        // Jobs: two running jobs (one for counter 1) and one ended; state running narrows to the two, counter 1 to its one.
+        // Jobs: two running jobs (one for counter 1) and one ended; state running narrows to the two, counter 1 to its
+        // one.
         _ = await Shells.RunAsync(sample, "sample.job.count", "{\"to\":0,\"stepMilliseconds\":50,\"counter\":1}");
         _ = await Shells.RunAsync(sample, "sample.job.count", "{\"to\":0,\"stepMilliseconds\":50}");
         _ = await Shells.RunAsync(sample, "sample.job.count", "{\"to\":1,\"stepMilliseconds\":1}");
@@ -195,7 +218,8 @@ public sealed class NarrowingTests : JourneyTest
         await _Chip(Page, "origin", "ui").ClickAsync();
         await Assertions.Expect(_Entry(Page, "sample.counter.fail")).ToHaveCountAsync(0);
         await Assertions.Expect(_Entry(Page, "sample.counter.add").First).ToBeVisibleAsync();
-        // Each part waits for its own narrowing to apply (no foreign entry left), not only for an entry that was there before.
+        // Each part waits for its own narrowing to apply (no foreign entry left), not only for an entry that was there
+        // before.
         // A fact's element holds its name before the value (EntryList.FactNames; shown in the card form only).
         await Assertions.Expect(Page.Locator(".ni-entry-fact[data-fact-index='1']", new() { HasNotTextRegex = new Regex(@"^\s*(?:Origin)?ui\s*$") }))
             .ToHaveCountAsync(0);
@@ -223,7 +247,8 @@ public sealed class NarrowingTests : JourneyTest
         await Assert.That(runningStates).IsEquivalentTo(["running", "running"], CollectionOrdering.Matching);
         await Assert.That(runningInstance).IsEqualTo("counter:1");
         await Assert.That(uiOrigins.All(static origin => origin == "ui")).IsTrue().Because(string.Join(',', uiOrigins));
-        await Assert.That(failedOutcomes.All(static outcome => outcome == "failed")).IsTrue().Because(string.Join(',', failedOutcomes));
+        await Assert.That(failedOutcomes.All(static outcome => outcome == "failed")).IsTrue().Because(string.Join(',',
+            failedOutcomes));
         await Assert.That(targets.All(static target => target == "counter:1")).IsTrue().Because(string.Join(',', targets));
     }
 
@@ -238,7 +263,8 @@ public sealed class NarrowingTests : JourneyTest
         await using UiSample sample = await Shells.StartAcceptedAsync();
         await Shells.WaitSamplePluginStartedAsync(sample);
 
-        // The window renders first, as in the seed of the nine messages: a message the first render causes on a loaded machine
+        // The window renders first, as in the seed of the nine messages: a message the first render causes on a loaded
+        // machine
         // arrives before the clear, so the list holds exactly the three seeded ones.
         await Page.SetViewportSizeAsync(1920, 1080);
         await ListPageJourneys.OpenAsync(Page, sample, "messages");
@@ -258,7 +284,8 @@ public sealed class NarrowingTests : JourneyTest
         _ = await Shells.RunAsync(sample, "sample.messages.emit", "{\"text\":\"zzz found\",\"count\":1}");
         await Assertions.Expect(_Entry(Page, "zzz found")).ToHaveCountAsync(1, new() { Timeout = 1_000 });
 
-        // 300 characters with <b> and a pattern: shown as typed, matched literally (the pattern reading would match the second message too).
+        // 300 characters with <b> and a pattern: shown as typed, matched literally (the pattern reading would match the
+        // second message too).
         string literal = "<b>.*" + new string('x', 295);
         string patternOnly = "<b>yy" + new string('x', 295);
         _ = await Shells.RunAsync(sample, "sample.messages.emit", JsonSerializer.Serialize(new { text = literal, count = 1 }));

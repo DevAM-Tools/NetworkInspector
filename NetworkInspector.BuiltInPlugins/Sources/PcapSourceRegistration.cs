@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
 /// The <c>PCAP</c> source kind for legacy libpcap files. It exists as a kind of its own so that dialogs and the file
-/// extension <c>.pcap</c> find it; the Core <see cref="PcapngSource"/> detects the legacy format by its magic number, so
-/// option list and factory are those of <see cref="PcapngSourceRegistration"/>. Stateless; the factory may run concurrently.
+/// extension <c>.pcap</c> find it; the Core <see cref="PcapngSource"/> detects the legacy format by its magic number,
+/// so
+/// option list and factory are those of <see cref="PcapngSourceRegistration"/>. Stateless; the factory may run
+/// concurrently.
 /// </summary>
 internal static class PcapSourceRegistration
 {
@@ -18,7 +21,8 @@ internal static class PcapSourceRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the file sources plugin adds with <see cref="IPluginBuilder.AddSource"/>.</summary>
+    /// <summary>Creates the registration the file sources plugin adds with
+    /// <see cref="IPluginBuilder.AddSource"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static SourceRegistration Create() => new(
         Kind: Kind,

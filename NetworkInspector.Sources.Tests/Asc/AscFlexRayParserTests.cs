@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Asc;
 
@@ -27,7 +28,8 @@ internal sealed class AscFlexRayParserTests
         await Assert.That(ch).IsEqualTo(1);
 
         await Assert.That(frame.Length).IsGreaterThanOrEqualTo(FlexRayLinkTypeFrame.MinHeaderSize);
-        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out ReadOnlySpan<byte> payloadSpan);
+        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields,
+            out ReadOnlySpan<byte> payloadSpan);
         byte[] payload = payloadSpan.ToArray();
         await Assert.That(parsed).IsTrue();
         await Assert.That(fields.ChannelB).IsFalse();
@@ -175,7 +177,8 @@ internal sealed class AscFlexRayParserTests
             10, out _, out _, out byte[] frame);
 
         await Assert.That(ok).IsTrue();
-        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out ReadOnlySpan<byte> payloadSpan);
+        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields,
+            out ReadOnlySpan<byte> payloadSpan);
         byte[] payload = payloadSpan.ToArray();
         await Assert.That(parsed).IsTrue();
         await Assert.That(fields.FrameId).IsEqualTo((ushort)4);
@@ -194,7 +197,8 @@ internal sealed class AscFlexRayParserTests
             10, out _, out _, out byte[] frame);
 
         await Assert.That(ok).IsTrue();
-        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out ReadOnlySpan<byte> payloadSpan);
+        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields,
+            out ReadOnlySpan<byte> payloadSpan);
         byte[] payload = payloadSpan.ToArray();
         await Assert.That(parsed).IsTrue();
         await Assert.That(fields.Cycle).IsEqualTo((byte)1);
@@ -210,7 +214,8 @@ internal sealed class AscFlexRayParserTests
 
         await Assert.That(ok).IsTrue();
         await Assert.That(channel).IsEqualTo(1);
-        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out ReadOnlySpan<byte> payloadSpan);
+        bool parsed = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields,
+            out ReadOnlySpan<byte> payloadSpan);
         byte[] payload = payloadSpan.ToArray();
         await Assert.That(parsed).IsTrue();
         await Assert.That(fields.ChannelB).IsFalse();

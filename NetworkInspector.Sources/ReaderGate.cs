@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources;
 
@@ -28,8 +29,10 @@ namespace NetworkInspector.Sources;
 /// <b>Scope rule:</b> no user code may run inside a section (no events, no callbacks). A thread inside a section that
 /// calls <see cref="Close"/> on the same gate is a bug; it throws instead of waiting for itself.
 /// </para>
-/// <para><b>Memory:</b> two <see cref="int"/> fields per gate; one 40-byte <see cref="ReaderSlot"/> per reading thread.</para>
-/// <para><b>Thread-safety:</b> all members are thread-safe. <see cref="TryEnter"/>/<see cref="Exit"/> pairs run on one thread in LIFO order.</para>
+/// <para><b>Memory:</b> two <see cref="int"/> fields per gate; one 40-byte <see cref="ReaderSlot"/> per reading
+/// thread.</para>
+/// <para><b>Thread-safety:</b> all members are thread-safe. <see cref="TryEnter"/>/<see cref="Exit"/> pairs run on one
+/// thread in LIFO order.</para>
 /// </remarks>
 internal sealed class ReaderGate
 {
@@ -80,7 +83,8 @@ internal sealed class ReaderGate
         return true;
     }
 
-    /// <summary>Ends the section started by the <see cref="TryEnter"/> that returned <paramref name="token"/>. Same thread.</summary>
+    /// <summary>Ends the section started by the <see cref="TryEnter"/> that returned <paramref name="token"/>. Same
+    /// thread.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Exit(in ReaderGateToken token)
     {
@@ -153,8 +157,10 @@ internal sealed class ReaderGate
     #endregion
 }
 
-/// <summary>Proof of one entered section of a <see cref="ReaderGate"/>; pass it to <see cref="ReaderGate.Exit"/>.</summary>
-/// <param name="isOverflow">True when the section uses the gate's overflow counter instead of the thread's slot.</param>
+/// <summary>Proof of one entered section of a <see cref="ReaderGate"/>; pass it to
+/// <see cref="ReaderGate.Exit"/>.</summary>
+/// <param name="isOverflow">True when the section uses the gate's overflow counter instead of the thread's
+/// slot.</param>
 internal readonly struct ReaderGateToken(bool isOverflow)
 {
     /// <summary>True when the section uses the gate's overflow counter.</summary>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Can;
 
@@ -23,7 +24,8 @@ internal sealed class CanMessageEntry
     /// CAN identifier (11-bit standard or 29-bit extended), as the masked identifier without the EFF/RTR/ERR flag bits.
     /// <see cref="CanProtocol"/> keys its lookup on this value alone and compares it with the masked identifier of the
     /// received frame, so an entry matches standard and extended frames with the same numeric identifier. When several
-    /// entries use the same identifier the first one is kept and <see cref="CanProtocol.ConfigLoadWarning"/> reports the
+    /// entries use the same identifier the first one is kept and <see cref="CanProtocol.ConfigLoadWarning"/> reports
+    /// the
     /// repeated identifiers.
     /// </summary>
     [JsonPropertyName("id")]

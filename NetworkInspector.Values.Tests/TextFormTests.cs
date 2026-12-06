@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
@@ -169,8 +170,10 @@ internal sealed class TextFormTests
     }
 
     /// <summary>
-    /// Writes and parses the six values with <paramref name="culture"/> as the culture of the current thread, and restores
-    /// the previous culture before it returns. Nothing awaits in between, so no other test runs under the changed culture.
+    /// Writes and parses the six values with <paramref name="culture"/> as the culture of the current thread, and
+    /// restores
+    /// the previous culture before it returns. Nothing awaits in between, so no other test runs under the changed
+    /// culture.
     /// </summary>
     /// <param name="culture">The culture to set for the duration of the call.</param>
     /// <returns>The joined texts and whether every text parsed back.</returns>
@@ -189,7 +192,8 @@ internal sealed class TextFormTests
     }
 
     /// <summary>Joins the texts of the six values, each written as characters and as UTF-8 bytes.</summary>
-    /// <param name="provider">The format provider; <see langword="null"/> means the culture of the current thread.</param>
+    /// <param name="provider">The format provider; <see langword="null"/> means the culture of the current
+    /// thread.</param>
     /// <returns>The texts, separated by <c>|</c>.</returns>
     private static string _Texts(IFormatProvider? provider) =>
         string.Join(
@@ -202,12 +206,14 @@ internal sealed class TextFormTests
             _Text(_Time, provider), _Utf8Text(_Time, provider));
 
     /// <summary>
-    /// Writes <paramref name="value"/> as characters with <paramref name="provider"/>. The provider path is the one under
+    /// Writes <paramref name="value"/> as characters with <paramref name="provider"/>. The provider path is the one
+    /// under
     /// test, so the text goes through <c>TryFormat</c> instead of an invariant <c>ToString</c>.
     /// </summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="value">The value to write.</param>
-    /// <param name="provider">The format provider; <see langword="null"/> means the culture of the current thread.</param>
+    /// <param name="provider">The format provider; <see langword="null"/> means the culture of the current
+    /// thread.</param>
     /// <returns>The text, or <c>&lt;failed&gt;</c> when the write failed, which the comparison then reports.</returns>
     private static string _Text<T>(T value, IFormatProvider? provider)
         where T : ISpanFormattable
@@ -221,7 +227,8 @@ internal sealed class TextFormTests
     /// <summary>Writes <paramref name="value"/> as UTF-8 bytes with <paramref name="provider"/>.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="value">The value to write.</param>
-    /// <param name="provider">The format provider; <see langword="null"/> means the culture of the current thread.</param>
+    /// <param name="provider">The format provider; <see langword="null"/> means the culture of the current
+    /// thread.</param>
     /// <returns>The decoded text, or <c>&lt;failed&gt;</c> when the write failed.</returns>
     private static string _Utf8Text<T>(T value, IFormatProvider? provider)
         where T : IUtf8SpanFormattable
@@ -232,8 +239,10 @@ internal sealed class TextFormTests
             : "<failed>";
     }
 
-    /// <summary>Whether each of the six values parses back from its text through the standard parse interface.</summary>
-    /// <param name="provider">The format provider; <see langword="null"/> means the culture of the current thread.</param>
+    /// <summary>Whether each of the six values parses back from its text through the standard parse
+    /// interface.</summary>
+    /// <param name="provider">The format provider; <see langword="null"/> means the culture of the current
+    /// thread.</param>
     /// <returns><see langword="true"/> when all six parse back to the same value.</returns>
     private static bool _AllParseBack(IFormatProvider? provider) =>
         _ParsesBack(_Mac, provider)

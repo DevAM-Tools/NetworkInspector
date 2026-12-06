@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The guard around application calls into plugin delegates: containment, time bound, refusal, and once-only reports.</summary>
+/// <summary>The guard around application calls into plugin delegates: containment, time bound, refusal, and once-only
+/// reports.</summary>
 internal sealed class PluginGuardTests
 {
     #region Helpers
@@ -19,9 +21,11 @@ internal sealed class PluginGuardTests
     }
 
     /// <summary>A guard with the default limits.</summary>
-    private static PluginGuard _Guard() => new(new PluginCalls(), new LimitWriter(PluginLimits.CallTimeout).Limit, _Texts);
+    private static PluginGuard _Guard() => new(new PluginCalls(), new LimitWriter(PluginLimits.CallTimeout).Limit,
+        _Texts);
 
-    /// <summary>An out-of-memory exception made by reflection: the runtime reserves the type for itself, and the test only needs
+    /// <summary>An out-of-memory exception made by reflection: the runtime reserves the type for itself, and the test
+    /// only needs
     /// an instance to prove the guard lets it pass.</summary>
     private static OutOfMemoryException _OutOfMemory() => Activator.CreateInstance<OutOfMemoryException>();
 
@@ -43,7 +47,8 @@ internal sealed class PluginGuardTests
         try
         {
             // A throw: a failed result with its reason and one report naming the plugin.
-            PluginCallResult thrown = await guard.RunAsync("Test.Guarded", "command throw", () => throw new InvalidOperationException("boom"), reports.Add);
+            PluginCallResult thrown = await guard.RunAsync("Test.Guarded", "command throw", () => throw new InvalidOperationException("boom"),
+                reports.Add);
             await Assert.That(thrown.Succeeded).IsFalse();
             await Assert.That(thrown.Reason).IsEqualTo("InvalidOperationException: boom");
             await Assert.That(reports.Single()).Contains("Test.Guarded");
@@ -52,7 +57,8 @@ internal sealed class PluginGuardTests
             System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
             PluginCallResult first = await guard.RunAsync("Test.Guarded", "command hang", () => gate.Task, reports.Add);
             await Assert.That(first.TimedOut).IsTrue();
-            await Assert.That(watch.Elapsed).IsBetween(TimeSpan.FromMilliseconds(900), TimeSpan.FromMilliseconds(2_000));
+            await Assert.That(watch.Elapsed).IsBetween(TimeSpan.FromMilliseconds(900), TimeSpan.FromMilliseconds(
+                2_000));
             watch.Restart();
             PluginCallResult quick = await guard.RunAsync("Test.Guarded", "command ping", static () => Task.CompletedTask, reports.Add);
             await Assert.That(quick.Succeeded).IsTrue();
@@ -89,7 +95,8 @@ internal sealed class PluginGuardTests
 
         for (int round = 0; round < 3; round++)
         {
-            await Assert.That(guard.TryCall("Test.Guarded", "status item", static () => throw new InvalidOperationException("boom"), reports.Add)).IsFalse();
+            await Assert.That(guard.TryCall("Test.Guarded", "status item", static () => throw new InvalidOperationException("boom"), reports.Add))
+                .IsFalse();
         }
 
         await Assert.That(reports.Count).IsEqualTo(1);
@@ -111,15 +118,18 @@ internal sealed class PluginGuardTests
         // A value only when the callback returned.
         await Assert.That(guard.TryCall("Test.Value", "reader", static () => 42, out int value, reports.Add)).IsTrue();
         await Assert.That(value).IsEqualTo(42);
-        await Assert.That(guard.TryCall<int>("Test.Value", "reader", static () => throw new InvalidOperationException("boom"), out int failed, reports.Add))
+        await Assert.That(guard.TryCall<int>("Test.Value", "reader", static () => throw new InvalidOperationException("boom"),
+            out int failed, reports.Add))
             .IsFalse();
         await Assert.That(failed).IsEqualTo(0);
 
         // Argument guards.
         await Assert.That(() => guard.TryCall(" ", "status item", static () => { }, reports.Add)).Throws<ArgumentException>();
         await Assert.That(() => guard.TryCall("Test.Guarded", " ", static () => { }, reports.Add)).Throws<ArgumentException>();
-        await Assert.That(() => guard.TryCall("Test.Guarded", "status item", null!, reports.Add)).Throws<ArgumentNullException>(); // deliberate null
-        await Assert.That(() => guard.TryCall("Test.Guarded", "status item", static () => { }, null!)).Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => guard.TryCall("Test.Guarded", "status item", null!, reports.Add))
+            .Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => guard.TryCall("Test.Guarded", "status item", static () => { }, null!))
+            .Throws<ArgumentNullException>(); // deliberate null
     }
 
     #endregion
@@ -149,8 +159,10 @@ internal sealed class PluginGuardTests
         TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            PluginCallResult<int> first = await guard.RunAsync("Test.Guarded", "reader", async () => { await gate.Task; return 1; }, reports.Add);
-            PluginCallResult<int> second = await guard.RunAsync("Test.Guarded", "reader", async () => { await gate.Task; return 1; }, reports.Add);
+            PluginCallResult<int> first = await guard.RunAsync("Test.Guarded", "reader", async () => { await gate.Task; return 1; },
+                reports.Add);
+            PluginCallResult<int> second = await guard.RunAsync("Test.Guarded", "reader", async () => { await gate.Task; return 1; },
+                reports.Add);
 
             await Assert.That(first.TimedOut && second.TimedOut).IsTrue();
             await Assert.That(reports.Single()).Contains("plugins.callTimeout");
@@ -218,10 +230,14 @@ internal sealed class PluginGuardTests
     {
         Limit callTimeout = new LimitWriter(PluginLimits.CallTimeout).Limit;
 
-        await Assert.That(() => new PluginGuard(null!, callTimeout, _Texts)).Throws<ArgumentNullException>(); // deliberate null
-        await Assert.That(() => new PluginGuard(new(), null!, _Texts)).Throws<ArgumentNullException>(); // deliberate null
-        await Assert.That(() => new PluginGuard(new(), callTimeout, null!)).Throws<ArgumentNullException>(); // deliberate null
-        await Assert.That(() => new PluginGuard(new(), new LimitWriter(PluginLimits.StartTimeout).Limit, _Texts)).Throws<ArgumentException>();
+        await Assert.That(() => new PluginGuard(null!, callTimeout, _Texts))
+            .Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => new PluginGuard(new(), null!, _Texts))
+            .Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => new PluginGuard(new(), callTimeout, null!))
+            .Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => new PluginGuard(new(), new LimitWriter(PluginLimits.StartTimeout).Limit, _Texts))
+            .Throws<ArgumentException>();
     }
 
     #endregion

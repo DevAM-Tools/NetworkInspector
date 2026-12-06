@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -216,7 +217,8 @@ internal sealed class Icmpv6NdpTests
         byte[] redirectBody = new byte[36];
         _TargetIp.CopyTo(redirectBody.AsSpan(4, 16));
         dst.CopyTo(redirectBody.AsSpan(20, 16));
-        byte[] frame = FrameStack.Start(_Eth).Then(_Ip).Then(new IcmpV6Layer(137, 0)).CreateWithFixedValues().EmitFrame(redirectBody);
+        byte[] frame = FrameStack.Start(_Eth).Then(_Ip).Then(new IcmpV6Layer(137, 0)).CreateWithFixedValues().EmitFrame(
+            redirectBody);
 
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)

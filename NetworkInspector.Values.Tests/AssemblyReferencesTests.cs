@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
-/// <summary>The assembly boundary of the value types package: it references the runtime and the invariant text helper only.</summary>
+/// <summary>The assembly boundary of the value types package: it references the runtime and the invariant text helper
+/// only.</summary>
 internal sealed class AssemblyReferencesTests
 {
     #region Referenced assemblies
@@ -27,7 +29,8 @@ internal sealed class AssemblyReferencesTests
 
     /// <summary>Whether an assembly name belongs to the .NET runtime libraries.</summary>
     /// <param name="name">The simple assembly name.</param>
-    /// <returns><see langword="true"/> for <c>System</c>, <c>System.*</c>, <c>netstandard</c>, and <c>mscorlib</c>.</returns>
+    /// <returns><see langword="true"/> for <c>System</c>, <c>System.*</c>, <c>netstandard</c>, and
+    /// <c>mscorlib</c>.</returns>
     private static bool _IsRuntimeAssembly(string name) =>
         name == "System"
         || name.StartsWith("System.", StringComparison.Ordinal)

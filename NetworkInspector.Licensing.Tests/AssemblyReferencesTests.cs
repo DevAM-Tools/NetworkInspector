@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests;
 
-/// <summary>The assembly boundary of the licensing library: what it references and to whom it shows its internals.</summary>
+/// <summary>The assembly boundary of the licensing library: what it references and to whom it shows its
+/// internals.</summary>
 internal sealed class AssemblyReferencesTests
 {
     #region Referenced assemblies
@@ -10,7 +12,8 @@ internal sealed class AssemblyReferencesTests
     [Test]
     public async Task TheLicensingAssemblyReferencesOnlyTheRuntime()
     {
-        string[] names = [.. typeof(LicenseInventory).Assembly.GetReferencedAssemblies().Select(reference => reference.Name ?? string.Empty)];
+        string[] names = [.. typeof(LicenseInventory).Assembly.GetReferencedAssemblies().Select(reference => reference
+            .Name ?? string.Empty)];
 
         string[] foreign = [.. names.Where(name => !(name == "System" || name.StartsWith("System.", StringComparison.Ordinal)
             || name == "netstandard" || name == "mscorlib"))];

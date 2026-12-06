@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Stacks;
 
@@ -74,7 +75,8 @@ internal sealed class FrameSizeOverflowTests
     [Test]
     public async Task StatelessHeaderSumOverflowThrowsOnMoveNextNotOnCreate()
     {
-        CreatedStack<StatelessStack<HugeHeaderLayer, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer, NoInterceptor> stack =
+        CreatedStack<StatelessStack<HugeHeaderLayer, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer,
+            NoInterceptor> stack =
             FrameStack.Start(new HugeHeaderLayer(int.MaxValue)).Then(new HugeHeaderLayer(1)).CreateWithFixedValues();
 
         await Assert.That(() => _MoveNextOnce(in stack)).Throws<OverflowException>();
@@ -87,10 +89,12 @@ internal sealed class FrameSizeOverflowTests
     [Test]
     public async Task StatefulHeaderSumOverflowThrowsOnMoveNextNotOnCreate()
     {
-        StatefulCreatedStack<Stack<IPv4LayerWithAutoIpId, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer, NoInterceptor> stack =
+        StatefulCreatedStack<Stack<IPv4LayerWithAutoIpId, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer,
+            NoInterceptor> stack =
             StatefulFrameStack.CreateForSession(FrameStack.Start(new HugeHeaderLayer(int.MaxValue - WireSizes.IPv4 + 1))
                 .Then(new IPv4LayerWithAutoIpId(_SrcIp4, _DstIp4, initialIdentification: 1)));
-        using Session<Stack<IPv4LayerWithAutoIpId, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer, NoInterceptor> session =
+        using Session<Stack<IPv4LayerWithAutoIpId, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer,
+            NoInterceptor> session =
             stack.OpenSession();
 
         await Assert.That(() => _MoveNextOnce(session)).Throws<OverflowException>();
@@ -100,9 +104,11 @@ internal sealed class FrameSizeOverflowTests
     /// <param name="stack">Created stack.</param>
     /// <returns>Whether a frame was written.</returns>
     private static bool _MoveNextOnce(
-        in CreatedStack<StatelessStack<HugeHeaderLayer, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer, NoInterceptor> stack)
+        in CreatedStack<StatelessStack<HugeHeaderLayer, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer,
+            NoInterceptor> stack)
     {
-        using FrameSequence<StatelessStack<HugeHeaderLayer, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer, NoInterceptor> sequence =
+        using FrameSequence<StatelessStack<HugeHeaderLayer, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer,
+            NoInterceptor> sequence =
             stack.Build([]);
         return sequence.MoveNext(new byte[64], out _);
     }
@@ -111,9 +117,11 @@ internal sealed class FrameSizeOverflowTests
     /// <param name="session">Open session.</param>
     /// <returns>Whether a frame was written.</returns>
     private static bool _MoveNextOnce(
-        Session<Stack<IPv4LayerWithAutoIpId, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer, NoInterceptor> session)
+        Session<Stack<IPv4LayerWithAutoIpId, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer,
+            NoInterceptor> session)
     {
-        using StatefulFrameSequence<Stack<IPv4LayerWithAutoIpId, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer, NoInterceptor> sequence =
+        using StatefulFrameSequence<Stack<IPv4LayerWithAutoIpId, StatelessStack<HugeHeaderLayer, StackEnd>>, NoTrailer,
+            NoInterceptor> sequence =
             session.NextPacket([]);
         return sequence.MoveNext(new byte[64], out _);
     }

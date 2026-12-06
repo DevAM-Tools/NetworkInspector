@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
-/// Post-parser that runs after the main parse of every packet and, when the frame carries the NIS1 magic anywhere, adds the
-/// root-level field <c>sample.post.magic_offset</c> with the byte offset of the first occurrence in the frame. It shows that a
+/// Post-parser that runs after the main parse of every packet and, when the frame carries the NIS1 magic anywhere, adds
+/// the
+/// root-level field <c>sample.post.magic_offset</c> with the byte offset of the first occurrence in the frame. It shows
+/// that a
 /// plugin can annotate packets that no protocol of the plugin dispatched. Thread safety: stateless after
 /// <see cref="RegisterFields"/>.
 /// </summary>
@@ -30,7 +33,8 @@ internal sealed class SamplePostParser : IProtocol
     /// <inheritdoc/>
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
-        // The data of a post-parser is the whole frame; nothing is consumed (result 0), the field is only an annotation.
+        // The data of a post-parser is the whole frame; nothing is consumed (result 0), the field is only an
+        // annotation.
         int offset = data.Span.IndexOf(SampleWire.MagicBytes);
         if (offset >= 0)
         {

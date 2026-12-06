@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SignalMessage;
 
 /// <summary>
-/// The optional <c>value_type</c> of a signal (unsigned, signed, float): compiler validation, value-name keys per type, the
-/// precision of the field text (signal step and optional <c>significant_digits</c>), and the decoded value, raw child, and
+/// The optional <c>value_type</c> of a signal (unsigned, signed, float): compiler validation, value-name keys per type,
+/// the
+/// precision of the field text (signal step and optional <c>significant_digits</c>), and the decoded value, raw child,
+/// and
 /// text of each type on a parsed frame.
 /// </summary>
 internal sealed class SignalMessageValueTypeTests
@@ -70,7 +73,8 @@ internal sealed class SignalMessageValueTypeTests
     [Arguments("FLOAT", SignalValueType.Float)]
     public async Task ValueTypeIsReadCaseInsensitively(string valueType, SignalValueType expected)
     {
-        (CompiledSignalMessage compiled, List<SettingsLoadWarning> warnings) = _Compile(_Signal(valueType: valueType, bitLength: 32));
+        (CompiledSignalMessage compiled, List<SettingsLoadWarning> warnings) = _Compile(_Signal(valueType: valueType,
+            bitLength: 32));
 
         await Assert.That(warnings.Count).IsEqualTo(0);
         await Assert.That(compiled.StaticSignals[0].ValueType).IsEqualTo(expected);
@@ -379,7 +383,8 @@ internal sealed class SignalMessageValueTypeTests
     [Test]
     public async Task ResidueJustBelowZeroShowsZeroWithoutASign()
     {
-        // −3 × 0.1 + 0.3 is −5.55e-17 in binary; rounded to the step 0.1 it must read 0, not -0 or -5.55111512312578E-17.
+        // −3 × 0.1 + 0.3 is −5.55e-17 in binary; rounded to the step 0.1 it must read 0, not -0 or
+        // -5.55111512312578E-17.
         await _ParseAndAssert(
             """{ "name": "vt.s", "ui_name": "Z", "start_bit": 0, "bit_length": 8, "byte_order": "little_endian",""",
             """ "value_type": "signed", "factor": 0.1, "offset": 0.3 }""",
@@ -401,7 +406,8 @@ internal sealed class SignalMessageValueTypeTests
     [Test]
     public async Task LargestUnsigned64BitValueShowsFifteenDigitsAndTheExactRaw()
     {
-        // 2^64 − 1 is 18446744073709551616 as a double: the digits past the 15th would be invented, so the text switches to
+        // 2^64 − 1 is 18446744073709551616 as a double: the digits past the 15th would be invented, so the text
+        // switches to
         // exponent form and the raw part keeps the exact integer.
         await _ParseAndAssert(
             """{ "name": "vt.s", "ui_name": "Count", "start_bit": 0, "bit_length": 64, "byte_order": "little_endian",""",
@@ -530,7 +536,8 @@ internal sealed class SignalMessageValueTypeTests
     }
 
     /// <summary>
-    /// Writes a one-signal configuration (the signal JSON is split in two parts only to keep source lines short), parses a
+    /// Writes a one-signal configuration (the signal JSON is split in two parts only to keep source lines short),
+    /// parses a
     /// UDP frame carrying <paramref name="payload"/> with <c>.raw</c> and <c>.enum</c> children on, and runs
     /// <paramref name="assert"/>.
     /// </summary>

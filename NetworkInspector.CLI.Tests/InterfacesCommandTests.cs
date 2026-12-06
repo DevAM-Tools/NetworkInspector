@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
@@ -65,7 +66,8 @@ internal sealed class InterfacesCommandTests
                 null),
         ];
 
-        bool MultiProbe(LiveSourceOptions _, [NotNullWhen(true)] out IReadOnlyList<LiveInterfaceInfo>? list, [NotNullWhen(false)] out LiveCaptureError? err)
+        bool MultiProbe(LiveSourceOptions _, [NotNullWhen(true)] out IReadOnlyList<LiveInterfaceInfo>? list,
+            [NotNullWhen(false)] out LiveCaptureError? err)
         {
             list = sampleAdapters;
             err = null;
@@ -116,7 +118,8 @@ internal sealed class InterfacesCommandTests
         await Assert.That(unavailText.Exit).IsEqualTo(2);
         await Assert.That(unavailText.Error).Contains("Npcap is not installed.");
 
-        CliResult unavailJson = await sandbox.RunAsync(["interfaces", "list", "--json"], io => io with { InterfaceProbe = MissingDriverProbe });
+        CliResult unavailJson = await sandbox.RunAsync(["interfaces", "list", "--json"], io => io with { InterfaceProbe =
+            MissingDriverProbe });
         await Assert.That(unavailJson.Exit).IsEqualTo(2);
         await Assert.That(unavailJson.Error).Contains("Npcap is not installed.");
         using (JsonDocument doc = JsonDocument.Parse(unavailJson.Out))

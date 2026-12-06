@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Makes a folder unreadable for the current user until disposed, without administrator rights: on Windows a deny rule for
-/// listing the folder (the owner keeps the right to change the rules, so the rule can be removed again); elsewhere the Unix mode
+/// Makes a folder unreadable for the current user until disposed, without administrator rights: on Windows a deny rule
+/// for
+/// listing the folder (the owner keeps the right to change the rules, so the rule can be removed again); elsewhere the
+/// Unix mode
 /// none. Not thread-safe; one per folder.
 /// </summary>
 internal sealed class FolderDenial : IDisposable
@@ -47,7 +50,8 @@ internal sealed class FolderDenial : IDisposable
     /// <returns>The rule.</returns>
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static System.Security.AccessControl.FileSystemAccessRule _Rule() =>
-        new(Expect.NotNull(System.Security.Principal.WindowsIdentity.GetCurrent().User), System.Security.AccessControl.FileSystemRights.ListDirectory,
+        new(Expect.NotNull(System.Security.Principal.WindowsIdentity.GetCurrent().User), System.Security.AccessControl
+            .FileSystemRights.ListDirectory,
             System.Security.AccessControl.AccessControlType.Deny);
 
     /// <summary>Restores access.</summary>

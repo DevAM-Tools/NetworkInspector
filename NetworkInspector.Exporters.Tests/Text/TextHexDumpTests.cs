@@ -1,32 +1,39 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Text;
 
 /// <summary>
-/// The hex dump the Text exporter writes for the frame bytes: the title line with the length, one line per 16 bytes with a
-/// four-digit upper-case offset, two spaces, and the bytes as upper-case hex pairs, no ASCII column, no cut by the text limit.
+/// The hex dump the Text exporter writes for the frame bytes: the title line with the length, one line per 16 bytes
+/// with a
+/// four-digit upper-case offset, two spaces, and the bytes as upper-case hex pairs, no ASCII column, no cut by the text
+/// limit.
 /// </summary>
 internal sealed class TextHexDumpTests
 {
     #region Frames, export, and dump extraction
 
-    /// <summary>The frame of a test: <paramref name="length"/> bytes counting up from <paramref name="first"/>, so a dump is easy to read.</summary>
+    /// <summary>The frame of a test: <paramref name="length"/> bytes counting up from <paramref name="first"/>, so a
+    /// dump is easy to read.</summary>
     /// <param name="length">The number of bytes.</param>
-    /// <param name="first">The value of the first byte; each later byte is one more, and the count wraps around after 255.</param>
+    /// <param name="first">The value of the first byte; each later byte is one more, and the count wraps around after
+    /// 255.</param>
     /// <returns>The bytes.</returns>
     private static byte[] _Bytes(int length, int first = 0)
     {
         byte[] bytes = new byte[length];
         for (int i = 0; i < length; i++)
         {
-            // The sequence wraps around on purpose: a frame longer than 256 bytes only needs distinct line starts, not distinct bytes.
+            // The sequence wraps around on purpose: a frame longer than 256 bytes only needs distinct line starts, not
+            // distinct bytes.
             bytes[i] = unchecked((byte)(first + i));
         }
 
         return bytes;
     }
 
-    /// <summary>Exports one packet per frame to Text (the field tree at Standard level) with the frame bytes on and returns the text.</summary>
+    /// <summary>Exports one packet per frame to Text (the field tree at Standard level) with the frame bytes on and
+    /// returns the text.</summary>
     /// <param name="maxTextLength">The text limit in characters for the field lines.</param>
     /// <param name="frameBytes">Whether the frame bytes member is on.</param>
     /// <param name="frames">The frame of each packet.</param>
@@ -51,7 +58,8 @@ internal sealed class TextHexDumpTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>The lines of the text from the title line of the first dump on, up to the blank separator line.</summary>
+    /// <summary>The lines of the text from the title line of the first dump on, up to the blank separator
+    /// line.</summary>
     /// <param name="text">The exported text.</param>
     /// <returns>The title line and the dump lines of the first frame.</returns>
     private static string[] _DumpLines(string text)
@@ -102,7 +110,8 @@ internal sealed class TextHexDumpTests
         await Assert.That(dump[0]).IsEqualTo("Frame bytes (0):");
     }
 
-    /// <summary>Proves that a one-byte frame writes one dump line that ends right after the byte, with no trailing space.</summary>
+    /// <summary>Proves that a one-byte frame writes one dump line that ends right after the byte, with no trailing
+    /// space.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AFrameOfOneByteWritesOneLineWithoutATrailingSpace()
@@ -112,7 +121,8 @@ internal sealed class TextHexDumpTests
         await Assert.That(dump[1]).IsEqualTo("0000  AB");
     }
 
-    /// <summary>Proves that the dump offset grows to five digits for a frame beyond 64 KiB instead of wrapping.</summary>
+    /// <summary>Proves that the dump offset grows to five digits for a frame beyond 64 KiB instead of
+    /// wrapping.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheOffsetGrowsPastFourDigitsForAFrameBeyondSixtyFourKibibytes()
@@ -140,7 +150,8 @@ internal sealed class TextHexDumpTests
 
         await Assert.That(dump[1]).IsEqualTo("0000  41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50");
         await Assert.That(dump[2]).IsEqualTo("0010  51 52 53 54");
-        await Assert.That(dump.Any(static line => line.Contains("ABCD", StringComparison.Ordinal) || line.Contains('…', StringComparison.Ordinal))).IsFalse();
+        await Assert.That(dump.Any(static line => line.Contains("ABCD", StringComparison.Ordinal) || line.Contains('…',
+            StringComparison.Ordinal))).IsFalse();
     }
 
     /// <summary>Proves that control bytes of a frame appear in the output only as hexadecimal digits.</summary>
@@ -155,7 +166,8 @@ internal sealed class TextHexDumpTests
         await Assert.That(text.Contains('\r', StringComparison.Ordinal)).IsFalse();
     }
 
-    /// <summary>Proves that each packet's dump comes before the blank separator line, so it belongs to its packet.</summary>
+    /// <summary>Proves that each packet's dump comes before the blank separator line, so it belongs to its
+    /// packet.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task EveryPacketGetsItsDumpBeforeTheBlankSeparatorLine()

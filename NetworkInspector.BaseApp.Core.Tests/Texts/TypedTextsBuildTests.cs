@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
 /// <summary>Typed texts are checked by the compiler: a missing member or a wrong override fails the build.</summary>
-/// <remarks>Release gate: builds the project; never in the default run (a build there took the person's processors and memory).</remarks>
+/// <remarks>Release gate: builds the project; never in the default run (a build there took the person's processors and
+/// memory).</remarks>
 [Explicit]
 [Property("Gate", "release")]
 [Category("Slow")] // Slow by design: three builds of a fixture project with dotnet build.

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -138,8 +139,11 @@ internal sealed class ParseComboScenario : IProfilingScenario
         FieldTreeMode tree = _Tree();
         ValueCache? cache = _Cache(src);
         ParseObserver[]? observers = _Observers(src, dst, tcpSrc, seq, seqRaw);
-        // Index kinds record every packet once: ids grow monotonically across iterations, so each parse is a first parse.
-        PacketIndex? index = _Kind is ParseComboKind.BuildIndex or ParseComboKind.SkipIndex ? new PacketIndex(_Stack) : null;
+        // Index kinds record every packet once: ids grow monotonically across iterations, so each parse is a first
+        // parse.
+        PacketIndex? index = _Kind is ParseComboKind.BuildIndex or ParseComboKind.SkipIndex
+            ? new PacketIndex(_Stack)
+            : null;
         _Options = new(tree, cache, index: index, observers: observers ?? default);
 
         if (_Kind == ParseComboKind.FilterBuild)

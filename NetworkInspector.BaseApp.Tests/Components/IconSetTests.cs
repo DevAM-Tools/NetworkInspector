@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The bundled icon set: every drawing passes the check of an application icon, every name is unique and valid, the set is
+/// <summary>The bundled icon set: every drawing passes the check of an application icon, every name is unique and
+/// valid, the set is
 /// complete, and every icon the base used before the complete set keeps its drawing.</summary>
 /// <remarks>Host effect: Contained (in-process; reads the embedded resource of the assembly).
-/// Sync: docs/decisions/bundled-assets.md § Fonts and icons (the count and the SHA-256 of the generated file).</remarks>
+/// Sync: docs/decisions/bundled-assets.md § Fonts and icons (the count and the SHA-256 of the generated file).
+/// </remarks>
 public sealed class IconSetTests
 {
     #region Expected values
@@ -13,10 +16,12 @@ public sealed class IconSetTests
     /// <summary>The number of drawings of lucide-static 1.73.0 (<c>package/icons/*.svg</c>).</summary>
     private const int _SetCount = 2359;
 
-    /// <summary>The SHA-256 of the embedded file <c>Components/Shared/Icons/lucide-1.73.0.json</c> with LF line ends, as recorded.</summary>
+    /// <summary>The SHA-256 of the embedded file <c>Components/Shared/Icons/lucide-1.73.0.json</c> with LF line ends,
+    /// as recorded.</summary>
     private const string _ResourceSha256 = "8f400c16c6bbe4cad112342f8e7a0d45176fbcabf299423e52f85f8bb4a28db2";
 
-    /// <summary>The drawings the base bundled before the complete set, name → inner SVG text, exactly as they were.</summary>
+    /// <summary>The drawings the base bundled before the complete set, name → inner SVG text, exactly as they
+    /// were.</summary>
     private static readonly Dictionary<string, string> _Before = new(StringComparer.Ordinal)
     {
         ["menu"] = "<path d=\"M4 5h16\" /><path d=\"M4 12h16\" /><path d=\"M4 19h16\" />",
@@ -160,7 +165,8 @@ public sealed class IconSetTests
 
         // A checkout with CRLF line ends embeds CRLF; the record is of the LF file.
         string text = (await reader.ReadToEndAsync()).Replace("\r\n", "\n", StringComparison.Ordinal);
-        string actual = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        string actual = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(
+            text)));
 
         await Assert.That(actual).IsEqualTo(_ResourceSha256);
     }

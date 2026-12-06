@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -11,8 +12,10 @@ namespace NetworkInspector.Core.Index;
 /// <b>Aliasing model for set operations:</b> Immutable <see cref="Or"/>, <see cref="AndNot"/>,
 /// and <see cref="Xor"/> produce detached results — single-side chunks are cloned before insert.
 /// <see cref="And"/> always allocates fresh containers via <see cref="IContainer.And(IContainer)"/>.
-/// <see cref="AndWith"/> and <see cref="AndNotWith"/> replace the receiver's chunks by the containers of the container-level
-/// operations (the operands' containers are never mutated); <see cref="OrWith(RoaringBitmap)"/> and <see cref="XorWith"/> clone chunks
+/// <see cref="AndWith"/> and <see cref="AndNotWith"/> replace the receiver's chunks by the containers of the
+/// container-level
+/// operations (the operands' containers are never mutated); <see cref="OrWith(RoaringBitmap)"/> and
+/// <see cref="XorWith"/> clone chunks
 /// adopted from the other operand only.
 /// </para>
 /// <para>
@@ -51,32 +54,39 @@ public sealed class RoaringBitmap
     #region Configuration and state
 
     /// <summary>
-    /// The chunk keys (high 16 bits of the values), strictly ascending; only the first <see cref="_Count"/> slots are valid.
+    /// The chunk keys (high 16 bits of the values), strictly ascending; only the first <see cref="_Count"/> slots are
+    /// valid.
     /// Parallel to <see cref="_Containers"/>. The binary search in <see cref="_FindChunk"/> and the merges in the set
-    /// operations rely on the order. The writer may replace the array (growth, merge) or shift entries while a reader looks
-    /// at it; readers therefore only touch it inside a seqlock read section (see <see cref="_SeqLock"/>). A plain field, no
+    /// operations rely on the order. The writer may replace the array (growth, merge) or shift entries while a reader
+    /// looks
+    /// at it; readers therefore only touch it inside a seqlock read section (see <see cref="_SeqLock"/>). A plain
+    /// field, no
     /// <see langword="volatile"/>: the seqlock fences provide the ordering.
     /// </summary>
     private ushort[] _Keys;
 
     /// <summary>
-    /// The containers (low 16 bits of the values) parallel to <see cref="_Keys"/>; only the first <see cref="_Count"/> slots
+    /// The containers (low 16 bits of the values) parallel to <see cref="_Keys"/>; only the first <see cref="_Count"/>
+    /// slots
     /// are valid. Same access rules as <see cref="_Keys"/>.
     /// </summary>
     private IContainer[] _Containers;
 
-    /// <summary>Number of valid slots in <see cref="_Keys"/> and <see cref="_Containers"/>. Same access rules as <see cref="_Keys"/>.</summary>
+    /// <summary>Number of valid slots in <see cref="_Keys"/> and <see cref="_Containers"/>. Same access rules as
+    /// <see cref="_Keys"/>.</summary>
     private int _Count;
 
     /// <summary>
     /// Cached sum of all container cardinalities so <see cref="Cardinality"/> is O(1). Maintained incrementally by
-    /// <see cref="_AddUnsynchronized"/> and <see cref="_InsertChunk"/>, and recomputed after the in-place set operations.
+    /// <see cref="_AddUnsynchronized"/> and <see cref="_InsertChunk"/>, and recomputed after the in-place set
+    /// operations.
     /// </summary>
     private long _Cardinality;
 
     /// <summary>
     /// The sequence of the seqlock. Even = stable; odd = the writer is in <see cref="Add"/> or an in-place operation.
-    /// Readers retry while it is odd or changed. Single writer: made odd with <see cref="Interlocked.Increment(ref int)"/>
+    /// Readers retry while it is odd or changed. Single writer: made odd with
+    /// <see cref="Interlocked.Increment(ref int)"/>
     /// (full fence), made even with a release store; readers use <c>Volatile.Read</c> plus a full
     /// fence before validation (see <see cref="_BeginWrite"/>, <see cref="_EndWrite"/>, <see cref="_ReadStillValid"/>).
     /// </summary>
@@ -94,7 +104,8 @@ public sealed class RoaringBitmap
 
     #region Sequence lock
 
-    /// <summary>An odd sequence value means a writer is between <see cref="_BeginWrite"/> and <see cref="_EndWrite"/>.</summary>
+    /// <summary>An odd sequence value means a writer is between <see cref="_BeginWrite"/> and
+    /// <see cref="_EndWrite"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool _IsWriteInProgress(int seq) => (seq & 1) != 0;
 
@@ -169,7 +180,8 @@ public sealed class RoaringBitmap
     #region Adding values
 
     /// <summary>
-    /// Adds a 32-bit value to the bitmap. Single writer: concurrent <see cref="Add"/> calls from several threads are not
+    /// Adds a 32-bit value to the bitmap. Single writer: concurrent <see cref="Add"/> calls from several threads are
+    /// not
     /// supported. Adding a value that is already present changes nothing.
     /// </summary>
     /// <param name="value">The value to add.</param>
@@ -201,7 +213,8 @@ public sealed class RoaringBitmap
         ushort low = (ushort)(value & 0xFFFF);
 
         // Packet ids are indexed in ascending order, so an add almost always targets the container of the previous add.
-        // Check the last key first and skip the binary search; any other value takes the search below and stays correct.
+        // Check the last key first and skip the binary search; any other value takes the search below and stays
+        // correct.
         int last = _Count - 1;
         int idx = last >= 0 && _Keys[last] == high
             ? last
@@ -231,17 +244,20 @@ public sealed class RoaringBitmap
 
     /// <summary>Binary search over the valid prefix of the key array.</summary>
     /// <param name="key">The high 16 bits of a value.</param>
-    /// <returns>The slot index of the chunk when found, otherwise the bitwise complement of the sorted insertion point.</returns>
+    /// <returns>The slot index of the chunk when found, otherwise the bitwise complement of the sorted insertion
+    /// point.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int _FindChunk(ushort key) => Array.BinarySearch(_Keys, 0, _Count, key);
 
     /// <summary>
-    /// Inserts a chunk at sorted position <paramref name="idx"/> and adds its cardinality to the cached total. Doubles the
+    /// Inserts a chunk at sorted position <paramref name="idx"/> and adds its cardinality to the cached total. Doubles
+    /// the
     /// arrays when full (amortized O(1) appends). Used inside write sections on the receiver, and on private result
     /// bitmaps that are still being built (appending at <c>_Count</c>).
     /// </summary>
     /// <param name="idx">The sorted insertion slot, 0 to <c>_Count</c>; <c>_Count</c> appends without shifting.</param>
-    /// <param name="key">The high 16 bits of the chunk; must keep <c>_Keys</c> strictly ascending at <paramref name="idx"/>.</param>
+    /// <param name="key">The high 16 bits of the chunk; must keep <c>_Keys</c> strictly ascending at
+    /// <paramref name="idx"/>.</param>
     /// <param name="container">The container of the chunk; ownership passes to this bitmap.</param>
     private void _InsertChunk(int idx, ushort key, IContainer container)
     {
@@ -290,7 +306,8 @@ public sealed class RoaringBitmap
     /// <returns><see langword="true"/> when at least one container was converted.</returns>
     internal bool RunOptimizeKeys(int firstKey, int endKey)
     {
-        // Locate the first chunk at or above firstKey with one binary search (a miss yields the insertion point, ~index).
+        // Locate the first chunk at or above firstKey with one binary search (a miss yields the insertion point,
+        // ~index).
         // Plain reads of _Count / _Keys are fine here: this is the single writer. The early return when the range holds
         // no chunk happens before _BeginWrite, so an empty range never makes readers retry.
         int index = _FindChunk((ushort)Math.Clamp(firstKey, 0, ushort.MaxValue));
@@ -315,7 +332,8 @@ public sealed class RoaringBitmap
             {
                 IContainer current = _Containers[index];
                 if (current is RunContainer
-                    || RunContainer.SerializedSize(RunContainer.CountRuns(current)) >= RunContainer.SerializedSizeOf(current))
+                    || RunContainer.SerializedSize(RunContainer.CountRuns(current)) >= RunContainer.SerializedSizeOf(
+                        current))
                 {
                     continue;
                 }
@@ -564,7 +582,8 @@ public sealed class RoaringBitmap
         }
     }
 
-    /// <summary>Throws the exception of <see cref="Min"/> and <see cref="Max"/> for an empty bitmap; kept out of line so the getters stay small.</summary>
+    /// <summary>Throws the exception of <see cref="Min"/> and <see cref="Max"/> for an empty bitmap; kept out of line
+    /// so the getters stay small.</summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -580,7 +599,8 @@ public sealed class RoaringBitmap
     /// Mutations to either the original or the copy do not affect the other.
     /// This is O(cardinality).
     /// </summary>
-    /// <returns>A new bitmap that holds the values this bitmap held when the copy was validated; it shares no storage.</returns>
+    /// <returns>A new bitmap that holds the values this bitmap held when the copy was validated; it shares no
+    /// storage.</returns>
     public RoaringBitmap Clone()
     {
         while (true)
@@ -635,14 +655,19 @@ public sealed class RoaringBitmap
 
     #region Immutable set operations
 
-    // These build a new private result by a sorted merge over both key arrays (O(chunks of both)), appending chunks at the
-    // end of the result (_InsertChunk with idx == _Count, so no shifting). Neither operand is modified. Both operands are
-    // read without the seqlock, so neither may be appended to concurrently (see the type remarks). Chunks present on one
-    // side only are cloned, so a later in-place Add to the result (containers mutate in place) cannot corrupt an operand.
+    // These build a new private result by a sorted merge over both key arrays (O(chunks of both)), appending chunks at
+    // the
+    // end of the result (_InsertChunk with idx == _Count, so no shifting). Neither operand is modified. Both operands
+    // are
+    // read without the seqlock, so neither may be appended to concurrently (see the type remarks). Chunks present on
+    // one
+    // side only are cloned, so a later in-place Add to the result (containers mutate in place) cannot corrupt an
+    // operand.
 
     /// <summary>AND (intersection) with another bitmap. Neither operand is modified.</summary>
     /// <param name="other">The other operand; must not be appended to while this runs.</param>
-    /// <returns>A new bitmap that holds the values present in both operands; it shares no container with either.</returns>
+    /// <returns>A new bitmap that holds the values present in both operands; it shares no container with
+    /// either.</returns>
     public RoaringBitmap And(RoaringBitmap other)
     {
         RoaringBitmap result = new();
@@ -673,7 +698,8 @@ public sealed class RoaringBitmap
 
     /// <summary>OR (union) with another bitmap. Neither operand is modified.</summary>
     /// <param name="other">The other operand; must not be appended to while this runs.</param>
-    /// <returns>A new bitmap that holds the values present in either operand; it shares no container with either.</returns>
+    /// <returns>A new bitmap that holds the values present in either operand; it shares no container with
+    /// either.</returns>
     public RoaringBitmap Or(RoaringBitmap other)
     {
         RoaringBitmap result = new();
@@ -712,7 +738,8 @@ public sealed class RoaringBitmap
 
     /// <summary>ANDNOT (difference): this AND NOT other. Neither operand is modified.</summary>
     /// <param name="other">The operand whose values are removed; must not be appended to while this runs.</param>
-    /// <returns>A new bitmap that holds the values of this bitmap that are absent from <paramref name="other"/>.</returns>
+    /// <returns>A new bitmap that holds the values of this bitmap that are absent from
+    /// <paramref name="other"/>.</returns>
     public RoaringBitmap AndNot(RoaringBitmap other)
     {
         RoaringBitmap result = new();
@@ -751,7 +778,8 @@ public sealed class RoaringBitmap
 
     /// <summary>XOR (symmetric difference) with another bitmap. Neither operand is modified.</summary>
     /// <param name="other">The other operand; must not be appended to while this runs.</param>
-    /// <returns>A new bitmap that holds the values present in exactly one operand; it shares no container with either.</returns>
+    /// <returns>A new bitmap that holds the values present in exactly one operand; it shares no container with
+    /// either.</returns>
     public RoaringBitmap Xor(RoaringBitmap other)
     {
         RoaringBitmap result = new();
@@ -796,14 +824,16 @@ public sealed class RoaringBitmap
 
     #region In-place set operations
 
-    // All in-place operations run inside one seqlock write section on the receiver, so concurrent readers of the receiver
+    // All in-place operations run inside one seqlock write section on the receiver, so concurrent readers of the
+    // receiver
     // retry instead of seeing a half-merged key/container array pair. The operand `other` is read without any
     // synchronization and must not be appended to concurrently.
 
     /// <summary>
     /// In-place AND: removes all values not present in <paramref name="other"/>.
     /// Avoids allocating a new RoaringBitmap. Containers that become empty are removed.
-    /// Two bitmap chunks are combined by the one-pass SIMD container operation into a new container (sparse results become arrays).
+    /// Two bitmap chunks are combined by the one-pass SIMD container operation into a new container (sparse results
+    /// become arrays).
     /// </summary>
     /// <param name="other">The other operand; must not be appended to while this runs.</param>
     public void AndWith(RoaringBitmap other)
@@ -825,8 +855,10 @@ public sealed class RoaringBitmap
                 }
                 else
                 {
-                    // One path for every container pair. For two bitmaps, BitmapContainer.And writes the SIMD result into a new
-                    // container in one pass and demotes a sparse result to an array; the receiver's container is never mutated, so
+                    // One path for every container pair. For two bitmaps, BitmapContainer.And writes the SIMD result
+                    // into a new
+                    // container in one pass and demotes a sparse result to an array; the receiver's container is never
+                    // mutated, so
                     // aliased operands stay intact.
                     IContainer intersected = _Containers[i].And(other._Containers[j]);
 
@@ -844,7 +876,9 @@ public sealed class RoaringBitmap
             // can be collected (the array itself is kept, its capacity is reused by later adds).
             for (int c = writePos; c < _Count; c++)
             {
-                _Containers[c] = null!; // Invariant: slots at or above _Count are not read by a valid read section; a torn reader fails validation and retries.
+                _Containers[c] =
+                    // A torn reader fails validation and retries.
+                    null!; // Invariant: slots at or above _Count are not read by a valid read section.
             }
             _Count = writePos;
             _RecomputeCachedCardinality();
@@ -876,8 +910,10 @@ public sealed class RoaringBitmap
                 return;
             }
 
-            // Merge into fresh arrays and swap them in (O(chunks of both)); inserting chunk by chunk into the current arrays
-            // would shift entries once per new chunk. This-side containers are moved by reference (not copied: they stay
+            // Merge into fresh arrays and swap them in (O(chunks of both)); inserting chunk by chunk into the current
+            // arrays
+            // would shift entries once per new chunk. This-side containers are moved by reference (not copied: they
+            // stay
             // this bitmap's own containers), chunks only in `other` are cloned so the two bitmaps never share a mutable
             // container, and chunks present in both are united into a new container.
             ushort[] keys = _Keys;
@@ -933,7 +969,9 @@ public sealed class RoaringBitmap
 
             for (int c = newCount; c < count; c++)
             {
-                containers[c] = null!; // Invariant: the old array is replaced below; only a torn reader still sees it, fails validation, and retries.
+                containers[c] =
+                    // Only a torn reader still sees the old array, fails validation, and retries.
+                    null!; // Invariant: the old array is replaced below.
             }
 
             _Keys = newKeys;
@@ -968,7 +1006,8 @@ public sealed class RoaringBitmap
 
     /// <summary>
     /// In-place ANDNOT: removes all values present in <paramref name="other"/>.
-    /// Two bitmap chunks are combined by the one-pass SIMD container operation into a new container (sparse results become arrays).
+    /// Two bitmap chunks are combined by the one-pass SIMD container operation into a new container (sparse results
+    /// become arrays).
     /// </summary>
     /// <param name="other">The other operand; must not be appended to while this runs.</param>
     public void AndNotWith(RoaringBitmap other)
@@ -993,7 +1032,8 @@ public sealed class RoaringBitmap
                 }
                 else
                 {
-                    // One path for every container pair (see AndWith): BitmapContainer.AndNot is a single pass into a new container.
+                    // One path for every container pair (see AndWith): BitmapContainer.AndNot is a single pass into a
+                    // new container.
                     IContainer diff = _Containers[i].AndNot(other._Containers[j]);
 
                     if (diff.Cardinality > 0)
@@ -1015,7 +1055,9 @@ public sealed class RoaringBitmap
             }
             for (int c = writePos; c < _Count; c++)
             {
-                _Containers[c] = null!; // Invariant: slots at or above _Count are not read by a valid read section; a torn reader fails validation and retries.
+                _Containers[c] =
+                    // A torn reader fails validation and retries.
+                    null!; // Invariant: slots at or above _Count are not read by a valid read section.
             }
             _Count = writePos;
             _RecomputeCachedCardinality();
@@ -1047,7 +1089,8 @@ public sealed class RoaringBitmap
                 return;
             }
 
-            // Same merge-into-fresh-arrays strategy as OrWith. A chunk present in both whose XOR is empty is dropped from the
+            // Same merge-into-fresh-arrays strategy as OrWith. A chunk present in both whose XOR is empty is dropped
+            // from the
             // result, so newCount can end below the old count (hence the cleanup of the old tail below).
             ushort[] keys = _Keys;
             IContainer[] containers = _Containers;
@@ -1106,7 +1149,9 @@ public sealed class RoaringBitmap
 
             for (int c = newCount; c < count; c++)
             {
-                containers[c] = null!; // Invariant: the old array is replaced below; only a torn reader still sees it, fails validation, and retries.
+                containers[c] =
+                    // Only a torn reader still sees the old array, fails validation, and retries.
+                    null!; // Invariant: the old array is replaced below.
             }
 
             _Keys = newKeys;
@@ -1121,7 +1166,8 @@ public sealed class RoaringBitmap
     }
 
     /// <summary>
-    /// Replaces this (empty) bitmap's content with deep copies of <paramref name="other"/>'s chunks, so an in-place OR /
+    /// Replaces this (empty) bitmap's content with deep copies of <paramref name="other"/>'s chunks, so an in-place OR
+    /// /
     /// XOR into an empty receiver needs no merge. Must run inside a write section.
     /// </summary>
     /// <param name="other">The bitmap to copy; not appended to while this runs; not modified.</param>
@@ -1212,7 +1258,8 @@ public sealed class RoaringBitmap
     /// or null if fewer than (position + 1) values exist.
     /// </summary>
     /// <param name="position">The 0-based position in ascending order; a negative position selects nothing.</param>
-    /// <returns>The value at <paramref name="position"/>, or <see langword="null"/> when no such value exists.</returns>
+    /// <returns>The value at <paramref name="position"/>, or <see langword="null"/> when no such value
+    /// exists.</returns>
     public uint? Select(long position)
     {
         if (position < 0)
@@ -1268,7 +1315,8 @@ public sealed class RoaringBitmap
     /// <summary>Counts the values of a container that are ≤ <paramref name="threshold"/>.</summary>
     /// <param name="container">The container to count in.</param>
     /// <param name="threshold">The upper bound, inclusive, as a low 16-bit value.</param>
-    /// <returns>The number of values of <paramref name="container"/> at or below <paramref name="threshold"/>.</returns>
+    /// <returns>The number of values of <paramref name="container"/> at or below
+    /// <paramref name="threshold"/>.</returns>
     private static int _ContainerRank(IContainer container, ushort threshold)
     {
         if (container is ArrayContainer arr)
@@ -1322,7 +1370,8 @@ public sealed class RoaringBitmap
     /// <summary>Selects the value of a container that has a given 0-based position in ascending order.</summary>
     /// <param name="container">The container to select from.</param>
     /// <param name="n">The 0-based position, 0 to <c>Cardinality - 1</c>; the caller checks the range.</param>
-    /// <returns>The low 16-bit value at position <paramref name="n"/>; 0 when <paramref name="n"/> is out of range.</returns>
+    /// <returns>The low 16-bit value at position <paramref name="n"/>; 0 when <paramref name="n"/> is out of
+    /// range.</returns>
     private static ushort _ContainerSelect(IContainer container, int n)
     {
         if (container is ArrayContainer arr)

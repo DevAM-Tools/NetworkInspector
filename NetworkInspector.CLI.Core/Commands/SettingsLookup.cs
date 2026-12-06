@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// The one lookup of <c>ni settings get</c>, <c>set</c>, and <c>reset</c>: finds a setting (or a stored value of a plugin that is
-/// not loaded) by name in the application settings, the profile settings, or both, applies the <c>--group</c> check, and builds
+/// The one lookup of <c>ni settings get</c>, <c>set</c>, and <c>reset</c>: finds a setting (or a stored value of a
+/// plugin that is
+/// not loaded) by name in the application settings, the profile settings, or both, applies the <c>--group</c> check,
+/// and builds
 /// the error messages. Every check happens before anything is written. Stateless; thread-safe.
 /// </summary>
 internal static class SettingsLookup
@@ -15,8 +18,10 @@ internal static class SettingsLookup
     /// <param name="Scope">The scope the setting lives in.</param>
     /// <param name="Manager">The manager of that scope.</param>
     /// <param name="Setting">The registered setting; <see langword="null"/> for an orphan.</param>
-    /// <param name="Orphan">The stored value of an unregistered setting; <see langword="null"/> for a registered setting.</param>
-    internal sealed record Match(SettingScope Scope, SettingsManager Manager, Setting? Setting, OrphanedSettingValue? Orphan);
+    /// <param name="Orphan">The stored value of an unregistered setting; <see langword="null"/> for a registered
+    /// setting.</param>
+    internal sealed record Match(SettingScope Scope, SettingsManager Manager, Setting? Setting,
+        OrphanedSettingValue? Orphan);
 
     #endregion
 
@@ -35,7 +40,8 @@ internal static class SettingsLookup
     {
         match = null;
 
-        // Step 1, the group filter: a group that no searched scope has is a typo; list the groups so the user can see the
+        // Step 1, the group filter: a group that no searched scope has is a typo; list the groups so the user can see
+        // the
         // choices. Orphans count here, so the group of a plugin that is not loaded is a valid choice.
         if (group is not null && !_Groups(session, scope).Contains(group, StringComparer.Ordinal))
         {
@@ -43,8 +49,10 @@ internal static class SettingsLookup
             return false;
         }
 
-        // Step 2, the name: collect the hits of every searched scope (a registered setting first, else a stored value of an
-        // unregistered one) so that a name present in both scopes is detected instead of silently resolving to one of them.
+        // Step 2, the name: collect the hits of every searched scope (a registered setting first, else a stored value
+        // of an
+        // unregistered one) so that a name present in both scopes is detected instead of silently resolving to one of
+        // them.
         List<Match> candidates = [];
         foreach ((SettingScope candidateScope, SettingsManager manager) in _Scopes(session, scope))
         {
@@ -54,7 +62,8 @@ internal static class SettingsLookup
             }
             else
             {
-                OrphanedSettingValue? orphan = manager.Orphans.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.Ordinal));
+                OrphanedSettingValue? orphan = manager.Orphans.FirstOrDefault(o => string.Equals(o.Name, name,
+                    StringComparison.Ordinal));
                 if (orphan is not null)
                 {
                     candidates.Add(new Match(candidateScope, manager, null, orphan));
@@ -74,7 +83,8 @@ internal static class SettingsLookup
             return false;
         }
 
-        // Step 3, the group check against the one hit: --group narrows a lookup, it never redirects it to another setting.
+        // Step 3, the group check against the one hit: --group narrows a lookup, it never redirects it to another
+        // setting.
         Match found = candidates[0];
         string actualGroup = found.Setting?.GroupName ?? found.Orphan?.GroupName ?? string.Empty;
         if (group is not null && !string.Equals(actualGroup, group, StringComparison.Ordinal))
@@ -92,14 +102,17 @@ internal static class SettingsLookup
     /// <param name="session">The plugin session.</param>
     /// <param name="scope">The scope to search; <see langword="null"/> for both.</param>
     /// <returns>One pair per searched scope.</returns>
-    internal static IReadOnlyList<(SettingScope Scope, SettingsManager Manager)> Scopes(CliPluginSession session, SettingScope? scope) =>
+    internal static IReadOnlyList<(SettingScope Scope, SettingsManager Manager)> Scopes(CliPluginSession session,
+        SettingScope? scope) =>
         _Scopes(session, scope);
 
-    /// <summary>The names of the groups (registered groups and groups of stored values) of the searched scopes.</summary>
+    /// <summary>The names of the groups (registered groups and groups of stored values) of the searched
+    /// scopes.</summary>
     /// <param name="session">The plugin session.</param>
     /// <param name="scope">The scope to search; <see langword="null"/> for both.</param>
     /// <returns>The distinct non-empty group names.</returns>
-    internal static IReadOnlyList<string> Groups(CliPluginSession session, SettingScope? scope) => _Groups(session, scope);
+    internal static IReadOnlyList<string> Groups(CliPluginSession session, SettingScope? scope) => _Groups(session,
+        scope);
 
     #endregion
 
@@ -109,7 +122,8 @@ internal static class SettingsLookup
     /// <param name="session">The plugin session.</param>
     /// <param name="scope">The scope to search; <see langword="null"/> for both.</param>
     /// <returns>One pair per searched scope.</returns>
-    private static List<(SettingScope Scope, SettingsManager Manager)> _Scopes(CliPluginSession session, SettingScope? scope)
+    private static List<(SettingScope Scope, SettingsManager Manager)> _Scopes(CliPluginSession session,
+        SettingScope? scope)
     {
         List<(SettingScope, SettingsManager)> scopes = [];
         if (scope is null or SettingScope.Application)
@@ -125,7 +139,8 @@ internal static class SettingsLookup
         return scopes;
     }
 
-    /// <summary>The distinct non-empty group names (registered and stored) of the searched scopes, ordinal comparison.</summary>
+    /// <summary>The distinct non-empty group names (registered and stored) of the searched scopes, ordinal
+    /// comparison.</summary>
     /// <param name="session">The plugin session.</param>
     /// <param name="scope">The scope to search; <see langword="null"/> for both.</param>
     /// <returns>The group names, in no particular order.</returns>
@@ -150,7 +165,8 @@ internal static class SettingsLookup
     }
 
     /// <summary>
-    /// The message for a name nobody knows: up to three close names (from both scopes, duplicates removed), or a pointer to
+    /// The message for a name nobody knows: up to three close names (from both scopes, duplicates removed), or a
+    /// pointer to
     /// the list.
     /// </summary>
     /// <param name="session">The plugin session.</param>

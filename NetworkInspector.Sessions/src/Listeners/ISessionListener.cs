@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Listeners;
 
@@ -99,7 +100,8 @@ public interface ISessionListener
     }
 
     /// <summary>
-    /// Listener was unsubscribed (explicitly, or because the session ended). Invoked at most once per listener, and also
+    /// Listener was unsubscribed (explicitly, or because the session ended). Invoked at most once per listener, and
+    /// also
     /// when an earlier callback threw. No further callbacks will follow.
     /// </summary>
     void OnUnsubscribed()

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Widgets;
 
 /// <summary>One text part of a widget's status line.</summary>
-/// <param name="Text">The text, shown as text only (never markup); a line wider than its row ends with an ellipsis.</param>
+/// <param name="Text">The text, shown as text only (never markup); a line wider than its row ends with an
+/// ellipsis.</param>
 /// <param name="Tooltip">The part's tooltip on hover, keyboard focus, and long press, or null for none.</param>
 /// <seealso cref="WidgetStatus"/>
 public sealed record WidgetStatusPart(string Text, string? Tooltip = null)
@@ -13,19 +15,26 @@ public sealed record WidgetStatusPart(string Text, string? Tooltip = null)
     public string Text { get; init; } = Text ?? throw new ArgumentNullException(nameof(Text));
 }
 
-/// <summary>What a widget's status line shows: a state, drawn as a dot and a word (<see cref="StatusState.None"/> draws neither), and
-/// text parts in order, joined by <c> · </c>. Information only: nothing in the line reacts to a click or a key.</summary>
+/// <summary>What a widget's status line shows: a state, drawn as a dot and a word (<see cref="StatusState.None"/> draws
+/// neither), and
+/// text parts in order, joined by <c> · </c>. Information only: nothing in the line reacts to a click or a
+/// key.</summary>
 /// <param name="State">The state.</param>
-/// <param name="Parts">The parts in order; keep the list unchanged after the set (it is shown as given, not copied).</param>
-/// <example><code>new WidgetStatus(StatusState.Busy, [new("counting"), new("3 of 10", "Steps counted so far")])</code></example>
+/// <param name="Parts">The parts in order; keep the list unchanged after the set (it is shown as given, not
+/// copied).</param>
+/// <example><code>
+/// new WidgetStatus(StatusState.Busy, [new("counting"), new("3 of 10", "Steps counted so far")])
+/// </code></example>
 /// <seealso cref="WidgetStatuses"/>
 public sealed record WidgetStatus(StatusState State, IReadOnlyList<WidgetStatusPart> Parts)
 {
     /// <summary>The parts in order.</summary>
     /// <exception cref="ArgumentNullException">The list is null.</exception>
-    public IReadOnlyList<WidgetStatusPart> Parts { get; init; } = Parts ?? throw new ArgumentNullException(nameof(Parts));
+    public IReadOnlyList<WidgetStatusPart> Parts { get; init; } = Parts ?? throw new ArgumentNullException(nameof(
+        Parts));
 
-    /// <summary>The line as one text: the state word, then the parts, joined by <c> · </c>; for the detached placeholder.</summary>
+    /// <summary>The line as one text: the state word, then the parts, joined by <c> · </c>; for the detached
+    /// placeholder.</summary>
     /// <param name="stateWord">The state word in the window language, or null for none.</param>
     /// <returns>The text; empty for a line without word and parts.</returns>
     internal string ToText(string? stateWord)
@@ -45,23 +54,31 @@ public sealed record WidgetStatus(StatusState State, IReadOnlyList<WidgetStatusP
     }
 }
 
-/// <summary>Sets the status line of a widget by its id, for every window that shows it: the application's and its services' way to
-/// tell what a widget does (the widget's own view uses <see cref="WidgetView{TState}.SetStatus"/>). Injectable, and reachable at build
+/// <summary>Sets the status line of a widget by its id, for every window that shows it: the application's and its
+/// services' way to
+/// tell what a widget does (the widget's own view uses <see cref="WidgetView{TState}.SetStatus"/>). Injectable, and
+/// reachable at build
 /// as <see cref="WidgetBuilder.Statuses"/>.</summary>
 /// <remarks>
-/// <para>Thread-safe: any thread, any rate. A set stores the caller's value in the widget's latest-wins slot (one volatile write)
-/// and signals the windows, whose lines repaint at most ten times per second; the widget's body never renders for a status. Cost:
-/// one scan of the dashboard's columns (bounded by <c>ui.widgets</c>) and no allocation besides the caller's value.</para>
-/// <para>Also the route of <c>dashboard.read</c> (<c>status</c> per widget) and <c>widget.setStatus</c>, so the application and agents
+/// <para>Thread-safe: any thread, any rate. A set stores the caller's value in the widget's latest-wins slot (one
+/// volatile write)
+/// and signals the windows, whose lines repaint at most ten times per second; the widget's body never renders for a
+/// status. Cost:
+/// one scan of the dashboard's columns (bounded by <c>ui.widgets</c>) and no allocation besides the caller's
+/// value.</para>
+/// <para>Also the route of <c>dashboard.read</c> (<c>status</c> per widget) and <c>widget.setStatus</c>, so the
+/// application and agents
 /// meet the same refusals.</para>
 /// </remarks>
 /// <example><code>
-/// statuses.TrySet(widgetId, new WidgetStatus(StatusState.Busy, [new("counting"), new("3 of 10", "Steps counted so far")]), out _);
+/// statuses.TrySet(widgetId, new WidgetStatus(StatusState.Busy, [new("counting"), new("3 of 10", "Steps counted so
+/// far")]), out _);
 /// </code></example>
 /// <seealso cref="WidgetStatus"/>
 public sealed class WidgetStatuses : IWidgetStatusRoute
 {
-    /// <summary>The registrations: the run's composition (the dashboard and the widget types) and the status board.</summary>
+    /// <summary>The registrations: the run's composition (the dashboard and the widget types) and the status
+    /// board.</summary>
     private readonly WebRegistrations _Web;
 
     /// <summary>Creates the statuses of one application.</summary>
@@ -71,7 +88,8 @@ public sealed class WidgetStatuses : IWidgetStatusRoute
     /// <summary>Sets a widget's status line for every window that shows it.</summary>
     /// <param name="widget">The widget.</param>
     /// <param name="status">The status.</param>
-    /// <param name="problem">Why not: the run has not started, the widget does not exist (closed or never created), its type is not
+    /// <param name="problem">Why not: the run has not started, the widget does not exist (closed or never created), its
+    /// type is not
     /// loaded, or its type has no status line.</param>
     /// <returns><see langword="true"/> when set.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="status"/> is null.</exception>
@@ -92,7 +110,8 @@ public sealed class WidgetStatuses : IWidgetStatusRoute
     /// <param name="code">The error code of a refusal: <c>NotFound</c> or <c>InvalidState</c>.</param>
     /// <param name="problem">The sentence of a refusal.</param>
     /// <returns><see langword="true"/> when it can.</returns>
-    /// <remarks>Perf: a loop over the layout's columns, no allocation; the columns are an immutable snapshot of one read.</remarks>
+    /// <remarks>Perf: a loop over the layout's columns, no allocation; the columns are an immutable snapshot of one
+    /// read.</remarks>
     private bool _TryCheck(WidgetId widget, out CommandErrorCode code, [NotNullWhen(false)] out string? problem)
     {
         if (_Web.Composition is not { } composition)
@@ -153,7 +172,8 @@ public sealed class WidgetStatuses : IWidgetStatusRoute
     }
 
     /// <inheritdoc/>
-    bool IWidgetStatusRoute.TrySet(WidgetId widget, WidgetStatusItem status, [NotNullWhen(false)] out CommandError? error)
+    bool IWidgetStatusRoute.TrySet(WidgetId widget, WidgetStatusItem status, [NotNullWhen(
+        false)] out CommandError? error)
     {
         ArgumentNullException.ThrowIfNull(status);
         if (!_TryCheck(widget, out CommandErrorCode code, out string? problem))
@@ -165,7 +185,8 @@ public sealed class WidgetStatuses : IWidgetStatusRoute
         // The definition checked the word and the texts; an unknown word here is a caller that skipped it.
         if (!TryParseState(status.State, out StatusState state))
         {
-            error = new CommandError(CommandErrorCode.InvalidParameters, Invariant($"The state '{WebMessages.Clip(status.State ?? string.Empty)}' is unknown."),
+            error = new CommandError(CommandErrorCode.InvalidParameters, Invariant(
+                $"The state '{WebMessages.Clip(status.State ?? string.Empty)}' is unknown."),
                 "state");
             return false;
         }

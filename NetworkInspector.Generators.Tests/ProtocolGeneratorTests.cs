@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators.Tests;
 
@@ -51,8 +52,9 @@ internal sealed class ProtocolGeneratorTests
         GeneratorDriverRunResult result = RunGenerator(source);
         string generated = GetFirstGeneratedSource(result);
 
-        // Sync: the constants _GloSettingsRegistrar and _GloEnumMetadata of the generator name the namespace of the settings library;
-        // the generated code of the shipped protocols compiles against that library, and a type in another namespace fails only there.
+        // Sync: the constants _GloSettingsRegistrar and _GloEnumMetadata of the generator name the namespace of the
+        // settings library; the generated code of the shipped protocols compiles against that library, and a type in
+        // another namespace fails only there.
         await Assert.That(generated).Contains("global::NetworkInspector.Settings.SettingsRegistrar");
         await Assert.That(generated).Contains("global::NetworkInspector.Settings.EnumSettingMetadata");
         await Assert.That(generated).DoesNotContain("NetworkInspector.Core.Settings");
@@ -741,11 +743,13 @@ internal sealed class ProtocolGeneratorTests
 
         bool extractionCached = runResult.TrackedSteps[ProtocolGenerator.TrackingNames.ProtocolInfo]
             .SelectMany(static step => step.Outputs)
-            .All(static output => output.Reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged);
+            .All(static output => output.Reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason
+                .Unchanged);
 
         bool filteredCached = runResult.TrackedSteps[ProtocolGenerator.TrackingNames.FilteredProtocolInfo]
             .SelectMany(static step => step.Outputs)
-            .All(static output => output.Reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged);
+            .All(static output => output.Reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason
+                .Unchanged);
 
         await Assert.That(extractionCached).IsTrue()
             .Because("ProtocolInfo extraction must be cached when no [Protocol] type changes");
@@ -778,7 +782,8 @@ internal sealed class ProtocolGeneratorTests
 
         bool extractionCached = runResult.TrackedSteps[ProtocolGenerator.TrackingNames.ProtocolInfo]
             .SelectMany(static step => step.Outputs)
-            .All(static output => output.Reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged);
+            .All(static output => output.Reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason
+                .Unchanged);
 
         await Assert.That(extractionCached).IsTrue()
             .Because("equivalent compilations must yield cached extraction outputs");

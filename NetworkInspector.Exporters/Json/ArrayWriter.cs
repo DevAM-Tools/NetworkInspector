@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Json;
 
@@ -9,12 +10,16 @@ namespace NetworkInspector.Exporters.Json;
 /// file as a whole is a single JSON document, not NDJSON; each object on its own line is easy to grep and diff.
 /// <para>
 /// Packet keys: <c>id</c>, <c>timestamp</c> (nanoseconds since the Unix epoch; values exceed 2^53, so consumers that
-/// parse JSON numbers as IEEE doubles lose precision), <c>info</c> (omitted when empty), <c>frame_bytes</c> (only when the export
-/// asks for frames: the frame as standard Base64), <c>buffers</c> (only when the export asks for buffers and the packet has an
-/// additional buffer: <c>[{"index":n,"bytes":"&lt;Base64&gt;"}]</c> in ascending index order), <c>fields</c> (omitted when the
+/// parse JSON numbers as IEEE doubles lose precision), <c>info</c> (omitted when empty), <c>frame_bytes</c> (only when
+/// the export
+/// asks for frames: the frame as standard Base64), <c>buffers</c> (only when the export asks for buffers and the packet
+/// has an
+/// additional buffer: <c>[{"index":n,"bytes":"&lt;Base64&gt;"}]</c> in ascending index order), <c>fields</c> (omitted
+/// when the
 /// packet has no fields).
 /// Field keys: <c>field_id</c>, <c>name</c>, <c>ui_name</c>, <c>type</c> (these three only for registered fields),
-/// <c>value</c> (omitted for fields without a value), <c>custom_representation</c>, <c>custom_text</c> (both only when the
+/// <c>value</c> (omitted for fields without a value), <c>custom_representation</c>, <c>custom_text</c> (both only when
+/// the
 /// export asks for them and the dissector set one; an empty text is <c>""</c>), <c>children</c>.
 /// </para>
 /// <para>
@@ -30,18 +35,23 @@ internal static class ArrayWriter
     /// </summary>
     /// <param name="packet">The packet to serialize.</param>
     /// <param name="buffer">Target output buffer.</param>
-    /// <param name="includeInfo">Whether the <c>info</c> key (the packet summary text) is written; it is also omitted when empty.</param>
-    /// <param name="includeCustomText">Whether the <c>custom_text</c> key is written; when <see langword="false"/> no text is read.</param>
+    /// <param name="includeInfo">Whether the <c>info</c> key (the packet summary text) is written; it is also omitted
+    /// when empty.</param>
+    /// <param name="includeCustomText">Whether the <c>custom_text</c> key is written; when <see langword="false"/> no
+    /// text is read.</param>
     /// <param name="includeCustomRepresentation">
     /// Whether the <c>custom_representation</c> key is written; when <see langword="false"/> no representation is read.
     /// </param>
-    /// <param name="includeFrameBytes">Whether the <c>frame_bytes</c> key (the frame as standard Base64) is written.</param>
+    /// <param name="includeFrameBytes">Whether the <c>frame_bytes</c> key (the frame as standard Base64) is
+    /// written.</param>
     /// <param name="includeBuffers">
-    /// Whether the <c>buffers</c> key (the additional packet buffers as Base64 records) is written; the key is omitted for a packet
+    /// Whether the <c>buffers</c> key (the additional packet buffers as Base64 records) is written; the key is omitted
+    /// for a packet
     /// without additional buffers.
     /// </param>
     /// <exception cref="InvalidOperationException">
-    /// The packet has no field tree (a skip packet), or a buffer inside its buffer count is missing (a broken invariant).
+    /// The packet has no field tree (a skip packet), or a buffer inside its buffer count is missing (a broken
+    /// invariant).
     /// </exception>
     internal static void WritePacket(
         Packet packet,
@@ -132,9 +142,12 @@ internal static class ArrayWriter
     /// </summary>
     /// <param name="field">The field to write.</param>
     /// <param name="buffer">Target output buffer.</param>
-    /// <param name="includeCustomText">Whether the <c>custom_text</c> key is written (only when the field has a text).</param>
-    /// <param name="includeCustomRepresentation">Whether the <c>custom_representation</c> key is written (only when the value has one).</param>
-    private static void _WriteFieldFlat(Field field, ref PooledBuffer buffer, bool includeCustomText, bool includeCustomRepresentation)
+    /// <param name="includeCustomText">Whether the <c>custom_text</c> key is written (only when the field has a
+    /// text).</param>
+    /// <param name="includeCustomRepresentation">Whether the <c>custom_representation</c> key is written (only when the
+    /// value has one).</param>
+    private static void _WriteFieldFlat(Field field, ref PooledBuffer buffer, bool includeCustomText,
+        bool includeCustomRepresentation)
     {
         buffer.WriteByte((byte)'{');
 
@@ -164,8 +177,10 @@ internal static class ArrayWriter
             JsonHelpers.WriteFieldValue(ref buffer, value);
         }
 
-        // "custom_representation" / "custom_text": written only when the export asks for them and the dissector set them; an
-        // absent text is an absent key (EXPORTER_GUIDE § Rebuilding the display line), an empty one is "". A switched-off text is
+        // "custom_representation" / "custom_text": written only when the export asks for them and the dissector set
+        // them; an
+        // absent text is an absent key (EXPORTER_GUIDE § Rebuilding the display line), an empty one is "". A
+        // switched-off text is
         // not even read (reading can complete a deferred text).
         if (includeCustomRepresentation && !value.CustomRepresentation.IsNull)
         {

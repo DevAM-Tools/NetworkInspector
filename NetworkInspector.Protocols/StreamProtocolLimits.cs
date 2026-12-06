@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -31,7 +32,8 @@ internal static class StreamProtocolLimits
     /// <summary>The registered protocol limits, in deterministic registration order.</summary>
     internal static ReadOnlySpan<LimitDefinition> All => _Definitions;
 
-    private static readonly LimitDefinition[] _Definitions = [HttpMessage, HttpBuffer, TlsMessage, TlsBuffer, Http2Buffer, Http2Headers];
+    private static readonly LimitDefinition[] _Definitions = [HttpMessage, HttpBuffer, TlsMessage, TlsBuffer,
+        Http2Buffer, Http2Headers];
 
     /// <summary>Declares the per-message protection for one protocol.</summary>
     private static LimitDefinition _Message(string key, string protocol, int defaultSize) =>

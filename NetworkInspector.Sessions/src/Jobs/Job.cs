@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Jobs;
 
 /// <summary>
-/// One session job: a blocking job of the session's <see cref="GenericJobManager"/> plus the session facts the library does not
-/// know — the stack binding and generation, the failure's exception object, and the session end reason. Thread-safe: every
-/// member may be called from any thread; state comes from the manager's handle (atomic) and from interlocked fields here.
+/// One session job: a blocking job of the session's <see cref="GenericJobManager"/> plus the session facts the library
+/// does not
+/// know — the stack binding and generation, the failure's exception object, and the session end reason. Thread-safe:
+/// every
+/// member may be called from any thread; state comes from the manager's handle (atomic) and from interlocked fields
+/// here.
 /// </summary>
 /// <remarks>
-/// The manager owns the thread, the cancellation token, the times, and the state machine (pending, running, one end state).
-/// This type keeps the internal API the session calls since before the jobs library existed, so the restart, shutdown, and
+/// The manager owns the thread, the cancellation token, the times, and the state machine (pending, running, one end
+/// state).
+/// This type keeps the internal API the session calls since before the jobs library existed, so the restart, shutdown,
+/// and
 /// unsubscribe algorithms of <see cref="Session"/> are unchanged.
 /// Architecture: docs/architecture.md § Sessions.
 /// </remarks>
@@ -18,10 +24,14 @@ internal sealed class Job : IDisposable
 {
     #region Identity and configuration
 
-    /// <summary>The longest name the manager accepts. Sync: NetworkInspector.Jobs JobManager._MaxNameLength (1 to 200 characters).</summary>
+    /// <summary>
+    /// The longest name the manager accepts. Sync: NetworkInspector.Jobs JobManager._MaxNameLength (1 to 200
+    /// characters).
+    /// </summary>
     private const int _ManagerNameLength = 200;
 
-    /// <summary>The kind of every session job; the manager names the thread <c>session-job-{id}-{name}</c> from it.</summary>
+    /// <summary>The kind of every session job; the manager names the thread <c>session-job-{id}-{name}</c> from
+    /// it.</summary>
     /// <remarks>Sync: SessionRestartEventTests checks the thread-name prefix <c>session-job-</c>.</remarks>
     private const string _Kind = "session-job";
 
@@ -65,7 +75,8 @@ internal sealed class Job : IDisposable
 
     /// <summary>Creates a pending job; nothing runs until <see cref="TryStart"/>.</summary>
     /// <param name="id">The session's id of the job.</param>
-    /// <param name="uiName">User-visible name; any length (the manager gets a display copy, see <see cref="_DisplayName"/>).</param>
+    /// <param name="uiName">User-visible name; any length (the manager gets a display copy, see
+    /// <see cref="_DisplayName"/>).</param>
     /// <param name="description">Human-readable description.</param>
     /// <param name="binding">Whether a restart ends this job.</param>
     /// <param name="generation">The session generation the job was created in; -1 for an independent job.</param>
@@ -97,15 +108,18 @@ internal sealed class Job : IDisposable
     /// <summary>Whether a restart ends this job.</summary>
     internal JobStackBinding Binding { get; }
 
-    /// <summary>The session generation the job was created in; -1 for an <see cref="JobStackBinding.Independent"/> job.</summary>
+    /// <summary>The session generation the job was created in; -1 for an <see cref="JobStackBinding.Independent"/>
+    /// job.</summary>
     internal int Generation { get; }
 
     /// <summary>
-    /// The manager of one session: no trimming (<c>jobs.endedKept</c> off), because the session's registry decides when a job
+    /// The manager of one session: no trimming (<c>jobs.endedKept</c> off), because the session's registry decides when
+    /// a job
     /// leaves and <see cref="Forget"/> removes it from the manager then.
     /// </summary>
     /// <returns>A new manager on the system clock.</returns>
-    /// <exception cref="InvalidOperationException">The limit refused off (a broken invariant: every limit allows off).</exception>
+    /// <exception cref="InvalidOperationException">The limit refused off (a broken invariant: every limit allows
+    /// off).</exception>
     internal static GenericJobManager CreateManager()
     {
         LimitWriter endedKept = new(JobsLimits.EndedKept);
@@ -121,7 +135,8 @@ internal sealed class Job : IDisposable
 
     #region Start
 
-    /// <summary>CAS guard 0/1: only the first caller of <see cref="TryStart"/> starts (TryAddListener and Shutdown may race).</summary>
+    /// <summary>CAS guard 0/1: only the first caller of <see cref="TryStart"/> starts (TryAddListener and Shutdown may
+    /// race).</summary>
     private volatile int _StartAttempted;
 
     /// <summary>The manager's handle once started; Interlocked.Exchange to publish, Volatile.Read to read.</summary>
@@ -138,10 +153,12 @@ internal sealed class Job : IDisposable
     }
 
     /// <summary>
-    /// Starts the job as a blocking job of the manager. The first call starts it; later calls return <see langword="true"/>.
+    /// Starts the job as a blocking job of the manager. The first call starts it; later calls return
+    /// <see langword="true"/>.
     /// A thread that could not be started is recorded (status Failed, <see cref="FailureException"/>) and returned.
     /// </summary>
-    /// <param name="failure">The exception standing for the failed thread start; <see langword="null"/> on success.</param>
+    /// <param name="failure">The exception standing for the failed thread start; <see langword="null"/> on
+    /// success.</param>
     /// <returns><see langword="false"/> only when this call tried to start the thread and failed.</returns>
     internal bool TryStart([NotNullWhen(false)] out Exception? failure)
     {
@@ -165,15 +182,18 @@ internal sealed class Job : IDisposable
             return false;
         }
 
-        // Invariant: publish the handle with a full fence, then read the cancel flag. Cancel does the mirror (flag with a full
-        // fence, then the handle), so at least one side sees the other and a cancel that came before the start is not lost.
+        // Invariant: publish the handle with a full fence, then read the cancel flag. Cancel does the mirror (flag with
+        // a full
+        // fence, then the handle), so at least one side sees the other and a cancel that came before the start is not
+        // lost.
         _ = Interlocked.Exchange(ref _Handle, handle);
         if (Volatile.Read(ref _CancelRequested) != 0)
         {
             _ = _Jobs.TryCancel(handle.Id, _ToGeneric(EndReason), out _);
         }
 
-        // The manager ends a job Failed when its thread cannot be started; the work never ran, so _Thread is still null.
+        // The manager ends a job Failed when its thread cannot be started; the work never ran, so _Thread is still
+        // null.
         if (handle.State == GenericJobState.Failed && _Thread is null)
         {
             GenericJobSnapshot snapshot = handle.Read();
@@ -192,7 +212,8 @@ internal sealed class Job : IDisposable
     }
 
     /// <summary>
-    /// The name the manager gets: the session name when it fits 1 to 200 characters; "session job" for an empty or white-space
+    /// The name the manager gets: the session name when it fits 1 to 200 characters; "session job" for an empty or
+    /// white-space
     /// name; else the first 199 characters (198 when the 199th is a high surrogate) and "…". The full name stays in
     /// <see cref="UiName"/>; the manager's copy is a display copy only (a display rule, not a limit).
     /// </summary>
@@ -221,7 +242,8 @@ internal sealed class Job : IDisposable
     }
 
     /// <summary>
-    /// Sets the completion event and reports the end status when the manager completes the job. The continuation runs after the
+    /// Sets the completion event and reports the end status when the manager completes the job. The continuation runs
+    /// after the
     /// end state is published (Completion contract), on the pool.
     /// </summary>
     /// <param name="handle">The manager's handle of this job.</param>
@@ -232,7 +254,8 @@ internal sealed class Job : IDisposable
         TaskContinuationOptions.ExecuteSynchronously,
         TaskScheduler.Default);
 
-    /// <summary>Publishes the terminal subscription state before releasing waiters. A late completion also removes a disposed job.</summary>
+    /// <summary>Publishes the terminal subscription state before releasing waiters. A late completion also removes a
+    /// disposed job.</summary>
     private void _OnEnded()
     {
         _Work = null;
@@ -264,11 +287,13 @@ internal sealed class Job : IDisposable
     /// <summary>The exception of a failed job (original object).</summary>
     private volatile Exception? _FailureException;
 
-    /// <summary>Whether the calling thread runs this job's work; used to refuse a restart from a stack-bound job's own thread.</summary>
+    /// <summary>Whether the calling thread runs this job's work; used to refuse a restart from a stack-bound job's own
+    /// thread.</summary>
     internal bool IsCurrentThread => ReferenceEquals(_Thread, Thread.CurrentThread);
 
     /// <summary>
-    /// The blocking work the manager runs: records the thread, applies a cancel that came before the start, runs the session
+    /// The blocking work the manager runs: records the thread, applies a cancel that came before the start, runs the
+    /// session
     /// work, and stores the session end reason before the manager publishes the end state.
     /// </summary>
     /// <param name="context">The library context of this job.</param>
@@ -277,7 +302,8 @@ internal sealed class Job : IDisposable
         // Published before the work's first instruction: a restart called from this thread must recognize it.
         _Thread = Thread.CurrentThread;
 
-        // A cancel that came before the start (shutdown and restart cancel pending jobs, then start them so they reach an end
+        // A cancel that came before the start (shutdown and restart cancel pending jobs, then start them so they reach
+        // an end
         // state) fires the token now, before the work runs: the work starts with a cancelled token, as it always did.
         if (Volatile.Read(ref _CancelRequested) != 0)
         {
@@ -291,14 +317,17 @@ internal sealed class Job : IDisposable
         }
         catch (OperationCanceledException) when (context.Cancellation.IsCancellationRequested)
         {
-            // A cancel that carried no reason is a user cancel. The manager turns the rethrown exception into Cancelled.
+            // A cancel that carried no reason is a user cancel. The manager turns the rethrown exception into
+            // Cancelled.
             SetEndReason(JobEndReason.UserCancelled);
             throw;
         }
         catch (Exception exception)
         {
-            // Pass-through, not a boundary: the session keeps the exception object for JobInfo.FailureException; the manager,
-            // the real boundary, records Failed with its one-line reason. Failed overwrites an earlier requested reason.
+            // Pass-through, not a boundary: the session keeps the exception object for JobInfo.FailureException; the
+            // manager,
+            // the real boundary, records Failed with its one-line reason. Failed overwrites an earlier requested
+            // reason.
             _FailureException = exception;
             _ = Interlocked.Exchange(ref _EndReason, (int)JobEndReason.Failed);
             throw;
@@ -310,7 +339,8 @@ internal sealed class Job : IDisposable
     #region Cancel and end reason
 
     /// <summary>
-    /// Why the job ends (<see cref="JobEndReason"/> as int); first wins by CompareExchange, Failed by Exchange. Stored before the
+    /// Why the job ends (<see cref="JobEndReason"/> as int); first wins by CompareExchange, Failed by Exchange. Stored
+    /// before the
     /// manager publishes the end state, so a snapshot that sees Cancelled already sees who cancelled.
     /// </summary>
     private volatile int _EndReason = (int)JobEndReason.None;
@@ -320,7 +350,8 @@ internal sealed class Job : IDisposable
 
     /// <summary>Requests the end of the job; reason first, then the token.</summary>
     /// <param name="reason">Why the job is ended; must not be <see cref="JobEndReason.None"/>.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="reason"/> is <see cref="JobEndReason.None"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="reason"/> is
+    /// <see cref="JobEndReason.None"/>.</exception>
     internal void Cancel(JobEndReason reason)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(reason, JobEndReason.None);
@@ -329,7 +360,8 @@ internal sealed class Job : IDisposable
     }
 
     /// <summary>
-    /// Requests the end without recording a reason (the work's thread then records a user cancel). Thread-safe; safe after
+    /// Requests the end without recording a reason (the work's thread then records a user cancel). Thread-safe; safe
+    /// after
     /// <see cref="Dispose"/> and before <see cref="TryStart"/> (the start applies it).
     /// </summary>
     internal void Cancel()
@@ -368,14 +400,17 @@ internal sealed class Job : IDisposable
     /// <summary>The progress before the start: count 0, total unknown, no fraction, no rate.</summary>
     private static readonly JobProgressSnapshot _NoProgress = new(null, null, 0, -1, 0);
 
-    /// <summary>Pending until started; Running once the work's thread runs; then the manager's state, mapped one to one.</summary>
+    /// <summary>Pending until started; Running once the work's thread runs; then the manager's state, mapped one to
+    /// one.</summary>
     internal JobStatus Status
     {
         get
         {
             // Invariant: the work can start before TryStart publishes the handle (the manager dispatches inside
-            // TryStartBlocking). A job whose thread already runs reads Running then, as it did when Running was published
-            // before the thread started; the self-restart guard of the session relies on it (Running and IsCurrentThread).
+            // TryStartBlocking). A job whose thread already runs reads Running then, as it did when Running was
+            // published
+            // before the thread started; the self-restart guard of the session relies on it (Running and
+            // IsCurrentThread).
             GenericJobHandle? handle = Volatile.Read(ref _Handle);
             if (handle is null)
             {
@@ -396,7 +431,8 @@ internal sealed class Job : IDisposable
     }
 
     /// <summary>
-    /// Why the job ended; <see cref="JobEndReason.None"/> while pending or running. Stored by the work before the manager's end
+    /// Why the job ended; <see cref="JobEndReason.None"/> while pending or running. Stored by the work before the
+    /// manager's end
     /// state; a failed thread start (the only end without the work) reads as <see cref="JobEndReason.Failed"/>.
     /// </summary>
     internal JobEndReason EndReason
@@ -413,7 +449,8 @@ internal sealed class Job : IDisposable
         }
     }
 
-    /// <summary>When the job became Running (manager clock); <see langword="null"/> before. Allocates one snapshot.</summary>
+    /// <summary>When the job became Running (manager clock); <see langword="null"/> before. Allocates one
+    /// snapshot.</summary>
     internal DateTimeOffset? StartTime => Volatile.Read(ref _Handle)?.Read().Started;
 
     /// <summary>When the job ended; <see langword="null"/> before. Allocates one snapshot.</summary>
@@ -431,7 +468,8 @@ internal sealed class Job : IDisposable
     /// <summary>The exception of a failed job (original object; may hold internal details).</summary>
     internal Exception? FailureException => _FailureException;
 
-    /// <summary>The job's progress; the empty snapshot (total -1) before the start. Allocates one snapshot after the start.</summary>
+    /// <summary>The job's progress; the empty snapshot (total -1) before the start. Allocates one snapshot after the
+    /// start.</summary>
     internal JobProgressSnapshot Progress
     {
         get
@@ -458,7 +496,8 @@ internal sealed class Job : IDisposable
 
     /// <summary>Blocks until the job ended or the timeout passed.</summary>
     /// <param name="timeout">The longest wait.</param>
-    /// <returns><see langword="true"/> when the job ended; also when it ended during a wait that timed out before the event was set.</returns>
+    /// <returns><see langword="true"/> when the job ended; also when it ended during a wait that timed out before the
+    /// event was set.</returns>
     internal bool Join(TimeSpan timeout)
     {
         long start = Stopwatch.GetTimestamp();
@@ -479,7 +518,8 @@ internal sealed class Job : IDisposable
         }
     }
 
-    /// <summary>Removes an ended job from the manager's list; a job that is still pending or running stays listed (the refusal is the answer).</summary>
+    /// <summary>Removes an ended job from the manager's list; a job that is still pending or running stays listed (the
+    /// refusal is the answer).</summary>
     internal void Forget()
     {
         GenericJobHandle? handle = Volatile.Read(ref _Handle);
@@ -489,7 +529,8 @@ internal sealed class Job : IDisposable
         }
     }
 
-    /// <summary>Releases the manager registration after completion. Retained public handles can still join the job.</summary>
+    /// <summary>Releases the manager registration after completion. Retained public handles can still join the
+    /// job.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _DisposedFlag, 1) != 0)
@@ -503,7 +544,8 @@ internal sealed class Job : IDisposable
     /// <summary>Whether a status is an end state.</summary>
     /// <param name="status">The status.</param>
     /// <returns><see langword="true"/> for Completed, Cancelled, and Failed.</returns>
-    private static bool _IsTerminal(JobStatus status) => status is JobStatus.Completed or JobStatus.Cancelled or JobStatus.Failed;
+    private static bool _IsTerminal(JobStatus status) => status is JobStatus.Completed or JobStatus
+        .Cancelled or JobStatus.Failed;
 
     #endregion
 }

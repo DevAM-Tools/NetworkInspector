@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Index;
 
@@ -63,7 +64,8 @@ internal sealed class EagerIndexGroupRegistrationTests
             TlsExtensionType.Alpn, TlsRecordLayer.BuildAlpnExtensionBody("h2", "http/1.1"));
 
         byte[] supportedVersions = TlsRecordLayer.BuildExtension(
-            TlsExtensionType.SupportedVersions, TlsRecordLayer.BuildSupportedVersionsExtensionBody(TlsRecordLayer.Tls13));
+            TlsExtensionType.SupportedVersions, TlsRecordLayer.BuildSupportedVersionsExtensionBody(TlsRecordLayer
+                .Tls13));
 
         // key_share (ClientHello form): 2-byte client_shares length + entry (group 0x001D, key length 2, key bytes).
         byte[] keyShare = TlsRecordLayer.BuildExtension(
@@ -167,10 +169,12 @@ internal sealed class EagerIndexGroupRegistrationTests
 
     /// <summary>Ethernet + IPv4 + UDP 30490 carrying one plain SOME/IP request with a payload.</summary>
     private static byte[] _BuildSomeIpRequestFrame() =>
-        FrameBuilderTestExtensions.WrapRawUdp(SomeIpBytes.Message(0x1234, 0x0042, [1, 2, 3, 4], messageType: 0x20), 40000, 30490);
+        FrameBuilderTestExtensions.WrapRawUdp(SomeIpBytes.Message(0x1234, 0x0042, [1, 2, 3, 4], messageType: 0x20),
+            40000, 30490);
 
     /// <summary>
-    /// One SOME/IP datagram with every header-level diagnostic: a length below the minimum, a message of an unknown protocol
+    /// One SOME/IP datagram with every header-level diagnostic: a length below the minimum, a message of an unknown
+    /// protocol
     /// version, a message cut off by the datagram, and the group of the payload of a plain message in front.
     /// </summary>
     private static byte[] _BuildSomeIpBundleWithFaultsFrame() =>
@@ -190,7 +194,8 @@ internal sealed class EagerIndexGroupRegistrationTests
         IPv6Layer ip = new(IPv6Address.FromBytes(_V6Src), IPv6Address.FromBytes(_V6Dst));
         IPv6FragmentExtensionLayer frag = new(identification: 0x12345678u);
         UdpLayer udp = new(1234, 5678);
-        return FrameStack.Start(eth).Then(ip).Then(frag).Then(udp).CreateWithFixedValues().EmitFrame([0xDE, 0xAD, 0xBE, 0xEF]);
+        return FrameStack.Start(eth).Then(ip).Then(frag).Then(udp).CreateWithFixedValues().EmitFrame([0xDE, 0xAD, 0xBE,
+            0xEF]);
     }
 
     /// <summary>Ethernet + IPv6 + ICMPv6 Router Solicitation (type-only NDP message).</summary>
@@ -238,7 +243,8 @@ internal sealed class EagerIndexGroupRegistrationTests
 
         List<byte> payload = new(160);
         byte[] header = new byte[DnsPayloadBuilder.HeaderSize];
-        DnsPayloadBuilder.WriteHeader(header, id: 0x4242, flags: 0x8180, qdCount: 1, anCount: 4, nsCount: 0, arCount: 1);
+        DnsPayloadBuilder.WriteHeader(header, id: 0x4242, flags: 0x8180, qdCount: 1, anCount: 4, nsCount: 0,
+            arCount: 1);
         payload.AddRange(header);
 
         // Question: example.com IN A
@@ -247,7 +253,8 @@ internal sealed class EagerIndexGroupRegistrationTests
         _AppendU16(payload, DnsPayloadBuilder.ClassIn);
 
         // DS (type 43): Key Tag(2) + Algorithm(1) + Digest Type(1) + Digest — RDLENGTH 8 (>= 4).
-        _AppendRr(payload, ownerPtr, 43, DnsPayloadBuilder.ClassIn, 3600, [0x12, 0x34, 0x08, 0x02, 0xAA, 0xBB, 0xCC, 0xDD]);
+        _AppendRr(payload, ownerPtr, 43, DnsPayloadBuilder.ClassIn, 3600, [0x12, 0x34, 0x08, 0x02, 0xAA, 0xBB, 0xCC,
+            0xDD]);
 
         // RRSIG (type 46): 18-byte fixed header + signer's name (root) + signature — RDLENGTH 23 (>= 18).
         byte[] rrsig = new byte[18 + 1 + 4];
@@ -275,7 +282,8 @@ internal sealed class EagerIndexGroupRegistrationTests
     }
 
     /// <summary>Appends one resource record (owner name, type, class, TTL, RDLENGTH, RDATA) to the payload.</summary>
-    private static void _AppendRr(List<byte> buffer, ReadOnlySpan<byte> ownerName, ushort type, ushort cls, uint ttl, ReadOnlySpan<byte> rdata)
+    private static void _AppendRr(List<byte> buffer, ReadOnlySpan<byte> ownerName, ushort type, ushort cls, uint ttl,
+        ReadOnlySpan<byte> rdata)
     {
         foreach (byte b in ownerName)
         {
@@ -471,8 +479,10 @@ internal sealed class EagerIndexGroupRegistrationTests
             }
 
             _ = materializedGroups.Add(groupId.Value);
-            string fieldName = stack.GetField(field.FieldId)?.Name ?? field.FieldId.Value.ToString(CultureInfo.InvariantCulture);
-            string groupName = stack.GetIndexGroup(groupId)?.Name ?? groupId.Value.ToString(CultureInfo.InvariantCulture);
+            string fieldName = stack.GetField(field.FieldId)?.Name ?? field.FieldId.Value.ToString(CultureInfo
+                .InvariantCulture);
+            string groupName = stack.GetIndexGroup(groupId)?.Name ?? groupId.Value.ToString(CultureInfo
+                .InvariantCulture);
             await Assert.That(eagerGroups.Contains(groupId.Value)).IsTrue()
                 .Because(Invariant($"emitted field '{fieldName}' has index group '{groupName}' ({groupId.Value}), ") +
                     Invariant($"which must be recorded eagerly during ParseFrameIndexed (not only on materialization)"));
@@ -484,7 +494,8 @@ internal sealed class EagerIndexGroupRegistrationTests
         // No false positives: every eagerly-recorded group must be backed by an emitted field.
         foreach (int eagerGroup in eagerGroups)
         {
-            string eagerGroupName = stack.GetIndexGroup(new IndexGroupId(eagerGroup))?.Name ?? eagerGroup.ToString(CultureInfo.InvariantCulture);
+            string eagerGroupName = stack.GetIndexGroup(new IndexGroupId(eagerGroup))?.Name ?? eagerGroup.ToString(
+                CultureInfo.InvariantCulture);
             await Assert.That(materializedGroups.Contains(eagerGroup)).IsTrue()
                 .Because(Invariant($"index group '{eagerGroupName}' ({eagerGroup}) was recorded eagerly but no materialized field carries it — ") +
                     Invariant($"a false positive the presence index must never produce"));

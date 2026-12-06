@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
-/// <summary>The desktop window of an application on the base: one main window and any number of further windows, each showing a page
+/// <summary>The desktop window of an application on the base: one main window and any number of further windows, each
+/// showing a page
 /// of the application's own loopback address in the operating system's WebView.</summary>
-/// <remarks>Lifecycle: created once by dependency injection; <see cref="Run"/> runs at most once per process and blocks until every
-/// window is closed. Thread safety: <see cref="TryCheckWebView"/> is stateless; <see cref="OpenWindow"/> may be called from any thread,
-/// also before <see cref="Run"/> shows the main window (the window then opens right after it); every Avalonia object is touched on the
-/// UI thread only. Shared state: <see cref="_Pending"/>, <see cref="_Started"/>, and <see cref="_Stopping"/> are guarded by
-/// <see cref="_WindowsLock"/> (a short critical section without I/O, because <see cref="OpenWindow"/> races the start of the loop);
+/// <remarks>Lifecycle: created once by dependency injection; <see cref="Run"/> runs at most once per process and blocks
+/// until every
+/// window is closed. Thread safety: <see cref="TryCheckWebView"/> is stateless; <see cref="OpenWindow"/> may be called
+/// from any thread,
+/// also before <see cref="Run"/> shows the main window (the window then opens right after it); every Avalonia object is
+/// touched on the
+/// UI thread only. Shared state: <see cref="_Pending"/>, <see cref="_Started"/>, and <see cref="_Stopping"/> are
+/// guarded by
+/// <see cref="_WindowsLock"/> (a short critical section without I/O, because <see cref="OpenWindow"/> races the start
+/// of the loop);
 /// <see cref="_Asking"/> and <see cref="_Ran"/> are single words changed with <see cref="Interlocked"/>.
 /// Architecture: docs/architecture.md § BaseApp.Desktop.</remarks>
 /// <seealso cref="ShellWindow"/>
@@ -23,7 +30,8 @@ internal sealed class DesktopShell : IDesktopShell
     /// <summary>Windows asked for before the loop showed the main window; opened by the startup handler.</summary>
     private readonly List<PendingWindow> _Pending = [];
 
-    /// <summary>The application's identity: display name for titles, settings folder name for the data folder.</summary>
+    /// <summary>The application's identity: display name for titles, settings folder name for the data
+    /// folder.</summary>
     private readonly ApplicationIdentity _Identity;
 
     /// <summary>Diagnostic log; external opens and failures go here, never to the person.</summary>
@@ -38,7 +46,8 @@ internal sealed class DesktopShell : IDesktopShell
     /// <summary><see langword="true"/> once the main window is shown; guarded by <see cref="_WindowsLock"/>.</summary>
     private bool _Started;
 
-    /// <summary><see langword="true"/> once the application ends; windows then close without asking or returning widgets.</summary>
+    /// <summary><see langword="true"/> once the application ends; windows then close without asking or returning
+    /// widgets.</summary>
     private bool _Stopping;
 
     /// <summary>The application's own address; set at the start of <see cref="Run"/>.</summary>
@@ -50,21 +59,27 @@ internal sealed class DesktopShell : IDesktopShell
     /// <summary>The main window once shown; UI thread only (its launcher opens external addresses).</summary>
     private ShellWindow? _Main;
 
-    /// <summary>Where an external address goes: the application's opener, or null for the system's default handler.</summary>
+    /// <summary>Where an external address goes: the application's opener, or null for the system's default
+    /// handler.</summary>
     private readonly IExternalOpener? _Opener;
 
-    /// <summary>The window system: Avalonia's detected platform in a run, the headless one in the shell's tests.</summary>
+    /// <summary>The window system: Avalonia's detected platform in a run, the headless one in the shell's
+    /// tests.</summary>
     private readonly IDesktopPlatform _Platform;
 
     /// <summary>Creates the shell of one application.</summary>
     /// <param name="identity">The application's identity.</param>
     /// <param name="logger">The diagnostic log.</param>
-    /// <param name="opener">Opens external addresses instead of the system's default handler, or null for that handler.</param>
+    /// <param name="opener">Opens external addresses instead of the system's default handler, or null for that
+    /// handler.</param>
     /// <param name="platform">The window system the windows run on.</param>
-    /// <param name="readByteCeiling">Optional callback returning the live <c>ui.clipboardReadSize</c> ceiling for clipboard reads.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="identity"/>, <paramref name="logger"/>, or <paramref name="platform"/> is
+    /// <param name="readByteCeiling">Optional callback returning the live <c>ui.clipboardReadSize</c> ceiling for
+    /// clipboard reads.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="identity"/>, <paramref name="logger"/>, or
+    /// <paramref name="platform"/> is
     /// null.</exception>
-    public DesktopShell(ApplicationIdentity identity, ILogger logger, IExternalOpener? opener, IDesktopPlatform platform,
+    public DesktopShell(ApplicationIdentity identity, ILogger logger, IExternalOpener? opener,
+        IDesktopPlatform platform,
         Func<long>? readByteCeiling = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
@@ -79,7 +94,8 @@ internal sealed class DesktopShell : IDesktopShell
         DataStoreId = DesktopDataFolder.StoreIdFor(identity);
     }
 
-    /// <summary>Live <c>ui.clipboardReadSize</c> ceiling callback for each window's <see cref="DesktopBridge"/>, or null when unbound.</summary>
+    /// <summary>Live <c>ui.clipboardReadSize</c> ceiling callback for each window's <see cref="DesktopBridge"/>, or
+    /// null when unbound.</summary>
     internal Func<long>? ReadByteCeiling { get; }
 
     /// <summary>The WebView data folder below the user's default settings location of the identity.</summary>
@@ -133,8 +149,10 @@ internal sealed class DesktopShell : IDesktopShell
         _Origin = LoopbackOrigin.From(startAddress);
         _ConfirmClose = confirmClose;
 
-        // Windows: OLE (clipboard, drag and drop) needs a single-threaded apartment, and an async Main runs on an MTA thread whose
-        // apartment cannot change; a dedicated STA thread runs the loop and this thread waits for it. macOS needs the process main
+        // Windows: OLE (clipboard, drag and drop) needs a single-threaded apartment, and an async Main runs on an MTA
+        // thread whose
+        // apartment cannot change; a dedicated STA thread runs the loop and this thread waits for it. macOS needs the
+        // process main
         // thread, which is the caller (BaseApp.RunAsync documents it); Linux takes any thread.
         if (OperatingSystem.IsWindows() && Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
         {
@@ -153,9 +171,11 @@ internal sealed class DesktopShell : IDesktopShell
     /// <param name="startAddress">The start address.</param>
     /// <param name="stop">The application's stop.</param>
     /// <returns>The loop's exit code; 0 for a normal end.</returns>
-    private int _RunLoop(Uri startAddress, CancellationToken stop) => _Platform.Run(() => _OnStartup(startAddress, stop));
+    private int _RunLoop(Uri startAddress, CancellationToken stop) => _Platform.Run(() => _OnStartup(startAddress,
+        stop));
 
-    /// <summary>Shows the main window, opens the windows asked for meanwhile, and hooks the application's stop.</summary>
+    /// <summary>Shows the main window, opens the windows asked for meanwhile, and hooks the application's
+    /// stop.</summary>
     /// <param name="startAddress">The start address.</param>
     /// <param name="stop">The application's stop.</param>
     private void _OnStartup(Uri startAddress, CancellationToken stop)
@@ -167,7 +187,8 @@ internal sealed class DesktopShell : IDesktopShell
             return;
         }
 
-        ShellWindow main = new(this, _Platform.CreateWebView(this), startAddress, _Identity.DisplayName, isMain: true, closed: null);
+        ShellWindow main = new(this, _Platform.CreateWebView(this), startAddress, _Identity.DisplayName, isMain: true,
+            closed: null);
         _Main = main;
         main.Show();
 
@@ -205,7 +226,8 @@ internal sealed class DesktopShell : IDesktopShell
     #region Further windows
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="address"/> is not a page of the application's own address.</exception>
+    /// <exception cref="ArgumentException"><paramref name="address"/> is not a page of the application's own
+    /// address.</exception>
     /// <exception cref="InvalidOperationException">Called before <see cref="Run"/>.</exception>
     public void OpenWindow(Uri address, string title, Action closed)
     {
@@ -217,7 +239,8 @@ internal sealed class DesktopShell : IDesktopShell
             throw new InvalidOperationException("OpenWindow needs the window loop: call Run first.");
         }
 
-        // Security: an application window shows only this application's pages; a foreign address would get the window's chrome and
+        // Security: an application window shows only this application's pages; a foreign address would get the window's
+        // chrome and
         // the shared cookie store. A caller that passes one has a bug.
         if (!_Origin.IsSameOrigin(address))
         {
@@ -251,13 +274,15 @@ internal sealed class DesktopShell : IDesktopShell
             return;
         }
 
-        ShellWindow shown = new(this, _Platform.CreateWebView(this), window.Address, window.Title, isMain: false, window.Closed);
+        ShellWindow shown = new(this, _Platform.CreateWebView(this), window.Address, window.Title, isMain: false, window
+            .Closed);
         shown.Show();
     }
 
     /// <summary>Runs a further window's close callback off the UI thread, unless the application ends.</summary>
     /// <param name="closed">The callback.</param>
-    /// <remarks>The callback is web package code (it returns the widget through a command); a failure is logged, never raised on the
+    /// <remarks>The callback is web package code (it returns the widget through a command); a failure is logged, never
+    /// raised on the
     /// UI thread.</remarks>
     internal void OnFurtherWindowClosed(Action closed)
     {
@@ -327,12 +352,15 @@ internal sealed class DesktopShell : IDesktopShell
 
     #region External addresses
 
-    /// <summary>Opens an address that must not load in an application window in the default handler of the system.</summary>
+    /// <summary>Opens an address that must not load in an application window in the default handler of the
+    /// system.</summary>
     /// <param name="target">An absolute address that is not a page of the application.</param>
     internal void OpenExternal(Uri target)
     {
-        // Security: only web and mail addresses leave; file, javascript, data, and custom schemes are dropped, so a page cannot start
-        // a local program through the window. Rejected: asking the person per scheme (no use for a local tool). Residual risk: the
+        // Security: only web and mail addresses leave; file, javascript, data, and custom schemes are dropped, so a
+        // page cannot start
+        // a local program through the window. Rejected: asking the person per scheme (no use for a local tool).
+        // Residual risk: the
         // default browser opens a web address a plugin page links to, as in web mode.
         if (!ExternalAddress.IsAllowed(target))
         {
@@ -359,7 +387,8 @@ internal sealed class DesktopShell : IDesktopShell
     /// <returns>The clipboard.</returns>
     internal IShellClipboard ClipboardFor(TopLevel window) => _Platform.CreateClipboard(window);
 
-    /// <summary><see langword="true"/> when <paramref name="address"/> is a page of the application's own address.</summary>
+    /// <summary><see langword="true"/> when <paramref name="address"/> is a page of the application's own
+    /// address.</summary>
     /// <param name="address">The address.</param>
     /// <returns>Whether it is an own page.</returns>
     internal bool IsOwnPage(Uri address) => _Origin.IsSameOrigin(address);
@@ -367,6 +396,8 @@ internal sealed class DesktopShell : IDesktopShell
     #endregion
 }
 
-/// <summary>The Avalonia application object of the desktop window: no theme, no XAML; windows template themselves.</summary>
-/// <remarks>A theme package (Fluent, Simple) would be one more dependency for a window whose only content is the WebView.</remarks>
+/// <summary>The Avalonia application object of the desktop window: no theme, no XAML; windows template
+/// themselves.</summary>
+/// <remarks>A theme package (Fluent, Simple) would be one more dependency for a window whose only content is the
+/// WebView.</remarks>
 internal sealed class DesktopApplication : Application;

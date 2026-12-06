@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Headers;
@@ -89,7 +90,8 @@ internal readonly struct IPv4Header
 
     /// <summary>
     /// Creates an IPv4 header with common defaults.
-    /// TotalLength and HeaderChecksum are left at 0 and patched by <c>IPv4Layer</c>'s <c>FixPhase.Length</c> / <c>FixPhase.OuterChecksum</c> post-fixes.
+    /// TotalLength and HeaderChecksum are left at 0 and patched by <c>IPv4Layer</c>'s <c>FixPhase.Length</c> /
+    /// <c>FixPhase.OuterChecksum</c> post-fixes.
     /// </summary>
     /// <param name="srcIp">Source address.</param>
     /// <param name="dstIp">Destination address.</param>
@@ -143,7 +145,8 @@ internal readonly struct IPv4Header
         };
     }
 
-    /// <summary>Writes the 20 fixed header bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
+    /// <summary>Writes the 20 fixed header bytes in network order; <see langword="false"/> and 0 when the destination
+    /// is shorter.</summary>
     /// <remarks>
     /// Perf: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
     /// per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
@@ -168,7 +171,8 @@ internal readonly struct IPv4Header
         d[8] = Ttl;                                                     // 8
         d[9] = Protocol;                                                // 9
         BinaryPrimitives.WriteUInt16BigEndian(d[10..], HeaderChecksum); // 10..12
-        _ = SrcAddr.ToBytes(d[12..]);                                   // 12..16 (the slice is exact, so the count is always 4)
+        _ = SrcAddr.ToBytes(d[
+            12..]);                                   // 12..16 (the slice is exact, so the count is always 4)
         _ = DstAddr.ToBytes(d[16..]);                                   // 16..20
         bytesWritten = Size;
         return true;

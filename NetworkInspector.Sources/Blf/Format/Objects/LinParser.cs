@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format.Objects;
 
@@ -19,7 +20,8 @@ namespace NetworkInspector.Sources.Blf.Format.Objects;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Stateless and thread-safe; the only mutable object is the optional <see cref="FrameSlabAllocator"/> argument, which is
+/// Stateless and thread-safe; the only mutable object is the optional <see cref="FrameSlabAllocator"/> argument, which
+/// is
 /// not thread-safe and must be confined to the calling reader thread.
 /// </para>
 /// <para>
@@ -56,7 +58,8 @@ internal static class LinParser
     private const int _LinErrorV1MinSize = 4;
 
     /// <summary>
-    /// Minimum LIN V2 error payload size: same nested struct as Type 57, but only channel (offset 12) and id (offset 37)
+    /// Minimum LIN V2 error payload size: same nested struct as Type 57, but only channel (offset 12) and id (offset
+    /// 37)
     /// are required; the dlc at offset 38 is used when present.
     /// </summary>
     private const int _LinErrorV2MinSize = 38;
@@ -122,7 +125,8 @@ internal static class LinParser
     /// <returns><see langword="false"/> when the payload is shorter than 12 bytes.</returns>
     internal static bool TryParseLinMessageV1(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseLinMessageV1(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseLinMessageV1(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseLinMessageV1(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -140,7 +144,8 @@ internal static class LinParser
             return false;
         }
 
-        // The id is masked to its 6 bits and the DLC to a nibble; the DLC is then clamped to the LIN maximum of 8 because a
+        // The id is masked to its 6 bits and the DLC to a nibble; the DLC is then clamped to the LIN maximum of 8
+        // because a
         // nibble can be up to 15 and the data area of the object holds only 8 bytes.
         channel = BinaryPrimitives.ReadUInt16LittleEndian(payload);
         byte rawId = (byte)(payload[2] & 0x3F);
@@ -148,13 +153,15 @@ internal static class LinParser
         int dataLen = Math.Min((int)dlc, _MaxLinDataLength);
 
         // DLT_LIN byte 5 carries the protected identifier as the bus transmits it: 6-bit id plus parity bits.
-        // The CRC field is read only when the payload reaches it; a shorter payload yields checksum 0 instead of failing.
+        // The CRC field is read only when the payload reaches it; a shorter payload yields checksum 0 instead of
+        // failing.
         byte pid = LinProtectedId.Compute(rawId);
         byte checksum = payload.Length >= _LinMessageV1CrcOffset + 2
             ? payload[_LinMessageV1CrcOffset]
             : (byte)0;
 
-        // Data is read from offset 4; the length check above (12 bytes) already guarantees the 8 data bytes are present.
+        // Data is read from offset 4; the length check above (12 bytes) already guarantees the 8 data bytes are
+        // present.
         frame = _BuildDltLinFrame(
             slabs,
             pid,
@@ -185,7 +192,8 @@ internal static class LinParser
     ///   [120..122) CRC (u16 LE; checksum in the low byte)
     ///   [122..]    direction / ETF / FSM fields (unused by reconstruction)
     /// </code>
-    /// Checksum model 0 (classic) and 1 (enhanced) are written to bits 1-0 of DLT_LIN byte 4; any other model leaves them 0.
+    /// Checksum model 0 (classic) and 1 (enhanced) are written to bits 1-0 of DLT_LIN byte 4; any other model leaves
+    /// them 0.
     /// </summary>
     /// <param name="payload">BLF object payload; at least 121 bytes (through the checksum).</param>
     /// <param name="frame">DLT_LIN bytes on success; empty on failure.</param>
@@ -193,7 +201,8 @@ internal static class LinParser
     /// <returns><see langword="false"/> when the payload is shorter than 121 bytes.</returns>
     internal static bool TryParseLinMessageV2(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseLinMessageV2(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseLinMessageV2(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseLinMessageV2(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -211,7 +220,8 @@ internal static class LinParser
             return false;
         }
 
-        // Fields sit at fixed offsets inside the nested 132-byte struct; only the part up to the checksum (offset 120) is
+        // Fields sit at fixed offsets inside the nested 132-byte struct; only the part up to the checksum (offset 120)
+        // is
         // required, which is what the length check above covers. The DLC is clamped to 8 as for Type 11.
         channel = BinaryPrimitives.ReadUInt16LittleEndian(payload[12..]);
         byte rawId = (byte)(payload[37] & 0x3F);
@@ -259,7 +269,8 @@ internal static class LinParser
     internal static bool TryParseLinErrorV1(
         ReadOnlySpan<byte> payload, byte errorType, out byte[] frame, out ushort channel)
         => FrameSlabAllocator.ToArray(
-            TryParseLinErrorV1(payload, errorType, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+            TryParseLinErrorV1(payload, errorType, null, out ReadOnlyMemory<byte> memory, out channel), memory,
+                out frame);
 
     /// <inheritdoc cref="TryParseLinErrorV1(ReadOnlySpan{byte}, byte, out byte[], out ushort)"/>
     /// <param name="payload">Raw payload bytes.</param>
@@ -268,7 +279,8 @@ internal static class LinParser
     /// <param name="frame">DLT_LIN error bytes on success; empty on failure.</param>
     /// <param name="channel">BLF channel number.</param>
     internal static bool TryParseLinErrorV1(
-        ReadOnlySpan<byte> payload, byte errorType, FrameSlabAllocator? slabs, out ReadOnlyMemory<byte> frame, out ushort channel)
+        ReadOnlySpan<byte> payload, byte errorType, FrameSlabAllocator? slabs, out ReadOnlyMemory<byte> frame,
+            out ushort channel)
     {
         frame = default;
         channel = 0;
@@ -283,7 +295,8 @@ internal static class LinParser
         byte dlc = (byte)(payload[3] & 0x0F);
 
         // Byte 5 is the protected identifier (6-bit id plus parity), as for message frames.
-        frame = _BuildDltLinErrorFrame(slabs, LinProtectedId.Compute(rawId), Math.Min((int)dlc, _MaxLinDataLength), errorType);
+        frame = _BuildDltLinErrorFrame(slabs, LinProtectedId.Compute(rawId), Math.Min((int)dlc, _MaxLinDataLength),
+            errorType);
         return true;
     }
 
@@ -300,7 +313,8 @@ internal static class LinParser
     internal static bool TryParseLinErrorV2(
         ReadOnlySpan<byte> payload, byte errorType, out byte[] frame, out ushort channel)
         => FrameSlabAllocator.ToArray(
-            TryParseLinErrorV2(payload, errorType, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+            TryParseLinErrorV2(payload, errorType, null, out ReadOnlyMemory<byte> memory, out channel), memory,
+                out frame);
 
     /// <inheritdoc cref="TryParseLinErrorV2(ReadOnlySpan{byte}, byte, out byte[], out ushort)"/>
     /// <param name="payload">Raw payload bytes.</param>
@@ -309,7 +323,8 @@ internal static class LinParser
     /// <param name="frame">DLT_LIN error bytes on success; empty on failure.</param>
     /// <param name="channel">BLF channel number.</param>
     internal static bool TryParseLinErrorV2(
-        ReadOnlySpan<byte> payload, byte errorType, FrameSlabAllocator? slabs, out ReadOnlyMemory<byte> frame, out ushort channel)
+        ReadOnlySpan<byte> payload, byte errorType, FrameSlabAllocator? slabs, out ReadOnlyMemory<byte> frame,
+            out ushort channel)
     {
         frame = default;
         channel = 0;
@@ -327,7 +342,8 @@ internal static class LinParser
             : (byte)0;
 
         // Byte 5 is the protected identifier (6-bit id plus parity), as for message frames.
-        frame = _BuildDltLinErrorFrame(slabs, LinProtectedId.Compute(rawId), Math.Min((int)dlc, _MaxLinDataLength), errorType);
+        frame = _BuildDltLinErrorFrame(slabs, LinProtectedId.Compute(rawId), Math.Min((int)dlc, _MaxLinDataLength),
+            errorType);
         return true;
     }
 
@@ -342,7 +358,8 @@ internal static class LinParser
     /// </summary>
     internal static bool TryParseLinSleep(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseLinSleep(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseLinSleep(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseLinSleep(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -372,7 +389,8 @@ internal static class LinParser
     /// </summary>
     internal static bool TryParseLinWakeup(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseLinWakeup(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseLinWakeup(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseLinWakeup(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -402,7 +420,8 @@ internal static class LinParser
     /// </summary>
     internal static bool TryParseLinWakeup2(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseLinWakeup2(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseLinWakeup2(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseLinWakeup2(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -431,13 +450,15 @@ internal static class LinParser
 
     /// <summary>
     /// Reads only the channel field for a LIN object, using the same minimum sizes as the parsers. The index scan uses
-    /// this instead of a full parse so indexing builds no frame bytes; the sizes must match the parsers' checks, and the
+    /// this instead of a full parse so indexing builds no frame bytes; the sizes must match the parsers' checks, and
+    /// the
     /// channel sits at offset 0 for the V1 types but at offset 12 for the V2 types (nested bus-event prefix).
     /// </summary>
     /// <param name="objectType">BLF object type.</param>
     /// <param name="payload">BLF object payload.</param>
     /// <param name="channel">Channel on success; zero otherwise.</param>
-    /// <returns><see langword="false"/> for a non-LIN object type or a payload shorter than the parser's minimum.</returns>
+    /// <returns><see langword="false"/> for a non-LIN object type or a payload shorter than the parser's
+    /// minimum.</returns>
     internal static bool TryGetChannel(uint objectType, ReadOnlySpan<byte> payload, out ushort channel)
     {
         channel = 0;
@@ -524,7 +545,8 @@ internal static class LinParser
     /// <paramref name="checksumTypeBits"/> occupy bits 1-0 of byte 4 (1 = classic, 2 = enhanced).
     /// </summary>
     private static ReadOnlyMemory<byte> _BuildDltLinFrame(
-        FrameSlabAllocator? slabs, byte pid, int dlc, ReadOnlySpan<byte> data, byte checksum, byte errors, byte checksumTypeBits = 0)
+        FrameSlabAllocator? slabs, byte pid, int dlc, ReadOnlySpan<byte> data, byte checksum, byte errors,
+            byte checksumTypeBits = 0)
     {
         // The data area is padded to 4 or 8 bytes, so a frame with 0-4 data bytes is 12 bytes and one with 5-8 is 16.
         // RentZeroed supplies the zero padding and the reserved header bytes (1-3), which are never written.
@@ -552,7 +574,8 @@ internal static class LinParser
     /// DLC is still encoded in byte 4). The error objects carry no data bytes, so the payload area stays zero and the
     /// checksum byte (6) stays 0; the error flag goes to byte 7.
     /// </summary>
-    private static ReadOnlyMemory<byte> _BuildDltLinErrorFrame(FrameSlabAllocator? slabs, byte pid, int dlc, byte errors)
+    private static ReadOnlyMemory<byte> _BuildDltLinErrorFrame(FrameSlabAllocator? slabs, byte pid, int dlc,
+        byte errors)
     {
         int clampedDlc = Math.Clamp(dlc, 0, _MaxLinDataLength);
         Memory<byte> buffer = FrameSlabAllocator.RentZeroed(slabs, 12);
@@ -566,7 +589,8 @@ internal static class LinParser
 
     /// <summary>
     /// Builds the 12-byte DLT_LIN event used for sleep and wakeup objects: message type 3 in byte 4 and, when
-    /// <paramref name="eventCode"/> is non-zero, an event id of the form <c>0xB0B000xx</c> in bytes 8-11 (big-endian, so
+    /// <paramref name="eventCode"/> is non-zero, an event id of the form <c>0xB0B000xx</c> in bytes 8-11 (big-endian,
+    /// so
     /// bytes 8 and 9 are <c>0xB0</c> and byte 11 is the code). A zero code produces an event without an id.
     /// </summary>
     private static ReadOnlyMemory<byte> _BuildDltLinEvent(FrameSlabAllocator? slabs, byte eventCode)

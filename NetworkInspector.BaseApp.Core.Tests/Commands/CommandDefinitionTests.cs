@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -14,13 +15,18 @@ internal sealed class CommandDefinitionTests
         yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a..b", "Empty part.", CommandKind.Change);
         yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b.", "Trailing dot.", CommandKind.Change);
         yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.1b", "Digit first.", CommandKind.Change);
-        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a." + new string('b', 127), "Too long.", CommandKind.Change);
+        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a." + new string('b', 127), "Too long.",
+            CommandKind.Change);
         yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", "", CommandKind.Change);
-        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", new string('d', 301), CommandKind.Change);
+        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", new string('d', 301),
+            CommandKind.Change);
         yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", "Tab\there.", CommandKind.Change);
-        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", "Bad kind.", CommandKind.Change, targetKind: "Counter");
-        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", "No hint.", CommandKind.Change, deniedOrigins: CommandOrigins.Rest);
-        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", "Read dry run.", CommandKind.Read, supportsDryRun: true);
+        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", "Bad kind.", CommandKind.Change,
+            targetKind: "Counter");
+        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", "No hint.", CommandKind.Change,
+            deniedOrigins: CommandOrigins.Rest);
+        yield return () => static () => _ = new CommandDefinition<NoParameters, Done>("a.b", "Read dry run.", CommandKind.Read,
+            supportsDryRun: true);
     }
 
     [Test]
@@ -33,8 +39,10 @@ internal sealed class CommandDefinitionTests
     [Test]
     public async Task ValidDeclarationKeepsEveryValue()
     {
-        CommandDefinition<SlowParameters, Done> definition = new("a.b2.c", "Valid.", CommandKind.Destructive, "counter", CommandOrigins.Rest | CommandOrigins.Mcp,
-            "the window", reachableBeforeAcceptance: true, needsRunningApplication: true, supportsDryRun: true, examples: [new("One", "{}")]);
+        CommandDefinition<SlowParameters, Done> definition = new("a.b2.c", "Valid.", CommandKind.Destructive, "counter", CommandOrigins
+            .Rest | CommandOrigins.Mcp,
+            "the window", reachableBeforeAcceptance: true, needsRunningApplication: true, supportsDryRun: true, examples: [new("One",
+                "{}")]);
 
         await Assert.That(definition.Name).IsEqualTo("a.b2.c");
         await Assert.That(definition.TargetKind).IsEqualTo("counter");

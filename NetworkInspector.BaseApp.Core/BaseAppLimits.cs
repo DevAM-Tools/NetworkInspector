@@ -1,16 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core;
 
 /// <summary>
-/// The trust-boundary limits of a base application: the closing work, commands, messages, the log file, agents, agent access, the user interface,
-/// the license inventory, and the job texts windows and agents read, plus the borrowed plugin and job limits in <see cref="All"/>.
+/// The trust-boundary limits of a base application: the closing work, commands, messages, the log file, agents, agent
+/// access, the user interface,
+/// the license inventory, and the job texts windows and agents read, plus the borrowed plugin and job limits in
+/// <see cref="All"/>.
 /// Immutable static data; thread-safe.
 /// </summary>
 /// <remarks>
-/// Every limit is one <see cref="LimitDefinition"/> with a finite default for the reference machine (8 logical processors, 16 GB),
-/// a hard range, <c>off</c> allowed, and seven texts. Every limit is an application setting: the end user changes it on the
-/// Settings page, with the command <c>settings.set</c>, or for one run with <c>--set</c>. Enforcing code reads the live holder
+/// Every limit is one <see cref="LimitDefinition"/> with a finite default for the reference machine (8 logical
+/// processors, 16 GB),
+/// a hard range, <c>off</c> allowed, and seven texts. Every limit is an application setting: the end user changes it on
+/// the
+/// Settings page, with the command <c>settings.set</c>, or for one run with <c>--set</c>. Enforcing code reads the live
+/// holder
 /// that the application settings manager returns for the key. Durations are milliseconds, sizes are bytes.
 /// <para>Architecture: docs/architecture.md § BaseApp.Core.</para>
 /// </remarks>
@@ -43,12 +49,16 @@ public static class BaseAppLimits
     #region Application
 
     /// <summary>The longest time one piece of closing work may run when the application ends.</summary>
-    /// <remarks>Threat: a plugin's closing work that never returns keeps the application from ending (the process hangs at exit).
-    /// Value: 5 s, 1 s to 10 min, off allowed. Configurable by the end user (Settings page, settings.set, --set). Secure by default:
-    /// plugin code is not under the user's control. A hit leaves that piece running, names it with the hit sentence as one Warning,
+    /// <remarks>Threat: a plugin's closing work that never returns keeps the application from ending (the process hangs
+    /// at exit).
+    /// Value: 5 s, 1 s to 10 min, off allowed. Configurable by the end user (Settings page, settings.set, --set).
+    /// Secure by default:
+    /// plugin code is not under the user's control. A hit leaves that piece running, names it with the hit sentence as
+    /// one Warning,
     /// and the shutdown goes on. Residual risk: a piece that was left keeps its task until the process ends.</remarks>
     /// <seealso cref="ClosingWorkRegistry"/>
-    public static LimitDefinition AppClosingWait { get; } = new("app.closingWait", LimitUnits.Duration, 5 * _Second, _Second, 10 * 60 * _Second,
+    public static LimitDefinition AppClosingWait { get; } = new("app.closingWait", LimitUnits.Duration, 5 * _Second, _Second, 10 * 60
+        * _Second,
         new LimitTexts(
             Title: "Closing wait",
             Description: "How long one piece of closing work may run when the application ends.",
@@ -63,8 +73,10 @@ public static class BaseAppLimits
     #region Commands
 
     /// <summary>The most commands that wait in the queue of one target.</summary>
-    /// <remarks>Threat: a client floods one target with commands and the queue fills the memory. Value: 1,000, 1 to 1,000,000,
-    /// off allowed. Configurable by the end user (Settings page, settings.set, --set). Secure by default: commands come from
+    /// <remarks>Threat: a client floods one target with commands and the queue fills the memory. Value: 1,000, 1 to
+    /// 1,000,000,
+    /// off allowed. Configurable by the end user (Settings page, settings.set, --set). Secure by default: commands come
+    /// from
     /// agents and other clients. A hit refuses the command with <c>LimitExceeded</c> and the hit sentence.</remarks>
     public static LimitDefinition CommandsQueuePerTarget { get; } = new("commands.queuePerTarget", LimitUnits.Count, 1_000, 1, 1_000_000,
         new LimitTexts(
@@ -77,8 +89,10 @@ public static class BaseAppLimits
             OffEffect: "Every command waits, and a flood of commands for a stuck target grows the memory without end."));
 
     /// <summary>The largest parameters of one command, in UTF-8 bytes of their JSON form.</summary>
-    /// <remarks>Threat: a hostile agent sends one command whose parameters fill the memory before they are read. Value: 1 MiB,
-    /// 1 KiB to 1 GiB, off allowed. Configurable by the end user. Secure by default: parameters come from agents. A hit refuses the
+    /// <remarks>Threat: a hostile agent sends one command whose parameters fill the memory before they are read. Value:
+    /// 1 MiB,
+    /// 1 KiB to 1 GiB, off allowed. Configurable by the end user. Secure by default: parameters come from agents. A hit
+    /// refuses the
     /// command before its parameters are parsed.</remarks>
     public static LimitDefinition CommandsParametersSize { get; } = new("commands.parametersSize", LimitUnits.Bytes, _MiB, _KiB, _GiB,
         new LimitTexts(
@@ -91,8 +105,10 @@ public static class BaseAppLimits
             OffEffect: "Commands of any size are parsed, and one huge command can use all memory."));
 
     /// <summary>The most entries the in-memory command log keeps.</summary>
-    /// <remarks>Threat: many commands grow the command log without end. Value: 1,000, 10 to 1,000,000, off allowed. Configurable
-    /// by the end user. Secure by default: memory. A hit removes the oldest entry and is reported once per run.</remarks>
+    /// <remarks>Threat: many commands grow the command log without end. Value: 1,000, 10 to 1,000,000, off allowed.
+    /// Configurable
+    /// by the end user. Secure by default: memory. A hit removes the oldest entry and is reported once per
+    /// run.</remarks>
     public static LimitDefinition CommandsLogEntries { get; } = new("commands.logEntries", LimitUnits.Count, 1_000, 10, 1_000_000,
         new LimitTexts(
             Title: "Command log entries",
@@ -104,8 +120,10 @@ public static class BaseAppLimits
             OffEffect: "The command log keeps every entry and grows for as long as the application runs."));
 
     /// <summary>The largest command log entry, in UTF-8 bytes of its parameter and result texts.</summary>
-    /// <remarks>Threat: commands with large parameters make each log entry large. Value: 4 KiB, 256 B to 1 MiB, off allowed.
-    /// Configurable by the end user. Secure by default: memory. A hit shortens the entry's texts with a visible mark.</remarks>
+    /// <remarks>Threat: commands with large parameters make each log entry large. Value: 4 KiB, 256 B to 1 MiB, off
+    /// allowed.
+    /// Configurable by the end user. Secure by default: memory. A hit shortens the entry's texts with a visible
+    /// mark.</remarks>
     public static LimitDefinition CommandsLogEntrySize { get; } = new("commands.logEntrySize", LimitUnits.Bytes, 4 * _KiB, 256, _MiB,
         new LimitTexts(
             Title: "Largest command log entry",
@@ -117,9 +135,11 @@ public static class BaseAppLimits
             OffEffect: "Every log entry keeps its full texts, and large commands multiply the memory of the log."));
 
     /// <summary>The largest command journal file before the journal continues in the next file.</summary>
-    /// <remarks>Threat: a long run journals commands until the disk is full. Value: 10 MiB, 64 KiB to 1 TiB, off allowed.
+    /// <remarks>Threat: a long run journals commands until the disk is full. Value: 10 MiB, 64 KiB to 1 TiB, off
+    /// allowed.
     /// Configurable by the end user. Secure by default: disk. A hit continues the journal in a new file.</remarks>
-    public static LimitDefinition CommandsJournalFileSize { get; } = new("commands.journalFileSize", LimitUnits.Bytes, 10 * _MiB, 64 * _KiB, _TiB,
+    public static LimitDefinition CommandsJournalFileSize { get; } = new("commands.journalFileSize", LimitUnits.Bytes, 10 * _MiB, 64 * _KiB,
+        _TiB,
         new LimitTexts(
             Title: "Largest journal file",
             Description: "The largest command journal file; the journal continues in a new file before a line would pass it.",
@@ -131,7 +151,8 @@ public static class BaseAppLimits
 
     /// <summary>The most command journal files kept in the journal folder.</summary>
     /// <remarks>Threat: rotation without deletion fills the disk with journal files. Value: 5, 1 to 1,000, off allowed.
-    /// Configurable by the end user. Secure by default: disk. A hit deletes the oldest file and is reported once per run.</remarks>
+    /// Configurable by the end user. Secure by default: disk. A hit deletes the oldest file and is reported once per
+    /// run.</remarks>
     public static LimitDefinition CommandsJournalFiles { get; } = new("commands.journalFiles", LimitUnits.Count, 5, 1, 1_000,
         new LimitTexts(
             Title: "Journal files kept",
@@ -143,8 +164,10 @@ public static class BaseAppLimits
             OffEffect: "Every journal file is kept, and the folder grows until the disk is full."));
 
     /// <summary>The longest journal line that a replay reads.</summary>
-    /// <remarks>Threat: a hostile or damaged journal holds one huge line that fills the memory at replay. Value: 1 MiB, 1 KiB to
-    /// 1 GiB, off allowed. Configurable by the end user. Secure by default: the journal file can be edited by others. A hit stops
+    /// <remarks>Threat: a hostile or damaged journal holds one huge line that fills the memory at replay. Value: 1 MiB,
+    /// 1 KiB to
+    /// 1 GiB, off allowed. Configurable by the end user. Secure by default: the journal file can be edited by others. A
+    /// hit stops
     /// the replay at that line and names the line number.</remarks>
     public static LimitDefinition CommandsJournalLineSize { get; } = new("commands.journalLineSize", LimitUnits.Bytes, _MiB, _KiB, _GiB,
         new LimitTexts(
@@ -160,11 +183,16 @@ public static class BaseAppLimits
 
     #region Messages
 
-    /// <summary>The size of the message ring: the most entries the message list keeps; a new entry replaces the oldest.</summary>
-    /// <remarks>Threat: a plugin or an agent emits different messages in a loop (memory flood through the hub). Value: 10,000,
-    /// 10 to 10,000,000, off allowed. Configurable by the end user (Settings page, settings.set, --set). Secure by default: the
-    /// list cannot outgrow it. There is no rate limit on purpose: every message is accepted, and the ring keeps the newest.
-    /// A hit refuses nothing: the oldest entry leaves, counted in <see cref="MessageCounts.Removed"/>, with one Warning per run
+    /// <summary>The size of the message ring: the most entries the message list keeps; a new entry replaces the
+    /// oldest.</summary>
+    /// <remarks>Threat: a plugin or an agent emits different messages in a loop (memory flood through the hub). Value:
+    /// 10,000,
+    /// 10 to 10,000,000, off allowed. Configurable by the end user (Settings page, settings.set, --set). Secure by
+    /// default: the
+    /// list cannot outgrow it. There is no rate limit on purpose: every message is accepted, and the ring keeps the
+    /// newest.
+    /// A hit refuses nothing: the oldest entry leaves, counted in <see cref="MessageCounts.Removed"/>, with one Warning
+    /// per run
     /// naming this key.</remarks>
     public static LimitDefinition MessagesEntries { get; } = new("messages.entries", LimitUnits.Count, 10_000, 10, 10_000_000,
         new LimitTexts(
@@ -179,7 +207,8 @@ public static class BaseAppLimits
             OffEffect: "The list keeps every message and every deletion and grows until the memory runs out."));
 
     /// <summary>The longest message text the list keeps, in UTF-8 bytes; the log file keeps the full text.</summary>
-    /// <remarks>Threat: a plugin or an agent emits huge texts that fill the message list. Value: 64 KiB, 256 B to 16 MiB, off
+    /// <remarks>Threat: a plugin or an agent emits huge texts that fill the message list. Value: 64 KiB, 256 B to 16
+    /// MiB, off
     /// allowed. Configurable by the end user. Secure by default: memory. A hit shortens the shown text with
     /// <c>… (shortened)</c>; the log file keeps the full text.</remarks>
     public static LimitDefinition MessagesTextSize { get; } = new("messages.textSize", LimitUnits.Bytes, 64 * _KiB, 256, 16 * _MiB,
@@ -197,8 +226,10 @@ public static class BaseAppLimits
     #region Log
 
     /// <summary>The largest log file before the log continues in the next file.</summary>
-    /// <remarks>Threat: a long run writes one log file until the disk is full. Value: 10 MiB, 64 KiB to 1 TiB, off allowed.
-    /// Configurable by the end user. Secure by default: disk. A hit continues the log in <c>{stem}.{n}.log</c>; a line is never
+    /// <remarks>Threat: a long run writes one log file until the disk is full. Value: 10 MiB, 64 KiB to 1 TiB, off
+    /// allowed.
+    /// Configurable by the end user. Secure by default: disk. A hit continues the log in <c>{stem}.{n}.log</c>; a line
+    /// is never
     /// split.</remarks>
     public static LimitDefinition LogFileSize { get; } = new("log.fileSize", LimitUnits.Bytes, 10 * _MiB, 64 * _KiB, _TiB,
         new LimitTexts(
@@ -211,8 +242,10 @@ public static class BaseAppLimits
             OffEffect: "The log stays in one file that grows for as long as the application runs."));
 
     /// <summary>The most log files of this application kept in the log folder, across starts.</summary>
-    /// <remarks>Threat: an application started daily fills the disk with logs of earlier runs. Value: 5, 1 to 1,000, off allowed.
-    /// Configurable by the end user. Secure by default: disk. A hit deletes the oldest file of an ended process first, then this
+    /// <remarks>Threat: an application started daily fills the disk with logs of earlier runs. Value: 5, 1 to 1,000,
+    /// off allowed.
+    /// Configurable by the end user. Secure by default: disk. A hit deletes the oldest file of an ended process first,
+    /// then this
     /// process's own oldest file, never a file of another running process; reported once per run.</remarks>
     public static LimitDefinition LogFiles { get; } = new("log.files", LimitUnits.Count, 5, 1, 1_000,
         new LimitTexts(
@@ -229,8 +262,10 @@ public static class BaseAppLimits
     #region Agent
 
     /// <summary>The largest agent request body.</summary>
-    /// <remarks>Threat: a local client sends a request body that fills the memory. Value: 4 MiB, 1 KiB to 1 GiB, off allowed.
-    /// Configurable by the end user. Secure by default: requests come from other programs. A hit refuses the request.</remarks>
+    /// <remarks>Threat: a local client sends a request body that fills the memory. Value: 4 MiB, 1 KiB to 1 GiB, off
+    /// allowed.
+    /// Configurable by the end user. Secure by default: requests come from other programs. A hit refuses the
+    /// request.</remarks>
     public static LimitDefinition AgentRequestSize { get; } = new("agent.requestSize", LimitUnits.Bytes, 4 * _MiB, _KiB, _GiB,
         new LimitTexts(
             Title: "Largest agent request",
@@ -255,8 +290,10 @@ public static class BaseAppLimits
             OffEffect: "Requests may take any time, and stalled clients hold connections without end."));
 
     /// <summary>The most agent connections open at one time.</summary>
-    /// <remarks>Threat: a local program opens connections in a loop and exhausts the host. Value: 32, 1 to 10,000, off allowed.
-    /// Configurable by the end user. Secure by default: resources. A hit makes a new connection wait (agent.connectionWait).</remarks>
+    /// <remarks>Threat: a local program opens connections in a loop and exhausts the host. Value: 32, 1 to 10,000, off
+    /// allowed.
+    /// Configurable by the end user. Secure by default: resources. A hit makes a new connection wait
+    /// (agent.connectionWait).</remarks>
     public static LimitDefinition AgentConnections { get; } = new("agent.connections", LimitUnits.Count, 32, 1, 10_000,
         new LimitTexts(
             Title: "Agent connections",
@@ -268,8 +305,10 @@ public static class BaseAppLimits
             OffEffect: "Every connection is served at once, and a flood of connections can exhaust the host."));
 
     /// <summary>The longest time a new connection waits for a free connection slot.</summary>
-    /// <remarks>Threat: waiting clients pile up while every slot is busy. Value: 10 s, 1 ms to 1 h (the duration unit refuses a
-    /// minimum of 0), off allowed. Configurable by the end user. Secure by default: resources. A hit refuses the connection.</remarks>
+    /// <remarks>Threat: waiting clients pile up while every slot is busy. Value: 10 s, 1 ms to 1 h (the duration unit
+    /// refuses a
+    /// minimum of 0), off allowed. Configurable by the end user. Secure by default: resources. A hit refuses the
+    /// connection.</remarks>
     public static LimitDefinition AgentConnectionWait { get; } = new("agent.connectionWait", LimitUnits.Duration, 10 * _Second, 1, _Hour,
         new LimitTexts(
             Title: "Agent connection wait",
@@ -281,7 +320,8 @@ public static class BaseAppLimits
             OffEffect: "New connections wait without end for a free slot."));
 
     /// <summary>The most rows one agent read returns.</summary>
-    /// <remarks>Threat: an agent reads a huge list in one request. Value: 1,000, 1 to 1,000,000, off allowed. Configurable by the
+    /// <remarks>Threat: an agent reads a huge list in one request. Value: 1,000, 1 to 1,000,000, off allowed.
+    /// Configurable by the
     /// end user. Secure by default: memory. A hit returns a page and a cursor for the rest.</remarks>
     public static LimitDefinition AgentPageRows { get; } = new("agent.pageRows", LimitUnits.Count, 1_000, 1, 1_000_000,
         new LimitTexts(
@@ -294,7 +334,8 @@ public static class BaseAppLimits
             OffEffect: "One read returns every row, and a huge list builds a huge answer."));
 
     /// <summary>The largest data of one agent read, in bytes of the answer.</summary>
-    /// <remarks>Threat: rows with large values make one page huge. Value: 1 MiB, 4 KiB to 1 GiB, off allowed. Configurable by the
+    /// <remarks>Threat: rows with large values make one page huge. Value: 1 MiB, 4 KiB to 1 GiB, off allowed.
+    /// Configurable by the
     /// end user. Secure by default: memory. A hit ends the page early and returns a cursor.</remarks>
     public static LimitDefinition AgentPageDataSize { get; } = new("agent.pageDataSize", LimitUnits.Bytes, _MiB, 4 * _KiB, _GiB,
         new LimitTexts(
@@ -307,8 +348,10 @@ public static class BaseAppLimits
             OffEffect: "A page is bounded by its row count only, and large rows can build a huge answer."));
 
     /// <summary>The most connected agent clients the list of connected agents shows at one time.</summary>
-    /// <remarks>Threat: a local program opens many connections and grows the list in memory. Value: 1,000, 1 to 1,000,000, off
-    /// allowed. Configurable by the end user. Secure by default: memory. A hit serves the client unlisted and counts it, with one
+    /// <remarks>Threat: a local program opens many connections and grows the list in memory. Value: 1,000, 1 to
+    /// 1,000,000, off
+    /// allowed. Configurable by the end user. Secure by default: memory. A hit serves the client unlisted and counts
+    /// it, with one
     /// Warning per run of refusals; no row is evicted.</remarks>
     public static LimitDefinition AgentClientsListed { get; } = new("agent.clientsListed", LimitUnits.Count, 1_000, 1, 1_000_000,
         new LimitTexts(
@@ -325,9 +368,11 @@ public static class BaseAppLimits
     #region Access
 
     /// <summary>The time a start link stays valid after it was created.</summary>
-    /// <remarks>Threat: a stolen start link is replayed later. Value: 60 s, 5 s to 1 h, off allowed. Configurable by the end user.
+    /// <remarks>Threat: a stolen start link is replayed later. Value: 60 s, 5 s to 1 h, off allowed. Configurable by
+    /// the end user.
     /// Secure by default: replay window. A hit refuses the link.</remarks>
-    public static LimitDefinition AccessStartLinkLifetime { get; } = new("access.startLinkLifetime", LimitUnits.Duration, 60 * _Second, 5 * _Second, _Hour,
+    public static LimitDefinition AccessStartLinkLifetime { get; } = new("access.startLinkLifetime", LimitUnits.Duration, 60 * _Second, 5
+        * _Second, _Hour,
         new LimitTexts(
             Title: "Start link lifetime",
             Description: "How long a start link that opens the application in a browser stays valid after it was created.",
@@ -342,7 +387,8 @@ public static class BaseAppLimits
     #region User interface
 
     /// <summary>The most popups open at one time.</summary>
-    /// <remarks>Threat: an agent opens popups in a loop and floods the window. Value: 32, 1 to 1,000, off allowed. Configurable by
+    /// <remarks>Threat: an agent opens popups in a loop and floods the window. Value: 32, 1 to 1,000, off allowed.
+    /// Configurable by
     /// the end user. Secure by default: UI and memory. A hit refuses the new popup.</remarks>
     public static LimitDefinition UiPopupsOpen { get; } = new("ui.popupsOpen", LimitUnits.Count, 32, 1, 1_000,
         new LimitTexts(
@@ -355,7 +401,8 @@ public static class BaseAppLimits
             OffEffect: "Every popup opens, and an agent in a loop can flood the window."));
 
     /// <summary>The most widgets on the dashboard.</summary>
-    /// <remarks>Threat: an agent adds widgets in a loop. Value: 64, 1 to 10,000, off allowed. Configurable by the end user. Secure
+    /// <remarks>Threat: an agent adds widgets in a loop. Value: 64, 1 to 10,000, off allowed. Configurable by the end
+    /// user. Secure
     /// by default: UI and memory. A hit refuses the new widget.</remarks>
     public static LimitDefinition UiWidgets { get; } = new("ui.widgets", LimitUnits.Count, 64, 1, 10_000,
         new LimitTexts(
@@ -368,8 +415,10 @@ public static class BaseAppLimits
             OffEffect: "Every widget is added, and a loop can make the dashboard unusable."));
 
     /// <summary>The most rows one copy places on the clipboard.</summary>
-    /// <remarks>Threat: a copy of a huge list builds a huge text. Value: 10,000, 1 to 10,000,000, off allowed. Configurable by the
-    /// end user. Secure by default: memory. A hit copies nothing and shows the hit sentence (never a cut copy).</remarks>
+    /// <remarks>Threat: a copy of a huge list builds a huge text. Value: 10,000, 1 to 10,000,000, off allowed.
+    /// Configurable by the
+    /// end user. Secure by default: memory. A hit copies nothing and shows the hit sentence (never a cut
+    /// copy).</remarks>
     public static LimitDefinition UiCopyRows { get; } = new("ui.copyRows", LimitUnits.Count, 10_000, 1, 10_000_000,
         new LimitTexts(
             Title: "Rows per copy",
@@ -381,7 +430,8 @@ public static class BaseAppLimits
             OffEffect: "A copy takes every selected row, and a huge selection can use all memory."));
 
     /// <summary>The largest clipboard text one paste reads.</summary>
-    /// <remarks>Threat: a paste of a huge clipboard text fills the memory. Value: 1 MiB, 1 KiB to 1 GiB, off allowed. Configurable
+    /// <remarks>Threat: a paste of a huge clipboard text fills the memory. Value: 1 MiB, 1 KiB to 1 GiB, off allowed.
+    /// Configurable
     /// by the end user. Secure by default: memory. A hit refuses the paste.</remarks>
     public static LimitDefinition UiClipboardReadSize { get; } = new("ui.clipboardReadSize", LimitUnits.Bytes, _MiB, _KiB, _GiB,
         new LimitTexts(
@@ -394,8 +444,10 @@ public static class BaseAppLimits
             OffEffect: "A paste reads the clipboard whole, and a huge text can use all memory."));
 
     /// <summary>The most entries one folder listing of the file browser reads.</summary>
-    /// <remarks>Threat: a folder with millions of entries is listed whole. Value: 10,000, 100 to 10,000,000, off allowed.
-    /// Configurable by the end user. Secure by default: memory and time. A hit refuses the listing with <c>LimitExceeded</c> and the
+    /// <remarks>Threat: a folder with millions of entries is listed whole. Value: 10,000, 100 to 10,000,000, off
+    /// allowed.
+    /// Configurable by the end user. Secure by default: memory and time. A hit refuses the listing with
+    /// <c>LimitExceeded</c> and the
     /// hit sentence; nothing is cut.</remarks>
     public static LimitDefinition UiFileListEntries { get; } = new("ui.fileListEntries", LimitUnits.Count, 10_000, 100, 10_000_000,
         new LimitTexts(
@@ -408,8 +460,10 @@ public static class BaseAppLimits
             OffEffect: "Every entry is listed, and a huge folder can stall the listing and use much memory."));
 
     /// <summary>The largest UI state file that is read at start.</summary>
-    /// <remarks>Threat: a damaged or hostile state file fills the memory at start. Value: 4 MiB, 64 KiB to 1 GiB, off allowed.
-    /// Configurable by the end user; read once at start (Restart). Secure by default: memory. A hit ignores the file with a
+    /// <remarks>Threat: a damaged or hostile state file fills the memory at start. Value: 4 MiB, 64 KiB to 1 GiB, off
+    /// allowed.
+    /// Configurable by the end user; read once at start (Restart). Secure by default: memory. A hit ignores the file
+    /// with a
     /// Warning and starts with the default state.</remarks>
     public static LimitDefinition UiStateFileSize { get; } = new("ui.stateFileSize", LimitUnits.Bytes, 4 * _MiB, 64 * _KiB, _GiB,
         new LimitTexts(
@@ -422,7 +476,8 @@ public static class BaseAppLimits
             OffEffect: "The state file is read whole at any size."));
 
     /// <summary>The most reads of one list that run at the same time.</summary>
-    /// <remarks>Threat: fast scrolling starts a read per visible page and floods the source. Value: 4, 1 to 64, off allowed.
+    /// <remarks>Threat: fast scrolling starts a read per visible page and floods the source. Value: 4, 1 to 64, off
+    /// allowed.
     /// Configurable by the end user. Secure by default: source load. A hit queues the read.</remarks>
     public static LimitDefinition UiListReadsParallel { get; } = new("ui.listReadsParallel", LimitUnits.Count, 4, 1, 64,
         new LimitTexts(
@@ -437,12 +492,18 @@ public static class BaseAppLimits
 
     /// <summary>The largest dashboard layout document one import reads, from a file, the clipboard, or the command
     /// <c>dashboard.import</c>.</summary>
-    /// <remarks>Threat: a layout document comes from another person, and a huge one (by mistake or on purpose) is read whole into
-    /// memory and parsed. Value: 1 MiB, 16 KiB to 256 MiB, off allowed; a dashboard of 64 widgets with ordinary states is a few
-    /// dozen KiB, so the default leaves more than 4 times the largest ordinary document. Configurable by the end user (Settings
-    /// page, settings.set, --set); applies at the next import. Secure by default: documents come from other people. A hit refuses
-    /// the import with the hit sentence (measured size, limit, key) before any byte is parsed, and the dashboard stays as it is; an
-    /// export larger than the limit says so. Residual risk: with the limit off one import can use the memory of the whole
+    /// <remarks>Threat: a layout document comes from another person, and a huge one (by mistake or on purpose) is read
+    /// whole into
+    /// memory and parsed. Value: 1 MiB, 16 KiB to 256 MiB, off allowed; a dashboard of 64 widgets with ordinary states
+    /// is a few
+    /// dozen KiB, so the default leaves more than 4 times the largest ordinary document. Configurable by the end user
+    /// (Settings
+    /// page, settings.set, --set); applies at the next import. Secure by default: documents come from other people. A
+    /// hit refuses
+    /// the import with the hit sentence (measured size, limit, key) before any byte is parsed, and the dashboard stays
+    /// as it is; an
+    /// export larger than the limit says so. Residual risk: with the limit off one import can use the memory of the
+    /// whole
     /// document.</remarks>
     public static LimitDefinition UiLayoutImportSize { get; } = new("ui.layoutImportSize", LimitUnits.Bytes, _MiB, 16 * _KiB, 256 * _MiB,
         new LimitTexts(
@@ -455,16 +516,24 @@ public static class BaseAppLimits
             LargerValues: "At 128 MiB one import can read 128 MiB into memory.",
             OffEffect: "A layout document is read whole at any size, and a huge one can use all memory."));
 
-    /// <summary>The longest filter pattern (a regular expression of the filter mode Pattern) of the Messages, Jobs, and Commands
-    /// pages and of the agent reads <c>messages.list</c>, <c>jobs.list</c>, and <c>commands.log</c>, in characters (UTF-16
+    /// <summary>The longest filter pattern (a regular expression of the filter mode Pattern) of the Messages, Jobs, and
+    /// Commands
+    /// pages and of the agent reads <c>messages.list</c>, <c>jobs.list</c>, and <c>commands.log</c>, in characters
+    /// (UTF-16
     /// units).</summary>
-    /// <remarks>Threat: a pattern comes from an agent or from a window's stored filter, and building a regular expression costs time
+    /// <remarks>Threat: a pattern comes from an agent or from a window's stored filter, and building a regular
+    /// expression costs time
     /// and memory that grow with the pattern (denial of service); matching is linear in time whatever the pattern
-    /// (<see cref="Commands.TextMatcher"/>). Value: 1,024 characters, 16 to 65,536, off allowed; a hand-written pattern rarely passes
-    /// 256 characters, so the default leaves 4 times that. Configurable by the end user (Settings page, settings.set, --set); read
-    /// at each new filter. Secure by default: agents are untrusted callers. A hit refuses the pattern with the hit sentence (measured
-    /// length, limit, key): an agent read answers <c>InvalidParameters</c> naming <c>text</c>, a page names it under the field and
-    /// hides nothing. The literal modes keep their display bound of 1,000 characters instead. Residual risk: with the limit off one
+    /// (<see cref="Commands.TextMatcher"/>). Value: 1,024 characters, 16 to 65,536, off allowed; a hand-written pattern
+    /// rarely passes
+    /// 256 characters, so the default leaves 4 times that. Configurable by the end user (Settings page, settings.set,
+    /// --set); read
+    /// at each new filter. Secure by default: agents are untrusted callers. A hit refuses the pattern with the hit
+    /// sentence (measured
+    /// length, limit, key): an agent read answers <c>InvalidParameters</c> naming <c>text</c>, a page names it under
+    /// the field and
+    /// hides nothing. The literal modes keep their display bound of 1,000 characters instead. Residual risk: with the
+    /// limit off one
     /// huge pattern can take seconds and much memory to build.</remarks>
     public static LimitDefinition UiFilterPatternSize { get; } = new("ui.filterPatternSize", LimitUnits.Count, 1_024, 16, 65_536,
         new LimitTexts(
@@ -482,8 +551,10 @@ public static class BaseAppLimits
     #region Licenses
 
     /// <summary>The largest license inventory of the application that is read.</summary>
-    /// <remarks>Threat: a damaged inventory resource fills the memory when it is read. Value: 16 MiB, 64 KiB to 1 GiB, off allowed.
-    /// Configurable by the end user; read once at start (Restart). Secure by default: memory. A hit refuses the inventory and
+    /// <remarks>Threat: a damaged inventory resource fills the memory when it is read. Value: 16 MiB, 64 KiB to 1 GiB,
+    /// off allowed.
+    /// Configurable by the end user; read once at start (Restart). Secure by default: memory. A hit refuses the
+    /// inventory and
     /// names the limit.</remarks>
     public static LimitDefinition LicensesInventorySize { get; } = new("licenses.inventorySize", LimitUnits.Bytes, 16 * _MiB, 64 * _KiB, _GiB,
         new LimitTexts(
@@ -499,11 +570,16 @@ public static class BaseAppLimits
 
     #region Jobs
 
-    /// <summary>The longest status text and failure reason of a job that windows and agents read, in characters (UTF-16 units).</summary>
-    /// <remarks>Threat: a job's status or failure text of any size goes to every window ten times a second and into every agent
-    /// answer. Value: 2,000 characters, 100 to 1,000,000, off allowed. Configurable by the end user. Secure by default: job texts come
-    /// from plugins. The bound lives at the readers (the job answers and the Jobs page), not in the jobs library: the job itself keeps
-    /// its text and is neither stopped nor slowed. A hit shortens the text with a visible mark (kept and original length, the key).
+    /// <summary>The longest status text and failure reason of a job that windows and agents read, in characters (UTF-16
+    /// units).</summary>
+    /// <remarks>Threat: a job's status or failure text of any size goes to every window ten times a second and into
+    /// every agent
+    /// answer. Value: 2,000 characters, 100 to 1,000,000, off allowed. Configurable by the end user. Secure by default:
+    /// job texts come
+    /// from plugins. The bound lives at the readers (the job answers and the Jobs page), not in the jobs library: the
+    /// job itself keeps
+    /// its text and is neither stopped nor slowed. A hit shortens the text with a visible mark (kept and original
+    /// length, the key).
     /// Residual risk: the job's own memory still holds the long text.</remarks>
     public static LimitDefinition JobsTextLength { get; } = new("jobs.textLength", LimitUnits.Count, 2_000, 100, 1_000_000,
         new LimitTexts(
@@ -523,21 +599,30 @@ public static class BaseAppLimits
     /// <summary>The 31 limits this class declares, in register order.</summary>
     private static readonly LimitDefinition[] _Own =
     [
-        AppClosingWait, CommandsQueuePerTarget, CommandsParametersSize, CommandsLogEntries, CommandsLogEntrySize, CommandsJournalFileSize,
-        CommandsJournalFiles, CommandsJournalLineSize, MessagesEntries, MessagesTextSize, LogFileSize, LogFiles, AgentRequestSize,
+        AppClosingWait, CommandsQueuePerTarget, CommandsParametersSize, CommandsLogEntries, CommandsLogEntrySize,
+            CommandsJournalFileSize,
+        CommandsJournalFiles, CommandsJournalLineSize, MessagesEntries, MessagesTextSize, LogFileSize, LogFiles,
+            AgentRequestSize,
         AgentRequestTime, AgentConnections, AgentConnectionWait, AgentPageRows, AgentPageDataSize, AgentClientsListed,
-        AccessStartLinkLifetime, UiPopupsOpen, UiWidgets, UiCopyRows, UiClipboardReadSize, UiFileListEntries, UiStateFileSize,
+        AccessStartLinkLifetime, UiPopupsOpen, UiWidgets, UiCopyRows, UiClipboardReadSize, UiFileListEntries,
+            UiStateFileSize,
         UiListReadsParallel, UiLayoutImportSize, UiFilterPatternSize, LicensesInventorySize, JobsTextLength,
     ];
 
-    /// <summary>Every limit of a base application: the plugin limits of the loader, the 31 of this class, and the job limits,
+    /// <summary>Every limit of a base application: the plugin limits of the loader, the 31 of this class, and the job
+    /// limits,
     /// in the order of the register docs/limits/base-app.md.</summary>
-    /// <remarks>Sync: docs/limits/base-app.md (one row per definition) and the key list of BaseAppLimitsTests.</remarks>
+    /// <remarks>
+    /// Sync: docs/limits/base-app.md (one row per definition) and the key list of BaseAppLimitsTests.
+    /// </remarks>
     public static IReadOnlyList<LimitDefinition> All { get; } = [.. PluginLimits.All, .. _Own, .. JobsLimits.All];
 
-    /// <summary>How each definition of <see cref="All"/> registers in the application settings: Restart for values read once at
-    /// start (<c>plugins.metadataSize</c>, <c>ui.stateFileSize</c>, <c>licenses.inventorySize</c>), Immediate for the others.</summary>
-    internal static IReadOnlyList<(LimitDefinition Definition, SettingActivation Activation)> Registrations { get; } = _BuildRegistrations();
+    /// <summary>How each definition of <see cref="All"/> registers in the application settings: Restart for values read
+    /// once at
+    /// start (<c>plugins.metadataSize</c>, <c>ui.stateFileSize</c>, <c>licenses.inventorySize</c>), Immediate for the
+    /// others.</summary>
+    internal static IReadOnlyList<(LimitDefinition Definition, SettingActivation Activation)> Registrations { get; } =
+        _BuildRegistrations();
 
     /// <summary>Pairs every definition of <see cref="All"/> with its activation.</summary>
     /// <returns>One pair per definition, in the order of <see cref="All"/>.</returns>
@@ -548,7 +633,8 @@ public static class BaseAppLimits
         for (int index = 0; index < pairs.Length; index++)
         {
             LimitDefinition definition = All[index];
-            bool restart = ReferenceEquals(definition, PluginLimits.MetadataSize) || ReferenceEquals(definition, UiStateFileSize)
+            bool restart = ReferenceEquals(definition, PluginLimits.MetadataSize) || ReferenceEquals(definition,
+                UiStateFileSize)
                 || ReferenceEquals(definition, LicensesInventorySize);
             pairs[index] = (definition, restart
                 ? SettingActivation.Restart
@@ -568,13 +654,17 @@ public static class BaseAppLimits
     internal static string ChangeHint(LimitDefinition definition) =>
         Invariant($"Change it on the Settings page, with the command settings.set, or for one run with --set {definition.Key}=<value>.");
 
-    /// <summary>The one sentence of a hit: what happened, the limit in effect with its unit, the key, and the base change hint.
+    /// <summary>The one sentence of a hit: what happened, the limit in effect with its unit, the key, and the base
+    /// change hint.
     /// Public because the web package (REST, MCP, shell) reports hits of base limits with the same sentence.</summary>
-    /// <param name="definition">The limit that was hit (a base limit or any other definition the application shows).</param>
-    /// <param name="eventText">What happened with the measured value, for example <c>The parameters are 1.0 MiB</c>.</param>
+    /// <param name="definition">The limit that was hit (a base limit or any other definition the application
+    /// shows).</param>
+    /// <param name="eventText">What happened with the measured value, for example
+    /// <c>The parameters are 1.0 MiB</c>.</param>
     /// <param name="effective">The value in effect when the hit happened.</param>
     /// <returns>The sentence for a <c>LimitExceeded</c> answer, a message, or a log line.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="eventText"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="eventText"/> is
+    /// null.</exception>
     public static string HitMessage(LimitDefinition definition, string eventText, LimitValue effective)
     {
         ArgumentNullException.ThrowIfNull(definition);
@@ -586,7 +676,8 @@ public static class BaseAppLimits
     /// <param name="limit">The live holder that was hit; its current value is the limit in effect.</param>
     /// <param name="eventText">What happened with the measured value.</param>
     /// <returns>The hit sentence.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="limit"/> or <paramref name="eventText"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="limit"/> or <paramref name="eventText"/> is
+    /// null.</exception>
     public static string HitMessage(Limit limit, string eventText)
     {
         ArgumentNullException.ThrowIfNull(limit);

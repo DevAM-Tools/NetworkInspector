@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -22,8 +23,10 @@ internal enum AccessOrder
 /// configured threads.
 /// </summary>
 /// <remarks>
-/// With several threads every thread walks the whole order, starting at its own offset (thread <c>t</c> of <c>n</c> starts
-/// at <c>t · count / n</c> and wraps), so the threads read the same source concurrently but not the same frames at the same
+/// With several threads every thread walks the whole order, starting at its own offset (thread <c>t</c> of <c>n</c>
+/// starts
+/// at <c>t · count / n</c> and wraps), so the threads read the same source concurrently but not the same frames at the
+/// same
 /// time — the pattern of several session consumers. <b>Thread safety.</b> Not thread-safe; the runner calls Setup, Run,
 /// and Cleanup sequentially.
 /// </remarks>
@@ -56,13 +59,15 @@ internal sealed class AccessScenario : IProfilingScenario
     /// <param name="workload">Capture workload; its format decides the source type.</param>
     /// <param name="order">Id order of every run.</param>
     /// <param name="threads">Concurrent reader threads (1 = the calling thread).</param>
-    /// <param name="count">Frames in the workload; smaller for workloads with large frames, so the file stays small.</param>
+    /// <param name="count">Frames in the workload; smaller for workloads with large frames, so the file stays
+    /// small.</param>
     /// <param name="sizeLabel">
     /// Inserted after the format in the name (<c>access-pcapng-large-random</c>) for a workload that is not the default
     /// size; <see langword="null"/> keeps the default names.
     /// </param>
     internal AccessScenario(
-        CaptureWorkload workload, AccessOrder order, int threads = 1, int count = _DefaultCount, string? sizeLabel = null)
+        CaptureWorkload workload, AccessOrder order, int threads = 1, int count = _DefaultCount, string? sizeLabel =
+            null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(threads, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);

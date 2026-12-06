@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp.Config;
 
 /// <summary>
 /// Source-generated JSON context for the SOME/IP service description.
 /// <para>
-/// Strict on purpose: an unknown property is a defect the author must see, because a silently ignored typo looks like an
-/// applied setting, so the options refuse unmapped members. Comments and trailing commas stay allowed because the file is
-/// hand-edited. Property names are case-sensitive (the schema's names are the contract). Out-of-order metadata is allowed
-/// so that <c>kind</c> and <c>category</c> need not be the first property of an object. A JSON <c>null</c> for a property or
+/// Strict on purpose: an unknown property is a defect the author must see, because a silently ignored typo looks like
+/// an
+/// applied setting, so the options refuse unmapped members. Comments and trailing commas stay allowed because the file
+/// is
+/// hand-edited. Property names are case-sensitive (the schema's names are the contract). Out-of-order metadata is
+/// allowed
+/// so that <c>kind</c> and <c>category</c> need not be the first property of an object. A JSON <c>null</c> for a
+/// property or
 /// element that the DTOs declare non-nullable is refused (<c>RespectNullableAnnotations</c>), so no null reaches the
 /// compiler. Polymorphism is restricted to the
 /// closed <see cref="JsonDerivedTypeAttribute"/> sets on the DTOs: no type name is ever taken from the input.
@@ -27,17 +32,21 @@ namespace NetworkInspector.Protocols.SomeIp.Config;
 internal sealed partial class SomeIpConfigJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// Reads a parameter list: a JSON array is a sequential list, a JSON object keyed by TLV id is a TLV list. The shape decides
-/// the wire encoding, so no discriminator property is needed. Every other shape is a <see cref="JsonException"/> that the
+/// Reads a parameter list: a JSON array is a sequential list, a JSON object keyed by TLV id is a TLV list. The shape
+/// decides
+/// the wire encoding, so no discriminator property is needed. Every other shape is a <see cref="JsonException"/> that
+/// the
 /// loader turns into one warning with the path.
 /// <para><b>Thread-safety:</b> stateless.</para>
 /// </summary>
 internal sealed class SomeIpParameterListConverter : JsonConverter<SomeIpParameterListConfig>
 {
     /// <inheritdoc/>
-    public override SomeIpParameterListConfig? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override SomeIpParameterListConfig? Read(ref Utf8JsonReader reader, Type typeToConvert,
+        JsonSerializerOptions options)
     {
-        JsonTypeInfo<SomeIpUsageSiteConfig> siteInfo = (JsonTypeInfo<SomeIpUsageSiteConfig>)options.GetTypeInfo(typeof(SomeIpUsageSiteConfig));
+        JsonTypeInfo<SomeIpUsageSiteConfig> siteInfo = (JsonTypeInfo<SomeIpUsageSiteConfig>)options.GetTypeInfo(
+            typeof(SomeIpUsageSiteConfig));
 
         if (reader.TokenType == JsonTokenType.StartArray)
         {
@@ -53,7 +62,8 @@ internal sealed class SomeIpParameterListConverter : JsonConverter<SomeIpParamet
 
         if (reader.TokenType == JsonTokenType.StartObject)
         {
-            // Keys stay strings; the compiler validates the range (0..4095). A repeated key is a defect the author must see:
+            // Keys stay strings; the compiler validates the range (0..4095). A repeated key is a defect the author must
+            // see:
             // keeping the last one would silently drop the first definition.
             Dictionary<string, SomeIpUsageSiteConfig> members = new(StringComparer.Ordinal);
             while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
@@ -77,7 +87,8 @@ internal sealed class SomeIpParameterListConverter : JsonConverter<SomeIpParamet
     /// <inheritdoc/>
     public override void Write(Utf8JsonWriter writer, SomeIpParameterListConfig value, JsonSerializerOptions options)
     {
-        JsonTypeInfo<SomeIpUsageSiteConfig> siteInfo = (JsonTypeInfo<SomeIpUsageSiteConfig>)options.GetTypeInfo(typeof(SomeIpUsageSiteConfig));
+        JsonTypeInfo<SomeIpUsageSiteConfig> siteInfo = (JsonTypeInfo<SomeIpUsageSiteConfig>)options.GetTypeInfo(
+            typeof(SomeIpUsageSiteConfig));
 
         if (value.Tlv is not null)
         {
@@ -103,14 +114,17 @@ internal sealed class SomeIpParameterListConverter : JsonConverter<SomeIpParamet
 }
 
 /// <summary>
-/// Reads a usage site: a bare string is the type reference, an object adds names and overrides. The object is read by hand
-/// (not through the generated metadata of the same type, which would call this converter again) and refuses unknown properties.
+/// Reads a usage site: a bare string is the type reference, an object adds names and overrides. The object is read by
+/// hand
+/// (not through the generated metadata of the same type, which would call this converter again) and refuses unknown
+/// properties.
 /// <para><b>Thread-safety:</b> stateless.</para>
 /// </summary>
 internal sealed class SomeIpUsageSiteConverter : JsonConverter<SomeIpUsageSiteConfig>
 {
     /// <inheritdoc/>
-    public override SomeIpUsageSiteConfig? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override SomeIpUsageSiteConfig? Read(ref Utf8JsonReader reader, Type typeToConvert,
+        JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.String)
         {
@@ -150,8 +164,10 @@ internal sealed class SomeIpUsageSiteConverter : JsonConverter<SomeIpUsageSiteCo
     }
 
     /// <summary>
-    /// Reads a string or null. The reader's own accessors throw <see cref="InvalidOperationException"/> for another token type,
-    /// which would escape the loader's handling of file content; a wrong type is a <see cref="JsonException"/> that names the
+    /// Reads a string or null. The reader's own accessors throw <see cref="InvalidOperationException"/> for another
+    /// token type,
+    /// which would escape the loader's handling of file content; a wrong type is a <see cref="JsonException"/> that
+    /// names the
     /// property instead.
     /// </summary>
     private static string? _ReadString(ref Utf8JsonReader reader, string property)
@@ -169,7 +185,8 @@ internal sealed class SomeIpUsageSiteConverter : JsonConverter<SomeIpUsageSiteCo
         return reader.GetString();
     }
 
-    /// <summary>Reads an integer or null; any other token, or a number that is not an int, is a <see cref="JsonException"/>.</summary>
+    /// <summary>Reads an integer or null; any other token, or a number that is not an int, is a
+    /// <see cref="JsonException"/>.</summary>
     private static int? _ReadInt(ref Utf8JsonReader reader, string property)
     {
         if (reader.TokenType == JsonTokenType.Null)

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -51,12 +52,15 @@ internal sealed class PostParserTests
 
     // ── Sort order and root-parent execution ──────────────────────────────────────────
 
-    /// <summary>Test cases for the sort-order test: (priorities, expected execution order by registration index).</summary>
+    /// <summary>Test cases for the sort-order test: (priorities, expected execution order by registration
+    /// index).</summary>
     public static IEnumerable<Func<(int[], int[])>> PostParserSortOrderCases()
     {
-        yield return static () => ([10, 5, 20, 0], [3, 1, 0, 2]);  // mixed priorities: sorted 0,5,10,20 → indices 3,1,0,2
+        yield return static () => ([10, 5, 20, 0], [3, 1, 0,
+            2]);  // mixed priorities: sorted 0,5,10,20 → indices 3,1,0,2
         yield return static () => ([0, 0, 0, 0], _SortedOrder0123);  // all same → registration order
-        yield return static () => ([-1, 1, 0, -2], [3, 0, 2, 1]);   // mixed with negatives: sorted -2,-1,0,1 → indices 3,0,2,1
+        yield return static () => ([-1, 1, 0, -2], [3, 0, 2,
+            1]);   // mixed with negatives: sorted -2,-1,0,1 → indices 3,0,2,1
     }
 
     [Test]
@@ -79,7 +83,8 @@ internal sealed class PostParserTests
         for (int i = 0; i < priorities.Length; i++)
         {
             int capturedIndex = i;
-            protos[i] = new PostParserProto(Invariant($"pp{i}"), Invariant($"PP{i}"), () => executionOrder.Add(capturedIndex));
+            protos[i] = new PostParserProto(Invariant($"pp{i}"), Invariant($"PP{i}"), () => executionOrder.Add(
+                capturedIndex));
             ProtocolId ppId = builder.RegisterProtocol(protos[i]);
             builder.RegisterPostParser(ppId, priorities[i]);
         }
@@ -1172,7 +1177,8 @@ internal sealed class PostParserTests
     /// A post-parser protocol that records protocol and/or group presence in the index.
     /// Used to verify that post-parsers contribute to the <see cref="PacketIndex"/> correctly.
     /// </summary>
-    private sealed class IndexRecordingProto(string name, string uiName, ProtocolId? protocolId, IndexGroupId? groupId) : IProtocol
+    private sealed class IndexRecordingProto(string name, string uiName, ProtocolId? protocolId, IndexGroupId? groupId)
+        : IProtocol
     {
         private ProtocolId _ProtocolId = protocolId ?? ProtocolId.Invalid;
         private IndexGroupId _GroupId = groupId ?? IndexGroupId.Invalid;

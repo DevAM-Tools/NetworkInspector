@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Ui;
 
 /// <summary>
-/// One named part of the shared UI state: a value and its version, published together as one immutable pair. Every window and
+/// One named part of the shared UI state: a value and its version, published together as one immutable pair. Every
+/// window and
 /// agent reads the same value; only a command handler changes it (<see cref="UiStateStore.Set{T}"/>).
 /// </summary>
 /// <typeparam name="T">The value type; immutable by contract (records).</typeparam>
-/// <remarks>Thread safety: reads are one volatile read of the pair; a change replaces the pair by compare-exchange.</remarks>
+/// <remarks>Thread safety: reads are one volatile read of the pair; a change replaces the pair by
+/// compare-exchange.</remarks>
 /// <seealso cref="UiStateStore"/>
 public sealed class UiStatePart<T>
     where T : class
@@ -83,7 +86,8 @@ public sealed class UiStatePart<T>
         }
     }
 
-    /// <summary>Replaces the value only when it is still <paramref name="expected"/> (the same reference); raises the version.</summary>
+    /// <summary>Replaces the value only when it is still <paramref name="expected"/> (the same reference); raises the
+    /// version.</summary>
     /// <param name="expected">The value the caller read.</param>
     /// <param name="next">The new value.</param>
     /// <returns><see langword="false"/> when another change came first.</returns>
@@ -91,7 +95,8 @@ public sealed class UiStatePart<T>
     {
         PartValue current = Volatile.Read(ref _Current);
         return ReferenceEquals(current.Value, expected)
-            && ReferenceEquals(Interlocked.CompareExchange(ref _Current, new PartValue(next, current.Version + 1), current), current);
+            && ReferenceEquals(Interlocked.CompareExchange(ref _Current, new PartValue(next, current.Version + 1),
+                current), current);
     }
 
     /// <summary>Sets the value of a restore without a version step (the value is the start value of the run).</summary>
@@ -156,10 +161,12 @@ public sealed class UiStatePart<T>
 }
 
 /// <summary>
-/// The shared UI state of the application: named parts that every window and agent reads, changed only inside command handlers,
+/// The shared UI state of the application: named parts that every window and agent reads, changed only inside command
+/// handlers,
 /// with coalescing watches so the refresh cost of a window is bounded however often a part changes.
 /// </summary>
-/// <remarks>Thread safety: parts are added on the build thread before the build (then the list is frozen); values change by
+/// <remarks>Thread safety: parts are added on the build thread before the build (then the list is frozen); values
+/// change by
 /// compare-exchange; watches are copy-on-write arrays. <see cref="ReadJson"/> reads each part once.
 /// <para>Invariant: every change is a command, so every window and agent hears of it.</para>
 /// <para>Architecture: docs/architecture.md § BaseApp.Core.</para></remarks>
@@ -216,11 +223,13 @@ public sealed class UiStateStore
 
     /// <summary>Adds an application part before the build.</summary>
     /// <typeparam name="T">The value type (a record that serializes with <see cref="BaseJson.Options"/>).</typeparam>
-    /// <param name="name">Dot-separated camel-case words, at most 100 characters; the prefix <c>ui.</c> is the base's.</param>
+    /// <param name="name">Dot-separated camel-case words, at most 100 characters; the prefix <c>ui.</c> is the
+    /// base's.</param>
     /// <param name="initial">The initial value.</param>
     /// <param name="owner">Who adds it.</param>
     /// <returns>The part.</returns>
-    /// <exception cref="ArgumentException">The name breaks the rule, is reserved or taken, or the value does not serialize.</exception>
+    /// <exception cref="ArgumentException">The name breaks the rule, is reserved or taken, or the value does not
+    /// serialize.</exception>
     /// <exception cref="InvalidOperationException">Called after the build.</exception>
     public UiStatePart<T> AddPart<T>(string name, T initial, string owner)
         where T : class
@@ -274,7 +283,10 @@ public sealed class UiStateStore
         {
             _ = JsonSerializer.SerializeToUtf8Bytes(initial, BaseJson.Options.GetTypeInfo(typeof(T)));
         }
-        catch (Exception exception) when (exception is NotSupportedException or InvalidOperationException or JsonException or ArgumentException)
+        catch (Exception exception) when (exception is NotSupportedException
+            or InvalidOperationException
+            or JsonException
+            or ArgumentException)
         {
             throw new ArgumentException(Invariant($"The initial value of part {name} cannot be written as JSON: {exception.Message}"), nameof(initial),
                 exception);
@@ -286,7 +298,8 @@ public sealed class UiStateStore
         return part;
     }
 
-    /// <summary>Whether a name is dot-separated words that each start with a lower-case letter and hold letters and digits.</summary>
+    /// <summary>Whether a name is dot-separated words that each start with a lower-case letter and hold letters and
+    /// digits.</summary>
     /// <param name="name">The name.</param>
     /// <param name="maxLength">The longest name.</param>
     /// <returns><see langword="true"/> when valid.</returns>
@@ -326,12 +339,14 @@ public sealed class UiStateStore
 
     #region Change and watch
 
-    /// <summary>Sets a part inside a changing command handler; an equal value changes nothing. Every watch hears of the change.</summary>
+    /// <summary>Sets a part inside a changing command handler; an equal value changes nothing. Every watch hears of the
+    /// change.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="part">A part of this store.</param>
     /// <param name="value">The new value.</param>
     /// <exception cref="ArgumentException">The part belongs to another store.</exception>
-    /// <exception cref="InvalidOperationException">Called outside a <c>Change</c> or <c>Destructive</c> command handler.</exception>
+    /// <exception cref="InvalidOperationException">Called outside a <c>Change</c> or <c>Destructive</c> command
+    /// handler.</exception>
     public void Set<T>(UiStatePart<T> part, T value)
         where T : class
     {
@@ -343,8 +358,10 @@ public sealed class UiStateStore
         }
     }
 
-    /// <summary>Replaces a part's value only when it is still the one the caller read (compare-exchange on the reference), inside
-    /// a changing command handler; a check-then-change (a count against a limit) stays correct under parallel calls.</summary>
+    /// <summary>Replaces a part's value only when it is still the one the caller read (compare-exchange on the
+    /// reference), inside
+    /// a changing command handler; a check-then-change (a count against a limit) stays correct under parallel
+    /// calls.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="part">A part of this store.</param>
     /// <param name="expected">The value the caller read.</param>
@@ -377,7 +394,8 @@ public sealed class UiStateStore
             throw new ArgumentException(Invariant($"The part {part.Name} belongs to another store."), nameof(part));
         }
 
-        // Invariant: every change is a command, so every window and agent hears of it (the log, the journal, the watches).
+        // Invariant: every change is a command, so every window and agent hears of it (the log, the journal, the
+        // watches).
         if (CommandScope.Current.Value is not { Kind: CommandKind.Change or CommandKind.Destructive })
         {
             throw new InvalidOperationException("UI state changes only inside a command handler; submit a command instead.");
@@ -391,8 +409,10 @@ public sealed class UiStateStore
     internal static void Restore<T>(UiStatePart<T> part, T value)
         where T : class => part.Restore(value);
 
-    /// <summary>Watches a part: <paramref name="onChange"/> gets the newest value at most <paramref name="maxPerSecond"/> times a
-    /// second, and once more after the last change (trailing delivery). Dispose the watch when the view hides.</summary>
+    /// <summary>Watches a part: <paramref name="onChange"/> gets the newest value at most
+    /// <paramref name="maxPerSecond"/> times a
+    /// second, and once more after the last change (trailing delivery). Dispose the watch when the view
+    /// hides.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="part">A part of this store.</param>
     /// <param name="onChange">Receives the newest value on a timer thread; a throw gives one Error per watch.</param>
@@ -466,14 +486,16 @@ public sealed class UiStateStore
         }
     }
 
-    /// <summary>The parts' names, readers of value and version, and types in registration order (for the state file).</summary>
+    /// <summary>The parts' names, readers of value and version, and types in registration order (for the state
+    /// file).</summary>
     internal IReadOnlyList<(string Name, Func<(object Value, long Version)> Read, Type Type)> Parts => _Parts;
 
     #endregion
 }
 
 /// <summary>
-/// One coalescing watch of a part. Phase word: Idle → Scheduled (a change arms the timer one period ahead) → Delivering (the
+/// One coalescing watch of a part. Phase word: Idle → Scheduled (a change arms the timer one period ahead) → Delivering
+/// (the
 /// timer delivers the newest value) → Idle, or ChangedWhileDelivering → re-armed; Disposed ends it.
 /// </summary>
 /// <typeparam name="T">The value type.</typeparam>
@@ -530,7 +552,8 @@ internal sealed class StateWatch<T> : IDisposable
         _OnChange = onChange;
         _Period = period;
         _Store = store;
-        _Timer = store.Time.CreateTimer(static state => ((StateWatch<T>)state!)._Deliver(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _Timer = store.Time.CreateTimer(static state => ((StateWatch<T>)state!)._Deliver(), this, Timeout
+            .InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     #endregion
@@ -566,7 +589,8 @@ internal sealed class StateWatch<T> : IDisposable
             // Catch everything: a watcher is a view's code; one Error per watch, then the watch goes on.
             if (Interlocked.Exchange(ref _Reported, 1) == 0)
             {
-                _Store.Messages?.Emit(MessageType.Error, "ui", Invariant($"A watch of {_Part.Name} failed: {SafeExceptionText.Message(exception)}"), exception);
+                _Store.Messages?.Emit(MessageType.Error, "ui", Invariant(
+                    $"A watch of {_Part.Name} failed: {SafeExceptionText.Message(exception)}"), exception);
             }
         }
 

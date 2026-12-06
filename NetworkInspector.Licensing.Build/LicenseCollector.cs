@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Build;
 
@@ -15,9 +16,9 @@ internal static class LicenseCollector
     #region Run
 
     /// <summary>
-    /// The largest inventory and the largest text the tool writes or reads: 16 MiB. A FACT coupled to the default of the runtime
-    /// limit <c>licenses.inventorySize</c> (Sync: BaseAppLimits.LicensesInventorySize), so a build never writes an inventory
-    /// that the application refuses by default.
+    /// The largest inventory and the largest text the tool writes or reads: 16 MiB. A FACT coupled to the default of
+    /// the runtime limit <c>licenses.inventorySize</c> (Sync: BaseAppLimits.LicensesInventorySize), so a build never
+    /// writes an inventory that the application refuses by default.
     /// </summary>
     private const long _MaxBytes = 16L * 1024 * 1024;
 
@@ -52,7 +53,10 @@ internal static class LicenseCollector
                 run.Write();
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException)
         {
             run.Errors.Add(string.Concat(options.AssetsFile, " : error NILIC003: ", exception.Message));
         }
@@ -162,7 +166,8 @@ internal static class LicenseCollector
 
             if (options.AssetsListFile is not null)
             {
-                if (FactsFiles.TryReadAssets(options.AssetsListFile, out IReadOnlyList<AssetFacts>? assets, out problem))
+                if (FactsFiles.TryReadAssets(options.AssetsListFile, out IReadOnlyList<AssetFacts>? assets,
+                    out problem))
                 {
                     _Assets = assets;
                 }
@@ -172,7 +177,8 @@ internal static class LicenseCollector
                 }
             }
 
-            if (AssetsGraph.TryLoad(options.AssetsFile, options.TargetFramework, options.RuntimeIdentifier, options.PackagesRoot,
+            if (AssetsGraph.TryLoad(options.AssetsFile, options.TargetFramework, options.RuntimeIdentifier, options
+                .PackagesRoot,
                 out AssetsGraph? graph, out problem))
             {
                 _Graph = graph;
@@ -226,7 +232,8 @@ internal static class LicenseCollector
             }
             catch (ArgumentException exception)
             {
-                // A fact that breaks a format rule of the inventory (a holder line of 2,000 characters, a link with another
+                // A fact that breaks a format rule of the inventory (a holder line of 2,000 characters, a link with
+                // another
                 // scheme): the build input is damaged, reported like an unreadable input.
                 _Error("NILIC003", string.Concat(options.OutputFile, ": ", exception.Message));
                 return;
@@ -313,10 +320,12 @@ internal static class LicenseCollector
                 : null);
             string? holder = stated?.Holder ?? facts.Copyright ?? facts.Authors;
             string? link = _WebLink(stated?.Link ?? facts.ProjectUrl ?? facts.LicenseUrl);
-            _AddDetermined(_DependencyKind, node.Name, node.Version, license, holder, stated, licenseFile, link, node.RequiredBy, self: false, folder);
+            _AddDetermined(_DependencyKind, node.Name, node.Version, license, holder, stated, licenseFile, link, node
+                .RequiredBy, self: false, folder);
         }
 
-        /// <summary>Adds a project of the closure from its facts line; a project without a line has every fact unknown.</summary>
+        /// <summary>Adds a project of the closure from its facts line; a project without a line has every fact
+        /// unknown.</summary>
         /// <param name="node">The project.</param>
         private void _AddProject(ClosureNode node)
         {
@@ -344,11 +353,13 @@ internal static class LicenseCollector
         /// <param name="facts">The facts line, or <see langword="null"/> when the project has none.</param>
         /// <param name="requiredBy">The direct reference, or <see langword="null"/>.</param>
         /// <param name="self">Whether this is the self entry (its messages name the project property).</param>
-        private void _AddFromProjectFacts(LicenseEntryKind kind, string name, string version, ProjectFacts? facts, string? requiredBy, bool self)
+        private void _AddFromProjectFacts(LicenseEntryKind kind, string name, string version, ProjectFacts? facts,
+            string? requiredBy, bool self)
         {
             LicenseOverride? stated = _Overrides.Find(name, version);
 
-            // A project's license file is the one the project itself declares (a full path); no package folder check applies.
+            // A project's license file is the one the project itself declares (a full path); no package folder check
+            // applies.
             string? licenseFile = _Known(facts?.LicenseFile);
             string? license = stated?.License ?? _Known(facts?.License) ?? (licenseFile is not null
                 ? "custom"
@@ -358,19 +369,22 @@ internal static class LicenseCollector
             _AddDetermined(kind, name, version, license, holder, stated, licenseFile, link, requiredBy, self);
         }
 
-        /// <summary>Determines the text and adds the entry, or reports the unknown facts in the order license, holder, text.</summary>
+        /// <summary>Determines the text and adds the entry, or reports the unknown facts in the order license, holder,
+        /// text.</summary>
         /// <param name="kind">The kind.</param>
         /// <param name="name">The name.</param>
         /// <param name="version">The version.</param>
         /// <param name="license">The license, or <see langword="null"/> when unknown.</param>
         /// <param name="holder">The holder, or <see langword="null"/> when unknown.</param>
         /// <param name="stated">The override, or <see langword="null"/>.</param>
-        /// <param name="licenseFile">The license file to read when no override text applies, or <see langword="null"/>.</param>
+        /// <param name="licenseFile">The license file to read when no override text applies, or
+        /// <see langword="null"/>.</param>
         /// <param name="link">The link, or <see langword="null"/>.</param>
         /// <param name="requiredBy">The direct reference, or <see langword="null"/>.</param>
         /// <param name="self">Whether this is the self entry.</param>
         /// <param name="packageFolder">The required root for package-provided text.</param>
-        private void _AddDetermined(LicenseEntryKind kind, string name, string version, string? license, string? holder, LicenseOverride? stated,
+        private void _AddDetermined(LicenseEntryKind kind, string name, string version, string? license, string? holder,
+            LicenseOverride? stated,
             string? licenseFile, string? link, string? requiredBy, bool self, string? packageFolder = null)
         {
             bool reported = false;
@@ -395,10 +409,12 @@ internal static class LicenseCollector
             string? text;
             if (stated?.TextFile is not null)
             {
-                // Sync: _NiLicenseInput of build/NetworkInspector.Licensing.Build.targets tracks licenses/** next to the override
-                // file only; a text elsewhere would not rebuild the inventory when it changes, so it is refused.
+                // Sync: _NiLicenseInput of build/NetworkInspector.Licensing.Build.targets tracks licenses/** next to
+                // the override file only; a text elsewhere would not rebuild the inventory when it changes, so it is
+                // refused.
                 string overrideFolder = Path.GetDirectoryName(Path.GetFullPath(options.OverridesFile!)) ?? ".";
-                string licensesRoot = string.Concat(Path.Join(overrideFolder, "licenses"), Path.DirectorySeparatorChar.ToString());
+                string licensesRoot = string.Concat(Path.Join(overrideFolder, "licenses"), Path.DirectorySeparatorChar
+                    .ToString());
                 string textPath = Path.GetFullPath(Path.Join(overrideFolder, stated.TextFile));
                 if (!textPath.StartsWith(licensesRoot, AssetsGraph.PathComparison))
                 {
@@ -424,7 +440,8 @@ internal static class LicenseCollector
                 return;
             }
 
-            _Entries.Add(new LicenseEntry(kind, name, version, license!, holder!, text, link, requiredBy)); // Non-null: checked above.
+            _Entries.Add(new LicenseEntry(kind, name, version, license!, holder!, text, link,
+                requiredBy)); // Non-null: checked above.
         }
 
         /// <summary>Adds a declared asset or reports its first missing fact.</summary>
@@ -450,7 +467,8 @@ internal static class LicenseCollector
 
             if (_TryReadText(asset.TextFile, out string? text))
             {
-                _Entries.Add(new LicenseEntry(LicenseEntryKind.Asset, asset.Name, asset.Version, asset.License, asset.Holder, text,
+                _Entries.Add(new LicenseEntry(LicenseEntryKind.Asset, asset.Name, asset.Version, asset.License, asset
+                    .Holder, text,
                     _WebLink(_Known(asset.Link)), null));
             }
         }
@@ -468,7 +486,8 @@ internal static class LicenseCollector
             if (link is null)
             {
                 LicenseOverride? stated = _Overrides.Find(framework.Name, framework.Version);
-                _AddDetermined(LicenseEntryKind.Runtime, framework.Name, framework.Version, stated?.License, stated?.Holder,
+                _AddDetermined(LicenseEntryKind.Runtime, framework.Name, framework.Version, stated?.License, stated
+                    ?.Holder,
                     stated, null, _WebLink(stated?.Link), null, self: false);
                 return;
             }
@@ -479,7 +498,8 @@ internal static class LicenseCollector
                 return;
             }
 
-            _Entries.Add(new LicenseEntry(LicenseEntryKind.Runtime, framework.Name, framework.Version, "MIT", _RuntimeHolder, text, link, null));
+            _Entries.Add(new LicenseEntry(LicenseEntryKind.Runtime, framework.Name, framework.Version, "MIT",
+                _RuntimeHolder, text, link, null));
         }
 
         #endregion
@@ -490,7 +510,8 @@ internal static class LicenseCollector
         /// <param name="name">The entry name.</param>
         /// <param name="version">The entry version.</param>
         /// <param name="fact">license, holder, or text.</param>
-        /// <param name="self">Whether the entry is the project itself (then the message names the project property).</param>
+        /// <param name="self">Whether the entry is the project itself (then the message names the project
+        /// property).</param>
         private void _Unknown(string name, string version, string fact, bool self)
         {
             if (!self)
@@ -520,7 +541,8 @@ internal static class LicenseCollector
         /// <returns><see langword="true"/> when found.</returns>
         private bool _TryFindPackageFolder(ClosureNode node, [NotNullWhen(true)] out string? folder)
         {
-            string relative = node.PackagePath ?? string.Concat(node.Name.ToLowerInvariant(), "/", node.Version.ToLowerInvariant());
+            string relative = node.PackagePath ?? string.Concat(node.Name.ToLowerInvariant(), "/", node.Version
+                .ToLowerInvariant());
             foreach (string root in _Graph!.PackageRoots) // Non-null: inputs were read.
             {
                 string candidate = Path.GetFullPath(Path.Join(root, relative));
@@ -543,14 +565,18 @@ internal static class LicenseCollector
         /// <param name="path">The full path when the method returns <see langword="true"/>.</param>
         /// <returns><see langword="false"/> when the path leaves the folder.</returns>
         /// <remarks>
-        /// Security: threat — a package names <c>../../secret</c> and the build embeds a file of the build machine into a shipped
-        /// binary. Mitigation — resolve, then compare with the folder plus a separator, and refuse before any open. Rejected —
-        /// reading and checking the content. Residual risk — a symbolic link inside the package folder (NuGet extraction creates
+        /// Security: threat — a package names <c>../../secret</c> and the build embeds a file of the build machine into
+        /// a shipped
+        /// binary. Mitigation — resolve, then compare with the folder plus a separator, and refuse before any open.
+        /// Rejected —
+        /// reading and checking the content. Residual risk — a symbolic link inside the package folder (NuGet
+        /// extraction creates
         /// none).
         /// </remarks>
         private static bool _TryResolveInside(string folder, string declared, [NotNullWhen(true)] out string? path)
         {
-            // A rooted path (C:\x, \\server\x, /x, C:x) names no file of the package: refused before any join, so it is reported
+            // A rooted path (C:\x, \\server\x, /x, C:x) names no file of the package: refused before any join, so it is
+            // reported
             // as the escape it is instead of a file that does not exist.
             if (Path.IsPathRooted(declared))
             {
@@ -558,7 +584,8 @@ internal static class LicenseCollector
                 return false;
             }
 
-            string root = string.Concat(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), Path.DirectorySeparatorChar.ToString());
+            string root = string.Concat(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), Path
+                .DirectorySeparatorChar.ToString());
             string candidate = Path.GetFullPath(Path.Join(root, declared));
             path = candidate.StartsWith(root, AssetsGraph.PathComparison)
                 ? candidate
@@ -566,13 +593,15 @@ internal static class LicenseCollector
             return path is not null;
         }
 
-        /// <summary>Reads a text file whose size on disk is at most 16 MiB; larger, missing, or empty → NILIC003.</summary>
+        /// <summary>Reads a text file whose size on disk is at most 16 MiB; larger, missing, or empty →
+        /// NILIC003.</summary>
         /// <param name="path">The file.</param>
         /// <param name="text">The text when the method returns <see langword="true"/>.</param>
         /// <returns><see langword="true"/> when read.</returns>
         /// <param name="root">When set, the directory that must contain the open file.</param>
         /// <param name="code">Diagnostic for a file outside that directory.</param>
-        private bool _TryReadText(string path, [NotNullWhen(true)] out string? text, string? root = null, string code = "NILIC003")
+        private bool _TryReadText(string path, [NotNullWhen(true)] out string? text, string? root = null, string code =
+            "NILIC003")
         {
             text = null;
             if (!File.Exists(path))

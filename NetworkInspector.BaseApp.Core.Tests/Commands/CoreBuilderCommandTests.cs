@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -18,7 +19,8 @@ internal sealed class CoreBuilderCommandTests
             Time = new ManualTimeProvider(),
             ApplicationInventory = TestInventory.Stream,
         };
-        builder.Commands.Add(TestCommands.Purge, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())), "Test Owner");
+        builder.Commands.Add(TestCommands.Purge, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())),
+            "Test Owner");
 
         CoreStartResult result = await builder.BuildAsync(CancellationToken.None);
 
@@ -45,7 +47,8 @@ internal sealed class CoreBuilderCommandTests
 
         await Assert.That(builder.Commands.Catalog.TryGet("sample.counter.add", out CommandDescriptor? descriptor)).IsTrue();
         await Assert.That(Expect.NotNull(descriptor).Owner).IsEqualTo("Test Owner");
-        await Assert.That(() => builder.Commands.Add(TestCommands.Purge, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())), "Late"))
+        await Assert.That(() => builder.Commands.Add(TestCommands.Purge, static (_, _) => ValueTask.FromResult(
+            CommandResult.Ok<Done>(new())), "Late"))
             .Throws<InvalidOperationException>();
     }
 }

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
-/// <summary>The commands behind the tools of the Gallery's entry list: they run only on an entry target that exists, answer done,
+/// <summary>The commands behind the tools of the Gallery's entry list: they run only on an entry target that exists,
+/// answer done,
 /// and the command log names the entry.</summary>
 [Category("Slow")] // Slow by design: a whole application in process.
 public sealed class SampleEntryCommandTests
@@ -17,9 +19,11 @@ public sealed class SampleEntryCommandTests
         CommandDefinition<NoParameters, Done> command = name == "sample.entry.restart"
             ? SampleEntryCommands.Restart
             : SampleEntryCommands.Remove;
-        bool added = sample.Composition.Targets.TryAdd(new TargetInstanceId(SampleEntryCommands.Kind, "100000"), out string? problem);
+        bool added = sample.Composition.Targets.TryAdd(new TargetInstanceId(SampleEntryCommands.Kind, "100000"),
+            out string? problem);
 
-        CommandResult<Done> result = await sample.Composition.Commands.RunAsync(command, new(), CommandOrigin.Ui, new CommandCallOptions("entry:100000"),
+        CommandResult<Done> result = await sample.Composition.Commands.RunAsync(command, new(), CommandOrigin.Ui,
+            new CommandCallOptions("entry:100000"),
             CancellationToken.None);
         CommandLogEntry logged = sample.Composition.Commands.Log.Read().Last(entry => entry.Name == name);
 
@@ -35,7 +39,8 @@ public sealed class SampleEntryCommandTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
 
-        CommandResult<Done> result = await sample.Composition.Commands.RunAsync(SampleEntryCommands.Restart, new(), CommandOrigin.Ui,
+        CommandResult<Done> result = await sample.Composition.Commands.RunAsync(SampleEntryCommands.Restart, new(),
+            CommandOrigin.Ui,
             new CommandCallOptions("entry:5"), CancellationToken.None);
 
         await Assert.That(result.IsOk).IsFalse();
@@ -49,7 +54,8 @@ public sealed class SampleEntryCommandTests
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
 
-        CommandResult<Done> result = await sample.Composition.Commands.RunAsync(SampleEntryCommands.Remove, new(), CommandOrigin.Ui, new(),
+        CommandResult<Done> result = await sample.Composition.Commands.RunAsync(SampleEntryCommands.Remove, new(),
+            CommandOrigin.Ui, new(),
             CancellationToken.None);
 
         await Assert.That(result.IsOk).IsFalse();

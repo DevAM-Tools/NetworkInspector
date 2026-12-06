@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Protocols;
 
@@ -68,7 +69,8 @@ public readonly ref struct ParseContext
     /// <summary>Creates a non-indexed parse context carrying only the stack (used for unindexed parses).</summary>
     /// <param name="stack">The stack that runs the parse.</param>
     /// <param name="skipFieldTree">Whether the parse stores no field tree (see <see cref="HasFieldTree"/>).</param>
-    /// <param name="isReplay">The stack's verdict that this packet id completed its first parse earlier (see <see cref="IsReplay"/>).</param>
+    /// <param name="isReplay">The stack's verdict that this packet id completed its first parse earlier (see
+    /// <see cref="IsReplay"/>).</param>
     internal ParseContext(Stack stack, bool skipFieldTree = false, bool isReplay = false)
     {
         _Index = null;
@@ -84,7 +86,8 @@ public readonly ref struct ParseContext
     /// <param name="index">The index that records presence during this parse.</param>
     /// <param name="stack">The stack that runs the parse.</param>
     /// <param name="skipFieldTree">Whether the parse stores no field tree (see <see cref="HasFieldTree"/>).</param>
-    /// <param name="isReplay">The stack's verdict that this packet id completed its first parse earlier (see <see cref="IsReplay"/>).</param>
+    /// <param name="isReplay">The stack's verdict that this packet id completed its first parse earlier (see
+    /// <see cref="IsReplay"/>).</param>
     internal ParseContext(PacketIndex index, Stack stack, bool skipFieldTree = false, bool isReplay = false)
     {
         _Index = index;
@@ -105,7 +108,8 @@ public readonly ref struct ParseContext
     /// <param name="isReplay">The stack's replay verdict.</param>
     /// <param name="depth">The thread's existing depth slot, shared also by reentrant roots.</param>
     private ParseContext(
-        PacketIndex? index, in DispatchContext dispatch, Stack? stack, ProtocolId selfProtocolId, bool skipFieldTree, bool isReplay, ref int depth)
+        PacketIndex? index, in DispatchContext dispatch, Stack? stack, ProtocolId selfProtocolId, bool skipFieldTree,
+            bool isReplay, ref int depth)
     {
         _Index = index;
         _Depth = ref depth;
@@ -138,11 +142,14 @@ public readonly ref struct ParseContext
     }
 
     /// <summary>
-    /// Whether the stack classified this parse as a replay: the packet id completed its first parse earlier, on this or another
-    /// thread. A stateful protocol must not mutate cross-packet state in a replay, also when it never saw the packet before.
+    /// Whether the stack classified this parse as a replay: the packet id completed its first parse earlier, on this or
+    /// another
+    /// thread. A stateful protocol must not mutate cross-packet state in a replay, also when it never saw the packet
+    /// before.
     /// Always <see langword="false"/> for the default/empty context.
     /// </summary>
-    /// <remarks>Related: <see cref="IngestGate.IsReplay(in ParseContext, PacketId)"/> (the decision a protocol asks for).</remarks>
+    /// <remarks>Related: <see cref="IngestGate.IsReplay(in ParseContext, PacketId)"/> (the decision a protocol asks
+    /// for).</remarks>
     public bool IsReplay
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -199,9 +206,11 @@ public readonly ref struct ParseContext
 
     #region Derived contexts and presence recording
 
-    // Only stack dispatch sets callee identity. Delaying construction until the lookup succeeds keeps misses allocation-free.
+    // Only stack dispatch sets callee identity. Delaying construction until the lookup succeeds keeps misses
+    // allocation-free.
 
-    /// <summary>Builds the callee context in one copy, including the actual table provenance (empty on a direct call).</summary>
+    /// <summary>Builds the callee context in one copy, including the actual table provenance (empty on a direct
+    /// call).</summary>
     /// <param name="target">Protocol being invoked.</param>
     /// <param name="dispatch">Matched table key and caller, or the empty value for direct/heuristic invocation.</param>
     /// <param name="depth">Physical thread depth shared by the whole synchronous call chain.</param>

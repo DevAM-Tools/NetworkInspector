@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Analysis;
 
@@ -18,8 +19,10 @@ namespace NetworkInspector.Filter.Analysis;
 /// which is what scope anchors and index-less protocol presence need.
 /// </para>
 /// <para>
-/// <b>Thread-safety:</b> not thread-safe. The name cache is a plain <see cref="Dictionary{TKey, TValue}"/> filled during
-/// compilation, which runs on one thread; only <see cref="FieldOwners"/> is handed to the runtime, and it is never mutated.
+/// <b>Thread-safety:</b> not thread-safe. The name cache is a plain <see cref="Dictionary{TKey, TValue}"/> filled
+/// during
+/// compilation, which runs on one thread; only <see cref="FieldOwners"/> is handed to the runtime, and it is never
+/// mutated.
 /// </para>
 /// </summary>
 internal sealed class SymbolResolver
@@ -42,7 +45,8 @@ internal sealed class SymbolResolver
         // Ordinal: names are compared exactly, with no culture or case folding.
         _Cache = new Dictionary<string, FilterSymbol?>(StringComparer.Ordinal);
 
-        // Owner table: a flat array indexed by field id, so the evaluator maps field -> protocol with one bounds-checked
+        // Owner table: a flat array indexed by field id, so the evaluator maps field -> protocol with one
+        // bounds-checked
         // load instead of a dictionary lookup or an IStack call per visited field.
         ReadOnlySpan<FieldInfo> fields = stack.Fields.Span;
         _FieldOwners = new ProtocolId[fields.Length];

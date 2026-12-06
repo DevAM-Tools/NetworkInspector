@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Targets;
 
 /// <summary>
-/// Tests for <see cref="StreamExportTarget"/> and its non-closing entry: a caller stream survives the export, an owned stream is
+/// Tests for <see cref="StreamExportTarget"/> and its non-closing entry: a caller stream survives the export, an owned
+/// stream is
 /// closed, and the entry forwards seeking so the BLF header patch works on a seekable caller stream.
 /// </summary>
 internal sealed class StreamExportTargetTests

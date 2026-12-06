@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Dashboard;
 
@@ -46,16 +47,19 @@ internal static class DashboardKit
     /// <summary>The ids of the visible slots.</summary>
     /// <param name="view">The view.</param>
     /// <returns>The ids.</returns>
-    internal static long[] Ids(IReadOnlyList<DashboardSlot> view) => [.. view.Select(static slot => slot.Column.Widget.Value)];
+    internal static long[] Ids(IReadOnlyList<DashboardSlot> view) => [.. view.Select(static slot => slot.Column.Widget
+        .Value)];
 }
 
-/// <summary>The visible prefix, the phone pick, the front widget, the dividers, and the widget chooser's entries.</summary>
+/// <summary>The visible prefix, the phone pick, the front widget, the dividers, and the widget chooser's
+/// entries.</summary>
 public sealed class DashboardViewTests
 {
     [Test]
     public async Task FourFitAtWideWidth()
     {
-        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1700, 16, false, null, null);
+        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1700, 16, false,
+            null, null);
 
         await Assert.That(DashboardKit.Ids(view.Visible)).IsEquivalentTo(new long[] { 1, 2, 3, 4 });
         await Assert.That(view.Hidden).IsEmpty();
@@ -64,10 +68,13 @@ public sealed class DashboardViewTests
     [Test]
     public async Task ThreeColumnsNeed848PxWithNoRoomBesideThem()
     {
-        // 18, 16, 18 rem at 16 px plus two dividers: 288 + 264 + 296 = 848. The widget chooser sits in the top row, so nothing beside
+        // 18, 16, 18 rem at 16 px plus two dividers: 288 + 264 + 296 = 848. The widget chooser sits in the top row, so
+        // nothing beside
         // the columns takes room when the fourth does not fit: 848 px hold three, 847 px two.
-        DashboardViewResult fits = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 848, 16, false, null, null);
-        DashboardViewResult short1 = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 847, 16, false, null, null);
+        DashboardViewResult fits = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 848, 16, false,
+            null, null);
+        DashboardViewResult short1 = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 847, 16, false,
+            null, null);
 
         await Assert.That(fits.Visible.Count).IsEqualTo(3);
         await Assert.That(short1.Visible.Count).IsEqualTo(2);
@@ -76,9 +83,12 @@ public sealed class DashboardViewTests
     [Test]
     public async Task FourthColumnNeeds1112PxWithNoRoomBesideThem()
     {
-        // The fourth column adds 16 rem and a divider (264 px): 1,112 px hold all four, 1,111 px the first three and hide the fourth.
-        DashboardViewResult all = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1112, 16, false, null, null);
-        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1111, 16, false, null, null);
+        // The fourth column adds 16 rem and a divider (264 px): 1,112 px hold all four, 1,111 px the first three and
+        // hide the fourth.
+        DashboardViewResult all = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1112, 16, false,
+            null, null);
+        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1111, 16, false,
+            null, null);
 
         await Assert.That(DashboardKit.Ids(all.Visible)).IsEquivalentTo(new long[] { 1, 2, 3, 4 });
         await Assert.That(DashboardKit.Ids(view.Visible)).IsEquivalentTo(new long[] { 1, 2, 3 });
@@ -88,7 +98,8 @@ public sealed class DashboardViewTests
     [Test]
     public async Task PhoneShowsPickedWidget()
     {
-        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 320, 16, true, null, new WidgetId(3));
+        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 320, 16, true,
+            null, new WidgetId(3));
 
         await Assert.That(DashboardKit.Ids(view.Visible)).IsEquivalentTo(new long[] { 3 });
         await Assert.That(view.Hidden.Count).IsEqualTo(3);
@@ -98,7 +109,8 @@ public sealed class DashboardViewTests
     [Test]
     public async Task PhoneWithoutPickShowsFirst()
     {
-        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 320, 16, true, null, null);
+        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 320, 16, true,
+            null, null);
 
         await Assert.That(DashboardKit.Ids(view.Visible)).IsEquivalentTo(new long[] { 1 });
     }
@@ -106,7 +118,8 @@ public sealed class DashboardViewTests
     [Test]
     public async Task FrontWidgetShowsFirst()
     {
-        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1000, 16, false, new WidgetId(4), null);
+        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1000, 16, false,
+            new WidgetId(4), null);
 
         await Assert.That(view.Visible[0].Column.Widget.Value).IsEqualTo(4);
         await Assert.That(view.Visible[0].DividerAfter).IsFalse();
@@ -126,7 +139,8 @@ public sealed class DashboardViewTests
     [Test]
     public async Task EmptyLayoutShowsNothing()
     {
-        DashboardViewResult view = DashboardView.Compute(new DashboardLayout([]), DashboardKit.Find, 1000, 16, false, null, null);
+        DashboardViewResult view = DashboardView.Compute(new DashboardLayout([]), DashboardKit.Find, 1000, 16, false,
+            null, null);
 
         await Assert.That(view.Visible).IsEmpty();
         await Assert.That(view.Hidden).IsEmpty();
@@ -150,8 +164,10 @@ public sealed class DashboardViewTests
     [Test]
     public async Task LargerTextSizeShowsFewerColumns()
     {
-        DashboardViewResult normal = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1200, 16, false, null, null);
-        DashboardViewResult large = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1200, 24, false, null, null);
+        DashboardViewResult normal = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1200, 16, false,
+            null, null);
+        DashboardViewResult large = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1200, 24, false,
+            null, null);
 
         await Assert.That(large.Visible.Count).IsLessThan(normal.Visible.Count);
     }
@@ -160,27 +176,33 @@ public sealed class DashboardViewTests
     public async Task ChoicesKeepTheStoredOrderWhenAWidgetIsInFront()
     {
         // D in front at 1,000 px: the view shows D first and hides some of A to C; the chooser still lists A, B, C, D.
-        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1000, 16, false, new WidgetId(4), null);
+        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 1000, 16, false,
+            new WidgetId(4), null);
 
         DashboardChoice[] choices = DashboardView.Choices(view);
 
         bool[] shown = [true, true, false, true];
-        await Assert.That(choices.Select(static choice => choice.Slot.Column.Widget.Value)).IsEquivalentTo(new long[] { 1, 2, 3, 4 },
+        await Assert.That(choices.Select(static choice => choice.Slot.Column.Widget.Value)).IsEquivalentTo(
+            new long[] { 1, 2, 3, 4 },
             CollectionOrdering.Matching);
-        await Assert.That(choices.Select(static choice => choice.Shown)).IsEquivalentTo(shown, CollectionOrdering.Matching);
+        await Assert.That(choices.Select(static choice => choice.Shown)).IsEquivalentTo(shown, CollectionOrdering
+            .Matching);
     }
 
     [Test]
     public async Task ChoicesOnAPhoneMarkTheOneShown()
     {
-        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 320, 16, true, null, new WidgetId(3));
+        DashboardViewResult view = DashboardView.Compute(DashboardKit.FourColumns, DashboardKit.Find, 320, 16, true,
+            null, new WidgetId(3));
 
         DashboardChoice[] choices = DashboardView.Choices(view);
 
         bool[] shown = [false, false, true, false];
-        await Assert.That(choices.Select(static choice => choice.Slot.Column.Widget.Value)).IsEquivalentTo(new long[] { 1, 2, 3, 4 },
+        await Assert.That(choices.Select(static choice => choice.Slot.Column.Widget.Value)).IsEquivalentTo(
+            new long[] { 1, 2, 3, 4 },
             CollectionOrdering.Matching);
-        await Assert.That(choices.Select(static choice => choice.Shown)).IsEquivalentTo(shown, CollectionOrdering.Matching);
+        await Assert.That(choices.Select(static choice => choice.Shown)).IsEquivalentTo(shown, CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -188,7 +210,8 @@ public sealed class DashboardViewTests
     {
         DashboardLayout one = new([DashboardKit.FourColumns.Columns[1]]);
         DashboardViewResult single = DashboardView.Compute(one, DashboardKit.Find, 1000, 16, false, null, null);
-        DashboardViewResult none = DashboardView.Compute(new DashboardLayout([]), DashboardKit.Find, 1000, 16, false, null, null);
+        DashboardViewResult none = DashboardView.Compute(new DashboardLayout([]), DashboardKit.Find, 1000, 16, false,
+            null, null);
 
         DashboardChoice[] ofOne = DashboardView.Choices(single);
         DashboardChoice[] ofNone = DashboardView.Choices(none);
@@ -202,18 +225,21 @@ public sealed class DashboardViewTests
     [Test]
     public async Task ChoicesLeaveOutAColumnWhoseTypeIsNotLoaded()
     {
-        DashboardLayout layout = new([DashboardKit.FourColumns.Columns[0], new DashboardColumn(new WidgetId(5), "t.gone", 1, WidgetPlacement.Docked, "{}")]);
+        DashboardLayout layout = new([DashboardKit.FourColumns.Columns[0], new DashboardColumn(new WidgetId(5), "t.gone", 1,
+            WidgetPlacement.Docked, "{}")]);
         DashboardViewResult view = DashboardView.Compute(layout, DashboardKit.Find, 3000, 16, false, null, null);
 
         DashboardChoice[] choices = DashboardView.Choices(view);
 
-        await Assert.That(choices.Select(static choice => choice.Slot.Column.Widget.Value)).IsEquivalentTo(new long[] { 1 });
+        await Assert.That(choices.Select(static choice => choice.Slot.Column.Widget.Value)).IsEquivalentTo(
+            new long[] { 1 });
     }
 
     [Test]
     public async Task ChoicesRefuseNull()
     {
-        await Assert.That(() => DashboardView.Choices(null!)).Throws<ArgumentNullException>(); // null! on purpose: the guard under test.
+        await Assert.That(() => DashboardView.Choices(null!))
+            .Throws<ArgumentNullException>(); // null! on purpose: the guard under test.
     }
 
     [Test]
@@ -297,7 +323,8 @@ public sealed class WidgetCatalogTests
         WidgetCatalog catalog = new();
         catalog.Add([new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type("t.one", 10))]);
 
-        await Assert.That(() => catalog.Add([new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type("t.one", 10))]))
+        await Assert.That(() => catalog.Add([new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type(
+            "t.one", 10))]))
             .Throws<InvalidOperationException>().WithMessageContaining("t.one");
         await Assert.That(catalog.All.Count).IsEqualTo(1);
     }
@@ -312,7 +339,8 @@ public sealed class WidgetCatalogTests
         {
             while (!stop.IsCancellationRequested)
             {
-                // Every published catalog holds a prefix t.0 … t.(n−1): a later id never shows without the earlier ones.
+                // Every published catalog holds a prefix t.0 … t.(n−1): a later id never shows without the earlier
+                // ones.
                 int count = catalog.All.Count;
                 if (count > 0 && !catalog.TryGet(Invariant($"t.a{count - 1}"), out _))
                 {
@@ -322,7 +350,8 @@ public sealed class WidgetCatalogTests
         }))];
         for (int i = 0; i < 100; i++)
         {
-            catalog.Add([new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type(Invariant($"t.a{i}"), 10))]);
+            catalog.Add([new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type(Invariant($"t.a{i}"),
+                10))]);
         }
 
         await stop.CancelAsync();
@@ -333,7 +362,8 @@ public sealed class WidgetCatalogTests
     }
 }
 
-/// <summary>The status board: a set signals after it stored, removal, concurrent sets keep the last write, no allocation per set.</summary>
+/// <summary>The status board: a set signals after it stored, removal, concurrent sets keep the last write, no
+/// allocation per set.</summary>
 public sealed class WidgetStatusBoardTests
 {
     [Test]
@@ -371,11 +401,13 @@ public sealed class WidgetStatusBoardTests
         {
             for (int i = 0; i < 1000; i++)
             {
-                board.Set(new WidgetId(thread + 1), new WidgetStatus(StatusState.Busy, [new WidgetStatusPart(Invariant($"{thread}:{i}"))]));
+                board.Set(new WidgetId(thread + 1), new WidgetStatus(StatusState.Busy, [new WidgetStatusPart(Invariant(
+                    $"{thread}:{i}"))]));
             }
         })));
 
-        string[] last = [.. Enumerable.Range(0, 8).Select(thread => board.Read(new WidgetId(thread + 1))?.Parts[0].Text ?? string.Empty)];
+        string[] last = [.. Enumerable.Range(0, 8).Select(thread => board.Read(new WidgetId(thread + 1))?.Parts[0].Text
+            ?? string.Empty)];
 
         await Assert.That(last).IsEquivalentTo(Enumerable.Range(0, 8).Select(static thread => Invariant($"{thread}:999")));
     }
@@ -410,7 +442,8 @@ public sealed class WidgetRegistrationTests
     [Test]
     public async Task RenderWithDamagedStateThrowsJsonException()
     {
-        WidgetRegistration registration = new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type("t.one", 10));
+        WidgetRegistration registration = new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type("t.one",
+            10));
         RenderFragment damaged = registration.Render(new WidgetId(1), "{\"value\":1,\"extra\":2}");
         RenderFragment nullState = registration.Render(new WidgetId(1), "null");
         using RenderTreeBuilder builder = new();
@@ -422,7 +455,8 @@ public sealed class WidgetRegistrationTests
     [Test]
     public async Task RenderWithFittingStateBuildsTheView()
     {
-        WidgetRegistration registration = new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type("t.one", 10));
+        WidgetRegistration registration = new WidgetRegistration<TestWidgetView, TestWidgetState>(DashboardKit.Type("t.one",
+            10));
         using RenderTreeBuilder builder = new();
         RenderFragment fitting = registration.Render(new WidgetId(7), "{\"value\":3}");
 
@@ -439,10 +473,13 @@ public sealed class WidgetRegistrationTests
         ServiceCollection services = new();
         _ = services.AddLogging();
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
-        ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(FragmentHost.Content)] = empty });
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
+        ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(FragmentHost
+            .Content)] = empty });
 
-        string html = await renderer.Dispatcher.InvokeAsync(async () => (await renderer.RenderComponentAsync<FragmentHost>(parameters)).ToHtmlString());
+        string html = await renderer.Dispatcher.InvokeAsync(async () => (await renderer
+            .RenderComponentAsync<FragmentHost>(parameters)).ToHtmlString());
 
         await Assert.That(html).IsEqualTo("state 42");
     }
@@ -451,7 +488,8 @@ public sealed class WidgetRegistrationTests
     private sealed class StateEchoView : WidgetView<TestWidgetState>
     {
         /// <inheritdoc/>
-        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, Invariant($"state {State.Value}"));
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, Invariant(
+            $"state {State.Value}"));
     }
 
     /// <summary>Renders one fragment.</summary>
@@ -509,6 +547,7 @@ public sealed class WidgetBuilderTests
     {
         BaseApplicationBuilder builder = BaseApplication.CreateBuilder(["--no-browser"], SampleApplication.CreateIdentity());
 
-        await Assert.That(() => builder.Widgets.DashboardPageId = "Not A Page").Throws<ArgumentException>().WithMessageContaining("Not A Page");
+        await Assert.That(() => builder.Widgets.DashboardPageId = "Not A Page").Throws<ArgumentException>().WithMessageContaining(
+            "Not A Page");
     }
 }

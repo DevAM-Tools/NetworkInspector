@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
@@ -117,7 +118,8 @@ internal sealed class TrailerAndInterceptorSmokeTests
         await Assert.That(headerCount).IsEqualTo(3);
     }
 
-    /// <summary>An interceptor without callbacks skips both hooks and leaves the frame identical to a stack without interceptor.</summary>
+    /// <summary>An interceptor without callbacks skips both hooks and leaves the frame identical to a stack without
+    /// interceptor.</summary>
     [Test]
     public async Task DelegateInterceptorWithoutCallbacksBuildsTheSameFrame()
     {
@@ -136,7 +138,8 @@ internal sealed class TrailerAndInterceptorSmokeTests
                     FB.StatelessStack<FB.IPv4Layer,
                         FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>,
                 FB.NoTrailer,
-                FB.DelegateInterceptor> stack = FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues(in interceptor);
+                FB.DelegateInterceptor> stack = FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues(
+                    in interceptor);
             written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, withInterceptor);
         }
 

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Generators;
 
@@ -20,7 +21,8 @@ internal sealed class AscCaptureBuilder
 
     #region Public API
 
-    /// <summary>Selects <c>timestamps relative</c> (true) or <c>timestamps absolute</c> (false). Default: absolute.</summary>
+    /// <summary>Selects <c>timestamps relative</c> (true) or <c>timestamps absolute</c> (false). Default:
+    /// absolute.</summary>
     internal AscCaptureBuilder Header(bool relative)
     {
         _Relative = relative;

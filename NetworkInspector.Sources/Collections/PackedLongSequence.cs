@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Collections;
 
@@ -55,7 +56,8 @@ internal sealed class PackedLongSequence
     /// <summary>Mask of the slot inside an info chunk.</summary>
     private const int _InfoChunkMask = (1 << _InfoChunkShift) - 1;
 
-    // Bit layout of a group info word: bits 0-6 width (0..64 needs 7 bits), bits 7-12 shift (0..63 needs 6 bits), bits 13+
+    // Bit layout of a group info word: bits 0-6 width (0..64 needs 7 bits), bits 7-12 shift (0..63 needs 6 bits), bits
+    // 13+
     // the word offset of the group in the word store. The shift and mask constants below must stay in step with these.
     private const int _InfoOffsetShift = 13;
     private const int _InfoShiftShift = 7;
@@ -77,15 +79,18 @@ internal sealed class PackedLongSequence
 
     /// <summary>
     /// Chunk factory as a cached static delegate: <see cref="_SealGroup"/> passes it to
-    /// <see cref="ChunkedOuterArray{TChunk}.GetOrAllocateChunk"/> on every sealed group, and a lambda created at the call
+    /// <see cref="ChunkedOuterArray{TChunk}.GetOrAllocateChunk"/> on every sealed group, and a lambda created at the
+    /// call
     /// site would allocate a delegate each time.
     /// </summary>
     private static readonly Func<long[]> _NewInfoChunk = static () => new long[1 << _InfoChunkShift];
 
-    /// <summary>Number of group info slots written. Writer thread only; readers use <see cref="_SealedGroups"/>.</summary>
+    /// <summary>Number of group info slots written. Writer thread only; readers use
+    /// <see cref="_SealedGroups"/>.</summary>
     private int _GroupCount;
 
-    /// <summary>Last issued sequence id; ids start at 1, so 0 marks an empty <see cref="DecodedGroupCache"/> way.</summary>
+    /// <summary>Last issued sequence id; ids start at 1, so 0 marks an empty <see cref="DecodedGroupCache"/>
+    /// way.</summary>
     private static long _LastId;
 
     /// <summary>Process-unique key of this sequence in the per-thread <see cref="DecodedGroupCache"/>.</summary>
@@ -98,10 +103,12 @@ internal sealed class PackedLongSequence
     /// </summary>
     private readonly long[] _Staging = new long[GroupSize];
 
-    /// <summary>Writer-only scratch for the residuals of the group being sealed (one reused buffer, no per-group allocation).</summary>
+    /// <summary>Writer-only scratch for the residuals of the group being sealed (one reused buffer, no per-group
+    /// allocation).</summary>
     private readonly ulong[] _Scratch = new ulong[GroupSize];
 
-    /// <summary>Number of published values; written after the staging slot, so a reader that sees the count sees the value.</summary>
+    /// <summary>Number of published values; written after the staging slot, so a reader that sees the count sees the
+    /// value.</summary>
     private volatile int _Count;
 
     /// <summary>
@@ -153,7 +160,8 @@ internal sealed class PackedLongSequence
         }
     }
 
-    /// <summary>Seals the partial last group so the staging buffer is no longer read. Idempotent. Single writer.</summary>
+    /// <summary>Seals the partial last group so the staging buffer is no longer read. Idempotent. Single
+    /// writer.</summary>
     internal void Complete()
     {
         if (_Completed)
@@ -170,7 +178,8 @@ internal sealed class PackedLongSequence
         _Completed = true;
     }
 
-    /// <summary>Reads the value at <paramref name="index"/>. Any thread. False (and 0) for an index outside 0 … Count−1.</summary>
+    /// <summary>Reads the value at <paramref name="index"/>. Any thread. False (and 0) for an index outside 0 …
+    /// Count−1.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryGet(int index, out long value)
     {
@@ -202,7 +211,8 @@ internal sealed class PackedLongSequence
 
     /// <summary>
     /// Reads the value at <paramref name="index"/> like <see cref="TryGet"/>, but through the calling thread's
-    /// <see cref="DecodedGroupCache"/>: the second read of a sealed group in a row decodes all 64 values once, and later
+    /// <see cref="DecodedGroupCache"/>: the second read of a sealed group in a row decodes all 64 values once, and
+    /// later
     /// reads of that group are an array load. Use it where callers walk ids in order (frame ids of
     /// <c>FrameById</c>); a binary search should call <see cref="TryGet"/>, which leaves the cache alone. Any thread.
     /// </summary>
@@ -306,7 +316,8 @@ internal sealed class PackedLongSequence
 
     #region Private helpers
 
-    /// <summary>Decodes lanes <paramref name="lane"/> and <paramref name="lane"/> + 1 (≤ 63) of a sealed group in one pass.</summary>
+    /// <summary>Decodes lanes <paramref name="lane"/> and <paramref name="lane"/> + 1 (≤ 63) of a sealed group in one
+    /// pass.</summary>
     private long _ReadSealedPair(int group, int lane, out long next)
     {
         long info = _GroupInfo.GetChunk(group >> _InfoChunkShift)![group & _InfoChunkMask];
@@ -315,12 +326,14 @@ internal sealed class PackedLongSequence
         ReadOnlySpan<ulong> words = _Words.Get(info >>> _InfoOffsetShift, _HeaderWords + width);
 
         ulong sum = BitPlanes.PrefixSumPair(
-            words[_HeaderWords..], BitPlanes.InclusivePrefixMask(lane), BitPlanes.InclusivePrefixMask(lane + 1), out ulong sumNext);
+            words[_HeaderWords..], BitPlanes.InclusivePrefixMask(lane), BitPlanes.InclusivePrefixMask(lane + 1),
+                out ulong sumNext);
         next = unchecked((long)(words[0] + ((ulong)(lane + 1) * words[1]) + (sumNext << shift)));
         return unchecked((long)(words[0] + ((ulong)lane * words[1]) + (sum << shift)));
     }
 
-    /// <summary>Encodes the first <paramref name="length"/> staging slots as the next sealed group and publishes it.</summary>
+    /// <summary>Encodes the first <paramref name="length"/> staging slots as the next sealed group and publishes
+    /// it.</summary>
     private void _SealGroup(int length)
     {
         ReadOnlySpan<long> values = _Staging.AsSpan(0, length);
@@ -364,7 +377,8 @@ internal sealed class PackedLongSequence
         // The group count is below 2^25 (2^31 values / 64), so the chunk index fits the outer array.
         int group = _GroupCount;
         long[] infoChunk = _GroupInfo.GetOrAllocateChunk(group >> _InfoChunkShift, _NewInfoChunk);
-        infoChunk[group & _InfoChunkMask] = (offset << _InfoOffsetShift) | ((long)shift << _InfoShiftShift) | (uint)width;
+        infoChunk[group & _InfoChunkMask] = (offset << _InfoOffsetShift) | ((long)shift << _InfoShiftShift)
+            | (uint)width;
         _GroupCount = group + 1;
 
         // The sealed group is the one holding the last published value; a plain volatile write publishes it.
@@ -385,7 +399,8 @@ internal sealed class PackedLongSequence
         return unchecked((long)(words[0] + ((ulong)lane * words[1]) + residualSum));
     }
 
-    /// <summary>Decodes all 64 lanes of the sealed group <paramref name="group"/> into <paramref name="target"/>.</summary>
+    /// <summary>Decodes all 64 lanes of the sealed group <paramref name="group"/> into
+    /// <paramref name="target"/>.</summary>
     /// <remarks>
     /// Lanes past the end of a partial last group decode to values no index reaches (their residuals are 0). The caller
     /// acquired a sealed count above <paramref name="group"/>, so the words are published.

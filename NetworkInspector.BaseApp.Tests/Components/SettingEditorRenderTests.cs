@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>What <see cref="SettingEditor"/> renders: one editor per row kind (a choice for every row with choices, its options named
-/// in the window language and sending the value), and the scale note: the UI scale choice carries one hidden note with the template
+/// <summary>What <see cref="SettingEditor"/> renders: one editor per row kind (a choice for every row with choices, its
+/// options named
+/// in the window language and sending the value), and the scale note: the UI scale choice carries one hidden note with
+/// the template
 /// of the window language, and no other row carries one.</summary>
-/// <remarks>Renders with the static HTML renderer: the after-render fill does not run, so the note stays as the markup leaves it
+/// <remarks>Renders with the static HTML renderer: the after-render fill does not run, so the note stays as the markup
+/// leaves it
 /// (hidden, empty). Host effect: Contained (in-process sample, no browser).</remarks>
 [Category("Slow")] // Slow by design: composes the sample in process once for the class (the services the editor injects).
 public sealed class SettingEditorRenderTests
@@ -43,7 +47,8 @@ public sealed class SettingEditorRenderTests
         await Assert.That(Regex.Count(html, "data-scale-note")).IsEqualTo(1);
         await Assert.That(html).Contains("<p class=\"ni-field-note\" data-scale-note data-template=\"This window shows {0} because it is too narrow "
             + "for {1}.\" aria-live=\"polite\" hidden></p>");
-        await Assert.That(html.IndexOf("</select>", StringComparison.Ordinal)).IsLessThan(html.IndexOf("data-scale-note", StringComparison.Ordinal));
+        await Assert.That(html.IndexOf("</select>", StringComparison.Ordinal)).IsLessThan(html.IndexOf("data-scale-note", StringComparison
+            .Ordinal));
     }
 
     [Test]
@@ -70,7 +75,8 @@ public sealed class SettingEditorRenderTests
     /// <param name="value">The value text.</param>
     /// <param name="choices">The choices, or null.</param>
     /// <returns>The row.</returns>
-    private static SettingRow _Row(string key, string type, string value, IReadOnlyList<string>? choices) => new(key, key, "A setting.",
+    private static SettingRow _Row(string key, string type, string value, IReadOnlyList<string>? choices) => new(key,
+        key, "A setting.",
         "appearance", "Appearance", "Base", SettingScopeId.Profile, type, value, value, null, SettingRowState.Default, null, choices, null);
 
     [Test]
@@ -135,7 +141,8 @@ public sealed class SettingEditorRenderTests
         _ = services.AddSingleton(composition);
         _ = services.AddSingleton<ITexts<BaseTexts>>(new FixedTexts(texts));
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
         Dictionary<string, object?> parameters = new() { [nameof(SettingEditor.Row)] = row };
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
@@ -161,7 +168,8 @@ public sealed class SettingEditorRenderTests
             throw new InvalidOperationException("No interop expected.");
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             throw new InvalidOperationException("No interop expected.");
     }
 }

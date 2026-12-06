@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix with a field tree and writes every node as a CSV row with its parent and path (hierarchy shape).
+/// Parses the export mix with a field tree and writes every node as a CSV row with its parent and path (hierarchy
+/// shape).
 /// <para>
 /// <b>Why:</b> the tree layout needs the tree, so it demands one; this is the reference for what a tree costs in CSV.
 /// </para>
@@ -25,7 +27,8 @@ internal sealed class ExportCsvHierarchyScenario : ExportPipelineScenarioBase
     protected override bool UsePlan => true;
 
     /// <inheritdoc/>
-    protected override int? GetWrittenCount(IPacketListener exporter) => ((Exporters.Csv.CsvExporter)exporter).WrittenCount;
+    protected override int? GetWrittenCount(IPacketListener exporter) => ((Exporters.Csv.CsvExporter)exporter)
+        .WrittenCount;
 
     /// <inheritdoc/>
     protected override IPacketListener CreatePacketExporter(Stack stack) =>

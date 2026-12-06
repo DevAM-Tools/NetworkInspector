@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core;
 
 /// <summary>
 /// The services of one composition, filled by <see cref="CoreBuilder.BuildAsync"/> and read-only afterwards.
 /// </summary>
-/// <remarks>Invariant: every member is set before <see cref="CoreBuilder.BuildAsync"/> returns the composition; members are read
+/// <remarks>Invariant: every member is set before <see cref="CoreBuilder.BuildAsync"/> returns the composition; members
+/// are read
 /// from other threads only after that return (the awaited task publishes them).</remarks>
 /// <param name="identity">Who the application is.</param>
 /// <param name="mode">How it runs.</param>
@@ -22,7 +24,8 @@ namespace NetworkInspector.BaseApp.Core;
 /// <param name="services">What the base command handlers read.</param>
 /// <param name="runtime">The parts from the plugin scan on.</param>
 internal sealed class CoreParts(ApplicationIdentity identity, StartMode mode, TimeProvider time, string settingsFolder,
-    SettingsStorageLayout layout, SettingsManager applicationSettings, RunOverrides overrides, MessageHub messages, LogFile? log,
+    SettingsStorageLayout layout, SettingsManager applicationSettings, RunOverrides overrides, MessageHub messages,
+        LogFile? log,
     TextRegistry texts, JobManager jobs, StatusRegistry status, BaseServices services, CoreRuntime runtime)
 {
     /// <summary>Who the application is.</summary>
@@ -61,10 +64,12 @@ internal sealed class CoreParts(ApplicationIdentity identity, StartMode mode, Ti
     /// <summary>The status fields.</summary>
     internal StatusRegistry Status { get; } = status;
 
-    /// <summary>What the base command handlers read; the composition of the pipeline binds its pipeline and containment.</summary>
+    /// <summary>What the base command handlers read; the composition of the pipeline binds its pipeline and
+    /// containment.</summary>
     internal BaseServices Services { get; } = services;
 
-    /// <summary>The parts that exist from the plugin scan on: targets, pipeline, gate, loader, scan, plugins, containment, journal,
+    /// <summary>The parts that exist from the plugin scan on: targets, pipeline, gate, loader, scan, plugins,
+    /// containment, journal,
     /// settings, profiles.</summary>
     internal CoreRuntime Runtime { get; } = runtime;
 
@@ -89,6 +94,8 @@ internal sealed class CoreParts(ApplicationIdentity identity, StartMode mode, Ti
 /// <param name="Ui">The UI parts.</param>
 /// <param name="CloseImpact">The close impact providers.</param>
 /// <param name="Closing">The closing work of the application and the plugins.</param>
-internal sealed record CoreRuntime(TargetRegistry Targets, CommandPipeline Pipeline, LicenseGate Gate, PluginLoader Loader, PluginScan Scan,
-    PluginHost Plugins, PluginContainment Containment, CommandJournal Journal, SettingsService Settings, ProfileService Profiles, UiRuntime Ui,
+internal sealed record CoreRuntime(TargetRegistry Targets, CommandPipeline Pipeline, LicenseGate Gate,
+    PluginLoader Loader, PluginScan Scan,
+    PluginHost Plugins, PluginContainment Containment, CommandJournal Journal, SettingsService Settings,
+        ProfileService Profiles, UiRuntime Ui,
     CloseImpactRegistry CloseImpact, ClosingWorkRegistry Closing);

@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
 // Simple configuration model used exclusively by these tests.
 internal sealed record TestSimpleConfig(string Label, int Count);
 
-// A model whose converter refuses its content the way a serializer does for an unknown type discriminator or a wrong token.
+// A model whose converter refuses its content the way a serializer does for an unknown type discriminator or a wrong
+// token.
 [JsonConverter(typeof(TestThrowingConverter))]
 internal sealed record TestThrowingConfig(string Label);
 
@@ -13,7 +15,8 @@ internal sealed record TestThrowingConfig(string Label);
 internal sealed class TestThrowingConverter : JsonConverter<TestThrowingConfig>
 {
     /// <inheritdoc/>
-    public override TestThrowingConfig Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override TestThrowingConfig Read(ref Utf8JsonReader reader, Type typeToConvert,
+        JsonSerializerOptions options)
     {
         reader.Skip();
         throw new NotSupportedException("The type discriminator is unknown.");
@@ -272,7 +275,8 @@ internal sealed class JsonConfigFileTests
             string configPath = Path.Combine(storageDir, "config.json");
             await File.WriteAllTextAsync(configPath, "{\"Label\":\"" + new string('a', 2000) + "\",\"Count\":7}").ConfigureAwait(false);
 
-            using SettingsManager mgr = new(storageDir, TestLayout.Default, new SettingsLimitValues { MaxFileSize = LimitValue.Of(1024) });
+            using SettingsManager mgr = new(storageDir, TestLayout.Default, new SettingsLimitValues { MaxFileSize =
+                LimitValue.Of(1024) });
             mgr.RegisterSetting(Setting.String("cfg.path", "Path", "cfg", "config.json"));
 
             bool result = mgr.ReadOnly.TryLoadReferencedJsonConfig(
@@ -304,7 +308,8 @@ internal sealed class JsonConfigFileTests
             string json = "{\"Label\":\"" + new string('a', 1_048_577) + "\",\"Count\":1}";
             await File.WriteAllTextAsync(configPath, json).ConfigureAwait(false);
 
-            using SettingsManager mgr = new(storageDir, TestLayout.Default, new SettingsLimitValues { MaxFileSize = LimitValue.Off });
+            using SettingsManager mgr = new(storageDir, TestLayout.Default, new SettingsLimitValues { MaxFileSize =
+                LimitValue.Off });
             mgr.RegisterSetting(Setting.String("cfg.path", "Path", "cfg", "config.json"));
 
             bool result = mgr.ReadOnly.TryLoadReferencedJsonConfig(
@@ -1181,7 +1186,8 @@ internal sealed class JsonConfigFileTests
         builder.Append('}');
         using MemoryStream stream = _Utf8Stream(builder.ToString());
 
-        bool result = JsonConfigStream.TryLoad(stream, TestJsonContext.Default.TestSimpleConfig, out TestSimpleConfig? _, out string? error);
+        bool result = JsonConfigStream.TryLoad(stream, TestJsonContext.Default.TestSimpleConfig,
+            out TestSimpleConfig? _, out string? error);
 
         await Assert.That(result).IsFalse();
         await Assert.That(error!).Contains("Failed to parse JSON");
@@ -1246,7 +1252,8 @@ internal sealed class JsonConfigFileTests
     {
         using SettingsTempFolder folder = new();
 
-        bool result = _TryLoad("a\0b.json", folder.Path, TestJsonContext.Default.TestSimpleConfig, out TestSimpleConfig? value, out string? error);
+        bool result = _TryLoad("a\0b.json", folder.Path, TestJsonContext.Default.TestSimpleConfig, out TestSimpleConfig? value,
+            out string? error);
 
         await Assert.That(result).IsFalse();
         await Assert.That(value).IsNull();
@@ -1260,8 +1267,10 @@ internal sealed class JsonConfigFileTests
         folder.Write("bad.json", "{\"Label\":\"x\"}");
         using MemoryStream stream = _Utf8Stream("{\"Label\":\"x\"}");
 
-        bool fromFile = _TryLoad("bad.json", folder.Path, TestJsonContext.Default.TestThrowingConfig, out TestThrowingConfig? fileValue, out string? fileError);
-        bool fromStream = _TryLoadFromStream(stream, TestJsonContext.Default.TestThrowingConfig, "configuration stream", out TestThrowingConfig? _, out string? streamError);
+        bool fromFile = _TryLoad("bad.json", folder.Path, TestJsonContext.Default.TestThrowingConfig,
+            out TestThrowingConfig? fileValue, out string? fileError);
+        bool fromStream = _TryLoadFromStream(stream, TestJsonContext.Default.TestThrowingConfig, "configuration stream",
+            out TestThrowingConfig? _, out string? streamError);
 
         await Assert.That(fromFile).IsFalse();
         await Assert.That(fileValue).IsNull();
@@ -1278,9 +1287,11 @@ internal sealed class JsonConfigFileTests
         folder.Write("shallow.json", "{\"Label\":\"x\",\"Count\":");
 
         bool deep = JsonConfigFile.TryLoad(
-            "deep.json", folder.Path, TestJsonContext.Default.TestSimpleConfig, LimitValue.Off, LimitValue.Of(4), out TestSimpleConfig? _, out string? deepError);
+            "deep.json", folder.Path, TestJsonContext.Default.TestSimpleConfig, LimitValue.Off, LimitValue.Of(4),
+                out TestSimpleConfig? _, out string? deepError);
         bool shallow = JsonConfigFile.TryLoad(
-            "shallow.json", folder.Path, TestJsonContext.Default.TestSimpleConfig, LimitValue.Off, LimitValue.Of(4), out TestSimpleConfig? _, out string? shallowError);
+            "shallow.json", folder.Path, TestJsonContext.Default.TestSimpleConfig, LimitValue.Off, LimitValue.Of(4),
+                out TestSimpleConfig? _, out string? shallowError);
 
         await Assert.That(deep).IsFalse();
         await Assert.That(deepError!).Contains("Limit: 4 (setting settings.maxJsonDepth)");
@@ -1295,7 +1306,8 @@ internal sealed class JsonConfigFileTests
         folder.Write("edge.json", "{\"Label\":\"x\",\"Count\":1,\"extra\":[[[1]]]}");
 
         bool result = JsonConfigFile.TryLoad(
-            "edge.json", folder.Path, TestJsonContext.Default.TestSimpleConfig, LimitValue.Off, LimitValue.Of(4), out TestSimpleConfig? _, out string? _);
+            "edge.json", folder.Path, TestJsonContext.Default.TestSimpleConfig, LimitValue.Off, LimitValue.Of(4),
+                out TestSimpleConfig? _, out string? _);
 
         await Assert.That(result).IsTrue();
     }
@@ -1405,7 +1417,8 @@ internal sealed class JsonConfigFileTests
         }
     }
 
-    /// <summary>Non-seekable stream whose <see cref="Read(byte[], int, int)"/> always throws <see cref="IOException"/>.</summary>
+    /// <summary>Non-seekable stream whose <see cref="Read(byte[], int, int)"/> always throws
+    /// <see cref="IOException"/>.</summary>
     private sealed class ThrowingReadStream : Stream
     {
         public override bool CanRead => true;

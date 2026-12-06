@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>Where <see cref="ReadPcapngCopyScenario"/> reads its frames from.</summary>
 internal enum PcapngCopyBackend
 {
-    /// <summary><see cref="PcapngSource"/> over the memory-mapped file (<c>PreloadBudget = null</c>): one copy per frame.</summary>
+    /// <summary><see cref="PcapngSource"/> over the memory-mapped file (<c>PreloadBudget = null</c>): one copy per
+    /// frame.</summary>
     Mapped,
 
-    /// <summary><see cref="PcapngStreamSource"/> over a <see cref="FileStream"/>: one copy per frame out of the block buffer.</summary>
+    /// <summary><see cref="PcapngStreamSource"/> over a <see cref="FileStream"/>: one copy per frame out of the block
+    /// buffer.</summary>
     Stream,
 }
 
@@ -30,7 +33,8 @@ internal sealed class ReadPcapngCopyScenario : ReadScenarioBase
     private readonly int _FrameSlabSize;
     private readonly bool _HoldFrames;
 
-    /// <summary>Frames of the current iteration when <see cref="_HoldFrames"/> is set; cleared before every run.</summary>
+    /// <summary>Frames of the current iteration when <see cref="_HoldFrames"/> is set; cleared before every
+    /// run.</summary>
     private readonly Frame[] _Held = new Frame[_Count];
 
     /// <summary>Creates the scenario.</summary>

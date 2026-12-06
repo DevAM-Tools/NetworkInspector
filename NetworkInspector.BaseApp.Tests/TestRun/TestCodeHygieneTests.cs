@@ -1,16 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.TestRun;
 
-/// <summary>The test code of the repository keeps the rules of a neutral run that no guard sees: temporary folders only through
-/// <see cref="TestRunTemp"/>, no environment variable read or set, and no live capture on real host network interfaces.</summary>
+/// <summary>The test code of the repository keeps the rules of a neutral run that no guard sees: temporary folders only
+/// through
+/// <see cref="TestRunTemp"/>, no environment variable read or set, and no live capture on real host network
+/// interfaces.</summary>
 /// <remarks>
 /// Sync: custom_instructions.md § Test runs, § Host network privacy; README.md § Build From Source;
 /// NetworkInspector.Testing.TestRun/TestRunTemp.cs.
 /// </remarks>
 public sealed class TestCodeHygieneTests
 {
-    /// <summary>Calls that create or name a folder in the system's temporary folder; <see cref="TestRunTemp"/> replaces them.</summary>
+    /// <summary>Calls that create or name a folder in the system's temporary folder; <see cref="TestRunTemp"/> replaces
+    /// them.</summary>
     private static readonly string[] _TempCalls = ["CreateTempSubdirectory(", "GetTempPath()", "GetTempFileName()"];
 
     /// <summary>Calls that read or set an environment variable of the test process.</summary>
@@ -28,7 +32,8 @@ public sealed class TestCodeHygieneTests
         "LibPcapNative.Instance",
     ];
 
-    /// <summary>The files that may name environment calls: this file and the production scan hold them as text, and the bridge
+    /// <summary>The files that may name environment calls: this file and the production scan hold them as text, and the
+    /// bridge
     /// tests set the engine overrides to prove that the desktop removes them.</summary>
     private static readonly string[] _EnvironmentExempt = ["TestCodeHygieneTests.cs", "NoEnvironmentSwitchesTests.cs", "BridgeTests.cs"];
 
@@ -43,7 +48,8 @@ public sealed class TestCodeHygieneTests
     [Test]
     public async Task TestCodeReadsAndSetsNoEnvironmentVariable()
     {
-        List<string> found = _Find(static folder => _IsTestProject(folder) || folder.StartsWith("NetworkInspector.Testing.", StringComparison.Ordinal),
+        List<string> found = _Find(static folder => _IsTestProject(folder) || folder.StartsWith("NetworkInspector.Testing.", StringComparison
+            .Ordinal),
             _EnvironmentCalls, _EnvironmentExempt);
 
         await Assert.That(found).IsEmpty().Because(string.Join(", ", found));
@@ -67,7 +73,8 @@ public sealed class TestCodeHygieneTests
         folder.EndsWith(".Tests", StringComparison.Ordinal) || folder.Contains(".Tests.", StringComparison.Ordinal)
         || folder.EndsWith(".UiTest", StringComparison.Ordinal);
 
-    /// <summary>Finds the source lines with one of <paramref name="calls"/> in the selected top-level folders.</summary>
+    /// <summary>Finds the source lines with one of <paramref name="calls"/> in the selected top-level
+    /// folders.</summary>
     /// <param name="select">Selects a top-level folder by name.</param>
     /// <param name="calls">The texts to find.</param>
     /// <param name="exempt">File names that are not scanned.</param>
@@ -76,7 +83,8 @@ public sealed class TestCodeHygieneTests
     {
         List<string> found = [];
         string root = _RepositoryRoot();
-        foreach (string folder in Directory.EnumerateDirectories(root).Where(folder => select(Path.GetFileName(folder))))
+        foreach (string folder in Directory.EnumerateDirectories(root).Where(folder => select(Path.GetFileName(
+            folder))))
         {
             foreach (string file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
             {
@@ -106,8 +114,10 @@ public sealed class TestCodeHygieneTests
     /// <returns>Whether it is build output.</returns>
     private static bool _IsBuildOutput(string root, string file)
     {
-        string[] parts = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return parts.Contains("bin", StringComparer.OrdinalIgnoreCase) || parts.Contains("obj", StringComparer.OrdinalIgnoreCase);
+        string[] parts = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar, Path
+            .AltDirectorySeparatorChar);
+        return parts.Contains("bin", StringComparer.OrdinalIgnoreCase) || parts.Contains("obj", StringComparer
+            .OrdinalIgnoreCase);
     }
 
     /// <summary>The first parent of the test binaries that holds <c>NetworkInspector.slnx</c>.</summary>

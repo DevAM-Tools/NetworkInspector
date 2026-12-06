@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -61,8 +62,10 @@ public sealed partial class DnsProtocol : IProtocol
     private const string _DnsIndexGroup = "dns";
 
     // Record type numbers and fixed-size layouts below are IANA / RFC 4034 / RFC 6891 facts, hence constants.
-    // Resource-record TYPE codes (every type _ParseRData decodes) and minimum RDLENGTHs for the index-group-bearing types.
-    // The constants of the index-group-bearing types are shared between the eager index detector (_DetectRrGroups) and the lazy
+    // Resource-record TYPE codes (every type _ParseRData decodes) and minimum RDLENGTHs for the index-group-bearing
+    // types.
+    // The constants of the index-group-bearing types are shared between the eager index detector (_DetectRrGroups) and
+    // the lazy
     // populator (_ParseResourceRecords/_ParseRData) so that the emission guard for each group lives in
     // exactly one place — a change here updates both paths simultaneously and prevents the detector
     // from silently drifting away from what the populator actually emits.
@@ -83,7 +86,8 @@ public sealed partial class DnsProtocol : IProtocol
     private const int _DsMinRdLength = 4;       // Key Tag(2) + Algorithm(1) + Digest Type(1).
     private const int _RrsigMinRdLength = 18;   // Fixed RRSIG header before signer's name.
     private const int _NsecMinRdLength = 1;     // At least one byte of next-domain/bitmap data.
-    private const int _NsecMaxBitmapLength = 32; // Longest type bit map block (RFC 4034 §4.1.2): 32 bytes cover 256 types.
+    private const int _NsecMaxBitmapLength =
+        32; // Longest type bit map block (RFC 4034 §4.1.2): 32 bytes cover 256 types.
     private const int _DnskeyMinRdLength = 4;   // Flags(2) + Protocol(1) + Algorithm(1).
 
     #endregion
@@ -345,9 +349,11 @@ public sealed partial class DnsProtocol : IProtocol
     // Pre-allocated populator: converting the instance method group _PopulateDnsFields to a delegate allocates a new
     // delegate on every conversion, so it is created once at stack start and every packet's container reuses it.
     // The field is read-only after _OnStartCustom, so concurrent Parse calls share it safely.
-    private LazyPopulator _Populator = null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
+    private LazyPopulator _Populator =
+        null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
@@ -364,7 +370,8 @@ public sealed partial class DnsProtocol : IProtocol
     /// dispatched further.
     /// </summary>
     /// <param name="parentField">Parent field that receives the decoded protocol container and child fields.</param>
-    /// <param name="data">Raw protocol bytes: a DNS message, optionally preceded by the 2-byte TCP length prefix.</param>
+    /// <param name="data">Raw protocol bytes: a DNS message, optionally preceded by the 2-byte TCP length
+    /// prefix.</param>
     /// <param name="context">Parse context; used to record protocol and index-group presence.</param>
     /// <returns>
     /// The whole <paramref name="data"/> length (including a stripped length prefix), or a <see cref="ParseError"/>
@@ -613,7 +620,8 @@ public sealed partial class DnsProtocol : IProtocol
     /// message; questions before it are kept. A malformed name is shown as an empty string (see
     /// <see cref="DnsNameParser.ReadName"/>) and does not produce an error.
     /// </summary>
-    /// <returns>True when all <paramref name="count"/> questions were read; false when a question did not fit.</returns>
+    /// <returns>True when all <paramref name="count"/> questions were read; false when a question did not
+    /// fit.</returns>
     private bool _ParseQuestions(
         in MutField container, ReadOnlySpan<byte> data, ref int offset, ushort count)
     {
@@ -1167,7 +1175,8 @@ public sealed partial class DnsProtocol : IProtocol
     /// Parses an NSEC Type Bit Maps field (RFC 4034 §4.1.2) into a human-readable comma-separated list of RR type
     /// names. The NSEC3 bit map has the same format, but NSEC3 records are not decoded by <c>_ParseRData</c>.
     /// Format: {window(1)} {bitmap_length(1)} {bitmap(N)} repeated.
-    /// Stops at the first block that is empty, longer than 32 bytes or runs past the data; earlier blocks are kept. This runs only when the
+    /// Stops at the first block that is empty, longer than 32 bytes or runs past the data; earlier blocks are kept.
+    /// This runs only when the
     /// tree is materialized and allocates a list plus one string, which is acceptable off the parse path.
     /// </summary>
     private static string _ParseNsecTypeBitMaps(ReadOnlySpan<byte> data)
@@ -1189,7 +1198,8 @@ public sealed partial class DnsProtocol : IProtocol
                 break;
             }
 
-            // Each bit in the bitmap represents a type number (the most significant bit of each byte is the lowest type):
+            // Each bit in the bitmap represents a type number (the most significant bit of each byte is the lowest
+            // type):
             // type = windowBlock * 256 + byteIndex * 8 + bitIndex
             for (int i = 0; i < bitmapLen; i++)
             {

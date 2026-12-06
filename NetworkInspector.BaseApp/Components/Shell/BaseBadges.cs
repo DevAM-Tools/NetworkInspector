@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The count badges of the base menu entries: unseen errors plus warnings on Messages, running jobs on Jobs.</summary>
+/// <summary>The count badges of the base menu entries: unseen errors plus warnings on Messages, running jobs on
+/// Jobs.</summary>
 /// <remarks>Stateless over the composition; thread-safe (both counts are reads of thread-safe parts).</remarks>
 internal static class BaseBadges
 {

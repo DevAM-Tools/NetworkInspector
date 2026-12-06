@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
@@ -33,15 +34,19 @@ internal static class InterfaceChannelConverter
     /// space in the interface name (<c>"CAN 2"</c> → 2).
     /// </summary>
     /// <param name="info">Interface to inspect.</param>
-    /// <param name="channel">Resolved channel when the result is <see cref="InterfaceChannelLookup.Found"/>; else 0.</param>
-    /// <param name="invalidValue">The offending property value when the result is <see cref="InterfaceChannelLookup.Invalid"/>.</param>
+    /// <param name="channel">Resolved channel when the result is <see cref="InterfaceChannelLookup.Found"/>; else
+    /// 0.</param>
+    /// <param name="invalidValue">The offending property value when the result is
+    /// <see cref="InterfaceChannelLookup.Invalid"/>.</param>
     /// <returns>
     /// <see cref="InterfaceChannelLookup.Found"/>, <see cref="InterfaceChannelLookup.NotFound"/>, or
-    /// <see cref="InterfaceChannelLookup.Invalid"/>. A returned channel is not range-checked: it can be negative or larger
+    /// <see cref="InterfaceChannelLookup.Invalid"/>. A returned channel is not range-checked: it can be negative or
+    /// larger
     /// than any bus channel limit, and the calling exporter decides what it accepts.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="info"/> is <see langword="null"/>.</exception>
-    internal static InterfaceChannelLookup TryGetChannel(FrameInterfaceInfo info, out int channel, out object? invalidValue)
+    internal static InterfaceChannelLookup TryGetChannel(FrameInterfaceInfo info, out int channel,
+        out object? invalidValue)
     {
         ArgumentNullException.ThrowIfNull(info);
         invalidValue = null;
@@ -50,7 +55,8 @@ internal static class InterfaceChannelConverter
         // Explicit properties win over the name, in priority order: BLF channel, then ASC channel. A property that is
         // present but not convertible is reported as Invalid at once and does not fall through to the next source, so a
         // broken explicit value is never silently replaced by a guess from the name.
-        foreach (string key in (ReadOnlySpan<string>)[BlfInterfacePropertyKeys.Channel, AscInterfacePropertyKeys.Channel])
+        foreach (string key in (ReadOnlySpan<string>)[BlfInterfacePropertyKeys.Channel, AscInterfacePropertyKeys
+            .Channel])
         {
             if (!info.Properties.TryGetValue(key, out object? value))
             {
@@ -73,7 +79,8 @@ internal static class InterfaceChannelConverter
     }
 
     /// <summary>
-    /// Parses <c>"... N"</c>: digits after the last space, value at least 1. <c>"eth0"</c> or <c>"Interface 0"</c> give no
+    /// Parses <c>"... N"</c>: digits after the last space, value at least 1. <c>"eth0"</c> or <c>"Interface 0"</c> give
+    /// no
     /// channel, so captures from other buses keep the exporter's default instead of channel 0.
     /// </summary>
     /// <param name="name">The interface display name.</param>
@@ -95,13 +102,16 @@ internal static class InterfaceChannelConverter
 
     /// <summary>
     /// Attempts to convert <paramref name="value"/> to an <see cref="int"/> without exception-based control flow.
-    /// Accepts the signed and unsigned integral types up to 32 bits, a <see cref="long"/> or <see cref="uint"/> inside the
-    /// <see cref="int"/> range, and strings that parse as an invariant-culture integer (surrounding white space and a sign
+    /// Accepts the signed and unsigned integral types up to 32 bits, a <see cref="long"/> or <see cref="uint"/> inside
+    /// the
+    /// <see cref="int"/> range, and strings that parse as an invariant-culture integer (surrounding white space and a
+    /// sign
     /// are allowed). Other types (for example <see cref="ulong"/> or floating point) are rejected, not truncated.
     /// </summary>
     /// <param name="value">Property value of unknown type.</param>
     /// <param name="result">The converted value, or 0 when the conversion fails.</param>
-    /// <returns><see langword="true"/> when <paramref name="value"/> is a supported type holding an <see cref="int"/>-range value.</returns>
+    /// <returns><see langword="true"/> when <paramref name="value"/> is a supported type holding an
+    /// <see cref="int"/>-range value.</returns>
     internal static bool TryConvertToInt32(object? value, out int result)
     {
         switch (value)
@@ -139,9 +149,11 @@ internal static class InterfaceChannelConverter
     /// <summary>
     /// Attempts to convert <paramref name="value"/> to a <see cref="ushort"/> without exception-based control flow.
     /// </summary>
-    /// <param name="value">Property value of unknown type; see <see cref="TryConvertToInt32"/> for the accepted types.</param>
+    /// <param name="value">Property value of unknown type; see <see cref="TryConvertToInt32"/> for the accepted
+    /// types.</param>
     /// <param name="result">The converted value, or 0 when the conversion fails.</param>
-    /// <returns><see langword="true"/> when <paramref name="value"/> converts to an integer from 0 to <see cref="ushort.MaxValue"/>.</returns>
+    /// <returns><see langword="true"/> when <paramref name="value"/> converts to an integer from 0 to
+    /// <see cref="ushort.MaxValue"/>.</returns>
     internal static bool TryConvertToUInt16(object? value, out ushort result)
     {
         if (!TryConvertToInt32(value, out int i) || i < 0 || i > ushort.MaxValue)

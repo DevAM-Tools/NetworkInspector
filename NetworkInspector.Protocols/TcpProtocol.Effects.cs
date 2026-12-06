@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -11,7 +12,8 @@ public sealed partial class TcpProtocol
     /// Mirrors the live tracker flags without connection references.
     /// </summary>
     /// <remarks>
-    /// The bit values must stay identical to the internal <c>TcpAnalysisFlags</c> enum: the two are converted with a plain
+    /// The bit values must stay identical to the internal <c>TcpAnalysisFlags</c> enum: the two are converted with a
+    /// plain
     /// cast when an effect is recorded and when a result is rebuilt from it. This copy exists because the effect is a
     /// public, self-contained type, while the tracker's enum is internal.
     /// </remarks>
@@ -88,12 +90,15 @@ public sealed partial class TcpProtocol
         /// <summary>Reassembly path taken but no PDU emitted for this packet.</summary>
         ReassemblyNoEmit = 3,
 
-        /// <summary>Heuristic table matched and dispatched the raw payload (no reassembly configuration for the matched protocol).</summary>
+        /// <summary>Heuristic table matched and dispatched the raw payload (no reassembly configuration for the matched
+        /// protocol).</summary>
         Heuristic = 4,
 
         /// <summary>
-        /// The payload was not dispatched because it repeats or reorders bytes the application protocol already has or will
-        /// receive in sequence (a retransmission or out-of-order segment on the plain port path). It is shown as segment data.
+        /// The payload was not dispatched because it repeats or reorders bytes the application protocol already has or
+        /// will
+        /// receive in sequence (a retransmission or out-of-order segment on the plain port path). It is shown as
+        /// segment data.
         /// </summary>
         SegmentData = 5,
     }
@@ -165,8 +170,10 @@ public sealed partial class TcpProtocol
     }
 
     /// <summary>
-    /// A single reassembled PDU emitted during ingest, in dispatch order. <paramref name="PduBytes"/> is the caller-owned
-    /// array the segment buffer copied out; it is kept so a replay can re-dispatch the identical bytes (the stream buffer
+    /// A single reassembled PDU emitted during ingest, in dispatch order. <paramref name="PduBytes"/> is the
+    /// caller-owned
+    /// array the segment buffer copied out; it is kept so a replay can re-dispatch the identical bytes (the stream
+    /// buffer
     /// has long since moved on). The bytes therefore live as long as the effect store.
     /// </summary>
     /// <param name="ProtocolId">Application protocol the PDU was dispatched to.</param>
@@ -175,24 +182,31 @@ public sealed partial class TcpProtocol
     /// Ids of the packets that carried the bytes of the PDU, in stream order. Recorded so a replay shows the same
     /// <c>tcp.segments</c> list: the stream buffer that knew the contributors has long since moved on.
     /// </param>
-    public readonly record struct PduEffect(ProtocolId ProtocolId, ReadOnlyMemory<byte> PduBytes, int[] SegmentPacketIds);
+    public readonly record struct PduEffect(ProtocolId ProtocolId, ReadOnlyMemory<byte> PduBytes,
+        int[] SegmentPacketIds);
 
     /// <summary>TCP payload dispatch metadata for redissect replay.</summary>
     /// <param name="Mode">How the payload was dispatched during ingest.</param>
-    /// <param name="Pdus">Reassembled PDUs in dispatch order; null unless <paramref name="Mode"/> is a reassembly mode.</param>
-    /// <param name="HeuristicProtocolId">Protocol chosen by the heuristic table (valid only for the heuristic mode).</param>
+    /// <param name="Pdus">Reassembled PDUs in dispatch order; null unless <paramref name="Mode"/> is a reassembly
+    /// mode.</param>
+    /// <param name="HeuristicProtocolId">Protocol chosen by the heuristic table (valid only for the heuristic
+    /// mode).</param>
     /// <param name="PreferredPort">
-    /// Server port learned by the connection tracker, tried first on replay (valid when <paramref name="HasPreferredPort"/>).
+    /// Server port learned by the connection tracker, tried first on replay (valid when
+    /// <paramref name="HasPreferredPort"/>).
     /// </param>
     /// <param name="HasPreferredPort">Whether <paramref name="PreferredPort"/> carries a value.</param>
     /// <param name="Forward">
-    /// Direction of the segment relative to the normalized stream key. Recorded because the connection key and the source
+    /// Direction of the segment relative to the normalized stream key. Recorded because the connection key and the
+    /// source
     /// address exist only on the first parse, while a replay must publish the same direction to application protocols
     /// (see <c>TryGetCurrentStream</c>).
     /// </param>
-    /// <param name="ReassemblyLimitHit">A reassembly limit dropped buffered bytes while this segment was processed.</param>
+    /// <param name="ReassemblyLimitHit">A reassembly limit dropped buffered bytes while this segment was
+    /// processed.</param>
     /// <param name="ReassemblyLimitDiscardedBytes">Number of bytes that limit event dropped.</param>
-    /// <param name="ResyncSkippedBytes">Bytes the stream buffer skipped to resynchronize while this segment was processed.</param>
+    /// <param name="ResyncSkippedBytes">Bytes the stream buffer skipped to resynchronize while this segment was
+    /// processed.</param>
     public readonly record struct PayloadDispatchEffect(
         PayloadDispatchMode Mode,
         PduEffect[]? Pdus,
@@ -204,7 +218,8 @@ public sealed partial class TcpProtocol
         int ReassemblyLimitDiscardedBytes,
         int ResyncSkippedBytes = 0)
     {
-        /// <summary>The admission-time diagnostic. Replays retain the actual key and ceiling across later settings edits.</summary>
+        /// <summary>The admission-time diagnostic. Replays retain the actual key and ceiling across later settings
+        /// edits.</summary>
         public string? LimitMessage { get; init; }
     }
 
@@ -227,11 +242,15 @@ public sealed partial class TcpProtocol
     private readonly EffectStore<TcpLayerEffect> _Effects = new();
 
     /// <summary>
-    /// First parse versus replay for this protocol (<see cref="IngestGate"/>). Only the ordered first-parse path, which the
-    /// session serializes under its parse lock, enters a scope; the outermost scope raises the watermark after the effect
+    /// First parse versus replay for this protocol (<see cref="IngestGate"/>). Only the ordered first-parse path, which
+    /// the
+    /// session serializes under its parse lock, enters a scope; the outermost scope raises the watermark after the
+    /// effect
     /// slots of that packet were written, so a reader that observes the raised watermark also observes the effects
-    /// (release/acquire). The protocol can be entered again while the same packet is still parsed (nested layers, for example
-    /// tunnels); only the outermost scope raises the watermark, otherwise a further layer of the same packet would look like a
+    /// (release/acquire). The protocol can be entered again while the same packet is still parsed (nested layers, for
+    /// example
+    /// tunnels); only the outermost scope raises the watermark, otherwise a further layer of the same packet would look
+    /// like a
     /// replay and find no recorded effect.
     /// </summary>
     private readonly IngestGate _Gate = new();
@@ -254,9 +273,11 @@ public sealed partial class TcpProtocol
         ushort preferredPort,
         bool hasPreferredPort)
     {
-        // Snapshot the working list into an exact-size array: the list is a per-parse scratch object (it is reused for the
+        // Snapshot the working list into an exact-size array: the list is a per-parse scratch object (it is reused for
+        // the
         // next segment), while the stored effect must be immutable and as small as possible (it lives as long as the
-        // store). The common case is exactly one PDU, which gets a one-element array without the enumerator a collection
+        // store). The common case is exactly one PDU, which gets a one-element array without the enumerator a
+        // collection
         // expression over the list would create.
         PduEffect[]? pduArray = null;
         List<PduEffect>? pdus = outcome.Pdus;

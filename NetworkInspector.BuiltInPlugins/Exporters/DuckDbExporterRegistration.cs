@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -22,22 +23,27 @@ internal static class DuckDbExporterRegistration
     /// <summary>Option name: the DuckDB storage version of the file.</summary>
     private const string _StorageVersionOption = "storageVersion";
 
-    // Limit: worker threads, 0 to 1024. Threat: a mistyped huge value asking the engine for an absurd number of threads.
-    // Constant, not configurable: it is not a host-derived protection, only a plausibility bound, and 0 (engine default)
+    // Limit: worker threads, 0 to 1024. Threat: a mistyped huge value asking the engine for an absurd number of
+    // threads.
+    // Constant, not configurable: it is not a host-derived protection, only a plausibility bound, and 0 (engine
+    // default)
     // stays the default, so the posture is open by default. The memory limit has no upper bound here: the value is
     // forwarded to the engine, which owns what it means; 0 leaves the engine default.
     /// <summary>Largest accepted thread count; far beyond any machine, it only stops typing mistakes.</summary>
     private const long _MaxThreads = 1024;
 
-    /// <summary>The content members of the database tables: the packet info, the frame bytes, and the additional buffers.</summary>
+    /// <summary>The content members of the database tables: the packet info, the frame bytes, and the additional
+    /// buffers.</summary>
     private const ExportContentOptions.ContentMembers _Members =
-        ExportContentOptions.ContentMembers.Info | ExportContentOptions.ContentMembers.FrameBytes | ExportContentOptions.ContentMembers.Buffers;
+        ExportContentOptions.ContentMembers.Info | ExportContentOptions.ContentMembers.FrameBytes | ExportContentOptions
+            .ContentMembers.Buffers;
 
     #endregion
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IPacketListener> Create() => new(
         Format: Format,
@@ -55,10 +61,14 @@ internal static class DuckDbExporterRegistration
     /// Registers the options; 0 leaves the choice to the database engine.
     /// </summary>
     /// <remarks>
-    /// The <c>storageVersion</c> enum lists exactly the six <see cref="DuckDbStorageVersion"/> members under their setting texts, in
-    /// enum order, so the numeric value of a pair is the enum value and the setting refuses every other text with the allowed
-    /// values. Posture: open by default (the newest format; the size effect depends on the data); an older DuckDB reader needs an older value. There is no
-    /// compaction option on purpose: the export only appends, so a compaction would gain little and add a failure point at the end.
+    /// The <c>storageVersion</c> enum lists exactly the six <see cref="DuckDbStorageVersion"/> members under their
+    /// setting texts, in
+    /// enum order, so the numeric value of a pair is the enum value and the setting refuses every other text with the
+    /// allowed
+    /// values. Posture: open by default (the newest format; the size effect depends on the data); an older DuckDB
+    /// reader needs an older value. There is no
+    /// compaction option on purpose: the export only appends, so a compaction would gain little and add a failure point
+    /// at the end.
     /// Sync: <see cref="DuckDbStorageVersion"/>, the DuckDB README § Storage Version table, the CLI README duckdb row.
     /// </remarks>
     private static void _RegisterOptions(SettingsRegistrar options)
@@ -95,13 +105,18 @@ internal static class DuckDbExporterRegistration
         // The setting bounds (0 to 1024) make the narrowing cast safe.
         int threads = (int)OptionValues.GetI64(values, _ThreadsOption);
 
-        // The pairs of the setting carry the numbers of DuckDbStorageVersion, and the setting refuses every other text before this
-        // point (the allowed values are named in its message), so the cast cannot meet a stranger; the builder would refuse one anyway.
-        // Invariant: the numbers are 0 to 5, so the checked cast cannot overflow; a pair that broke it would throw here instead of
+        // The pairs of the setting carry the numbers of DuckDbStorageVersion, and the setting refuses every other text
+        // before this
+        // point (the allowed values are named in its message), so the cast cannot meet a stranger; the builder would
+        // refuse one anyway.
+        // Invariant: the numbers are 0 to 5, so the checked cast cannot overflow; a pair that broke it would throw here
+        // instead of
         // choosing another storage format silently.
-        DuckDbStorageVersion storageVersion = checked((DuckDbStorageVersion)OptionValues.GetEnumNumber(values, _StorageVersionOption));
+        DuckDbStorageVersion storageVersion = checked((DuckDbStorageVersion)OptionValues.GetEnumNumber(values,
+            _StorageVersionOption));
 
-        // The content names fields of the stack that parses the packets, so a typo is reported here, before a file is created.
+        // The content names fields of the stack that parses the packets, so a typo is reported here, before a file is
+        // created.
         if (!ExportContentOptions.TryReadContent(values, request.Stack, DuckDbExporter.DefaultContent, _Members,
                 out ExportContent? content, out error))
         {

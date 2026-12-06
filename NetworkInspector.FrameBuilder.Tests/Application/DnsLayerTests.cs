@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
 using DnsStack = FB.StatelessStack<
-    FB.DnsLayer, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
+    FB.DnsLayer, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer,
+        FB.StackEnd>>>>;
 
 /// <summary>
 /// Proves the exact wire bytes of <see cref="DnsLayer"/> messages against the RFC 1035 §4.1 layout: a standard query,
@@ -58,7 +60,8 @@ internal sealed class DnsLayerTests
     [Test]
     public async Task ResponseWritesQuestionAndPointerAnswer()
     {
-        byte[] message = _Message(DnsLayer.BuildResponseSingleRR(0x1234, "example.com", DnsLayer.DnsType.A, [93, 184, 216, 34], 3600));
+        byte[] message = _Message(DnsLayer.BuildResponseSingleRR(0x1234, "example.com", DnsLayer.DnsType.A, [93, 184, 216, 34],
+            3600));
 
         await Assert.That(Convert.ToHexString(message)).IsEqualTo(
             "1234" + "8180" + "0001" + "0001" + "0000" + "0000" + _ExampleComName + "0001" + "0001"
@@ -105,7 +108,8 @@ internal sealed class DnsLayerTests
     public async Task ComposesUnderUdpWithLengthFields()
     {
         CreatedStack<DnsStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(
-                MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]), MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB])))
+                MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]), MacAddress.FromBytes([0x66, 0x77, 0x88,
+                    0x99, 0xAA, 0xBB])))
             .Then(new IPv4Layer(IPv4Address.FromBytes([10, 0, 0, 1]), IPv4Address.FromBytes([10, 0, 0, 53])))
             .Then(new UdpLayer(5353, 53))
             .Then(DnsLayer.BuildQuery(0x1234, "example.com", DnsLayer.DnsType.A))

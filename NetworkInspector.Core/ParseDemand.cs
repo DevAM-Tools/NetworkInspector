@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -17,22 +18,28 @@ public enum ParseDepth : byte
     /// </summary>
     Packet = 1,
 
-    /// <summary>Parse with field tree: consumers that walk or query the tree (hierarchy exports, tree filters).</summary>
+    /// <summary>Parse with field tree: consumers that walk or query the tree (hierarchy exports, tree
+    /// filters).</summary>
     FieldTree = 2,
 }
 
 /// <summary>
-/// What one consumer needs from the parse of every packet of a run. Combine demands with <see cref="ParsePlan.TryCreate"/>.
+/// What one consumer needs from the parse of every packet of a run. Combine demands with
+/// <see cref="ParsePlan.TryCreate"/>.
 /// <para>
-/// <b>Why demands exist:</b> when the pipeline fixes the parse work (always a field tree), every consumer pays for it, so an
-/// export of two values pays for the tree of every packet. A demand turns this around: each consumer states what it needs, and
+/// <b>Why demands exist:</b> when the pipeline fixes the parse work (always a field tree), every consumer pays for it,
+/// so an
+/// export of two values pays for the tree of every packet. A demand turns this around: each consumer states what it
+/// needs, and
 /// the plan takes the least work that serves all of them.
 /// </para>
 /// <para>
-/// A demand that carries an observer, a cache, or an index needs at least <see cref="ParseDepth.Packet"/>; the plan raises a
+/// A demand that carries an observer, a cache, or an index needs at least <see cref="ParseDepth.Packet"/>; the plan
+/// raises a
 /// lower depth accordingly, so <c>new ParseDemand { Cache = cache }</c> is valid as written.
 /// </para>
-/// <para><b>Thread-safety:</b> a readonly struct; the observer, cache, and index it references have their own contracts.</para>
+/// <para><b>Thread-safety:</b> a readonly struct; the observer, cache, and index it references have their own
+/// contracts.</para>
 /// </summary>
 public readonly struct ParseDemand
 {
@@ -46,7 +53,8 @@ public readonly struct ParseDemand
     public ValueCache? Cache { get; init; }
 
     /// <summary>
-    /// Whether <see cref="Cache"/> is filled on replays too (a session cache fills from replays); ignored without a cache. A
+    /// Whether <see cref="Cache"/> is filled on replays too (a session cache fills from replays); ignored without a
+    /// cache. A
     /// plan ORs this flag over its demands, because the parse has one flag for the one cache.
     /// </summary>
     public bool RecordOnReplay { get; init; }
@@ -60,7 +68,8 @@ public readonly struct ParseDemand
     /// <summary>A consumer that needs the field tree.</summary>
     public static ParseDemand FieldTree => new() { Depth = ParseDepth.FieldTree };
 
-    /// <summary>A consumer that receives fields through <paramref name="observer"/> during a parse without field tree.</summary>
+    /// <summary>A consumer that receives fields through <paramref name="observer"/> during a parse without field
+    /// tree.</summary>
     /// <param name="observer">Observer and watches; the observer must not be null.</param>
     /// <returns>A demand of depth <see cref="ParseDepth.Packet"/> that carries <paramref name="observer"/>.</returns>
     /// <exception cref="ArgumentException"><paramref name="observer"/> has no observer.</exception>

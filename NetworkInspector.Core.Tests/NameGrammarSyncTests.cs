@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Keeps the name rules of the settings and of the protocols in step: the settings keep a copy of the grammar so that they need
+/// Keeps the name rules of the settings and of the protocols in step: the settings keep a copy of the grammar so that
+/// they need
 /// nothing of the protocol layer, and this test sees both.
 /// </summary>
 /// <remarks>
-/// Sync: <see cref="SettingNames"/> and <see cref="NameValidation"/> hold the same grammar; this fixed corpus must give the same verdict
+/// Sync: <see cref="SettingNames"/> and <see cref="NameValidation"/> hold the same grammar; this fixed corpus must
+/// give the same verdict
 /// from both.
 /// </remarks>
 internal sealed class NameGrammarSyncTests

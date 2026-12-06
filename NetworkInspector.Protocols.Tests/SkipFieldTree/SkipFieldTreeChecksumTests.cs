@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -74,9 +75,11 @@ internal sealed class SkipFieldTreeChecksumTests
         _ = _ParseExpected(stack, frame, 1, FieldTreeMode.Skip, skip);
 
         await Assert.That(skip.GetSeries<ulong>(checksumId).Count).IsEqualTo(build.GetSeries<ulong>(checksumId).Count);
-        await Assert.That(skip.GetSeries<ulong>(checksumId)[0].Value).IsEqualTo(build.GetSeries<ulong>(checksumId)[0].Value);
+        await Assert.That(skip.GetSeries<ulong>(checksumId)[0].Value).IsEqualTo(build.GetSeries<ulong>(checksumId)[0]
+            .Value);
         await Assert.That(skip.GetSeries<ulong>(streamId).Count).IsEqualTo(build.GetSeries<ulong>(streamId).Count);
-        await Assert.That(skip.GetSeries<ulong>(streamId)[0].Value).IsEqualTo(build.GetSeries<ulong>(streamId)[0].Value);
+        await Assert.That(skip.GetSeries<ulong>(streamId)[0].Value).IsEqualTo(build.GetSeries<ulong>(streamId)[0]
+            .Value);
     }
 
     [Test]
@@ -94,7 +97,8 @@ internal sealed class SkipFieldTreeChecksumTests
         _ = _ParseExpected(stack, frame, 1, FieldTreeMode.Skip, skip);
 
         await Assert.That(skip.GetSeries<ulong>(checksumId).Count).IsEqualTo(build.GetSeries<ulong>(checksumId).Count);
-        await Assert.That(skip.GetSeries<ulong>(checksumId)[0].Value).IsEqualTo(build.GetSeries<ulong>(checksumId)[0].Value);
+        await Assert.That(skip.GetSeries<ulong>(checksumId)[0].Value).IsEqualTo(build.GetSeries<ulong>(checksumId)[0]
+            .Value);
     }
 
     [Test]
@@ -175,7 +179,8 @@ internal sealed class SkipFieldTreeChecksumTests
 
     /// <summary>
     /// Verifies that an ICMP echo request cut short by the capture length reports <c>[Unverified]</c> in a
-    /// <see cref="FieldTreeMode.Skip"/> parse with an observer (and a value cache) just as in <see cref="FieldTreeMode.Build"/>.
+    /// <see cref="FieldTreeMode.Skip"/> parse with an observer (and a value cache) just as in
+    /// <see cref="FieldTreeMode.Build"/>.
     /// </summary>
     [Test]
     public async Task CutIcmpMessageIsUnverifiedInSkipAsInBuild()
@@ -197,7 +202,8 @@ internal sealed class SkipFieldTreeChecksumTests
 
     /// <summary>
     /// Verifies that complete ICMP messages keep <c>[Good]</c> and <c>[Bad]</c> statuses and record the
-    /// <c>icmp.checksum.status</c> index group in <see cref="FieldTreeMode.Skip"/> as in <see cref="FieldTreeMode.Build"/>.
+    /// <c>icmp.checksum.status</c> index group in <see cref="FieldTreeMode.Skip"/> as in
+    /// <see cref="FieldTreeMode.Build"/>.
     /// </summary>
     /// <param name="corruptChecksum">Whether to flip a checksum byte so verification reports <c>[Bad]</c>.</param>
     [Test]
@@ -231,7 +237,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Verifies that bare ICMP messages without an enclosing IPv4 dispatch and exact-length vs one-byte-short IPv4 payload
+    /// Verifies that bare ICMP messages without an enclosing IPv4 dispatch and exact-length vs one-byte-short IPv4
+    /// payload
     /// boundaries classify truncation accurately in <see cref="FieldTreeMode.Skip"/>.
     /// </summary>
     [Test]
@@ -255,7 +262,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Verifies that <see cref="IPv4Protocol.TryGetCachedDeclaredPayload"/> returns <see langword="false"/> outside an active
+    /// Verifies that <see cref="IPv4Protocol.TryGetCachedDeclaredPayload"/> returns <see langword="false"/> outside an
+    /// active
     /// IPv4 parse and for a non-matching packet instance.
     /// </summary>
     [Test]
@@ -275,7 +283,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Verifies that <see cref="EnclosingIpFacts"/> interns one immutable instance per <c>(cut, hopLimit)</c> pair, including
+    /// Verifies that <see cref="EnclosingIpFacts"/> interns one immutable instance per <c>(cut, hopLimit)</c> pair,
+    /// including
     /// under concurrent first-use races, and keeps <see cref="EnclosingIpFacts.Unknown"/> distinct.
     /// </summary>
     [Test]
@@ -322,7 +331,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Builds an Ethernet + IPv4 + ICMP Echo Request frame whose IPv4 header declares 16 bytes more than the captured slice holds.
+    /// Builds an Ethernet + IPv4 + ICMP Echo Request frame whose IPv4 header declares 16 bytes more than the captured
+    /// slice holds.
     /// </summary>
     /// <returns>Snaplen-cut Ethernet frame bytes matching the Build truncation test.</returns>
     private static byte[] _CutIcmpEchoFrame()
@@ -332,7 +342,8 @@ internal sealed class SkipFieldTreeChecksumTests
         return frame[..^16];
     }
 
-    /// <summary>Parses <paramref name="frame"/> in <see cref="FieldTreeMode.Build"/> and reads a string field.</summary>
+    /// <summary>Parses <paramref name="frame"/> in <see cref="FieldTreeMode.Build"/> and reads a string
+    /// field.</summary>
     /// <param name="stack">Protocol stack used to parse.</param>
     /// <param name="frame">Frame to parse.</param>
     /// <param name="packetId">Packet identifier for the parse.</param>
@@ -352,7 +363,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Parses <paramref name="frame"/> in <see cref="FieldTreeMode.Skip"/> with an observer watching <paramref name="fieldName"/>
+    /// Parses <paramref name="frame"/> in <see cref="FieldTreeMode.Skip"/> with an observer watching
+    /// <paramref name="fieldName"/>
     /// (both value and display text) and returns the observed string value.
     /// </summary>
     /// <param name="stack">Protocol stack used to parse.</param>
@@ -360,7 +372,8 @@ internal sealed class SkipFieldTreeChecksumTests
     /// <param name="packetId">Packet identifier for the parse.</param>
     /// <param name="fieldName">Registered string field name to watch.</param>
     /// <param name="firstProtocol">Optional entry protocol override.</param>
-    /// <returns>First string value observed for <paramref name="fieldName"/>, or <see cref="string.Empty"/> when absent.</returns>
+    /// <returns>First string value observed for <paramref name="fieldName"/>, or <see cref="string.Empty"/> when
+    /// absent.</returns>
     private static string _ParseSkipWatchingString(
         Stack stack,
         Frame frame,
@@ -480,7 +493,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Verifies that <see cref="IPv6Protocol.TryGetCachedUpperLayerLength"/> returns <see langword="false"/> outside an active
+    /// Verifies that <see cref="IPv6Protocol.TryGetCachedUpperLayerLength"/> returns <see langword="false"/> outside an
+    /// active
     /// IPv6 parse and for a non-matching packet instance.
     /// </summary>
     [Test]
@@ -500,8 +514,10 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Verifies that an NDP Neighbor Solicitation arriving with hop limit 64 emits <c>icmpv6.nd.error.hop_limit</c> and records
-    /// the <c>icmpv6.nd.error</c> index group in both <see cref="FieldTreeMode.Build"/> and <see cref="FieldTreeMode.Skip"/>.
+    /// Verifies that an NDP Neighbor Solicitation arriving with hop limit 64 emits <c>icmpv6.nd.error.hop_limit</c> and
+    /// records
+    /// the <c>icmpv6.nd.error</c> index group in both <see cref="FieldTreeMode.Build"/> and
+    /// <see cref="FieldTreeMode.Skip"/>.
     /// </summary>
     [Test]
     public async Task NdpHopLimitErrorIsEmittedInSkipAsInBuild()
@@ -514,7 +530,8 @@ internal sealed class SkipFieldTreeChecksumTests
         PacketIndex skipIndex = new(stack);
 
         ParseOptions buildOptions = new(FieldTreeMode.Build, index: buildIndex);
-        bool parsedBuild = Packet.TryParse(0, stack, frame, in buildOptions, out Packet? buildPacket, out ParseFailure buildFailure);
+        bool parsedBuild = Packet.TryParse(0, stack, frame, in buildOptions, out Packet? buildPacket,
+            out ParseFailure buildFailure);
         FieldId hopLimitErrorId = stack.GetFieldId("icmpv6.nd.error.hop_limit")!.Value; // Invariant: standard stack registers field.
         string buildText = buildPacket is not null
             && buildPacket.TryGetFieldValue(hopLimitErrorId, out FieldValue buildVal, materialize: true)
@@ -530,7 +547,8 @@ internal sealed class SkipFieldTreeChecksumTests
             DisplayText = FieldWatch.Only(stack, hopLimitErrorId),
         };
         ValueCache skipCache = new(stack, [new(hopLimitErrorId)]);
-        ParseOptions skipOptions = new(FieldTreeMode.Skip, cache: skipCache, index: skipIndex, observers: new[] { observer });
+        ParseOptions skipOptions = new(FieldTreeMode.Skip, cache: skipCache, index: skipIndex,
+            observers: new[] { observer });
         bool parsedSkip = Packet.TryParse(1, stack, frame, in skipOptions, out _, out ParseFailure skipFailure);
 
         await Assert.That(parsedBuild).IsTrue();
@@ -546,7 +564,8 @@ internal sealed class SkipFieldTreeChecksumTests
 
     /// <summary>
     /// Verifies that NDP Neighbor Solicitations with hop limit 255 or without an enclosing IPv6 caller emit neither
-    /// <c>icmpv6.nd.error.hop_limit</c> nor the <c>icmpv6.nd.error</c> index group in <see cref="FieldTreeMode.Skip"/> or
+    /// <c>icmpv6.nd.error.hop_limit</c> nor the <c>icmpv6.nd.error</c> index group in <see cref="FieldTreeMode.Skip"/>
+    /// or
     /// <see cref="FieldTreeMode.Build"/>.
     /// </summary>
     [Test]
@@ -578,7 +597,8 @@ internal sealed class SkipFieldTreeChecksumTests
         await Assert.That(bareIndex.GroupCardinality(errorGroupId)).IsEqualTo(0L);
     }
 
-    /// <summary>Builds an Ethernet + IPv6 + ICMPv6 Neighbor Solicitation (type 135) frame with the specified IPv6 hop limit.</summary>
+    /// <summary>Builds an Ethernet + IPv6 + ICMPv6 Neighbor Solicitation (type 135) frame with the specified IPv6 hop
+    /// limit.</summary>
     /// <param name="hopLimit">Hop limit written to byte 7 of the IPv6 header.</param>
     /// <returns>Serialized Ethernet frame bytes.</returns>
     private static byte[] _NdpNeighborSolicitationFrame(byte hopLimit)
@@ -594,7 +614,8 @@ internal sealed class SkipFieldTreeChecksumTests
         return FrameStack.Start(eth).Then(ip).Then(new IcmpV6Layer(135, 0)).CreateWithFixedValues().EmitFrame(ndpBody);
     }
 
-    /// <summary>Builds a complete Ethernet + IPv6 + ICMPv6 Echo Request frame with the supplied body after the 4-byte ICMPv6 header.</summary>
+    /// <summary>Builds a complete Ethernet + IPv6 + ICMPv6 Echo Request frame with the supplied body after the 4-byte
+    /// ICMPv6 header.</summary>
     /// <param name="body">Bytes placed after type/code/checksum (at least 4 bytes for identifier and sequence).</param>
     /// <returns>Serialized Ethernet frame bytes with valid ICMPv6 pseudo-header checksum.</returns>
     private static byte[] _Icmpv6EchoFrameWithPayload(byte[] body)
@@ -608,9 +629,11 @@ internal sealed class SkipFieldTreeChecksumTests
 
     /// <summary>
     /// Builds an Ethernet + IPv6 + 8-byte Destination Options header + 8-byte ICMPv6 Echo Request frame, adding
-    /// <paramref name="extraDeclaredBytes"/> to the IPv6 payload length to test extension-header subtraction at the cut boundary.
+    /// <paramref name="extraDeclaredBytes"/> to the IPv6 payload length to test extension-header subtraction at the cut
+    /// boundary.
     /// </summary>
-    /// <param name="extraDeclaredBytes">Additional bytes added to the IPv6 payload-length field beyond what is present.</param>
+    /// <param name="extraDeclaredBytes">Additional bytes added to the IPv6 payload-length field beyond what is
+    /// present.</param>
     /// <returns>Serialized Ethernet frame bytes.</returns>
     private static byte[] _Ipv6DestinationOptionsIcmpv6Frame(int extraDeclaredBytes)
     {
@@ -620,14 +643,17 @@ internal sealed class SkipFieldTreeChecksumTests
         byte[] destOpts = [58, 0, 1, 4, 0, 0, 0, 0];
         byte[] frame = [.. ethAndIpv6, .. destOpts, .. icmpv6];
         frame[14 + 6] = 60;
-        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(14 + 4, 2), (ushort)(destOpts.Length + icmpv6.Length + extraDeclaredBytes));
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(14 + 4, 2), (ushort)(destOpts.Length + icmpv6.Length
+            + extraDeclaredBytes));
         return frame;
     }
 
     /// <summary>
-    /// Builds an Ethernet + IPv6 (payload length 0) + 8-byte Hop-by-Hop Jumbo Payload option + ICMPv6 Echo Request frame.
+    /// Builds an Ethernet + IPv6 (payload length 0) + 8-byte Hop-by-Hop Jumbo Payload option + ICMPv6 Echo Request
+    /// frame.
     /// </summary>
-    /// <param name="declaredJumboPayload">32-bit jumbo payload length announced in the Hop-by-Hop option (&gt; 65,535).</param>
+    /// <param name="declaredJumboPayload">32-bit jumbo payload length announced in the Hop-by-Hop option (&gt;
+    /// 65,535).</param>
     /// <param name="capturedBodyLength">Captured ICMPv6 bytes after the Hop-by-Hop header.</param>
     /// <returns>Serialized Ethernet frame bytes whose fixed IPv6 payload length is 0.</returns>
     private static byte[] _Ipv6JumbogramIcmpv6Frame(uint declaredJumboPayload, int capturedBodyLength)
@@ -652,7 +678,8 @@ internal sealed class SkipFieldTreeChecksumTests
     #region Transport checksum verdicts decided at parse
 
     /// <summary>
-    /// Verifies that a TCP segment cut by the capture length (the IPv4 header declares 16 bytes more than the frame holds)
+    /// Verifies that a TCP segment cut by the capture length (the IPv4 header declares 16 bytes more than the frame
+    /// holds)
     /// reports unverified (2) in <see cref="FieldTreeMode.Build"/> and in <see cref="FieldTreeMode.Skip"/>, not bad.
     /// </summary>
     [Test]
@@ -671,7 +698,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Verifies that a UDP datagram cut by the capture length reports <c>[Unverified]</c> in Build and in Skip, although its
+    /// Verifies that a UDP datagram cut by the capture length reports <c>[Unverified]</c> in Build and in Skip,
+    /// although its
     /// UDP length field announces more bytes than were captured.
     /// </summary>
     [Test]
@@ -690,7 +718,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Verifies that the TCP checksum status of a packet is the verdict of that packet, also when its container is opened
+    /// Verifies that the TCP checksum status of a packet is the verdict of that packet, also when its container is
+    /// opened
     /// only after a later packet was parsed, on another thread: the populator reads no per-thread IP state.
     /// </summary>
     [Test]
@@ -703,7 +732,8 @@ internal sealed class SkipFieldTreeChecksumTests
 
         Packet good = _ParseExpected(stack, _Frame(stack, _TcpFrame()), 0);
         Packet bad = _ParseExpected(stack, _Frame(stack, corrupted), 1);
-        (ulong badStatus, ulong goodStatus) = await Task.Run(() => (_U64Field(bad, statusId), _U64Field(good, statusId)));
+        (ulong badStatus, ulong goodStatus) = await Task.Run(() => (_U64Field(bad, statusId), _U64Field(good,
+            statusId)));
 
         await Assert.That(goodStatus).IsEqualTo(1UL);
         await Assert.That(badStatus).IsEqualTo(0UL);
@@ -723,14 +753,16 @@ internal sealed class SkipFieldTreeChecksumTests
 
         Packet good = _ParseExpected(stack, _Frame(stack, _Icmpv6EchoFrame()), 0);
         Packet bad = _ParseExpected(stack, _Frame(stack, corrupted), 1);
-        (string badStatus, string goodStatus) = await Task.Run(() => (_StringField(bad, statusId), _StringField(good, statusId)));
+        (string badStatus, string goodStatus) = await Task.Run(() => (_StringField(bad, statusId), _StringField(good,
+            statusId)));
 
         await Assert.That(goodStatus).IsEqualTo("[Good]");
         await Assert.That(badStatus).IsEqualTo("[Bad]");
     }
 
     /// <summary>
-    /// Verifies that <see cref="EnclosingIpFacts"/> interns one instance per checksum verdict, keeps the two-argument form
+    /// Verifies that <see cref="EnclosingIpFacts"/> interns one instance per checksum verdict, keeps the two-argument
+    /// form
     /// equal to "not checked", maps unknown headers per verdict, and refuses an undefined verdict.
     /// </summary>
     [Test]
@@ -740,21 +772,25 @@ internal sealed class SkipFieldTreeChecksumTests
         EnclosingIpFacts bad = EnclosingIpFacts.Get(cut: false, hopLimit: 64, TransportChecksum.Bad);
         EnclosingIpFacts unknownUnverified = EnclosingIpFacts.UnknownWith(TransportChecksum.Unverified);
 
-        await Assert.That(EnclosingIpFacts.Get(cut: false, hopLimit: 64, TransportChecksum.Good)).IsSameReferenceAs(good);
+        await Assert.That(EnclosingIpFacts.Get(cut: false, hopLimit: 64, TransportChecksum.Good)).IsSameReferenceAs(
+            good);
         await Assert.That(bad).IsNotSameReferenceAs(good);
         await Assert.That(bad.Checksum).IsEqualTo(TransportChecksum.Bad);
         await Assert.That(EnclosingIpFacts.Get(cut: true, hopLimit: 1))
             .IsSameReferenceAs(EnclosingIpFacts.Get(cut: true, hopLimit: 1, TransportChecksum.NotChecked));
-        await Assert.That(EnclosingIpFacts.UnknownWith(TransportChecksum.NotChecked)).IsSameReferenceAs(EnclosingIpFacts.Unknown);
+        await Assert.That(EnclosingIpFacts.UnknownWith(TransportChecksum.NotChecked)).IsSameReferenceAs(EnclosingIpFacts
+            .Unknown);
         await Assert.That(unknownUnverified.Known).IsFalse();
         await Assert.That(unknownUnverified.Checksum).IsEqualTo(TransportChecksum.Unverified);
         await Assert.That(() => EnclosingIpFacts.Get(cut: false, hopLimit: 0, (TransportChecksum)4))
             .Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => EnclosingIpFacts.UnknownWith((TransportChecksum)4)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => EnclosingIpFacts.UnknownWith((TransportChecksum)4))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary>
-    /// Verifies that <see cref="EnclosingIp.TryGetActive"/> finds nothing once the parse has returned: the per-thread state
+    /// Verifies that <see cref="EnclosingIp.TryGetActive"/> finds nothing once the parse has returned: the per-thread
+    /// state
     /// belongs to the running parse only, which is why no populator may read it.
     /// </summary>
     [Test]
@@ -789,7 +825,8 @@ internal sealed class SkipFieldTreeChecksumTests
     }
 
     /// <summary>
-    /// Makes the IPv4 total length of an Ethernet/IPv4 <paramref name="frame"/> declare 16 bytes more and drops the last 16
+    /// Makes the IPv4 total length of an Ethernet/IPv4 <paramref name="frame"/> declare 16 bytes more and drops the
+    /// last 16
     /// bytes: the capture cut the transport message.
     /// </summary>
     /// <param name="frame">A complete frame with at least 16 payload bytes.</param>
@@ -806,7 +843,8 @@ internal sealed class SkipFieldTreeChecksumTests
     /// <param name="fieldId">The field to read.</param>
     /// <returns>The value.</returns>
     private static ulong _U64Field(Packet packet, FieldId fieldId)
-        => packet.TryGetFieldValue(fieldId, out FieldValue value, materialize: true) && value.Data.TryGetAsU64(out ulong number)
+        => packet.TryGetFieldValue(fieldId, out FieldValue value, materialize: true) && value.Data.TryGetAsU64(
+            out ulong number)
             ? number
             : ulong.MaxValue;
 
@@ -815,7 +853,8 @@ internal sealed class SkipFieldTreeChecksumTests
     /// <param name="fieldId">The field to read.</param>
     /// <returns>The value.</returns>
     private static string _StringField(Packet packet, FieldId fieldId)
-        => packet.TryGetFieldValue(fieldId, out FieldValue value, materialize: true) && value.Data.TryGetAsString(out string? text)
+        => packet.TryGetFieldValue(fieldId, out FieldValue value, materialize: true) && value.Data.TryGetAsString(
+            out string? text)
             ? text
             : string.Empty;
 
@@ -855,7 +894,8 @@ internal sealed class SkipFieldTreeChecksumTests
         return FrameStack.Start(eth).Then(ip).Then(new IcmpV6Layer(128, 0)).CreateWithFixedValues().EmitFrame(body);
     }
 
-    /// <summary>First recorded value of an unsigned series, or <see cref="ulong.MaxValue"/> when nothing was recorded.</summary>
+    /// <summary>First recorded value of an unsigned series, or <see cref="ulong.MaxValue"/> when nothing was
+    /// recorded.</summary>
     private static ulong _U64Row(ValueCache cache, FieldId fieldId)
     {
         foreach (ValueCacheSeries series in cache.Series)

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests.Jit;
 
@@ -12,7 +13,8 @@ internal sealed class EvalTreeCodegenTests
 
     private static (Stack Stack, LazyValueProtocol Protocol, ProtocolId Id) _BuildLazy()
     {
-#pragma warning disable CA2000 // Id: CA2000. Why: ownership of the settings manager transfers to the stack. Scope: this statement. User approved.
+// Id: CA2000. Why: ownership of the settings manager transfers to the stack. Scope: this statement. User approved.
+#pragma warning disable CA2000
         StackBuilder builder = new(new SettingsManager(), new FrameInterfaceRegistry());
 #pragma warning restore CA2000
         LazyValueProtocol protocol = new() { Value = 7 };
@@ -213,7 +215,8 @@ internal sealed class EvalTreeCodegenTests
         StringPredicateNode node = new(new FieldOperandNode("dns.qry.name", 0, 12), StringOp.Matches, "a", null, 0, 22);
         FilterProgram program = new("<synthetic>", node, FilterFeature.Classic);
 
-        FilterResult<CompiledFilterProgram> result = new EvalTreeCodegen().Compile(program, new SymbolResolver(stack), null);
+        FilterResult<CompiledFilterProgram> result = new EvalTreeCodegen().Compile(program, new SymbolResolver(stack),
+            null);
 
         await Assert.That(result.IsSuccess).IsFalse();
         await Assert.That(result.Error.Kind).IsEqualTo(FilterErrorKind.CompilerError);

@@ -1,16 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
 /// <summary>
-/// The SOME/IP-TP part of the parser: a message whose type has the TP flag is cut into segments, each behind a 4-byte TP word
-/// (a 28-bit offset in 16-byte units, three reserved bits, the more-segments flag). The segment that completes the message, or
-/// that fixes its length while a hole remains, hands the payload on as a buffer the packet binds; every other segment shows its TP
+/// The SOME/IP-TP part of the parser: a message whose type has the TP flag is cut into segments, each behind a 4-byte
+/// TP word
+/// (a 28-bit offset in 16-byte units, three reserved bits, the more-segments flag). The segment that completes the
+/// message, or
+/// that fixes its length while a hole remains, hands the payload on as a buffer the packet binds; every other segment
+/// shows its TP
 /// word and nothing of its own bytes.
 /// <para>
-/// <b>Backward references only.</b> A packet is never changed after its first parse, so a segment cannot point forward to the
-/// segment that completes the message. The completing segment lists the segments that contributed (all of them were parsed
-/// before it); an earlier segment shows only what was known when it arrived, and a re-parse of it at any later time shows
+/// <b>Backward references only.</b> A packet is never changed after its first parse, so a segment cannot point forward
+/// to the
+/// segment that completes the message. The completing segment lists the segments that contributed (all of them were
+/// parsed
+/// before it); an earlier segment shows only what was known when it arrived, and a re-parse of it at any later time
+/// shows
 /// the same. This keeps the index exact: what the index says about a packet during ingest is what it says afterwards.
 /// </para>
 /// <para>
@@ -19,7 +26,8 @@ namespace NetworkInspector.Protocols;
 /// <code>
 /// someip.tp: SOME/IP-TP, Offset: 0 bytes, More Segments
 /// ├── someip.tp.offset: 0 bytes, someip.tp.more, someip.tp.reserved
-/// ├── someip.tp.segments                          [delivering segment only; lazy: one someip.tp.segment (packet id) per segment]
+/// ├── someip.tp.segments                          [delivering segment only; lazy: one someip.tp.segment (packet id)
+/// per segment]
 /// ├── someip.tp.segment_count, someip.tp.reassembled_length, someip.tp.partial   [delivering segment only]
 /// ├── someip.tp.region: [2048-3071] 1024 bytes    [partial prefix: a covered range behind the first gap]
 /// └── someip.tp.error.dropped | evicted | reset | gap | overlap | malformed | size_limit
@@ -30,8 +38,10 @@ public sealed partial class SomeIpProtocol
     #region Constants
 
     /// <summary>
-    /// The text of the parse error for a reassembled message that cannot be handed on because the packet's table of bound buffers
-    /// is full. Limit: 255 additional buffers per packet (a constant of the packet's effect keys, not configurable); secure by
+    /// The text of the parse error for a reassembled message that cannot be handed on because the packet's table of
+    /// bound buffers
+    /// is full. Limit: 255 additional buffers per packet (a constant of the packet's effect keys, not configurable);
+    /// secure by
     /// default. Exceeding it is an expected failure that is named, not a silent drop.
     /// </summary>
     private const string _BoundBufferLimitMessage =
@@ -53,8 +63,10 @@ public sealed partial class SomeIpProtocol
     [U64Field("someip.tp.reserved", "Reserved", IndexGroup = "someip.tp")]
     private FieldId _TpReservedFieldId;
 
-    // The segment list container has no value. Its populator receives the layer key of the message as its separate input and finds
-    // the published effect with it; the key is internal and never shown or exported. A key is cheaper and safer than holding the
+    // The segment list container has no value. Its populator receives the layer key of the message as its separate
+    // input and finds
+    // the published effect with it; the key is internal and never shown or exported. A key is cheaper and safer than
+    // holding the
     // contributor array in the tree.
     [NoneField("someip.tp.segments", "Segments", IndexGroup = "someip.tp.segments")]
     private FieldId _TpSegmentsFieldId;
@@ -96,7 +108,8 @@ public sealed partial class SomeIpProtocol
     private FieldId _TpErrorSizeLimitFieldId;
 
     /// <summary>
-    /// The segment sessions. First-parse state: only the ordered first parse calls it (the ingest gate guarantees it), a re-parse
+    /// The segment sessions. First-parse state: only the ordered first parse calls it (the ingest gate guarantees it),
+    /// a re-parse
     /// reads the recorded outcome. No lock, because no second thread ever touches it.
     /// </summary>
     private readonly SomeIpTpSessions _TpSessions;
@@ -109,12 +122,15 @@ public sealed partial class SomeIpProtocol
     #region TP branch
 
     /// <summary>
-    /// Handles one segment: appends the TP word, feeds the segment to the reassembler on the first parse (or reads the recorded
-    /// outcome on a replay), shows the diagnostics of the outcome, and, for the segment that delivers a payload, the segment list,
+    /// Handles one segment: appends the TP word, feeds the segment to the reassembler on the first parse (or reads the
+    /// recorded
+    /// outcome on a replay), shows the diagnostics of the outcome, and, for the segment that delivers a payload, the
+    /// segment list,
     /// the statistics and the regions behind a gap, and returns the payload to hand on.
     /// </summary>
     /// <param name="container">The message container.</param>
-    /// <param name="afterHeader">The message payload: the TP word and the segment's bytes behind it (at least four bytes).</param>
+    /// <param name="afterHeader">The message payload: the TP word and the segment's bytes behind it (at least four
+    /// bytes).</param>
     /// <param name="header">The header of the message.</param>
     /// <param name="context">Parse context, for index recording.</param>
     /// <param name="messageKey">The layer key of the message slice, or -1 when it cannot be keyed.</param>
@@ -122,9 +138,11 @@ public sealed partial class SomeIpProtocol
     /// <param name="isReplay">Whether this is a re-parse.</param>
     /// <param name="pending">The unit's acceptance decision that is still to be recorded.</param>
     /// <param name="delivered">The payload to hand on (empty when this segment delivers nothing).</param>
-    /// <param name="timing">The method-timing outcome of this segment (present for the segment that completes a response).</param>
+    /// <param name="timing">The method-timing outcome of this segment (present for the segment that completes a
+    /// response).</param>
     /// <returns>
-    /// No error, or the parse error that names the limit that stopped the bind of the reassembled message: the full table of
+    /// No error, or the parse error that names the limit that stopped the bind of the reassembled message: the full
+    /// table of
     /// bound buffers, or <c>someip.tp_max_derived_bytes_per_packet</c> in total.
     /// </returns>
     private ParseResult _AppendTp(
@@ -142,7 +160,8 @@ public sealed partial class SomeIpProtocol
         delivered = default;
         timing = default;
 
-        // The TP word is decided from this segment's bytes alone, so it is identical on every parse. The presence is recorded
+        // The TP word is decided from this segment's bytes alone, so it is identical on every parse. The presence is
+        // recorded
         // first, as for every field group.
         _ = SomeIpTpHeader.TryParse(afterHeader.Span, out SomeIpTpHeader tp);
         context.RecordGroupPresence(_SomeipTpGroupId);
@@ -168,9 +187,12 @@ public sealed partial class SomeIpProtocol
             return 0;
         }
 
-        // The outcome. The first parse feeds the reassembler and records the outcome before the gate raises the watermark; every
-        // later parse reads that record. A segment that cannot be keyed takes the stateless path (the TP word and a named
-        // diagnostic), never a mutation: without a key a replay could not find the record, and the two parses would differ.
+        // The outcome. The first parse feeds the reassembler and records the outcome before the gate raises the
+        // watermark; every
+        // later parse reads that record. A segment that cannot be keyed takes the stateless path (the TP word and a
+        // named
+        // diagnostic), never a mutation: without a key a replay could not find the record, and the two parses would
+        // differ.
         PacketId packetId = container.Packet.Id;
         FragmentOutcome outcome;
         SomeIpFlow flow = SomeIpFlow.From(container.Packet);
@@ -180,7 +202,8 @@ public sealed partial class SomeIpProtocol
         }
         else if (isReplay)
         {
-            // A replay reads the outcome and, for the segment that completed a response, the pair that the first parse stored with it.
+            // A replay reads the outcome and, for the segment that completed a response, the pair that the first parse
+            // stored with it.
             if (_TryGetEffect(packetId, messageKey, out SomeIpMessageEffect recorded))
             {
                 outcome = recorded.Tp;
@@ -196,17 +219,21 @@ public sealed partial class SomeIpProtocol
         }
         else
         {
-            SomeIpTpKey key = new(header.ServiceId, header.MethodId, header.ClientId, header.SessionId, header.BaseType, header.InterfaceVersion,
+            SomeIpTpKey key = new(header.ServiceId, header.MethodId, header.ClientId, header.SessionId, header.BaseType,
+                header.InterfaceVersion,
                 container.Packet.Frame.InterfaceId.Value, flow);
-            outcome = _TpSessions.Add(in key, tp.ByteOffset, afterHeader.Span[SomeIpTpHeader.Size..], tp.MoreSegments, packetId.Value);
+            outcome = _TpSessions.Add(in key, tp.ByteOffset, afterHeader.Span[SomeIpTpHeader.Size..], tp.MoreSegments,
+                packetId.Value);
 
-            // The analysis runs in this first parse only, and its result is recorded with the segment outcome: a key holds one record.
+            // The analysis runs in this first parse only, and its result is recorded with the segment outcome: a key
+            // holds one record.
             timing = _TimeSegment(in header, container.Packet, tp.ByteOffset, in outcome);
             _RecordMessageEffect(
                 packetId,
                 messageKey,
                 ref pending,
-                new SomeIpMessageEffect(false, false, outcome, timing.RequestPacket, timing.DelayNanos, timing.Forgotten));
+                new SomeIpMessageEffect(false, false, outcome, timing.RequestPacket, timing.DelayNanos, timing
+                    .Forgotten));
         }
 
         _AppendTpDiagnostics(in tpField, in outcome, in context);
@@ -215,8 +242,10 @@ public sealed partial class SomeIpProtocol
             return 0;
         }
 
-        // A delivering segment. Every segment it lists was parsed before it (or is itself), so the list is final now. It is lazy
-        // because a 10 MiB message has thousands of segments; the populator's input is the message key (the container itself has
+        // A delivering segment. Every segment it lists was parsed before it (or is itself), so the list is final now.
+        // It is lazy
+        // because a 10 MiB message has thousands of segments; the populator's input is the message key (the container
+        // itself has
         // no value), and the populator reads the contributor array from the published effect (lock-free, any thread).
         context.RecordGroupPresence(_SomeipTpSegmentsGroupId);
         context.RecordGroupPresence(_SomeipTpStatsGroupId);
@@ -227,19 +256,28 @@ public sealed partial class SomeIpProtocol
         tpField.Append(_TpReassembledLengthFieldId, FieldValue.NewU64((ulong)outcome.DatagramLength));
         tpField.Append(_TpPartialFieldId, FieldValue.NewBool(outcome.Kind == FragmentOutcomeKind.PartialPrefix));
 
-        // The reassembled payload is not a slice of the frame, so the packet binds it as an additional buffer: nested parsers need a
-        // buffer the packet knows to compute their layer keys. A full table is a named parse error, never a silent drop. The same
+        // The reassembled payload is not a slice of the frame, so the packet binds it as an additional buffer: nested
+        // parsers need a
+        // buffer the packet knows to compute their layer keys. A full table is a named parse error, never a silent
+        // drop. The same
         // array is bound on a replay, in the same order, which gives the same buffer index and therefore the same keys.
         //
-        // Security: the bound messages stay referenced until the packet is recycled and one datagram can complete several of them,
-        // so the bytes bound to the packet, with this message, are counted against someip.tp_max_derived_bytes_per_packet
-        // (value, range, posture, and who may change it: SomeIpLimits.TpMaxDerivedBytesPerPacket). DerivedBytesLimit.TryBind
-        // checks the total before it binds, so a refused message leaves the packet unchanged; the TP fields of the segment are
-        // already shown and stay. The check depends only on the bound bytes and their order, so a replay reaches the same decision
-        // as the first parse. Residual risk: the message that fails was already reassembled by the session (at most the message
+        // Security: the bound messages stay referenced until the packet is recycled and one datagram can complete
+        // several of them,
+        // so the bytes bound to the packet, with this message, are counted against
+        // someip.tp_max_derived_bytes_per_packet
+        // (value, range, posture, and who may change it: SomeIpLimits.TpMaxDerivedBytesPerPacket).
+        // DerivedBytesLimit.TryBind
+        // checks the total before it binds, so a refused message leaves the packet unchanged; the TP fields of the
+        // segment are
+        // already shown and stay. The check depends only on the bound bytes and their order, so a replay reaches the
+        // same decision
+        // as the first parse. Residual risk: the message that fails was already reassembled by the session (at most the
+        // message
         // size limit).
         bool isBound = DerivedBytesLimit.TryBind(
-            in container, outcome.Payload!, DerivedBytesTotal, out ReadOnlyMemory<byte> bound, out DerivedBytesFailure failure);
+            in container, outcome.Payload!, DerivedBytesTotal, out ReadOnlyMemory<byte> bound,
+                out DerivedBytesFailure failure);
         if (!isBound)
         {
             return ParseError.Custom(
@@ -251,7 +289,8 @@ public sealed partial class SomeIpProtocol
 
         _AppendTpRegions(in tpField, in outcome, bound, in context);
 
-        // What is handed on is the decodable part: the whole message when it is complete, the bytes that arrived without a gap
+        // What is handed on is the decodable part: the whole message when it is complete, the bytes that arrived
+        // without a gap
         // when the last segment fixed the length while a hole remains.
         delivered = bound[..outcome.PrefixLength];
         return 0;
@@ -259,7 +298,8 @@ public sealed partial class SomeIpProtocol
 
     /// <summary>
     /// The text of the parse error for a packet whose reassembled messages would pass
-    /// <c>someip.tp_max_derived_bytes_per_packet</c> in total: it names the setting, the limit, and that the limit is the total
+    /// <c>someip.tp_max_derived_bytes_per_packet</c> in total: it names the setting, the limit, and that the limit is
+    /// the total
     /// per packet. Sync: <c>DerivedBytesLimit.Text</c> (the wording shared with HTTP and WebSocket).
     /// </summary>
     /// <returns>The error text; allocates one string, on the error path only.</returns>
@@ -269,20 +309,27 @@ public sealed partial class SomeIpProtocol
         SomeIpLimits.TpMaxDerivedBytesPerPacket.Key);
 
     /// <summary>
-    /// The total of reassembled bytes per packet as the unsigned value the packet counts against: the setting, or 0 when a caller
-    /// that built <see cref="SomeIpSettings"/> by hand gave a negative number. Internal so that the tests can pin the rule.
+    /// The total of reassembled bytes per packet as the unsigned value the packet counts against: the setting, or 0
+    /// when a caller
+    /// that built <see cref="SomeIpSettings"/> by hand gave a negative number. Internal so that the tests can pin the
+    /// rule.
     /// </summary>
     /// <remarks>
-    /// Security: the settings layer keeps the value inside 2 KiB to 16 GiB, but <see cref="SomeIpSettings"/> is a public record that a
-    /// plugin or test can construct with any <see cref="long"/>. A bare cast would turn a negative number into a total near
-    /// 2^64, which silently removes the limit. Saturating at 0 fails closed: every message is then refused with the named error,
-    /// so a wrong value is seen at once instead of weakening the protection. Rejected alternative: a throwing check on every
+    /// Security: the settings layer keeps the value inside 2 KiB to 16 GiB, but <see cref="SomeIpSettings"/> is a
+    /// public record that a
+    /// plugin or test can construct with any <see cref="long"/>. A bare cast would turn a negative number into a total
+    /// near
+    /// 2^64, which silently removes the limit. Saturating at 0 fails closed: every message is then refused with the
+    /// named error,
+    /// so a wrong value is seen at once instead of weakening the protection. Rejected alternative: a throwing check on
+    /// every
     /// segment (an exception on a hot parse path for a configuration mistake). Residual risk: none.
     /// </remarks>
     internal ulong DerivedBytesTotal => ulong.CreateSaturating(Settings.TpMaxDerivedBytesPerPacket);
 
     /// <summary>
-    /// Shows what the outcome says went wrong or notable, one named field per cause, with the limit and its value where a limit is
+    /// Shows what the outcome says went wrong or notable, one named field per cause, with the limit and its value where
+    /// a limit is
     /// involved. The groups are recorded with the fields, so the index equals the tree.
     /// </summary>
     private void _AppendTpDiagnostics(in MutField tpField, in FragmentOutcome outcome, in ParseContext context)
@@ -398,14 +445,16 @@ public sealed partial class SomeIpProtocol
         return text.Append(". The decodable prefix is shown; a late segment completes the message.").ToString();
     }
 
-    private static void _AppendTpDiagnostic(in MutField tpField, FieldId field, IndexGroupId group, in ParseContext context, string text)
+    private static void _AppendTpDiagnostic(in MutField tpField, FieldId field, IndexGroupId group,
+        in ParseContext context, string text)
     {
         context.RecordGroupPresence(group);
         tpField.Append(field, FieldValue.NewString(text));
     }
 
     /// <summary>
-    /// A message with the TP flag whose payload cannot hold the TP header: the bytes that are there are shown raw (nothing is
+    /// A message with the TP flag whose payload cannot hold the TP header: the bytes that are there are shown raw
+    /// (nothing is
     /// decoded from them) and the malformed error names the shortfall. The caller has recorded both groups.
     /// </summary>
     /// <param name="container">The message container.</param>
@@ -425,10 +474,12 @@ public sealed partial class SomeIpProtocol
     }
 
     /// <summary>
-    /// For a partial prefix: one raw field per covered range behind the first hole, so the bytes that did arrive are not lost. They
+    /// For a partial prefix: one raw field per covered range behind the first hole, so the bytes that did arrive are
+    /// not lost. They
     /// follow the prefix in the reassembled payload, range after range.
     /// </summary>
-    private void _AppendTpRegions(in MutField tpField, in FragmentOutcome outcome, ReadOnlyMemory<byte> bound, in ParseContext context)
+    private void _AppendTpRegions(in MutField tpField, in FragmentOutcome outcome, ReadOnlyMemory<byte> bound,
+        in ParseContext context)
     {
         if (outcome.CoveredAfterGap is not { Length: > 0 } regions)
         {
@@ -458,8 +509,10 @@ public sealed partial class SomeIpProtocol
     #region Population
 
     /// <summary>
-    /// Lists the segments of a delivering segment's message in offset order. Reads only the published effect of this message, never
-    /// the reassembler: the effect was recorded by the first parse before the gate raised the watermark, so any thread may expand
+    /// Lists the segments of a delivering segment's message in offset order. Reads only the published effect of this
+    /// message, never
+    /// the reassembler: the effect was recorded by the first parse before the gate raised the watermark, so any thread
+    /// may expand
     /// the list at any time and see the list of the first parse.
     /// </summary>
     private ParseResult _PopulateTpSegments(in LazyContext context)

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -104,7 +105,8 @@ internal sealed class NotifyFlagsTests
         slot.Cancel(JobEndReason.UserCancelled);
         slot.Join();
 
-        int expected = (int)(NotifyFlags.SourceAdded | NotifyFlags.AllSourcesCompleted | NotifyFlags.JobAdded | NotifyFlags.PhaseChanged);
+        int expected = (int)(NotifyFlags.SourceAdded | NotifyFlags.AllSourcesCompleted | NotifyFlags.JobAdded
+            | NotifyFlags.PhaseChanged);
         await Assert.That(pending).IsEqualTo(expected);
         await Assert.That(listener.SourcesChanged).IsEqualTo(1);
         await Assert.That(listener.AllSourcesCompleted).IsEqualTo(1);
@@ -136,7 +138,8 @@ internal sealed class NotifyFlagsTests
         await Assert.That(listener.JobsChanged).IsLessThanOrEqualTo(8 * 2_000);
     }
 
-    /// <summary>Starts <paramref name="threadCount"/> threads at once, each calling <paramref name="notify"/> <paramref name="perThread"/> times.</summary>
+    /// <summary>Starts <paramref name="threadCount"/> threads at once, each calling <paramref name="notify"/>
+    /// <paramref name="perThread"/> times.</summary>
     private static void _RunProducers(int threadCount, int perThread, Action<int> notify)
     {
         using Barrier start = new(threadCount);

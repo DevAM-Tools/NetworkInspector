@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
@@ -17,7 +18,8 @@ internal sealed class FilterOptionTests
     public async Task BlankExpressionKeepsTheUnfilteredRun(string? expression)
     {
         using Stack stack = _BuildStack();
-        await Assert.That(CliRunFilter.TryCompile(expression, stack, TextWriter.Null, out CliRunFilter? filter)).IsTrue();
+        await Assert.That(CliRunFilter.TryCompile(expression, stack, TextWriter.Null, out CliRunFilter? filter))
+            .IsTrue();
         await Assert.That(filter).IsNull();
     }
 
@@ -79,7 +81,8 @@ internal sealed class FilterOptionTests
         _ = _ParseOneIndexedFrame(stack, index, packetId: 0);
         _ = filter!.TryIsMatch(_ParseOneIndexedFrame(stack, index, packetId: 1), index, out _, out _);
         StringWriter error = new();
-        bool decided = CliFilter.TryMatch(filter, _ParseOneIndexedFrame(stack, index, packetId: 0), index, error, out bool matched);
+        bool decided = CliFilter.TryMatch(filter, _ParseOneIndexedFrame(stack, index, packetId: 0), index, error,
+            out bool matched);
 
         await Assert.That(decided).IsFalse();
         await Assert.That(matched).IsFalse();
@@ -123,7 +126,8 @@ internal sealed class FilterOptionTests
         string[] args = ["convert", "random:count=1,mode=udp4", "-o", output, "--filter", expression];
         CliResult restricted = await sandbox.RunAsync(args);
         await Assert.That(restricted.Exit).IsEqualTo((int)ExitCode.ArgumentError);
-        await Assert.That(restricted.ErrorMessages.Any(message => message.Contains("--set " + key, StringComparison.Ordinal))).IsTrue();
+        await Assert.That(restricted.ErrorMessages.Any(message => message.Contains("--set " + key, StringComparison.Ordinal)))
+            .IsTrue();
         CliResult allowed = await sandbox.RunAsync([.. args, "--set", key + "=off"]);
         await Assert.That(allowed.Exit).IsEqualTo(0);
         await Assert.That(File.Exists(output)).IsTrue();

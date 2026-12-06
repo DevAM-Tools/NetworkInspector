@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests;
 
@@ -42,8 +43,10 @@ internal sealed class TestDir : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Best-effort clean-up: a file still locked (a virus scanner, a handle a failing test left open) or a read-only entry
-            // must not turn a passing test red, and the directory lies in the OS temp folder, which the system purges anyway.
+            // Best-effort clean-up: a file still locked (a virus scanner, a handle a failing test left open) or a
+            // read-only entry
+            // must not turn a passing test red, and the directory lies in the OS temp folder, which the system purges
+            // anyway.
             // Any other exception type is a bug in the test and propagates.
         }
     }

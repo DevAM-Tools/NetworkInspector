@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The app menu tree: branch order (the application's, the plugins', Profiles, Help), no page entries and no Exit, the base branches,
-/// the reserved names, and the parts of an entry (check mark, enabled state with its reason, icon, tooltip, groups with separators,
+/// <summary>The app menu tree: branch order (the application's, the plugins', Profiles, Help), no page entries and no
+/// Exit, the base branches,
+/// the reserved names, and the parts of an entry (check mark, enabled state with its reason, icon, tooltip, groups with
+/// separators,
 /// a disabled plugin's entries, and the containment of a throwing check).</summary>
 public sealed class AppMenuTreeTests
 {
@@ -41,10 +44,12 @@ public sealed class AppMenuTreeTests
         List<MenuNode> all = [];
         _Collect(top, all);
         BaseTexts t = new();
-        string[] titles = [t.WelcomeTitle, t.MessagesTitle, t.JobsTitle, t.CommandsTitle, t.LicensesTitle, t.PluginsTitle, t.SettingsTitle, t.AboutTitle];
+        string[] titles = [t.WelcomeTitle, t.MessagesTitle, t.JobsTitle, t.CommandsTitle, t.LicensesTitle, t
+            .PluginsTitle, t.SettingsTitle, t.AboutTitle];
 
         await Assert.That(all.Select(static node => node.Label).Intersect(titles, StringComparer.Ordinal)).IsEmpty();
-        await Assert.That(all.Where(static node => node.ParametersJson is { } json && json.StartsWith("{\"page\":", StringComparison.Ordinal)
+        await Assert.That(all.Where(static node => node.ParametersJson is { } json && json.StartsWith("{\"page\":",
+            StringComparison.Ordinal)
             && !node.Key.StartsWith("help/guide/", StringComparison.Ordinal) && node.Key != "profiles/:manage")).IsEmpty();
     }
 
@@ -88,7 +93,8 @@ public sealed class AppMenuTreeTests
         ImmutableArray<MenuNode> top = AppMenuTree.Build(_Input([_Plugin("Hello", "Tools", "A.Tools"), _Plugin("Hello", "Tools", "B.Tools")]));
         MenuNode[] branches = [.. top.Where(static node => node.Key.StartsWith("plugin/", StringComparison.Ordinal))];
 
-        await Assert.That(branches.Select(static node => node.Key)).IsEquivalentTo(["plugin/a.tools", "plugin/b.tools"], CollectionOrdering.Matching);
+        await Assert.That(branches.Select(static node => node.Key)).IsEquivalentTo(["plugin/a.tools", "plugin/b.tools"], CollectionOrdering
+            .Matching);
         await Assert.That(branches.All(static node => node.Label == "Tools" && node.PluginMark == "Tools")).IsTrue();
         await Assert.That(branches.Select(static node => node.Children.Single().Key)).IsEquivalentTo(["plugin/a.tools/hello", "plugin/b.tools/hello"],
             CollectionOrdering.Matching);
@@ -97,17 +103,20 @@ public sealed class AppMenuTreeTests
     [Test]
     public async Task ProfilesThatDifferInCaseGetTwoKeys()
     {
-        MenuNode profiles = _Profiles(AppMenuTree.Build(_Input([]) with { Profiles = ["Work", "work", "a b/c"], ActiveProfile = "Work" }));
+        MenuNode profiles = _Profiles(AppMenuTree.Build(_Input([]) with { Profiles = ["Work", "work", "a b/c"], ActiveProfile =
+            "Work" }));
 
         await Assert.That(profiles.Children.Take(3).Select(static node => node.Key)).IsEquivalentTo(
             ["profiles/Work", "profiles/work", "profiles/a%20b%2Fc"], CollectionOrdering.Matching);
-        await Assert.That(profiles.Children.Take(3).Select(static node => node.Label)).IsEquivalentTo(["Work", "work", "a b/c"], CollectionOrdering.Matching);
+        await Assert.That(profiles.Children.Take(3).Select(static node => node.Label)).IsEquivalentTo(["Work", "work", "a b/c"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task ProfileNamedManageDoesNotCollide()
     {
-        MenuNode profiles = _Profiles(AppMenuTree.Build(_Input([]) with { Profiles = ["default", "manage", ":manage"], ActiveProfile = "default" }));
+        MenuNode profiles = _Profiles(AppMenuTree.Build(_Input([]) with { Profiles = ["default", "manage", ":manage"], ActiveProfile =
+            "default" }));
         IReadOnlyList<string> keys = [.. profiles.Children.Select(static node => node.Key)];
 
         await Assert.That(keys).IsEquivalentTo(["profiles/default", "profiles/manage", "profiles/%3Amanage", "profiles/:manage"], CollectionOrdering.Matching);
@@ -152,7 +161,8 @@ public sealed class AppMenuTreeTests
     {
         MenuNode profiles = _Profiles(AppMenuTree.Build(_Input([]) with { Profiles = [], ActiveProfile = "default" }));
 
-        await Assert.That(profiles.Children.Select(static node => node.Key)).IsEquivalentTo(["profiles/:manage"], CollectionOrdering.Matching);
+        await Assert.That(profiles.Children.Select(static node => node.Key)).IsEquivalentTo(["profiles/:manage"], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -162,7 +172,8 @@ public sealed class AppMenuTreeTests
 
         await Assert.That(help.Key).IsEqualTo("help");
         await Assert.That(help.Role).IsEqualTo(MenuItemRole.Submenu);
-        await Assert.That(help.Children.Select(static node => node.Key)).IsEquivalentTo(["help/guide/tour", "help/guide/start"], CollectionOrdering.Matching);
+        await Assert.That(help.Children.Select(static node => node.Key)).IsEquivalentTo(["help/guide/tour", "help/guide/start"], CollectionOrdering
+            .Matching);
         await Assert.That(help.Children[0].Label).IsEqualTo("Tour");
         await Assert.That(help.Children[0].ParametersJson).IsEqualTo("{\"page\":\"gallery\"}");
         await Assert.That(help.Children[1].ParametersJson).IsNull();
@@ -174,7 +185,8 @@ public sealed class AppMenuTreeTests
         ImmutableArray<MenuNode> top = AppMenuTree.Build(_Input([]) with { Guides = [_Guides[0]] });
 
         await Assert.That(top.Select(static node => node.Key)).IsEquivalentTo(["profiles", "help"], CollectionOrdering.Matching);
-        await Assert.That(top[1].Children.Select(static node => node.Key)).IsEquivalentTo(["help/guide/tour"], CollectionOrdering.Matching);
+        await Assert.That(top[1].Children.Select(static node => node.Key)).IsEquivalentTo(["help/guide/tour"], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -208,7 +220,8 @@ public sealed class AppMenuTreeTests
     [Test]
     public async Task BaseBranchLabelsFollowTheWindowLanguage()
     {
-        ImmutableArray<MenuNode> top = AppMenuTree.Build(_Input([]) with { Texts = new BaseTextsGerman(), Guides = _Guides });
+        ImmutableArray<MenuNode> top = AppMenuTree.Build(_Input([]) with { Texts = new BaseTextsGerman(), Guides =
+            _Guides });
 
         await Assert.That(top.Select(static node => node.Label)).IsEquivalentTo(["Benutzerprofile", "Hilfe"], CollectionOrdering.Matching);
         await Assert.That(top[0].Children[^1].Label).IsEqualTo("Profile verwalten");
@@ -309,7 +322,8 @@ public sealed class AppMenuTreeTests
         builder.Commit();
 
         await Assert.That(before).IsEmpty();
-        await Assert.That(web.Shell.Guides.Select(static guide => guide.Key)).IsEquivalentTo(["tour", "start"], CollectionOrdering.Matching);
+        await Assert.That(web.Shell.Guides.Select(static guide => guide.Key)).IsEquivalentTo(["tour", "start"],
+            CollectionOrdering.Matching);
         await Assert.That(web.Shell.Guides[1].ParametersJson).IsNull();
     }
 
@@ -329,7 +343,8 @@ public sealed class AppMenuTreeTests
         ShellBuilder builder = new(new WebRegistrations(), "Sample");
         builder.AddGuide(new string('k', 64), LocalText.Fixed("Long"), "ui.navigate");
 
-        await Assert.That(() => builder.AddGuide(new string('k', 65), LocalText.Fixed("Longer"), "ui.navigate")).Throws<ArgumentException>()
+        await Assert.That(() => builder.AddGuide(new string('k', 65), LocalText.Fixed("Longer"), "ui.navigate"))
+            .Throws<ArgumentException>()
             .WithMessageContaining("A guide key has 1 to 64 characters");
     }
 
@@ -359,7 +374,8 @@ public sealed class AppMenuTreeTests
         BaseApplicationBuilder builder = BaseApplication.CreateBuilder(["--no-browser"], SampleApplication.CreateIdentity());
         _ = builder.Build();
 
-        await Assert.That(() => builder.Shell.AddGuide("late", LocalText.Fixed("Late"), "ui.navigate")).Throws<InvalidOperationException>();
+        await Assert.That(() => builder.Shell.AddGuide("late", LocalText.Fixed("Late"), "ui.navigate"))
+            .Throws<InvalidOperationException>();
     }
 
     [Test]
@@ -553,13 +569,15 @@ public sealed class AppMenuTreeTests
     [Arguments(2)]
     public async Task OneGroupHasNoSeparator(int count)
     {
-        ImmutableArray<MenuContribution> entries = [.. Enumerable.Range(0, count).Select(static index => _InGroup(Invariant($"Sample/E{index}"), 3))];
+        ImmutableArray<MenuContribution> entries = [.. Enumerable.Range(0, count).Select(static index => _InGroup(
+            Invariant($"Sample/E{index}"), 3))];
 
         ImmutableArray<MenuNode> top = AppMenuTree.Build(_Input(entries));
 
         await Assert.That(top.Where(static node => node.Key == "app/sample").SelectMany(static node => node.Children)
             .Count(static node => node.Role == MenuItemRole.Separator)).IsEqualTo(0);
-        await Assert.That(top.Where(static node => node.Key == "app/sample").Sum(static node => node.Children.Length)).IsEqualTo(count);
+        await Assert.That(top.Where(static node => node.Key == "app/sample").Sum(static node => node.Children.Length)).IsEqualTo(
+            count);
     }
 
     [Test]
@@ -573,7 +591,8 @@ public sealed class AppMenuTreeTests
         ImmutableArray<MenuNode> children = _Sample(AppMenuTree.Build(input)).Children;
         _ = AppMenuTree.Build(input);
 
-        await Assert.That(children.Select(static node => node.Icon)).IsEquivalentTo([Icons.Add, Icons.File, Icons.File, null], CollectionOrdering.Matching);
+        await Assert.That(children.Select(static node => node.Icon)).IsEquivalentTo([Icons.Add, Icons.File, Icons.File,
+            null], CollectionOrdering.Matching);
         await Assert.That(messages.Entries.Single()).IsEqualTo((MessageType.Warning, "Sample Application",
             "App menu entry Sample/Odd: unknown icon 'no-such-icon'; the neutral icon is shown."));
     }
@@ -584,7 +603,8 @@ public sealed class AppMenuTreeTests
     [Arguments("Sample/A/B/C", "Sample/a/b", "The app menu path 'Sample/a/b' is an entry, and the path 'Sample/A/B/C' makes it a submenu; "
         + "give one of them another name. (Parameter 'entry')")]
     [Arguments("Sample/Entry", "SAMPLE/entry", "The app menu path 'SAMPLE/entry' names the same entry as the path 'Sample/Entry'. (Parameter 'entry')")]
-    public async Task ShellBuilderRefusesAPathOnTheNodeOfAnEarlierEntryNamingBoth(string first, string second, string message)
+    public async Task ShellBuilderRefusesAPathOnTheNodeOfAnEarlierEntryNamingBoth(string first, string second,
+        string message)
     {
         ShellBuilder builder = new(new WebRegistrations(), "Sample");
         builder.AddMenuEntry(new AppMenuEntry(first, LocalText.Fixed("First"), null, null, "Sample"));
@@ -739,7 +759,8 @@ public sealed class AppMenuTreeTests
     [Test]
     public async Task DeclarationOfTheBranchItselfGivesTheBranchItsParts()
     {
-        AppMenuInput input = _Input([_App("Sample/Entry")]) with { Submenus = [_AppSubmenu(_Submenu("Sample") with { Icon = Icons.Add })] };
+        AppMenuInput input = _Input([_App("Sample/Entry")]) with { Submenus = [_AppSubmenu(_Submenu("Sample") with { Icon = Icons
+            .Add })] };
 
         MenuNode sample = _Sample(AppMenuTree.Build(input));
 
@@ -847,7 +868,8 @@ public sealed class AppMenuTreeTests
         await Assert.That(before).IsEmpty();
         await Assert.That(web.Shell.Submenus.Select(static declared => declared.Submenu.Path)).IsEquivalentTo(["Sample/Counters", "Sample"],
             CollectionOrdering.Matching);
-        await Assert.That(web.Shell.Submenus[0]).IsEqualTo(new SubmenuContribution(counters, "Sample", FromPlugin: false, WebMessages.ApplicationOwner));
+        await Assert.That(web.Shell.Submenus[0]).IsEqualTo(new SubmenuContribution(counters, "Sample", FromPlugin: false,
+            WebMessages.ApplicationOwner));
     }
 
     [Test]
@@ -860,7 +882,8 @@ public sealed class AppMenuTreeTests
     {
         ShellBuilder builder = new(new WebRegistrations(), "Sample");
 
-        await Assert.That(() => builder.AddMenuSubmenu(_Submenu(path))).Throws<ArgumentException>().WithMessage(message);
+        await Assert.That(() => builder.AddMenuSubmenu(_Submenu(path))).Throws<ArgumentException>().WithMessage(
+            message);
     }
 
     [Test]
@@ -871,7 +894,8 @@ public sealed class AppMenuTreeTests
 
         await Assert.That(() => builder.AddMenuSubmenu(_Submenu("SAMPLE/counters"))).Throws<ArgumentException>()
             .WithMessage("The app menu submenu 'SAMPLE/counters' is declared twice. (Parameter 'submenu')");
-        await Assert.That(() => builder.AddMenuSubmenu(_Submenu("Sample/Other") with { Icon = string.Empty })).Throws<ArgumentException>()
+        await Assert.That(() => builder.AddMenuSubmenu(_Submenu("Sample/Other") with { Icon = string.Empty }))
+            .Throws<ArgumentException>()
             .WithMessage("The icon name of the app menu submenu 'Sample/Other' has 1 to 64 characters. (Parameter 'submenu')");
     }
 
@@ -956,7 +980,8 @@ public sealed class AppMenuTreeTests
     private static MenuContribution _App(string path) =>
         new(new AppMenuEntry(path, LocalText.Fixed(path.Split('/')[^1]), "app.run", null, "Sample"), "Sample Application", FromPlugin: false);
 
-    /// <summary>A plugin entry under <paramref name="path"/> inside the branch of the plugin <paramref name="name"/>.</summary>
+    /// <summary>A plugin entry under <paramref name="path"/> inside the branch of the plugin
+    /// <paramref name="name"/>.</summary>
     /// <param name="path">The path inside the plugin's branch.</param>
     /// <param name="uiName">The plugin's UI name.</param>
     /// <param name="name">The plugin's unique name (the entry's owner).</param>

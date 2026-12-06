@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
@@ -7,13 +8,17 @@ namespace NetworkInspector.Sources.Cached;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>RAM-first invariant:</b> While retained block bytes stay at or below <see cref="CachedFrameSourceOptions.MemoryBudget"/>,
-/// all blocks remain pinned in <see cref="CompactSpillIndex"/> RAM slots and <see cref="ISpillStorage.EnsureOpen"/> is never called.
+/// <b>RAM-first invariant:</b> While retained block bytes stay at or below
+/// <see cref="CachedFrameSourceOptions.MemoryBudget"/>,
+/// all blocks remain pinned in <see cref="CompactSpillIndex"/> RAM slots and <see cref="ISpillStorage.EnsureOpen"/> is
+/// never called.
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> <see cref="Append"/> runs on the single writer thread; <see cref="TryGet"/> and
-/// <see cref="ReadRange"/> are safe from any number of concurrent reader threads. <see cref="_CacheLock"/> protects only
-/// in-memory <see cref="TwoQueueCache{TKey, TValue}"/> lookups and insertions (~30 ns) and is never held across disk I/O
+/// <see cref="ReadRange"/> are safe from any number of concurrent reader threads. <see cref="_CacheLock"/> protects
+/// only
+/// in-memory <see cref="TwoQueueCache{TKey, TValue}"/> lookups and insertions (~30 ns) and is never held across disk
+/// I/O
 /// or allocations.
 /// </para>
 /// </remarks>
@@ -24,13 +29,16 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 {
     #region Configuration and state
 
-    /// <summary>Number of IDs processed between cancellation checks inside <see cref="ReadRange"/>. Tuning constant.</summary>
+    /// <summary>Number of IDs processed between cancellation checks inside <see cref="ReadRange"/>. Tuning
+    /// constant.</summary>
     private const int _CancellationCheckInterval = 64;
 
-    /// <summary>Maximum contiguous byte span coalesced into one positional disk read inside <see cref="ReadRange"/> (1 MiB). Tuning constant.</summary>
+    /// <summary>Maximum contiguous byte span coalesced into one positional disk read inside <see cref="ReadRange"/> (1
+    /// MiB). Tuning constant.</summary>
     private const int _MaxCoalescedReadBytes = 1024 * 1024;
 
-    /// <summary>Shared KiB weigher instance so <see cref="TwoQueueCache{TKey, TValue}"/> scales to 2,047 GiB without int overflow.</summary>
+    /// <summary>Shared KiB weigher instance so <see cref="TwoQueueCache{TKey, TValue}"/> scales to 2,047 GiB without
+    /// int overflow.</summary>
     private static readonly SpillBlockKiBWeigher _Weigher = new();
 
     /// <summary>Validated options captured at construction.</summary>
@@ -39,10 +47,12 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     /// <summary>Target normal block size in bytes (16 KiB..4 MiB, default 64 KiB).</summary>
     private readonly int _BlockSize;
 
-    /// <summary>RAM working-set ceiling in bytes captured at open (<see cref="long.MaxValue"/> when <c>off</c>).</summary>
+    /// <summary>RAM working-set ceiling in bytes captured at open (<see cref="long.MaxValue"/> when
+    /// <c>off</c>).</summary>
     private readonly long _MemoryCeilingBytes;
 
-    /// <summary>Maximum single-block KiB weight eligible for 2Q admission (blocks heavier than A1in bypass 2Q).</summary>
+    /// <summary>Maximum single-block KiB weight eligible for 2Q admission (blocks heavier than A1in bypass
+    /// 2Q).</summary>
     private readonly int _A1InMaxWeightKiB;
 
     /// <summary>Process-unique owner identifier for <see cref="SpillThreadMemo"/>.</summary>
@@ -51,22 +61,26 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     /// <summary>Compact frame-to-block and offset index (<c>&lt; 2 B/frame</c>).</summary>
     private readonly CompactSpillIndex _Index;
 
-    /// <summary>Underlying spill storage (lazy <see cref="FileSpillStorage"/> in production or injected double in tests).</summary>
+    /// <summary>Underlying spill storage (lazy <see cref="FileSpillStorage"/> in production or injected double in
+    /// tests).</summary>
     private readonly ISpillStorage _Storage;
 
-    /// <summary>Short mutual-exclusion lock guarding only <see cref="_BlockCache"/> operations; never held across I/O.</summary>
+    /// <summary>Short mutual-exclusion lock guarding only <see cref="_BlockCache"/> operations; never held across
+    /// I/O.</summary>
     private readonly Lock _CacheLock = new();
 
     /// <summary>Scan-resistant 2Q cache of immutable sealed spilled block buffers, weighed in KiB.</summary>
     private readonly TwoQueueCache<int, byte[]> _BlockCache;
 
-    /// <summary>Current open write block buffer (also referenced by its <see cref="SpillBlockMeta.UnspilledBuffer"/>).</summary>
+    /// <summary>Current open write block buffer (also referenced by its
+    /// <see cref="SpillBlockMeta.UnspilledBuffer"/>).</summary>
     private byte[]? _ActiveBlock;
 
     /// <summary>Block index of <see cref="_ActiveBlock"/>, or <c>-1</c> when no active block is open.</summary>
     private int _ActiveBlockIndex = -1;
 
-    /// <summary>Next write byte offset inside <see cref="_ActiveBlock"/> (starts at <see cref="SpillBlockFormat.HeaderSize"/>).</summary>
+    /// <summary>Next write byte offset inside <see cref="_ActiveBlock"/> (starts at
+    /// <see cref="SpillBlockFormat.HeaderSize"/>).</summary>
     private int _ActiveWriteOffset;
 
     /// <summary>Number of frames packed into <see cref="_ActiveBlock"/> so far.</summary>
@@ -113,7 +127,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 
     /// <summary>Creates a tiered RAM + disk-spill backend configured by <paramref name="options"/>.</summary>
     /// <param name="options">Validated cache options.</param>
-    /// <param name="storageOverride">Optional custom <see cref="ISpillStorage"/> for deterministic fault-injection tests.</param>
+    /// <param name="storageOverride">Optional custom <see cref="ISpillStorage"/> for deterministic fault-injection
+    /// tests.</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     internal TieredSpillBackend(CachedFrameSourceOptions options, ISpillStorage? storageOverride = null)
     {
@@ -193,7 +208,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     /// <inheritdoc/>
     public void Bind(FrameInterfaceRegistry registry)
     {
-        // TieredSpillBackend reads limits from CachedFrameSourceOptions rather than FrameInterfaceRegistry.CachedPayloadLimit.
+        // TieredSpillBackend reads limits from CachedFrameSourceOptions rather than
+        // FrameInterfaceRegistry.CachedPayloadLimit.
         _ = registry;
     }
 
@@ -208,7 +224,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    /// <c>cache.maxSpillSize</c> was exceeded, disk spill failed with an <see cref="IOException"/>, or frame IDs are not dense.
+    /// <c>cache.maxSpillSize</c> was exceeded, disk spill failed with an <see cref="IOException"/>, or frame IDs are
+    /// not dense.
     /// </exception>
     public void Append(in Frame frame)
     {
@@ -246,7 +263,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
     {
         if (_ActiveBlock is null || _ActiveWriteOffset + recordSize > _BlockSize)
         {
-            // Seal and commit the full active block before opening a fresh block so a cap failure never publishes the new frame.
+            // Seal and commit the full active block before opening a fresh block so a cap failure never publishes the
+            // new frame.
             if (_ActiveBlock is not null && _ActiveFrameCount > 0)
             {
                 _CommitActiveBlock();
@@ -271,7 +289,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         Volatile.Write(ref _TotalPayloadBytes, _TotalPayloadBytes + payloadLength);
     }
 
-    /// <summary>Appends a single jumbo frame larger than <see cref="_BlockSize"/> minus block header in a dedicated block.</summary>
+    /// <summary>Appends a single jumbo frame larger than <see cref="_BlockSize"/> minus block header in a dedicated
+    /// block.</summary>
     private void _AppendJumboFrame(in Frame frame, int recordSize, int payloadLength)
     {
         if (_ActiveBlock is not null && _ActiveFrameCount > 0)
@@ -297,8 +316,10 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
             return;
         }
 
-        // Exceeds RAM budget (or spilling already active): flush older unspilled blocks first, then spill this jumbo block
-        // BEFORE publishing its FrameId so any cap/IOException leaves earlier frames readable and never publishes this frame.
+        // Exceeds RAM budget (or spilling already active): flush older unspilled blocks first, then spill this jumbo
+        // block
+        // BEFORE publishing its FrameId so any cap/IOException leaves earlier frames readable and never publishes this
+        // frame.
         _FlushPendingUnspilledBlocks();
         long fileOffset = _WriteBlockToSpillStorage(jumboBlock);
 
@@ -312,7 +333,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         Volatile.Write(ref _TotalPayloadBytes, _TotalPayloadBytes + payloadLength);
     }
 
-    /// <summary>Seals the current active block and either keeps it in RAM (RAM-first) or flushes pending blocks to disk.</summary>
+    /// <summary>Seals the current active block and either keeps it in RAM (RAM-first) or flushes pending blocks to
+    /// disk.</summary>
     private void _CommitActiveBlock()
     {
         byte[] block = _ActiveBlock!; // Caller checked _ActiveBlock is not null.
@@ -323,7 +345,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         SpillBlockFormat.SealBlockHeader(block, usedBytes, _ActiveFrameCount);
         _Index.SealBlockInRam(blockIndex, sealedLength);
 
-        // Detach active write fields now that the block is sealed; its buffer remains safely referenced in CompactSpillIndex.
+        // Detach active write fields now that the block is sealed; its buffer remains safely referenced in
+        // CompactSpillIndex.
         _ActiveBlock = null;
         _ActiveBlockIndex = -1;
         Volatile.Write(ref _ActiveWriteOffset, 0);
@@ -331,7 +354,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 
         Volatile.Write(ref _UnspilledRamBytes, _UnspilledRamBytes + sealedLength);
 
-        // RAM-first check: stay completely in memory with zero disk files while below MemoryBudget (or when MemoryBudget is off).
+        // RAM-first check: stay completely in memory with zero disk files while below MemoryBudget (or when
+        // MemoryBudget is off).
         if (!_IsSpilling && _FitsInRamFirst(0))
         {
             return;
@@ -340,7 +364,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         _FlushPendingUnspilledBlocks();
     }
 
-    /// <summary>Returns whether adding <paramref name="additionalBytes"/> keeps unspilled RAM blocks within <see cref="_MemoryCeilingBytes"/>.</summary>
+    /// <summary>Returns whether adding <paramref name="additionalBytes"/> keeps unspilled RAM blocks within
+    /// <see cref="_MemoryCeilingBytes"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool _FitsInRamFirst(long additionalBytes)
     {
@@ -352,7 +377,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         return _UnspilledRamBytes + additionalBytes <= _MemoryCeilingBytes;
     }
 
-    /// <summary>Flushes every sealed unspilled block from <see cref="_FirstUnspilledBlock"/> upward sequentially to disk.</summary>
+    /// <summary>Flushes every sealed unspilled block from <see cref="_FirstUnspilledBlock"/> upward sequentially to
+    /// disk.</summary>
     private void _FlushPendingUnspilledBlocks()
     {
         int blockCount = _Index.BlockCount;
@@ -370,7 +396,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
             ReadOnlySpan<byte> sealedSlice = blockBuffer.AsSpan(0, sealedLength);
             long fileOffset = _WriteBlockToSpillStorage(sealedSlice);
 
-            // Shrink-copy only when the sealed block is much smaller than its allocated buffer so 2Q weight matches actual bytes.
+            // Shrink-copy only when the sealed block is much smaller than its allocated buffer so 2Q weight matches
+            // actual bytes.
             byte[] cacheBuffer = sealedLength == blockBuffer.Length
                 ? blockBuffer
                 : sealedSlice.ToArray();
@@ -385,7 +412,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         }
     }
 
-    /// <summary>Checks <c>cache.maxSpillSize</c>, lazily opens storage, and appends <paramref name="sealedBlock"/>.</summary>
+    /// <summary>Checks <c>cache.maxSpillSize</c>, lazily opens storage, and appends
+    /// <paramref name="sealedBlock"/>.</summary>
     /// <returns>The non-negative file offset where the block was written.</returns>
     private long _WriteBlockToSpillStorage(ReadOnlySpan<byte> sealedBlock)
     {
@@ -494,7 +522,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         int startIndex = 0;
         if (startValue < 0)
         {
-            // FrameId.Invalid (-1) yields null at slot 0; slot 1 corresponds to FrameId 0, matching IRandomAccessFrameSource.FramesById.
+            // FrameId.Invalid (-1) yields null at slot 0; slot 1 corresponds to FrameId 0, matching
+            // IRandomAccessFrameSource.FramesById.
             destination[0] = null;
             startIndex = 1;
         }
@@ -550,7 +579,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
                 }
 
                 if (cachedBlockBuffer is not null
-                    && SpillBlockFormat.TryReadFrame(cachedBlockBuffer, recordOffset, currentId, registry, out Frame frame))
+                    && SpillBlockFormat.TryReadFrame(cachedBlockBuffer, recordOffset, currentId, registry,
+                        out Frame frame))
                 {
                     destination[i] = frame;
                     count++;
@@ -694,7 +724,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         }
     }
 
-    /// <summary>Checks RAM slots, the per-thread memo, and the shared 2Q cache for <paramref name="blockIndex"/> without disk I/O.</summary>
+    /// <summary>Checks RAM slots, the per-thread memo, and the shared 2Q cache for <paramref name="blockIndex"/>
+    /// without disk I/O.</summary>
     private bool _TryResolveFromMemoryOrCache(
         int blockIndex,
         out byte[]? buffer,
@@ -736,7 +767,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         return false;
     }
 
-    /// <summary>Reads, CRC32C-verifies, and admits one spilled block from disk outside <see cref="_CacheLock"/>.</summary>
+    /// <summary>Reads, CRC32C-verifies, and admits one spilled block from disk outside
+    /// <see cref="_CacheLock"/>.</summary>
     private byte[]? _ReadAndAdmitSingleBlock(int blockIndex, long fileOffset, int byteLength)
     {
         if (fileOffset < 0 || byteLength < SpillBlockFormat.HeaderSize)
@@ -769,7 +801,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
 
     #region Disposal and helpers
 
-    /// <summary>Closes spill storage (draining active reads via <see cref="ReaderGate"/>) and clears cached buffers.</summary>
+    /// <summary>Closes spill storage (draining active reads via <see cref="ReaderGate"/>) and clears cached
+    /// buffers.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _Disposed, 1) != 0)
@@ -785,7 +818,8 @@ internal sealed class TieredSpillBackend : ICachedFrameStore
         }
     }
 
-    /// <summary>Weighs block arrays in rounded-up KiB units so <see cref="TwoQueueCache{TKey, TValue}"/> supports budgets up to 2,047 GiB.</summary>
+    /// <summary>Weighs block arrays in rounded-up KiB units so <see cref="TwoQueueCache{TKey, TValue}"/> supports
+    /// budgets up to 2,047 GiB.</summary>
     private sealed class SpillBlockKiBWeigher : IWeigher<int, byte[]>
     {
         /// <inheritdoc/>

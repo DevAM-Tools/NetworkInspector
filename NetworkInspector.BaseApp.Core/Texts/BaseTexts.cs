@@ -1,9 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Texts;
 
-/// <summary>The English texts of the base: page titles, the shell, the license popup, and the base pages. Immutable; thread-safe.</summary>
-/// <remarks>Every member has a German override in <see cref="BaseTextsGerman"/> (the coverage test checks it). Sync: the reconnect
+/// <summary>The English texts of the base: page titles, the shell, the license popup, and the base pages. Immutable;
+/// thread-safe.</summary>
+/// <remarks>
+/// Every member has a German override in <see cref="BaseTextsGerman"/> (the coverage test checks it). Sync: the
+/// reconnect
 /// texts <see cref="Reconnecting"/> and <see cref="Ended"/> with the static notice of the web package.</remarks>
 /// <seealso cref="BaseTextsGerman"/>
 public class BaseTexts : TextSet
@@ -28,7 +32,8 @@ public class BaseTexts : TextSet
     /// <summary>The title of the Plugins page.</summary>
     public virtual string PluginsTitle => "Plugins";
 
-    /// <summary>The title of the licenses: the name of the licenses part of About (the components) and of the links to it.</summary>
+    /// <summary>The title of the licenses: the name of the licenses part of About (the components) and of the links to
+    /// it.</summary>
     public virtual string LicensesTitle => "Licenses";
 
     /// <summary>The title of the About page.</summary>
@@ -53,7 +58,8 @@ public class BaseTexts : TextSet
     /// <summary>The button at the end of a page's top row that holds the page tools that do not fit the row.</summary>
     public virtual string MoreTools => "More tools";
 
-    /// <summary>The accessible name of the one app-menu button and its menu (in the rail, and on phones the button that opens the
+    /// <summary>The accessible name of the one app-menu button and its menu (in the rail, and on phones the button that
+    /// opens the
     /// drawer).</summary>
     public virtual string AppMenu => "App menu";
 
@@ -61,7 +67,8 @@ public class BaseTexts : TextSet
     public virtual string AppMenuHelp => "Help";
 
     /// <summary>The app menu branch with one entry per profile and Manage profiles.</summary>
-    /// <remarks>Its own text, not <see cref="Profiles"/>: the German plural "Profile" reads like the English <see cref="ProfileTab"/>
+    /// <remarks>Its own text, not <see cref="Profiles"/>: the German plural "Profile" reads like the English
+    /// <see cref="ProfileTab"/>
     /// and would show an English-looking word in the German drawer.</remarks>
     public virtual string AppMenuProfiles => "Profiles";
 
@@ -75,7 +82,8 @@ public class BaseTexts : TextSet
     /// <see cref="ExitApplication"/>).</summary>
     public virtual string Exit => "Exit";
 
-    /// <summary>The label of the Exit control at the foot of the page rail and the drawer (its tooltip while the rail is collapsed):
+    /// <summary>The label of the Exit control at the foot of the page rail and the drawer (its tooltip while the rail
+    /// is collapsed):
     /// it ends the application after the close question.</summary>
     /// <param name="name">The display name of the application.</param>
     /// <returns>For example <c>Exit Sample Application</c>.</returns>
@@ -90,7 +98,8 @@ public class BaseTexts : TextSet
     /// <summary>The accessible name of a context menu.</summary>
     public virtual string ContextMenu => "Actions";
 
-    /// <summary>The note on its own line at the end of a tooltip whose text goes on past the tooltip's bound (600 characters or 12
+    /// <summary>The note on its own line at the end of a tooltip whose text goes on past the tooltip's bound (600
+    /// characters or 12
     /// lines).</summary>
     public virtual string TooltipContinues => "… the text continues.";
 
@@ -103,16 +112,19 @@ public class BaseTexts : TextSet
     /// <returns>The title.</returns>
     public virtual string LicensesOf(string displayName) => Invariant($"Licenses of {displayName}");
 
-    /// <summary>The statement of the license popup: what to read and that acceptance comes before use; it promises no page before
+    /// <summary>The statement of the license popup: what to read and that acceptance comes before use; it promises no
+    /// page before
     /// acceptance, because none opens.</summary>
     public virtual string LicenseStatement => "Read the licenses of this application and its components, then accept them to use it.";
 
     /// <summary>The accessible name of the license popup's scrolling list of entries.</summary>
     public virtual string LicenseList => "License list";
 
-    /// <summary>The number of entries that starts the license popup's summary line (<c>312 entries · MIT 190 · …</c>).</summary>
+    /// <summary>The number of entries that starts the license popup's summary line
+    /// (<c>312 entries · MIT 190 · …</c>).</summary>
     /// <param name="entries">The entries of the list, 0 or more.</param>
-    /// <returns>The text, for example <c>1 entry</c> or <c>312 entries</c> (display counts: a space groups the thousands).</returns>
+    /// <returns>The text, for example <c>1 entry</c> or <c>312 entries</c> (display counts: a space groups the
+    /// thousands).</returns>
     public virtual string EntryCount(int entries) => entries == 1
         ? "1 entry"
         : Invariant($"{DisplayFormat.Count(entries)} entries");
@@ -208,7 +220,8 @@ public class BaseTexts : TextSet
     /// <summary>The license state row.</summary>
     public virtual string LicenseState => "License state";
 
-    /// <summary>The license state of About's license row: the only state a window shows a page in (accepted for good or for this
+    /// <summary>The license state of About's license row: the only state a window shows a page in (accepted for good or
+    /// for this
     /// run alike).</summary>
     public virtual string Accepted => "Accepted";
 
@@ -248,10 +261,12 @@ public class BaseTexts : TextSet
     /// <summary>The license group of the plugins.</summary>
     public virtual string GroupPlugins => "Plugins";
 
-    /// <summary>How many entries of the component list the filter text matches, shown while a text filters it.</summary>
+    /// <summary>How many entries of the component list the filter text matches, shown while a text filters
+    /// it.</summary>
     /// <param name="matching">The matching entries, 1 or more.</param>
     /// <param name="total">Every entry of the list, at least <paramref name="matching"/>.</param>
-    /// <returns>The text, for example <c>3 of 312 entries match</c> (display counts: a space groups the thousands).</returns>
+    /// <returns>The text, for example <c>3 of 312 entries match</c> (display counts: a space groups the
+    /// thousands).</returns>
     public virtual string EntriesMatch(int matching, int total) => total == 1
         ? Invariant($"{DisplayFormat.Count(matching)} of 1 entry matches")
         : Invariant($"{DisplayFormat.Count(matching)} of {DisplayFormat.Count(total)} entries match");
@@ -398,7 +413,8 @@ public class BaseTexts : TextSet
     /// <summary>The accessible name of a row that is still read.</summary>
     public virtual string ListLoading => "Loading row";
 
-    /// <summary>Shown on the rows of a range the source failed to read; <paramref name="reason"/> is the source's message.</summary>
+    /// <summary>Shown on the rows of a range the source failed to read; <paramref name="reason"/> is the source's
+    /// message.</summary>
     /// <param name="reason">The reason.</param>
     /// <returns>The sentence.</returns>
     public virtual string ListReadFailed(string reason) => Invariant($"Could not read rows: {reason}");
@@ -419,7 +435,8 @@ public class BaseTexts : TextSet
     /// <returns>The text.</returns>
     public virtual string ListSelected(long count) => Invariant($"{count:N0} selected");
 
-    /// <summary>The note of a list whose selected rows left it in a refresh: their items were gone or never read, so the list could
+    /// <summary>The note of a list whose selected rows left it in a refresh: their items were gone or never read, so
+    /// the list could
     /// not find them again.</summary>
     /// <param name="count">The selected rows that left, at least 1.</param>
     /// <returns>The note, for example <c>3 selected rows left the list</c> (singular for one).</returns>
@@ -513,10 +530,12 @@ public class BaseTexts : TextSet
     /// <summary>The state word of an entry whose owner could not build it.</summary>
     public virtual string EntryFailedWord => "failed";
 
-    /// <summary>The main line of an entry whose owner could not build it (the Error on Messages names the reason).</summary>
+    /// <summary>The main line of an entry whose owner could not build it (the Error on Messages names the
+    /// reason).</summary>
     public virtual string EntryFailed => "This entry could not be shown.";
 
-    /// <summary>The placeholder and accessible name of the filter field of an entry list (the filter bar's text box and the Licenses
+    /// <summary>The placeholder and accessible name of the filter field of an entry list (the filter bar's text box and
+    /// the Licenses
     /// filter).</summary>
     public virtual string FilterPlaceholder => "Filter";
 
@@ -528,7 +547,8 @@ public class BaseTexts : TextSet
     /// <summary>The accessible name of the menu of the filter modes.</summary>
     public virtual string FilterModes => "Filter modes";
 
-    /// <summary>The filter mode that keeps an entry whose shown text holds the filter text anywhere (the default).</summary>
+    /// <summary>The filter mode that keeps an entry whose shown text holds the filter text anywhere (the
+    /// default).</summary>
     public virtual string FilterContains => "Contains";
 
     /// <summary>The filter mode that keeps an entry whose shown text begins with the filter text.</summary>
@@ -561,11 +581,13 @@ public class BaseTexts : TextSet
     public virtual string NarrowTool => "Filter";
 
     /// <summary>What a filtered list says while the filter hides every entry.</summary>
-    /// <param name="entries">The list's entries in a word of the window language, plural, as in a sentence (<c>messages</c>).</param>
+    /// <param name="entries">The list's entries in a word of the window language, plural, as in a sentence
+    /// (<c>messages</c>).</param>
     /// <returns>The sentence, for example <c>No messages match; clear the filter to see all.</c></returns>
     public virtual string NoMatch(string entries) => Invariant($"No {entries} match; clear the filter to see all.");
 
-    /// <summary>The line after a chip group of the filter bar that shows only its first chips (the bar's chip cap).</summary>
+    /// <summary>The line after a chip group of the filter bar that shows only its first chips (the bar's chip
+    /// cap).</summary>
     /// <param name="count">The chips not shown, 1 or more.</param>
     /// <returns>The line, for example <c>12 more — filter to reach them</c> (the display count: a space groups the
     /// thousands).</returns>
@@ -587,12 +609,16 @@ public class BaseTexts : TextSet
     public virtual string ProfileTab => "Profile";
 
     /// <summary>The name of the dark theme in the theme choice of the Settings page.</summary>
-    /// <remarks>Sync: the theme name <c>dark</c> of <c>BaseSettings</c>; <c>settings.read</c> carries the English text as the row's
+    /// <remarks>
+    /// Sync: the theme name <c>dark</c> of <c>BaseSettings</c>; <c>settings.read</c> carries the English text as the
+    /// row's
     /// choice label.</remarks>
     public virtual string ThemeDark => "Dark";
 
     /// <summary>The name of the light theme in the theme choice of the Settings page.</summary>
-    /// <remarks>Sync: the theme name <c>light</c> of <c>BaseSettings</c>; <c>settings.read</c> carries the English text as the row's
+    /// <remarks>
+    /// Sync: the theme name <c>light</c> of <c>BaseSettings</c>; <c>settings.read</c> carries the English text as the
+    /// row's
     /// choice label.</remarks>
     public virtual string ThemeLight => "Light";
 
@@ -667,7 +693,8 @@ public class BaseTexts : TextSet
         ? "1 group"
         : Invariant($"{DisplayFormat.Count(groups)} groups");
 
-    /// <summary>The hint under the settings search while a search is typed: the matching settings and the groups they are in.</summary>
+    /// <summary>The hint under the settings search while a search is typed: the matching settings and the groups they
+    /// are in.</summary>
     /// <param name="hits">The matching settings, 0 or more.</param>
     /// <param name="groups">The groups that hold them, 0 or more.</param>
     /// <returns>The text, for example <c>4 hits in 2 groups</c> (singular for one).</returns>
@@ -687,14 +714,20 @@ public class BaseTexts : TextSet
     /// <returns>The sentence, for example <c>No setting matches "zzz".</c></returns>
     public virtual string NoSettingMatches(string search) => "No setting matches \"" + search + "\".";
 
-    /// <summary>The sentence of a link to Settings whose tab no scope has now; the page shows the first tab (Profile) under it.</summary>
-    /// <param name="tab">The tab text of the link, already cut for display; the page shows it as text, never as markup.</param>
+    /// <summary>The sentence of a link to Settings whose tab no scope has now; the page shows the first tab (Profile)
+    /// under it.</summary>
+    /// <param name="tab">The tab text of the link, already cut for display; the page shows it as text, never as
+    /// markup.</param>
     /// <returns>The sentence, for example <c>There is no settings tab "nope".</c></returns>
-    /// <remarks>Sync: <c>PageRegistry.UnknownSettingsTab</c> (the same English sentence in the refusal of <c>ui.navigate</c>).</remarks>
+    /// <remarks>
+    /// Sync: <c>PageRegistry.UnknownSettingsTab</c> (the same English sentence in the refusal of <c>ui.navigate</c>).
+    /// </remarks>
     public virtual string NoSettingsTab(string tab) => "There is no settings tab \"" + tab + "\".";
 
-    /// <summary>The sentence of a link to Settings whose group the shown tab does not have; the page closes every group.</summary>
-    /// <param name="group">The group text of the link, already cut for display; the page shows it as text, never as markup.</param>
+    /// <summary>The sentence of a link to Settings whose group the shown tab does not have; the page closes every
+    /// group.</summary>
+    /// <param name="group">The group text of the link, already cut for display; the page shows it as text, never as
+    /// markup.</param>
     /// <returns>The sentence, for example <c>There is no settings group "nothing".</c></returns>
     public virtual string NoSettingsGroup(string group) => "There is no settings group \"" + group + "\".";
 
@@ -716,17 +749,22 @@ public class BaseTexts : TextSet
     /// <returns>The line, for example <c>Range: 0 to 1 000 000</c>.</returns>
     public virtual string RangeIs(string min, string max) => "Range: " + min + " to " + max;
 
-    /// <summary>The note under the UI scale choice while this window shows a smaller scale than the profile holds, because the
-    /// window is too narrow for the chosen one: a template the window's script fills, <c>{0}</c> with the shown scale and
+    /// <summary>The note under the UI scale choice while this window shows a smaller scale than the profile holds,
+    /// because the
+    /// window is too narrow for the chosen one: a template the window's script fills, <c>{0}</c> with the shown scale
+    /// and
     /// <c>{1}</c> with the chosen one (each like <c>120 %</c>).</summary>
-    /// <remarks>A template, not a method: the window knows its width and the shown scale only in the browser, and the scale changes
-    /// with every resize without a round trip. Sync: <c>fillScaleNotes</c> in NetworkInspector.BaseApp/wwwroot/shell.js (the
+    /// <remarks>A template, not a method: the window knows its width and the shown scale only in the browser, and the
+    /// scale changes
+    /// with every resize without a round trip.
+    /// Sync: <c>fillScaleNotes</c> in NetworkInspector.BaseApp/wwwroot/shell.js (the
     /// placeholders) and the note of NetworkInspector.BaseApp/Components/Shared/SettingEditor.razor.</remarks>
     public virtual string ScaleShownNote => "This window shows {0} because it is too narrow for {1}.";
 
     /// <summary>The refusal line of a typed value: the refusal and what Apply does with the row.</summary>
     /// <param name="problem">The refusal sentence, ending with a period.</param>
-    /// <returns>The line, for example <c>… is refused: a whole number from 0 to 1000000. Apply keeps the old value.</c></returns>
+    /// <returns>The line, for example
+    /// <c>… is refused: a whole number from 0 to 1000000. Apply keeps the old value.</c></returns>
     public virtual string RefusedApplyKeeps(string problem) => problem + " Apply keeps the old value.";
 
     /// <summary>The tooltip of a tab's edit mark: how many values of its scope wait for Apply.</summary>
@@ -744,13 +782,16 @@ public class BaseTexts : TextSet
     /// <returns>The sentence, for example <c>plugins.paths take effect after a restart.</c></returns>
     public virtual string TakeEffectAfterRestart(string keys) => Invariant($"{keys} take effect after a restart.");
 
-    /// <summary>The window notice after Apply for the values of an instance that take effect only after a reset of that instance.</summary>
+    /// <summary>The window notice after Apply for the values of an instance that take effect only after a reset of that
+    /// instance.</summary>
     /// <param name="keys">The setting keys, comma-separated.</param>
     /// <param name="instance">The instance as kind and instance, for example <c>counter 1</c>.</param>
-    /// <returns>The sentence, for example <c>sample.counter.resetValue take effect after a reset of counter 1.</c></returns>
+    /// <returns>The sentence, for example
+    /// <c>sample.counter.resetValue take effect after a reset of counter 1.</c></returns>
     public virtual string TakeEffectAfterReset(string keys, string instance) => Invariant($"{keys} take effect after a reset of {instance}.");
 
-    /// <summary>The window notice after Apply for values of the application or the profile that wait for a reset: no instance
+    /// <summary>The window notice after Apply for values of the application or the profile that wait for a reset: no
+    /// instance
     /// exists to name, so the notice names the values only.</summary>
     /// <param name="keys">The setting keys, comma-separated.</param>
     /// <returns>The sentence, for example <c>reassembly.maxSegments take effect at their next reset.</c></returns>
@@ -765,11 +806,13 @@ public class BaseTexts : TextSet
     public virtual string ActivationRestart => "Takes effect after a restart";
 
     /// <summary>The mark of a setting row whose value takes effect after the named reset action.</summary>
-    /// <param name="action">The reset action as its button reads, for example <c>Reset counter 1</c> (<see cref="ResetInstance"/>).</param>
+    /// <param name="action">The reset action as its button reads, for example <c>Reset counter 1</c>
+    /// (<see cref="ResetInstance"/>).</param>
     /// <returns>The mark, for example <c>Takes effect after Reset counter 1</c>.</returns>
     public virtual string ActivationAfter(string action) => "Takes effect after " + action;
 
-    /// <summary>The mark of a setting row whose value takes effect at the next reset, with no reset action to name (the application,
+    /// <summary>The mark of a setting row whose value takes effect at the next reset, with no reset action to name (the
+    /// application,
     /// the profile, or an instance whose kind declares no reset).</summary>
     public virtual string ActivationNextReset => "Takes effect at the next reset";
 
@@ -809,7 +852,8 @@ public class BaseTexts : TextSet
     /// <returns>The text, for example <c>Switch to profile work</c>.</returns>
     public virtual string SwitchToProfile(string name) => "Switch to profile " + name;
 
-    /// <summary>The tooltip and accessible name of a profile's rename tool, and the accessible name of its rename field.</summary>
+    /// <summary>The tooltip and accessible name of a profile's rename tool, and the accessible name of its rename
+    /// field.</summary>
     /// <param name="name">The profile.</param>
     /// <returns>The text, for example <c>Rename profile work</c>.</returns>
     public virtual string RenameProfile(string name) => "Rename profile " + name;
@@ -863,12 +907,15 @@ public class BaseTexts : TextSet
     /// <summary>Why the Remove tool of a job entry is disabled.</summary>
     public virtual string JobStillRunning => "The job is still running";
 
-    /// <summary>The mark of a job's status text or failure reason that <c>jobs.textLength</c> shortened: how many characters are kept
-    /// of how many, and the key that sets the bound. Agents read the English text in the job answers; the Jobs page shows it in the
+    /// <summary>The mark of a job's status text or failure reason that <c>jobs.textLength</c> shortened: how many
+    /// characters are kept
+    /// of how many, and the key that sets the bound. Agents read the English text in the job answers; the Jobs page
+    /// shows it in the
     /// window language.</summary>
     /// <param name="kept">The characters kept (UTF-16 units).</param>
     /// <param name="original">The characters of the whole text.</param>
-    /// <returns>For example <c>shortened · 2 000 of 1 000 000 characters kept · jobs.textLength</c> (digit groups as every count).</returns>
+    /// <returns>For example <c>shortened · 2 000 of 1 000 000 characters kept · jobs.textLength</c> (digit groups as
+    /// every count).</returns>
     public virtual string JobTextShortened(long kept, long original) =>
         Invariant($"shortened · {DisplayFormat.Count(kept)} of {DisplayFormat.Count(original)} characters kept · jobs.textLength");
 
@@ -896,21 +943,28 @@ public class BaseTexts : TextSet
     /// <summary>The entries of the Jobs list as a plural word in a sentence, for <see cref="NoMatch"/>.</summary>
     public virtual string JobsWord => "jobs";
 
-    /// <summary>The hint line above the Commands list: the order, the two bounds of the log, and how many calls it holds now.</summary>
+    /// <summary>The hint line above the Commands list: the order, the two bounds of the log, and how many calls it
+    /// holds now.</summary>
     /// <param name="entries">The ceiling of <c>commands.logEntries</c> as shown (<c>1 000</c>), or <c>off</c>.</param>
-    /// <param name="entrySize">The ceiling of <c>commands.logEntrySize</c> in its unit form (<c>4 KiB</c>), or <c>off</c>.</param>
+    /// <param name="entrySize">The ceiling of <c>commands.logEntrySize</c> in its unit form (<c>4 KiB</c>), or
+    /// <c>off</c>.</param>
     /// <param name="count">The calls the log holds now.</param>
     /// <returns>The hint, for example <c>Newest first · keeps the last 1 000 calls, 4 KiB each · 37 now</c>.</returns>
-    /// <remarks>The two bounds come formatted, so the texts stay free of limit types. Sync: the UI tests (CommandsPageTests, the
+    /// <remarks>
+    /// The two bounds come formatted, so the texts stay free of limit types. Sync: the UI tests (CommandsPageTests,
+    /// the
     /// hint's form).</remarks>
     public virtual string CommandsHint(string entries, string entrySize, long count) =>
         Invariant($"Newest first · keeps the last {entries} calls, {entrySize} each · {DisplayFormat.Count(count)} now");
 
-    /// <summary>The mark of a log entry whose parameters the log shortened: how much it kept of how much, and that the call itself was
+    /// <summary>The mark of a log entry whose parameters the log shortened: how much it kept of how much, and that the
+    /// call itself was
     /// not cut.</summary>
     /// <param name="kept">The size the log keeps per entry in its unit form (<c>4 KiB</c>).</param>
-    /// <param name="original">The compact size of the parameters before the cut in its unit form (<c>10 KiB</c>).</param>
-    /// <returns>The mark, for example <c>shortened · 4 KiB of 10 KiB kept · The command ran with its full parameters.</c></returns>
+    /// <param name="original">The compact size of the parameters before the cut in its unit form
+    /// (<c>10 KiB</c>).</param>
+    /// <returns>The mark, for example
+    /// <c>shortened · 4 KiB of 10 KiB kept · The command ran with its full parameters.</c></returns>
     /// <remarks>Sync: the UI tests (CommandsPageTests, the sizes part and the full-run sentence).</remarks>
     public virtual string ParametersShortened(string kept, string original) =>
         Invariant($"shortened · {kept} of {original} kept · The command ran with its full parameters.");
@@ -928,14 +982,16 @@ public class BaseTexts : TextSet
         ? "Remove 1 ended job (asks once more)"
         : Invariant($"Remove {DisplayFormat.Count(count)} ended jobs (asks once more)");
 
-    /// <summary>The tooltip of the armed Clear ended tool of the Jobs page (its next press removes the ended jobs).</summary>
+    /// <summary>The tooltip of the armed Clear ended tool of the Jobs page (its next press removes the ended
+    /// jobs).</summary>
     /// <param name="count">The ended jobs, at least 1.</param>
     /// <returns>The tooltip.</returns>
     public virtual string ClearEndedArmed(long count) => count == 1
         ? "Click again to remove 1 ended job; running jobs stay"
         : Invariant($"Click again to remove {DisplayFormat.Count(count)} ended jobs; running jobs stay");
 
-    /// <summary>Shows the details of the selected row: the label of a page's Details tool and of the row menu entry, and the title of
+    /// <summary>Shows the details of the selected row: the label of a page's Details tool and of the row menu entry,
+    /// and the title of
     /// the details panel without a selected entry.</summary>
     public virtual string Details => "Details";
 
@@ -954,21 +1010,28 @@ public class BaseTexts : TextSet
     /// <summary>The name of a command log entry's details.</summary>
     public virtual string CommandDetails => "Command details";
 
-    /// <summary>The label of the Plugins page's top-row tool that opens Settings at the setting <c>plugins.paths</c>.</summary>
+    /// <summary>The label of the Plugins page's top-row tool that opens Settings at the setting
+    /// <c>plugins.paths</c>.</summary>
     public virtual string PluginPathsTool => "Plugin paths";
 
     /// <summary>The tooltip of the Plugins page's top-row tool Plugin paths.</summary>
     public virtual string PluginPathsToolTip => "Edit the plugin paths on the Settings page";
 
-    /// <summary>The words of one contribution kind of a plugin in the number that <paramref name="count"/> needs, as the Plugins page's
+    /// <summary>The words of one contribution kind of a plugin in the number that <paramref name="count"/> needs, as
+    /// the Plugins page's
     /// summary and headings show them: <c>page</c> for 1, <c>pages</c> for 2.</summary>
     /// <param name="kind">The kind id of <c>plugins.list</c> (<c>command</c>, <c>page</c>, <c>popup</c>, <c>widget</c>,
-    /// <c>settings</c>, <c>status</c>, <c>statusitem</c>, <c>menuentry</c>, <c>menusubmenu</c>, <c>action</c>, <c>subjectkind</c>,
+    /// <c>settings</c>, <c>status</c>, <c>statusitem</c>, <c>menuentry</c>, <c>menusubmenu</c>, <c>action</c>,
+    /// <c>subjectkind</c>,
     /// <c>closeimpact</c>, <c>closingwork</c>, <c>welcome</c>, <c>texts</c>).</param>
-    /// <param name="count">How many contributions of the kind; 1 takes the singular, every other count the plural.</param>
-    /// <returns>The words; a kind the base does not record (an application's own builder may add one) shows its id, because no
+    /// <param name="count">How many contributions of the kind; 1 takes the singular, every other count the
+    /// plural.</param>
+    /// <returns>The words; a kind the base does not record (an application's own builder may add one) shows its id,
+    /// because no
     /// word for it exists.</returns>
-    /// <remarks>Sync: the kind ids of <c>BasePluginBuilder</c> and of the web package's <c>WebPluginBuilder</c>.</remarks>
+    /// <remarks>
+    /// Sync: the kind ids of <c>BasePluginBuilder</c> and of the web package's <c>WebPluginBuilder</c>.
+    /// </remarks>
     public virtual string ContributionKindWords(string kind, int count) => kind switch
     {
         "command" => OneOrMany(count, "command", "commands"),
@@ -989,13 +1052,16 @@ public class BaseTexts : TextSet
         _ => kind,
     };
 
-    /// <summary>One part of a plugin's contribution summary: the count and the words of its kind (<c>1 page</c>, <c>4 commands</c>).</summary>
+    /// <summary>One part of a plugin's contribution summary: the count and the words of its kind (<c>1 page</c>,
+    /// <c>4 commands</c>).</summary>
     /// <param name="kind">The kind id (<see cref="ContributionKindWords"/>).</param>
     /// <param name="count">How many contributions of the kind.</param>
     /// <returns>The part.</returns>
-    public virtual string ContributionKindCount(string kind, int count) => Invariant($"{count} {ContributionKindWords(kind, count)}");
+    public virtual string ContributionKindCount(string kind, int count) => Invariant(
+        $"{count} {ContributionKindWords(kind, count)}");
 
-    /// <summary>The heading of one kind in a plugin's expanded entry: its words with a capital first letter and its count
+    /// <summary>The heading of one kind in a plugin's expanded entry: its words with a capital first letter and its
+    /// count
     /// (<c>Commands · 4</c>).</summary>
     /// <param name="kind">The kind id (<see cref="ContributionKindWords"/>).</param>
     /// <param name="count">How many contributions of the kind.</param>
@@ -1012,12 +1078,14 @@ public class BaseTexts : TextSet
     /// <summary>The contribution summary of a plugin that contributes nothing (or has not loaded).</summary>
     public virtual string NoContributions => "no contributions";
 
-    /// <summary>The end of a contribution summary that shows only the first kinds: how many kinds it leaves out.</summary>
+    /// <summary>The end of a contribution summary that shows only the first kinds: how many kinds it leaves
+    /// out.</summary>
     /// <param name="count">The kinds not shown, at least 1.</param>
     /// <returns>The part, for example <c>+2 more</c>.</returns>
     public virtual string MoreContributionKinds(int count) => Invariant($"+{count} more");
 
-    /// <summary>The singular or the plural of a word by a count: the singular for 1, the plural for every other count.</summary>
+    /// <summary>The singular or the plural of a word by a count: the singular for 1, the plural for every other
+    /// count.</summary>
     /// <param name="count">The count.</param>
     /// <param name="one">The singular.</param>
     /// <param name="many">The plural.</param>
@@ -1035,10 +1103,12 @@ public class BaseTexts : TextSet
     /// <summary>The tooltip of the divider above the details panel.</summary>
     public virtual string DetailsResizeTip => "Drag or use the arrow keys to change the height of the details";
 
-    /// <summary>The Maximize tool of the details panel (its accessible name and tooltip): the panel takes the whole list area.</summary>
+    /// <summary>The Maximize tool of the details panel (its accessible name and tooltip): the panel takes the whole
+    /// list area.</summary>
     public virtual string DetailsMaximize => "Use the whole height for the details";
 
-    /// <summary>The Maximize tool of a maximized details panel, which then restores the list (its accessible name and tooltip).</summary>
+    /// <summary>The Maximize tool of a maximized details panel, which then restores the list (its accessible name and
+    /// tooltip).</summary>
     public virtual string DetailsRestore => "Give the list its space back";
 
     /// <summary>The open details panel when its entry left the list (deleted, removed by the ring).</summary>
@@ -1061,20 +1131,26 @@ public class BaseTexts : TextSet
     /// <summary>Why a page's Details tool is disabled.</summary>
     public virtual string DetailsNeedSelection => "Select an entry first";
 
-    /// <summary>The tooltip of Details in an entry's menu on a base list page, which selects that entry and opens its details.</summary>
+    /// <summary>The tooltip of Details in an entry's menu on a base list page, which selects that entry and opens its
+    /// details.</summary>
     public virtual string ShowEntryDetails => "Show the details of this entry";
 
-    /// <summary>The fold button of an open object or array of a JSON structure (<c>JsonTree</c>): its accessible name and tooltip.</summary>
-    /// <param name="name">The name of the object or array: its property name, its index in brackets, or <see cref="JsonRootName"/>.</param>
+    /// <summary>The fold button of an open object or array of a JSON structure (<c>JsonTree</c>): its accessible name
+    /// and tooltip.</summary>
+    /// <param name="name">The name of the object or array: its property name, its index in brackets, or
+    /// <see cref="JsonRootName"/>.</param>
     /// <returns>The label, for example <c>Fold amount</c>.</returns>
     public virtual string Fold(string name) => Invariant($"Fold {name}");
 
-    /// <summary>The fold button of a closed object or array of a JSON structure (<c>JsonTree</c>): its accessible name and tooltip.</summary>
-    /// <param name="name">The name of the object or array: its property name, its index in brackets, or <see cref="JsonRootName"/>.</param>
+    /// <summary>The fold button of a closed object or array of a JSON structure (<c>JsonTree</c>): its accessible name
+    /// and tooltip.</summary>
+    /// <param name="name">The name of the object or array: its property name, its index in brackets, or
+    /// <see cref="JsonRootName"/>.</param>
     /// <returns>The label, for example <c>Unfold amount</c>.</returns>
     public virtual string Unfold(string name) => Invariant($"Unfold {name}");
 
-    /// <summary>The name of the outermost object or array of a JSON structure, which has no property name of its own.</summary>
+    /// <summary>The name of the outermost object or array of a JSON structure, which has no property name of its
+    /// own.</summary>
     public virtual string JsonRootName => "document";
 
     /// <summary>The last line of an object or array of a JSON structure that has more children than it shows.</summary>
@@ -1101,7 +1177,8 @@ public class BaseTexts : TextSet
     /// <summary>The base status item of activity while no job runs.</summary>
     public virtual string StatusIdle => "idle";
 
-    /// <summary>The base status item of activity while a job is pending or running; also the word of the state Busy in a widget's
+    /// <summary>The base status item of activity while a job is pending or running; also the word of the state Busy in
+    /// a widget's
     /// status line (as <see cref="StatusIdle"/> is the word of Idle).</summary>
     public virtual string StatusBusy => "busy";
 
@@ -1126,7 +1203,8 @@ public class BaseTexts : TextSet
     /// <summary>The tooltip of the base status item of the language.</summary>
     public virtual string StatusLanguageTip => "Language";
 
-    /// <summary>The label of work without a total (the Gallery's pulse entry); the Jobs page says <see cref="ProgressNoTotal"/>.</summary>
+    /// <summary>The label of work without a total (the Gallery's pulse entry); the Jobs page says
+    /// <see cref="ProgressNoTotal"/>.</summary>
     public virtual string NoTotal => "Working, no total known";
 
     /// <summary>The prescan summary of the Plugins page.</summary>
@@ -1154,7 +1232,8 @@ public class BaseTexts : TextSet
         ? "1 agent"
         : Invariant($"{count} agents");
 
-    /// <summary>The title of the connected agents list: the heading of the list on the Welcome agent card and the first line of the
+    /// <summary>The title of the connected agents list: the heading of the list on the Welcome agent card and the first
+    /// line of the
     /// base agents item's tooltip.</summary>
     public virtual string ConnectedAgentsTitle => "Connected agents";
 
@@ -1167,7 +1246,8 @@ public class BaseTexts : TextSet
     /// <summary>The label of the time of a client's latest request, on the Welcome agent card.</summary>
     public virtual string AgentLastRequest => "Last request";
 
-    /// <summary>The requests a client sent on its connection, on the Welcome agent card: <c>1 request</c>, <c>2 requests</c>.</summary>
+    /// <summary>The requests a client sent on its connection, on the Welcome agent card: <c>1 request</c>,
+    /// <c>2 requests</c>.</summary>
     /// <param name="count">The requests.</param>
     /// <returns>The text.</returns>
     public virtual string AgentRequests(long count) => count == 1
@@ -1179,7 +1259,8 @@ public class BaseTexts : TextSet
     /// <returns>The line.</returns>
     public virtual string MoreAgents(int count) => Invariant($"and {count} more; agents.list lists all");
 
-    /// <summary>The line of agents over <c>agent.clientsListed</c>: the last line of the Welcome agent list and of the base agents
+    /// <summary>The line of agents over <c>agent.clientsListed</c>: the last line of the Welcome agent list and of the
+    /// base agents
     /// item's tooltip.</summary>
     /// <param name="count">The unlisted agents.</param>
     /// <returns>The line.</returns>
@@ -1219,21 +1300,26 @@ public class BaseTexts : TextSet
     /// <summary>The tooltip of a message's arrival fact (<c>first · latest</c>).</summary>
     public virtual string ArrivalTip => "First · latest arrival";
 
-    /// <summary>The name of a message's count fact, shown before the value in an entry's card (<c>Count 4</c>) and as the fact's
+    /// <summary>The name of a message's count fact, shown before the value in an entry's card (<c>Count 4</c>) and as
+    /// the fact's
     /// tooltip in its row.</summary>
     public virtual string FactNameCount => "Count";
 
-    /// <summary>The name of a message's arrival fact (<c>first · latest</c> times), shown before the value in an entry's card.</summary>
+    /// <summary>The name of a message's arrival fact (<c>first · latest</c> times), shown before the value in an
+    /// entry's card.</summary>
     public virtual string FactNameArrivals => "First · latest";
 
-    /// <summary>The name of a duration fact (a job's or a command's), shown before the value in an entry's card and as the fact's
+    /// <summary>The name of a duration fact (a job's or a command's), shown before the value in an entry's card and as
+    /// the fact's
     /// tooltip in its row.</summary>
     public virtual string FactNameDuration => "Duration";
 
-    /// <summary>The name of a command's time fact, shown before the value in an entry's card and as the fact's tooltip in its row.</summary>
+    /// <summary>The name of a command's time fact, shown before the value in an entry's card and as the fact's tooltip
+    /// in its row.</summary>
     public virtual string FactNameTime => "Time";
 
-    /// <summary>The name of a command's origin fact (<c>ui</c>, <c>rest</c>), shown before the value in an entry's card and as the fact's
+    /// <summary>The name of a command's origin fact (<c>ui</c>, <c>rest</c>), shown before the value in an entry's card
+    /// and as the fact's
     /// tooltip in its row.</summary>
     public virtual string FactNameOrigin => "Origin";
 
@@ -1263,7 +1349,8 @@ public class BaseTexts : TextSet
         ? "1 line copied"
         : Invariant($"{DisplayFormat.Count(count)} lines copied");
 
-    /// <summary>A state, origin, surface, or outcome word of the base (the enum name in lower case) in this language.</summary>
+    /// <summary>A state, origin, surface, or outcome word of the base (the enum name in lower case) in this
+    /// language.</summary>
     /// <param name="word">The word, for example <c>running</c>.</param>
     /// <returns>The shown word.</returns>
     public virtual string Word(string word) => word switch
@@ -1281,7 +1368,8 @@ public class BaseTexts : TextSet
         _ => word,
     };
 
-    /// <summary>The column titles of the base list pages and the field labels of their details, by column or field id.</summary>
+    /// <summary>The column titles of the base list pages and the field labels of their details, by column or field
+    /// id.</summary>
     /// <param name="column">The column id, for example <c>source</c>.</param>
     /// <returns>The title.</returns>
     public virtual string Column(string column) => column switch
@@ -1330,14 +1418,19 @@ public class BaseTexts : TextSet
         _ => column,
     };
 
-    /// <summary>The tooltip of a details field name that does not explain itself, by page and field id: what the value means. A
+    /// <summary>The tooltip of a details field name that does not explain itself, by page and field id: what the value
+    /// means. A
     /// name that explains itself (<c>Text</c>, <c>Name</c>) has none.</summary>
-    /// <param name="page">The page id, for example <c>messages</c>: the same name means another thing on another page (the count of a
+    /// <param name="page">The page id, for example <c>messages</c>: the same name means another thing on another page
+    /// (the count of a
     /// message counts its arrivals, the count of a job what it processed).</param>
     /// <param name="field">The field id, for example <c>count</c>.</param>
     /// <returns>The tooltip, or null for a field without one (also an unknown page or field).</returns>
-    /// <remarks>Sync: the field ids of the details of the base pages (<c>DetailsOf</c> of MessagesPage, JobsPage, and CommandsPage,
-    /// <c>FieldsOf</c> of PluginsPage in NetworkInspector.BaseApp) and the page ids of <see cref="BasePages"/>.</remarks>
+    /// <remarks>
+    /// Sync: the field ids of the details of the base pages (<c>DetailsOf</c> of MessagesPage, JobsPage, and
+    /// CommandsPage,
+    /// <c>FieldsOf</c> of PluginsPage in NetworkInspector.BaseApp) and the page ids of
+    /// <see cref="BasePages"/>.</remarks>
     public virtual string? FieldTip(string page, string field) => (page, field) switch
     {
         (BasePages.MessagesId, "count") => "Counts the arrivals of equal messages: an equal message adds to this entry instead of starting a new one",
@@ -1360,11 +1453,15 @@ public class BaseTexts : TextSet
         _ => null,
     };
 
-    /// <summary>The short label of a value of the component list: the prefix that names a value in the card form (version, license,
+    /// <summary>The short label of a value of the component list: the prefix that names a value in the card form
+    /// (version, license,
     /// holder) and the label of the opened part (required by); name and link have one too.</summary>
     /// <param name="column">The column id, for example <c>requiredBy</c>.</param>
     /// <returns>The label; an unknown id unchanged.</returns>
-    /// <remarks>Sync: the field ids of <c>Components/Shared/LicenseEntries.razor</c> (NetworkInspector.BaseApp, <c>data-field</c>).</remarks>
+    /// <remarks>
+    /// Sync: the field ids of <c>Components/Shared/LicenseEntries.razor</c> (NetworkInspector.BaseApp,
+    /// <c>data-field</c>).
+    /// </remarks>
     /// <seealso cref="LicenseHeading"/>
     public virtual string LicenseColumn(string column) => column switch
     {
@@ -1377,9 +1474,11 @@ public class BaseTexts : TextSet
         _ => column,
     };
 
-    /// <summary>The heading of a column of the component list's table: <see cref="LicenseColumn"/>, except the holder, whose heading
+    /// <summary>The heading of a column of the component list's table: <see cref="LicenseColumn"/>, except the holder,
+    /// whose heading
     /// names it in full (<c>Copyright holder</c>) where the table has room for it.</summary>
-    /// <param name="column">The column id: <c>name</c>, <c>version</c>, <c>license</c>, <c>holder</c>, or <c>link</c>.</param>
+    /// <param name="column">The column id: <c>name</c>, <c>version</c>, <c>license</c>, <c>holder</c>, or
+    /// <c>link</c>.</param>
     /// <returns>The heading; an unknown id as <see cref="LicenseColumn"/> returns it.</returns>
     /// <remarks>Sync: the column ids of <c>LicenseEntries</c> (NetworkInspector.BaseApp, <c>data-column</c>).</remarks>
     public virtual string LicenseHeading(string column) => column == "holder"
@@ -1432,7 +1531,8 @@ public class BaseTexts : TextSet
     /// <summary>What an import changes, asked before it runs.</summary>
     /// <param name="goes">The widgets of the dashboard the import replaces, 0 or more.</param>
     /// <param name="comes">The widgets of the layout that show, 0 or more.</param>
-    /// <param name="hidden">The widgets of the layout whose plugin is not loaded, 0 or more; named only when 1 or more.</param>
+    /// <param name="hidden">The widgets of the layout whose plugin is not loaded, 0 or more; named only when 1 or
+    /// more.</param>
     /// <returns>The statement, for example <c>4 widgets go, 3 come, 1 cannot be shown.</c></returns>
     public virtual string ImportQuestion(int goes, int comes, int hidden)
     {
@@ -1563,7 +1663,8 @@ public class BaseTexts : TextSet
     /// <returns>The label.</returns>
     public virtual string ResizeBetween(string left, string right) => Invariant($"Width between {left} and {right}");
 
-    /// <summary>The count beside the widget chooser's icon: how many widgets show in this window of how many the dashboard holds
+    /// <summary>The count beside the widget chooser's icon: how many widgets show in this window of how many the
+    /// dashboard holds
     /// (<c>3/7</c>).</summary>
     /// <param name="shown">The widgets that show in this window, 0 or more.</param>
     /// <param name="total">The widgets on the dashboard, 0 or more.</param>
@@ -1578,10 +1679,12 @@ public class BaseTexts : TextSet
         ? Invariant($"{shown} of 1 widget shown")
         : Invariant($"{shown} of {total} widgets shown");
 
-    /// <summary>Why the widget chooser does nothing: the dashboard holds no widget (its accessible name and tooltip then).</summary>
+    /// <summary>Why the widget chooser does nothing: the dashboard holds no widget (its accessible name and tooltip
+    /// then).</summary>
     public virtual string NoWidgets => "No widget on the dashboard";
 
-    /// <summary>The word a screen reader reads for the check mark of a widget that shows in the chooser's list.</summary>
+    /// <summary>The word a screen reader reads for the check mark of a widget that shows in the chooser's
+    /// list.</summary>
     public virtual string ChooserShown => "shown";
 
     /// <summary>The list of the widget chooser.</summary>
@@ -1654,7 +1757,8 @@ public class BaseTexts : TextSet
     /// <summary>Keeps the window open.</summary>
     public virtual string CloseKeepOpen => "Keep open";
 
-    /// <summary>The name of the close question's popup type in lists and in the popup trail; the open question shows its own title
+    /// <summary>The name of the close question's popup type in lists and in the popup trail; the open question shows
+    /// its own title
     /// (<see cref="CloseTitle"/>).</summary>
     public virtual string CloseQuestionTitle => "Close the application";
 
@@ -1686,7 +1790,8 @@ public class BaseTexts : TextSet
         ? "1 other window"
         : Invariant($"{DisplayFormat.Count(count)} other windows");
 
-    /// <summary>The title of the windows section in an agent's answer to <c>app.exit</c>: an agent has no window of its own, so
+    /// <summary>The title of the windows section in an agent's answer to <c>app.exit</c>: an agent has no window of its
+    /// own, so
     /// every window counts and none is "other".</summary>
     /// <param name="count">The windows, 1 or more.</param>
     /// <returns>For example <c>1 window</c> or <c>2 windows</c>.</returns>
@@ -1709,7 +1814,8 @@ public class BaseTexts : TextSet
         ? Invariant($"1 unapplied edit on {tab}")
         : Invariant($"{DisplayFormat.Count(count)} unapplied edits on {tab}");
 
-    /// <summary>The button of a line of <see cref="WouldBeLost"/>: keeps the application open and shows that tab of Settings.</summary>
+    /// <summary>The button of a line of <see cref="WouldBeLost"/>: keeps the application open and shows that tab of
+    /// Settings.</summary>
     public virtual string ReviewTab => "Review";
 
     /// <summary>The heading of the close question's list of what is kept.</summary>
@@ -1721,13 +1827,15 @@ public class BaseTexts : TextSet
     /// <summary>An entry of <see cref="SavedAtNextStart"/>: the dashboard's widgets and columns.</summary>
     public virtual string SavedDashboardLayout => "The dashboard layout";
 
-    /// <summary>An entry of <see cref="SavedAtNextStart"/>: the share of the page height of each details panel.</summary>
+    /// <summary>An entry of <see cref="SavedAtNextStart"/>: the share of the page height of each details
+    /// panel.</summary>
     public virtual string SavedDetailsHeights => "The heights of the details panels";
 
     /// <summary>An entry of <see cref="SavedAtNextStart"/>: the settings values that were applied.</summary>
     public virtual string SavedAppliedSettings => "Applied settings";
 
-    /// <summary>An entry of <see cref="SavedAtNextStart"/>: the profile's appearance (theme, UI scale, language).</summary>
+    /// <summary>An entry of <see cref="SavedAtNextStart"/>: the profile's appearance (theme, UI scale,
+    /// language).</summary>
     public virtual string SavedAppearance => "The appearance";
 
     #endregion
@@ -2546,11 +2654,13 @@ public class BaseTextsGerman : BaseTexts
     };
 
     /// <inheritdoc/>
-    public override string ContributionKindCount(string kind, int count) => Invariant($"{count} {ContributionKindWords(kind, count)}");
+    public override string ContributionKindCount(string kind, int count) => Invariant(
+        $"{count} {ContributionKindWords(kind, count)}");
 
     /// <inheritdoc/>
     /// <remarks>German nouns start with a capital letter already, so the words stand as they are.</remarks>
-    public override string ContributionKindHeading(string kind, int count) => Invariant($"{ContributionKindWords(kind, count)} · {count}");
+    public override string ContributionKindHeading(string kind, int count) => Invariant(
+        $"{ContributionKindWords(kind, count)} · {count}");
 
     /// <inheritdoc/>
     public override string NoContributions => "keine Beiträge";

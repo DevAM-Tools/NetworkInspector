@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -76,7 +77,8 @@ internal sealed class ValueCacheSeriesTests
         (Stack? stack, ValueCacheExerciseProtocol proto, ProtocolId _, Packet packet) = _ParseOne();
         using (stack)
         {
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(proto.NumberId)], options: new() { ChunkShift = 4 });
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(proto.NumberId)], options: new() { ChunkShift =
+                4 });
             cache.RecordPacket(packet);
             ValueCacheSeries<ulong> series = cache.GetSeries<ulong>(proto.NumberId);
             int observed = series.Count;
@@ -155,7 +157,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Record_FirstOccurrence_SamePacket_DoesNotGrow()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         series.Record(7, 1, 1UL);
         series.Record(7, 1, 2UL);
         await Assert.That(series.Count).IsEqualTo(1);
@@ -165,7 +168,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Record_AllOccurrences_SamePacket_GrowsTwoRows()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(7, 1, 1UL);
         series.Record(7, 1, 2UL);
         await Assert.That(series.Count).IsEqualTo(2);
@@ -177,14 +181,16 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Record_ChunkShift2_Throws()
     {
-        await Assert.That(() => _ = new ValueCacheSeries<ulong>(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 2))
+        await Assert.That(() => _ = new ValueCacheSeries<ulong>(new FieldId(0), FieldType.U64, ValueCaptureMode
+            .FirstOccurrence, chunkShift: 2))
             .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
     public async Task Record_ChunkShift4_SeventeenRows_CrossesChunk()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         for (int i = 0; i < 17; i++)
         {
             series.Record(i, i, (ulong)i);
@@ -256,11 +262,14 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Record_StringAndIPv6AndUuid()
     {
-        ValueCacheSeries<string> text = new(new FieldId(0), FieldType.String, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<string> text = new(new FieldId(0), FieldType.String, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         text.Record(0, 1, "hello");
-        ValueCacheSeries<IPv6Address> ip6 = new(new FieldId(1), FieldType.IPv6Address, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<IPv6Address> ip6 = new(new FieldId(1), FieldType.IPv6Address, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         ip6.Record(0, 1, default);
-        ValueCacheSeries<Uuid> uuid = new(new FieldId(2), FieldType.Uuid, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<Uuid> uuid = new(new FieldId(2), FieldType.Uuid, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         uuid.Record(0, 1, default);
         await Assert.That(text[0].Value).IsEqualTo("hello");
         await Assert.That(ip6.Count).IsEqualTo(1);
@@ -270,7 +279,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Record_ConcurrentReaders_NeverSeeTornRow()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 8);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 8);
         const int rows = 10_000;
         bool writerFinished = false;
         Task reader = DedicatedTestWorker.Start("value-cache-series-reader", () =>
@@ -313,7 +323,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Record_ConcurrentWriters_SerializesAllRows()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 8);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 8);
         const int attempts = 8_000;
 
         void Writer(int packetBase)
@@ -346,7 +357,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_IndexAccess_MatchesIndexer()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(7, 100, 1UL);
         series.Record(8, 200, 2UL);
         ValueCacheSeriesHandle<ulong> handle = series.Handle;
@@ -362,7 +374,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_AfterAppend_CountStaysFrozen()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(1, 10, 1UL);
         ValueCacheSeriesHandle<ulong> handle = series.Handle;
         series.Record(2, 20, 2UL);
@@ -372,7 +385,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_AfterAppend_NewIndexThrows()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(1, 10, 1UL);
         ValueCacheSeriesHandle<ulong> handle = series.Handle;
         series.Record(2, 20, 2UL);
@@ -382,7 +396,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_AfterAppend_PrefixStillReadable()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(1, 10, 1UL);
         ValueCacheSeriesHandle<ulong> handle = series.Handle;
         series.Record(2, 20, 2UL);
@@ -392,7 +407,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_Foreach_DoesNotYieldRowsAppendedAfterSnapshot()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(1, 10, 1UL);
         series.Record(2, 20, 2UL);
         ValueCacheSeriesHandle<ulong> handle = series.Handle;
@@ -410,7 +426,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_TryFindPacketIds_BinarySearch_AllOccurrencesRange()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(1, 10, 1UL);
         series.Record(2, 20, 2UL);
         series.Record(2, 20, 3UL);
@@ -436,7 +453,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_TryFindTimestamps_BinarySearch()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         series.Record(1, 100, 1UL);
         series.Record(2, 200, 2UL);
         series.Record(3, 300, 3UL);
@@ -452,7 +470,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_TryFindPacketIds_NotMonotonic_ReturnsFalse()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         series.Record(5, 1, 1UL);
         series.Record(3, 2, 2UL);
         bool found = series.Handle.TryFindPacketId(5, out ValueCacheSeriesRange range);
@@ -463,7 +482,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_NotMonotonic_LinearScanFindsScatteredPacketId()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(5, 1, 1UL);
         series.Record(3, 2, 2UL);
         series.Record(5, 3, 3UL);
@@ -482,7 +502,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_TryFindTimestamps_NotMonotonic_ReturnsFalse()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         series.Record(1, 50, 1UL);
         series.Record(2, 10, 2UL);
         bool found = series.Handle.TryFindTimestamp(50, out ValueCacheSeriesRange range);
@@ -493,7 +514,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_Foreach_CrossesPartialChunk()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         for (int i = 0; i < 17; i++)
         {
             series.Record(i, i, (ulong)i);
@@ -519,7 +541,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_EnumerateFrom_WatermarkSkipsAlreadySeenRows()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(1, 10, 1UL);
         series.Record(2, 20, 2UL);
         int watermark = series.Handle.Count;
@@ -544,7 +567,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_EnumerateFrom_MidChunk_YieldsFromStartIndex()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         for (int i = 0; i < 17; i++)
         {
             series.Record(i, i, (ulong)i);
@@ -569,7 +593,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_EnumerateFrom_AtCount_YieldsNothing()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         series.Record(1, 1, 1UL);
         int n = 0;
         foreach (ValueCacheRow<ulong> _ in series.Handle.EnumerateFrom(1))
@@ -583,7 +608,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_EnumerateFrom_PastCount_Throws()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         series.Record(1, 1, 1UL);
         await Assert.That(() => _ = series.Handle.EnumerateFrom(2)).Throws<ArgumentOutOfRangeException>();
     }
@@ -591,7 +617,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_Enumerate_TryFindRange_YieldsMatchingRows()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(1, 10, 1UL);
         series.Record(2, 20, 2UL);
         series.Record(2, 20, 3UL);
@@ -614,7 +641,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_IndexOutOfRange_Throws()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         series.Record(1, 1, 1UL);
         ValueCacheSeriesHandle<ulong> handle = series.Handle;
         await Assert.That(() => _ = handle.GetValue(1)).Throws<ArgumentOutOfRangeException>();
@@ -625,7 +653,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_Empty_FindReturnsEmptyRange()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         ValueCacheSeriesHandle<ulong> handle = series.Handle;
         await Assert.That(handle.Count).IsEqualTo(0);
         bool found = handle.TryFindPacketId(1, out ValueCacheSeriesRange range);
@@ -637,7 +666,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_EnumerateChunks_SumMatchesRowScan()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         ulong rowSum = 0;
         for (int i = 0; i < 17; i++)
         {
@@ -658,7 +688,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_EnumerateChunksFrom_SlicesFirstChunk()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         for (int i = 0; i < 17; i++)
         {
             series.Record(i, i, (ulong)i);
@@ -689,7 +720,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_TryGetValueChunk_ClippedToSnapshotCount()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences,
+            chunkShift: 4);
         series.Record(1, 1, 1UL);
         ValueCacheSeriesHandle<ulong> handle = series.Handle;
         series.Record(2, 2, 2UL);
@@ -702,7 +734,8 @@ internal sealed class ValueCacheSeriesTests
     [Test]
     public async Task Handle_EnumerateChunks_Empty_YieldsNothing()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         int n = 0;
         foreach (ValueCacheSeriesHandle<ulong>.Chunk _ in series.Handle.EnumerateChunks())
         {

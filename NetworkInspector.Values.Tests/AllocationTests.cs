@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
 /// <summary>
-/// Proves that formatting and parsing into caller buffers allocate nothing, on the success path and on every failure path:
+/// Proves that formatting and parsing into caller buffers allocate nothing, on the success path and on every failure
+/// path:
 /// a refused text, a buffer that is too short, and too few bytes.
 /// </summary>
 /// <remarks>
-/// Runs alone (<see cref="NotInParallelAttribute"/>): the allocation counter is per thread, but TUnit may schedule other
+/// Runs alone (<see cref="NotInParallelAttribute"/>): the allocation counter is per thread, but TUnit may schedule
+/// other
 /// tests on the same worker thread between the two counter reads, which would attribute their allocations to this test.
 /// </remarks>
 [NotInParallel(nameof(AllocationTests))]
@@ -40,13 +43,17 @@ internal sealed class AllocationTests
     #region Helpers
 
     /// <summary>
-    /// Runs every path once per iteration and measures the bytes this thread allocates per round. Synchronous on purpose:
+    /// Runs every path once per iteration and measures the bytes this thread allocates per round. Synchronous on
+    /// purpose:
     /// no await may move the work to another thread between the two counter reads.
     /// </summary>
-    /// <param name="warmup">Iterations before the first measured round, so the JIT and static setup do not count.</param>
-    /// <param name="rounds">Measured rounds; the smallest counts (a real per-call allocation shows in every round).</param>
+    /// <param name="warmup">Iterations before the first measured round, so the JIT and static setup do not
+    /// count.</param>
+    /// <param name="rounds">Measured rounds; the smallest counts (a real per-call allocation shows in every
+    /// round).</param>
     /// <param name="perRound">Iterations per round.</param>
-    /// <returns>The smallest allocated byte count of a round, and whether every call returned its expected result.</returns>
+    /// <returns>The smallest allocated byte count of a round, and whether every call returned its expected
+    /// result.</returns>
     private static (long SmallestRound, bool AllHeld) _MeasureSmallestRound(int warmup, int rounds, int perRound)
     {
         bool allHeld = _RunAllPaths(warmup);

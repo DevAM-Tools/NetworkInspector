@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
@@ -73,7 +74,8 @@ internal sealed class ProtobufEncoderTests
     }
 
     /// <summary>
-    /// A fixed32 field is the tag with wire type 5 and the four little-endian bytes of the value, whatever the host byte order.
+    /// A fixed32 field is the tag with wire type 5 and the four little-endian bytes of the value, whatever the host
+    /// byte order.
     /// The expected bytes are written out, not computed with the encoder.
     /// </summary>
     /// <returns>The task that completes when the assertion is done.</returns>
@@ -90,7 +92,8 @@ internal sealed class ProtobufEncoderTests
         await Assert.That(Convert.ToHexString(actual)).IsEqualTo("2D" + "0101A8C0");
     }
 
-    /// <summary>A fixed64 field is the tag with wire type 1 and the eight little-endian bytes of the value; field 11 needs a one-byte tag.</summary>
+    /// <summary>A fixed64 field is the tag with wire type 1 and the eight little-endian bytes of the value; field 11
+    /// needs a one-byte tag.</summary>
     /// <returns>The task that completes when the assertion is done.</returns>
     [Test]
     public async Task WriteFixed64FieldWritesTagWireTypeOneAndEightLittleEndianBytes()
@@ -106,8 +109,10 @@ internal sealed class ProtobufEncoderTests
     }
 
     /// <summary>
-    /// <see cref="ProtobufEncoder.VarintSize"/> equals the number of bytes <see cref="ProtobufEncoder.WriteVarint"/> writes, at every
-    /// boundary of the seven-bit groups (the standard block builder writes the length of a buffer record from it before the content),
+    /// <see cref="ProtobufEncoder.VarintSize"/> equals the number of bytes <see cref="ProtobufEncoder.WriteVarint"/>
+    /// writes, at every
+    /// boundary of the seven-bit groups (the standard block builder writes the length of a buffer record from it before
+    /// the content),
     /// and for zero and the largest value.
     /// </summary>
     /// <param name="value">The value whose size is checked.</param>
@@ -138,7 +143,8 @@ internal sealed class ProtobufEncoderTests
     }
 
     /// <summary>
-    /// A packed fixed32 column is tag (wire type 2), the byte length (count times 4), then the values the caller writes into the
+    /// A packed fixed32 column is tag (wire type 2), the byte length (count times 4), then the values the caller writes
+    /// into the
     /// reserved payload; the reservation follows existing content and survives a buffer that has to grow.
     /// </summary>
     /// <returns>The task that completes when the assertion is done.</returns>
@@ -158,7 +164,8 @@ internal sealed class ProtobufEncoderTests
         await Assert.That(actual).IsEqualTo("0807" + "9A01" + "08" + "0100000A" + "FFFFFFFF");
     }
 
-    /// <summary>A packed fixed64 column is tag, byte length (count times 8), and the reserved payload; an empty column has length 0.</summary>
+    /// <summary>A packed fixed64 column is tag, byte length (count times 8), and the reserved payload; an empty column
+    /// has length 0.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task ReservePackedFixed64WritesTagLengthAndAFillablePayload()
@@ -197,7 +204,8 @@ internal sealed class ProtobufEncoderTests
         await Assert.That(written).IsEqualTo(0);
     }
 
-    /// <summary>Calls <see cref="ProtobufEncoder.ReservePackedFixed32"/> with a negative count and reports whether it was refused.</summary>
+    /// <summary>Calls <see cref="ProtobufEncoder.ReservePackedFixed32"/> with a negative count and reports whether it
+    /// was refused.</summary>
     /// <param name="buffer">The buffer; must stay empty.</param>
     /// <returns><see langword="true"/> when an <see cref="ArgumentOutOfRangeException"/> was thrown.</returns>
     private static bool _Refuses32(ref PooledBuffer buffer)
@@ -213,7 +221,8 @@ internal sealed class ProtobufEncoderTests
         }
     }
 
-    /// <summary>Calls <see cref="ProtobufEncoder.ReservePackedFixed64"/> with a negative count and reports whether it was refused.</summary>
+    /// <summary>Calls <see cref="ProtobufEncoder.ReservePackedFixed64"/> with a negative count and reports whether it
+    /// was refused.</summary>
     /// <param name="buffer">The buffer; must stay empty.</param>
     /// <returns><see langword="true"/> when an <see cref="ArgumentOutOfRangeException"/> was thrown.</returns>
     private static bool _Refuses64(ref PooledBuffer buffer)
@@ -254,7 +263,8 @@ internal sealed class ProtobufEncoderTests
     {
         while (value > 0x7F)
         {
-            // The low seven bits with the continuation bit set: masked first so the narrowing to a byte cannot lose a set bit.
+            // The low seven bits with the continuation bit set: masked first so the narrowing to a byte cannot lose a
+            // set bit.
             bytes.Add(checked((byte)((value & 0x7F) | 0x80)));
             value >>= 7;
         }

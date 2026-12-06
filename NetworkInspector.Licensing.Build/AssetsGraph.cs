@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Build;
 
@@ -8,16 +9,22 @@ namespace NetworkInspector.Licensing.Build;
 /// <param name="IsProject">Whether it is a project of the build.</param>
 /// <param name="ProjectPath">The full path of the project file, for a project.</param>
 /// <param name="PackagePath">The package folder relative to a package root, for a package.</param>
-/// <param name="RequiredBy">The direct reference through which it was first reached; <see langword="null"/> for a direct reference.</param>
-internal sealed record ClosureNode(string Name, string Version, bool IsProject, string? ProjectPath, string? PackagePath, string? RequiredBy);
+/// <param name="RequiredBy">The direct reference through which it was first reached; <see langword="null"/> for a
+/// direct reference.</param>
+internal sealed record ClosureNode(string Name, string Version, bool IsProject, string? ProjectPath,
+    string? PackagePath, string? RequiredBy);
 
 /// <summary>
-/// The restore graph of one project and target: libraries with their type, dependencies, shipped files, and location, the direct
-/// packages and project references, and the package roots. Immutable after <see cref="TryLoad"/>; not shared between threads.
+/// The restore graph of one project and target: libraries with their type, dependencies, shipped files, and location,
+/// the direct
+/// packages and project references, and the package roots. Immutable after <see cref="TryLoad"/>; not shared between
+/// threads.
 /// </summary>
 /// <remarks>
-/// The assets file is restore's own output for this project, not external input; its size follows the dependency graph, so it
-/// is parsed whole (MaxDepth 64 guards against a damaged file). Format: NuGet assets file version 4 (targets, libraries,
+/// The assets file is restore's own output for this project, not external input; its size follows the dependency graph,
+/// so it
+/// is parsed whole (MaxDepth 64 guards against a damaged file). Format: NuGet assets file version 4 (targets,
+/// libraries,
 /// project, packageFolders).
 /// </remarks>
 internal sealed class AssetsGraph
@@ -32,7 +39,8 @@ internal sealed class AssetsGraph
     /// <param name="Ships">Whether it ships a file (a project always does).</param>
     /// <param name="PackagePath">The package folder relative to a root.</param>
     /// <param name="ProjectPath">The full project path.</param>
-    private sealed record Library(string Name, string Version, bool IsProject, IReadOnlyList<string> Dependencies, bool Ships,
+    private sealed record Library(string Name, string Version, bool IsProject, IReadOnlyList<string> Dependencies,
+        bool Ships,
         string? PackagePath, string? ProjectPath);
 
     /// <summary>The asset groups whose files ship with the application.</summary>
@@ -66,7 +74,8 @@ internal sealed class AssetsGraph
         PackageRoots = packageRoots;
     }
 
-    /// <summary>The package roots to look in: the one given on the command line, then <c>packageFolders</c> of the file.</summary>
+    /// <summary>The package roots to look in: the one given on the command line, then <c>packageFolders</c> of the
+    /// file.</summary>
     internal IReadOnlyList<string> PackageRoots { get; }
 
     #endregion
@@ -81,7 +90,8 @@ internal sealed class AssetsGraph
     /// <param name="graph">The graph when the method returns <see langword="true"/>.</param>
     /// <param name="problem"><c>{file}: {problem}</c> when it returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> for a readable file with the target.</returns>
-    internal static bool TryLoad(string assetsFile, string targetFramework, string? runtimeIdentifier, string packagesRoot,
+    internal static bool TryLoad(string assetsFile, string targetFramework, string? runtimeIdentifier,
+        string packagesRoot,
         [NotNullWhen(true)] out AssetsGraph? graph, [NotNullWhen(false)] out string? problem)
     {
         graph = null;
@@ -95,7 +105,8 @@ internal sealed class AssetsGraph
         {
             using FileStream stream = File.OpenRead(assetsFile);
             using JsonDocument document = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 64 });
-            return _TryRead(document.RootElement, assetsFile, targetFramework, runtimeIdentifier, packagesRoot, out graph, out problem);
+            return _TryRead(document.RootElement, assetsFile, targetFramework, runtimeIdentifier, packagesRoot,
+                out graph, out problem);
         }
         catch (JsonException exception)
         {
@@ -119,14 +130,16 @@ internal sealed class AssetsGraph
     /// <param name="graph">The graph.</param>
     /// <param name="problem">The problem.</param>
     /// <returns><see langword="true"/> when the target exists.</returns>
-    private static bool _TryRead(JsonElement root, string assetsFile, string targetFramework, string? runtimeIdentifier, string packagesRoot,
+    private static bool _TryRead(JsonElement root, string assetsFile, string targetFramework, string? runtimeIdentifier,
+        string packagesRoot,
         [NotNullWhen(true)] out AssetsGraph? graph, [NotNullWhen(false)] out string? problem)
     {
         graph = null;
         string targetKey = runtimeIdentifier is null
             ? targetFramework
             : string.Concat(targetFramework, "/", runtimeIdentifier);
-        if (!root.TryGetProperty("targets", out JsonElement targets) || !targets.TryGetProperty(targetKey, out JsonElement target))
+        if (!root.TryGetProperty("targets", out JsonElement targets) || !targets.TryGetProperty(targetKey,
+            out JsonElement target))
         {
             problem = string.Concat(assetsFile, ": no target ", targetKey);
             return false;
@@ -135,7 +148,8 @@ internal sealed class AssetsGraph
         // The project folder anchors the relative msbuildProject paths of the libraries.
         JsonElement project = root.GetProperty("project");
         JsonElement restore = project.GetProperty("restore");
-        string projectFolder = Path.GetDirectoryName(restore.GetProperty("projectPath").GetString() ?? string.Empty) ?? string.Empty;
+        string projectFolder = Path.GetDirectoryName(restore.GetProperty("projectPath").GetString() ?? string.Empty) ?? string
+            .Empty;
         JsonElement libraries = root.TryGetProperty("libraries", out JsonElement found)
             ? found
             : default;
@@ -147,7 +161,8 @@ internal sealed class AssetsGraph
             byName[library.Name] = library;
         }
 
-        graph = new AssetsGraph(byName, _ReadDirectPackages(project, targetFramework), _ReadDirectProjects(restore, targetFramework),
+        graph = new AssetsGraph(byName, _ReadDirectPackages(project, targetFramework), _ReadDirectProjects(restore,
+            targetFramework),
             _PackageRoots(root, packagesRoot));
         problem = null;
         return true;
@@ -181,7 +196,8 @@ internal sealed class AssetsGraph
         // Location: a package folder relative to a root, or a project path relative to the restored project's folder.
         string? packagePath = null;
         string? projectPath = null;
-        if (libraries.ValueKind == JsonValueKind.Object && libraries.TryGetProperty(entry.Name, out JsonElement library))
+        if (libraries.ValueKind == JsonValueKind.Object && libraries.TryGetProperty(entry.Name,
+            out JsonElement library))
         {
             if (isProject && library.TryGetProperty("msbuildProject", out JsonElement msbuildProject))
             {
@@ -193,10 +209,12 @@ internal sealed class AssetsGraph
             }
         }
 
-        return new Library(name, version, isProject, dependencies, isProject || _Ships(entry.Value), packagePath, projectPath);
+        return new Library(name, version, isProject, dependencies, isProject || _Ships(entry.Value), packagePath,
+            projectPath);
     }
 
-    /// <summary>Whether a package ships a file: one entry in a shipped group whose path does not end in <c>/_._</c>.</summary>
+    /// <summary>Whether a package ships a file: one entry in a shipped group whose path does not end in
+    /// <c>/_._</c>.</summary>
     /// <param name="library">The target entry of the package.</param>
     /// <returns><see langword="true"/> when the package ships.</returns>
     private static bool _Ships(JsonElement library)
@@ -286,18 +304,22 @@ internal sealed class AssetsGraph
 
     #region Walk
 
-    /// <summary>The name of the tool project, which a repository project references only to order the build; it never ships.</summary>
+    /// <summary>The name of the tool project, which a repository project references only to order the build; it never
+    /// ships.</summary>
     private const string _ToolProjectName = "NetworkInspector.Licensing.Build";
 
     /// <summary>Lists the shipped closure breadth-first from the direct references.</summary>
-    /// <param name="sharedProjects">Full paths of references provided by the host: they and their closure are left out.</param>
+    /// <param name="sharedProjects">Full paths of references provided by the host: they and their closure are left
+    /// out.</param>
     /// <param name="ignoredProjects">Full paths of references that ship nothing: not seeds.</param>
     /// <returns>The shipped libraries in walk order, each once.</returns>
-    internal IReadOnlyList<ClosureNode> Walk(IReadOnlyList<string> sharedProjects, IReadOnlyList<string> ignoredProjects)
+    internal IReadOnlyList<ClosureNode> Walk(IReadOnlyList<string> sharedProjects,
+        IReadOnlyList<string> ignoredProjects)
     {
         HashSet<string> excluded = _Excluded(sharedProjects);
 
-        // PrivateAssets controls propagation to consumers. A private metapackage can bring shipped dependencies into this target.
+        // PrivateAssets controls propagation to consumers. A private metapackage can bring shipped dependencies into
+        // this target.
         List<Library> seeds = [];
         List<string> packages = [.. _DirectPackages];
         packages.Sort(StringComparer.Ordinal);
@@ -328,7 +350,8 @@ internal sealed class AssetsGraph
         return _BreadthFirst(seeds, excluded);
     }
 
-    /// <summary>Breadth-first from the seeds in order; each library once; excluded ones neither listed nor walked.</summary>
+    /// <summary>Breadth-first from the seeds in order; each library once; excluded ones neither listed nor
+    /// walked.</summary>
     /// <param name="seeds">The seeds in order.</param>
     /// <param name="excluded">The excluded library ids.</param>
     /// <returns>The shipped libraries in walk order.</returns>
@@ -350,14 +373,16 @@ internal sealed class AssetsGraph
             (Library library, string? requiredBy) = queue.Dequeue();
             if (library.Ships)
             {
-                nodes.Add(new ClosureNode(library.Name, library.Version, library.IsProject, library.ProjectPath, library.PackagePath, requiredBy));
+                nodes.Add(new ClosureNode(library.Name, library.Version, library.IsProject, library.ProjectPath, library
+                    .PackagePath, requiredBy));
             }
 
             // Everything first reached through a seed names that seed as the reference that brought it.
             string via = requiredBy ?? library.Name;
             foreach (string dependency in library.Dependencies)
             {
-                if (_Libraries.TryGetValue(dependency, out Library? next) && !excluded.Contains(next.Name) && visited.Add(next.Name))
+                if (_Libraries.TryGetValue(dependency, out Library? next) && !excluded.Contains(next.Name) && visited
+                    .Add(next.Name))
                 {
                     queue.Enqueue((next, via));
                 }
@@ -367,7 +392,8 @@ internal sealed class AssetsGraph
         return nodes;
     }
 
-    /// <summary>Every library reachable from a shared project (itself included), plus every tool project library.</summary>
+    /// <summary>Every library reachable from a shared project (itself included), plus every tool project
+    /// library.</summary>
     /// <param name="sharedProjects">The shared project paths.</param>
     /// <returns>The excluded ids.</returns>
     private HashSet<string> _Excluded(IReadOnlyList<string> sharedProjects)
@@ -413,7 +439,8 @@ internal sealed class AssetsGraph
         string full = Path.GetFullPath(path);
         foreach (Library library in _Libraries.Values)
         {
-            if (library.IsProject && library.ProjectPath is not null && string.Equals(library.ProjectPath, full, PathComparison))
+            if (library.IsProject && library.ProjectPath is not null && string.Equals(library.ProjectPath, full,
+                PathComparison))
             {
                 return library;
             }

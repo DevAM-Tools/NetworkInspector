@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 
@@ -65,7 +66,8 @@ internal readonly struct EnhancedPacketBlock
     /// <summary>Fixed part size in bytes.</summary>
     internal const int Size = 28;
 
-    /// <summary>Decodes the 28-byte fixed part; <see langword="false"/> with a default value when fewer bytes are present.</summary>
+    /// <summary>Decodes the 28-byte fixed part; <see langword="false"/> with a default value when fewer bytes are
+    /// present.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryParse(ReadOnlySpan<byte> source, out EnhancedPacketBlock value)
     {

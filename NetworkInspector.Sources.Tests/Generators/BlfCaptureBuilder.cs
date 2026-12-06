@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Generators;
 
@@ -317,7 +318,8 @@ internal sealed class BlfCaptureBuilder
     /// <param name="channel">BLF channel number (1-based).</param>
     /// <param name="ethernetFrame">Complete raw Ethernet frame.</param>
     /// <param name="offsetNanos">Timestamp offset from start (nanoseconds).</param>
-    internal BlfCaptureBuilder AddEthernetFrameEx(uint objectType, ushort channel, ReadOnlySpan<byte> ethernetFrame, long offsetNanos)
+    internal BlfCaptureBuilder AddEthernetFrameEx(uint objectType, ushort channel, ReadOnlySpan<byte> ethernetFrame,
+        long offsetNanos)
     {
         byte[] payload = new byte[32 + ethernetFrame.Length];
         BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(4), channel);

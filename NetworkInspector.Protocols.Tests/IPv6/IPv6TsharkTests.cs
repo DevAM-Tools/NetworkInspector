@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -39,7 +40,8 @@ internal sealed class IPv6TsharkTests
     private static byte[] _BuildPlainFrame(byte hopLimit = 64)
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
-        IPv6Layer ip = new(IPv6Address.FromBytes(_SrcAddrBytes), IPv6Address.FromBytes(_DstAddrBytes), hopLimit: hopLimit);
+        IPv6Layer ip = new(IPv6Address.FromBytes(_SrcAddrBytes), IPv6Address.FromBytes(_DstAddrBytes),
+            hopLimit: hopLimit);
         UdpLayer udp = new(12345, 53);
         byte[] payload = [0xDE, 0xAD, 0xBE, 0xEF];
         return FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(payload);

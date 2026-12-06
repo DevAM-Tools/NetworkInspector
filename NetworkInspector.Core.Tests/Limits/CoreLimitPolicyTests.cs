@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -35,14 +36,16 @@ internal sealed class CoreLimitPolicyTests
         LimitDefinition? missing = null;
         LimitDefinition definition = LimitTestDefinitions.Bytes();
 
-        await Assert.That(() => missing!.HitMessage("Entry is 300 MiB", LimitValue.Of(1))).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => missing!.HitMessage("Entry is 300 MiB", LimitValue.Of(1)))
+            .Throws<ArgumentNullException>(); // null! is the input under test
         await Assert.That(() => definition.HitMessage("...", LimitValue.Of(1))).Throws<ArgumentException>();
     }
 
     [Test]
     public async Task ThePolicyTypeHasNoReferenceMachineBudgetOrCatalogPolicyMember()
     {
-        string[] members = [.. typeof(CoreLimitPolicy).GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+        string[] members = [.. typeof(CoreLimitPolicy).GetMembers(BindingFlags.Public | BindingFlags.Static
+            | BindingFlags.DeclaredOnly)
             .Select(member => member.Name)];
 
         // The policy holds the hit sentence and its change hint only: no reference machine, budget, or catalog member.

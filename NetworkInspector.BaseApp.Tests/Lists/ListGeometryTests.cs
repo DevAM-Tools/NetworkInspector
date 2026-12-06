@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
@@ -130,7 +131,8 @@ public sealed class ListInputTests
     [Test]
     public async Task ReadModifiersMasksUnknownBits()
     {
-        await Assert.That(ListInput.ReadModifiers(-1)).IsEqualTo(ListModifiers.Shift | ListModifiers.Toggle | ListModifiers.Alt);
+        await Assert.That(ListInput.ReadModifiers(-1)).IsEqualTo(ListModifiers.Shift | ListModifiers.Toggle
+            | ListModifiers.Alt);
         await Assert.That(ListInput.ReadModifiers(8)).IsEqualTo(ListModifiers.None);
     }
 }
@@ -201,7 +203,8 @@ public sealed class ListLayoutTests
     [Test]
     public async Task WindowCapsAtMaxWindowRows()
     {
-        ListWindow window = new ListLayout(1_000_000, ListInput.MaxViewport, new FixedRowHeights(1)).Window(new ListPosition(500, 0), 1);
+        ListWindow window = new ListLayout(1_000_000, ListInput.MaxViewport, new FixedRowHeights(1)).Window(
+            new ListPosition(500, 0), 1);
         await Assert.That(window.Rows).IsEqualTo(ListLayout.MaxWindowRows);
     }
 
@@ -247,7 +250,8 @@ public sealed class ListLayoutTests
         ListLayout layout = new(1000, 100, _Twenty);
         await Assert.That(layout.Reveal(new ListPosition(50, 0), 60)).IsEqualTo(new ListPosition(56, 0));
         await Assert.That(layout.Reveal(new ListPosition(50, 0), 999)).IsEqualTo(layout.Max);
-        await Assert.That(new ListLayout(10, 100, new AlternatingHeights()).Reveal(ListLayout.Start, 5)).IsEqualTo(new ListPosition(3, 0));
+        await Assert.That(new ListLayout(10, 100, new AlternatingHeights()).Reveal(ListLayout.Start, 5)).IsEqualTo(
+            new ListPosition(3, 0));
     }
 
     [Test]
@@ -322,7 +326,8 @@ public sealed class ListSelectionTests
     {
         ListSelection merged = ListSelection.Span(5, 6).Toggle(8).Toggle(7);
         await Assert.That(merged.Ranges).IsEquivalentTo([new ListRowRange(5, 8)]);
-        await Assert.That(ListSelection.Only(20).Toggle(5).Ranges).IsEquivalentTo([new ListRowRange(5, 5), new ListRowRange(20, 20)]);
+        await Assert.That(ListSelection.Only(20).Toggle(5).Ranges).IsEquivalentTo([new ListRowRange(5, 5),
+            new ListRowRange(20, 20)]);
     }
 
     [Test]
@@ -355,7 +360,8 @@ public sealed class ListSelectionTests
 
         ListSelection selection = ListSelection.OfRows(rows, 23);
 
-        await Assert.That(selection.Ranges).IsEquivalentTo([new ListRowRange(8, 12), new ListRowRange(23, 23)], CollectionOrdering.Matching);
+        await Assert.That(selection.Ranges).IsEquivalentTo([new ListRowRange(8, 12), new ListRowRange(23, 23)],
+            CollectionOrdering.Matching);
         await Assert.That(selection.Count).IsEqualTo(6);
         await Assert.That(selection.Active).IsEqualTo(23);
         await Assert.That(selection.Anchor).IsEqualTo(23);
@@ -373,7 +379,8 @@ public sealed class ListSelectionTests
         await Assert.That(keyboardOnly.Count).IsEqualTo(0);
         await Assert.That(keyboardOnly.Active).IsEqualTo(4);
         await Assert.That(none).IsSameReferenceAs(ListSelection.None);
-        await Assert.That(() => ListSelection.OfRows(null!, null)).Throws<ArgumentNullException>(); // null on purpose: the guard.
+        await Assert.That(() => ListSelection.OfRows(null!, null))
+            .Throws<ArgumentNullException>(); // null on purpose: the guard.
     }
 
     [Test]
@@ -386,13 +393,16 @@ public sealed class ListSelectionTests
         ListSelection before = ListSelection.Only(10).WithSpan(0, 1);
         ListSelection fromNone = ListSelection.None.WithSpan(3, 3);
 
-        await Assert.That(over.Ranges).IsEquivalentTo([new ListRowRange(2, 2), new ListRowRange(4, 9), new ListRowRange(20, 20)],
+        await Assert.That(over.Ranges).IsEquivalentTo([new ListRowRange(2, 2), new ListRowRange(4, 9), new ListRowRange(
+            20, 20)],
             CollectionOrdering.Matching);
         await Assert.That(over.Active).IsEqualTo(4);
         await Assert.That(over.Anchor).IsEqualTo(8);
-        await Assert.That(after.Ranges).IsEquivalentTo([new ListRowRange(2, 2), new ListRowRange(5, 5), new ListRowRange(9, 9),
+        await Assert.That(after.Ranges).IsEquivalentTo([new ListRowRange(2, 2), new ListRowRange(5, 5),
+            new ListRowRange(9, 9),
             new ListRowRange(20, 20), new ListRowRange(30, 31)], CollectionOrdering.Matching);
-        await Assert.That(before.Ranges).IsEquivalentTo([new ListRowRange(0, 1), new ListRowRange(10, 10)], CollectionOrdering.Matching);
+        await Assert.That(before.Ranges).IsEquivalentTo([new ListRowRange(0, 1), new ListRowRange(10, 10)],
+            CollectionOrdering.Matching);
         await Assert.That(fromNone.Ranges).IsEquivalentTo([new ListRowRange(3, 3)]);
     }
 

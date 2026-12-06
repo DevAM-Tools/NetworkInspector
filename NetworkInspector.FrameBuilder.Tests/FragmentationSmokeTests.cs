@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
-using UdpOverIPv4Stack = FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+using UdpOverIPv4Stack = FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer,
+    FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
 
 /// <summary>
 /// Smoke tests for the IPv4/IPv6 fragmentation pipeline:
@@ -208,7 +210,8 @@ internal sealed class FragmentationSmokeTests
         List<byte[]> fragments = FrameTestHelpers.CollectFrames(in stack, payload, _MtuFrameBytes);
 
         await Assert.That(fragments.Count).IsEqualTo(1);
-        await Assert.That(fragments[0].Length).IsEqualTo(_EthHeaderSize + _IPv4HeaderSize + _UdpHeaderSize + payload.Length);
+        await Assert.That(fragments[0].Length).IsEqualTo(_EthHeaderSize + _IPv4HeaderSize + _UdpHeaderSize + payload
+            .Length);
 
         // Single-frame path: MF = 0 and fragment offset = 0.  The mask 0x3FFF leaves
         // out the DF bit, which reflects the IPv4Layer instance (here DF = 0).
@@ -609,7 +612,8 @@ internal sealed class FragmentationSmokeTests
     [NotInParallel(nameof(AllocationTests))]
     public async Task AbandonedFragmentSequenceReleasesScratchOnDispose()
     {
-        (long nestedBytesWhileIterating, ushort secondFragmentOffset, long bytesAfterDispose) = _ProbeScratchAroundAbandonedSequence();
+        (long nestedBytesWhileIterating, ushort secondFragmentOffset, long bytesAfterDispose) =
+            _ProbeScratchAroundAbandonedSequence();
 
         await Assert.That(nestedBytesWhileIterating).IsGreaterThan(0L);
         // 1464 / 8: the using-declared sequence advanced in place (no defensive copy).
@@ -626,7 +630,8 @@ internal sealed class FragmentationSmokeTests
     /// The bytes a nested build allocated while the abandoned sequence was alive, the fragment offset of the second
     /// fragment in 8-byte units, and the bytes the next build allocated after the dispose.
     /// </returns>
-    private static (long NestedBytesWhileIterating, ushort SecondFragmentOffset, long BytesAfterDispose) _ProbeScratchAroundAbandonedSequence()
+    private static (long NestedBytesWhileIterating, ushort SecondFragmentOffset,
+        long BytesAfterDispose) _ProbeScratchAroundAbandonedSequence()
     {
         FB.CreatedStack<UdpOverIPv4Stack, FB.NoTrailer, FB.NoInterceptor> stack = FB.FrameStack
             .Start(new FB.EthernetLayer(_DstMac, _SrcMac, maxFrameSize: _MtuFrameBytes))
@@ -672,7 +677,8 @@ internal sealed class FragmentationSmokeTests
     /// <param name="nestedDst">Frame buffer of the nested build, so it does not overwrite the second fragment.</param>
     /// <returns>The bytes the nested build allocated and the fragment offset of the second fragment.</returns>
     private static (long NestedBytes, ushort SecondFragmentOffset) _EmitTwoFragmentsThenAbandon(
-        in FB.CreatedStack<UdpOverIPv4Stack, FB.NoTrailer, FB.NoInterceptor> stack, byte[] payload, byte[] dst, byte[] nestedDst)
+        in FB.CreatedStack<UdpOverIPv4Stack, FB.NoTrailer, FB.NoInterceptor> stack, byte[] payload, byte[] dst,
+            byte[] nestedDst)
     {
         using FB.FrameSequence<UdpOverIPv4Stack, FB.NoTrailer, FB.NoInterceptor> seq = stack.Build(payload);
         _ = seq.MoveNext(dst, out _);
@@ -689,7 +695,8 @@ internal sealed class FragmentationSmokeTests
     /// <param name="stack">Fragmenting Ethernet/IPv4/UDP stack.</param>
     /// <param name="payload">Payload to build.</param>
     /// <param name="dst">Frame buffer that each fragment overwrites.</param>
-    private static void _DrainOnce(in FB.CreatedStack<UdpOverIPv4Stack, FB.NoTrailer, FB.NoInterceptor> stack, byte[] payload, byte[] dst)
+    private static void _DrainOnce(in FB.CreatedStack<UdpOverIPv4Stack, FB.NoTrailer, FB.NoInterceptor> stack,
+        byte[] payload, byte[] dst)
     {
         using FB.FrameSequence<UdpOverIPv4Stack, FB.NoTrailer, FB.NoInterceptor> seq = stack.Build(payload);
         while (seq.MoveNext(dst, out _))

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The target rules every export runner applies: overwrite decisions before <c>Create</c> and cleanup after a failed export.</summary>
+/// <summary>The target rules every export runner applies: overwrite decisions before <c>Create</c> and cleanup after a
+/// failed export.</summary>
 internal sealed class ExportTargetsTests
 {
     #region Helpers
@@ -42,8 +44,10 @@ internal sealed class ExportTargetsTests
         Directory.CreateDirectory(dataset);
         File.WriteAllText(Path.Combine(dataset, "keep.txt"), "keep");
 
-        bool fileOk = ExportTargets.TryPrepare(file, isDirectory: false, overwrite: false, out string? filePath, out _, out PluginError? fileError);
-        bool folderOk = ExportTargets.TryPrepare(dataset, isDirectory: true, overwrite: false, out string? folderPath, out _, out PluginError? folderError);
+        bool fileOk = ExportTargets.TryPrepare(file, isDirectory: false, overwrite: false, out string? filePath, out _,
+            out PluginError? fileError);
+        bool folderOk = ExportTargets.TryPrepare(dataset, isDirectory: true, overwrite: false, out string? folderPath,
+            out _, out PluginError? folderError);
 
         await Assert.That(fileOk).IsFalse();
         await Assert.That(filePath).IsNull();
@@ -84,8 +88,10 @@ internal sealed class ExportTargetsTests
         await Assert.That(Directory.GetFileSystemEntries(folder.Path, ".*.ni-replaced-*").Length).IsEqualTo(2);
 
         // The exporters then create the new outputs at the prepared paths.
-        IPacketListener csv = Expect.NotNull(RegistrationRunner.Create(_Packet("CSV"), Expect.NotNull(filePath), stack).Listener);
-        IPacketListener parquet = Expect.NotNull(RegistrationRunner.Create(_Packet("Parquet"), Expect.NotNull(folderPath), stack).Listener);
+        IPacketListener csv = Expect.NotNull(RegistrationRunner.Create(_Packet("CSV"), Expect.NotNull(filePath), stack)
+            .Listener);
+        IPacketListener parquet = Expect.NotNull(RegistrationRunner.Create(_Packet("Parquet"), Expect.NotNull(folderPath),
+            stack).Listener);
         foreach (IPacketListener listener in new[] { csv, parquet })
         {
             foreach (Packet packet in packets)
@@ -118,8 +124,10 @@ internal sealed class ExportTargetsTests
         Directory.CreateDirectory(dataset);
         File.WriteAllText(Path.Combine(dataset, ExportTargets.DatasetMarkerFileName), string.Empty);
         File.WriteAllText(Path.Combine(dataset, "part.bin"), "old");
-        bool fileOk = ExportTargets.TryPrepare(file, isDirectory: false, overwrite: true, out _, out TargetReplacement? fileReplacement, out _);
-        bool folderOk = ExportTargets.TryPrepare(dataset, isDirectory: true, overwrite: true, out _, out TargetReplacement? folderReplacement, out _);
+        bool fileOk = ExportTargets.TryPrepare(file, isDirectory: false, overwrite: true, out _,
+            out TargetReplacement? fileReplacement, out _);
+        bool folderOk = ExportTargets.TryPrepare(dataset, isDirectory: true, overwrite: true, out _,
+            out TargetReplacement? folderReplacement, out _);
 
         await Assert.That(fileOk && folderOk).IsTrue();
 
@@ -144,9 +152,11 @@ internal sealed class ExportTargetsTests
         Directory.CreateDirectory(dataset);
         File.WriteAllText(Path.Combine(dataset, "notes.txt"), "mine");
 
-        bool prepared = ExportTargets.TryPrepare(dataset, isDirectory: true, overwrite: true, out string? fullPath, out TargetReplacement? replacement,
+        bool prepared = ExportTargets.TryPrepare(dataset, isDirectory: true, overwrite: true, out string? fullPath,
+            out TargetReplacement? replacement,
             out PluginError? error);
-        bool checkedOnly = ExportTargets.TryCheck(dataset, isDirectory: true, overwrite: true, out _, out PluginError? checkError);
+        bool checkedOnly = ExportTargets.TryCheck(dataset, isDirectory: true, overwrite: true, out _,
+            out PluginError? checkError);
 
         await Assert.That(prepared).IsFalse();
         await Assert.That(fullPath).IsNull();
@@ -193,7 +203,8 @@ internal sealed class ExportTargetsTests
         string locked = folder.FilePath("locked.csv");
         using FileStream open = new(locked, FileMode.Create, FileAccess.Write, FileShare.None);
 
-        bool prepared = ExportTargets.TryPrepare(locked, isDirectory: false, overwrite: true, out string? fullPath, out TargetReplacement? replacement,
+        bool prepared = ExportTargets.TryPrepare(locked, isDirectory: false, overwrite: true, out string? fullPath,
+            out TargetReplacement? replacement,
             out PluginError? error);
 
         await Assert.That(prepared).IsFalse();
@@ -218,8 +229,10 @@ internal sealed class ExportTargetsTests
         Directory.CreateDirectory(folderAtFile);
         File.WriteAllText(fileAtFolder, "keep");
 
-        bool asFile = ExportTargets.TryPrepare(folderAtFile, isDirectory: false, overwrite: true, out _, out _, out PluginError? fileError);
-        bool asFolder = ExportTargets.TryPrepare(fileAtFolder, isDirectory: true, overwrite: true, out _, out _, out PluginError? folderError);
+        bool asFile = ExportTargets.TryPrepare(folderAtFile, isDirectory: false, overwrite: true, out _, out _,
+            out PluginError? fileError);
+        bool asFolder = ExportTargets.TryPrepare(fileAtFolder, isDirectory: true, overwrite: true, out _, out _,
+            out PluginError? folderError);
 
         await Assert.That(asFile).IsFalse();
         await Assert.That(asFolder).IsFalse();
@@ -235,8 +248,10 @@ internal sealed class ExportTargetsTests
         using TempFolder folder = new("targets-free");
         string relative = "ni-relative-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".csv";
 
-        bool relativeOk = ExportTargets.TryPrepare(relative, isDirectory: false, overwrite: false, out string? relativePath, out _, out _);
-        bool absoluteOk = ExportTargets.TryPrepare(folder.FilePath("new.json"), isDirectory: false, overwrite: false, out string? absolutePath, out _, out _);
+        bool relativeOk = ExportTargets.TryPrepare(relative, isDirectory: false, overwrite: false,
+            out string? relativePath, out _, out _);
+        bool absoluteOk = ExportTargets.TryPrepare(folder.FilePath("new.json"), isDirectory: false, overwrite: false,
+            out string? absolutePath, out _, out _);
 
         // A relative path is resolved against the current directory; preparing creates no file.
         await Assert.That(relativeOk).IsTrue();
@@ -254,14 +269,19 @@ internal sealed class ExportTargetsTests
         string missingParent = Path.Combine(folder.Path, "missing", "out.csv");
         string root = Expect.NotNull(Path.GetPathRoot(folder.Path));
 
-        bool missingOk = ExportTargets.TryPrepare(missingParent, isDirectory: false, overwrite: true, out _, out _, out PluginError? missing);
-        bool blankOk = ExportTargets.TryPrepare("  ", isDirectory: false, overwrite: false, out _, out _, out PluginError? blank);
-        bool nullOk = ExportTargets.TryPrepare(string.Empty, isDirectory: false, overwrite: false, out _, out _, out PluginError? empty);
-        bool rootOk = ExportTargets.TryPrepare(root, isDirectory: true, overwrite: true, out _, out _, out PluginError? rootError);
+        bool missingOk = ExportTargets.TryPrepare(missingParent, isDirectory: false, overwrite: true, out _, out _,
+            out PluginError? missing);
+        bool blankOk = ExportTargets.TryPrepare("  ", isDirectory: false, overwrite: false, out _, out _,
+            out PluginError? blank);
+        bool nullOk = ExportTargets.TryPrepare(string.Empty, isDirectory: false, overwrite: false, out _, out _,
+            out PluginError? empty);
+        bool rootOk = ExportTargets.TryPrepare(root, isDirectory: true, overwrite: true, out _, out _,
+            out PluginError? rootError);
 
         await Assert.That(missingOk).IsFalse();
         await Assert.That(Expect.NotNull(missing).Code).IsEqualTo(PluginErrorCode.FileNotFound);
-        await Assert.That(Expect.NotNull(missing).Message).IsEqualTo(Invariant($"Folder '{Path.Combine(folder.Path, "missing")}' does not exist."));
+        await Assert.That(Expect.NotNull(missing).Message).IsEqualTo(Invariant(
+            $"Folder '{Path.Combine(folder.Path, "missing")}' does not exist."));
         await Assert.That(blankOk).IsFalse();
         await Assert.That(Expect.NotNull(blank).Code).IsEqualTo(PluginErrorCode.InvalidOption);
         await Assert.That(nullOk).IsFalse();
@@ -304,10 +324,14 @@ internal sealed class ExportTargetsTests
         string folderAtFile = folder.FilePath("folder.csv");
         Directory.CreateDirectory(folderAtFile);
 
-        bool refused = ExportTargets.TryCheck(file, isDirectory: false, overwrite: false, out _, out PluginError? existsError);
-        bool accepted = ExportTargets.TryCheck(file, isDirectory: false, overwrite: true, out string? acceptedPath, out PluginError? acceptedError);
-        bool wrongKind = ExportTargets.TryCheck(folderAtFile, isDirectory: false, overwrite: true, out _, out PluginError? kindError);
-        bool missingParent = ExportTargets.TryCheck(folder.FilePath("missing/out.csv"), isDirectory: false, overwrite: true, out _, out PluginError? parentError);
+        bool refused = ExportTargets.TryCheck(file, isDirectory: false, overwrite: false, out _,
+            out PluginError? existsError);
+        bool accepted = ExportTargets.TryCheck(file, isDirectory: false, overwrite: true, out string? acceptedPath,
+            out PluginError? acceptedError);
+        bool wrongKind = ExportTargets.TryCheck(folderAtFile, isDirectory: false, overwrite: true, out _,
+            out PluginError? kindError);
+        bool missingParent = ExportTargets.TryCheck(folder.FilePath("missing/out.csv"), isDirectory: false, overwrite: true, out _,
+            out PluginError? parentError);
 
         await Assert.That(refused).IsFalse();
         await Assert.That(Expect.NotNull(existsError).Code).IsEqualTo(PluginErrorCode.TargetExists);
@@ -329,7 +353,8 @@ internal sealed class ExportTargetsTests
     {
         string current = Directory.GetCurrentDirectory();
 
-        bool ok = ExportTargets.TryPrepare(current, isDirectory: true, overwrite: true, out string? path, out _, out PluginError? error);
+        bool ok = ExportTargets.TryPrepare(current, isDirectory: true, overwrite: true, out string? path, out _,
+            out PluginError? error);
 
         await Assert.That(ok).IsFalse();
         await Assert.That(path).IsNull();
@@ -351,7 +376,8 @@ internal sealed class ExportTargetsTests
         string blf = folder.FilePath("partial.blf");
 
         IPacketListener jsonListener = Expect.NotNull(RegistrationRunner.Create(_Packet("JSON"), json, stack).Listener);
-        IPacketListener parquetListener = Expect.NotNull(RegistrationRunner.Create(_Packet("Parquet"), dataset, stack).Listener);
+        IPacketListener parquetListener = Expect.NotNull(RegistrationRunner.Create(_Packet("Parquet"), dataset, stack)
+            .Listener);
         IFrameListener blfListener = Expect.NotNull(RegistrationRunner.Create(_Frame("BLF"), blf, stack).Listener);
         foreach (Packet packet in packets)
         {

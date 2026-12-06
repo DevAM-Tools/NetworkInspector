@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Jit;
 
@@ -6,15 +7,19 @@ namespace NetworkInspector.Filter.Jit;
 /// One node of a compiled filter. Logic nodes short-circuit left to right; leaves call the evaluation context or the
 /// shared <see cref="FilterRuntime"/> helpers. Every operand is a typed field resolved at compile time.
 /// <para>
-/// <b>Why a node tree.</b> The previous back end generated code from an expression tree at every compile, which dominated
+/// <b>Why a node tree.</b> The previous back end generated code from an expression tree at every compile, which
+/// dominated
 /// the cost of compiling a filter. Building these objects is plain allocation, and evaluation stays fast: every node is
-/// <c>sealed</c> and holds its operands in typed fields, so there are no dictionary lookups, casts or boxing on the packet
-/// path (the cost is one virtual <see cref="Evaluate"/> call per tree edge), and <see cref="ValueEvalNode{TPredicate}"/> is
+/// <c>sealed</c> and holds its operands in typed fields, so there are no dictionary lookups, casts or boxing on the
+/// packet
+/// path (the cost is one virtual <see cref="Evaluate"/> call per tree edge), and
+/// <see cref="ValueEvalNode{TPredicate}"/> is
 /// generic over a struct predicate so the JIT inlines the test into the value walk. See
 /// <see cref="EvalTreeCodegen"/> for the shape and the evaluation order.
 /// </para>
 /// <para><b>Thread-safety:</b> the tree shape is immutable after compilation, but a tree is not thread-safe: value
-/// accessors own a reusable slice buffer, and flank and scope leaves carry the single-threaded state of their filter.</para>
+/// accessors own a reusable slice buffer, and flank and scope leaves carry the single-threaded state of their
+/// filter.</para>
 /// </summary>
 internal abstract class EvalNode
 {
@@ -58,7 +63,8 @@ internal sealed class OrEvalNode(EvalNode left, EvalNode right) : EvalNode
     #region Public API
 
     /// <inheritdoc/>
-    public override bool Evaluate(FilterEvalContext context) => _Left.Evaluate(context) || (context.Error is null && _Right.Evaluate(context));
+    public override bool Evaluate(FilterEvalContext context) => _Left.Evaluate(context) || (context.Error is null
+        && _Right.Evaluate(context));
 
     #endregion
 }
@@ -113,7 +119,8 @@ internal sealed class ConstEvalNode : EvalNode
     #endregion
 }
 
-/// <summary>Protocol presence (index, container field, or owner scan; see <see cref="FilterEvalContext.HasProtocol"/>).</summary>
+/// <summary>Protocol presence (index, container field, or owner scan; see
+/// <see cref="FilterEvalContext.HasProtocol"/>).</summary>
 internal sealed class ProtocolEvalNode(ProtocolId protocolId, FieldId containerField) : EvalNode
 {
     #region Fields
@@ -160,7 +167,8 @@ internal sealed class ValueEvalNode<TPredicate>(ValueAccessor accessor, TPredica
 
     private readonly ValueAccessor _Accessor = accessor;
 
-    // Not readonly: AnyValueMatches takes the predicate by ref, and a ref to a readonly struct field would be a defensive
+    // Not readonly: AnyValueMatches takes the predicate by ref, and a ref to a readonly struct field would be a
+    // defensive
     // copy per call. Every predicate used here is immutable, so the walk never changes it.
     private TPredicate _Predicate = predicate;
 
@@ -174,7 +182,8 @@ internal sealed class ValueEvalNode<TPredicate>(ValueAccessor accessor, TPredica
     #endregion
 }
 
-/// <summary>A regular-expression test; a timeout is recorded on the context by <see cref="FilterRuntime.Matches"/>.</summary>
+/// <summary>A regular-expression test; a timeout is recorded on the context by
+/// <see cref="FilterRuntime.Matches"/>.</summary>
 internal sealed class MatchesEvalNode(ValueAccessor accessor, Regex regex) : EvalNode
 {
     #region Fields

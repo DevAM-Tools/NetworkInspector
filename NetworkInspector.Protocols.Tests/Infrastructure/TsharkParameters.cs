@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure;
 
-/// <summary>The test parameters of the tshark cross-validation: the escape hatch for a machine without tshark and the folder for
+/// <summary>The test parameters of the tshark cross-validation: the escape hatch for a machine without tshark and the
+/// folder for
 /// debug trees. Stateless; thread-safe.</summary>
-/// <remarks>Test parameters and no environment variables: the owner ruled that environment variables play no role in test
+/// <remarks>Test parameters and no environment variables: the owner ruled that environment variables play no role in
+/// test
 /// behavior. Sync: README.md § Cross-validation tests; NetworkInspector.Testing.Tshark/TsharkVerifier.cs
 /// (<see cref="TsharkVerifier.AllowMissingParameter"/>).</remarks>
 public static class TsharkParameters
@@ -14,7 +17,8 @@ public static class TsharkParameters
     public const string DumpFolder = "tshark-dump-folder";
 
     /// <summary>Applies <see cref="TsharkVerifier.AllowMissingParameter"/> before the first test.</summary>
-    /// <exception cref="InvalidOperationException">The parameter has a value other than <c>true</c> or <c>false</c>.</exception>
+    /// <exception cref="InvalidOperationException">The parameter has a value other than <c>true</c> or
+    /// <c>false</c>.</exception>
     [Before(HookType.TestSession)]
     public static void ApplyAllowMissing()
     {

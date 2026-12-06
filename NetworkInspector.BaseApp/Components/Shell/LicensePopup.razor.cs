@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The license popup: a gate layer above everything in every window while the licenses are not accepted. It starts with the
-/// summary line (<c>312 entries · MIT 190 · Apache-2.0 80</c>), then the statement, the short hash, and the entries in About's form
-/// (<see cref="LicenseEntries"/> without its filter) in a region that scrolls, and offers one action, Accept, where the focus starts.
-/// Escape and a press outside do nothing (the focus trap of kind <c>gate</c> has no close action), so acceptance is the only way past
+/// <summary>The license popup: a gate layer above everything in every window while the licenses are not accepted. It
+/// starts with the
+/// summary line (<c>312 entries · MIT 190 · Apache-2.0 80</c>), then the statement, the short hash, and the entries in
+/// About's form
+/// (<see cref="LicenseEntries"/> without its filter) in a region that scrolls, and offers one action, Accept, where the
+/// focus starts.
+/// Escape and a press outside do nothing (the focus trap of kind <c>gate</c> has no close action), so acceptance is the
+/// only way past
 /// it. Not meant for direct use: the shell shows it whenever the licenses are not accepted.</summary>
-/// <remarks>Accept runs <c>license.accept</c> with origin Ui, so every window and agent sees the same acceptance. A broken inventory
-/// disables Accept with the reason as its tooltip; the popup then stays. Thread safety: a component; every member runs on the
+/// <remarks>Accept runs <c>license.accept</c> with origin Ui, so every window and agent sees the same acceptance. A
+/// broken inventory
+/// disables Accept with the reason as its tooltip; the popup then stays. Thread safety: a component; every member runs
+/// on the
 /// window's circuit. Render mode: its parent's (Interactive Server in the shell).</remarks>
 /// <seealso cref="LicenseEntries"/>
 public partial class LicensePopup : IAsyncDisposable
@@ -57,10 +64,13 @@ public partial class LicensePopup : IAsyncDisposable
     /// <summary>Whether the inventory is broken.</summary>
     private bool _Broken => _Gate.State == LicenseGateState.Broken;
 
-    /// <summary>Builds the summary line once per window language from the same groups the list below shows, so its counts are the
+    /// <summary>Builds the summary line once per window language from the same groups the list below shows, so its
+    /// counts are the
     /// list's lines (plugin lines and <c>not stated</c> included).</summary>
-    /// <remarks>Perf: the groups are built a second time here (the list builds its own), once per language over an immutable inventory
-    /// of a few hundred entries; sharing them would hand the list's private state to the popup for no measurable gain.</remarks>
+    /// <remarks>Perf: the groups are built a second time here (the list builds its own), once per language over an
+    /// immutable inventory
+    /// of a few hundred entries; sharing them would hand the list's private state to the popup for no measurable
+    /// gain.</remarks>
     protected override void OnParametersSet()
     {
         BaseTexts t = _T;

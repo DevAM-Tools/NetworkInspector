@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Lists;
 
-/// <summary>The lists page: a synthetic list of up to 10^10 computed rows with a fault switch, a growing list fed by a writer at up
-/// to 1,000,000 rows per second with a reverse order, a paste button, a native 1,000-row reference list for the wheel step, and the
+/// <summary>The lists page: a synthetic list of up to 10^10 computed rows with a fault switch, a growing list fed by a
+/// writer at up
+/// to 1,000,000 rows per second with a reverse order, a paste button, a native 1,000-row reference list for the wheel
+/// step, and the
 /// adding-rows toggle in its top row while the growing list shows (the sample's toggle tool).</summary>
-/// <remarks>Per window: each page instance has its own synthetic source; the growing feed is one singleton of the host.</remarks>
+/// <remarks>Per window: each page instance has its own synthetic source; the growing feed is one singleton of the
+/// host.</remarks>
 public partial class ListsPage : IDisposable
 {
     /// <summary>The synthetic row counts the page offers.</summary>
@@ -56,7 +60,8 @@ public partial class ListsPage : IDisposable
     /// <summary>The mixed-height list of the chosen count.</summary>
     private MixedRowSource _Mixed = null!;
 
-    /// <summary>The height model of the mixed list (one instance per count: the list starts over on a new instance).</summary>
+    /// <summary>The height model of the mixed list (one instance per count: the list starts over on a new
+    /// instance).</summary>
     private MeasuredRowHeights _MixedHeights = new(24);
 
     /// <summary>The owner's sort of the Size column.</summary>
@@ -65,8 +70,10 @@ public partial class ListsPage : IDisposable
     /// <summary>Whether the styled-rows variant shows.</summary>
     private bool _Styled;
 
-    /// <summary>The top row's toggle while the growing list shows: adding rows on (pressed) or paused, its tooltip naming the state
-    /// and what a click does; disabled with its reason while the order is reversed (the reversed view holds the rows still). No tool
+    /// <summary>The top row's toggle while the growing list shows: adding rows on (pressed) or paused, its tooltip
+    /// naming the state
+    /// and what a click does; disabled with its reason while the order is reversed (the reversed view holds the rows
+    /// still). No tool
     /// with the other lists. Sync: ToolStatesTests (data-tool=lists-adding, the two tooltips).</summary>
     private IReadOnlyList<Tool> _Tools => _ShowGrowing
         ? [new("lists-adding", _T.Current.AddingRows, Icons.Add, _AddingTip, _ToggleAddingAsync, state: _AddingState)]
@@ -77,13 +84,15 @@ public partial class ListsPage : IDisposable
         ? _T.Current.AddingRowsPausedTip
         : _T.Current.AddingRowsOnTip;
 
-    /// <summary>The adding-rows tool's state: pressed while rows are added; disabled while the order is reversed.</summary>
+    /// <summary>The adding-rows tool's state: pressed while rows are added; disabled while the order is
+    /// reversed.</summary>
     /// <returns>The state.</returns>
     private ToolState _AddingState() => _Growing.Reversed
         ? new ToolState(false, _T.Current.AddingRowsReversed, !_Feed.Paused)
         : new ToolState(Pressed: !_Feed.Paused);
 
-    /// <summary>Pauses or resumes the writer of the growing list (the singleton feed: every window's growing list follows).</summary>
+    /// <summary>Pauses or resumes the writer of the growing list (the singleton feed: every window's growing list
+    /// follows).</summary>
     /// <returns>A completed task.</returns>
     private Task _ToggleAddingAsync()
     {
@@ -141,7 +150,8 @@ public partial class ListsPage : IDisposable
     /// <returns>The text.</returns>
     private static string _SizeText(SampleRow row) => row.Size.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The tooltip of a synthetic row, computed when the pointer rests on it (the list asks only then).</summary>
+    /// <summary>The tooltip of a synthetic row, computed when the pointer rests on it (the list asks only
+    /// then).</summary>
     /// <param name="row">The row.</param>
     /// <returns>The tooltip in the window language.</returns>
     private string _RowTip(SampleRow row) => _T.Current.RowTip(row.Number + 1, row.Size);
@@ -181,7 +191,8 @@ public partial class ListsPage : IDisposable
     /// <param name="args">The change.</param>
     private void _OnStyled(ChangeEventArgs args) => _Styled = args.Value is true;
 
-    /// <summary>Applies a sort request: the source sorts by size (a replace), the Size column shows the direction.</summary>
+    /// <summary>Applies a sort request: the source sorts by size (a replace), the Size column shows the
+    /// direction.</summary>
     /// <param name="request">The request.</param>
     private void _OnSort(ListSortRequest request)
     {
@@ -255,7 +266,8 @@ public partial class ListsPage : IDisposable
             DisabledReason: LocalText.Of<SampleTexts>(static t => t.MarkNeedsWritable)),
         new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.More), Children:
         [
-            new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.CopyRowNumber), Local: () => _CopyRowNumberAsync(row)),
+            new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.CopyRowNumber), Local: () =>
+                _CopyRowNumberAsync(row)),
         ]),
     ];
 
@@ -276,6 +288,10 @@ public partial class ListsPage : IDisposable
         await using IJSObjectReference clipboard = await _Js.InvokeAsync<IJSObjectReference>("import", "./_content/NetworkInspector.BaseApp/clipboard.js")
             .ConfigureAwait(true);
         bool copied = await clipboard.InvokeAsync<bool>("writeText", _Raw(row.Number + 1)).ConfigureAwait(true);
-        _Toasts.Show(copied ? _T.Current.Copied : _T.Current.CopyRefused, copied ? ToastKind.Success : ToastKind.Warning);
+        _Toasts.Show(copied
+            ? _T.Current.Copied
+            : _T.Current.CopyRefused, copied
+            ? ToastKind.Success
+            : ToastKind.Warning);
     }
 }

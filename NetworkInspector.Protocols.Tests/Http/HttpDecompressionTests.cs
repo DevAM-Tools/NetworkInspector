@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 using BoundedDecompressor = NetworkInspector.Protocols.Helpers.BoundedDecompressor;
@@ -47,7 +48,8 @@ internal sealed class HttpDecompressionTests
         await Assert.That(setting!.Value.TryGetAsU64(out ulong value)).IsTrue();
         await Assert.That(value).IsEqualTo(64UL * 1024 * 1024);
         await Assert.That(setting.MinValue!.Value.TryGetAsU64(out ulong min) && min == 1024).IsTrue();
-        await Assert.That(setting.MaxValue!.Value.TryGetAsU64(out ulong max) && max == 128UL * 1024 * 1024 * 1024).IsTrue();
+        await Assert.That(setting.MaxValue!.Value.TryGetAsU64(out ulong max) && max == 128UL * 1024 * 1024 * 1024)
+            .IsTrue();
     }
 
     [Test]
@@ -142,7 +144,8 @@ internal sealed class HttpDecompressionTests
     {
         byte[] frame = _GzipResponse(new byte[200_000]);
 
-        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame, (_LimitSetting, SettingValue.U64(1024))).ConfigureAwait(false);
+        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame, (_LimitSetting, SettingValue.U64(1024)))
+            .ConfigureAwait(false);
     }
 
     [Test]
@@ -169,7 +172,8 @@ internal sealed class HttpDecompressionTests
         // A stream that would produce a huge amount of data: the decompressor must stop long before the end.
         using EndlessStream endless = new();
 
-        DecompressionStatus status = BoundedDecompressor.TryDecompress(endless, 100_000, out ReadOnlyMemory<byte> output);
+        DecompressionStatus status = BoundedDecompressor.TryDecompress(endless, 100_000,
+            out ReadOnlyMemory<byte> output);
 
         await Assert.That(status).IsEqualTo(DecompressionStatus.LimitExceeded);
         await Assert.That(output.Length).IsEqualTo(0);
@@ -227,8 +231,10 @@ internal sealed class HttpDecompressionTests
     #region Body decoding in every parse mode
 
     /// <summary>
-    /// A 64 KiB gzip response with <c>Content-Type: application/octet-stream</c> (no body decoder) is decoded and bound as
-    /// one more buffer in every parse mode: Skip without index or <c>http.details</c> consumer, Skip with an index, and Build.
+    /// A 64 KiB gzip response with <c>Content-Type: application/octet-stream</c> (no body decoder) is decoded and bound
+    /// as
+    /// one more buffer in every parse mode: Skip without index or <c>http.details</c> consumer, Skip with an index, and
+    /// Build.
     /// The buffer list, and with it every later effect layer key of the packet, therefore does not depend on the mode.
     /// </summary>
     /// <param name="mode">The field tree mode of the parse.</param>
@@ -264,15 +270,19 @@ internal sealed class HttpDecompressionTests
 
         await Assert.That(parsed).IsTrue();
         await Assert.That(failure).IsEqualTo(ParseFailure.None);
-        await Assert.That(packet!.BufferCount).IsEqualTo(2); // Invariant: parsed is true; the frame and the decoded body.
+        await Assert.That(packet!.BufferCount).IsEqualTo(
+            2); // Invariant: parsed is true; the frame and the decoded body.
         await Assert.That(ProtocolTestHelper.BufferBytes(packet, 1).AsSpan().SequenceEqual(plain)).IsTrue()
             .Because("the bound buffer holds the decoded body");
     }
 
     /// <summary>
-    /// Two responses in one TCP segment, the first with an undispatched gzip body. The first parse runs in Skip mode without
-    /// index or consumers, and the replay builds the field tree, as opening a packet after an ingest does. The replay binds
-    /// the same buffers in the same order: the second response stays at the buffer index it had on the first parse, so an
+    /// Two responses in one TCP segment, the first with an undispatched gzip body. The first parse runs in Skip mode
+    /// without
+    /// index or consumers, and the replay builds the field tree, as opening a packet after an ingest does. The replay
+    /// binds
+    /// the same buffers in the same order: the second response stays at the buffer index it had on the first parse, so
+    /// an
     /// effect recorded for a layer behind the body is found again under the same layer key.
     /// </summary>
     [Test]
@@ -295,7 +305,8 @@ internal sealed class HttpDecompressionTests
         byte[] frameBytes = HttpHardeningTests.BuildHttpFrame([.. firstResponse, .. secondResponse]);
         using Stack stack = ProtocolTestHelper.BuildStack();
         Frame frame = Frame.Create(
-            0, Timestamp.FromMillis(0), frameBytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromMillis(0), frameBytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
         ParseOptions ingest = new(FieldTreeMode.Skip);
         bool ingested = Packet.TryParse(0, stack, frame, in ingest, out Packet? first, out ParseFailure ingestFailure);
         await Assert.That(ingested).IsTrue();
@@ -315,15 +326,18 @@ internal sealed class HttpDecompressionTests
         await Assert.That(replay.BufferCount).IsEqualTo(firstCount);
         for (int i = 0; i < firstCount; i++)
         {
-            await Assert.That(ProtocolTestHelper.BufferBytes(replay, i).AsSpan().SequenceEqual(firstBuffers[i])).IsTrue()
+            await Assert.That(ProtocolTestHelper.BufferBytes(replay, i).AsSpan().SequenceEqual(firstBuffers[i]))
+                .IsTrue()
                 .Because(Invariant($"buffer {i} of the replay equals the Skip first parse"));
         }
         await ProtocolTestHelper.AssertFieldNotPresent(stack, replay, "packet.error").ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Verifies that opening <c>http.details</c> in <see cref="FieldTreeMode.Build"/> produces the exact 64 KiB decoded payload,
-    /// that an indexed <see cref="FieldTreeMode.Skip"/> parse records decode-derived groups and binds the decoded buffer as
+    /// Verifies that opening <c>http.details</c> in <see cref="FieldTreeMode.Build"/> produces the exact 64 KiB decoded
+    /// payload,
+    /// that an indexed <see cref="FieldTreeMode.Skip"/> parse records decode-derived groups and binds the decoded
+    /// buffer as
     /// every mode does, and that nested <see cref="FieldTreeMode.Skip"/> expansion shows the body that Parse decoded.
     /// </summary>
     [Test]
@@ -361,17 +375,24 @@ internal sealed class HttpDecompressionTests
             indexStack.FrameInterfaceRegistry).Value;
         PacketIndex index = new(indexStack);
         ParseOptions indexedSkip = new(FieldTreeMode.Skip, index: index, firstProtocol: httpId);
-        bool indexedOk = Packet.TryParse(0, indexStack, httpFrame, in indexedSkip, out Packet? indexedPacket, out ParseFailure indexedFailure);
+        bool indexedOk = Packet.TryParse(0, indexStack, httpFrame, in indexedSkip, out Packet? indexedPacket,
+            out ParseFailure indexedFailure);
 
         await Assert.That(indexedOk).IsTrue();
         await Assert.That(indexedFailure).IsEqualTo(ParseFailure.None);
-        await Assert.That(indexedPacket!.BufferCount).IsEqualTo(2); // Invariant: indexedOk is true; the body is bound in every mode.
-        await Assert.That(index.GroupCardinality(indexStack.GetIndexGroupId("http.payload")!.Value)).IsEqualTo(1L); // Invariant: group exists.
-        await Assert.That(index.GroupCardinality(indexStack.GetIndexGroupId("http.payload.decoded")!.Value)).IsEqualTo(1L); // Invariant: group exists.
-        await Assert.That(index.GroupCardinality(indexStack.GetIndexGroupId("http.connection")!.Value)).IsEqualTo(1L); // Invariant: group exists.
+        await Assert.That(indexedPacket!.BufferCount).IsEqualTo(
+            2); // Invariant: indexedOk is true; the body is bound in every mode.
+        await Assert.That(index.GroupCardinality(indexStack.GetIndexGroupId("http.payload")!.Value)).IsEqualTo(
+            1L); // Invariant: group exists.
+        await Assert.That(index.GroupCardinality(indexStack.GetIndexGroupId("http.payload.decoded")!.Value)).IsEqualTo(
+            1L); // Invariant: group exists.
+        await Assert.That(index.GroupCardinality(indexStack.GetIndexGroupId("http.connection")!.Value)).IsEqualTo(
+            1L); // Invariant: group exists.
 
-        // An outer lazy container watched in Skip mode expands HTTP nested without matching WantsFieldContents(http.details)
-        // during Parse. Parse decodes the body anyway, so the details populator shows the decoded bytes without decoding.
+        // An outer lazy container watched in Skip mode expands HTTP nested without matching
+        // WantsFieldContents(http.details)
+        // during Parse. Parse decodes the body anyway, so the details populator shows the decoded bytes without
+        // decoding.
         using SettingsManager nestedSettings = new();
         StackBuilder builder = new(nestedSettings, new FrameInterfaceRegistry());
         builder.RegisterFairProfilingProtocols();
@@ -399,7 +420,8 @@ internal sealed class HttpDecompressionTests
             FrameInterfaceId.Invalid,
             nestedStack.FrameInterfaceRegistry).Value;
         ParseOptions nestedSkip = new(FieldTreeMode.Skip, firstProtocol: wrapperId, observers: new[] { observer });
-        bool nestedOk = Packet.TryParse(0, nestedStack, wrappedFrame, in nestedSkip, out _, out ParseFailure nestedFailure);
+        bool nestedOk = Packet.TryParse(0, nestedStack, wrappedFrame, in nestedSkip, out _,
+            out ParseFailure nestedFailure);
 
         await Assert.That(nestedOk).IsTrue();
         await Assert.That(nestedFailure).IsEqualTo(ParseFailure.None);

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Build;
 
-/// <summary>A shared framework that the application runs on, for its <see cref="LicenseEntryKind.Runtime"/> entry.</summary>
+/// <summary>A shared framework that the application runs on, for its <see cref="LicenseEntryKind.Runtime"/>
+/// entry.</summary>
 /// <param name="Name">The framework name, for example <c>Microsoft.NETCore.App</c>.</param>
 /// <param name="Version">The framework band, for example <c>10.0</c>.</param>
 internal readonly record struct RuntimeFramework(string Name, string Version);
@@ -21,8 +23,11 @@ internal readonly record struct RuntimeFramework(string Name, string Version);
 /// <param name="Frameworks">The shared frameworks of the runtime entries.</param>
 /// <param name="PackageInputsFile">Optional MSBuild dependency list of the package files read.</param>
 /// <param name="OutputFile">The inventory to write.</param>
-/// <remarks>Sync: the Exec command line of build/NetworkInspector.Licensing.Build.targets (NiCollectLicenses).</remarks>
-internal sealed record CollectOptions(string AssetsFile, string TargetFramework, string? RuntimeIdentifier, string PackagesRoot,
+/// <remarks>
+/// Sync: the Exec command line of build/NetworkInspector.Licensing.Build.targets (NiCollectLicenses).
+/// </remarks>
+internal sealed record CollectOptions(string AssetsFile, string TargetFramework, string? RuntimeIdentifier,
+    string PackagesRoot,
     LicenseEntryKind Kind, string SelfFactsFile, string ProjectFactsFile, string? AssetsListFile, string? OverridesFile,
     string TextsFolder, IReadOnlyList<RuntimeFramework> Frameworks, string OutputFile, string? PackageInputsFile = null)
 {
@@ -42,12 +47,15 @@ internal sealed record CollectOptions(string AssetsFile, string TargetFramework,
     /// <summary>Parses the command line: <c>collect</c>, then <c>--name value</c> pairs.</summary>
     /// <param name="args">The arguments.</param>
     /// <param name="options">The options when the method returns <see langword="true"/>.</param>
-    /// <param name="usage"><c>{problem}</c>, a line end, and the usage text when it returns <see langword="false"/>.</param>
+    /// <param name="usage"><c>{problem}</c>, a line end, and the usage text when it returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> for a complete, valid command line.</returns>
-    internal static bool TryParse(string[] args, [NotNullWhen(true)] out CollectOptions? options, [NotNullWhen(false)] out string? usage)
+    internal static bool TryParse(string[] args, [NotNullWhen(true)] out CollectOptions? options, [NotNullWhen(
+        false)] out string? usage)
     {
         options = null;
-        string? problem = _TryCollect(args, out Dictionary<string, string> values, out List<RuntimeFramework> frameworks);
+        string? problem = _TryCollect(args, out Dictionary<string, string> values,
+            out List<RuntimeFramework> frameworks);
         if (problem is null)
         {
             problem = _CheckRequired(values);
@@ -77,7 +85,8 @@ internal sealed record CollectOptions(string AssetsFile, string TargetFramework,
     /// <param name="values">The single options by name.</param>
     /// <param name="frameworks">The repeated <c>--framework</c> values.</param>
     /// <returns>The problem, or <see langword="null"/>.</returns>
-    private static string? _TryCollect(string[] args, out Dictionary<string, string> values, out List<RuntimeFramework> frameworks)
+    private static string? _TryCollect(string[] args, out Dictionary<string, string> values,
+        out List<RuntimeFramework> frameworks)
     {
         values = new Dictionary<string, string>(StringComparer.Ordinal);
         frameworks = [];

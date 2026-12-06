@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators.Tests;
 
 /// <summary>
-/// Tests for <see cref="MutFieldLadderGenerator"/>: the generated overload set, that it compiles against the members it calls, the
+/// Tests for <see cref="MutFieldLadderGenerator"/>: the generated overload set, that it compiles against the members it
+/// calls, the
 /// merge with the hand-written partial declaration, and the incremental caching of the pipeline.
 /// </summary>
 internal sealed class MutFieldLadderGeneratorTests
@@ -16,10 +18,12 @@ internal sealed class MutFieldLadderGeneratorTests
     /// <summary>The name of the text-part parameter at <paramref name="index"/>.</summary>
     /// <param name="index">Zero-based part index.</param>
     /// <returns>For example <c>arg0</c>.</returns>
-    private static string _ArgName(int index) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"arg{index}");
+    private static string _ArgName(int index) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"arg{index}");
 
     /// <summary>
-    /// The smallest set of types the generated overloads compile against: the ids, the value, the lazy text, the populator, the
+    /// The smallest set of types the generated overloads compile against: the ids, the value, the lazy text, the
+    /// populator, the
     /// packet question, and the plain members that every family calls. Namespaces match the ones the generator emits.
     /// </summary>
     private const string _Stubs = """
@@ -91,9 +95,11 @@ internal sealed class MutFieldLadderGeneratorTests
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
-    /// <summary>Runs the generator once and returns the updated compilation, its generator diagnostics, and the run result.</summary>
+    /// <summary>Runs the generator once and returns the updated compilation, its generator diagnostics, and the run
+    /// result.</summary>
     /// <param name="compilation">The input compilation.</param>
-    /// <returns>The updated compilation, the diagnostics the generator reported, and the generator run result.</returns>
+    /// <returns>The updated compilation, the diagnostics the generator reported, and the generator run
+    /// result.</returns>
     private static (Compilation Updated, GeneratorRunResult Result) _Run(Compilation compilation)
     {
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new MutFieldLadderGenerator());
@@ -101,7 +107,8 @@ internal sealed class MutFieldLadderGeneratorTests
         return (updated, driver.GetRunResult().Results[0]);
     }
 
-    /// <summary>The generic <c>...WithCustomText</c> overloads of the stub struct in <paramref name="compilation"/>.</summary>
+    /// <summary>The generic <c>...WithCustomText</c> overloads of the stub struct in
+    /// <paramref name="compilation"/>.</summary>
     /// <param name="compilation">A compilation that contains the stub <c>MutField</c>.</param>
     /// <returns>The generic overloads, in declaration order.</returns>
     private static IMethodSymbol[] _Ladders(Compilation compilation) =>
@@ -140,7 +147,8 @@ internal sealed class MutFieldLadderGeneratorTests
         await Assert.That(ladders.Length).IsEqualTo(81);
         foreach (string family in families)
         {
-            int[] arities = ladders.Where(m => m.Name == family).Select(static m => m.TypeParameters.Length).Order().ToArray();
+            int[] arities = ladders.Where(m => m.Name == family).Select(static m => m.TypeParameters.Length).Order()
+                .ToArray();
             int[] expected = family.Contains("Lazy", StringComparison.Ordinal) ? [.. _Arities, .. _Arities] : _Arities;
             await Assert.That(arities).IsEquivalentTo(expected);
         }
@@ -181,10 +189,12 @@ internal sealed class MutFieldLadderGeneratorTests
     {
         (Compilation updated, _) = _Run(_Compile(_Stubs));
 
-        Diagnostic[] errors = updated.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error).ToArray();
+        Diagnostic[] errors = updated.GetDiagnostics().Where(static d => d.Severity == DiagnosticSeverity.Error)
+            .ToArray();
 
         await Assert.That(errors.Length).IsEqualTo(0)
-            .Because(string.Join(Environment.NewLine, errors.Select(static e => e.GetMessage(System.Globalization.CultureInfo.InvariantCulture))));
+            .Because(string.Join(Environment.NewLine, errors.Select(static e => e.GetMessage(System.Globalization
+                .CultureInfo.InvariantCulture))));
     }
 
     [Test]
@@ -240,7 +250,8 @@ internal sealed class MutFieldLadderGeneratorTests
     [Test]
     public async Task ADifferentNamespaceAndAccessibilityAreRepeatedInTheDeclaration()
     {
-        // The marker lives in its own namespace here, so the generator must match it by metadata name, not by short name.
+        // The marker lives in its own namespace here, so the generator must match it by metadata name, not by short
+        // name.
         const string source = """
             namespace NetworkInspector.Core.Fields { internal sealed class CustomTextLaddersAttribute : System.Attribute { } }
             namespace Other.Place
@@ -269,7 +280,8 @@ internal sealed class MutFieldLadderGeneratorTests
         CSharpCompilation compilation = _Compile(_Stubs);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [new MutFieldLadderGenerator().AsSourceGenerator()],
-            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
         driver = driver.RunGenerators(compilation);
 
         // An edit that does not touch the marked struct must not re-run the extraction.
@@ -278,7 +290,8 @@ internal sealed class MutFieldLadderGeneratorTests
         GeneratorRunResult run = driver.GetRunResult().Results[0];
         bool cached = run.TrackedSteps[MutFieldLadderGenerator.TrackingNames.LadderTarget]
             .SelectMany(static step => step.Outputs)
-            .All(static output => output.Reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged);
+            .All(static output => output.Reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason
+                .Unchanged);
 
         await Assert.That(cached).IsTrue().Because("the extraction output has structural equality, so an unrelated edit leaves it cached");
     }

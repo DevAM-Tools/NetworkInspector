@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
 /// <summary>
-/// Parses the process arguments into a <see cref="CommandLine"/>: one pass, the first problem wins and stops the pass; <c>--help</c>
+/// Parses the process arguments into a <see cref="CommandLine"/>: one pass, the first problem wins and stops the pass;
+/// <c>--help</c>
 /// applies only when no problem was found. Stateless; thread-safe.
 /// </summary>
 /// <remarks>Sync: <see cref="Usage"/> ↔ NetworkInspector.BaseApp/README.md § Start options.</remarks>
@@ -48,8 +50,10 @@ internal static class CommandLineParser
     private const int _MaxPort = 65535;
 
     /// <summary>The value of <c>--port</c> that asks the system for a free port at this start.</summary>
-    /// <remarks>A word of its own, compared ordinally like every option: <c>0</c> (the socket form of "any port") stays refused, so
-    /// a mistyped number never turns into a system port, and <c>AUTO</c> is refused as option names in another case are.</remarks>
+    /// <remarks>A word of its own, compared ordinally like every option: <c>0</c> (the socket form of "any port") stays
+    /// refused, so
+    /// a mistyped number never turns into a system port, and <c>AUTO</c> is refused as option names in another case
+    /// are.</remarks>
     private const string _PortAuto = "auto";
 
     /// <summary>The sentence of a <c>--port</c> without a value.</summary>
@@ -96,7 +100,8 @@ internal static class CommandLineParser
         StartMode mode = state.Desktop
             ? StartMode.Desktop
             : state.NoUi || state.McpStdio ? StartMode.NoUi : StartMode.Web;
-        StartOptions start = new(mode, state.NoBrowser, state.Port, state.SettingsPath, state.Profile, state.Overrides, state.Hash, state.PortAuto);
+        StartOptions start = new(mode, state.NoBrowser, state.Port, state.SettingsPath, state.Profile, state.Overrides,
+            state.Hash, state.PortAuto);
         CommandLineVerb verb = problem is not null
             ? CommandLineVerb.Start
             : state.Help ? CommandLineVerb.Help : state.McpStdio ? CommandLineVerb.McpStdio : CommandLineVerb.Start;
@@ -205,7 +210,8 @@ internal static class CommandLineParser
         return null;
     }
 
-    /// <summary>Takes the value after an option; a missing value or another option in its place is the problem.</summary>
+    /// <summary>Takes the value after an option; a missing value or another option in its place is the
+    /// problem.</summary>
     /// <param name="args">The arguments.</param>
     /// <param name="index">The index of the option; advanced to the value.</param>
     /// <param name="value">The value.</param>
@@ -224,7 +230,8 @@ internal static class CommandLineParser
         return null;
     }
 
-    /// <summary>Sets the port once: a number in 1024–65535, or <c>auto</c> for a port the system picks at this start.</summary>
+    /// <summary>Sets the port once: a number in 1024–65535, or <c>auto</c> for a port the system picks at this
+    /// start.</summary>
     /// <param name="text">The value.</param>
     /// <param name="state">The options.</param>
     /// <returns>The problem, or null.</returns>
@@ -242,7 +249,8 @@ internal static class CommandLineParser
             return null;
         }
 
-        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int port) || port is < _MinPort or > _MaxPort)
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
+            || port is < _MinPort or > _MaxPort)
         {
             return Invariant($"--port {WebMessages.Clip(text)} is not a port between 1024 and 65535 or auto.");
         }

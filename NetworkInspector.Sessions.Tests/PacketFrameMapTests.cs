@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -42,7 +43,9 @@ internal sealed class PacketFrameMapTests
 
     [Test]
     public async Task ExtremeIdsRoundTrip() =>
-        await _AssertRoundTrip(_Pairs(130, static i => (ArrayIndexIdRange.MaxValue - 130 + i, i % 2 == 0 ? 0 : ArrayIndexIdRange.MaxValue - 1)));
+        await _AssertRoundTrip(_Pairs(130, static i => (ArrayIndexIdRange.MaxValue - 130 + i, i % 2 == 0
+            ? 0
+            : ArrayIndexIdRange.MaxValue - 1)));
 
     [Test]
     public async Task NonAscendingFrameIdsFallBackToRawGroups() =>
@@ -269,7 +272,8 @@ internal sealed class PacketFrameMapTests
             if (!found || frame.Value != pairs[i].Frame || source.Value != pairs[i].Source)
             {
                 // Name the first wrong packet so the failing group is visible.
-                await Assert.That((i, found, frame.Value, source.Value)).IsEqualTo((i, true, pairs[i].Frame, pairs[i].Source));
+                await Assert.That((i, found, frame.Value, source.Value)).IsEqualTo((i, true, pairs[i].Frame, pairs[i]
+                    .Source));
             }
         }
     }

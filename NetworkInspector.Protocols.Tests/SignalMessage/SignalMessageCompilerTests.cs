@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SignalMessage;
 
@@ -326,7 +327,8 @@ internal sealed class SignalMessageCompilerTests
         return warnings[0].Message;
     }
 
-    private static async Task<CompiledSignalMessage> _CompiledWithWarning(SignalMessageConfig msg, string warningSubstring)
+    private static async Task<CompiledSignalMessage> _CompiledWithWarning(SignalMessageConfig msg,
+        string warningSubstring)
     {
         List<SettingsLoadWarning> warnings = [];
         CompiledSignalMessage[] compiled = SignalMessageCompiler.CompileMessages(

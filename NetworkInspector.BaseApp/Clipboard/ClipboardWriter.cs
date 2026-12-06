@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Clipboard;
 
 /// <summary>Writes text to the clipboard of the person's window; one instance per circuit.</summary>
 /// <param name="js">The circuit's JavaScript runtime.</param>
-/// <remarks>Thread safety: per circuit, used on its context. The text never travels back: there is no read here; reads are only
-/// <see cref="PasteButton"/>'s, inside a trusted user event. The module is <c>clipboard.js</c>, the one write function every copy
+/// <remarks>Thread safety: per circuit, used on its context. The text never travels back: there is no read here; reads
+/// are only
+/// <see cref="PasteButton"/>'s, inside a trusted user event. The module is <c>clipboard.js</c>, the one write function
+/// every copy
 /// of the base shares.</remarks>
 internal sealed class ClipboardWriter(IJSRuntime js) : IAsyncDisposable
 {
@@ -29,7 +32,9 @@ internal sealed class ClipboardWriter(IJSRuntime js) : IAsyncDisposable
             IJSObjectReference module = await _Import.ConfigureAwait(true);
             return await module.InvokeAsync<bool>("writeText", cancellationToken, text).ConfigureAwait(true);
         }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or OperationCanceledException)
+        catch (Exception exception) when (exception is JSDisconnectedException
+            or TaskCanceledException
+            or OperationCanceledException)
         {
             // The window closed or the call was cancelled: nothing was written.
             return false;

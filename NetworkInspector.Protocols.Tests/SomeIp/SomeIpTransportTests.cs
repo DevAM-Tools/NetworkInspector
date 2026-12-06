@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// How SOME/IP traffic reaches the parser: the configured and the default ports of UDP and TCP, the plaintext hand-off of an
-/// encrypted transport, content-based detection, and the framing of messages out of a TCP byte stream including the loss of the
+/// How SOME/IP traffic reaches the parser: the configured and the default ports of UDP and TCP, the plaintext hand-off
+/// of an
+/// encrypted transport, content-based detection, and the framing of messages out of a TCP byte stream including the
+/// loss of the
 /// stream position. The frames are hand-built; TCP conversations come from <see cref="TcpTestConversation"/>.
 /// </summary>
 internal sealed class SomeIpTransportTests
@@ -64,7 +67,8 @@ internal sealed class SomeIpTransportTests
         Packet packet = s.Parse(_Udp(SomeIpBytes.Message(0x1234, 0x0001), 40000, 30500));
 
         await Assert.That(s.Warnings.Count).IsGreaterThan(0);
-        await Assert.That(s.Warnings.All(static w => w.Message.Contains("3049", StringComparison.Ordinal) || w.Message.Contains("3050", StringComparison.Ordinal)))
+        await Assert.That(s.Warnings.All(static w => w.Message.Contains("3049", StringComparison.Ordinal) || w.Message
+            .Contains("3050", StringComparison.Ordinal)))
             .IsTrue();
         await Assert.That(s.Count(packet, "someip")).IsEqualTo(1);
     }
@@ -156,7 +160,8 @@ internal sealed class SomeIpTransportTests
     [Test]
     public async Task AUnitInsideAReassembledDatagramReplaysItsAcceptance()
     {
-        // The datagram is fragmented by IPv4, so the SOME/IP unit lives in a buffer that the packet binds (buffer index 1), which
+        // The datagram is fragmented by IPv4, so the SOME/IP unit lives in a buffer that the packet binds (buffer index
+        // 1), which
         // is where the layer key of an effect carries a buffer index and not just an offset.
         using SomeIpTestStack s = SomeIpTestStack.Create(_EmptyConfig, ("someip.heuristic", SettingValue.Bool(true)));
         byte[] message = SomeIpBytes.Message(0x1234, 0x0001, new byte[3000]);
@@ -176,9 +181,11 @@ internal sealed class SomeIpTransportTests
 
     #region DTLS detection
 
-    /// <summary>A DTLS 1.2 record: content type, version, epoch 0, sequence 1, length, and a body of that length.</summary>
+    /// <summary>A DTLS 1.2 record: content type, version, epoch 0, sequence 1, length, and a body of that
+    /// length.</summary>
     private static byte[] _DtlsRecord(byte contentType, int bodyLength) =>
-        new SomeIpBytes().U8(contentType).U16(0xFEFD).U16(0).U16(0).U32(1).U16((ushort)bodyLength).Fill(0, bodyLength).ToArray();
+        new SomeIpBytes().U8(contentType).U16(0xFEFD).U16(0).U16(0).U32(1).U16((ushort)bodyLength).Fill(0, bodyLength)
+            .ToArray();
 
     [Test]
     public async Task ADtlsRecordOnASomeIpPortGoesToDtlsOnlyWithDetectionOnAndARealRequestStaysSomeIp()
@@ -215,7 +222,8 @@ internal sealed class SomeIpTransportTests
         await Assert.That(SomeIpDtlsProbe.LooksLikeDtls(_DtlsRecord(64, 12))).IsFalse();
         await Assert.That(SomeIpDtlsProbe.LooksLikeDtls(new byte[10])).IsFalse();
 
-        // Two records in one datagram (a handshake flight): the first one has to fit and nothing is required of the rest.
+        // Two records in one datagram (a handshake flight): the first one has to fit and nothing is required of the
+        // rest.
         byte[] flight = SomeIpBytes.Concat(record, _DtlsRecord(22, 30));
         await Assert.That(SomeIpDtlsProbe.LooksLikeDtls(flight)).IsTrue();
 
@@ -235,12 +243,15 @@ internal sealed class SomeIpTransportTests
     {
         byte[] message = SomeIpBytes.Message(0x1234, 0x0001, [1]);
 
-        using SomeIpTestStack listed = PlaintextPublisherProtocol.BuildStack(_EncryptedPorts, PlaintextTransport.Dtls, 30512);
-        using SomeIpTestStack unlisted = PlaintextPublisherProtocol.BuildStack(_EncryptedPorts, PlaintextTransport.Dtls, 30513);
+        using SomeIpTestStack listed = PlaintextPublisherProtocol.BuildStack(_EncryptedPorts, PlaintextTransport.Dtls,
+            30512);
+        using SomeIpTestStack unlisted = PlaintextPublisherProtocol.BuildStack(_EncryptedPorts, PlaintextTransport.Dtls,
+            30513);
         Packet decoded = listed.Parse(_Udp(message, 40000, 30512));
         Packet declined = unlisted.Parse(_Udp(message, 40000, 30513));
 
-        // The publisher owns the DTLS table only: the DTLS list is bound without a word, the TLS list (no tls.port table) is
+        // The publisher owns the DTLS table only: the DTLS list is bound without a word, the TLS list (no tls.port
+        // table) is
         // reported, which is what a stack with a DTLS-only decrypting protocol must say.
         await Assert.That(listed.Warnings.Count).IsEqualTo(1);
         await Assert.That(listed.Warnings[0].Message).Contains("tls_ports").And.Contains(PlaintextHandoff.TlsPortTableName);
@@ -288,15 +299,18 @@ internal sealed class SomeIpTransportTests
 
         await Assert.That(s.Warnings.Count).IsEqualTo(0);
 
-        // The cleartext datagram is taken by the port table, the publisher shares the port number but is not a bound parser.
+        // The cleartext datagram is taken by the port table, the publisher shares the port number but is not a bound
+        // parser.
         await Assert.That(s.Count(clear, "someip")).IsGreaterThanOrEqualTo(1);
     }
 
     [Test]
     public async Task AListedTlsOrDtlsPortWithoutADecryptingProtocolIsReportedOncePerList()
     {
-        // The standard stack has no protocol that decrypts: the lists are compiled and compared with a marker nobody publishes, and
-        // no tls.port or dtls.port table exists. The user is told once per list, by the list's name and the table's, and parsing
+        // The standard stack has no protocol that decrypts: the lists are compiled and compared with a marker nobody
+        // publishes, and
+        // no tls.port or dtls.port table exists. The user is told once per list, by the list's name and the table's,
+        // and parsing
         // of cleartext SOME/IP is unchanged.
         using SomeIpTestStack s = SomeIpTestStack.Create(_EncryptedPorts);
         Packet packet = s.Parse(_Udp(SomeIpBytes.Message(0x1234, 0x0001, [1]), 40000, 30490));
@@ -304,7 +318,8 @@ internal sealed class SomeIpTransportTests
         await Assert.That(s.Warnings.Count).IsEqualTo(2);
         await Assert.That(s.Warnings[0].Kind).IsEqualTo(SettingsLoadWarningKind.ExternalConfigUnavailable);
         await Assert.That(s.Warnings[0].SettingName).IsEqualTo(SomeIpRegistration.ConfigFileSetting);
-        await Assert.That(s.Warnings[0].Message).Contains("tls_ports").And.Contains(PlaintextHandoff.TlsPortTableName).And.Contains("do not decrypt");
+        await Assert.That(s.Warnings[0].Message).Contains("tls_ports").And.Contains(PlaintextHandoff.TlsPortTableName).And
+            .Contains("do not decrypt");
         await Assert.That(s.Warnings[1].Message).Contains("dtls_ports").And.Contains(PlaintextHandoff.DtlsPortTableName);
         await Assert.That(s.Count(packet, "someip")).IsEqualTo(1);
     }
@@ -411,7 +426,8 @@ internal sealed class SomeIpTransportTests
         conversation.ClientSend(announcing);
         Packet[] packets = conversation.ParseAll(s.Stack);
 
-        // The fixed header alone determines that the announced message cannot fit. Attribute the loss to the local setting
+        // The fixed header alone determines that the announced message cannot fit. Attribute the loss to the local
+        // setting
         // on the announcing packet, before any body bytes arrive.
         await Assert.That(packets.Sum(p => s.Count(p, "someip"))).IsEqualTo(0);
         await Assert.That(s.Strings(packets[^1], "tcp.error.reassembly_limit").Single()).Contains("someip.tcp_max_message_size");

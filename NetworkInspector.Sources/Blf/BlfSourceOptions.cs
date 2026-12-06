@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf;
 
 /// <summary>
-/// Configuration options for <see cref="BlfSource"/> and <see cref="BlfStreamSource"/>. Immutable after initialisation; safe to
+/// Configuration options for <see cref="BlfSource"/> and <see cref="BlfStreamSource"/>. Immutable after initialisation;
+/// safe to
 /// share between threads.
 /// </summary>
 /// <remarks>
 /// Every trust-boundary bound is a <see cref="LimitValue"/> of a limit that <see cref="BlfSource"/> declares (its
-/// <c>…Limit</c> properties); the default is the default of the declaration, an <c>init</c> accessor refuses a value outside its
+/// <c>…Limit</c> properties); the default is the default of the declaration, an <c>init</c> accessor refuses a value
+/// outside its
 /// range, and <c>0</c> never means off. Live holders are sampled by the reader at its decisions.
 /// </remarks>
 /// <seealso cref="BlfSource"/>
@@ -173,10 +176,13 @@ public sealed class BlfSourceOptions : IFileSourceOptions
 
     /// <summary>
     /// The largest file in bytes that is read into memory (limit <see cref="BlfSource.MaxPreloadSizeLimit"/>,
-    /// <c>blf.maxPreloadSize</c>, default 256 MiB). Such a file is read into a byte array at open time (zero-copy random
-    /// access); a larger file is memory-mapped, which avoids pinning a large LOH allocation at the cost of additional I/O
+    /// <c>blf.maxPreloadSize</c>, default 256 MiB). Such a file is read into a byte array at open time (zero-copy
+    /// random
+    /// access); a larger file is memory-mapped, which avoids pinning a large LOH allocation at the cost of additional
+    /// I/O
     /// syscalls. A file larger than <see cref="Array.MaxLength"/> is memory-mapped whatever the value
-    /// (<c>PreloadDecision.ShouldPreload</c>). <c>0</c> preloads only empty files; <see cref="LimitValue.Off"/> preloads every
+    /// (<c>PreloadDecision.ShouldPreload</c>). <c>0</c> preloads only empty files; <see cref="LimitValue.Off"/>
+    /// preloads every
     /// file that fits one array. Not used by <see cref="BlfStreamSource"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -195,10 +201,13 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     private readonly LimitValue _MaxContainerSize = BlfSource.MaxContainerSizeLimit.DefaultValue;
 
     /// <summary>
-    /// The largest uncompressed size in bytes of one log container (limit <see cref="BlfSource.MaxContainerSizeLimit"/>,
+    /// The largest uncompressed size in bytes of one log container (limit
+    /// <see cref="BlfSource.MaxContainerSizeLimit"/>,
     /// <c>blf.maxContainerSize</c>, default 128 MiB, range 64 KiB to <see cref="Array.MaxLength"/>). A container that
-    /// declares more, a method-0 payload that carries more, or an object tail that would grow past it when joined with the
-    /// next container is skipped before any allocation and reported with the hit sentence (Strict stops the read). Every BLF
+    /// declares more, a method-0 payload that carries more, or an object tail that would grow past it when joined with
+    /// the
+    /// next container is skipped before any allocation and reported with the hit sentence (Strict stops the read).
+    /// Every BLF
     /// object may be at most this value plus 64 KiB and 32 bytes of headers. Used by both readers.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -206,7 +215,8 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     {
         get => _LiveMaxContainerSize?.Value
             ?? _MaxContainerSize;
-        init => _MaxContainerSize = LimitOptionValue.Check(BlfSource.MaxContainerSizeLimit, value, nameof(MaxContainerSize));
+        init => _MaxContainerSize = LimitOptionValue.Check(BlfSource.MaxContainerSizeLimit, value, nameof(
+            MaxContainerSize));
     }
 
     /// <summary>Backing field of <see cref="ContainerCacheSize"/>; validated by the <c>init</c> accessor.</summary>
@@ -214,8 +224,10 @@ public sealed class BlfSourceOptions : IFileSourceOptions
 
     /// <summary>
     /// Byte budget of the 2Q cache of decompressed containers for random access (limit
-    /// <see cref="BlfSource.ContainerCacheSizeLimit"/>, <c>blf.containerCacheSize</c>, default 32 MiB). <c>0</c> keeps no
-    /// container (and no per-thread memo); <see cref="LimitValue.Off"/> keeps containers up to the largest weight of the cache
+    /// <see cref="BlfSource.ContainerCacheSizeLimit"/>, <c>blf.containerCacheSize</c>, default 32 MiB). <c>0</c> keeps
+    /// no
+    /// container (and no per-thread memo); <see cref="LimitValue.Off"/> keeps containers up to the largest weight of
+    /// the cache
     /// type, about 2 GiB. Not used by <see cref="BlfStreamSource"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -223,17 +235,22 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     {
         get => _LiveContainerCacheSize?.Value
             ?? _ContainerCacheSize;
-        init => _ContainerCacheSize = LimitOptionValue.Check(BlfSource.ContainerCacheSizeLimit, value, nameof(ContainerCacheSize));
+        init => _ContainerCacheSize = LimitOptionValue.Check(BlfSource.ContainerCacheSizeLimit, value, nameof(
+            ContainerCacheSize));
     }
 
-    /// <summary>Backing field of <see cref="MaxParallelDecompressions"/>; validated by the <c>init</c> accessor.</summary>
+    /// <summary>Backing field of <see cref="MaxParallelDecompressions"/>; validated by the <c>init</c>
+    /// accessor.</summary>
     private readonly LimitValue _MaxParallelDecompressions = BlfSource.MaxParallelDecompressionsLimit.DefaultValue;
 
     /// <summary>
     /// How many container decompressions of one file source run at the same time (limit
-    /// <see cref="BlfSource.MaxParallelDecompressionsLimit"/>, <c>blf.maxParallelDecompressions</c>, default 8, range 1 to
-    /// 4 096). The transient peak is at most this number times <see cref="MaxContainerSize"/>, independent of the number of
-    /// reading threads; a thread that needs a container another thread is already decompressing waits for that result and
+    /// <see cref="BlfSource.MaxParallelDecompressionsLimit"/>, <c>blf.maxParallelDecompressions</c>, default 8, range 1
+    /// to
+    /// 4 096). The transient peak is at most this number times <see cref="MaxContainerSize"/>, independent of the
+    /// number of
+    /// reading threads; a thread that needs a container another thread is already decompressing waits for that result
+    /// and
     /// takes no slot. <see cref="LimitValue.Off"/> does not throttle. Not used by <see cref="BlfStreamSource"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -250,8 +267,10 @@ public sealed class BlfSourceOptions : IFileSourceOptions
 
     /// <summary>
     /// The longest AppText channel name in characters that names an interface (limit
-    /// <see cref="BlfSource.MaxChannelNameLengthLimit"/>, <c>blf.maxChannelNameLength</c>, default 256, range 16 to 65 536).
-    /// A longer name is not used: the channel keeps its default name (<c>CAN 1</c>) and one event carries the hit sentence.
+    /// <see cref="BlfSource.MaxChannelNameLengthLimit"/>, <c>blf.maxChannelNameLength</c>, default 256, range 16 to 65
+    /// 536).
+    /// A longer name is not used: the channel keeps its default name (<c>CAN 1</c>) and one event carries the hit
+    /// sentence.
     /// Used by both readers.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -259,15 +278,18 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     {
         get => _LiveMaxChannelNameLength?.Value
             ?? _MaxChannelNameLength;
-        init => _MaxChannelNameLength = LimitOptionValue.Check(BlfSource.MaxChannelNameLengthLimit, value, nameof(MaxChannelNameLength));
+        init => _MaxChannelNameLength = LimitOptionValue.Check(BlfSource.MaxChannelNameLengthLimit, value, nameof(
+            MaxChannelNameLength));
     }
 
     /// <summary>Backing field of <see cref="MaxReportedSkips"/>; validated by the <c>init</c> accessor.</summary>
     private readonly LimitValue _MaxReportedSkips = BlfSource.MaxReportedSkipsLimit.DefaultValue;
 
     /// <summary>
-    /// How many problems the scan of one file keeps to report one by one (limit <see cref="BlfSource.MaxReportedSkipsLimit"/>,
-    /// <c>blf.maxReportedSkips</c>, default 100 000). Later problems are counted only, and one summary event carries the hit
+    /// How many problems the scan of one file keeps to report one by one (limit
+    /// <see cref="BlfSource.MaxReportedSkipsLimit"/>,
+    /// <c>blf.maxReportedSkips</c>, default 100 000). Later problems are counted only, and one summary event carries
+    /// the hit
     /// sentence. Not used by <see cref="BlfStreamSource"/>, which reports each problem at once and keeps none.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -275,7 +297,8 @@ public sealed class BlfSourceOptions : IFileSourceOptions
     {
         get => _LiveMaxReportedSkips?.Value
             ?? _MaxReportedSkips;
-        init => _MaxReportedSkips = LimitOptionValue.Check(BlfSource.MaxReportedSkipsLimit, value, nameof(MaxReportedSkips));
+        init => _MaxReportedSkips = LimitOptionValue.Check(BlfSource.MaxReportedSkipsLimit, value, nameof(
+            MaxReportedSkips));
     }
 
     #endregion

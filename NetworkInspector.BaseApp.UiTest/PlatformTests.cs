@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest;
 
 /// <summary>The sample process starts in web mode on this machine and opens Settings from the page rail.</summary>
-/// <remarks>The other operating systems and architectures are the person's platform demo. The desktop half is the release gate's
+/// <remarks>The other operating systems and architectures are the person's platform demo. The desktop half is the
+/// release gate's
 /// <see cref="Desktop.RealWebViewTests.WindowFollowsAnAgentToSettings"/>.</remarks>
 [Category("Slow")] // Slow by design: a sample process with a browser.
 [ParallelLimiter<ProcessTestLimit>] // Process test: the subject is the start of the built executable on this platform.

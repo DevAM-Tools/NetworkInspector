@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
-/// The metadata scan: one row per built-in, missing path, and entry type, in load order; no plugin code runs. Not re-entrant per
+/// The metadata scan: one row per built-in, missing path, and entry type, in load order; no plugin code runs. Not
+/// re-entrant per
 /// instance (one call at a time); the parallel inspection shares nothing but the result array (an own slot per worker).
 /// </summary>
-/// <remarks>Architecture: the flow is built-ins, candidates, cache, inspection, kinds, rules, rows (numbers in the body).</remarks>
+/// <remarks>Architecture: the flow is built-ins, candidates, cache, inspection, kinds, rules, rows (numbers in the
+/// body).</remarks>
 internal sealed class PluginScanner
 {
     #region Configuration
@@ -38,7 +41,8 @@ internal sealed class PluginScanner
     /// <param name="texts">The hit sentences of the plugin limits.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Two kinds share a name, or the cache file is empty.</exception>
-    internal PluginScanner(string cacheFile, string applicationName, SemanticVersion hostVersion, IReadOnlyList<PluginKind> kinds,
+    internal PluginScanner(string cacheFile, string applicationName, SemanticVersion hostVersion,
+        IReadOnlyList<PluginKind> kinds,
         Limit metadataSize, PluginLimitTexts texts)
     {
         ArgumentNullException.ThrowIfNull(metadataSize);
@@ -56,7 +60,8 @@ internal sealed class PluginScanner
     #region Scan
 
     /// <summary>
-    /// Scans the built-ins and the paths, then applies the host fit and one plugin per name (<see cref="PluginSelection"/>):
+    /// Scans the built-ins and the paths, then applies the host fit and one plugin per name
+    /// (<see cref="PluginSelection"/>):
     /// only the winners are <see cref="PluginState.Waiting"/>.
     /// </summary>
     /// <param name="builtIns">The application's built-in entry types, in load order.</param>
@@ -64,21 +69,25 @@ internal sealed class PluginScanner
     /// <param name="cancellationToken">Cancels the scan.</param>
     /// <returns>The rows and the summary.</returns>
     /// <exception cref="ArgumentNullException">A list is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">A built-in breaks a rule (an application bug, not a plugin failure).</exception>
+    /// <exception cref="ArgumentException">A built-in breaks a rule (an application bug, not a plugin
+    /// failure).</exception>
     /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
-    internal PluginScan Scan(IReadOnlyList<Type> builtIns, IReadOnlyList<string> pluginPaths, CancellationToken cancellationToken)
+    internal PluginScan Scan(IReadOnlyList<Type> builtIns, IReadOnlyList<string> pluginPaths,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<ScanRow> rows = Collect(builtIns, pluginPaths, cancellationToken, out PrescanSummary summary);
         return new PluginScan(PluginSelection.Apply(rows, _HostVersion, _ApplicationName), summary);
     }
 
-    /// <summary>The rules 1–7 of the scan; rows with their candidate facts, so a selection can work on parsed values.</summary>
+    /// <summary>The rules 1–7 of the scan; rows with their candidate facts, so a selection can work on parsed
+    /// values.</summary>
     /// <param name="builtIns">The built-in entry types.</param>
     /// <param name="pluginPaths">The configured paths.</param>
     /// <param name="cancellationToken">Cancels the scan.</param>
     /// <param name="summary">The scan summary.</param>
     /// <returns>The rows in load order.</returns>
-    internal IReadOnlyList<ScanRow> Collect(IReadOnlyList<Type> builtIns, IReadOnlyList<string> pluginPaths, CancellationToken cancellationToken,
+    internal IReadOnlyList<ScanRow> Collect(IReadOnlyList<Type> builtIns, IReadOnlyList<string> pluginPaths,
+        CancellationToken cancellationToken,
         out PrescanSummary summary)
     {
         ArgumentNullException.ThrowIfNull(builtIns);
@@ -109,7 +118,8 @@ internal sealed class PluginScanner
             rows.Add(new ScanRow(new ScannedPlugin(null, path, PluginState.Failed, "Configured plugin path not found.", null), null));
         }
 
-        // 6. Files in ordinal path order; a directly named file without entries is a row, a folder candidate without entries is none.
+        // 6. Files in ordinal path order; a directly named file without entries is a row, a folder candidate without
+        // entries is none.
         Array.Sort(files, static (left, right) => string.CompareOrdinal(left.Path, right.Path));
         int pluginAssemblies = 0;
         foreach (ScannedFile file in files)
@@ -133,7 +143,8 @@ internal sealed class PluginScanner
         }
 
         // 8. Summary.
-        summary = new PrescanSummary(candidates.Count, inspected, candidates.Count - inspected, pluginAssemblies, Stopwatch.GetElapsedTime(start));
+        summary = new PrescanSummary(candidates.Count, inspected, candidates.Count - inspected, pluginAssemblies,
+            Stopwatch.GetElapsedTime(start));
         return rows;
     }
 
@@ -145,7 +156,8 @@ internal sealed class PluginScanner
     /// <param name="type">The entry type.</param>
     /// <param name="ceiling">The metadata ceiling.</param>
     /// <returns>The row.</returns>
-    /// <exception cref="ArgumentException">The type has no valid <c>[PluginEntry]</c>, its version is no semantic version, or its
+    /// <exception cref="ArgumentException">The type has no valid <c>[PluginEntry]</c>, its version is no semantic
+    /// version, or its
     /// host requirement is invalid: an application bug.</exception>
     private ScanRow _BuiltIn(Type type, long ceiling)
     {
@@ -157,7 +169,8 @@ internal sealed class PluginScanner
             throw new ArgumentException(Invariant($"The built-in plugin {type.FullName} has an invalid [PluginEntry]: {problem}."), nameof(type));
         }
 
-        string version = _CutBuild(type.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        string version = _CutBuild(type.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion
             ?? type.Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
         if (!SemanticVersion.TryParse(version, out SemanticVersion parsed))
         {
@@ -169,7 +182,8 @@ internal sealed class PluginScanner
         HostRequirement? requirement = null;
         if (host is not null)
         {
-            if (!_TryRequirement(host.Minimum, host.MaximumExclusive, out HostRequirement found, out string? hostProblem))
+            if (!_TryRequirement(host.Minimum, host.MaximumExclusive, out HostRequirement found,
+                out string? hostProblem))
             {
                 throw new ArgumentException(Invariant($"The built-in plugin {type.FullName} has an invalid [PluginRequiresHost]: {hostProblem}."),
                     nameof(type));
@@ -179,20 +193,24 @@ internal sealed class PluginScanner
         }
 
         (IReadOnlyList<string> defined, IReadOnlyList<string> unknown) = _Matcher.Match(type);
-        PluginIdentity identity = new(entry.Name, entry.UiName, entry.Description, version, requirement?.ToString() ?? string.Empty,
+        PluginIdentity identity = new(entry.Name, entry.UiName, entry.Description, version, requirement?.ToString()
+            ?? string.Empty,
             [.. defined, .. unknown], type.Assembly.Location, type.FullName ?? type.Name, BuiltIn: true);
         if (defined.Count == 0)
         {
-            return new ScanRow(new ScannedPlugin(identity, identity.Path, PluginState.Skipped, _Matcher.SkipReason(unknown), null), null);
+            return new ScanRow(new ScannedPlugin(identity, identity.Path, PluginState.Skipped, _Matcher.SkipReason(
+                unknown), null), null);
         }
 
         // The application's own inventory, when it carries one: read like a plugin's, bounded by the same ceiling.
         LicenseInventory? licenses = null;
         if (type.Assembly.GetManifestResourceInfo(LicenseInventory.ResourceName) is not null)
         {
-            if (!LicenseInventory.TryReadEmbedded(type.Assembly, Math.Max(1, ceiling), out licenses, out string? licenseProblem))
+            if (!LicenseInventory.TryReadEmbedded(type.Assembly, Math.Max(1, ceiling), out licenses,
+                out string? licenseProblem))
             {
-                return new ScanRow(new ScannedPlugin(identity, identity.Path, PluginState.Failed, "license inventory unreadable: " + licenseProblem, null), null);
+                return new ScanRow(new ScannedPlugin(identity, identity.Path, PluginState.Failed, "license inventory unreadable: " + licenseProblem,
+                    null), null);
             }
         }
 
@@ -204,13 +222,15 @@ internal sealed class PluginScanner
 
     #region Files
 
-    /// <summary>Looks every candidate up in the cache and inspects the misses in parallel; writes the cache when something changed.</summary>
+    /// <summary>Looks every candidate up in the cache and inspects the misses in parallel; writes the cache when
+    /// something changed.</summary>
     /// <param name="candidates">The candidate files.</param>
     /// <param name="ceiling">The metadata ceiling.</param>
     /// <param name="cancellationToken">Cancels the inspection.</param>
     /// <param name="inspected">The number of files read.</param>
     /// <returns>The facts, one per candidate.</returns>
-    private ScannedFile[] _Inspect(List<string> candidates, long ceiling, CancellationToken cancellationToken, out int inspected)
+    private ScannedFile[] _Inspect(List<string> candidates, long ceiling, CancellationToken cancellationToken,
+        out int inspected)
     {
         IReadOnlyDictionary<string, ScannedFile> cached = _Cache.Read();
         ScannedFile?[] results = new ScannedFile?[candidates.Count];
@@ -230,10 +250,14 @@ internal sealed class PluginScanner
             }
         }
 
-        // Perf: each worker writes its own slot (distinct indexes), so no lock is needed; the join of Parallel.For publishes the
-        // slots. The degree is the core count. Inspect turns a bad file into a result, so one hostile file cannot end the loop.
-        ParallelOptions parallel = new() { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount };
-        _ = Parallel.For(0, misses.Count, parallel, miss => results[misses[miss]] = PluginMetadataReader.Inspect(candidates[misses[miss]], ceiling));
+        // Perf: each worker writes its own slot (distinct indexes), so no lock is needed; the join of Parallel.For
+        // publishes the
+        // slots. The degree is the core count. Inspect turns a bad file into a result, so one hostile file cannot end
+        // the loop.
+        ParallelOptions parallel = new() { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment
+            .ProcessorCount };
+        _ = Parallel.For(0, misses.Count, parallel, miss => results[misses[miss]] = PluginMetadataReader.Inspect(
+            candidates[misses[miss]], ceiling));
 
         ScannedFile[] files = new ScannedFile[results.Length];
         for (int index = 0; index < results.Length; index++)
@@ -288,12 +312,14 @@ internal sealed class PluginScanner
         }
 
         // A size marker, or a blob of a cached row above the current ceiling: the limit decides, never the cache.
-        // The sentence names the ceiling this scan decided with, not a second read of the live limit (it may change meanwhile);
+        // The sentence names the ceiling this scan decided with, not a second read of the live limit (it may change
+        // meanwhile);
         // a hit means the ceiling is finite, so it is a value and never off.
         long largest = _LargestOverCeiling(file, entry, ceiling);
         if (largest >= 0)
         {
-            return Row(PluginState.Failed, _Texts.MetadataSize(Path.GetFileName(file.Path), largest, LimitValue.Of(ceiling)));
+            return Row(PluginState.Failed, _Texts.MetadataSize(Path.GetFileName(file.Path), largest, LimitValue.Of(
+                ceiling)));
         }
 
         if (entry.EntryProblem is not null || entry.HostProblem is not null)
@@ -314,7 +340,8 @@ internal sealed class PluginScanner
         HostRequirement? requirement = null;
         if (entry.HostMinimum is not null)
         {
-            if (!_TryRequirement(entry.HostMinimum, entry.HostMaximumExclusive, out HostRequirement found, out string? hostProblem))
+            if (!_TryRequirement(entry.HostMinimum, entry.HostMaximumExclusive, out HostRequirement found,
+                out string? hostProblem))
             {
                 return Row(PluginState.Skipped, hostProblem, valid: true);
             }
@@ -325,13 +352,15 @@ internal sealed class PluginScanner
         string requiresHost = requirement?.ToString() ?? string.Empty;
         if (defined.Count == 0)
         {
-            return new ScanRow(new ScannedPlugin(Identity(true, requiresHost), file.Path, PluginState.Skipped, _Matcher.SkipReason(unknown), null), null);
+            return new ScanRow(new ScannedPlugin(Identity(true, requiresHost), file.Path, PluginState.Skipped, _Matcher
+                .SkipReason(unknown), null), null);
         }
 
         if (file.LicenseProblem is not null)
         {
             return new ScanRow(
-                new ScannedPlugin(Identity(true, requiresHost), file.Path, PluginState.Failed, "license inventory unreadable: " + file.LicenseProblem, null),
+                new ScannedPlugin(Identity(true, requiresHost), file.Path, PluginState.Failed, "license inventory unreadable: " + file.LicenseProblem,
+                    null),
                 null);
         }
 
@@ -340,7 +369,8 @@ internal sealed class PluginScanner
     }
 
     /// <summary>
-    /// The largest metadata size of an entry and its file that is above the ceiling (a size marker of the reader counts too);
+    /// The largest metadata size of an entry and its file that is above the ceiling (a size marker of the reader counts
+    /// too);
     /// -1 when none is.
     /// </summary>
     /// <param name="file">The file.</param>
@@ -349,7 +379,8 @@ internal sealed class PluginScanner
     /// <returns>The size, or -1.</returns>
     private static long _LargestOverCeiling(ScannedFile file, ScannedEntry entry, long ceiling)
     {
-        long largest = Math.Max(Math.Max(entry.EntryBlobSize, entry.HostBlobSize), Math.Max(file.VersionSize, file.LicenseSize));
+        long largest = Math.Max(Math.Max(entry.EntryBlobSize, entry.HostBlobSize), Math.Max(file.VersionSize, file
+            .LicenseSize));
         largest = Math.Max(largest, Math.Max(_Marker(entry.EntryProblem), _Marker(entry.HostProblem)));
         return largest > ceiling
             ? largest
@@ -375,7 +406,8 @@ internal sealed class PluginScanner
     /// <param name="requirement">The requirement when the method returns <see langword="true"/>.</param>
     /// <param name="problem">The skip reason when it returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> for a valid requirement.</returns>
-    private static bool _TryRequirement(string minimum, string? maximum, out HostRequirement requirement, [NotNullWhen(false)] out string? problem)
+    private static bool _TryRequirement(string minimum, string? maximum, out HostRequirement requirement, [NotNullWhen(
+        false)] out string? problem)
     {
         requirement = default;
         if (!SemanticVersion.TryParse(minimum, out SemanticVersion lower))
@@ -424,7 +456,8 @@ internal sealed class PluginScanner
     private static string _SimpleName(string typeName) => typeName[(typeName.LastIndexOfAny(['.', '+']) + 1)..];
 
     /// <summary>
-    /// The candidates: a listed folder is searched for <c>*.dll</c> directly inside it, never in its subfolders; a listed file is
+    /// The candidates: a listed folder is searched for <c>*.dll</c> directly inside it, never in its subfolders; a
+    /// listed file is
     /// taken as named, whatever its extension. Each full path once, in configuration order.
     /// </summary>
     /// <param name="paths">The configured paths; relative ones resolve against the current directory.</param>
@@ -432,16 +465,20 @@ internal sealed class PluginScanner
     /// <param name="named">Receives the files that were named directly.</param>
     /// <param name="cancellationToken">Cancels between configured entries.</param>
     /// <returns>The candidates.</returns>
-    private static List<string> _EnumerateCandidates(IReadOnlyList<string> paths, List<string> missing, HashSet<string> named,
+    private static List<string> _EnumerateCandidates(IReadOnlyList<string> paths, List<string> missing,
+        HashSet<string> named,
         CancellationToken cancellationToken)
     {
         List<string> candidates = [];
         HashSet<string> seen = new(ScanCache.PathComparer);
         HashSet<string> seenMissing = new(ScanCache.PathComparer);
 
-        // Not recursive: a folder entry names the plugins directly inside it. Why: the owner wants one entry per plugin folder, so a
-        // plugin's private dependencies in a subfolder are never inspected, a deep tree costs one directory read, and a link loop
-        // or a huge unrelated tree below a listed folder cannot slow the start. IgnoreInaccessible stays (an unreadable folder
+        // Not recursive: a folder entry names the plugins directly inside it. Why: the owner wants one entry per plugin
+        // folder, so a
+        // plugin's private dependencies in a subfolder are never inspected, a deep tree costs one directory read, and a
+        // link loop
+        // or a huge unrelated tree below a listed folder cannot slow the start. IgnoreInaccessible stays (an unreadable
+        // folder
         // is skipped, not fatal); AttributesToSkip = 0 stays (a hidden plugin folder still works).
         EnumerationOptions options = new()
         {
@@ -471,10 +508,13 @@ internal sealed class PluginScanner
 
             if (Directory.Exists(full))
             {
-                FileSystemEnumerable<string> files = new(full, static (ref FileSystemEntry file) => file.ToFullPath(), options)
+                FileSystemEnumerable<string> files = new(full, static (ref FileSystemEntry file) => file.ToFullPath(),
+                    options)
                 {
-                    // A subfolder named like a dll is a directory, not a candidate; a file that is a reparse point (a cloud
-                    // placeholder) stays a candidate. With no recursion there is no recursion predicate and no link loop to end.
+                    // A subfolder named like a dll is a directory, not a candidate; a file that is a reparse point (a
+                    // cloud
+                    // placeholder) stays a candidate. With no recursion there is no recursion predicate and no link
+                    // loop to end.
                     ShouldIncludePredicate = static (ref FileSystemEntry file) =>
                         !file.IsDirectory && file.FileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase),
                 };

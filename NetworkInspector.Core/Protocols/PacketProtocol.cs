@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Protocols;
 
@@ -47,10 +48,12 @@ internal sealed class PacketProtocol : IProtocol
     /// <summary>The <c>packet.timestamp</c> field: the capture time of the frame.</summary>
     private FieldId _TimestampFieldId;
 
-    /// <summary>The <c>packet.frame_source_id</c> field: the capture interface or source that delivered the frame.</summary>
+    /// <summary>The <c>packet.frame_source_id</c> field: the capture interface or source that delivered the
+    /// frame.</summary>
     private FieldId _FrameSourceIdFieldId;
 
-    /// <summary>The <c>packet.info</c> field: the lazy summary line that sub-protocols fill through the packet info setters.</summary>
+    /// <summary>The <c>packet.info</c> field: the lazy summary line that sub-protocols fill through the packet info
+    /// setters.</summary>
     private FieldId _InfoFieldId;
 
     /// <summary>The <c>packet.unparsed_data</c> field: the trailing bytes the frame protocol did not consume.</summary>
@@ -81,7 +84,8 @@ internal sealed class PacketProtocol : IProtocol
     /// </summary>
     /// <param name="builder">The builder that registers the fields and index groups.</param>
     /// <param name="protocolId">The id this protocol received; the owner of the registered fields.</param>
-    /// <remarks>Runs once per stack build, before any parse; <see cref="Parse"/> reads the stored ids without further checks.</remarks>
+    /// <remarks>Runs once per stack build, before any parse; <see cref="Parse"/> reads the stored ids without further
+    /// checks.</remarks>
     internal void RegisterWith(IStackBuilder builder, ProtocolId protocolId)
     {
         _PacketGroupId = builder.GetOrCreateIndexGroup(_PacketIndexGroup);
@@ -120,7 +124,8 @@ internal sealed class PacketProtocol : IProtocol
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
         Packet packet = parentField.Packet;
-        Stack stack = context.Stack!; // Invariant: the packet protocol is only called by Packet, which always passes its stack.
+        Stack stack = context
+            .Stack!; // Invariant: the packet protocol is only called by Packet, which always passes its stack.
 
         // Record index group presence for cross-packet indexing (no-op when the parse has no index).
         context.RecordGroupPresence(_PacketGroupId);
@@ -196,14 +201,19 @@ internal sealed class PacketProtocol : IProtocol
             }
         }
 
-        // The tree can be at the regular field limit here: a dissector hit it and its error was recorded above. The two trailing
-        // fields of this protocol must then not throw. A throw would leave Parse and reach the outer guard of the parse, which
-        // treats it as an aborted parse and rolls back the index entry of a packet that was parsed. Rejected: reserving two more
-        // slots below the limit for every packet (it would lower the capacity of all packets for a rare case). Residual: such a
+        // The tree can be at the regular field limit here: a dissector hit it and its error was recorded above. The two
+        // trailing
+        // fields of this protocol must then not throw. A throw would leave Parse and reach the outer guard of the
+        // parse, which
+        // treats it as an aborted parse and rolls back the index entry of a packet that was parsed. Rejected: reserving
+        // two more
+        // slots below the limit for every packet (it would lower the capacity of all packets for a rare case).
+        // Residual: such a
         // packet has no packet.info field; Packet.Info falls back to InfoLazy.
         try
         {
-            // Keep the bytes the frame protocol left over (only after a successful dispatch: after an error the consumed
+            // Keep the bytes the frame protocol left over (only after a successful dispatch: after an error the
+            // consumed
             // count is unknown, so no tail can be derived). The slice shares the frame memory, no copy.
             if (frameSucceeded && frameConsumed < data.Length)
             {
@@ -218,10 +228,12 @@ internal sealed class PacketProtocol : IProtocol
             // Sub-protocols set Packet.InfoLazy (a LazyString) via SetPacketInfo during parsing.
             // The LazyString is stored boxed in the field value (a heap-resident reference), so its factory is not
             // evaluated here: the summary text is built only on first access via Packet.Info,
-            // TryGetFieldValue("packet.info"), or any exporter that reads the field value, and packets whose info is never
+            // TryGetFieldValue("packet.info"), or any exporter that reads the field value, and packets whose info is
+            // never
             // read never pay for the string. The boxed LazyString caches the result in-heap, so all copies of the
             // FieldValueData share one factory invocation.
-            // The storage index is recorded so Packet.Info can read the field directly; in Skip mode this is a no-op and
+            // The storage index is recorded so Packet.Info can read the field directly; in Skip mode this is a no-op
+            // and
             // Info falls back to Packet.InfoLazy.
             if (emitFields && packet.WantsProducedField(_InfoFieldId))
             {
@@ -235,7 +247,8 @@ internal sealed class PacketProtocol : IProtocol
             packet.RecordCaughtError(0, Packet.BuildCaughtExceptionText(ex, stack.IncludeExceptionStackTrace));
         }
 
-        // The packet protocol accounts for the whole buffer: the unconsumed tail (if any) is stored as packet.unparsed_data
+        // The packet protocol accounts for the whole buffer: the unconsumed tail (if any) is stored as
+        // packet.unparsed_data
         // above and dispatch errors are stored as packet.error fields, so the full length is reported as consumed.
         return data.Length;
     }

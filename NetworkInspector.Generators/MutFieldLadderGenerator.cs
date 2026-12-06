@@ -1,20 +1,29 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators;
 
 /// <summary>
-/// Roslyn incremental source generator for the typed custom-text overloads of <c>MutField</c>: for the partial struct marked with
-/// <c>[CustomTextLadders]</c> it emits <c>AppendWithCustomText</c>, <c>PrependWithCustomText</c>, <c>InsertAfterWithCustomText</c>,
-/// and the <c>Lazy</c> forms of the three, each for 1 to 9 text parts (81 overloads including the explicit-input lazy forms).
+/// Roslyn incremental source generator for the typed custom-text overloads of <c>MutField</c>: for the partial struct
+/// marked with
+/// <c>[CustomTextLadders]</c> it emits <c>AppendWithCustomText</c>, <c>PrependWithCustomText</c>,
+/// <c>InsertAfterWithCustomText</c>,
+/// and the <c>Lazy</c> forms of the three, each for 1 to 9 text parts (81 overloads including the explicit-input lazy
+/// forms).
 /// <para>
-/// <b>Why generated:</b> every overload follows one template (ask the packet whether anyone reads the text; if not, call the plain
-/// method; otherwise capture the parts as a value tuple and defer the formatting with <c>LazyString.FormatLazy</c> and a static
-/// lambda). Written by hand it was 54 bodies of about 1 700 lines that a maintainer had to keep in step; here a new arity or a fix
-/// lands in one template. The overloads exist as an arity ladder instead of a <c>params</c> array because a params array allocates
+/// <b>Why generated:</b> every overload follows one template (ask the packet whether anyone reads the text; if not,
+/// call the plain
+/// method; otherwise capture the parts as a value tuple and defer the formatting with <c>LazyString.FormatLazy</c> and
+/// a static
+/// lambda). Written by hand it was 54 bodies of about 1 700 lines that a maintainer had to keep in step; here a new
+/// arity or a fix
+/// lands in one template. The overloads exist as an arity ladder instead of a <c>params</c> array because a params
+/// array allocates
 /// on every call and boxes value-type arguments before the packet could say that nobody reads the text.
 /// </para>
 /// <para>
-/// Thread safety: stateless; the pipeline value is an immutable record, so several instances may run in one compiler invocation.
+/// Thread safety: stateless; the pipeline value is an immutable record, so several instances may run in one compiler
+/// invocation.
 /// </para>
 /// </summary>
 [Generator(LanguageNames.CSharp)]
@@ -22,7 +31,8 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
 {
     #region Constants
 
-    /// <summary>Fully-qualified metadata name of the marker attribute, used with <c>ForAttributeWithMetadataName</c>.</summary>
+    /// <summary>Fully-qualified metadata name of the marker attribute, used with
+    /// <c>ForAttributeWithMetadataName</c>.</summary>
     private const string _FqnAttribute = "NetworkInspector.Core.Fields.CustomTextLaddersAttribute";
 
     /// <summary>The number of text parts of the largest overload; the smallest has one.</summary>
@@ -81,7 +91,8 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
     #region Pipeline
 
     /// <summary>
-    /// Initializes the incremental pipeline: <c>ForAttributeWithMetadataName</c> finds the marked struct, so the extraction runs
+    /// Initializes the incremental pipeline: <c>ForAttributeWithMetadataName</c> finds the marked struct, so the
+    /// extraction runs
     /// only when that struct changes, and the output depends on nothing else.
     /// </summary>
     /// <param name="context">The initialization context of the generator.</param>
@@ -103,7 +114,8 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
 
     /// <summary>Reads what the generated partial declaration must repeat from the marked struct.</summary>
     /// <param name="symbol">The marked struct.</param>
-    /// <returns>The immutable description of the struct; no symbol or syntax node is kept, so the cache does not root the compilation.</returns>
+    /// <returns>The immutable description of the struct; no symbol or syntax node is kept, so the cache does not root
+    /// the compilation.</returns>
     private static LadderTarget _Extract(INamedTypeSymbol symbol) => new(
         symbol.ContainingNamespace.ToDisplayString(),
         symbol.Name,
@@ -164,14 +176,16 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
     /// <param name="sb">The writer.</param>
     /// <param name="kind">The overload family.</param>
     /// <param name="arity">The number of text parts, 1 to <see cref="_MaxArity"/>.</param>
-    /// <param name="explicitInput">Whether to forward a separate input value and shared state to the lazy callback.</param>
+    /// <param name="explicitInput">Whether to forward a separate input value and shared state to the lazy
+    /// callback.</param>
     private static void _EmitOverload(StringBuilder sb, Kind kind, int arity, bool explicitInput)
     {
         string name = kind.Method + "WithCustomText";
         bool carriesRemarks = !kind.Lazy && kind.Method == "Append" && arity == 1;
         _EmitDocumentation(sb, kind, arity, carriesRemarks, explicitInput);
 
-        // Signature: the type parameters T0..Tn-1, the field id and value, the parts, and the populator of a lazy family.
+        // Signature: the type parameters T0..Tn-1, the field id and value, the parts, and the populator of a lazy
+        // family.
         sb.Append("    public readonly global::NetworkInspector.Core.Fields.MutField ");
         sb.Append(name);
         sb.Append('<');
@@ -211,8 +225,10 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
         sb.AppendLine("        }");
         sb.AppendLine();
 
-        // Step 2: capture the parts as one value tuple (one part: the part itself) and defer the formatting. The formatter is a
-        // static lambda: no closure, no per-call delegate; the parts are joined without separators in the invariant culture.
+        // Step 2: capture the parts as one value tuple (one part: the part itself) and defer the formatting. The
+        // formatter is a
+        // static lambda: no closure, no per-call delegate; the parts are joined without separators in the invariant
+        // culture.
         sb.AppendLine("        global::NetworkInspector.Core.Fields.LazyString text = global::NetworkInspector.Core.Fields.LazyString.FormatLazy(");
         sb.AppendLine(Invariant($"            {_State(arity)},"));
         sb.AppendLine(
@@ -234,7 +250,8 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
             return "arg0";
         }
 
-        return "(" + string.Join(", ", Enumerable.Range(0, arity).Select(static i => "arg" + i.ToString(CultureInfo.InvariantCulture))) + ")";
+        return "(" + string.Join(", ", Enumerable.Range(0, arity).Select(static i => "arg" + i.ToString(CultureInfo
+            .InvariantCulture))) + ")";
     }
 
     /// <summary>The interpolated-string body that joins the parts without separators.</summary>
@@ -247,7 +264,8 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
             return "{s}";
         }
 
-        return string.Concat(Enumerable.Range(1, arity).Select(static i => "{s.Item" + i.ToString(CultureInfo.InvariantCulture) + "}"));
+        return string.Concat(Enumerable.Range(1, arity).Select(static i => "{s.Item" + i.ToString(CultureInfo.InvariantCulture)
+            + "}"));
     }
 
     /// <summary>Emits the XML documentation of one overload.</summary>
@@ -258,7 +276,8 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
     /// Whether this overload holds the remarks that every other overload inherits (the first of the append family).
     /// </param>
     /// <param name="explicitInput">Whether the overload carries explicit callback input and shared state.</param>
-    private static void _EmitDocumentation(StringBuilder sb, Kind kind, int arity, bool carriesRemarks, bool explicitInput)
+    private static void _EmitDocumentation(StringBuilder sb, Kind kind, int arity, bool carriesRemarks,
+        bool explicitInput)
     {
         string parts = arity == 1
             ? "1 part"

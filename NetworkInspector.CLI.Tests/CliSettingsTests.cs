@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary>The settings command: plugin settings across runs, listing, scopes and groups, reset, stored values, and errors.</summary>
+/// <summary>The settings command: plugin settings across runs, listing, scopes and groups, reset, stored values, and
+/// errors.</summary>
 internal sealed class CliSettingsTests
 {
     #region Helpers
 
     private const string _TestPluginsName = "NetworkInspector.Plugins.Tests.TestPlugins";
 
-    /// <summary>Every file of the application and profile folders with its bytes, so tests can prove that nothing changed.</summary>
+    /// <summary>Every file of the application and profile folders with its bytes, so tests can prove that nothing
+    /// changed.</summary>
     private static Dictionary<string, byte[]> _SettingsFiles(string settingsBase)
     {
         Dictionary<string, byte[]> files = new(StringComparer.Ordinal);
@@ -55,7 +58,8 @@ internal sealed class CliSettingsTests
         await Assert.That(result.Exit).IsEqualTo(1);
         await Assert.That(result.ErrorMessages).IsEquivalentTo([expected], CollectionOrdering.Matching);
         Dictionary<string, byte[]> after = _SettingsFiles(sandbox.Base);
-        await Assert.That(after.Keys.Order().ToArray()).IsEquivalentTo(before.Keys.Order().ToArray(), CollectionOrdering.Matching);
+        await Assert.That(after.Keys.Order().ToArray()).IsEquivalentTo(before.Keys.Order().ToArray(), CollectionOrdering
+            .Matching);
         foreach (KeyValuePair<string, byte[]> file in before)
         {
             await Assert.That(after[file.Key].SequenceEqual(file.Value)).IsTrue();
@@ -115,15 +119,18 @@ internal sealed class CliSettingsTests
         await Assert.That(list.OutLines).Contains("application  plugins.startTimeout  Limit  2 min");
         await Assert.That(list.OutLines).Contains("application  sample.greeting  String  Hello from Sample.Protocol");
         await Assert.That(list.OutLines).Contains("profile  tcp.relative_sequence_numbers  Bool  true");
-        await Assert.That(application.OutLines.All(static line => line.StartsWith("application  ", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(application.OutLines.All(static line => line.StartsWith("application  ", StringComparison.Ordinal)))
+            .IsTrue();
         await Assert.That(tcp.OutLines.All(static line => line.StartsWith("profile  tcp.", StringComparison.Ordinal))).IsTrue();
         await Assert.That(tcp.OutLines.Length).IsGreaterThan(2);
 
         // Application entries come first; each scope is sorted by name.
         int firstProfile = Array.FindIndex(list.OutLines, static line => line.StartsWith("profile  ", StringComparison.Ordinal));
-        await Assert.That(list.OutLines[..firstProfile].All(static line => line.StartsWith("application  ", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(list.OutLines[..firstProfile].All(static line => line.StartsWith("application  ", StringComparison
+            .Ordinal))).IsTrue();
         string[] applicationNames = [.. list.OutLines[..firstProfile].Select(static line => line.Split("  ")[1])];
-        await Assert.That(applicationNames).IsEquivalentTo([.. applicationNames.Order(StringComparer.Ordinal)], CollectionOrdering.Matching);
+        await Assert.That(applicationNames).IsEquivalentTo([.. applicationNames.Order(StringComparer.Ordinal)],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -182,10 +189,12 @@ internal sealed class CliSettingsTests
         using CliSandbox sandbox = new();
         await sandbox.RunAsync("settings", "set", "tcp.max_tracked_streams", "5000");
 
-        // The smallest limit is 1 KiB, so the stored file is padded with trailing white space (still valid JSON) to exceed it.
+        // The smallest limit is 1 KiB, so the stored file is padded with trailing white space (still valid JSON) to
+        // exceed it.
         File.AppendAllText(Path.Combine(sandbox.Base, "default", "tcp.json"), new string(' ', 2048));
 
-        // A limit below the size of the file: Load skips it with a warning, and the stored flag must not read it either.
+        // A limit below the size of the file: Load skips it with a warning, and the stored flag must not read it
+        // either.
         CliResult limited = await sandbox.RunAsync("settings", "list", "--json", "--scope", "profile", "--set", "settings.maxFileSize=1KiB");
         CliResult unlimited = await sandbox.RunAsync("settings", "list", "--json", "--scope", "profile");
 
@@ -225,7 +234,8 @@ internal sealed class CliSettingsTests
         CliResult get = await sandbox.RunAsync("settings", "get", "tcp.relative_sequence_numbers", "--profile", "CAN");
 
         await Assert.That(set.Exit).IsEqualTo(0);
-        string[] changed = [.. after.Keys.Where(key => !before.TryGetValue(key, out byte[]? old) || !old.SequenceEqual(after[key]))];
+        string[] changed = [.. after.Keys.Where(key => !before.TryGetValue(key, out byte[]? old) || !old.SequenceEqual(
+            after[key]))];
         await Assert.That(changed).IsEquivalentTo(["CAN/tcp.json"], CollectionOrdering.Matching);
         JsonObject can = JsonNode.Parse(after["CAN/tcp.json"]) as JsonObject ?? throw new InvalidOperationException("not an object");
         await Assert.That(can.Count).IsEqualTo(1);
@@ -266,7 +276,8 @@ internal sealed class CliSettingsTests
         string file = Path.Combine(sandbox.Base, "CAN", "tcp.json");
 
         await sandbox.RunAsync("settings", "reset", "tcp.relative_sequence_numbers", "--profile", "CAN");
-        JsonObject afterFirst = JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? throw new InvalidOperationException("not an object");
+        JsonObject afterFirst = JsonNode.Parse(File.ReadAllText(file)) as JsonObject
+            ?? throw new InvalidOperationException("not an object");
         await sandbox.RunAsync("settings", "reset", "tcp.max_tracked_streams", "--profile", "CAN");
 
         await Assert.That(afterFirst.Count).IsEqualTo(1);
@@ -279,13 +290,15 @@ internal sealed class CliSettingsTests
     {
         using CliSandbox sandbox = new();
         await sandbox.RunAsync("profile", "create", "CAN");
-        string[] before = [.. Directory.EnumerateFileSystemEntries(Path.Combine(sandbox.Base, "CAN"), "*", SearchOption.AllDirectories)];
+        string[] before = [.. Directory.EnumerateFileSystemEntries(Path.Combine(sandbox.Base, "CAN"), "*", SearchOption
+            .AllDirectories)];
 
         CliResult reset = await sandbox.RunAsync("settings", "reset", "tcp.relative_sequence_numbers", "--profile", "CAN");
 
         await Assert.That(reset.Exit).IsEqualTo(0);
         await Assert.That(reset.OutLines).IsEquivalentTo(["tcp.relative_sequence_numbers = true (default)"], CollectionOrdering.Matching);
-        string[] after = [.. Directory.EnumerateFileSystemEntries(Path.Combine(sandbox.Base, "CAN"), "*", SearchOption.AllDirectories)];
+        string[] after = [.. Directory.EnumerateFileSystemEntries(Path.Combine(sandbox.Base, "CAN"), "*", SearchOption
+            .AllDirectories)];
         await Assert.That(after).IsEquivalentTo(before, CollectionOrdering.Matching);
     }
 
@@ -318,7 +331,8 @@ internal sealed class CliSettingsTests
         string value = new string('[', 70) + "1" + new string(']', 70);
         CliResult set = await sandbox.RunAsync("settings", "set", "sample.data", value, "--scope", "application");
         await Assert.That(set.Exit).IsEqualTo(0).Because(set.Error);
-        using JsonDocument read = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "sample.json")), new JsonDocumentOptions { MaxDepth = 100 });
+        using JsonDocument read = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "sample.json")),
+            new JsonDocumentOptions { MaxDepth = 100 });
         JsonElement item = read.RootElement.GetProperty("sample.data");
         for (int depth = 0; depth < 70; depth++)
         {

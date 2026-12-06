@@ -1,22 +1,32 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure.TsharkUat;
 
 /// <summary>
-/// Writes the external dissector's SOME/IP configuration tables (parameter lists, base types, strings, arrays, structures, unions,
-/// enumerations and bitfields) from a compiled SOME/IP model, so that the parser and the tool decode the same bytes under one
-/// description. Generating both sides from one configuration removes the hand-maintained duplicate that would otherwise drift.
+/// Writes the external dissector's SOME/IP configuration tables (parameter lists, base types, strings, arrays,
+/// structures, unions,
+/// enumerations and bitfields) from a compiled SOME/IP model, so that the parser and the tool decode the same bytes
+/// under one
+/// description. Generating both sides from one configuration removes the hand-maintained duplicate that would otherwise
+/// drift.
 /// <para>
-/// <b>One definition per usage.</b> The tool names a value by the filter string of the table row that declares it, so a type that is
-/// used at two places would give two values the same name. The parser names a value by its usage site. The generator therefore writes
+/// <b>One definition per usage.</b> The tool names a value by the filter string of the table row that declares it, so a
+/// type that is
+/// used at two places would give two values the same name. The parser names a value by its usage site. The generator
+/// therefore writes
 /// a fresh copy of every type for every site; each leaf gets its own filter string (<c>f1</c>, <c>f2</c>, ...) and
-/// <see cref="FilterOf"/> maps the registered name of the parser's site to it. The elements of an array share the filter string of the
+/// <see cref="FilterOf"/> maps the registered name of the parser's site to it. The elements of an array share the
+/// filter string of the
 /// array, which is how the tool names them; the parser's element site maps to the same filter.
 /// </para>
 /// <para>
-/// <b>Mapping of the model.</b> A bool becomes an unsigned 8-bit number (the tool has no boolean), a lookup table becomes an
-/// enumeration over the base type, an alias is resolved by the model, lengths are written in bits (the model counts bytes), a TLV
-/// list or structure sets the tool's extension flag and numbers its members by data id, a union lists its alternatives by selector.
+/// <b>Mapping of the model.</b> A bool becomes an unsigned 8-bit number (the tool has no boolean), a lookup table
+/// becomes an
+/// enumeration over the base type, an alias is resolved by the model, lengths are written in bits (the model counts
+/// bytes), a TLV
+/// list or structure sets the tool's extension flag and numbers its members by data id, a union lists its alternatives
+/// by selector.
 /// A UUID has no counterpart in the tool and throws, so a fixture never silently loses a value.
 /// </para>
 /// <para><b>Thread-safety:</b> an instance is built and read by one test; static helpers are stateless.</para>
@@ -56,16 +66,19 @@ internal sealed class TsharkSomeIpUatProfile
     internal bool HasFilter(string registeredName) => _FilterByName.ContainsKey(registeredName);
 
     /// <summary>
-    /// Creates the profile folder below <paramref name="personalRoot"/>, writes the tables of <paramref name="model"/> into it and
+    /// Creates the profile folder below <paramref name="personalRoot"/>, writes the tables of <paramref name="model"/>
+    /// into it and
     /// returns the generator (for the name map) and the folder.
     /// </summary>
     /// <param name="personalRoot">The personal configuration root of the tool for this test.</param>
     /// <param name="runId">The name of the profile folder.</param>
     /// <param name="model">The compiled model.</param>
     /// <param name="profileDirectory">The folder that the tool is run with.</param>
-    internal static TsharkSomeIpUatProfile Emit(string personalRoot, string runId, SomeIpCompiledModel model, out string profileDirectory)
+    internal static TsharkSomeIpUatProfile Emit(string personalRoot, string runId, SomeIpCompiledModel model,
+        out string profileDirectory)
     {
-        profileDirectory = TsharkPduTransportSignalMessageUatProfile.CreateProfileDirectoryUnderEphemeralPersonalDir(personalRoot, runId);
+        profileDirectory = TsharkPduTransportSignalMessageUatProfile.CreateProfileDirectoryUnderEphemeralPersonalDir(
+            personalRoot, runId);
         TsharkSomeIpUatProfile profile = new(model);
         profile._WriteLists();
         profile._Flush(profileDirectory);
@@ -80,8 +93,10 @@ internal sealed class TsharkSomeIpUatProfile
         {
             foreach (SomeIpMemberInfo member in service.Members.Span)
             {
-                // Request and response (and the notification of an event or a notifier): the tool keys a list by message type.
-                bool twoDirections = member.Kind is SomeIpMemberKind.Method or SomeIpMemberKind.FieldGetter or SomeIpMemberKind.FieldSetter;
+                // Request and response (and the notification of an event or a notifier): the tool keys a list by
+                // message type.
+                bool twoDirections = member.Kind is SomeIpMemberKind.Method or SomeIpMemberKind
+                    .FieldGetter or SomeIpMemberKind.FieldSetter;
                 if (member.In.SitesCount > 0 || member.In.IsTlv)
                 {
                     _WriteList(service, member, member.In, messageType: 0x00);
@@ -98,9 +113,11 @@ internal sealed class TsharkSomeIpUatProfile
         }
     }
 
-    private void _WriteList(SomeIpServiceInfo service, SomeIpMemberInfo member, in SomeIpParameterList list, byte messageType)
+    private void _WriteList(SomeIpServiceInfo service, SomeIpMemberInfo member, in SomeIpParameterList list,
+        byte messageType)
     {
-        // The tool numbers a sequential list by position and a TLV list by data id; the count must exceed the greatest number.
+        // The tool numbers a sequential list by position and a TLV list by data id; the count must exceed the greatest
+        // number.
         int count = list.SitesCount;
         if (list.IsTlv)
         {
@@ -135,7 +152,8 @@ internal sealed class TsharkSomeIpUatProfile
     #region Types
 
     /// <summary>
-    /// Writes the definitions of one site and everything below it. Returns the tool's type code and the id of the definition.
+    /// Writes the definitions of one site and everything below it. Returns the tool's type code and the id of the
+    /// definition.
     /// </summary>
     private (int Type, uint Id) _EmitSite(SomeIpUsageSite site, in SomeIpTransformation transform)
     {
@@ -183,7 +201,8 @@ internal sealed class TsharkSomeIpUatProfile
             _ => throw new NotSupportedException(Invariant($"The primitive {type.Primitive} of '{site.RegisteredName}' has no counterpart in the tool.")),
         };
         uint id = _NewId();
-        _ = _BaseTypes.AppendLine(string.Join(',', _Hex(id), _Text(site.RegisteredName), _Text(name), _Bool(!type.LittleEndian), _Dec(bits), _Dec(bits)));
+        _ = _BaseTypes.AppendLine(string.Join(',', _Hex(id), _Text(site.RegisteredName), _Text(name), _Bool(!type
+            .LittleEndian), _Dec(bits), _Dec(bits)));
         if (type.Lookup is not { Count: > 0 } lookup)
         {
             return (_TypeBase, id);
@@ -194,7 +213,8 @@ internal sealed class TsharkSomeIpUatProfile
         foreach (KeyValuePair<long, string> pair in lookup.OrderBy(static p => p.Key))
         {
             _ = _Enums.AppendLine(string.Join(
-                ',', _Hex(enumId), _Text(site.RegisteredName), _Dec(_TypeBase), _Hex(id), _Dec(lookup.Count), _Hex64((ulong)pair.Key), _Text(pair.Value)));
+                ',', _Hex(enumId), _Text(site.RegisteredName), _Dec(_TypeBase), _Hex(id), _Dec(lookup.Count), _Hex64(
+                    (ulong)pair.Key), _Text(pair.Value)));
         }
 
         return (_TypeEnum, enumId);
@@ -391,7 +411,8 @@ internal sealed class TsharkSomeIpUatProfile
     }
 
     private static void _Write(string directory, string fileName, StringBuilder rows) =>
-        File.WriteAllText(Path.Combine(directory, fileName), rows.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.WriteAllText(Path.Combine(directory, fileName), rows.ToString(), new UTF8Encoding(
+            encoderShouldEmitUTF8Identifier: false));
 
     private uint _NewId() => (uint)_NextId++;
 
@@ -409,7 +430,8 @@ internal sealed class TsharkSomeIpUatProfile
 
     private static string _Hex(uint value) => TsharkCsvUat.UatQuoted(TsharkCsvUat.Hex32Upper(value));
 
-    private static string _Hex64(ulong value) => TsharkCsvUat.UatQuoted(value.ToString("X16", CultureInfo.InvariantCulture));
+    private static string _Hex64(ulong value) => TsharkCsvUat.UatQuoted(value.ToString("X16", CultureInfo
+        .InvariantCulture));
 
     private static string _Dec(int value) => TsharkCsvUat.UatQuoted(value);
 

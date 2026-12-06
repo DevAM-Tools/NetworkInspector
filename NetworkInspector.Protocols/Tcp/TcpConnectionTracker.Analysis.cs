@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
-// Per-segment analysis. The part of the tracker that answers "what is unusual about this segment": it runs the checks in
+// Per-segment analysis. The part of the tracker that answers "what is unusual about this segment": it runs the checks
+// in
 // the order below and updates the flow state exactly once, after all checks.
 internal sealed partial class TcpConnectionTracker
 {
@@ -15,20 +17,28 @@ internal sealed partial class TcpConnectionTracker
     /// <remarks>
     /// <para>
     /// <b>Order is critical.</b> The sequence, ACK, window and next-sequence state of a flow is updated only in
-    /// <see cref="_UpdateFlowState"/>, so each check compares the segment against the state <i>before</i> it, and some checks
+    /// <see cref="_UpdateFlowState"/>, so each check compares the segment against the state <i>before</i> it, and some
+    /// checks
     /// depend on the result of an earlier one:
     /// </para>
     /// <list type="number">
     /// <item>Handshake facts (ISN, window scale, initiator, server port) and the initial round trip.</item>
-    /// <item>Forward checks (<see cref="_ClassifyForward"/>): zero window probe first (a hit skips the rest), zero window,
+    /// <item>
+    /// Forward checks (<see cref="_ClassifyForward"/>): zero window probe first (a hit skips the rest), zero window,
     /// lost segment, keep-alive, window update, window full, keep-alive ACK, probe ACK, duplicate ACK.</item>
     /// <item>ACK of bytes that were never captured.</item>
-    /// <item>Retransmission family: spurious, fast, out-of-order, plain retransmission (<see cref="_ClassifyRetransmission"/>).</item>
-    /// <item>State update, then this ACK is applied to the peer's unacked list (round trip, acknowledged packet).</item>
+    /// <item>
+    /// Retransmission family: spurious, fast, out-of-order, plain retransmission
+    /// (<see cref="_ClassifyRetransmission"/>).
+    /// </item>
+    /// <item>
+    /// State update, then this ACK is applied to the peer's unacked list (round trip, acknowledged packet).
+    /// </item>
     /// <item>Bytes in flight, completeness, connection phase, timing, window values.</item>
     /// </list>
     /// <para>
-    /// Static because all state lives in <paramref name="conn"/>. The method must only run once per packet (first parse),
+    /// Static because all state lives in <paramref name="conn"/>. The method must only run once per packet (first
+    /// parse),
     /// never on a replay, because it mutates the connection.
     /// </para>
     /// </remarks>
@@ -53,7 +63,8 @@ internal sealed partial class TcpConnectionTracker
             ? TcpAnalysisFlags.ReusedPorts
             : TcpAnalysisFlags.None;
 
-        // An ACK from this side confirms that the peer's byte counts are meaningful again (a gap on the peer's side marked
+        // An ACK from this side confirms that the peer's byte counts are meaningful again (a gap on the peer's side
+        // marked
         // them as unreliable until the next acknowledgement).
         if (s.HasAck)
         {
@@ -78,7 +89,8 @@ internal sealed partial class TcpConnectionTracker
         ulong bytesInFlight = _ComputeBytesInFlight(flow, reverse, in s);
 
         // The completeness shown on a packet is the state of the conversation BEFORE that packet contributes to it: the
-        // first packet shows "nothing seen", the third handshake packet shows SYN and SYN-ACK only. This is the convention
+        // first packet shows "nothing seen", the third handshake packet shows SYN and SYN-ACK only. This is the
+        // convention
         // of the analyzers whose output users compare against (the value describes what the capture held up to the
         // previous packet), so a filter such as "tcp.completeness == 7" selects the packets after the handshake ACK.
         byte completenessBefore = conn.Completeness;
@@ -103,9 +115,11 @@ internal sealed partial class TcpConnectionTracker
     /// Records what the handshake segments tell: the initial sequence number and window scale of each direction, which
     /// direction opened the connection and which port is the server's.
     /// </summary>
-    private static void _TrackHandshake(TcpConnectionState conn, TcpFlowState flow, TcpFlowState reverse, in TcpSegmentView s)
+    private static void _TrackHandshake(TcpConnectionState conn, TcpFlowState flow, TcpFlowState reverse,
+        in TcpSegmentView s)
     {
-        // The first SYN of each direction fixes that direction's initial sequence number (used for relative numbers) and its
+        // The first SYN of each direction fixes that direction's initial sequence number (used for relative numbers)
+        // and its
         // window scale. Later SYNs (a retransmitted handshake) do not overwrite them.
         if (s.Syn && !flow.IsnSet)
         {
@@ -114,9 +128,12 @@ internal sealed partial class TcpConnectionTracker
             _NegotiateWindowScale(flow, reverse, in s);
         }
 
-        // Relative numbers count from a base per direction. With the SYN captured the base is its sequence number (the SYN
-        // itself reads 0). Without it (a connection joined mid-stream) the base is one before the first number seen, so the
-        // first segment reads 1; the base of the peer is derived the same way from the acknowledgement number, which names
+        // Relative numbers count from a base per direction. With the SYN captured the base is its sequence number (the
+        // SYN
+        // itself reads 0). Without it (a connection joined mid-stream) the base is one before the first number seen, so
+        // the
+        // first segment reads 1; the base of the peer is derived the same way from the acknowledgement number, which
+        // names
         // the next byte the peer is expected to send. Both are fixed at first sight and never move again.
         if (!flow.RelativeBaseSet)
         {
@@ -157,12 +174,14 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// Decides the window scale of both directions from the SYN options. Scaling applies only when BOTH SYNs carry the Window
+    /// Decides the window scale of both directions from the SYN options. Scaling applies only when BOTH SYNs carry the
+    /// Window
     /// Scale option (RFC 7323 section 2.2), so the SYN-ACK can switch a direction that looked scaled after the SYN to
     /// "no scaling".
     /// </summary>
     /// <remarks>
-    /// Values: <c>-2</c> no scaling, <c>0..14</c> the shift count; <c>-1</c> (unknown) is the initial state of a flow whose
+    /// Values: <c>-2</c> no scaling, <c>0..14</c> the shift count; <c>-1</c> (unknown) is the initial state of a flow
+    /// whose
     /// SYN was not captured. A pure SYN without the option already means "no scaling" for its sender.
     /// </remarks>
     private static void _NegotiateWindowScale(TcpFlowState flow, TcpFlowState reverse, in TcpSegmentView s)
@@ -191,8 +210,10 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// Measures the initial round trip once per connection: from the most recent pure SYN to the first data-less ACK (the
-    /// third handshake packet). A negative delta (out-of-order timestamps) is not recorded. Returns the connection's value on
+    /// Measures the initial round trip once per connection: from the most recent pure SYN to the first data-less ACK
+    /// (the
+    /// third handshake packet). A negative delta (out-of-order timestamps) is not recorded. Returns the connection's
+    /// value on
     /// every packet after the measurement, so each packet of the conversation can show it.
     /// </summary>
     private static double _MeasureInitialRtt(TcpConnectionState conn, in TcpSegmentView s)
@@ -218,24 +239,29 @@ internal sealed partial class TcpConnectionTracker
     #region Forward checks
 
     /// <summary>
-    /// Runs the checks that look only at this segment and the flow state before it: zero window probe, zero window, lost
+    /// Runs the checks that look only at this segment and the flow state before it: zero window probe, zero window,
+    /// lost
     /// segment, keep-alive, window update, window full, keep-alive ACK, zero window probe ACK and duplicate ACK.
     /// </summary>
     /// <remarks>
     /// A zero window probe, a keep-alive ACK and a zero window probe ACK end the checks early: what they are is already
-    /// decided, and treating them as a duplicate ACK or a window update as well would double-report one event. The duplicate
+    /// decided, and treating them as a duplicate ACK or a window update as well would double-report one event. The
+    /// duplicate
     /// ACK counter is maintained either way (see the end of the method).
     /// </remarks>
     private static uint _ClassifyForward(
-        TcpFlowState flow, TcpFlowState reverse, in TcpSegmentView s, ref TcpAnalysisFlags flags, out int dupAckPacketId)
+        TcpFlowState flow, TcpFlowState reverse, in TcpSegmentView s, ref TcpAnalysisFlags flags,
+            out int dupAckPacketId)
     {
         uint dupAckNum = 0;
         dupAckPacketId = -1;
         bool skipForward = false;
 
-        // Zero window probe: exactly one byte at the next sequence number into a window the peer advertised as zero. It is
+        // Zero window probe: exactly one byte at the next sequence number into a window the peer advertised as zero. It
+        // is
         // checked first because the probe is neither new data nor a retransmission.
-        if (s.PayloadLength == 1 && s.IsPlain && flow.Seen && s.Seq == flow.NextSeq && reverse.Seen && reverse.LastWindow == 0)
+        if (s.PayloadLength == 1 && s.IsPlain && flow.Seen && s.Seq == flow.NextSeq && reverse.Seen && reverse
+            .LastWindow == 0)
         {
             flags |= TcpAnalysisFlags.ZeroWindowProbe;
             skipForward = true;
@@ -243,14 +269,16 @@ internal sealed partial class TcpConnectionTracker
 
         if (!skipForward)
         {
-            // Zero window: the advertised window of this segment is zero (not on SYN/FIN/RST, where the window carries no
+            // Zero window: the advertised window of this segment is zero (not on SYN/FIN/RST, where the window carries
+            // no
             // flow control meaning).
             if (s.Window == 0 && s.IsPlain)
             {
                 flags |= TcpAnalysisFlags.ZeroWindow;
             }
 
-            // Lost segment: any non-RST segment that starts beyond the end of the data seen so far; the bytes in between
+            // Lost segment: any non-RST segment that starts beyond the end of the data seen so far; the bytes in
+            // between
             // were not captured. Bytes in flight cannot be trusted until the peer acknowledges again.
             if (flow.Seen && _IsSequenceAfter(s.Seq, flow.NextSeq) && !s.Rst)
             {
@@ -272,7 +300,8 @@ internal sealed partial class TcpConnectionTracker
                 flags |= TcpAnalysisFlags.WindowUpdate;
             }
 
-            // Window full: the data reaches the right edge of the window the peer advertised. Needs a known scale, because
+            // Window full: the data reaches the right edge of the window the peer advertised. Needs a known scale,
+            // because
             // the edge is computed with the peer's shift; before the peer's first ACK or without scaling the window is
             // unscaled. The shift is at most 14, so a 16-bit window shifted in a uint cannot overflow.
             if (s.PayloadLength > 0 && reverse.Seen && reverse.WindowScale != -1 && s.IsPlain)
@@ -295,8 +324,10 @@ internal sealed partial class TcpConnectionTracker
                 skipForward = true;
             }
 
-            // Zero window probe ACK: the peer answers a probe and keeps the window at zero. It repeats the ACK number or
-            // advances it by one when the peer consumed the probe byte; the peer's next sequence number then moves with it.
+            // Zero window probe ACK: the peer answers a probe and keeps the window at zero. It repeats the ACK number
+            // or
+            // advances it by one when the peer consumed the probe byte; the peer's next sequence number then moves with
+            // it.
             if (!skipForward && s.PayloadLength == 0 && s.Window == 0 && s.Window == flow.LastWindow && flow.Seen
                 && s.Seq == flow.NextSeq && (s.AckNumber == flow.LastAck || s.AckNumber == flow.LastAck + 1)
                 && (reverse.LastSegmentFlags & TcpAnalysisFlags.ZeroWindowProbe) != 0 && s.IsPlain)
@@ -311,8 +342,10 @@ internal sealed partial class TcpConnectionTracker
                 skipForward = true;
             }
 
-            // Duplicate ACK: same sequence, ACK number and window as the previous segment of this direction, no data. The
-            // sequence test keeps a data segment with the same ACK number from counting as a duplicate (data resets nothing).
+            // Duplicate ACK: same sequence, ACK number and window as the previous segment of this direction, no data.
+            // The
+            // sequence test keeps a data segment with the same ACK number from counting as a duplicate (data resets
+            // nothing).
             if (!skipForward && s.PayloadLength == 0 && s.Window != 0 && s.Window == flow.LastWindow && flow.Seen
                 && s.Seq == flow.NextSeq && s.AckNumber == flow.LastAck && s.IsPlain)
             {
@@ -323,7 +356,8 @@ internal sealed partial class TcpConnectionTracker
             }
         }
 
-        // The duplicate counter resets only when the acknowledgement number moves. A data segment with the old ACK number in
+        // The duplicate counter resets only when the acknowledgement number moves. A data segment with the old ACK
+        // number in
         // between two duplicates must not restart the count, because the receiver keeps repeating the same hole.
         if (s.HasAck && (!flow.Seen || s.AckNumber != flow.LastAck))
         {
@@ -335,8 +369,10 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// An ACK beyond the highest end the peer is known to have sent acknowledges bytes that were never captured (common at
-    /// capture start or after a gap). When it instead repeats the probe byte consumed after a zero window probe it is only a
+    /// An ACK beyond the highest end the peer is known to have sent acknowledges bytes that were never captured (common
+    /// at
+    /// capture start or after a gap). When it instead repeats the probe byte consumed after a zero window probe it is
+    /// only a
     /// window update.
     /// </summary>
     private static void _CheckAckedLostPacket(
@@ -350,7 +386,8 @@ internal sealed partial class TcpConnectionTracker
         if (s.AckNumber == flow.LastAck + 1 && s.Seq == flow.NextSeq
             && (reverse.LastSegmentFlags & TcpAnalysisFlags.ZeroWindowProbe) != 0)
         {
-            // The window re-opens by acknowledging the probe byte: the peer's probe consumed one sequence number that its
+            // The window re-opens by acknowledging the probe byte: the peer's probe consumed one sequence number that
+            // its
             // next-sequence bookkeeping deliberately did not advance.
             reverse.NextSeq = s.AckNumber;
             reverse.MaxSeqToBeAcked = s.AckNumber;
@@ -366,30 +403,39 @@ internal sealed partial class TcpConnectionTracker
 
     #region Retransmission family
 
-    /// <summary>Segments that arrive within this time after the peer's last ACK count as a duplicate-ACK reaction (fast retransmission).</summary>
+    /// <summary>Segments that arrive within this time after the peer's last ACK count as a duplicate-ACK reaction (fast
+    /// retransmission).</summary>
     private const long _FastRetransmissionWindowNanos = 20_000_000;
 
     /// <summary>
-    /// Reordering window used when no initial round trip is known: a late segment that arrives within 3 ms of the peer's last
-    /// ACK is reordered rather than retransmitted. The value comes from the established analysis rules; with a known initial
+    /// Reordering window used when no initial round trip is known: a late segment that arrives within 3 ms of the
+    /// peer's last
+    /// ACK is reordered rather than retransmitted. The value comes from the established analysis rules; with a known
+    /// initial
     /// round trip that value is used instead, because reordering cannot be later than one round trip.
     /// </summary>
     private const long _DefaultReorderingWindowNanos = 3_000_000;
 
     /// <summary>
-    /// Decides whether a segment that starts before the end of the data already sent is a spurious retransmission, a fast
+    /// Decides whether a segment that starts before the end of the data already sent is a spurious retransmission, a
+    /// fast
     /// retransmission, reordering or a plain retransmission.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The families are not exclusive, which is what the independent dissector reports on real conversations and what the
-    /// cross-validation tests pin: a <i>spurious</i> retransmission (everything it carries was already acknowledged) is also
+    /// The families are not exclusive, which is what the independent dissector reports on real conversations and what
+    /// the
+    /// cross-validation tests pin: a <i>spurious</i> retransmission (everything it carries was already acknowledged) is
+    /// also
     /// a retransmission, and a <i>fast</i> retransmission (the answer to two duplicate ACKs) is also a retransmission.
-    /// <i>Out-of-order</i> is the one exclusive outcome: a segment that is reordering is by definition not a retransmission.
+    /// <i>Out-of-order</i> is the one exclusive outcome: a segment that is reordering is by definition not a
+    /// retransmission.
     /// </para>
     /// <para>
-    /// Precedence: the fast-retransmission test runs before the out-of-order test, so a segment that answers two duplicate
-    /// ACKs within 20 ms is never reported as reordering even though it was not sent before (the lost segment it repeats was
+    /// Precedence: the fast-retransmission test runs before the out-of-order test, so a segment that answers two
+    /// duplicate
+    /// ACKs within 20 ms is never reported as reordering even though it was not sent before (the lost segment it
+    /// repeats was
     /// not captured).
     /// </para>
     /// </remarks>
@@ -398,7 +444,8 @@ internal sealed partial class TcpConnectionTracker
     /// <param name="reverse">The peer.</param>
     /// <param name="s">The segment.</param>
     /// <param name="flags">Analysis flags; the family flags are added.</param>
-    /// <param name="rto">Time since the retransmitted data was first sent, in seconds; NaN unless a retransmission was flagged.</param>
+    /// <param name="rto">Time since the retransmitted data was first sent, in seconds; NaN unless a retransmission was
+    /// flagged.</param>
     /// <param name="rtoPacketId">The packet the timeout is measured from, or -1.</param>
     private static void _ClassifyRetransmission(
         TcpConnectionState conn,
@@ -419,7 +466,8 @@ internal sealed partial class TcpConnectionTracker
             return;
         }
 
-        // Does the segment start before the end of the data already sent? A segment of more than one byte that starts one
+        // Does the segment start before the end of the data already sent? A segment of more than one byte that starts
+        // one
         // before the next number is a keep-alive that carries new data, so it advances.
         bool seqNotAdvanced = flow.Seen && _IsSequenceBefore(s.Seq, flow.NextSeq);
         if (s.PayloadLength > 1 && flow.NextSeq - 1 == s.Seq)
@@ -439,14 +487,16 @@ internal sealed partial class TcpConnectionTracker
             flags |= TcpAnalysisFlags.SpuriousRetransmission;
         }
 
-        // Time since the peer last acknowledged. Without a peer segment there is no reference, so the time is unbounded and
+        // Time since the peer last acknowledged. Without a peer segment there is no reference, so the time is unbounded
+        // and
         // neither reordering nor fast retransmission can apply.
         long sincePeerAck = reverse.Seen && s.Nanos >= reverse.LastAckNanos
             ? s.Nanos - reverse.LastAckNanos
             : long.MaxValue;
 
         // Fast retransmission: the peer repeated the ACK for exactly this sequence number twice and the segment follows
-        // within 20 ms, so the sender reacted to the duplicate ACKs instead of waiting for its timer. It is also reported as
+        // within 20 ms, so the sender reacted to the duplicate ACKs instead of waiting for its timer. It is also
+        // reported as
         // a retransmission (below) and never as reordering.
         if (sincePeerAck < _FastRetransmissionWindowNanos && reverse.DupAckCount >= 2 && reverse.LastAck == s.Seq)
         {
@@ -457,7 +507,8 @@ internal sealed partial class TcpConnectionTracker
         }
 
         // Out-of-order: the bytes were not sent before, and the segment arrives within the reordering window. A segment
-        // that ends exactly at the next number repeats the last segment unless the last advancing segment was a pure ACK.
+        // that ends exactly at the next number repeats the last segment unless the last advancing segment was a pure
+        // ACK.
         long reorderingWindow = conn.InitialRttSet
             ? (long)(conn.InitialRttValue * 1_000_000_000.0)
             : _DefaultReorderingWindowNanos;
@@ -494,7 +545,8 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// Remembers that the bytes of this segment were sent again: the entries that cover them are marked, so the ACK that
+    /// Remembers that the bytes of this segment were sent again: the entries that cover them are marked, so the ACK
+    /// that
     /// finally acknowledges them is reported as ambiguous.
     /// </summary>
     private static void _MarkRetransmitted(TcpFlowState flow, in TcpSegmentView s)
@@ -511,7 +563,8 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// True when one unacked entry covers the whole range <c>[seq, end)</c>: the same bytes were sent before, so the segment
+    /// True when one unacked entry covers the whole range <c>[seq, end)</c>: the same bytes were sent before, so the
+    /// segment
     /// is not new data.
     /// </summary>
     private static bool _UnackedContains(TcpFlowState flow, uint seq, uint end)
@@ -534,7 +587,8 @@ internal sealed partial class TcpConnectionTracker
     #region State update
 
     /// <summary>
-    /// Overwrites the flow state with this segment's values and remembers the segment in the unacked list. After this call
+    /// Overwrites the flow state with this segment's values and remembers the segment in the unacked list. After this
+    /// call
     /// the checks of the next segment see this segment as "before".
     /// </summary>
     private static void _UpdateFlowState(TcpFlowState flow, in TcpSegmentView s, TcpAnalysisFlags flags)
@@ -542,9 +596,12 @@ internal sealed partial class TcpConnectionTracker
         bool isProbe = (flags & TcpAnalysisFlags.ZeroWindowProbe) != 0;
 
         // Remember the segment until it is acknowledged, unless the same bytes are already remembered: a repeat of a
-        // remembered segment (a retransmission, a repeated probe) keeps the FIRST transmission as the entry, so the round trip
-        // and the "acknowledges frame" reference name the original, and the bytes in flight do not count the repeat twice.
-        // The list is bounded (TcpFlowState.MaxUnacked): beyond the bound the segment is simply not remembered, which costs a
+        // remembered segment (a retransmission, a repeated probe) keeps the FIRST transmission as the entry, so the
+        // round trip
+        // and the "acknowledges frame" reference name the original, and the bytes in flight do not count the repeat
+        // twice.
+        // The list is bounded (TcpFlowState.MaxUnacked): beyond the bound the segment is simply not remembered, which
+        // costs a
         // round trip sample and an "already seen" decision, never an error.
         if ((s.PayloadLength > 0 || s.SynOrFin) && flow.UnackedCount < TcpFlowState.MaxUnacked
             && !_UnackedContains(flow, s.Seq, s.NextSeq))
@@ -552,7 +609,8 @@ internal sealed partial class TcpConnectionTracker
             _AddUnacked(flow, in s);
         }
 
-        // The next sequence number advances only for data that moves past the end seen so far. A zero window probe does not
+        // The next sequence number advances only for data that moves past the end seen so far. A zero window probe does
+        // not
         // advance it: the probe byte is not delivered, so the next real segment starts at the same number.
         bool advances = !flow.Seen || _IsSequenceAfter(s.NextSeq, flow.NextSeq);
         if (advances && !isProbe)
@@ -573,7 +631,8 @@ internal sealed partial class TcpConnectionTracker
         flow.LastWindow = s.Window;
         if (s.HasAck)
         {
-            // The ACK number is only meaningful with the ACK flag; a segment without it carries a zero or arbitrary field.
+            // The ACK number is only meaningful with the ACK flag; a segment without it carries a zero or arbitrary
+            // field.
             flow.LastAck = s.AckNumber;
             flow.LastAckNanos = s.Nanos;
         }
@@ -587,7 +646,8 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// Appends one entry to the unacked list. The array is created on the first data segment with 8 entries and doubles up to
+    /// Appends one entry to the unacked list. The array is created on the first data segment with 8 entries and doubles
+    /// up to
     /// <see cref="TcpFlowState.MaxUnacked"/>, so an idle connection owns no list.
     /// </summary>
     private static void _AddUnacked(TcpFlowState flow, in TcpSegmentView s)
@@ -595,7 +655,8 @@ internal sealed partial class TcpConnectionTracker
         TcpUnackedSegment[] list = flow.Unacked ??= new TcpUnackedSegment[8];
         if (flow.UnackedCount == list.Length)
         {
-            // Doubling is amortized O(1) per entry; the cap keeps the final size within the documented bound. The caller
+            // Doubling is amortized O(1) per entry; the cap keeps the final size within the documented bound. The
+            // caller
             // checked UnackedCount < MaxUnacked, so there is always room for one more entry.
             int newLength = Math.Min(list.Length * 2, TcpFlowState.MaxUnacked);
             Array.Resize(ref list, newLength);
@@ -613,14 +674,19 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// Applies the ACK of this segment to the PEER's unacked list: every entry the acknowledgement number covers is removed.
-    /// An acknowledgement that equals the end of an entry yields the round trip sample and the packet it acknowledges; one
+    /// Applies the ACK of this segment to the PEER's unacked list: every entry the acknowledgement number covers is
+    /// removed.
+    /// An acknowledgement that equals the end of an entry yields the round trip sample and the packet it acknowledges;
+    /// one
     /// that ends inside an entry trims the front of that entry and counts as a partial acknowledgement.
     /// </summary>
     /// <remarks>
-    /// The sample and the acknowledged packet come from the OLDEST entry the acknowledgement completes, because that is the
-    /// first transmission. An acknowledgement of an entry that was sent again is reported as ambiguous: it cannot say which
-    /// transmission it answers. The walk is linear in the live entries of the peer, which are at most the unacknowledged
+    /// The sample and the acknowledged packet come from the OLDEST entry the acknowledgement completes, because that is
+    /// the
+    /// first transmission. An acknowledgement of an entry that was sent again is reported as ambiguous: it cannot say
+    /// which
+    /// transmission it answers. The walk is linear in the live entries of the peer, which are at most the
+    /// unacknowledged
     /// window divided by the segment size.
     /// </remarks>
     private static void _AckUnacked(
@@ -685,7 +751,8 @@ internal sealed partial class TcpConnectionTracker
                 continue;
             }
 
-            // Lies completely before the acknowledgement: dropped without a sample (a cumulative acknowledgement of several
+            // Lies completely before the acknowledgement: dropped without a sample (a cumulative acknowledgement of
+            // several
             // segments reports the oldest exact one).
             reverse.UnackedBytes -= entry.NextSeq - entry.Seq;
         }
@@ -699,7 +766,8 @@ internal sealed partial class TcpConnectionTracker
 
     /// <summary>
     /// Bytes the sender has sent that the peer has not acknowledged: the sum of the unacked entries of this direction,
-    /// including this segment when it is new. Only reported for data segments, and only while the figure can be trusted (no
+    /// including this segment when it is new. Only reported for data segments, and only while the figure can be trusted
+    /// (no
     /// unacknowledged gap): a gap makes the peer's acknowledgements refer to bytes the capture does not contain.
     /// </summary>
     private static ulong _ComputeBytesInFlight(TcpFlowState flow, TcpFlowState reverse, in TcpSegmentView s)
@@ -713,7 +781,8 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// Time since the first packet of the stream and since the previous one (either direction), in seconds. NaN means "no
+    /// Time since the first packet of the stream and since the previous one (either direction), in seconds. NaN means
+    /// "no
     /// previous packet".
     /// </summary>
     private static (double TimeRelative, double TimeDelta) _ComputeTiming(TcpConnectionState conn, in TcpSegmentView s)
@@ -743,7 +812,8 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// Assembles the result: the window values of the sender and the relative sequence numbers, plus everything computed by
+    /// Assembles the result: the window values of the sender and the relative sequence numbers, plus everything
+    /// computed by
     /// the steps above.
     /// </summary>
     private static TcpAnalysisResult _BuildResult(
@@ -764,8 +834,10 @@ internal sealed partial class TcpConnectionTracker
         double timeRelative,
         double timeDelta)
     {
-        // Window values of the sender. The SYN and SYN-ACK windows are never scaled (RFC 7323 section 2.2). The factor is
-        // the multiplier when the shift is known, -1 when no SYN was captured and -2 when the handshake negotiated no scaling,
+        // Window values of the sender. The SYN and SYN-ACK windows are never scaled (RFC 7323 section 2.2). The factor
+        // is
+        // the multiplier when the shift is known, -1 when no SYN was captured and -2 when the handshake negotiated no
+        // scaling,
         // so a filter on the factor distinguishes "unknown" from "unscaled".
         int windowScaleFactor = flow.WindowScale < 0
             ? flow.WindowScale
@@ -774,9 +846,12 @@ internal sealed partial class TcpConnectionTracker
             ? (ulong)s.Window << flow.WindowScale
             : s.Window;
 
-        // Relative numbers: wire value minus the base of the sending direction (sequence) or of the peer (ack); the bases are
-        // fixed in _TrackHandshake. The uint subtraction wraps correctly modulo 2^32. The peer's base is unknown only when
-        // neither this nor an earlier segment carried an ACK (a lone SYN), and the acknowledgement number is shown raw then.
+        // Relative numbers: wire value minus the base of the sending direction (sequence) or of the peer (ack); the
+        // bases are
+        // fixed in _TrackHandshake. The uint subtraction wraps correctly modulo 2^32. The peer's base is unknown only
+        // when
+        // neither this nor an earlier segment carried an ACK (a lone SYN), and the acknowledgement number is shown raw
+        // then.
         uint relativeSeq = s.Seq;
         bool sequenceIsRelative = false;
         if (relativeSequenceNumbers && flow.RelativeBaseSet)

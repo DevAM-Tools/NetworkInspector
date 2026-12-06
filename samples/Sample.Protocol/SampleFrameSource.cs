@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
 /// Generates sample frames: frame <c>i</c> carries counter <c>startCounter + i</c>, gear <c>i % 5</c>, and speed
-/// <see cref="SampleFrameWriter.SpeedFor"/>, timestamp 2026-01-01T00:00:00Z + <c>i</c> ms. Every frame is regenerated from
+/// <see cref="SampleFrameWriter.SpeedFor"/>, timestamp 2026-01-01T00:00:00Z + <c>i</c> ms. Every frame is regenerated
+/// from
 /// its index, so random access needs no shared buffer.
 /// <para>
-/// Thread safety: <see cref="NextFrame"/> belongs to one sequential reader; <see cref="FrameById"/> and the statistics are
+/// Thread safety: <see cref="NextFrame"/> belongs to one sequential reader; <see cref="FrameById"/> and the statistics
+/// are
 /// safe from any thread after <see cref="Start"/>, because they only read values published by the volatile start flag.
 /// </para>
 /// </summary>
@@ -171,16 +174,19 @@ internal sealed class SampleFrameSource : IRandomAccessFrameSource, IFrameSource
     // Regenerates frame number index from the options; allocates the frame bytes only.
     private Frame _Generate(int index)
     {
-        // The counter is a wire value: a start counter near the top of the range wraps around to zero like a real counter
+        // The counter is a wire value: a start counter near the top of the range wraps around to zero like a real
+        // counter
         // would, so the addition is deliberately unchecked. The index is never negative here, so the cast is exact.
         ulong counter = unchecked(_StartCounter + (ulong)index);
         byte gear = (byte)(index % _GearCount);
         byte speed = SampleFrameWriter.SpeedFor(index);
 
-        // TCP sequence numbers advance by the payload length and wrap modulo 2^32 like on the wire; one source port makes the
+        // TCP sequence numbers advance by the payload length and wrap modulo 2^32 like on the wire; one source port
+        // makes the
         // whole run one connection.
         byte[] bytes = _Tcp
-            ? SampleFrameWriter.WriteTcp(counter, gear, speed, _Port, (uint)((1 + (SampleWire.PayloadLength * (long)index)) & 0xFFFFFFFF))
+            ? SampleFrameWriter.WriteTcp(counter, gear, speed, _Port, (uint)((1 + (SampleWire.PayloadLength
+                * (long)index)) & 0xFFFFFFFF))
             : SampleFrameWriter.Write(counter, gear, speed, _Port);
 
         // The registry is set by Start before the started flag is raised, and every caller checked that flag.

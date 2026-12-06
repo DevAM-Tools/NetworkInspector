@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Style;
 
-/// <summary>The compact size scale: the pointer, not the window width, chooses the sizes of rows, headers, controls, and menu
+/// <summary>The compact size scale: the pointer, not the window width, chooses the sizes of rows, headers, controls,
+/// and menu
 /// entries, and no text drops below the text floor.</summary>
-/// <remarks>Contained: an in-process sample and headless Edge; the touch pointer is the emulation of a second browser context
-/// (<c>HasTouch</c>). Sync: the size tokens of NetworkInspector.BaseApp/Styling/StyleValues.cs (list-row, control, menu-entry,
+/// <remarks>Contained: an in-process sample and headless Edge; the touch pointer is the emulation of a second browser
+/// context
+/// (<c>HasTouch</c>).
+/// Sync: the size tokens of NetworkInspector.BaseApp/Styling/StyleValues.cs (list-row, control, menu-entry,
 /// target-coarse, font-micro) and the pointer rule of Styles/foundation.css.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and four pointer and window combinations.
 public sealed class DensityTests : JourneyTest
@@ -15,8 +19,10 @@ public sealed class DensityTests : JourneyTest
     /// <summary>The tolerance of a measured size in CSS px (sub-pixel layout).</summary>
     private const double _Tolerance = 0.5;
 
-    /// <summary>The visible targets of the page (buttons, links, inputs, menu entries, tools) as label, width, and height of the hit
-    /// area: the element's box, or the box of the label that wraps an input (a click on the label operates the input).</summary>
+    /// <summary>The visible targets of the page (buttons, links, inputs, menu entries, tools) as label, width, and
+    /// height of the hit
+    /// area: the element's box, or the box of the label that wraps an input (a click on the label operates the
+    /// input).</summary>
     private const string _Targets = "() => [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button],"
         + " [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], .ni-menu-entry, .ni-menu-item')]"
         + ".filter(e => e.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) && !e.closest('[inert]'))"
@@ -29,7 +35,8 @@ public sealed class DensityTests : JourneyTest
         + ".getBoundingClientRect(); return [...list.querySelectorAll('.ni-list-row[data-state=ready]')].filter(r => { const b = r.getBoundingClientRect();"
         + " return b.top >= view.top - 0.5 && b.bottom <= view.bottom + 0.5; }).length; }";
 
-    /// <summary>The visible icon buttons with an icon, each as label, button width and height, icon width and height, and the size
+    /// <summary>The visible icon buttons with an icon, each as label, button width and height, icon width and height,
+    /// and the size
     /// of the icon token (<c>--icon</c>, measured on a probe), separated by <c>|</c>.</summary>
     private const string _IconButtons = "() => { const probe = document.createElement('div'); probe.style.width = 'var(--icon)'; document.body.append(probe);"
         + " const token = probe.getBoundingClientRect().width; probe.remove();"
@@ -52,7 +59,8 @@ public sealed class DensityTests : JourneyTest
         bool touchCoarse = await touchPage.EvaluateAsync<bool>("() => matchMedia('(pointer: coarse)').matches");
         bool mouseCoarse = await Page.EvaluateAsync<bool>("() => matchMedia('(pointer: coarse)').matches");
 
-        // Without a coarse pointer under touch emulation the touch sizes cannot be measured at all: say so instead of a size finding.
+        // Without a coarse pointer under touch emulation the touch sizes cannot be measured at all: say so instead of a
+        // size finding.
         await Assert.That(touchCoarse).IsTrue().Because("touch emulation (HasTouch) did not make (pointer: coarse) match in this browser");
         await Assert.That(mouseCoarse).IsFalse().Because("the mouse context reports a coarse pointer");
 
@@ -90,7 +98,8 @@ public sealed class DensityTests : JourneyTest
             + string.Join(", ", drawn));
     }
 
-    /// <summary>Whether an icon button keeps its icon at the icon token's size, smaller than the button in both directions, and
+    /// <summary>Whether an icon button keeps its icon at the icon token's size, smaller than the button in both
+    /// directions, and
     /// whether the button itself reaches the touch floor.</summary>
     /// <param name="button">One entry of <see cref="_IconButtons"/>.</param>
     /// <returns>True when all of it holds.</returns>
@@ -98,7 +107,8 @@ public sealed class DensityTests : JourneyTest
     {
         string[] parts = button.Split('|');
         double[] sizes = [.. parts[^5..].Select(static part => double.Parse(part, CultureInfo.InvariantCulture))];
-        (double buttonWidth, double buttonHeight, double iconWidth, double iconHeight, double token) = (sizes[0], sizes[1], sizes[2], sizes[3], sizes[4]);
+        (double buttonWidth, double buttonHeight, double iconWidth, double iconHeight, double token) = (sizes[0], sizes[
+            1], sizes[2], sizes[3], sizes[4]);
         return buttonWidth >= 40 - _Tolerance && buttonHeight >= 40 - _Tolerance
             && Math.Abs(iconWidth - token) <= _Tolerance && Math.Abs(iconHeight - token) <= _Tolerance
             && iconWidth < buttonWidth && iconHeight < buttonHeight;
@@ -145,7 +155,8 @@ public sealed class DensityTests : JourneyTest
         await Assert.That(box[0]).IsGreaterThanOrEqualTo(24 - _Tolerance);
     }
 
-    /// <summary>The least window width at which the sample's synthetic list is a table (its columns fit); below it the list shows
+    /// <summary>The least window width at which the sample's synthetic list is a table (its columns fit); below it the
+    /// list shows
     /// cards, whose rows have their natural height.</summary>
     private const int _TableWidth = 1280;
 
@@ -153,8 +164,10 @@ public sealed class DensityTests : JourneyTest
     /// <param name="Findings">Each size that missed its value, readable.</param>
     /// <param name="ShownRows">The rows fully shown on Lists.</param>
     /// <param name="TopRowButtons">How many top-row buttons were measured.</param>
-    /// <param name="IconButtons">The visible icon buttons with their icon and the icon token (<see cref="_IconButtons"/>).</param>
-    private sealed record Measured(IReadOnlyList<string> Findings, int ShownRows, int TopRowButtons, string[] IconButtons);
+    /// <param name="IconButtons">The visible icon buttons with their icon and the icon token
+    /// (<see cref="_IconButtons"/>).</param>
+    private sealed record Measured(IReadOnlyList<string> Findings, int ShownRows, int TopRowButtons,
+        string[] IconButtons);
 
     /// <summary>Measures the Lists page and the Dashboard with one pointer in the current window size.</summary>
     /// <param name="sample">The sample.</param>
@@ -170,7 +183,8 @@ public sealed class DensityTests : JourneyTest
             : 24;
         int topRow = 0;
 
-        // Lists: a one-line row, the header (table form), the top-row buttons and an input, and the rows the view shows.
+        // Lists: a one-line row, the header (table form), the top-row buttons and an input, and the rows the view
+        // shows.
         await Lists.ListJourneys.OpenAsync(page, sample);
         int shown = 0;
         if (wide)
@@ -246,7 +260,8 @@ public sealed class DensityTests : JourneyTest
         return heights.Length;
     }
 
-    /// <summary>With touch: every visible target whose hit area is below 40 × 40 px. With a mouse: none (the mouse floor is
+    /// <summary>With touch: every visible target whose hit area is below 40 × 40 px. With a mouse: none (the mouse
+    /// floor is
     /// TEST-UI-RESPONSIVE's).</summary>
     /// <param name="page">The page.</param>
     /// <param name="coarse">True for the touch context.</param>
@@ -280,7 +295,8 @@ public sealed class DensityTests : JourneyTest
     private static Task<double> _HeightAsync(ILocator locator) =>
         locator.First.EvaluateAsync<double>("e => e.getBoundingClientRect().height");
 
-    /// <summary>Adds a finding when <paramref name="actual"/> misses <paramref name="expected"/> by more than the tolerance.</summary>
+    /// <summary>Adds a finding when <paramref name="actual"/> misses <paramref name="expected"/> by more than the
+    /// tolerance.</summary>
     /// <param name="findings">Receives the miss.</param>
     /// <param name="what">What was measured.</param>
     /// <param name="actual">The measured size in CSS px.</param>
@@ -297,7 +313,8 @@ public sealed class DensityTests : JourneyTest
 
     #region Text floor
 
-    /// <summary>The visible texts whose computed font size is below the floor (first argument), or below the badge floor (second
+    /// <summary>The visible texts whose computed font size is below the floor (first argument), or below the badge
+    /// floor (second
     /// argument, 0 for none) outside a count badge; each as size and text.</summary>
     private const string _SmallTexts = "([floor, badgeFloor]) => { const out = []; const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
         + " while (walk.nextNode()) { const t = walk.currentNode.nodeValue.trim(); const p = walk.currentNode.parentElement;"
@@ -329,7 +346,8 @@ public sealed class DensityTests : JourneyTest
                 await Pages.BasePages.ShowAsync(sample, Page, id);
                 string where = Invariant($"100 % {width}×{height} {id}: ");
                 bodies.Add(where + await Page.EvaluateAsync<string>("() => getComputedStyle(document.body).fontSize"));
-                findings.AddRange((await Page.EvaluateAsync<string[]>(_SmallTexts, _FloorsAt100)).Select(text => where + text));
+                findings.AddRange((await Page.EvaluateAsync<string[]>(_SmallTexts, _FloorsAt100)).Select(text => where
+                    + text));
             }
         }
 
@@ -343,7 +361,8 @@ public sealed class DensityTests : JourneyTest
             {
                 await Pages.BasePages.ShowAsync(sample, Page, id);
                 string where = Invariant($"90 % {width}×{height} {id}: ");
-                findings.AddRange((await Page.EvaluateAsync<string[]>(_SmallTexts, _FloorsAt90)).Select(text => where + text));
+                findings.AddRange((await Page.EvaluateAsync<string[]>(_SmallTexts, _FloorsAt90)).Select(text => where
+                    + text));
             }
         }
 

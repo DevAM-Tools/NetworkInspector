@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Architecture;
 
@@ -14,7 +15,8 @@ public sealed class BaseAssemblyReferencesTests
         typeof(PluginLoader).Assembly,
     ];
 
-    /// <summary>The repository packages a base assembly may reference: settings, limits, plugin, jobs, license, and base.</summary>
+    /// <summary>The repository packages a base assembly may reference: settings, limits, plugin, jobs, license, and
+    /// base.</summary>
     private static readonly FrozenSet<string> _Allowed = new[]
     {
         "NetworkInspector.Settings", "NetworkInspector.Limits", "NetworkInspector.Plugins.Abstractions",

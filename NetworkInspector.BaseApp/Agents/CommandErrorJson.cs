@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents;
 
-/// <summary>Writes the one error object of every agent surface: <c>"error":{"code","message","parameter"}</c>. Stateless; thread-safe.</summary>
-/// <remarks>REST writes it inside its answer body, MCP as the text and structured content of a failed tool result, so both surfaces
+/// <summary>Writes the one error object of every agent surface: <c>"error":{"code","message","parameter"}</c>.
+/// Stateless; thread-safe.</summary>
+/// <remarks>REST writes it inside its answer body, MCP as the text and structured content of a failed tool result, so
+/// both surfaces
 /// show the same code words for the same answer. Sync: docs/agents.md § Error codes (the code words).</remarks>
 internal static class CommandErrorJson
 {

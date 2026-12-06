@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Cached;
 
@@ -10,7 +11,8 @@ internal sealed class CompactSpillIndexTests
 {
     #region Density and lookup tests
 
-    /// <summary>Verifies that indexing 200,000 frames across 64 KiB blocks stays well below 4 bytes per frame.</summary>
+    /// <summary>Verifies that indexing 200,000 frames across 64 KiB blocks stays well below 4 bytes per
+    /// frame.</summary>
     [Test]
     public async Task IndexingTwoHundredThousandFramesUsesUnderFourBytesPerFrame()
     {

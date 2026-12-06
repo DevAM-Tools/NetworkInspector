@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
 /// <summary>
-/// <see cref="BlfSource.FrameById"/> remembers, per reading thread, the last container it used so that ids of one container
+/// <see cref="BlfSource.FrameById"/> remembers, per reading thread, the last container it used so that ids of one
+/// container
 /// do not queue on the container cache lock. These tests prove that the memo never serves bytes of another source or of
 /// another container, that a cache budget of 0 still works, and that the memo survives the disposal of a source.
 /// </summary>
@@ -102,7 +104,8 @@ internal sealed class BlfContainerMemoTests
         Frame? frame = second.FrameById(3);
 
         await Assert.That(() => first.FrameById(3)).Throws<ObjectDisposedException>();
-        await Assert.That(frame is not null && RandomAccessEquivalence.SameFrame(secondFrames[3], frame.Value)).IsTrue();
+        await Assert.That(frame is not null && RandomAccessEquivalence.SameFrame(secondFrames[3], frame.Value))
+            .IsTrue();
         await Assert.That(RandomAccessEquivalence.SameFrame(firstFrames[3], secondFrames[3])).IsFalse();
     }
 
@@ -110,7 +113,8 @@ internal sealed class BlfContainerMemoTests
 
     #region Helpers
 
-    /// <summary>Three LZ4 containers of 200 CAN frames each; the payload bytes depend on <paramref name="variant"/>.</summary>
+    /// <summary>Three LZ4 containers of 200 CAN frames each; the payload bytes depend on
+    /// <paramref name="variant"/>.</summary>
     private static byte[] _Build(byte variant)
     {
         BlfCaptureBuilder outer = new();
@@ -122,7 +126,8 @@ internal sealed class BlfContainerMemoTests
                 int index = (container * _FramesPerContainer) + i;
                 _ = inner.AddCanFrame(
                     1,
-                    TestFrames.BuildSocketCanClassic(0x100u + (uint)(index & 0xFF), [variant, (byte)index, (byte)(index >> 8)]),
+                    TestFrames.BuildSocketCanClassic(0x100u + (uint)(index & 0xFF), [variant, (byte)index, (byte)(index
+                        >> 8)]),
                     (index + 1) * 1_000L);
             }
 

@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>An icon-only button: the label is its accessible name and its tooltip; disabled keeps it focusable with its reason.</summary>
-/// <remarks>Disabled uses <c>aria-disabled</c>, not <c>disabled</c>, so keyboard users still reach the control and its reason.</remarks>
+/// <summary>An icon-only button: the label is its accessible name and its tooltip; disabled keeps it focusable with its
+/// reason.</summary>
+/// <remarks>Disabled uses <c>aria-disabled</c>, not <c>disabled</c>, so keyboard users still reach the control and its
+/// reason.</remarks>
 public partial class IconButton
 {
-    /// <summary>The icon name: a constant of <see cref="Icons"/> or an application icon; an unknown name draws the neutral icon.</summary>
+    /// <summary>The icon name: a constant of <see cref="Icons"/> or an application icon; an unknown name draws the
+    /// neutral icon.</summary>
     [Parameter, EditorRequired]
     public string Icon { get; set; } = string.Empty;
 

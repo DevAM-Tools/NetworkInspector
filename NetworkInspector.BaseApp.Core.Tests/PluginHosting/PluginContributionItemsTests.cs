@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>The rows of <see cref="PluginHost"/> without a composition: every contribution as an item in record order, the counts
+/// <summary>The rows of <see cref="PluginHost"/> without a composition: every contribution as an item in record order,
+/// the counts
 /// built from the same items, and the reason of a plugin the containment disabled.</summary>
 /// <remarks>Host effect: Contained (in memory only).</remarks>
 public sealed class PluginContributionItemsTests
@@ -18,12 +20,14 @@ public sealed class PluginContributionItemsTests
     private static PluginIdentity _Identity(string name) =>
         new(name, name + " UI", "A test plugin.", "1.0.0", string.Empty, ["test"], @"C:\plugins\" + name + ".dll", "Test.Entry", BuiltIn: false);
 
-    /// <summary>A host whose scan holds one waiting plugin and whose load report holds <paramref name="record"/>.</summary>
+    /// <summary>A host whose scan holds one waiting plugin and whose load report holds
+    /// <paramref name="record"/>.</summary>
     /// <param name="record">The record after the load.</param>
     /// <returns>The host.</returns>
     private static PluginHost _Loaded(PluginRecord record)
     {
-        PluginHost host = new(new PluginScan([new ScannedPlugin(record.Identity, record.Identity.Path, PluginState.Waiting, null, null)], _Summary), []);
+        PluginHost host = new(new PluginScan([new ScannedPlugin(record.Identity, record.Identity.Path, PluginState
+            .Waiting, null, null)], _Summary), []);
         host.SetLoaded(new PluginLoadReport([record], _Summary));
         return host;
     }
@@ -34,7 +38,8 @@ public sealed class PluginContributionItemsTests
     /// <param name="reason">The loader's reason, or null.</param>
     /// <param name="contributions">The recorded contributions.</param>
     /// <returns>The record.</returns>
-    private static PluginRecord _Record(string name, PluginState state, string? reason, params ContributionEntry[] contributions) =>
+    private static PluginRecord _Record(string name, PluginState state, string? reason,
+        params ContributionEntry[] contributions) =>
         new(_Identity(name), state, reason, TimeSpan.FromMilliseconds(3), contributions, null, null);
 
     #endregion
@@ -54,7 +59,8 @@ public sealed class PluginContributionItemsTests
         await Assert.That(row.Items).IsEquivalentTo([new ContributionItem("command", "items.first", "Runs the first."),
             new ContributionItem("page", "items-page", "Items page"), new ContributionItem("command", "items.second", "Runs the second.")],
             CollectionOrdering.Matching);
-        await Assert.That(row.Contributions).IsEquivalentTo([new ContributionCount("command", 2), new ContributionCount("page", 1)],
+        await Assert.That(row.Contributions).IsEquivalentTo([new ContributionCount("command", 2), new ContributionCount("page",
+            1)],
             CollectionOrdering.Matching);
     }
 
@@ -68,14 +74,16 @@ public sealed class PluginContributionItemsTests
 
         await Assert.That(row.Items).IsEquivalentTo([new ContributionItem("welcome", "OneWelcome", "Content on the Welcome page")],
             CollectionOrdering.Matching);
-        await Assert.That(row.Contributions).IsEquivalentTo([new ContributionCount("welcome", 1)], CollectionOrdering.Matching);
+        await Assert.That(row.Contributions).IsEquivalentTo([new ContributionCount("welcome", 1)], CollectionOrdering
+            .Matching);
     }
 
     [Test]
     public async Task RowWithoutContributionsAndScanRowsHaveNoItems()
     {
         PluginIdentity identity = _Identity("Test.None");
-        PluginHost scanned = new(new PluginScan([new ScannedPlugin(identity, identity.Path, PluginState.Waiting, null, null)], _Summary), []);
+        PluginHost scanned = new(new PluginScan([new ScannedPlugin(identity, identity.Path, PluginState.Waiting, null,
+            null)], _Summary), []);
         PluginRow beforeLoad = scanned.Rows().Single();
         PluginRow loaded = _Loaded(_Record("Test.None", PluginState.Loaded, null)).Rows().Single();
 
@@ -88,7 +96,8 @@ public sealed class PluginContributionItemsTests
     [Test]
     public async Task RowBuiltWithoutItemsReadsThemAsEmpty()
     {
-        PluginRow omitted = new("A", "a", "1.0.0", string.Empty, [], "a.dll", PluginState.Waiting, null, "MIT", [], null, 0, PluginOrigin.Setting);
+        PluginRow omitted = new("A", "a", "1.0.0", string.Empty, [], "a.dll", PluginState.Waiting, null, "MIT", [], null, 0,
+            PluginOrigin.Setting);
         PluginRow positionalNull = new("A", "a", "1.0.0", string.Empty, [], "a.dll", PluginState.Waiting, null, "MIT", [], null, 0,
             PluginOrigin.Setting, null);
 

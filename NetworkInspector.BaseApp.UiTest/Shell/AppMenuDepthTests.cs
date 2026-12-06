@@ -1,14 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Nested submenus four and three levels below their branch: the sample's Deep entry by the arrow keys at 1920 px, each
-/// submenu beside its parent and inside the window, and both deep entries by taps in the phone drawer, each level indented under its
+/// <summary>Nested submenus four and three levels below their branch: the sample's Deep entry by the arrow keys at 1920
+/// px, each
+/// submenu beside its parent and inside the window, and both deep entries by taps in the phone drawer, each level
+/// indented under its
 /// parent and no row wider than the drawer.</summary>
-/// <remarks>Contained: a headless browser (a touch context of its own for the taps) and the in-process sample with the sample plugin
+/// <remarks>Contained: a headless browser (a touch context of its own for the taps) and the in-process sample with the
+/// sample plugin
 /// and its own settings folder. Sync: the sample's deep entries (samples/Sample.Application/SampleApplication.cs,
-/// samples/Sample.Application.Plugin/SamplePlugin.cs), the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, and
-/// the fly-out placement of wwwroot/shell.js (placeSubmenu) with Styles/shell.css (.ni-menu-flyout, the drawer's indent).</remarks>
+/// samples/Sample.Application.Plugin/SamplePlugin.cs), the node keys of
+/// NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, and
+/// the fly-out placement of wwwroot/shell.js (placeSubmenu) with Styles/shell.css (.ni-menu-flyout, the drawer's
+/// indent).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with a plugin, two bands.
 public sealed class AppMenuDepthTests : JourneyTest
 {
@@ -29,8 +35,10 @@ public sealed class AppMenuDepthTests : JourneyTest
     /// <summary>The key of the plugin's deep entry.</summary>
     private const string _PluginDeepEntry = "plugin/sample.plugin/plugin demo/plugin level 2/plugin level 3/plugin deep entry";
 
-    /// <summary>For one branch of the rail's menu: where its submenu stands against the branch item and the window, as a text that
-    /// is empty when the submenu starts at or right of the item's right edge and lies inside the window; else what the test saw.</summary>
+    /// <summary>For one branch of the rail's menu: where its submenu stands against the branch item and the window, as
+    /// a text that
+    /// is empty when the submenu starts at or right of the item's right edge and lies inside the window; else what the
+    /// test saw.</summary>
     private const string _BesideScript = """
         (key) => {
           const item = document.querySelector(`.ni-rail [data-menu="${key}"]`);
@@ -47,8 +55,10 @@ public sealed class AppMenuDepthTests : JourneyTest
         }
         """;
 
-    /// <summary>For a chain of drawer nodes: each node's left edge against its parent's, and every shown row of the drawer against
-    /// the drawer's right edge, as texts of what is wrong (empty when every level is indented and no row is wider).</summary>
+    /// <summary>For a chain of drawer nodes: each node's left edge against its parent's, and every shown row of the
+    /// drawer against
+    /// the drawer's right edge, as texts of what is wrong (empty when every level is indented and no row is
+    /// wider).</summary>
     private const string _IndentScript = """
         (keys) => {
           const drawer = document.querySelector('[data-test=drawer]');
@@ -105,7 +115,8 @@ public sealed class AppMenuDepthTests : JourneyTest
         ILocator value = Page.Locator("[data-counter-value]");
         int start = int.Parse(await value.InnerTextAsync(), NumberStyles.Integer, CultureInfo.InvariantCulture);
 
-        // Keys only at 1920: Enter opens the menu on Sample; ArrowRight opens each level, ArrowDown moves to Demo inside Sample.
+        // Keys only at 1920: Enter opens the menu on Sample; ArrowRight opens each level, ArrowDown moves to Demo
+        // inside Sample.
         await Shells.AppMenuButton(Page).FocusAsync();
         await Page.Keyboard.PressAsync("Enter");
         _ = await Page.WaitForFunctionAsync("() => document.activeElement?.dataset?.menu === 'app/sample'");
@@ -133,8 +144,10 @@ public sealed class AppMenuDepthTests : JourneyTest
         await Assertions.Expect(value).ToHaveTextAsync((start + 1).ToString(CultureInfo.InvariantCulture));
         int fromUi = await _UiRunsAsync(sample, "sample.counter.add");
 
-        // Taps at 390 with touch: both deep entries in the drawer, each level indented under its parent, no row wider than the drawer.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 390, Height = 844 } });
+        // Taps at 390 with touch: both deep entries in the drawer, each level indented under its parent, no row wider
+        // than the drawer.
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 390, Height = 844 } });
         IPage phone = await touch.NewPageAsync();
         await OpenInteractiveAsync(phone, sample.Root.AbsoluteUri);
         _ = await Shells.OpenDrawerMenuAsync(phone, tap: true);
@@ -144,7 +157,8 @@ public sealed class AppMenuDepthTests : JourneyTest
         }
 
         await Assertions.Expect(Shells.AppMenuNode(phone, _DeepEntry)).ToBeVisibleAsync();
-        string[] sampleIndent = await phone.EvaluateAsync<string[]>(_IndentScript, (string[])[.. _SampleChain, _DeepEntry]);
+        string[] sampleIndent = await phone.EvaluateAsync<string[]>(_IndentScript, (string[])[.. _SampleChain,
+            _DeepEntry]);
         await ShotAsync(phone, "app-menu-390-drawer-deep-entry");
         foreach (string key in _PluginChain)
         {
@@ -152,7 +166,8 @@ public sealed class AppMenuDepthTests : JourneyTest
         }
 
         await Assertions.Expect(Shells.AppMenuNode(phone, _PluginDeepEntry)).ToBeVisibleAsync();
-        string[] pluginIndent = await phone.EvaluateAsync<string[]>(_IndentScript, (string[])[.. _PluginChain, _PluginDeepEntry]);
+        string[] pluginIndent = await phone.EvaluateAsync<string[]>(_IndentScript, (string[])[.. _PluginChain,
+            _PluginDeepEntry]);
 
         await Assert.That(reached).IsEqualTo(_DeepEntry);
         await Assert.That(placement.Where(static found => found.Length > 0)).IsEmpty();

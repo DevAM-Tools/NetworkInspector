@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -55,8 +56,10 @@ internal sealed class SessionSkipFieldTreeTests
 
         public void OnNewRows(ISessionReader session, ReadOnlyValueCache cache, int fromIndex, int toIndexExclusive)
         {
-            // The series count is published before the row count. Tests wait until RowsSeen reaches a value and then read
-            // SeriesCount; in the reverse order a waiting thread could see the new row count next to the old series count.
+            // The series count is published before the row count. Tests wait until RowsSeen reaches a value and then
+            // read
+            // SeriesCount; in the reverse order a waiting thread could see the new row count next to the old series
+            // count.
             if (cache.TryGetSeries<ulong>("udp.srcport", out ReadOnlyValueCacheSeries<ulong> series))
             {
                 _RaiseSeriesCount(series.Count);
@@ -67,7 +70,8 @@ internal sealed class SessionSkipFieldTreeTests
         }
 
         /// <summary>
-        /// Raises the recorded series count to <paramref name="count"/> and never lowers it: two notifications that overlap
+        /// Raises the recorded series count to <paramref name="count"/> and never lowers it: two notifications that
+        /// overlap
         /// may finish in either order, and a plain store of the older, smaller count would win the race.
         /// </summary>
         /// <param name="count">The series count one notification saw.</param>
@@ -149,7 +153,9 @@ internal sealed class SessionSkipFieldTreeTests
         using Session session = new(stack);
         session.TryAddFrameSource(new ForwardOnlyUdpSource(2), out _, out _);
         Setting limit = manager.GetSetting("frames.maxCachedPayload")!;
-        limit.SetPendingValue(SettingValue.Limit(bytes < 0 ? NetworkInspector.Limits.LimitValue.Off : NetworkInspector.Limits.LimitValue.Of(bytes)));
+        limit.SetPendingValue(SettingValue.Limit(bytes < 0
+            ? NetworkInspector.Limits.LimitValue.Off
+            : NetworkInspector.Limits.LimitValue.Of(bytes)));
         limit.Apply();
         session.TryStart(out _);
         session.WaitForCompletion();

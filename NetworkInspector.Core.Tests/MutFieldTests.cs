@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -218,10 +219,14 @@ internal sealed class MutFieldTests
             FieldId fieldChildId = fieldChild.FieldId;
             ushort fieldChildIndex = fieldChild.StorageIndex;
 
-            bool mutHasChildren = rootMut.HasChildren(materialize: true); // materialize: true — navigate/populate children including lazy
-            bool fieldHasChildren = rootField.HasChildren(materialize: true); // materialize: true — navigate/populate children including lazy
-            ushort mutChildCount = rootMut.ChildCount(materialize: true); // materialize: true — navigate/populate children including lazy
-            ushort fieldChildCount = rootField.ChildCount(materialize: true); // materialize: true — navigate/populate children including lazy
+            bool mutHasChildren = rootMut.HasChildren(
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            bool fieldHasChildren = rootField.HasChildren(
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            ushort mutChildCount = rootMut.ChildCount(
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            ushort fieldChildCount = rootField.ChildCount(
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
             bool mutHasLast = rootMut.TryGetLastChild(out MutField mutLast,
                 materialize: true); // materialize: true — navigate/populate children including lazy
@@ -295,16 +300,22 @@ internal sealed class MutFieldTests
         {
             Packet packet = _ParseFrame(stack, protoId);
             MutField root = packet.RootFieldMut();
-            root.TryGetLastChild(out MutField cursor, materialize: true); // materialize: true — navigate/populate children including lazy
-            while (cursor.TryGetLastChild(out MutField child, materialize: true)) // materialize: true — navigate/populate children including lazy
+            root.TryGetLastChild(out MutField cursor,
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            while (cursor.TryGetLastChild(out MutField child,
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 cursor = child;
             }
 
-            bool hasFirst = cursor.TryGetFirstChild(out _, materialize: true); // materialize: true — navigate/populate children including lazy
-            bool hasLast = cursor.TryGetLastChild(out _, materialize: true); // materialize: true — navigate/populate children including lazy
-            bool hasChildren = cursor.HasChildren(materialize: true); // materialize: true — navigate/populate children including lazy
-            ushort childCount = cursor.ChildCount(materialize: true); // materialize: true — navigate/populate children including lazy
+            bool hasFirst = cursor.TryGetFirstChild(out _,
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            bool hasLast = cursor.TryGetLastChild(out _,
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            bool hasChildren = cursor.HasChildren(
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            ushort childCount = cursor.ChildCount(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             bool hasNext = cursor.TryGetNext(out _);
 
             await Assert.That(hasFirst).IsFalse();
@@ -324,13 +335,19 @@ internal sealed class MutFieldTests
             Packet packet = _ParseFrame(stack, protoId);
             bool found = packet.TryGetFieldMutAt(proto.LazyContainerIndex, out MutField lazy);
 
-            bool hasChildrenFalse = lazy.HasChildren(materialize: false); // materialize: false — eager-only; do not populate lazy containers
-            ushort childCountFalse = lazy.ChildCount(materialize: false); // materialize: false — eager-only; do not populate lazy containers
-            bool firstFalse = lazy.TryGetFirstChild(out _, materialize: false); // materialize: false — eager-only; do not populate lazy containers
-            bool lastFalse = lazy.TryGetLastChild(out _, materialize: false); // materialize: false — eager-only; do not populate lazy containers
+            bool hasChildrenFalse = lazy.HasChildren(
+                materialize: false); // materialize: false — eager-only; do not populate lazy containers
+            ushort childCountFalse = lazy.ChildCount(
+                materialize: false); // materialize: false — eager-only; do not populate lazy containers
+            bool firstFalse = lazy.TryGetFirstChild(out _,
+                materialize: false); // materialize: false — eager-only; do not populate lazy containers
+            bool lastFalse = lazy.TryGetLastChild(out _,
+                materialize: false); // materialize: false — eager-only; do not populate lazy containers
 
-            bool hasChildrenTrue = lazy.HasChildren(materialize: true); // materialize: true — navigate/populate children including lazy
-            ushort childCountTrue = lazy.ChildCount(materialize: true); // materialize: true — navigate/populate children including lazy
+            bool hasChildrenTrue = lazy.HasChildren(
+                materialize: true); // materialize: true — navigate/populate children including lazy
+            ushort childCountTrue = lazy.ChildCount(
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
             await Assert.That(found).IsTrue();
             await Assert.That(hasChildrenFalse).IsFalse();
@@ -353,25 +370,29 @@ internal sealed class MutFieldTests
             Field rootField = rootMut.AsField();
 
             int mutChildCount = 0;
-            foreach (MutField _ in rootMut.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (MutField _ in rootMut.Children(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 mutChildCount++;
             }
 
             int fieldChildCount = 0;
-            foreach (Field _ in rootField.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in rootField.Children(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 fieldChildCount++;
             }
 
             int mutDescendantCount = 0;
-            foreach (MutField _ in rootMut.Descendants(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (MutField _ in rootMut.Descendants(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 mutDescendantCount++;
             }
 
             int fieldDescendantCount = 0;
-            foreach (Field _ in rootField.Descendants(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in rootField.Descendants(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 fieldDescendantCount++;
             }
@@ -452,12 +473,14 @@ internal sealed class MutFieldTests
 
             ParseResult u64 = root.TryCallNextProtocolU64(ProtocolTableId.Invalid, 7, data, default);
             ParseResult str = root.TryCallNextProtocolString(ProtocolTableId.Invalid, "hit", data, default);
-            ParseResult bytes = root.TryCallNextProtocolBytes(ProtocolTableId.Invalid, new BytesKey([0x00]), data, default);
+            ParseResult bytes = root.TryCallNextProtocolBytes(ProtocolTableId.Invalid, new BytesKey([0x00]), data,
+                default);
             ParseResult boolean = root.TryCallNextProtocolBool(ProtocolTableId.Invalid, true, data, default);
             ParseResult any = root.TryCallNextProtocolAny(ProtocolTableId.Invalid, data, default);
             ParseResult heuristic = root.TryCallHeuristicProtocol(HeuristicProtocolTableId.Invalid, data, default);
 
-            await Assert.That(u64.IsError && str.IsError && bytes.IsError && boolean.IsError && any.IsError && heuristic.IsError).IsTrue();
+            await Assert.That(u64.IsError && str.IsError && bytes.IsError && boolean.IsError && any.IsError && heuristic
+                .IsError).IsTrue();
             await Assert.That(u64.TryGetError(out ParseError error)).IsTrue();
             await Assert.That(error.Kind).IsEqualTo(ParseErrorKind.InternalError);
             await Assert.That(error.Message).Contains("Stack");
@@ -519,7 +542,8 @@ internal sealed class MutFieldTests
             await Assert.That(parent.EmptyMatchHits).IsEqualTo(5);
             await Assert.That(parent.SingleMatchHits).IsEqualTo(5);
             await Assert.That(child.CallCount).IsEqualTo(5);
-            await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThan(1); // materialize: false — current materialized count only
+            await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThan(
+                1); // materialize: false — current materialized count only
         }
     }
 
@@ -767,7 +791,8 @@ internal sealed class MutFieldTests
             ReadOnlyMemory<byte> payload = data;
 
             // Invalid table id is ProtocolTableMissing (Error), not a key miss.
-            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolU64(ProtocolTableId.Invalid, 7, payload, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolU64(ProtocolTableId.Invalid, 7, payload,
+                in context)))
             {
                 NullTableHits++;
             }
@@ -784,11 +809,13 @@ internal sealed class MutFieldTests
                 SingleMatchHits++;
             }
 
-            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolString(ProtocolTableId.Invalid, "hit", payload, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolString(ProtocolTableId.Invalid, "hit", payload,
+                in context)))
             {
                 NullTableHits++;
             }
-            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolString(_DanglingTableId, "hit", payload, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolString(_DanglingTableId, "hit", payload,
+                in context)))
             {
                 NullTableHits++;
             }
@@ -801,28 +828,34 @@ internal sealed class MutFieldTests
                 SingleMatchHits++;
             }
 
-            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolBytes(ProtocolTableId.Invalid, new BytesKey([0xAB]), payload, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolBytes(ProtocolTableId.Invalid, new BytesKey([
+                0xAB]), payload, in context)))
             {
                 NullTableHits++;
             }
-            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolBytes(_DanglingTableId, new BytesKey([0xAB]), payload, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolBytes(_DanglingTableId, new BytesKey([0xAB]),
+                payload, in context)))
             {
                 NullTableHits++;
             }
-            if (parentField.TryCallNextProtocolBytes(bytesTable, new BytesKey([0x00]), payload, in context).IsNotDispatched)
+            if (parentField.TryCallNextProtocolBytes(bytesTable, new BytesKey([0x00]), payload, in context)
+                .IsNotDispatched)
             {
                 EmptyMatchHits++;
             }
-            if (parentField.TryCallNextProtocolBytes(bytesTable, new BytesKey([0xAB]), payload, in context).TryGetConsumed(out _))
+            if (parentField.TryCallNextProtocolBytes(bytesTable, new BytesKey([0xAB]), payload, in context)
+                .TryGetConsumed(out _))
             {
                 SingleMatchHits++;
             }
 
-            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolBool(ProtocolTableId.Invalid, true, payload, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolBool(ProtocolTableId.Invalid, true, payload,
+                in context)))
             {
                 NullTableHits++;
             }
-            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolBool(_DanglingTableId, true, payload, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolBool(_DanglingTableId, true, payload,
+                in context)))
             {
                 NullTableHits++;
             }
@@ -835,7 +868,8 @@ internal sealed class MutFieldTests
                 SingleMatchHits++;
             }
 
-            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolAny(ProtocolTableId.Invalid, payload, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallNextProtocolAny(ProtocolTableId.Invalid, payload,
+                in context)))
             {
                 NullTableHits++;
             }
@@ -898,11 +932,13 @@ internal sealed class MutFieldTests
         {
             // Invalid heuristic id is ProtocolTableMissing; TryMatch miss is NotDispatched.
             int missingTableHits = 0;
-            if (_IsProtocolTableMissing(parentField.TryCallHeuristicProtocol(HeuristicProtocolTableId.Invalid, data, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallHeuristicProtocol(HeuristicProtocolTableId.Invalid, data,
+                in context)))
             {
                 missingTableHits++;
             }
-            if (_IsProtocolTableMissing(parentField.TryCallHeuristicProtocol(_DanglingHeuristicTableId, data, in context)))
+            if (_IsProtocolTableMissing(parentField.TryCallHeuristicProtocol(_DanglingHeuristicTableId, data,
+                in context)))
             {
                 missingTableHits++;
             }
@@ -1025,7 +1061,8 @@ internal sealed class MutFieldTests
             {
                 MultiMatchHits++;
             }
-            if (parentField.TryCallNextProtocolBytes(bytesTable, new BytesKey([0x01]), payload, in context).TryGetConsumed(out _))
+            if (parentField.TryCallNextProtocolBytes(bytesTable, new BytesKey([0x01]), payload, in context)
+                .TryGetConsumed(out _))
             {
                 MultiMatchHits++;
             }
@@ -1099,7 +1136,8 @@ internal sealed class MutFieldTests
 
     private static Packet _ParseScript(Stack stack, ProtocolId id, int packetId, in ParseOptions options)
     {
-        if (!Packet.TryParse(packetId, stack, _InsertFrame(stack, packetId), in options, out Packet? packet, out ParseFailure failure))
+        if (!Packet.TryParse(packetId, stack, _InsertFrame(stack, packetId), in options, out Packet? packet,
+            out ParseFailure failure))
         {
             throw new InvalidOperationException(failure.ToString());
         }
@@ -1136,7 +1174,8 @@ internal sealed class MutFieldTests
             bool withText = variant % 2 == 1;
             LazyString Text(int value) => new("t" + value.ToString(CultureInfo.InvariantCulture));
 
-            // Each variant fills an empty parent, a one-child parent, and a two-child parent; the final order is 1, 2, 3.
+            // Each variant fills an empty parent, a one-child parent, and a two-child parent; the final order is 1, 2,
+            // 3.
             protocol.Script = (in MutField c) =>
             {
                 switch (variant / 2)
@@ -1144,26 +1183,37 @@ internal sealed class MutFieldTests
                     case 0:
                         foreach (int v in new[] { 1, 2, 3 })
                         {
-                            _ = withText ? c.AppendWithCustomText(item, FieldValue.NewU64((ulong)v), Text(v)) : c.Append(item, FieldValue.NewU64((ulong)v));
+                            _ = withText
+                                ? c.AppendWithCustomText(item, FieldValue.NewU64((ulong)v), Text(v))
+                                : c.Append(item, FieldValue.NewU64((ulong)v));
                         }
 
                         break;
                     case 1:
                         foreach (int v in new[] { 3, 2, 1 })
                         {
-                            _ = withText ? c.PrependWithCustomText(item, FieldValue.NewU64((ulong)v), Text(v)) : c.Prepend(item, FieldValue.NewU64((ulong)v));
+                            _ = withText
+                                ? c.PrependWithCustomText(item, FieldValue.NewU64((ulong)v), Text(v))
+                                : c.Prepend(item, FieldValue.NewU64((ulong)v));
                         }
 
                         break;
                     default:
-                        MutField first = withText ? c.AppendWithCustomText(item, FieldValue.NewU64(1), Text(1)) : c.Append(item, FieldValue.NewU64(1));
-                        _ = withText ? first.InsertAfterWithCustomText(item, FieldValue.NewU64(3), Text(3)) : first.InsertAfter(item, FieldValue.NewU64(3));
-                        _ = withText ? first.InsertAfterWithCustomText(item, FieldValue.NewU64(2), Text(2)) : first.InsertAfter(item, FieldValue.NewU64(2));
+                        MutField first = withText
+                            ? c.AppendWithCustomText(item, FieldValue.NewU64(1), Text(1))
+                            : c.Append(item, FieldValue.NewU64(1));
+                        _ = withText
+                            ? first.InsertAfterWithCustomText(item, FieldValue.NewU64(3), Text(3))
+                            : first.InsertAfter(item, FieldValue.NewU64(3));
+                        _ = withText
+                            ? first.InsertAfterWithCustomText(item, FieldValue.NewU64(2), Text(2))
+                            : first.InsertAfter(item, FieldValue.NewU64(2));
                         break;
                 }
             };
 
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(item, ValueCaptureMode.AllOccurrences, RecordCustomText: true)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(item, ValueCaptureMode.AllOccurrences,
+                RecordCustomText: true)]);
             ParseOptions options = new(FieldTreeMode.Build, cache, firstProtocol: id);
             Packet packet = _ParseScript(stack, id, 0, in options);
             Field container = _Container(packet, protocol.Container);
@@ -1176,8 +1226,10 @@ internal sealed class MutFieldTests
             foreach (Field child in container.Children(materialize: false))
             {
                 order.Add(_U64Of(child));
-                linksOk &= child.TryGetPrev(out Field prev) == (index > 0) && (index == 0 || _U64Of(prev) == (ulong)index);
-                linksOk &= child.TryGetNext(out Field next) == (index < 2) && (index == 2 || _U64Of(next) == (ulong)(index + 2));
+                linksOk &= child.TryGetPrev(out Field prev) == (index > 0) && (index == 0 || _U64Of(prev)
+                    == (ulong)index);
+                linksOk &= child.TryGetNext(out Field next) == (index < 2) && (index == 2 || _U64Of(next)
+                    == (ulong)(index + 2));
                 linksOk &= child.TryGetParent(out Field parent) && parent.Equals(container);
                 bool hasText = child.TryGetCustomText(out LazyString text);
                 textOk &= hasText && (withText
@@ -1208,7 +1260,8 @@ internal sealed class MutFieldTests
             if (withText)
             {
                 List<string> textValues = [.. Enumerable.Range(0, texts!.Count).Select(texts.GetValue)];
-                await Assert.That(textValues.SequenceEqual(expectedRows.Select(static v => "t" + v.ToString(CultureInfo.InvariantCulture)))).IsTrue();
+                await Assert.That(textValues.SequenceEqual(expectedRows.Select(static v => "t" + v.ToString(CultureInfo
+                    .InvariantCulture)))).IsTrue();
             }
         }
     }
@@ -1301,7 +1354,8 @@ internal sealed class MutFieldTests
                     values++;
                 }
 
-                if (field.FieldId == stack.PacketErrorFieldId && field.Value.Data.Type == FieldType.None && !field.TryGetParent(out _))
+                if (field.FieldId == stack.PacketErrorFieldId && field.Value.Data.Type == FieldType.None && !field
+                    .TryGetParent(out _))
                 {
                     tombstones++;
                 }
@@ -1408,7 +1462,8 @@ internal sealed class MutFieldTests
         {
             FieldId item = protocol.Item;
             FieldId seen = default;
-            protocol.Script = (in MutField container) => seen = container.Append(item, FieldValue.NewU64(1)).AsField().FieldId;
+            protocol.Script = (in MutField container) => seen = container.Append(item, FieldValue.NewU64(1)).AsField()
+                .FieldId;
             ParseOptions options = new(FieldTreeMode.Skip, firstProtocol: id);
 
             _ = _ParseScript(stack, id, 0, in options);
@@ -1435,7 +1490,9 @@ internal sealed class MutFieldTests
                 return;
             }
 
-            int rows = cache is not null && cache.TryGetSeries<ulong>(item, out ValueCacheSeries<ulong>? series) ? series!.Count : -1;
+            int rows = cache is not null && cache.TryGetSeries<ulong>(item, out ValueCacheSeries<ulong>? series)
+                ? series!.Count
+                : -1;
             int count = visit.HasField ? visit.Field.Packet.FieldCount(materialize: false) : -1;
             ulong value = visit.Value.Data.TryGetAsU64(out ulong v) ? v : ulong.MaxValue;
             Seen.Add((value, count, rows));
@@ -1503,8 +1560,10 @@ internal sealed class MutFieldTests
             }
 
             // The All watch expands deferred containers, so compare the script items only: same values, same order.
-            await Assert.That(hookedTree.Where(e => e.Item1 == item.Value).Select(static e => e.Item2).SequenceEqual(new ulong[] { 1, 2, 3 })).IsTrue();
-            await Assert.That(plainTree.Where(e => e.Item1 == item.Value).Select(static e => e.Item2).SequenceEqual(new ulong[] { 1, 2, 3 })).IsTrue();
+            await Assert.That(hookedTree.Where(e => e.Item1 == item.Value).Select(static e => e.Item2).SequenceEqual(
+                new ulong[] { 1, 2, 3 })).IsTrue();
+            await Assert.That(plainTree.Where(e => e.Item1 == item.Value).Select(static e => e.Item2).SequenceEqual(
+                new ulong[] { 1, 2, 3 })).IsTrue();
             await Assert.That(failing.Seen.Count).IsEqualTo(2);
             await Assert.That(failed.ErrorCount).IsEqualTo(1);
             await Assert.That(failed.IterFieldsFlat(false).Count(f => f.FieldId == item)).IsEqualTo(3);

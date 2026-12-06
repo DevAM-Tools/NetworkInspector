@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -239,8 +240,10 @@ public sealed partial class DhcpProtocol : IProtocol
         IPv4Address yiaddr = new(BinaryPrimitives.ReadUInt32BigEndian(span[16..20]));
         IPv4Address siaddr = new(BinaryPrimitives.ReadUInt32BigEndian(span[20..24]));
         IPv4Address giaddr = new(BinaryPrimitives.ReadUInt32BigEndian(span[24..28]));
-        // chaddr is shown as a MAC address only when the hardware address length says it is one (hlen == 6, Ethernet and
-        // other IEEE 802 networks; the rest of the 16-byte field is padding). For any other length the first 6 bytes are
+        // chaddr is shown as a MAC address only when the hardware address length says it is one (hlen == 6, Ethernet
+        // and
+        // other IEEE 802 networks; the rest of the 16-byte field is padding). For any other length the first 6 bytes
+        // are
         // not a MAC address (a shorter address is followed by padding, a longer one is cut), so no MAC field is emitted
         // instead of showing a made-up address. The raw bytes stay visible in the container value.
         bool hasMacAddress = hlen == _EthernetHardwareAddressLength;
@@ -260,7 +263,8 @@ public sealed partial class DhcpProtocol : IProtocol
         };
         string msgTypeText = _GetDhcpMessageTypeText(msgType);
         // The transaction ID is formatted by UpperHex8 straight into the result string, only when the text is built:
-        // formatting it into a string here would allocate for every message, including those parsed without a field tree.
+        // formatting it into a string here would allocate for every message, including those parsed without a field
+        // tree.
         parentField.SetPacketInfo(LazyString.FormatLazy(
             (msgTypeText, xid),
             static s => string.Create(CultureInfo.InvariantCulture, $"DHCP {s.msgTypeText} - Transaction ID 0x{new UpperHex8(s.xid)}")));

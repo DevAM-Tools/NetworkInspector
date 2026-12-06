@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -40,7 +41,8 @@ internal sealed class ArpBasicTests
         return FrameStack.Start(eth).Then(arp).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
     }
 
-    /// <summary>Builds an Ethernet + ARP frame of the standard form with the given opcode, addresses and target hardware address.</summary>
+    /// <summary>Builds an Ethernet + ARP frame of the standard form with the given opcode, addresses and target
+    /// hardware address.</summary>
     private static byte[] _BuildFrame(ushort opcode, uint senderIp, uint targetIp, MacAddress targetMac)
     {
         EthernetLayer eth = new(MacAddress.FromBytes([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]), _SenderMac);
@@ -63,7 +65,8 @@ internal sealed class ArpBasicTests
     }
 
     /// <summary>Builds a plain ARP message with arbitrary hardware type, address sizes and address bytes.</summary>
-    private static byte[] _ArpMessage(ushort hwType, ushort protoType, ushort opcode, byte[] senderHw, byte[] senderProto, byte[] targetHw, byte[] targetProto)
+    private static byte[] _ArpMessage(ushort hwType, ushort protoType, ushort opcode, byte[] senderHw,
+        byte[] senderProto, byte[] targetHw, byte[] targetProto)
     {
         List<byte> message = [];
         message.AddRange([(byte)(hwType >> 8), (byte)hwType, (byte)(protoType >> 8), (byte)protoType]);
@@ -166,7 +169,8 @@ internal sealed class ArpBasicTests
     [Arguments((ushort)3, 0xC0A80101u, 0xC0A80101u, true, false, false, false, "Who is 02:11:22:33:44:66? Tell 00:11:22:33:44:55")]
     [Arguments((ushort)2, 0x00000000u, 0x00000000u, true, true, false, false, "Gratuitous ARP for 0.0.0.0 (Reply)")]
     public async Task FlagsAndInfoFollowTheAddressConflictRules(
-        ushort opcode, uint senderIp, uint targetIp, bool targetHwSet, bool gratuitous, bool announcement, bool probe, string info)
+        ushort opcode, uint senderIp, uint targetIp, bool targetHwSet, bool gratuitous, bool announcement, bool probe,
+            string info)
     {
         // The target hardware address is zero for the announcement and probe rows and a real address otherwise; the
         // RARP row (opcode 3) names it in the text, so it is a distinctive address there.
@@ -222,7 +226,8 @@ internal sealed class ArpBasicTests
     [Test]
     public async Task NonStandardSizesUseRawFields()
     {
-        // Hardware address 8 bytes, protocol address 16 bytes (for example IPv6): no MAC and no IPv4 value may be invented.
+        // Hardware address 8 bytes, protocol address 16 bytes (for example IPv6): no MAC and no IPv4 value may be
+        // invented.
         byte[] hw = [1, 2, 3, 4, 5, 6, 7, 8];
         byte[] proto = [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01];
         byte[] frame = _RawFrame(_ArpMessage(1, 0x86DD, 1, hw, proto, new byte[8], proto));
@@ -261,7 +266,8 @@ internal sealed class ArpBasicTests
     {
         // Hardware type 3 (AX.25) with a 6-byte address: the typed field is chosen by size, but the summary must not
         // call it a MAC, so it falls back to the hexadecimal form.
-        byte[] frame = _RawFrame(_ArpMessage(3, 0x0800, 1, _SenderMacBytes, [192, 168, 1, 1], _ZeroMacBytes, [192, 168, 1, 2]));
+        byte[] frame = _RawFrame(_ArpMessage(3, 0x0800, 1, _SenderMacBytes, [192, 168, 1, 1], _ZeroMacBytes, [192, 168,
+            1, 2]));
 
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)
@@ -274,7 +280,8 @@ internal sealed class ArpBasicTests
     public async Task MessageShorterThanDeclaredIsRejected()
     {
         // Declares 6 + 4 byte addresses (28 bytes) but carries only 20.
-        byte[] arp = _ArpMessage(1, 0x0800, 1, _SenderMacBytes, [192, 168, 1, 1], _ZeroMacBytes, [192, 168, 1, 2])[..20];
+        byte[] arp = _ArpMessage(1, 0x0800, 1, _SenderMacBytes, [192, 168, 1, 1], _ZeroMacBytes, [192, 168, 1, 2])[
+            ..20];
         byte[] frame = _RawFrame(arp);
 
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
@@ -345,7 +352,8 @@ internal sealed class ArpBasicTests
             await ProtocolTestHelper.AssertU64Field(stack, packet, "arp.dst.htype", 0).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, packet, "arp.dst.hlen", 20).ConfigureAwait(false);
             await ProtocolTestHelper.AssertStringField(stack, packet, "arp.src.atm_num_e164", "1234").ConfigureAwait(false);
-            await ProtocolTestHelper.AssertBytesField(stack, packet, "arp.dst.atm_num_nsap", [.. Enumerable.Range(1, 20).Select(static i => (byte)i)]).ConfigureAwait(false);
+            await ProtocolTestHelper.AssertBytesField(stack, packet, "arp.dst.atm_num_nsap", [.. Enumerable.Range(1, 20).Select(static i =>
+                (byte)i)]).ConfigureAwait(false);
             await ProtocolTestHelper.AssertIPv4Field(stack, packet, "arp.src.proto_ipv4", "10.0.0.1").ConfigureAwait(false);
             await ProtocolTestHelper.AssertIPv4Field(stack, packet, "arp.dst.proto_ipv4", "10.0.0.2").ConfigureAwait(false);
             await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, "arp.hw.size").ConfigureAwait(false);
@@ -430,7 +438,8 @@ internal sealed class ArpBasicTests
             _BuildArpRequestFrame(),
             _BuildArpReplyFrame(),
             _BuildFrame(1, 0xC0A80101, 0xC0A80101, _ZeroMac),
-            _RawFrame(_ArpMessage(1, 0x86DD, 1, [1, 2, 3, 4, 5, 6, 7, 8], new byte[16], new byte[8], new byte[16]))).ConfigureAwait(false);
+            _RawFrame(_ArpMessage(1, 0x86DD, 1, [1, 2, 3, 4, 5, 6, 7, 8], new byte[16], new byte[8], new byte[16])))
+                .ConfigureAwait(false);
 
     [Test]
     public async Task ArpFrameIsRecordedInTheProtocolAndFieldIndex()
@@ -440,7 +449,8 @@ internal sealed class ArpBasicTests
         using Stack stack = ProtocolTestHelper.BuildStack();
         NetworkInspector.Core.Index.PacketIndex index = new(stack);
         Frame parsedFrame = Frame.Create(
-            0, Timestamp.FromSecs(0), frame, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), frame, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry)
+                .Value;
         ParseOptions options = new(index: index);
         bool parsed = Packet.TryParse(0, stack, parsedFrame, in options, out Packet? packet, out _);
 

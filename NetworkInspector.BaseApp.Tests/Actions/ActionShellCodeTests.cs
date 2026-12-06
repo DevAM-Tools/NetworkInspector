@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Actions;
 
-/// <summary>The web parts of actions in code: subject keys of the window's context menus, a menu entry built from an action, the toast
+/// <summary>The web parts of actions in code: subject keys of the window's context menus, a menu entry built from an
+/// action, the toast
 /// text of a result, tools of actions in a row, and app menu entries that name an action.</summary>
 public sealed class ActionShellCodeTests
 {
@@ -40,7 +42,8 @@ public sealed class ActionShellCodeTests
         public void Emit(MessageType type, string source, string text, Exception? exception = null) => Texts.Add(text);
 
         /// <inheritdoc/>
-        public void Emit(MessageType type, string source, string text, string? instance, Exception? exception = null) => Texts.Add(text);
+        public void Emit(MessageType type, string source, string text, string? instance, Exception? exception = null) =>
+            Texts.Add(text);
     }
 
     #endregion
@@ -152,7 +155,8 @@ public sealed class ActionShellCodeTests
         MenuContribution missing = new(new AppMenuEntry("Sample/Ghost", LocalText.Fixed("Ghost"), null, null, "Sample") { Action = "test.ghost" },
             "Sample Application", FromPlugin: false);
         List<string> errors = [];
-        AppMenuInput input = new(new BaseTexts(), ["default"], "default", [named, missing], [], static text => text.Resolve(_Registry, "en"))
+        AppMenuInput input = new(new BaseTexts(), ["default"], "default", [named, missing], [], static text => text.Resolve(_Registry,
+            "en"))
         {
             Actions = (id, _) => id == "test.reset"
                 ? _Action(new ActionState(false, reason))
@@ -175,7 +179,8 @@ public sealed class ActionShellCodeTests
     [Test]
     public async Task MessageRowStandsForItsMessageAndWithoutActionsItsMenuIsDeleteThenDetails()
     {
-        MessageEntry entry = new(new MessageId(7), MessageType.Warning, "Test", "seven", false, null, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
+        MessageEntry entry = new(new MessageId(7), MessageType.Warning, "Test", "seven", false, null, 1, DateTimeOffset
+            .UnixEpoch, DateTimeOffset.UnixEpoch);
         ContextMenuService menus = new();
         int deleted = 0;
         int opened = 0;
@@ -217,6 +222,7 @@ public sealed class ActionShellCodeTests
         public void Emit(MessageType type, string source, string text, Exception? exception = null) => texts.Add(text);
 
         /// <inheritdoc/>
-        public void Emit(MessageType type, string source, string text, string? instance, Exception? exception = null) => texts.Add(text);
+        public void Emit(MessageType type, string source, string text, string? instance, Exception? exception = null) =>
+            texts.Add(text);
     }
 }

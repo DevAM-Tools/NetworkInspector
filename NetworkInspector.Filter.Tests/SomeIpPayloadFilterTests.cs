@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests;
 
 /// <summary>
-/// Filters on SOME/IP payload parameters: the registered names a service description produces select the right messages through
-/// the real filter engine, the lazy payload container is opened by the filter itself and by nothing else, and the index group of a
+/// Filters on SOME/IP payload parameters: the registered names a service description produces select the right messages
+/// through
+/// the real filter engine, the lazy payload container is opened by the filter itself and by nothing else, and the index
+/// group of a
 /// member direction narrows the candidates without ever excluding a message that holds the parameter.
 /// </summary>
 internal sealed class SomeIpPayloadFilterTests
@@ -57,7 +60,8 @@ internal sealed class SomeIpPayloadFilterTests
 
     private static byte[] _Message(ushort method, byte messageType, byte[] payload)
     {
-        // Header: service 62002 (0xF232), method, length = 8 + payload, client 1, session 1, protocol 1, interface 2, type, E_OK.
+        // Header: service 62002 (0xF232), method, length = 8 + payload, client 1, session 1, protocol 1, interface 2,
+        // type, E_OK.
         int length = 8 + payload.Length;
         byte[] header =
         [
@@ -71,7 +75,8 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task TheNamesOfTheDescriptionSelectTheRequestAndOtherValuesDoNot()
     {
-        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {
@@ -100,7 +105,8 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task AServiceAndAMethodNameSelectTheirMessagesAndCombineWithTheMessageType()
     {
-        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {
@@ -115,9 +121,12 @@ internal sealed class SomeIpPayloadFilterTests
             Filter responses = FilterTestHelper.CompileOrThrow("ClimateControl.v2.SetTemperature && someip.msgtype == 0x80", stack);
             Filter missing = FilterTestHelper.CompileOrThrow("len(ClimateControl.v2.SetTemperature) == 0", stack);
 
-            // The service filter selects every message of the service version, also the method the description does not define.
-            await Assert.That(new[] { request, response, error, noReturn, otherMethod }.Count(p => FilterTestHelper.MatchOrThrow(service, p))).IsEqualTo(5);
-            await Assert.That(new[] { request, response, error, noReturn }.All(p => FilterTestHelper.MatchOrThrow(method, p))).IsTrue();
+            // The service filter selects every message of the service version, also the method the description does not
+            // define.
+            await Assert.That(new[] { request, response, error, noReturn, otherMethod }.Count(p => FilterTestHelper
+                .MatchOrThrow(service, p))).IsEqualTo(5);
+            await Assert.That(new[] { request, response, error, noReturn }.All(p => FilterTestHelper.MatchOrThrow(
+                method, p))).IsTrue();
             await Assert.That(FilterTestHelper.MatchOrThrow(method, otherMethod)).IsFalse();
             await Assert.That(FilterTestHelper.MatchOrThrow(responses, response)).IsTrue();
             await Assert.That(FilterTestHelper.MatchOrThrow(responses, request)).IsFalse();
@@ -133,7 +142,8 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task AFilterOnServiceOrMethodLeavesThePayloadUnmaterializedAndAValueFilterOpensIt()
     {
-        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {
@@ -165,21 +175,24 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task TheFilterInputCompletesServiceMethodAndElementNames()
     {
-        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {
             static List<string> Complete(string marked, Stack stack)
             {
                 int caret = marked.IndexOf('|', StringComparison.Ordinal);
-                return [.. Filter.GetCompletions(marked.Remove(caret, 1), caret, stack).Items.Select(static item => item.Text)];
+                return [.. Filter.GetCompletions(marked.Remove(caret, 1), caret, stack).Items.Select(static item => item
+                    .Text)];
             }
 
             await Assert.That(Complete("ClimateControl.v2.Set|", stack)).Contains("ClimateControl.v2.SetTemperature");
             await Assert.That(Complete("ClimateControl.v|", stack)).Contains("ClimateControl.v2");
             await Assert.That(Complete("ClimateControl.v2.SetTemperature.req.re|", stack)).Contains("ClimateControl.v2.SetTemperature.req.request");
             FilterCompletions kinds = Filter.GetCompletions("ClimateControl.v2.Set", 21, stack);
-            await Assert.That(kinds.Items.First(static item => item.Text == "ClimateControl.v2.SetTemperature").Kind).IsEqualTo(FilterCompletionKind.Field);
+            await Assert.That(kinds.Items.First(static item => item.Text == "ClimateControl.v2.SetTemperature").Kind).IsEqualTo(FilterCompletionKind
+                .Field);
         }
         finally
         {
@@ -190,7 +203,8 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task AFilterOnATlvMemberSelectsOnlyTheMessageThatCarriesItAndOpensNoOtherPayload()
     {
-        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {

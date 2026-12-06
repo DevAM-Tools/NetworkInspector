@@ -1,11 +1,14 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
-/// <summary>Severity level of a <see cref="BuildDiagnostic"/> produced during <see cref="StackBuilder.Build"/>.</summary>
+/// <summary>Severity level of a <see cref="BuildDiagnostic"/> produced during
+/// <see cref="StackBuilder.Build"/>.</summary>
 public enum BuildDiagnosticSeverity
 {
-    /// <summary>A non-fatal configuration issue that may require attention but does not prevent the stack from functioning.</summary>
+    /// <summary>A non-fatal configuration issue that may require attention but does not prevent the stack from
+    /// functioning.</summary>
     Warning,
 
     /// <summary>

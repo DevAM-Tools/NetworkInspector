@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary>Profiles in the command line: they are applied to stacks, named by a strict rule, and managed by <c>ni profile</c>.</summary>
+/// <summary>Profiles in the command line: they are applied to stacks, named by a strict rule, and managed by
+/// <c>ni profile</c>.</summary>
 internal sealed class CliProfileTests
 {
     #region Helpers
@@ -13,7 +15,9 @@ internal sealed class CliProfileTests
         !Directory.Exists(folder)
             ? []
             : [.. Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories)
-                .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/') + (Directory.Exists(path) ? "/" : File.ReadAllText(path)))
+                .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/') + (Directory.Exists(path)
+                    ? "/"
+                    : File.ReadAllText(path)))
                 .Order(StringComparer.Ordinal)];
 
     #endregion
@@ -161,7 +165,8 @@ internal sealed class CliProfileTests
         {
             StringWriter error = new();
             barrier.SignalAndWait();
-            bool resolved = CliPluginSession.TryResolveProfile(options, new CliIo(new StringWriter(), error), out _, out string profile, out _);
+            bool resolved = CliPluginSession.TryResolveProfile(options, new CliIo(new StringWriter(), error), out _,
+                out string profile, out _);
             return (resolved && profile == "default", error.ToString());
         }))];
 
@@ -181,7 +186,8 @@ internal sealed class CliProfileTests
 
         CliResult set = await sandbox.RunAsync("settings", "set", _RelativeSetting, "false");
         CliResult get = await sandbox.RunAsync("settings", "get", _RelativeSetting);
-        string[] dirsBefore = [.. Directory.EnumerateDirectories(sandbox.Base).Select(static path => Path.GetFileName(path)).Order(StringComparer.Ordinal)];
+        string[] dirsBefore = [.. Directory.EnumerateDirectories(sandbox.Base).Select(static path => Path.GetFileName(
+            path)).Order(StringComparer.Ordinal)];
         CliResult other = await sandbox.RunAsync("settings", "get", _RelativeSetting, "--profile", "Other");
         CliResult export = await sandbox.RunAsync("export", trace, "-o", sandbox.Combine("out.json"), "--profile", "Other");
 
@@ -198,7 +204,8 @@ internal sealed class CliProfileTests
         await Assert.That(File.Exists(sandbox.Combine("out.json"))).IsFalse();
 
         // The refused runs created no profile: the folders of the base are the ones from before.
-        string[] dirsAfter = [.. Directory.EnumerateDirectories(sandbox.Base).Select(static path => Path.GetFileName(path)).Order(StringComparer.Ordinal)];
+        string[] dirsAfter = [.. Directory.EnumerateDirectories(sandbox.Base).Select(static path => Path.GetFileName(
+            path)).Order(StringComparer.Ordinal)];
         await Assert.That(dirsAfter).IsEquivalentTo(dirsBefore, CollectionOrdering.Matching);
     }
 
@@ -285,7 +292,8 @@ internal sealed class CliProfileTests
         string blocker = sandbox.Combine("blocker");
         File.WriteAllText(blocker, "a file where the settings base folder should be");
 
-        // The base cannot be created below a file: an I/O failure of the environment, exit code 3 like every other runtime failure.
+        // The base cannot be created below a file: an I/O failure of the environment, exit code 3 like every other
+        // runtime failure.
         CliResult failed = await CliSandbox.RunWithoutBaseAsync(["profile", "create", "Work", "--settings-path", blocker], CancellationToken.None);
         CliResult first = await sandbox.RunAsync("profile", "create", "Work");
         CliResult duplicate = await sandbox.RunAsync("profile", "create", "work");

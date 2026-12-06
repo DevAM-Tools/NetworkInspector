@@ -1,18 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Cached;
 
 /// <summary>
 /// End-to-end tests for <see cref="CachedFrameSource"/> across RAM-only compatibility, RAM-first lazy spill,
-/// mixed/jumbo disk spill, compact index footprint, 2Q scan resistance, accelerated <see cref="CachedFrameSource.FramesById"/>,
-/// trust-boundary limits, and multi-thread writer/reader/<see cref="CachedFrameSource.FrameSkipped"/>/disposal concurrency.
+/// mixed/jumbo disk spill, compact index footprint, 2Q scan resistance, accelerated
+/// <see cref="CachedFrameSource.FramesById"/>,
+/// trust-boundary limits, and multi-thread writer/reader/<see cref="CachedFrameSource.FrameSkipped"/>/disposal
+/// concurrency.
 /// Thread-safety: stateless test fixture; each test uses its own <see cref="TestRunTemp"/> folder.
 /// </summary>
 internal sealed class CachedFrameSourceSpillTests
 {
     #region Test doubles
 
-    /// <summary>Forward-only deterministic synthetic frame source with configurable payload lengths and optional skips.</summary>
+    /// <summary>Forward-only deterministic synthetic frame source with configurable payload lengths and optional
+    /// skips.</summary>
     private sealed class SyntheticStreamSource(
         int[] payloadLengths,
         int skipEvery = 0) : IFrameSource, IErrorTolerantFrameSource
@@ -94,7 +98,8 @@ internal sealed class CachedFrameSourceSpillTests
         public void Dispose() => _Disposed = true;
     }
 
-    /// <summary>Counting wrapper around <see cref="ISpillStorage"/> for verifying block-coalesced reads and fault injection.</summary>
+    /// <summary>Counting wrapper around <see cref="ISpillStorage"/> for verifying block-coalesced reads and fault
+    /// injection.</summary>
     private sealed class CountingSpillStorage(ISpillStorage inner) : ISpillStorage
     {
         private int _ReadCalls;
@@ -128,7 +133,8 @@ internal sealed class CachedFrameSourceSpillTests
         public void Dispose() => inner.Dispose();
     }
 
-    /// <summary>Builds a deterministic byte payload for <paramref name="id"/> of length <paramref name="length"/>.</summary>
+    /// <summary>Builds a deterministic byte payload for <paramref name="id"/> of length
+    /// <paramref name="length"/>.</summary>
     private static byte[] _BuildPayload(int id, int length)
     {
         byte[] data = new byte[length];
@@ -144,14 +150,16 @@ internal sealed class CachedFrameSourceSpillTests
 
     #region Compatibility and RAM-first tests
 
-    /// <summary>Proves RAM-only compatibility: zero allocations in chunk, exact index bytes, zero disk files, and payload cap.</summary>
+    /// <summary>Proves RAM-only compatibility: zero allocations in chunk, exact index bytes, zero disk files, and
+    /// payload cap.</summary>
     [Test]
     [Property("Card", "TEST-CACHE-COMPAT")]
     public async Task DefaultRamOnlyModePreservesZeroCopyAllocationsIndexBytesAndPayloadLimit()
     {
         string tempDir = TestRunTemp.CreateFolder("compat").FullName;
 
-        // 1. Default constructor + EnableDiskSpill = false create zero disk files and preserve EstimatedIndexBytes & 0 alloc.
+        // 1. Default constructor + EnableDiskSpill = false create zero disk files and preserve EstimatedIndexBytes
+        // & 0 alloc.
         int[] lengths = new int[2_000];
         Array.Fill(lengths, 64);
 
@@ -205,7 +213,8 @@ internal sealed class CachedFrameSourceSpillTests
 
         await Assert.That(bestAllocated).IsEqualTo(0L);
 
-        // 3. Verify frames.maxCachedPayload cap throws InvalidOperationException with HitMessage while earlier frames remain readable.
+        // 3. Verify frames.maxCachedPayload cap throws InvalidOperationException with HitMessage while earlier frames
+        // remain readable.
         using SettingsManager manager = new();
         StackBuilder builder = new(manager, new());
         Setting payloadSetting = manager.GetSetting("frames.maxCachedPayload")!;
@@ -222,7 +231,8 @@ internal sealed class CachedFrameSourceSpillTests
         await Assert.That(capped.NextFrame()).IsNotNull();
         await Assert.That(capped.NextFrame()).IsNotNull();
 
-        InvalidOperationException? capError = await Assert.That(() => capped.NextFrame()).Throws<InvalidOperationException>();
+        InvalidOperationException? capError = await Assert.That(() => capped.NextFrame())
+            .Throws<InvalidOperationException>();
         await Assert.That(capError!.Message).Contains("frames.maxCachedPayload");
         await Assert.That(capped.IsCacheCapped).IsTrue();
         await Assert.That(capped.FrameById(0)).IsNotNull();
@@ -230,7 +240,8 @@ internal sealed class CachedFrameSourceSpillTests
         await Assert.That(capped.FrameById(2)).IsNull();
     }
 
-    /// <summary>Proves RAM-first behavior over 0, 1, and 500 frames totaling 512 KiB (&lt; 1 MiB) creates zero disk files.</summary>
+    /// <summary>Proves RAM-first behavior over 0, 1, and 500 frames totaling 512 KiB (&lt; 1 MiB) creates zero disk
+    /// files.</summary>
     [Test]
     [Property("Card", "TEST-CACHE-RAM-FIRST")]
     public async Task DiskSpillEnabledStaysPurelyInRamWithZeroFilesBelowMemoryBudget()
@@ -296,7 +307,8 @@ internal sealed class CachedFrameSourceSpillTests
 
     #region Disk spill, compact index, and 2Q scan resistance tests
 
-    /// <summary>Proves 10 MiB mixed (0 B..2 MiB super-jumbo) capture spills sequentially and round-trips bit-for-bit.</summary>
+    /// <summary>Proves 10 MiB mixed (0 B..2 MiB super-jumbo) capture spills sequentially and round-trips
+    /// bit-for-bit.</summary>
     [Test]
     [Property("Card", "TEST-CACHE-DISK-SPILL")]
     public async Task MixedAndSuperJumboStreamSpillsSequentiallyAndRoundTripsBitForBit()
@@ -337,7 +349,8 @@ internal sealed class CachedFrameSourceSpillTests
             await Assert.That(count).IsEqualTo(lengths.Count);
             await Assert.That(source.IsSpillingToDisk).IsTrue();
             await Assert.That(source.SpilledBytes).IsGreaterThan(0L);
-            await Assert.That(source.ResidentPayloadBytes).IsLessThanOrEqualTo((1L << 20) + CachedFrameSourceOptions.DefaultSpillBlockSize);
+            await Assert.That(source.ResidentPayloadBytes).IsLessThanOrEqualTo((1L << 20) + CachedFrameSourceOptions
+                .DefaultSpillBlockSize);
 
             // Forward, reverse, and pseudo-random sampling across all frame categories.
             int[] samples = [0, 1, 2, 3, 50, 500, 3_000, lengths.Count - 3, lengths.Count - 2, lengths.Count - 1];
@@ -347,7 +360,8 @@ internal sealed class CachedFrameSourceSpillTests
                 Frame? frame = source.FrameById(id);
                 await Assert.That(frame).IsNotNull();
                 await Assert.That(frame!.Value.Id).IsEqualTo(new FrameId(id));
-                await Assert.That(frame.Value.Timestamp).IsEqualTo(new Timestamp(1_700_000_000_000_000_000L + (id * 500L)));
+                await Assert.That(frame.Value.Timestamp).IsEqualTo(new Timestamp(1_700_000_000_000_000_000L + (id
+                    * 500L)));
                 await Assert.That(frame.Value.LinkType).IsEqualTo(LinkType.Ethernet);
                 await Assert.That(frame.Value.Data.Span.SequenceEqual(_BuildPayload(id, lengths[id]))).IsTrue();
             }
@@ -398,12 +412,14 @@ internal sealed class CachedFrameSourceSpillTests
             int id = probes[i];
             Frame? frame = source.FrameById(id);
             await Assert.That(frame).IsNotNull();
-            await Assert.That(frame!.Value.Timestamp).IsEqualTo(new Timestamp(1_700_000_000_000_000_000L + (id * 500L)));
+            await Assert.That(frame!.Value.Timestamp).IsEqualTo(new Timestamp(1_700_000_000_000_000_000L + (id
+                * 500L)));
             await Assert.That(frame.Value.Data.Span.SequenceEqual(_BuildPayload(id, 64))).IsTrue();
         }
     }
 
-    /// <summary>Proves 2Q scan resistance, jumbo admission bypass, per-thread memo, and &gt;2 GiB KiB weight safety.</summary>
+    /// <summary>Proves 2Q scan resistance, jumbo admission bypass, per-thread memo, and &gt;2 GiB KiB weight
+    /// safety.</summary>
     [Test]
     [Property("Card", "TEST-CACHE-2Q-SCAN")]
     public async Task TwoQueueWorkingSetSurvivesJumboReadAndColdScanWithMemoAndLargeBudget()
@@ -413,7 +429,8 @@ internal sealed class CachedFrameSourceSpillTests
         // 8 GiB (> int.MaxValue) constructs without int overflow.
         using (CachedFrameSource largeBudget = new(
             new SyntheticStreamSource([]),
-            new CachedFrameSourceOptions { EnableDiskSpill = true, SpillDirectory = tempDir, MemoryBudget = LimitValue.Of(8L << 30) }))
+            new CachedFrameSourceOptions { EnableDiskSpill = true, SpillDirectory = tempDir, MemoryBudget = LimitValue
+                .Of(8L << 30) }))
         {
             await Assert.That(largeBudget.EnableDiskSpill).IsTrue();
         }
@@ -477,7 +494,8 @@ internal sealed class CachedFrameSourceSpillTests
 
         await Assert.That(source.CacheMissCount - missesBefore).IsEqualTo(0L);
         await Assert.That(source.CacheHitCount - hitsBefore).IsGreaterThanOrEqualTo(4L);
-        await Assert.That(source.ResidentPayloadBytes).IsLessThanOrEqualTo((1L << 20) + CachedFrameSourceOptions.MinSpillBlockSize);
+        await Assert.That(source.ResidentPayloadBytes).IsLessThanOrEqualTo((1L << 20) + CachedFrameSourceOptions
+            .MinSpillBlockSize);
 
         // Sequential walk within one block hits per-thread memo (<= 1 shared cache lookup).
         long sharedBefore = source.CacheHitCount + source.CacheMissCount;
@@ -493,7 +511,8 @@ internal sealed class CachedFrameSourceSpillTests
 
     #region Batch read, concurrency, and limits tests
 
-    /// <summary>Proves <see cref="CachedFrameSource.FramesById"/> parity in both modes and &lt;= 1 block read per spanned block.</summary>
+    /// <summary>Proves <see cref="CachedFrameSource.FramesById"/> parity in both modes and &lt;= 1 block read per
+    /// spanned block.</summary>
     [Test]
     [Property("Card", "TEST-CACHE-BATCH-READ")]
     public async Task FramesByIdMatchesFrameByIdInBothModesAndReusesSpillBlocks()
@@ -558,7 +577,8 @@ internal sealed class CachedFrameSourceSpillTests
             await Assert.That(mismatch).IsNull();
         }
 
-        // Force block reads on 500 contiguous cold frames (~266 KiB across ~5 contiguous 64 KiB blocks -> 1 coalesced positional read).
+        // Force block reads on 500 contiguous cold frames (~266 KiB across ~5 contiguous 64 KiB blocks -> 1 coalesced
+        // positional read).
         int readsBefore = counting.ReadCalls;
         Frame?[] span500 = new Frame?[500];
         int got500 = spillSource.FramesById(0, span500);
@@ -577,7 +597,8 @@ internal sealed class CachedFrameSourceSpillTests
         }).Throws<OperationCanceledException>();
     }
 
-    /// <summary>Proves 1 writer + 6 concurrent readers + FrameSkipped + racing Dispose and Dispose-in-FrameSkipped.</summary>
+    /// <summary>Proves 1 writer + 6 concurrent readers + FrameSkipped + racing Dispose and
+    /// Dispose-in-FrameSkipped.</summary>
     [Test]
     [Property("Card", "TEST-CACHE-CONCURRENCY")]
     public async Task ConcurrentWriterReadersFrameSkippedAndDisposeHaveNoRacesOrDeadlocks()
@@ -663,7 +684,8 @@ internal sealed class CachedFrameSourceSpillTests
                         {
                             int target = (cursor * 13 + readerIndex * 7) % (currentPublished + 1);
                             Frame? frame = source.FrameById(target);
-                            if (frame is null || !frame.Value.Data.Span.SequenceEqual(_BuildPayload(target, lengths[target])))
+                            if (frame is null || !frame.Value.Data.Span.SequenceEqual(_BuildPayload(target, lengths[
+                                target])))
                             {
                                 throw new InvalidOperationException(Invariant($"Torn or missing frame at id {target}."));
                             }
@@ -738,14 +760,16 @@ internal sealed class CachedFrameSourceSpillTests
             _ = selfDisposing.NextFrame();
         }
 
-        // NextFrame triggers FrameSkipped -> Dispose() and must return null without mutating or spilling to the disposed store.
+        // NextFrame triggers FrameSkipped -> Dispose() and must return null without mutating or spilling to the
+        // disposed store.
         Frame? afterSelfDispose = selfDisposing.NextFrame();
         await Assert.That(afterSelfDispose).IsNull();
         await Assert.That(() => selfDisposing.NextFrame()).Throws<ObjectDisposedException>();
         await Assert.That(Directory.GetFileSystemEntries(tempDir)).IsEmpty();
     }
 
-    /// <summary>Proves <c>cache.maxSpillSize + 1</c>, disk-full <see cref="IOException"/>, <c>off</c>, and opted-in fallback.</summary>
+    /// <summary>Proves <c>cache.maxSpillSize + 1</c>, disk-full <see cref="IOException"/>, <c>off</c>, and opted-in
+    /// fallback.</summary>
     [Test]
     [Property("Card", "TEST-CACHE-LIMITS")]
     public async Task CacheLimitsCapCleanlyAtMaxSpillSizeAndDiskFullWhilePreservingReadability()
@@ -753,7 +777,8 @@ internal sealed class CachedFrameSourceSpillTests
         // 1. Catalog check & texts
         await Assert.That(LimitCatalog.Check(SourcesLimits.Cache)).IsEmpty();
 
-        // 2. Exceeding cache.maxSpillSize (16 MiB minimum) caps cleanly and preserves earlier frames + AllowRandomAccessInner fallback.
+        // 2. Exceeding cache.maxSpillSize (16 MiB minimum) caps cleanly and preserves earlier frames +
+        // AllowRandomAccessInner fallback.
         string tempDir = TestRunTemp.CreateFolder("limits-max-spill").FullName;
         CachedFrameSourceOptions capOptions = new()
         {

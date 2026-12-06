@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
-/// <summary>The JSON form of setting values: write then read per type, wrong shapes, bounds, and the persistence form.</summary>
+/// <summary>The JSON form of setting values: write then read per type, wrong shapes, bounds, and the persistence
+/// form.</summary>
 internal sealed class SettingValueJsonTests
 {
     #region Helpers
@@ -124,11 +126,13 @@ internal sealed class SettingValueJsonTests
     public async Task WriteOfAValueWithAnUndefinedTypeThrowsAndWritesNothing()
     {
         Setting setting = Setting.Bool("t.bool", "Bool", "t", false);
-        SettingValue undefinedType = SettingsTestHelpers.WithSettingValueField(SettingValue.Bool(true), "_Type", (SettingType)99);
+        SettingValue undefinedType = SettingsTestHelpers.WithSettingValueField(SettingValue.Bool(true), "_Type",
+            (SettingType)99);
         using MemoryStream stream = new();
         using Utf8JsonWriter writer = new(stream);
 
-        await Assert.That(() => SettingValueJson.Write(writer, setting, undefinedType)).Throws<InvalidOperationException>();
+        await Assert.That(() => SettingValueJson.Write(writer, setting, undefinedType))
+            .Throws<InvalidOperationException>();
         writer.Flush();
 
         await Assert.That(stream.Length).IsEqualTo(0L);
@@ -143,7 +147,8 @@ internal sealed class SettingValueJsonTests
 
         await Assert.That(read).IsFalse();
         await Assert.That(problem?.Kind).IsEqualTo(SettingProblemKind.WrongType);
-        await Assert.That(() => SettingValueJson.TryRead(null!, default, out _, out _)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => SettingValueJson.TryRead(null!, default, out _, out _))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
@@ -221,7 +222,8 @@ internal sealed class WebSocketBasicTests
             await ProtocolTestHelper.AssertU64Field(stack, packet, "http.response.code", 101).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, packet, "websocket.opcode", WebSocketOpcode.Binary).ConfigureAwait(false);
             await ProtocolTestHelper.AssertBoolField(stack, packet, "websocket.mask", false).ConfigureAwait(false);
-            await ProtocolTestHelper.AssertU64Field(stack, packet, "websocket.payload_length", (ulong)binaryPayload.Length).ConfigureAwait(false);
+            await ProtocolTestHelper.AssertU64Field(stack, packet, "websocket.payload_length", (ulong)binaryPayload.Length).ConfigureAwait(
+                false);
             await ProtocolTestHelper.AssertFieldExists(stack, packet, "websocket.payload").ConfigureAwait(false);
         }
     }
@@ -376,7 +378,8 @@ internal sealed class WebSocketBasicTests
             // Trigger HTTP lazy populator first — see class-level doc for rationale.
             await ProtocolTestHelper.AssertU64Field(stack, packet, "http.response.code", 101).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, packet, "websocket.opcode", WebSocketOpcode.Binary).ConfigureAwait(false);
-            await ProtocolTestHelper.AssertU64Field(stack, packet, "websocket.payload_length", (ulong)largePayload.Length).ConfigureAwait(false);
+            await ProtocolTestHelper.AssertU64Field(stack, packet, "websocket.payload_length", (ulong)largePayload.Length).ConfigureAwait(
+                false);
         }
     }
 

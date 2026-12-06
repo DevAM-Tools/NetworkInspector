@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -48,9 +49,11 @@ internal sealed class ValueCacheDeferredTextFaultTests
         PacketIndex index = new(stack);
         CompleteRecorder recorder = new();
         ParseObserver[] observers = [new() { Observer = recorder, Watch = FieldWatch.All }];
-        ParseOptions options = new(FieldTreeMode.Build, cache, index: index, observers: observers, firstProtocol: protoId);
+        ParseOptions options = new(FieldTreeMode.Build, cache, index: index, observers: observers,
+            firstProtocol: protoId);
         Frame frame = Frame.Create(
-            0, Timestamp.FromSecs(0), new byte[16], LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), new byte[16], LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
 
         bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _);
 
@@ -91,12 +94,15 @@ internal sealed class ValueCacheDeferredTextFaultTests
 
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
-            // A first protocol is not recorded by a dispatcher, so it records its own presence; the test checks that the
+            // A first protocol is not recorded by a dispatcher, so it records its own presence; the test checks that
+            // the
             // index entry survives the faulty text.
             context.RecordProtocolPresence(_ProtocolId);
             _ = parentField.AppendWithCustomText(
-                FaultyId, FieldValue.NewU64(1), LazyString.FormatLazy(0, static _ => throw new InvalidOperationException("boom")));
-            _ = parentField.AppendWithCustomText(GoodId, FieldValue.NewU64(2), LazyString.FormatLazy(0, static _ => "b"));
+                FaultyId, FieldValue.NewU64(1), LazyString.FormatLazy(0, static _ =>
+                    throw new InvalidOperationException("boom")));
+            _ = parentField.AppendWithCustomText(GoodId, FieldValue.NewU64(2), LazyString.FormatLazy(0, static _ =>
+                "b"));
             return data.Length;
         }
     }

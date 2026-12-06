@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests;
 
-/// <summary>The inventory: order and duplicates, the entry rules, the JSON form, the bounded read, and the embedded read.</summary>
+/// <summary>The inventory: order and duplicates, the entry rules, the JSON form, the bounded read, and the embedded
+/// read.</summary>
 internal sealed class LicenseInventoryTests
 {
     #region Helpers
 
     /// <summary>A valid entry.</summary>
-    private static LicenseEntry _Entry(string name = "Lib", string version = "1.0", LicenseEntryKind kind = LicenseEntryKind.Component) =>
+    private static LicenseEntry _Entry(string name = "Lib", string version = "1.0", LicenseEntryKind kind = LicenseEntryKind
+        .Component) =>
         new(kind, name, version, "MIT", "Copyright (c) Someone", "MIT text", "https://example.org/lib", null);
 
     /// <summary>The JSON of an inventory.</summary>
@@ -60,7 +63,8 @@ internal sealed class LicenseInventoryTests
             _Entry("Zeta"), _Entry("Alpha", kind: LicenseEntryKind.Runtime), _Entry("Alpha"), _Entry("Zeta"), _Entry("Alpha", "0.9"),
         ]);
 
-        string[] order = [.. inventory.Entries.Select(static entry => entry.Kind + "/" + entry.Name + "/" + entry.Version)];
+        string[] order = [.. inventory.Entries.Select(static entry => entry.Kind + "/" + entry.Name + "/" + entry
+            .Version)];
 
         await Assert.That(order).IsEquivalentTo(
             ["Component/Alpha/0.9", "Component/Alpha/1.0", "Component/Zeta/1.0", "Runtime/Alpha/1.0"], CollectionOrdering.Matching);
@@ -140,7 +144,8 @@ internal sealed class LicenseInventoryTests
 
         LicenseInventory merged = left.Merge(right);
 
-        await Assert.That(merged.Entries.Select(static entry => entry.Name)).IsEquivalentTo(["A", "B", "C"], CollectionOrdering.Matching);
+        await Assert.That(merged.Entries.Select(static entry => entry.Name)).IsEquivalentTo(["A", "B", "C"],
+            CollectionOrdering.Matching);
         await Assert.That(() => left.Merge(null!)).Throws<ArgumentNullException>();
     }
 
@@ -157,7 +162,8 @@ internal sealed class LicenseInventoryTests
     [Test]
     public async Task WriteThenTryReadGivesAnEqualInventory()
     {
-        LicenseInventory inventory = new([_Entry("A"), _Entry("B", kind: LicenseEntryKind.PluginDependency) with { RequiredBy = "Plugin.X", Link = null }]);
+        LicenseInventory inventory = new([_Entry("A"), _Entry("B", kind: LicenseEntryKind
+            .PluginDependency) with { RequiredBy = "Plugin.X", Link = null }]);
         using MemoryStream stream = new(_Json(inventory));
 
         bool read = LicenseInventory.TryRead(stream, 1_000_000, out LicenseInventory? back, out string? problem);
@@ -192,7 +198,8 @@ internal sealed class LicenseInventoryTests
     {
         string json = Encoding.UTF8.GetString(_Json(new LicenseInventory([
             _Entry("A", kind: LicenseEntryKind.Application), _Entry("B", kind: LicenseEntryKind.PluginDependency),
-            _Entry("C", kind: LicenseEntryKind.Runtime), _Entry("D", kind: LicenseEntryKind.Asset), _Entry("E", kind: LicenseEntryKind.Plugin),
+            _Entry("C", kind: LicenseEntryKind.Runtime), _Entry("D", kind: LicenseEntryKind.Asset), _Entry("E",
+                kind: LicenseEntryKind.Plugin),
         ])));
 
         foreach (string name in new[] { "application", "pluginDependency", "runtime", "asset", "plugin" })
@@ -232,13 +239,16 @@ internal sealed class LicenseInventoryTests
     [Test]
     public async Task TryReadGrowsItsBufferForALargeNonSeekableStream()
     {
-        // 300 KB is beyond the first pooled buffer of 80 KB, so the read grows it several times; the bound still holds exactly.
+        // 300 KB is beyond the first pooled buffer of 80 KB, so the read grows it several times; the bound still holds
+        // exactly.
         LicenseInventory inventory = new([_Entry() with { Text = new string('t', 300_000) }]);
         byte[] json = _Json(inventory);
 
-        bool unbounded = LicenseInventory.TryRead(new NonSeekableStream(json), long.MaxValue, out LicenseInventory? read, out _);
+        bool unbounded = LicenseInventory.TryRead(new NonSeekableStream(json), long.MaxValue,
+            out LicenseInventory? read, out _);
         bool atBound = LicenseInventory.TryRead(new NonSeekableStream(json), json.Length, out _, out _);
-        bool overBound = LicenseInventory.TryRead(new NonSeekableStream(json), json.Length - 1, out _, out string? problem);
+        bool overBound = LicenseInventory.TryRead(new NonSeekableStream(json), json.Length - 1, out _,
+            out string? problem);
 
         await Assert.That(unbounded).IsTrue();
         await Assert.That(read!.Entries[0].Text.Length).IsEqualTo(300_000);
@@ -261,7 +271,8 @@ internal sealed class LicenseInventoryTests
     {
         CountingPool pool = new();
         using FailingReadStream stream = new();
-        await Assert.That(() => LicenseInventory.TryReadBounded(stream, 200_000, pool, out _, out _)).Throws<IOException>();
+        await Assert.That(() => LicenseInventory.TryReadBounded(stream, 200_000, pool, out _, out _))
+            .Throws<IOException>();
         await Assert.That(pool.Rentals).IsEqualTo(2);
         await Assert.That(pool.Outstanding.Count).IsEqualTo(0);
     }
@@ -387,7 +398,8 @@ internal sealed class LicenseInventoryTests
     [Test]
     public async Task TryReadRefusesDeepNestingAndTheOptionsBoundTheDepthAtEight()
     {
-        // The schema refuses nesting by type before a reader reaches the depth bound, so the bound itself is checked on the options.
+        // The schema refuses nesting by type before a reader reaches the depth bound, so the bound itself is checked on
+        // the options.
         string deep = new string('[', 10) + new string(']', 10);
         bool read = _TryRead("{\"formatVersion\":1,\"entries\":" + deep + "}", out _, out string? problem);
         System.Text.Json.JsonSerializerOptions options = LicenseJsonContext.Default.Options;
@@ -395,7 +407,8 @@ internal sealed class LicenseInventoryTests
         await Assert.That(read).IsFalse();
         await Assert.That(problem!).StartsWith("The license inventory is not valid JSON: ");
         await Assert.That(options.MaxDepth).IsEqualTo(8);
-        await Assert.That(options.UnmappedMemberHandling).IsEqualTo(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow);
+        await Assert.That(options.UnmappedMemberHandling).IsEqualTo(System.Text.Json.Serialization
+            .JsonUnmappedMemberHandling.Disallow);
         await Assert.That(options.RespectNullableAnnotations).IsTrue();
         await Assert.That(options.RespectRequiredConstructorParameters).IsTrue();
     }
@@ -405,19 +418,22 @@ internal sealed class LicenseInventoryTests
     {
         using MemoryStream stream = new([]);
 
-        await Assert.That(() => LicenseInventory.TryRead(stream, 0, out _, out _)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => LicenseInventory.TryRead(stream, 0, out _, out _))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => LicenseInventory.TryRead(null!, 1, out _, out _)).Throws<ArgumentNullException>();
     }
 
     [Test]
     public async Task TryReadEmbeddedReportsAnAssemblyWithoutInventory()
     {
-        bool read = LicenseInventory.TryReadEmbedded(typeof(object).Assembly, 1_000, out LicenseInventory? inventory, out string? problem);
+        bool read = LicenseInventory.TryReadEmbedded(typeof(object).Assembly, 1_000, out LicenseInventory? inventory,
+            out string? problem);
 
         await Assert.That(read).IsFalse();
         await Assert.That(inventory).IsNull();
         await Assert.That(problem).IsEqualTo("The assembly System.Private.CoreLib has no embedded license inventory.");
-        await Assert.That(() => LicenseInventory.TryReadEmbedded(null!, 1, out _, out _)).Throws<ArgumentNullException>();
+        await Assert.That(() => LicenseInventory.TryReadEmbedded(null!, 1, out _, out _))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion

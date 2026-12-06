@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// The registration of SOME/IP: the settings with their defaults and ranges, the three ways to supply a configuration (file
+/// The registration of SOME/IP: the settings with their defaults and ranges, the three ways to supply a configuration
+/// (file
 /// setting, stream, object), what a broken configuration reports, and the guard against registering the protocol twice.
 /// </summary>
 internal sealed class SomeIpRegistrationTests
@@ -74,7 +76,8 @@ internal sealed class SomeIpRegistrationTests
         await Assert.That(loadWarning).IsNull();
         await Assert.That(config).IsNotNull();
 
-        using Stack stack = _BuildCustomStack(builder => SomeIpRegistration.Register(builder, config!), out IReadOnlyList<SettingsLoadWarning> warnings);
+        using Stack stack = _BuildCustomStack(builder => SomeIpRegistration.Register(builder, config!),
+            out IReadOnlyList<SettingsLoadWarning> warnings);
         Packet packet = ProtocolTestHelper.ParseFrame(stack, _Frame(), 0, Timestamp.FromMillis(0));
 
         await Assert.That(warnings.Count).IsEqualTo(0);
@@ -148,7 +151,8 @@ internal sealed class SomeIpRegistrationTests
         await Assert.That(settings.GetBoolSetting(SomeIpRegistration.MethodTimingSetting)).IsFalse();
         await Assert.That(settings.GetBoolSetting(SomeIpRegistration.MethodTimingIgnoreInterfaceSetting)).IsFalse();
         await Assert.That(settings.GetBoolSetting(SomeIpRegistration.LearnSdPortsSetting)).IsFalse();
-        await Assert.That(settings.GetU64ArraySetting(SomeIpRegistration.LearnSdPortsIgnoreSetting)!.Length).IsEqualTo(0);
+        await Assert.That(settings.GetU64ArraySetting(SomeIpRegistration.LearnSdPortsIgnoreSetting)!.Length).IsEqualTo(
+            0);
         await Assert.That(settings.GetBoolSetting(SomeIpRegistration.HeuristicSetting)).IsFalse();
         await Assert.That(settings.GetBoolSetting(SomeIpRegistration.TcpResyncSetting)).IsTrue();
         await Assert.That(settings.GetBoolSetting(SomeIpRegistration.DetectDtlsSetting)).IsFalse();
@@ -166,7 +170,8 @@ internal sealed class SomeIpRegistrationTests
         await Assert.That(tcpValue.Ceiling).IsEqualTo(SomeIpLimits.TcpMaxMessageSize.Default);
         using SomeIpTestStack uncappedLearning = SomeIpTestStack.Create(null,
             (SomeIpLimits.LearnedEndpoints.Key, SettingValue.Limit(LimitValue.Off)));
-        await Assert.That(uncappedLearning.Stack.Settings.GetLimit(SomeIpLimits.LearnedEndpoints.Key)!.Value.IsOff).IsTrue();
+        await Assert.That(uncappedLearning.Stack.Settings.GetLimit(SomeIpLimits.LearnedEndpoints.Key)!.Value.IsOff)
+            .IsTrue();
         foreach (LimitDefinition limit in SomeIpLimits.MigratedLimits)
         {
             await Assert.That(limit.Key.StartsWith("someip.", StringComparison.Ordinal)).IsTrue();
@@ -250,7 +255,8 @@ internal sealed class SomeIpRegistrationTests
             ("someip.tp_max_buffered_bytes", SettingValue.U64(8UL * 1024 * 1024 * 1024)));
 
         Packet packet = s.Parse(FrameBuilderTestExtensions.WrapRawUdp(
-            SomeIpBytes.Concat(SomeIpBytes.Message(1, 1), SomeIpBytes.Message(1, 2), SomeIpBytes.Message(1, 3)), 40000, 30490));
+            SomeIpBytes.Concat(SomeIpBytes.Message(1, 1), SomeIpBytes.Message(1, 2), SomeIpBytes.Message(1, 3)), 40000,
+                30490));
 
         await Assert.That(s.Warnings.Count).IsEqualTo(0);
         await Assert.That(s.Stack.Settings.GetLimit("someip.tp_max_buffered_bytes")!.Value.Ceiling).IsEqualTo(8L * 1024 * 1024 * 1024);
@@ -263,7 +269,8 @@ internal sealed class SomeIpRegistrationTests
     #region Helpers
 
     /// <summary>
-    /// Builds a stack that registers only the lean profiling set and then SOME/IP through the given registration, so the
+    /// Builds a stack that registers only the lean profiling set and then SOME/IP through the given registration, so
+    /// the
     /// registration under test is the only one (the standard registration would already have registered SOME/IP).
     /// </summary>
     private static Stack _BuildCustomStack(

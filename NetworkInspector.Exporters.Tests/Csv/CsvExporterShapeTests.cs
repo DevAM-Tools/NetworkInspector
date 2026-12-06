@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CoreField = NetworkInspector.Core.Fields.Field;
 
 namespace NetworkInspector.Exporters.Tests.Csv;
 
 /// <summary>
-/// The three export shapes of the CSV exporter and its packet rows: the wide layout (one row per packet, one column per selected
-/// field, several occurrences joined in one cell), the long layout (one row per field occurrence), the hierarchy layout (one row
-/// per node with its parent and path), the two feeds (a tree-free parse with the exporter's observer and tree packets), and the
+/// The three export shapes of the CSV exporter and its packet rows: the wide layout (one row per packet, one column per
+/// selected
+/// field, several occurrences joined in one cell), the long layout (one row per field occurrence), the hierarchy layout
+/// (one row
+/// per node with its parent and path), the two feeds (a tree-free parse with the exporter's observer and tree packets),
+/// and the
 /// builder's refusals.
 /// </summary>
 internal sealed class CsvExporterShapeTests
@@ -42,7 +46,8 @@ internal sealed class CsvExporterShapeTests
     }
 
     /// <summary>
-    /// Blanks the value of the <c>packet.id</c> field row (the all-fields layout lists it): the harness hands out dense packet ids
+    /// Blanks the value of the <c>packet.id</c> field row (the all-fields layout lists it): the harness hands out dense
+    /// packet ids
     /// per thread, so two runs over the same frames carry different ids.
     /// </summary>
     private static string _WithoutPacketIds(string text) =>
@@ -88,8 +93,10 @@ internal sealed class CsvExporterShapeTests
     }
 
     /// <summary>
-    /// The bytes the exporter allocates for the commit of a warm packet: one warm-up of 2 000 packets, then the sum of the bytes
-    /// allocated inside 1 000 <c>OnPacket</c> calls. The parse before each call is not part of the sum, so nothing but the
+    /// The bytes the exporter allocates for the commit of a warm packet: one warm-up of 2 000 packets, then the sum of
+    /// the bytes
+    /// allocated inside 1 000 <c>OnPacket</c> calls. The parse before each call is not part of the sum, so nothing but
+    /// the
     /// exporter is measured.
     /// </summary>
     private static long _MeasureCommit(Frame frame, CsvExporter exporter)
@@ -233,13 +240,15 @@ internal sealed class CsvExporterShapeTests
         {
             // The paths and field names of this packet contain no comma, so a plain split is exact here.
             string[] cells = _Cells(line);
-            nodes.Add((int.Parse(cells[2], CultureInfo.InvariantCulture), int.Parse(cells[3], CultureInfo.InvariantCulture), cells[4]));
+            nodes.Add((int.Parse(cells[2], CultureInfo.InvariantCulture), int.Parse(cells[3], CultureInfo
+                .InvariantCulture), cells[4]));
         }
 
         await Assert.That(lines[0]).IsEqualTo("No.,Time,node_id,parent_node_id,path,field,value");
         await Assert.That(nodes[0].Node).IsEqualTo(0);
 
-        // A parent's id is smaller than its children's, node ids count up from 0, and a path extends its parent's path by one name.
+        // A parent's id is smaller than its children's, node ids count up from 0, and a path extends its parent's path
+        // by one name.
         foreach ((int node, int parent, string path) in nodes)
         {
             await Assert.That(parent).IsLessThan(node);
@@ -268,13 +277,15 @@ internal sealed class CsvExporterShapeTests
             using MemoryStream free = new();
             using MemoryStream tree = new();
 
-            using (CsvExporter exporter = _Builder(free).WithContent(content).WithColumn(CsvColumnKind.FrameLength).Build())
+            using (CsvExporter exporter = _Builder(free).WithContent(content).WithColumn(CsvColumnKind.FrameLength)
+                .Build())
             {
                 _ = TreeFreeFeed.Run(exporter, ShapeFrames.TunnelUdpCan());
                 exporter.OnFinish();
             }
 
-            using (CsvExporter exporter = _Builder(tree).WithContent(content).WithColumn(CsvColumnKind.FrameLength).Build())
+            using (CsvExporter exporter = _Builder(tree).WithContent(content).WithColumn(CsvColumnKind.FrameLength)
+                .Build())
             {
                 foreach (Frame frame in ShapeFrames.TunnelUdpCan())
                 {
@@ -284,12 +295,15 @@ internal sealed class CsvExporterShapeTests
                 exporter.OnFinish();
             }
 
-            // The packet length column replaces number and time, which differ between the two runs (dense ids per thread).
+            // The packet length column replaces number and time, which differ between the two runs (dense ids per
+            // thread).
             string freeText = _WithoutPacketIds(Encoding.UTF8.GetString(free.ToArray()));
             string treeText = _WithoutPacketIds(Encoding.UTF8.GetString(tree.ToArray()));
 
-            // The wide layout is identical byte for byte. The long layout holds the same rows, but a row order that follows the feed: a
-            // parse delivers the packet-level info field last (the packet protocol appends it after the dispatch), the tree holds it
+            // The wide layout is identical byte for byte. The long layout holds the same rows, but a row order that
+            // follows the feed: a
+            // parse delivers the packet-level info field last (the packet protocol appends it after the dispatch), the
+            // tree holds it
             // before the frame, so the rows are compared sorted.
             if (shape == ExportShape.SelectedFields)
             {
@@ -308,7 +322,8 @@ internal sealed class CsvExporterShapeTests
     [Arguments(Occurrences.Last)]
     public async Task TheDirectTreeCellsEqualTheStagedCellsForEveryOccurrenceChoiceWithTexts(Occurrences choice)
     {
-        // The tree feed reads the selected fields straight from the tree (no stage); the tree-free feed stages them. With the texts
+        // The tree feed reads the selected fields straight from the tree (no stage); the tree-free feed stages them.
+        // With the texts
         // and representations switched on, both must write the same bytes, cell by cell.
         ExportContent content = CsvExporter.ContentTemplate with
         {
@@ -351,7 +366,8 @@ internal sealed class CsvExporterShapeTests
         using MemoryStream tree = new();
         Frame frame = ShapeFrames.TunnelUdpCan()[1];
 
-        using (CsvExporter exporter = _Builder(free).WithColumn(CsvColumnKind.Info).WithColumn(CsvColumnKind.FrameLength).Build())
+        using (CsvExporter exporter = _Builder(free).WithColumn(CsvColumnKind.Info).WithColumn(CsvColumnKind
+            .FrameLength).Build())
         {
             ParseOptions options = TreeFreeFeed.CreateOptions(exporter.ParseDemand);
             Packet packet = TestHarness.ParseFrame(frame, in options);
@@ -361,7 +377,8 @@ internal sealed class CsvExporterShapeTests
             exporter.OnFinish();
         }
 
-        using (CsvExporter exporter = _Builder(tree).WithColumn(CsvColumnKind.Info).WithColumn(CsvColumnKind.FrameLength).Build())
+        using (CsvExporter exporter = _Builder(tree).WithColumn(CsvColumnKind.Info).WithColumn(CsvColumnKind
+            .FrameLength).Build())
         {
             _ = exporter.OnPacket(TestHarness.ParseFrame(frame));
             exporter.OnFinish();
@@ -403,7 +420,8 @@ internal sealed class CsvExporterShapeTests
     {
         using MemoryStream stream = new();
         List<ExportErrorEventArgs> errors = [];
-        using CsvExporter exporter = _Builder(stream).WithContent(CsvExporter.ContentTemplate with { Shape = ExportShape.Hierarchy }).Build();
+        using CsvExporter exporter = _Builder(stream).WithContent(CsvExporter.ContentTemplate with { Shape = ExportShape
+            .Hierarchy }).Build();
         exporter.ItemSkipped += (_, error) => errors.Add(error);
         ParseOptions noTree = new(FieldTreeMode.Skip);
 
@@ -424,16 +442,21 @@ internal sealed class CsvExporterShapeTests
     [Arguments(ExportShape.AllFields, 2, false)]
     [Arguments(ExportShape.Hierarchy, 5, true)]
     [Arguments(ExportShape.Hierarchy, 5, false)]
-    public async Task TheFieldNamesOfARowAreThoseOfTheStackOfItsOwnPacket(ExportShape shape, int nameColumn, bool customStackFirst)
+    public async Task TheFieldNamesOfARowAreThoseOfTheStackOfItsOwnPacket(ExportShape shape, int nameColumn,
+        bool customStackFirst)
     {
-        // The custom stack registers other fields than the standard stack, so the same field id names another field in each. An
-        // export that spans both (what a session restart produces) must label every row with the name of its own packet's stack.
+        // The custom stack registers other fields than the standard stack, so the same field id names another field in
+        // each. An
+        // export that spans both (what a session restart produces) must label every row with the name of its own
+        // packet's stack.
         using CustomFieldPacketFactory factory = new();
-        Packet standard = TestHarness.ParseFrame(TestHarness.CreateFrame(1, 1_000_000, FrameGenerators.BuildEthernetIpv4UdpFrame(8)));
+        Packet standard = TestHarness.ParseFrame(TestHarness.CreateFrame(1, 1_000_000, FrameGenerators
+            .BuildEthernetIpv4UdpFrame(8)));
         Packet custom = factory.Create(77, "hello");
         while (custom.Id.Value == standard.Id.Value)
         {
-            // A session numbers its packets uniquely; two packets with one number would read as the staging of the same packet.
+            // A session numbers its packets uniquely; two packets with one number would read as the staging of the same
+            // packet.
             custom = factory.Create(77, "hello");
         }
 
@@ -442,7 +465,8 @@ internal sealed class CsvExporterShapeTests
             : [standard, custom];
         using MemoryStream stream = new();
         using (CsvExporter exporter = _Builder(stream)
-            .WithContent(CsvExporter.ContentTemplate with { Shape = shape, CustomText = false, CustomRepresentation = false })
+            .WithContent(CsvExporter.ContentTemplate with { Shape = shape, CustomText = false, CustomRepresentation =
+                false })
             .Build())
         {
             foreach (Packet packet in order)
@@ -458,7 +482,8 @@ internal sealed class CsvExporterShapeTests
             .Skip(1)
             .Select(_Cells)];
 
-        // The packets are told apart by the time column: the custom packet is one second after the epoch, the standard one a millisecond.
+        // The packets are told apart by the time column: the custom packet is one second after the epoch, the standard
+        // one a millisecond.
         foreach (Packet packet in order)
         {
             string time = packet.Timestamp.Format();
@@ -488,9 +513,11 @@ internal sealed class CsvExporterShapeTests
         string[] lines = _RunTreeFree(builder, stream, [_CanFrame(0, 0xA1), _CanFrame(1, 0xB1)]);
         string[] dataCells = shape == ExportShape.SelectedFields
             ? [.. lines.Skip(1).Select(static line => _Cells(line)[2])]
-            : [.. lines.Where(static line => line.Contains(",can.data,", StringComparison.Ordinal)).Select(static line => _Cells(line)[4])];
+            : [.. lines.Where(static line => line.Contains(",can.data,", StringComparison.Ordinal)).Select(static line => _Cells(
+                line)[4])];
 
-        // The second packet carries other bytes: each row holds the bytes of its own packet, not a leftover of the arena.
+        // The second packet carries other bytes: each row holds the bytes of its own packet, not a leftover of the
+        // arena.
         await Assert.That(dataCells.Length).IsEqualTo(2);
         await Assert.That(dataCells[0]).IsEqualTo("A1 A2 A3 A4 A5 A6 A7 A8");
         await Assert.That(dataCells[1]).IsEqualTo("B1 B2 B3 B4 B5 B6 B7 B8");
@@ -500,14 +527,18 @@ internal sealed class CsvExporterShapeTests
     [Category("Slow")]
     public async Task ACommittedPacketWithBytesFieldsAllocatesNothingInTheWideLayout()
     {
-        // Texts are switched off: a text is a string per field by definition. What remains is the formatting of the values, of which
-        // a bytes value used to copy its payload into a new array. The packet has three bytes fields among the selected ones.
+        // Texts are switched off: a text is a string per field by definition. What remains is the formatting of the
+        // values, of which
+        // a bytes value used to copy its payload into a new array. The packet has three bytes fields among the selected
+        // ones.
         ExportContent content = _Selection(Occurrences.All, "can.id", "can.data", "frame.data", "frame.len");
-        using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(Stream.Null).WithBom(false).WithContent(content).Build();
+        using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(Stream.Null).WithBom(false).WithContent(
+            content).Build();
 
         long allocated = _MeasureCommit(_CanFrame(0, 0xA1), exporter);
 
-        // A few KB of slack cover one-off lazy initialization; one array per bytes value would add at least 2 000 arrays of 32 bytes.
+        // A few KB of slack cover one-off lazy initialization; one array per bytes value would add at least 2 000
+        // arrays of 32 bytes.
         await Assert.That(allocated).IsLessThanOrEqualTo(4096L);
         await Assert.That(exporter.ErrorCount).IsEqualTo(0);
         await Assert.That(exporter.PacketCount).IsEqualTo(3000);
@@ -517,8 +548,10 @@ internal sealed class CsvExporterShapeTests
     [Category("Slow")]
     public async Task ACommittedPacketWithBytesFieldsAddsNoAllocationToItsInfoTextInTheLongLayout()
     {
-        // The all-fields layout also formats packet.info, a deferred text that is built when the row is formatted. That string is
-        // the one allocation of the layout, so it is measured alone and the whole layout may exceed it by the slack only.
+        // The all-fields layout also formats packet.info, a deferred text that is built when the row is formatted. That
+        // string is
+        // the one allocation of the layout, so it is measured alone and the whole layout may exceed it by the slack
+        // only.
         using CsvExporter infoOnly = CsvExporter.CreateBuilder()
             .ToStream(Stream.Null)
             .WithBom(false)
@@ -533,7 +566,8 @@ internal sealed class CsvExporterShapeTests
         long infoText = _MeasureCommit(_CanFrame(0, 0xA1), infoOnly);
         long allocated = _MeasureCommit(_CanFrame(0, 0xA1), all);
 
-        // Four bytes values per packet (frame, frame.data, can, can.data) would add 4 000 arrays of 40 bytes over the measured rounds.
+        // Four bytes values per packet (frame, frame.data, can, can.data) would add 4 000 arrays of 40 bytes over the
+        // measured rounds.
         await Assert.That(infoText).IsGreaterThan(0L);
         await Assert.That(allocated).IsLessThanOrEqualTo(infoText + 4096L);
         await Assert.That(all.ErrorCount).IsEqualTo(0);
@@ -548,9 +582,12 @@ internal sealed class CsvExporterShapeTests
     {
         CsvExporter.Builder builder = CsvExporter.CreateBuilder();
 
-        await Assert.That(() => builder.WithContent(CsvExporter.ContentTemplate with { Info = true })).Throws<ArgumentException>();
-        await Assert.That(() => builder.WithContent(CsvExporter.ContentTemplate with { FrameBytes = true })).Throws<ArgumentException>();
-        await Assert.That(() => builder.WithContent(CsvExporter.ContentTemplate with { Shape = ExportShape.SelectedFields })).Throws<ArgumentException>();
+        await Assert.That(() => builder.WithContent(CsvExporter.ContentTemplate with { Info = true }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => builder.WithContent(CsvExporter.ContentTemplate with { FrameBytes = true }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => builder.WithContent(CsvExporter.ContentTemplate with { Shape = ExportShape
+            .SelectedFields })).Throws<ArgumentException>();
         await Assert.That(() => builder.WithContent(null!)).Throws<ArgumentNullException>();
     }
 

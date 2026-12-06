@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The two-press clear of the list pages: Clear all on Messages and Clear ended on Jobs arm with the first press (no popup,
-/// the dangerous pressed state, a tooltip that says what the second press clears, Cancel beside it) and clear with the second; Cancel,
+/// <summary>The two-press clear of the list pages: Clear all on Messages and Clear ended on Jobs arm with the first
+/// press (no popup,
+/// the dangerous pressed state, a tooltip that says what the second press clears, Cancel beside it) and clear with the
+/// second; Cancel,
 /// leaving the page, and an empty list disarm.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
-/// Components/Shared/ArmedClear.cs (the pressed destructive tool and its <c>{id}-cancel</c>), of Components/Pages/MessagesPage.razor
+/// <remarks>
+/// Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
+/// Components/Shared/ArmedClear.cs (the pressed destructive tool and its <c>{id}-cancel</c>), of
+/// Components/Pages/MessagesPage.razor
 /// (messages-clear, messages-clear-cancel, message entries), of Components/Pages/JobsPage.razor (jobs-clear-ended), of
 /// Components/Shared/ConfirmPopup.razor (confirm-popup), and the texts of BaseTexts named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and running jobs.
@@ -14,14 +19,18 @@ public sealed class ArmedClearTests : JourneyTest
 {
     #region Hooks and shared steps
 
-    /// <summary>The tooltip of the armed Clear all over three messages, in English. Sync: <c>BaseTexts.ClearMessagesArmed</c>.</summary>
+    /// <summary>
+    /// The tooltip of the armed Clear all over three messages, in English. Sync: <c>BaseTexts.ClearMessagesArmed</c>.
+    /// </summary>
     private const string _ArmedTip = "Click again to clear all 3 messages; the log file keeps them";
 
     /// <summary>The reason of a disabled Clear all, in English. Sync: <c>BaseTexts.NoMessages</c>.</summary>
     private const string _NoMessages = "No messages";
 
-    /// <summary>Whether a tool shows the dangerous armed state: pressed, marked destructive, and filled with the danger color (computed
-    /// from the token on a probe, so a theme value change keeps the test valid). Sync: Styles/foundation.css (the armed destructive
+    /// <summary>Whether a tool shows the dangerous armed state: pressed, marked destructive, and filled with the danger
+    /// color (computed
+    /// from the token on a probe, so a theme value change keeps the test valid).
+    /// Sync: Styles/foundation.css (the armed destructive
     /// tool).</summary>
     private const string _DangerScript = """
         (tool) => {
@@ -45,23 +54,27 @@ public sealed class ArmedClearTests : JourneyTest
     /// <param name="word">The state word, for example <c>running</c>.</param>
     /// <returns>The locator.</returns>
     private static ILocator _InState(IPage page, string word) =>
-        _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-state", new() { HasTextRegex = new Regex("^" + Regex.Escape(word) + "$") }) });
+        _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-state", new() { HasTextRegex = new Regex("^" + Regex.Escape(word)
+            + "$") }) });
 
     /// <summary>A popup on the page: the confirm popup or any dialog.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The locator.</returns>
     private static ILocator _Popups(IPage page) => page.Locator("[data-test=confirm-popup]:visible, [role=dialog]:visible");
 
-    /// <summary>The number of <c>messages.clear</c> entries in the command log, read with <c>commands.log</c>.</summary>
+    /// <summary>The number of <c>messages.clear</c> entries in the command log, read with
+    /// <c>commands.log</c>.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>The count.</returns>
     private static async Task<int> _ClearEntriesAsync(UiSample sample)
     {
         using JsonDocument log = JsonDocument.Parse(await Shells.RunAsync(sample, "commands.log", "{\"pageSize\":1000}"));
-        return log.RootElement.GetProperty("entries").EnumerateArray().Count(static entry => entry.GetProperty("name").GetString() == "messages.clear");
+        return log.RootElement.GetProperty("entries").EnumerateArray().Count(static entry => entry.GetProperty("name").GetString()
+            == "messages.clear");
     }
 
-    /// <summary>Deletes every message one by one with <c>messages.delete</c>, so the command log holds no <c>messages.clear</c>.</summary>
+    /// <summary>Deletes every message one by one with <c>messages.delete</c>, so the command log holds no
+    /// <c>messages.clear</c>.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>A task.</returns>
     private static async Task _DeleteAllAsync(UiSample sample)
@@ -73,7 +86,8 @@ public sealed class ArmedClearTests : JourneyTest
         }
     }
 
-    /// <summary>Starts the sample, waits until its plugin's start ended, removes every message without <c>messages.clear</c>, and emits
+    /// <summary>Starts the sample, waits until its plugin's start ended, removes every message without
+    /// <c>messages.clear</c>, and emits
     /// the three messages <c>m 1</c> to <c>m 3</c>.</summary>
     /// <returns>The sample.</returns>
     private static async Task<UiSample> _StartWithThreeMessagesAsync()
@@ -98,7 +112,8 @@ public sealed class ArmedClearTests : JourneyTest
         await ListPageJourneys.CountAsync(Page, 3);
         int clearsBefore = await _ClearEntriesAsync(sample);
 
-        // The first press of Clear all: no popup, the dangerous state, the armed tooltip, Cancel beside it; nothing cleared yet.
+        // The first press of Clear all: no popup, the dangerous state, the armed tooltip, Cancel beside it; nothing
+        // cleared yet.
         ILocator clear = Page.Locator("[data-tool=messages-clear]");
         await clear.ClickAsync();
         await Assertions.Expect(clear).ToHaveAttributeAsync("aria-pressed", "true");
@@ -113,7 +128,8 @@ public sealed class ArmedClearTests : JourneyTest
         await ListPageJourneys.CountAsync(Page, 0);
         int clearsAfter = await _ClearEntriesAsync(sample);
 
-        // Jobs: one ended and one running job; two presses of Clear ended remove the ended one and keep the running one.
+        // Jobs: one ended and one running job; two presses of Clear ended remove the ended one and keep the running
+        // one.
         using (JsonDocument cleared = await sample.PostCommandAsync("jobs.clearEnded", "{}", "confirm=true"))
         {
             UiSample.ThrowUnlessOk(cleared);

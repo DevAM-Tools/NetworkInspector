@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CallToolResult = ModelContextProtocol.Protocol.CallToolResult;
 using CoreComposition = NetworkInspector.BaseApp.Core.CoreComposition;
@@ -12,9 +13,11 @@ using TargetInstanceId = NetworkInspector.BaseApp.Core.Commands.TargetInstanceId
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The face of an instance: the sample's counter 1 carries a display name and a palette color, an agent reads and changes
+/// <summary>The face of an instance: the sample's counter 1 carries a display name and a palette color, an agent reads
+/// and changes
 /// both, and every open window follows without a reload.</summary>
-/// <remarks>Host effect: contained. The sample runs in this process on a loopback port; the browser is headless.</remarks>
+/// <remarks>Host effect: contained. The sample runs in this process on a loopback port; the browser is
+/// headless.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class InstanceIdentityTests : JourneyTest
 {
@@ -25,7 +28,8 @@ public sealed class InstanceIdentityTests : JourneyTest
     private static async Task<(UiSample Sample, CoreComposition Core)> _StartAsync()
     {
         TaskCompletionSource<CoreComposition> composed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        UiSample sample = await UiSample.StartAsync(builder => builder.Core.Composed += composition => composed.TrySetResult(composition));
+        UiSample sample = await UiSample.StartAsync(builder => builder.Core.Composed += composition => composed
+            .TrySetResult(composition));
         await sample.AcceptLicensesAsync();
         return (sample, await composed.Task.WaitAsync(TimeSpan.FromSeconds(30)));
     }
@@ -48,10 +52,12 @@ public sealed class InstanceIdentityTests : JourneyTest
             Name = "instance-test",
             AdditionalHeaders = headers,
         });
-        return await McpClient.CreateAsync(transport, new McpClientOptions { ClientInfo = new Implementation { Name = "instance-test", Version = "1.0" } });
+        return await McpClient.CreateAsync(transport, new McpClientOptions { ClientInfo = new Implementation { Name =
+            "instance-test", Version = "1.0" } });
     }
 
-    /// <summary>Runs one command through the MCP tool <c>run_command</c>; throws with the answer when it failed.</summary>
+    /// <summary>Runs one command through the MCP tool <c>run_command</c>; throws with the answer when it
+    /// failed.</summary>
     /// <param name="client">The client.</param>
     /// <param name="name">The command.</param>
     /// <param name="parameters">The parameters as JSON text.</param>
@@ -76,7 +82,8 @@ public sealed class InstanceIdentityTests : JourneyTest
     private static async Task<JsonElement> _RowAsync(UiSample sample, string target)
     {
         using JsonDocument list = JsonDocument.Parse(await Shells.RunAsync(sample, "instances.list"));
-        return list.RootElement.GetProperty("entries").EnumerateArray().Single(row => row.GetProperty("target").GetString() == target).Clone();
+        return list.RootElement.GetProperty("entries").EnumerateArray().Single(row => row.GetProperty("target").GetString()
+            == target).Clone();
     }
 
     /// <summary>The display name and the color of the counter on the Counter page of a window.</summary>

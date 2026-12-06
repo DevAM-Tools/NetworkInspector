@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Can;
 
@@ -45,7 +46,8 @@ internal static class CanFlagsFormatter
         return _ClassicFlagsTable[key];
     }
 
-    /// <summary>Builds all 2^3 classic flag strings. Runs once; allocation here is irrelevant for the per-packet path.</summary>
+    /// <summary>Builds all 2^3 classic flag strings. Runs once; allocation here is irrelevant for the per-packet
+    /// path.</summary>
     private static string[] _Build_ClassicFlagsTable()
     {
         string[] table = new string[8];

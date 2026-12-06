@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Dns;
 
@@ -99,7 +100,8 @@ internal readonly record struct DnsHeader(
     /// bound their section walks by the message length instead.
     /// </summary>
     /// <param name="data">The DNS message starting at the header; bytes after the first 12 are ignored.</param>
-    /// <param name="header">The decoded header, or <see langword="default"/> when the method returns <see langword="false"/>.</param>
+    /// <param name="header">The decoded header, or <see langword="default"/> when the method returns
+    /// <see langword="false"/>.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParse(ReadOnlySpan<byte> data, out DnsHeader header)
     {

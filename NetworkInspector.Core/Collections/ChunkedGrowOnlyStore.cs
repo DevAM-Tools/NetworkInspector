@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Collections;
 
 /// <summary>
 /// Grow-only chunked store: a packed prefix <c>0 .. Count-1</c> published by
 /// <see cref="Append"/> / <see cref="AppendRange"/>. Lazy inner-chunk allocation; outer chunk
-/// pointer array grows on demand via <see cref="ChunkedOuterArray{TChunk}"/>. One writer, any number of lock-free readers.
+/// pointer array grows on demand via <see cref="ChunkedOuterArray{TChunk}"/>. One writer, any number of lock-free
+/// readers.
 /// </summary>
 /// <typeparam name="T">
 /// Value stored per slot. Unset / unpublished slots hold the constructor sentinel
@@ -16,8 +18,10 @@ namespace NetworkInspector.Core.Collections;
 /// <b>Thread-safety:</b> one thread may call <see cref="Append"/> or <see cref="AppendRange"/>; a second append throws
 /// <see cref="InvalidOperationException"/>. <see cref="Get"/> and <see cref="TryGet"/> of published slots are lock-free
 /// for every <typeparamref name="T"/>: every read loads the published count first and reads only below it. The slot is
-/// written completely (a plain store) before that count is published with a release store, so the count orders the slot, and
-/// it is never written again. The owner of such a count may be this store (<see cref="Count"/>) or an owner that publishes its
+/// written completely (a plain store) before that count is published with a release store, so the count orders the
+/// slot, and
+/// it is never written again. The owner of such a count may be this store (<see cref="Count"/>) or an owner that
+/// publishes its
 /// own count after the append (<c>ValueCacheSeries</c> does). <see cref="Clear"/> may run
 /// during <see cref="Append"/>; the append then retries onto the live prefix.
 /// </para>
@@ -32,7 +36,8 @@ namespace NetworkInspector.Core.Collections;
 /// allocator, so a chunk it receives stays the live chunk of its index and a slot write needs no re-check.
 /// </para>
 /// <para>
-/// Slots are published by the release store of the count, not by a fence per slot. <see cref="Get"/> / <see cref="TryGet"/>
+/// Slots are published by the release store of the count, not by a fence per slot. <see cref="Get"/> /
+/// <see cref="TryGet"/>
 /// of <c>index &gt;= Count</c> or an unallocated chunk return the unset sentinel / <see langword="false"/>.
 /// </para>
 /// <para>
@@ -57,7 +62,9 @@ public sealed class ChunkedGrowOnlyStore<T>
     /// <param name="chunkShift">Log₂ of slots per chunk; must be in [4, 20].</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="chunkShift"/> is out of range.</exception>
     public ChunkedGrowOnlyStore(int chunkShift)
-        : this(chunkShift, unsetValue: default!) // T is unconstrained; default is the documented unset value, so the compiler cannot prove it.
+        : this(chunkShift,
+            // T is unconstrained; default is the documented unset value, so the compiler cannot prove non-null.
+            unsetValue: default!) // Invariant: default is the documented unset value.
     {
     }
 
@@ -95,17 +102,20 @@ public sealed class ChunkedGrowOnlyStore<T>
     /// <see cref="Append"/> without the concurrent-writer check. The caller guarantees that every append and
     /// <see cref="Clear"/> of this store is serialized by the caller; <c>ValueCacheSeries</c> calls it while holding
     /// its series gate. Readers stay lock-free. The gate is skipped because the series already serializes its writers,
-    /// so a second compare-exchange per appended value would be pure overhead; without that serialization the call is unsafe.
+    /// so a second compare-exchange per appended value would be pure overhead; without that serialization the call is
+    /// unsafe.
     /// </summary>
     /// <param name="item">The entry to store.</param>
-    /// <exception cref="InvalidOperationException">The store reached <see cref="Ids.ArrayIndexIdRange.MaxValue"/>.</exception>
+    /// <exception cref="InvalidOperationException">The store reached
+    /// <see cref="Ids.ArrayIndexIdRange.MaxValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void AppendOwned(in T item) =>
         _Store.AppendOwned(in item);
 
     /// <summary>
     /// Checks the index range and allocates the chunk of the next slot without writing or publishing, so a following
-    /// <see cref="AppendOwned"/> cannot fail. The caller serializes it with every append and clear (see <see cref="AppendOwned"/>).
+    /// <see cref="AppendOwned"/> cannot fail. The caller serializes it with every append and clear (see
+    /// <see cref="AppendOwned"/>).
     /// </summary>
     /// <exception cref="InvalidOperationException">The store reached its maximum number of entries.</exception>
     internal void PrepareNextSlot() =>
@@ -148,7 +158,8 @@ public sealed class ChunkedGrowOnlyStore<T>
         _Store.TryGet(index, out value);
 
     /// <summary>
-    /// Drops all chunk references by swapping in an empty generation (readers that already loaded the old one finish on it).
+    /// Drops all chunk references by swapping in an empty generation (readers that already loaded the old one finish on
+    /// it).
     /// </summary>
     public void Clear() =>
         _Store.Clear();
@@ -159,7 +170,8 @@ public sealed class ChunkedGrowOnlyStore<T>
     /// Readers pass their loaded committed count so staged-but-uncommitted slots stay hidden.
     /// </summary>
     /// <param name="chunkIndex">Zero-based inner-chunk index.</param>
-    /// <param name="publishedCount">Exclusive upper bound of readable slots (typically a series committed count).</param>
+    /// <param name="publishedCount">Exclusive upper bound of readable slots (typically a series committed
+    /// count).</param>
     /// <param name="span">Slice of the inner array covering published slots in this chunk.</param>
     /// <returns><see langword="true"/> when the chunk exists and overlaps the published range.</returns>
     public bool TryGetPublishedChunk(int chunkIndex, int publishedCount, out ReadOnlySpan<T> span) =>

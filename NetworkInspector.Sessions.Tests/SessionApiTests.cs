@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using FieldInfo = System.Reflection.FieldInfo;
 
@@ -227,7 +228,8 @@ internal sealed class SessionApiTests
         session.Shutdown();
 
         int ran = 0;
-        bool added = session.TryAddJob("LateJob", "desc", _ => Interlocked.Increment(ref ran), out JobInfo? info, out SessionFailure? failure);
+        bool added = session.TryAddJob("LateJob", "desc", _ => Interlocked.Increment(ref ran), out JobInfo? info,
+            out SessionFailure? failure);
 
         await Assert.That(added).IsFalse();
         await Assert.That(info).IsNull();
@@ -299,7 +301,8 @@ internal sealed class SessionApiTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
 
-        bool restarted = session.TryRestart(_ => TestHarness.CreateStack(), out RestartReport? report, out SessionFailure? failure);
+        bool restarted = session.TryRestart(_ => TestHarness.CreateStack(), out RestartReport? report,
+            out SessionFailure? failure);
 
         await Assert.That(restarted).IsFalse();
         await Assert.That(report).IsNull();
@@ -340,7 +343,8 @@ internal sealed class SessionApiTests
         factoryEntered.Wait();
 
         // The first restart is parked inside its factory, so it holds the claim.
-        bool second = session.TryRestart(registry => TestHarness.CreateStack(registry), out _, out SessionFailure? failure);
+        bool second = session.TryRestart(registry => TestHarness.CreateStack(registry), out _,
+            out SessionFailure? failure);
 
         releaseFactory.Set();
         bool joined = thread.Join(TimeSpan.FromSeconds(10));
@@ -600,8 +604,10 @@ internal sealed class SessionApiTests
     [Category("Slow")]
     public async Task WaitForCompletionTimeoutIsASingleBudget()
     {
-        // Six sources that never finish: a budget applied per job would take 6 x 300 ms = 1.8 s, one shared budget about 300 ms.
-        // The bound sits in the middle of the two (1.5 s), so a loaded machine that overshoots the wait by a few hundred
+        // Six sources that never finish: a budget applied per job would take 6 x 300 ms = 1.8 s, one shared budget
+        // about 300 ms.
+        // The bound sits in the middle of the two (1.5 s), so a loaded machine that overshoots the wait by a few
+        // hundred
         // milliseconds cannot fail a correct implementation, while the per-job mistake still fails it.
         const int sourceCount = 6;
         TimeSpan budget = TimeSpan.FromMilliseconds(300);

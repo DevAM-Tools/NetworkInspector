@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -38,7 +39,8 @@ internal sealed class LinkLayerEtherTypeBoundaryTests
         return builder.Build();
     }
 
-    /// <summary>Linux cooked capture v1: 16-byte header (protocol in the last two bytes) plus 4 payload bytes.</summary>
+    /// <summary>Linux cooked capture v1: 16-byte header (protocol in the last two bytes) plus 4 payload
+    /// bytes.</summary>
     private static byte[] _SllFrame(ushort protocol)
     {
         byte[] frame = new byte[16 + 4];
@@ -48,7 +50,8 @@ internal sealed class LinkLayerEtherTypeBoundaryTests
         return frame;
     }
 
-    /// <summary>Linux cooked capture v2: 20-byte header (protocol in the first two bytes) plus 4 payload bytes.</summary>
+    /// <summary>Linux cooked capture v2: 20-byte header (protocol in the first two bytes) plus 4 payload
+    /// bytes.</summary>
     private static byte[] _Sll2Frame(ushort protocol)
     {
         byte[] frame = new byte[20 + 4];
@@ -65,7 +68,8 @@ internal sealed class LinkLayerEtherTypeBoundaryTests
         CountingProtocol probe = new();
         using Stack stack = _BuildStack(probe);
 
-        _ = ProtocolTestHelper.ParseFrame(stack, _SllFrame(_BoundaryEtherType), 0, Timestamp.FromMillis(0), LinkType.LinuxSll);
+        _ = ProtocolTestHelper.ParseFrame(stack, _SllFrame(_BoundaryEtherType), 0, Timestamp.FromMillis(0), LinkType
+            .LinuxSll);
 
         await Assert.That(probe.Calls).IsEqualTo(1);
     }
@@ -76,7 +80,8 @@ internal sealed class LinkLayerEtherTypeBoundaryTests
         CountingProtocol probe = new();
         using Stack stack = _BuildStack(probe);
 
-        _ = ProtocolTestHelper.ParseFrame(stack, _SllFrame(_BoundaryEtherType - 1), 0, Timestamp.FromMillis(0), LinkType.LinuxSll);
+        _ = ProtocolTestHelper.ParseFrame(stack, _SllFrame(_BoundaryEtherType - 1), 0, Timestamp.FromMillis(0), LinkType
+            .LinuxSll);
 
         await Assert.That(probe.Calls).IsEqualTo(0);
     }
@@ -87,7 +92,8 @@ internal sealed class LinkLayerEtherTypeBoundaryTests
         CountingProtocol probe = new();
         using Stack stack = _BuildStack(probe);
 
-        _ = ProtocolTestHelper.ParseFrame(stack, _Sll2Frame(_BoundaryEtherType), 0, Timestamp.FromMillis(0), LinkType.LinuxSll2);
+        _ = ProtocolTestHelper.ParseFrame(stack, _Sll2Frame(_BoundaryEtherType), 0, Timestamp.FromMillis(0), LinkType
+            .LinuxSll2);
 
         await Assert.That(probe.Calls).IsEqualTo(1);
     }
@@ -98,7 +104,8 @@ internal sealed class LinkLayerEtherTypeBoundaryTests
         CountingProtocol probe = new();
         using Stack stack = _BuildStack(probe);
 
-        _ = ProtocolTestHelper.ParseFrame(stack, _Sll2Frame(_BoundaryEtherType - 1), 0, Timestamp.FromMillis(0), LinkType.LinuxSll2);
+        _ = ProtocolTestHelper.ParseFrame(stack, _Sll2Frame(_BoundaryEtherType - 1), 0, Timestamp.FromMillis(0),
+            LinkType.LinuxSll2);
 
         await Assert.That(probe.Calls).IsEqualTo(0);
     }

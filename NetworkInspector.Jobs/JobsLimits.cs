@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs;
 
 /// <summary>
-/// The limits of the jobs library. Immutable static data; thread-safe. An application offers both as settings and passes the live
+/// The limits of the jobs library. Immutable static data; thread-safe. An application offers both as settings and
+/// passes the live
 /// value of <see cref="EndedKept"/> to <see cref="JobManager"/> and the value of <see cref="StopWait"/> to
 /// <see cref="JobManager.StopAllAsync"/>.
 /// </summary>
@@ -12,8 +14,10 @@ public static class JobsLimits
 {
     /// <summary>The most ended jobs the list keeps.</summary>
     /// <remarks>
-    /// Threat: a program that runs many short jobs keeps every ended job in memory and grows without end. Configurable: end user,
-    /// as a setting of the application. Posture: secure by default (memory). Value: 1,000, ten times the jobs of a busy session;
+    /// Threat: a program that runs many short jobs keeps every ended job in memory and grows without end. Configurable:
+    /// end user,
+    /// as a setting of the application. Posture: secure by default (memory). Value: 1,000, ten times the jobs of a busy
+    /// session;
     /// range 1 to 1,000,000; off keeps all. A hit removes the oldest ended job and is reported once per manager life.
     /// </remarks>
     public static LimitDefinition EndedKept { get; } = new(
@@ -33,8 +37,10 @@ public static class JobsLimits
 
     /// <summary>The longest wait at exit for jobs that were asked to stop.</summary>
     /// <remarks>
-    /// Threat: a job that ignores its cancellation keeps the application from exiting. Configurable: end user. Posture: secure by
-    /// default (exit must end). Value: 30 s, ten times the save of an ordinary export; range 1 s to 1 h; off waits without end.
+    /// Threat: a job that ignores its cancellation keeps the application from exiting. Configurable: end user. Posture:
+    /// secure by
+    /// default (exit must end). Value: 30 s, ten times the save of an ordinary export; range 1 s to 1 h; off waits
+    /// without end.
     /// A hit continues the shutdown and names the jobs that did not end (the caller of StopAllAsync reports them).
     /// </remarks>
     public static LimitDefinition StopWait { get; } = new(
@@ -56,7 +62,8 @@ public static class JobsLimits
     public static IReadOnlyList<LimitDefinition> All { get; } = [EndedKept, StopWait];
 
     /// <summary>
-    /// The change hint of a hit the library reports itself. The library does not know the front end, so the sentence says who
+    /// The change hint of a hit the library reports itself. The library does not know the front end, so the sentence
+    /// says who
     /// decides (the same rule as SettingsLimits.ChangeHint of the settings library).
     /// </summary>
     /// <param name="definition">The limit that was hit.</param>

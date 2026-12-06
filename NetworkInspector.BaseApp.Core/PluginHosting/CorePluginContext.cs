@@ -1,14 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.PluginHosting;
 
 /// <summary>
-/// What one started plugin gets from the base: its log (the message hub with source <c>plugin {UiName}</c>), its data folder, the
-/// application settings, the settings of the active profile (live across switches), the applied-settings event (every handler runs
+/// What one started plugin gets from the base: its log (the message hub with source <c>plugin {UiName}</c>), its data
+/// folder, the
+/// application settings, the settings of the active profile (live across switches), the applied-settings event (every
+/// handler runs
 /// through the containment), and a token cancelled at shutdown. One per plugin, shared by start and stop.
 /// </summary>
 /// <remarks>Thread safety: the members are thread-safe without a lock: the subscription list is an array replaced by
-/// compare-exchange, and the lazy data folder is published by compare-exchange (two first readers create the same folder).</remarks>
+/// compare-exchange, and the lazy data folder is published by compare-exchange (two first readers create the same
+/// folder).</remarks>
 /// <seealso cref="PluginContainment"/>
 internal sealed class CorePluginContext : IPluginContext, IDisposable
 {
@@ -32,7 +36,8 @@ internal sealed class CorePluginContext : IPluginContext, IDisposable
     /// <summary>Where the data folder problems are reported.</summary>
     private readonly IMessageSink _Messages;
 
-    /// <summary>The plugin's handlers and their wrappers; replaced as a whole by compare-exchange (subscriptions are rare).</summary>
+    /// <summary>The plugin's handlers and their wrappers; replaced as a whole by compare-exchange (subscriptions are
+    /// rare).</summary>
     private Subscription[] _Subscriptions = [];
 
     /// <summary>Cancelled at shutdown, before the plugin's stop.</summary>
@@ -50,7 +55,8 @@ internal sealed class CorePluginContext : IPluginContext, IDisposable
     /// <param name="profiles">The profiles.</param>
     /// <param name="containment">The containment.</param>
     /// <param name="messages">The message hub.</param>
-    internal CorePluginContext(string pluginName, string uiName, string settingsFolder, SettingsManager applicationSettings, SettingsService settings,
+    internal CorePluginContext(string pluginName, string uiName, string settingsFolder,
+        SettingsManager applicationSettings, SettingsService settings,
         ProfileService profiles, PluginContainment containment, IMessageSink messages)
     {
         _PluginName = pluginName;
@@ -74,7 +80,8 @@ internal sealed class CorePluginContext : IPluginContext, IDisposable
     public IPluginLog Log { get; }
 
     /// <inheritdoc/>
-    /// <remarks>Created on first read as <c>{settings}/plugins-data/{storage name}</c>; a mapped storage name writes its name file
+    /// <remarks>Created on first read as <c>{settings}/plugins-data/{storage name}</c>; a mapped storage name writes
+    /// its name file
     /// (a problem there is one Warning, the folder is still usable).</remarks>
     public string DataDirectory
     {
@@ -91,7 +98,8 @@ internal sealed class CorePluginContext : IPluginContext, IDisposable
             string storageName = StorageNames.ToStorageName(_PluginName);
             string folder = Path.Combine(parent, storageName);
             _ = Directory.CreateDirectory(folder);
-            if (StorageNames.IsMapped(storageName) && !StorageNames.TryWriteNameFile(parent, _PluginName, out string? problem))
+            if (StorageNames.IsMapped(storageName) && !StorageNames.TryWriteNameFile(parent, _PluginName,
+                out string? problem))
             {
                 _Messages.Emit(MessageType.Warning, "plugins", Invariant($"The name file of the data folder {folder} cannot be written: {problem}"));
             }
@@ -117,10 +125,14 @@ internal sealed class CorePluginContext : IPluginContext, IDisposable
     public CancellationToken Stopping => _Stopping.Token;
 
     /// <inheritdoc/>
-    /// <remarks>Each handler is wrapped once: the wrapper hands the call to the containment and returns at once, so the thread that
-    /// applied the settings never waits for a plugin. Why fire and forget: the bounded call reports a throw or a timeout itself (one
-    /// Error per contributor, a counted fault, the abandoned-call accounting) and no caller needs the outcome. Rejected: invoking
-    /// inline (a hang would stop settings changes for everybody). Order between plugins is not defined and a handler may run after
+    /// <remarks>Each handler is wrapped once: the wrapper hands the call to the containment and returns at once, so the
+    /// thread that
+    /// applied the settings never waits for a plugin. Why fire and forget: the bounded call reports a throw or a
+    /// timeout itself (one
+    /// Error per contributor, a counted fault, the abandoned-call accounting) and no caller needs the outcome.
+    /// Rejected: invoking
+    /// inline (a hang would stop settings changes for everybody). Order between plugins is not defined and a handler
+    /// may run after
     /// the apply returned; the arguments are immutable. A disabled plugin's handlers are not called.</remarks>
     public event EventHandler<SettingsAppliedEventArgs>? SettingsApplied
     {
@@ -190,7 +202,8 @@ internal sealed class CorePluginContext : IPluginContext, IDisposable
 
     #region Shutdown
 
-    /// <summary>Cancels <see cref="Stopping"/> once; a plugin callback registered on the token that throws is reported.</summary>
+    /// <summary>Cancels <see cref="Stopping"/> once; a plugin callback registered on the token that throws is
+    /// reported.</summary>
     internal void SignalStopping()
     {
         try
@@ -220,10 +233,12 @@ internal sealed class CorePluginContext : IPluginContext, IDisposable
 
     #region Nested types
 
-    /// <summary>One subscription of the plugin: its handler and the wrapper subscribed to the settings service.</summary>
+    /// <summary>One subscription of the plugin: its handler and the wrapper subscribed to the settings
+    /// service.</summary>
     /// <param name="Handler">The plugin's handler.</param>
     /// <param name="Wrapper">The wrapper that runs it through the containment.</param>
-    private sealed record Subscription(EventHandler<SettingsAppliedEventArgs> Handler, EventHandler<SettingsAppliedEventArgs> Wrapper);
+    private sealed record Subscription(EventHandler<SettingsAppliedEventArgs> Handler,
+        EventHandler<SettingsAppliedEventArgs> Wrapper);
 
     /// <summary>The plugin log on the message hub. Thread-safe: the hub is.</summary>
     /// <param name="messages">The hub.</param>
@@ -240,7 +255,8 @@ internal sealed class CorePluginContext : IPluginContext, IDisposable
         public void Warning(string text) => messages.Emit(MessageType.Warning, source, text);
 
         /// <inheritdoc/>
-        public void Error(string text, Exception? exception = null) => messages.Emit(MessageType.Error, source, text, exception);
+        public void Error(string text, Exception? exception = null) => messages.Emit(MessageType.Error, source, text,
+            exception);
     }
 
     #endregion

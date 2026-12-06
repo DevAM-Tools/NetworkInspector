@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -159,7 +160,8 @@ public sealed partial class Dhcpv6Protocol : IProtocol
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         => _ParseMessage(in parentField, data, in context, 0);
 
-    private ParseResult _ParseMessage(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context, int depth)
+    private ParseResult _ParseMessage(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context,
+        int depth)
     {
         if (data.Length < _FixedHeaderSize)
         {
@@ -216,7 +218,8 @@ public sealed partial class Dhcpv6Protocol : IProtocol
     /// option header, or an option whose length runs past the end, ends the walk without an error; options decoded
     /// before that point are kept.
     /// </summary>
-    private void _ParseOptions(in MutField container, ReadOnlyMemory<byte> options, in ParseContext context, int depth, bool relay)
+    private void _ParseOptions(in MutField container, ReadOnlyMemory<byte> options, in ParseContext context, int depth,
+        bool relay)
     {
         ReadOnlySpan<byte> span = options.Span;
         int i = 0;
@@ -254,7 +257,8 @@ public sealed partial class Dhcpv6Protocol : IProtocol
                 {
                     diagnostic = "Relay nesting exceeds the DHCPv6 hop limit";
                 }
-                else if (_ParseMessage(in optContainer, optionData, in context, depth + 1).TryGetError(out ParseError error))
+                else if (_ParseMessage(in optContainer, optionData, in context, depth + 1).TryGetError(
+                    out ParseError error))
                 {
                     diagnostic = error.ToString();
                 }

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Architecture;
 
-/// <summary>The base packages and the sample read no environment variable: their behavior never depends on the environment of the
+/// <summary>The base packages and the sample read no environment variable: their behavior never depends on the
+/// environment of the
 /// process (owner rule: a switch in the environment is a security and predictability risk).</summary>
 public sealed class NoEnvironmentSwitchesTests
 {
@@ -23,7 +25,8 @@ public sealed class NoEnvironmentSwitchesTests
         string root = _RepositoryRoot();
         foreach (string folder in _Folders)
         {
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(root, folder), "*.*", SearchOption.AllDirectories))
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(root, folder), "*.*", SearchOption
+                .AllDirectories))
             {
                 if (!_IsSource(file) || _IsBuildOutput(root, file))
                 {
@@ -59,8 +62,10 @@ public sealed class NoEnvironmentSwitchesTests
     /// <returns>Whether it is build output.</returns>
     private static bool _IsBuildOutput(string root, string file)
     {
-        string[] parts = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return parts.Contains("bin", StringComparer.OrdinalIgnoreCase) || parts.Contains("obj", StringComparer.OrdinalIgnoreCase);
+        string[] parts = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar, Path
+            .AltDirectorySeparatorChar);
+        return parts.Contains("bin", StringComparer.OrdinalIgnoreCase) || parts.Contains("obj", StringComparer
+            .OrdinalIgnoreCase);
     }
 
     /// <summary>The first parent of the test binaries that holds <c>NetworkInspector.slnx</c>.</summary>

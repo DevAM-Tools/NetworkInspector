@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The name of a setting's choice in the window language: the theme from the base texts, a language by its native name,
+/// <summary>The name of a setting's choice in the window language: the theme from the base texts, a language by its
+/// native name,
 /// any other choice as its value.</summary>
 public sealed class SettingChoiceLabelsTests
 {
@@ -69,8 +71,10 @@ public sealed class SettingChoiceLabelsTests
     {
         BaseTexts texts = new();
 
-        await Assert.That(() => SettingChoiceLabels.Label(null!, "dark", texts, _Languages)).Throws<ArgumentNullException>();
-        await Assert.That(() => SettingChoiceLabels.Label("ui.theme", null!, texts, _Languages)).Throws<ArgumentNullException>();
+        await Assert.That(() => SettingChoiceLabels.Label(null!, "dark", texts, _Languages))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => SettingChoiceLabels.Label("ui.theme", null!, texts, _Languages))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => SettingChoiceLabels.Label("ui.theme", "dark", null!, _Languages)).Throws<ArgumentNullException>();
         await Assert.That(() => SettingChoiceLabels.Label("ui.theme", "dark", texts, null!)).Throws<ArgumentNullException>();
     }

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
@@ -84,7 +85,8 @@ public sealed class SettingsOperationsTests : JourneyTest
     }
 }
 
-/// <summary>The context menu of an element with <c>data-ctx</c>: right click and Shift+F10 open it, an entry runs its command,
+/// <summary>The context menu of an element with <c>data-ctx</c>: right click and Shift+F10 open it, an entry runs its
+/// command,
 /// Escape closes it and focus returns.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ContextMenuTests : JourneyTest

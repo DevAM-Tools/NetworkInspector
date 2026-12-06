@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands;
 
 /// <summary>
-/// The declaration of one command: name, description, kind, target kind, the origins it refuses, and how it behaves before the
+/// The declaration of one command: name, description, kind, target kind, the origins it refuses, and how it behaves
+/// before the
 /// licenses are accepted. Immutable; the constructor refuses a broken declaration (a programming error).
 /// </summary>
 /// <seealso cref="CommandDefinition{TParameters, TResult}"/>
@@ -26,19 +28,23 @@ public abstract class CommandDefinition
     #region Construction
 
     /// <summary>Validates and stores the declaration.</summary>
-    /// <param name="name">Lowercase dot-separated name of at least two parts (<c>sample.counter.add</c>), at most 128 characters;
+    /// <param name="name">Lowercase dot-separated name of at least two parts (<c>sample.counter.add</c>), at most 128
+    /// characters;
     /// each part starts with a lower-case letter and holds letters and digits.</param>
     /// <param name="description">English, one sentence, 1 to 300 characters, no control character.</param>
     /// <param name="kind">What the command does.</param>
-    /// <param name="targetKind">The target kind it needs (<c>[a-z][a-z0-9]*</c>, at most 64 characters), or <see langword="null"/>.</param>
+    /// <param name="targetKind">The target kind it needs (<c>[a-z][a-z0-9]*</c>, at most 64 characters), or
+    /// <see langword="null"/>.</param>
     /// <param name="deniedOrigins">The origins it refuses.</param>
-    /// <param name="deniedHint">Where to run it instead; required when <paramref name="deniedOrigins"/> is not empty.</param>
+    /// <param name="deniedHint">Where to run it instead; required when <paramref name="deniedOrigins"/> is not
+    /// empty.</param>
     /// <param name="reachableBeforeAcceptance">Whether it runs before the licenses are accepted.</param>
     /// <param name="needsRunningApplication">Whether it needs the running application (refused in tool mode).</param>
     /// <param name="supportsDryRun">Whether it offers a dry run; a Read command cannot.</param>
     /// <param name="examples">Worked examples, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentException">A value breaks its rule; the message names the field.</exception>
-    private protected CommandDefinition(string name, string description, CommandKind kind, string? targetKind, CommandOrigins deniedOrigins,
+    private protected CommandDefinition(string name, string description, CommandKind kind, string? targetKind,
+        CommandOrigins deniedOrigins,
         string? deniedHint, bool reachableBeforeAcceptance, bool needsRunningApplication, bool supportsDryRun,
         IReadOnlyList<CommandExample>? examples)
     {
@@ -102,7 +108,8 @@ public abstract class CommandDefinition
     /// <summary>The origins the command refuses.</summary>
     public CommandOrigins DeniedOrigins { get; }
 
-    /// <summary>Where to run the command instead, for example <c>the application window or the command line</c>.</summary>
+    /// <summary>Where to run the command instead, for example
+    /// <c>the application window or the command line</c>.</summary>
     public string? DeniedHint { get; }
 
     /// <summary>Whether the command runs before the licenses of this start are accepted.</summary>
@@ -111,7 +118,8 @@ public abstract class CommandDefinition
     /// <summary>Whether the command needs the running application (refused in tool mode).</summary>
     public bool NeedsRunningApplication { get; }
 
-    /// <summary>Whether the command offers a dry run; a Destructive definition without it is refused at start.</summary>
+    /// <summary>Whether the command offers a dry run; a Destructive definition without it is refused at
+    /// start.</summary>
     public bool SupportsDryRun { get; }
 
     /// <summary>Worked examples for the catalog.</summary>
@@ -123,7 +131,8 @@ public abstract class CommandDefinition
     /// <summary>The result record type.</summary>
     public abstract Type ResultType { get; }
 
-    /// <summary>The queue of a base command that runs other commands, or <see langword="null"/> for the usual key.</summary>
+    /// <summary>The queue of a base command that runs other commands, or <see langword="null"/> for the usual
+    /// key.</summary>
     internal string? OwnQueue { get; init; }
 
     #endregion
@@ -171,7 +180,8 @@ public abstract class CommandDefinition
         return !partStart && parts >= 2;
     }
 
-    /// <summary>Whether <paramref name="kind"/> is a valid target kind: <c>[a-z][a-z0-9]*</c>, at most 64 characters.</summary>
+    /// <summary>Whether <paramref name="kind"/> is a valid target kind: <c>[a-z][a-z0-9]*</c>, at most 64
+    /// characters.</summary>
     /// <param name="kind">The kind.</param>
     /// <returns><see langword="true"/> when valid.</returns>
     internal static bool IsValidKind(ReadOnlySpan<char> kind)
@@ -229,19 +239,24 @@ public sealed class CommandDefinition<TParameters, TResult> : CommandDefinition
     /// <param name="needsRunningApplication">Whether it needs the running application.</param>
     /// <param name="supportsDryRun">Whether it offers a dry run.</param>
     /// <param name="examples">Worked examples, or <see langword="null"/>.</param>
-    /// <param name="validate">Checks the parameters after the strict read; returns the error or <see langword="null"/>.</param>
+    /// <param name="validate">Checks the parameters after the strict read; returns the error or
+    /// <see langword="null"/>.</param>
     /// <exception cref="ArgumentException">A value breaks its rule.</exception>
     /// <example>
     /// <code>
-    /// CommandDefinition&lt;CounterAddParameters, CounterValue&gt; add = new("sample.counter.add", "Adds an amount to the counter.",
+    /// CommandDefinition&lt;CounterAddParameters, CounterValue&gt; add = new("sample.counter.add", "Adds an amount to
+    /// the counter.",
     ///     CommandKind.Change);
     /// </code>
     /// </example>
     public CommandDefinition(string name, string description, CommandKind kind, string? targetKind = null,
-        CommandOrigins deniedOrigins = CommandOrigins.None, string? deniedHint = null, bool reachableBeforeAcceptance = false,
-        bool needsRunningApplication = false, bool supportsDryRun = false, IReadOnlyList<CommandExample>? examples = null,
+        CommandOrigins deniedOrigins = CommandOrigins.None, string? deniedHint = null, bool reachableBeforeAcceptance =
+            false,
+        bool needsRunningApplication = false, bool supportsDryRun = false, IReadOnlyList<CommandExample>? examples =
+            null,
         Func<TParameters, CommandError?>? validate = null)
-        : base(name, description, kind, targetKind, deniedOrigins, deniedHint, reachableBeforeAcceptance, needsRunningApplication,
+        : base(name, description, kind, targetKind, deniedOrigins, deniedHint, reachableBeforeAcceptance,
+            needsRunningApplication,
             supportsDryRun, examples) => Validate = validate;
 
     /// <inheritdoc/>

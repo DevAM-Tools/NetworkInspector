@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -13,7 +14,8 @@ public sealed class DataPaletteTests
     [Arguments(-1, false)]
     [Arguments(int.MinValue, false)]
     [Arguments(int.MaxValue, false)]
-    public async Task NumbersOneToTenAreColors(int color, bool expected) => await Assert.That(DataPalette.IsColor(color)).IsEqualTo(expected);
+    public async Task NumbersOneToTenAreColors(int color, bool expected) => await Assert.That(DataPalette.IsColor(
+        color)).IsEqualTo(expected);
 
     [Test]
     public async Task NoneIsAColor() => await Assert.That(DataPalette.IsColor(null)).IsTrue();
@@ -22,7 +24,8 @@ public sealed class DataPaletteTests
     [Arguments(1, "blue")]
     [Arguments(4, "orange")]
     [Arguments(10, "olive")]
-    public async Task EveryColorHasItsName(int color, string name) => await Assert.That(DataPalette.NameOf(color)).IsEqualTo(name);
+    public async Task EveryColorHasItsName(int color, string name) => await Assert.That(DataPalette.NameOf(color))
+        .IsEqualTo(name);
 
     [Test]
     [Arguments(0)]

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -71,7 +72,8 @@ public ref struct StatefulFrameSequence<TStack, TTrailer, TInterceptor>
     /// <param name="interceptor">Interceptor of the session.</param>
     /// <param name="state">Session-owned state; mutated during the write walk.</param>
     /// <param name="version">Live version counter of the session internals (stale detection).</param>
-    /// <param name="layout">Layout of <paramref name="values"/>, or <c>default</c> to read it on the first frame.</param>
+    /// <param name="layout">Layout of <paramref name="values"/>, or <c>default</c> to read it on the first
+    /// frame.</param>
     /// <param name="payload">Packet payload.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal StatefulFrameSequence(
@@ -82,7 +84,8 @@ public ref struct StatefulFrameSequence<TStack, TTrailer, TInterceptor>
         ref readonly uint version,
         StackLayoutDescriptor layout,
         ReadOnlySpan<byte> payload)
-        => _Engine = new(values, trailer, interceptor, new SessionSequenceState(ref state, in version), layout, payload);
+        => _Engine = new(values, trailer, interceptor, new SessionSequenceState(ref state, in version), layout,
+            payload);
 
     /// <inheritdoc cref="FrameSequence{TStack,TTrailer,TInterceptor}.Dispose"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

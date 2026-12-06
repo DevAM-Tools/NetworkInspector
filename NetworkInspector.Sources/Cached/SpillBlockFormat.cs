@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
@@ -23,14 +24,17 @@ internal static class SpillBlockFormat
 {
     #region Format constants
 
-    /// <summary>Four-byte magic header (<c>"NISB"</c> little-endian: NetworkInspector Spill Block). Format fact.</summary>
+    /// <summary>Four-byte magic header (<c>"NISB"</c> little-endian: NetworkInspector Spill Block). Format
+    /// fact.</summary>
     internal const uint Magic = 0x4E49_5342u;
 
-    /// <summary>Fixed block header size in bytes (<c>Magic</c>, <c>UsedBytes</c>, <c>FrameCount</c>, <c>PayloadCrc32C</c>). Format fact.</summary>
+    /// <summary>Fixed block header size in bytes (<c>Magic</c>, <c>UsedBytes</c>, <c>FrameCount</c>,
+    /// <c>PayloadCrc32C</c>). Format fact.</summary>
     internal const int HeaderSize = 16;
 
     /// <summary>
-    /// Fixed per-frame record header size in bytes (<c>TimestampNanos</c>, <c>InterfaceId</c>, <c>LinkType</c>, <c>DataLength</c>).
+    /// Fixed per-frame record header size in bytes (<c>TimestampNanos</c>, <c>InterfaceId</c>, <c>LinkType</c>,
+    /// <c>DataLength</c>).
     /// Format fact.
     /// </summary>
     internal const int RecordHeaderSize = 20;
@@ -57,7 +61,8 @@ internal static class SpillBlockFormat
 
     #region Encoding and verification
 
-    /// <summary>Returns the exact byte size of one serialized frame record (<see cref="RecordHeaderSize"/> + payload length).</summary>
+    /// <summary>Returns the exact byte size of one serialized frame record (<see cref="RecordHeaderSize"/> + payload
+    /// length).</summary>
     /// <param name="payloadLength">Non-negative frame payload length in bytes.</param>
     /// <returns>The total record length in bytes.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="payloadLength"/> is negative.</exception>
@@ -69,9 +74,11 @@ internal static class SpillBlockFormat
         return checked(RecordHeaderSize + payloadLength);
     }
 
-    /// <summary>Writes one frame record into <paramref name="blockBuffer"/> starting at <paramref name="offset"/>.</summary>
+    /// <summary>Writes one frame record into <paramref name="blockBuffer"/> starting at
+    /// <paramref name="offset"/>.</summary>
     /// <param name="blockBuffer">Destination block buffer; must have room for the record header and payload.</param>
-    /// <param name="offset">Start offset in <paramref name="blockBuffer"/>; must be at least <see cref="HeaderSize"/>.</param>
+    /// <param name="offset">Start offset in <paramref name="blockBuffer"/>; must be at least
+    /// <see cref="HeaderSize"/>.</param>
     /// <param name="frame">Valid frame whose metadata and payload bytes are serialized.</param>
     /// <returns>The byte offset immediately following the written record.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -91,7 +98,8 @@ internal static class SpillBlockFormat
 
         Span<byte> header = blockBuffer.Slice(offset, RecordHeaderSize);
         BinaryPrimitives.WriteInt64LittleEndian(header, frame.Timestamp.AsNanos);
-        BinaryPrimitives.WriteInt32LittleEndian(header.Slice(_RecordInterfaceIdOffset, sizeof(int)), frame.InterfaceId.Value);
+        BinaryPrimitives.WriteInt32LittleEndian(header.Slice(_RecordInterfaceIdOffset, sizeof(int)), frame.InterfaceId
+            .Value);
         BinaryPrimitives.WriteInt32LittleEndian(header.Slice(_RecordLinkTypeOffset, sizeof(int)), (int)frame.LinkType);
         BinaryPrimitives.WriteInt32LittleEndian(header.Slice(_RecordDataLengthOffset, sizeof(int)), payload.Length);
 
@@ -104,7 +112,8 @@ internal static class SpillBlockFormat
     }
 
     /// <summary>Writes the 16-byte block header and its CRC32C checksum over the serialized record bytes.</summary>
-    /// <param name="blockBuffer">Block buffer whose first <see cref="HeaderSize"/> + <paramref name="usedBytes"/> bytes are sealed.</param>
+    /// <param name="blockBuffer">Block buffer whose first <see cref="HeaderSize"/> + <paramref name="usedBytes"/> bytes
+    /// are sealed.</param>
     /// <param name="usedBytes">Number of record bytes written after the 16-byte block header.</param>
     /// <param name="frameCount">Number of frame records written in this block.</param>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -130,14 +139,19 @@ internal static class SpillBlockFormat
         BinaryPrimitives.WriteUInt32LittleEndian(blockBuffer.Slice(_CrcOffset, sizeof(uint)), crc);
     }
 
-    /// <summary>Verifies the block magic, declared lengths, and CRC32C payload digest of a block read from storage.</summary>
+    /// <summary>Verifies the block magic, declared lengths, and CRC32C payload digest of a block read from
+    /// storage.</summary>
     /// <param name="blockBytes">Raw block bytes read from disk.</param>
-    /// <returns><see langword="true"/> when the header and CRC32C match; <see langword="false"/> on any corruption or truncation.</returns>
+    /// <returns><see langword="true"/> when the header and CRC32C match; <see langword="false"/> on any corruption or
+    /// truncation.</returns>
     internal static bool TryVerifyBlock(ReadOnlySpan<byte> blockBytes)
     {
-        // Security: Threat = storage bit-rot, truncated reads, or local tampering of temporary spill files returning forged
-        // packet bytes. Mitigation = verify magic, exact byte span, and 32-bit CRC32C on every disk read and fail closed.
-        // Rejected alternative = trusting unverified OS file reads. Residual risk = CRC32C detects accidental corruption and
+        // Security: Threat = storage bit-rot, truncated reads, or local tampering of temporary spill files returning
+        // forged
+        // packet bytes. Mitigation = verify magic, exact byte span, and 32-bit CRC32C on every disk read and fail
+        // closed.
+        // Rejected alternative = trusting unverified OS file reads. Residual risk = CRC32C detects accidental
+        // corruption and
         // casual tampering, not cryptographic adversaries with write access (which 0600 / FileShare.None prevents).
         if (blockBytes.Length < HeaderSize)
         {
@@ -162,13 +176,17 @@ internal static class SpillBlockFormat
         return actualCrc == expectedCrc;
     }
 
-    /// <summary>Reconstructs a <see cref="Frame"/> slicing <paramref name="blockBuffer"/> at <paramref name="recordOffset"/>.</summary>
+    /// <summary>Reconstructs a <see cref="Frame"/> slicing <paramref name="blockBuffer"/> at
+    /// <paramref name="recordOffset"/>.</summary>
     /// <param name="blockBuffer">Verified or resident RAM block buffer containing the record.</param>
-    /// <param name="recordOffset">Byte offset of the 20-byte record header inside <paramref name="blockBuffer"/>.</param>
+    /// <param name="recordOffset">Byte offset of the 20-byte record header inside
+    /// <paramref name="blockBuffer"/>.</param>
     /// <param name="id">Frame identifier being reconstructed.</param>
     /// <param name="registry">Registry bound to the owning <see cref="CachedFrameSource"/>.</param>
-    /// <param name="frame">The reconstructed frame when returning <see langword="true"/>; <see cref="Frame.Invalid"/> otherwise.</param>
-    /// <returns><see langword="true"/> when the record header and interface ID are valid; <see langword="false"/> otherwise.</returns>
+    /// <param name="frame">The reconstructed frame when returning <see langword="true"/>; <see cref="Frame.Invalid"/>
+    /// otherwise.</param>
+    /// <returns><see langword="true"/> when the record header and interface ID are valid; <see langword="false"/>
+    /// otherwise.</returns>
     internal static bool TryReadFrame(
         byte[] blockBuffer,
         int recordOffset,
@@ -184,7 +202,8 @@ internal static class SpillBlockFormat
 
         ReadOnlySpan<byte> header = blockBuffer.AsSpan(recordOffset, RecordHeaderSize);
         long timestampNanos = BinaryPrimitives.ReadInt64LittleEndian(header);
-        int interfaceIdRaw = BinaryPrimitives.ReadInt32LittleEndian(header.Slice(_RecordInterfaceIdOffset, sizeof(int)));
+        int interfaceIdRaw = BinaryPrimitives.ReadInt32LittleEndian(header.Slice(_RecordInterfaceIdOffset,
+            sizeof(int)));
         int linkTypeRaw = BinaryPrimitives.ReadInt32LittleEndian(header.Slice(_RecordLinkTypeOffset, sizeof(int)));
         int dataLength = BinaryPrimitives.ReadInt32LittleEndian(header.Slice(_RecordDataLengthOffset, sizeof(int)));
 

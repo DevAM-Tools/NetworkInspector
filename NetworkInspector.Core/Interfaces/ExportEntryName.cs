@@ -1,30 +1,41 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Interfaces;
 
 /// <summary>
-/// The name of one entry of an export: <see cref="Main"/> for the single output of a single-file format, or a relative name such
+/// The name of one entry of an export: <see cref="Main"/> for the single output of a single-file format, or a relative
+/// name such
 /// as <c>packets.parquet</c> or <c>fields/field_12.parquet</c>. Immutable.
 /// <para>
-/// Grammar of a named entry: segments joined by <c>/</c>; a segment is 1 to <see cref="MaxSegmentLength"/> characters of
-/// <c>a</c>–<c>z</c>, <c>0</c>–<c>9</c>, <c>_</c>, <c>-</c>, and <c>.</c>, does not start or end with <c>.</c>, and its part before
-/// the first <c>.</c> is none of the device names <c>con</c>, <c>prn</c>, <c>aux</c>, <c>nul</c>, <c>com0</c>–<c>com9</c>,
+/// Grammar of a named entry: segments joined by <c>/</c>; a segment is 1 to <see cref="MaxSegmentLength"/> characters
+/// of
+/// <c>a</c>–<c>z</c>, <c>0</c>–<c>9</c>, <c>_</c>, <c>-</c>, and <c>.</c>, does not start or end with <c>.</c>, and its
+/// part before
+/// the first <c>.</c> is none of the device names <c>con</c>, <c>prn</c>, <c>aux</c>, <c>nul</c>,
+/// <c>com0</c>–<c>com9</c>,
 /// <c>lpt0</c>–<c>lpt9</c>.
 /// </para>
 /// </summary>
 /// <remarks>
-/// Security: the name reaches the host's file system. Threat: an entry that escapes the target root (<c>..</c>, a root, a
-/// backslash, a drive or stream colon) or opens a device (<c>nul</c> on Windows). Mitigation: the closed grammar above, checked
-/// once in <see cref="TryCreate"/>; a directory target also resolves the path and confirms it stays under its root. Lower case
-/// only, so two names never meet as one file on a case-insensitive file system. Rejected: accepting any text and leaving the check
+/// Security: the name reaches the host's file system. Threat: an entry that escapes the target root (<c>..</c>, a root,
+/// a
+/// backslash, a drive or stream colon) or opens a device (<c>nul</c> on Windows). Mitigation: the closed grammar above,
+/// checked
+/// once in <see cref="TryCreate"/>; a directory target also resolves the path and confirms it stays under its root.
+/// Lower case
+/// only, so two names never meet as one file on a case-insensitive file system. Rejected: accepting any text and
+/// leaving the check
 /// to each target, which a third-party target could forget. Residual risk: none known for the listed file systems.
 /// </remarks>
 /// <seealso cref="IExportTarget"/>
 public readonly struct ExportEntryName : IEquatable<ExportEntryName>
 {
     /// <summary>
-    /// The longest segment: 255 characters, the component length limit of NTFS, ext4, and APFS. A fact of the target file
-    /// systems, not a limit: a longer segment cannot be stored by any of them, so it is a constant and no limit definition.
+    /// The longest segment: 255 characters, the component length limit of NTFS, ext4, and APFS. A fact of the target
+    /// file
+    /// systems, not a limit: a longer segment cannot be stored by any of them, so it is a constant and no limit
+    /// definition.
     /// </summary>
     public const int MaxSegmentLength = 255;
 
@@ -43,7 +54,8 @@ public readonly struct ExportEntryName : IEquatable<ExportEntryName>
     /// <summary>Whether this is <see cref="Main"/>.</summary>
     public bool IsMain => _Text is null;
 
-    /// <summary>The relative name with <c>/</c> as separator, for example <c>fields/field_12.parquet</c>; empty for <see cref="Main"/>.</summary>
+    /// <summary>The relative name with <c>/</c> as separator, for example <c>fields/field_12.parquet</c>; empty for
+    /// <see cref="Main"/>.</summary>
     public string Text => _Text
         ?? string.Empty;
 
@@ -52,11 +64,15 @@ public readonly struct ExportEntryName : IEquatable<ExportEntryName>
     #region Name grammar
 
     /// <summary>Creates a named entry from <paramref name="text"/> when it matches the grammar of the type.</summary>
-    /// <param name="text">The relative name, segments joined by <c>/</c>. Never <see cref="Main"/>: the empty text is refused.</param>
-    /// <param name="name">The entry when the method returns <see langword="true"/>; <see cref="Main"/> otherwise.</param>
-    /// <param name="problem">The broken rule in one sentence that names the text, <see langword="null"/> on success.</param>
+    /// <param name="text">The relative name, segments joined by <c>/</c>. Never <see cref="Main"/>: the empty text is
+    /// refused.</param>
+    /// <param name="name">The entry when the method returns <see langword="true"/>; <see cref="Main"/>
+    /// otherwise.</param>
+    /// <param name="problem">The broken rule in one sentence that names the text, <see langword="null"/> on
+    /// success.</param>
     /// <returns><see langword="true"/> when the text is a valid entry name.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>: a bug of the caller.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>: a bug of the
+    /// caller.</exception>
     public static bool TryCreate(string text, out ExportEntryName name, [NotNullWhen(false)] out string? problem)
     {
         // A null text is a bug of the caller; an empty text is a refused name like any other.
@@ -97,7 +113,8 @@ public readonly struct ExportEntryName : IEquatable<ExportEntryName>
 
     /// <summary>Checks one segment against the grammar of the type.</summary>
     /// <param name="segment">The characters between two slashes (or the ends).</param>
-    /// <param name="problem">The broken rule as the end of a sentence ("has an empty segment."); <see langword="null"/> when valid.</param>
+    /// <param name="problem">The broken rule as the end of a sentence ("has an empty segment."); <see langword="null"/>
+    /// when valid.</param>
     /// <returns><see langword="true"/> when the segment is valid.</returns>
     private static bool _TryCheckSegment(ReadOnlySpan<char> segment, [NotNullWhen(false)] out string? problem)
     {
@@ -148,17 +165,20 @@ public readonly struct ExportEntryName : IEquatable<ExportEntryName>
 
     /// <summary>Whether <paramref name="stem"/> (lower case by the grammar) is a Windows device name.</summary>
     /// <param name="stem">The part of a segment before its first dot.</param>
-    /// <returns><see langword="true"/> for <c>con</c>, <c>prn</c>, <c>aux</c>, <c>nul</c>, <c>com0</c>–<c>com9</c>, <c>lpt0</c>–<c>lpt9</c>.</returns>
+    /// <returns><see langword="true"/> for <c>con</c>, <c>prn</c>, <c>aux</c>, <c>nul</c>, <c>com0</c>–<c>com9</c>,
+    /// <c>lpt0</c>–<c>lpt9</c>.</returns>
     private static bool _IsDeviceName(ReadOnlySpan<char> stem) =>
         stem is "con" or "prn" or "aux" or "nul"
-        || (stem.Length == 4 && (stem.StartsWith("com", StringComparison.Ordinal) || stem.StartsWith("lpt", StringComparison.Ordinal))
+        || (stem.Length == 4 && (stem.StartsWith("com", StringComparison.Ordinal) || stem.StartsWith("lpt", StringComparison
+            .Ordinal))
             && char.IsAsciiDigit(stem[3]));
 
     #endregion
 
     #region Equality and text
 
-    /// <summary>Whether both names have the same text (ordinal); <see cref="Main"/> equals only <see cref="Main"/>.</summary>
+    /// <summary>Whether both names have the same text (ordinal); <see cref="Main"/> equals only
+    /// <see cref="Main"/>.</summary>
     /// <param name="other">The name to compare with.</param>
     /// <returns><see langword="true"/> when the names are equal.</returns>
     public bool Equals(ExportEntryName other) => string.Equals(_Text, other._Text, StringComparison.Ordinal);

@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// Life cycle of the stacks a <see cref="Session.Restart"/> retires: a retired stack must stay usable for every read that
+/// Life cycle of the stacks a <see cref="Session.Restart"/> retires: a retired stack must stay usable for every read
+/// that
 /// already runs on it and must be disposed as soon as the last of those reads ends (immediately when there is none).
-/// Every interleaving is forced with gates; there are no sleeps. The only waits are bounded by <see cref="_Timeout"/> so a
+/// Every interleaving is forced with gates; there are no sleeps. The only waits are bounded by <see cref="_Timeout"/>
+/// so a
 /// broken implementation fails instead of hanging.
 /// </summary>
 internal sealed class SessionStackRetirementTests
@@ -24,7 +27,8 @@ internal sealed class SessionStackRetirementTests
         private readonly Stack _InitialStack;
         private readonly TestFrameSource _Source;
 
-        internal Rig(int frameCount, SessionOptions? options = null, Func<TestFrameSource, IFrameSource>? wrapSource = null)
+        internal Rig(int frameCount, SessionOptions? options = null, Func<TestFrameSource, IFrameSource>? wrapSource =
+            null)
         {
             FrameCount = frameCount;
             _InitialStack = TestHarness.CreateStack();
@@ -63,7 +67,8 @@ internal sealed class SessionStackRetirementTests
         }
     }
 
-    /// <summary>Starts <paramref name="work"/> on its own thread so a gate inside it cannot starve the thread pool.</summary>
+    /// <summary>Starts <paramref name="work"/> on its own thread so a gate inside it cannot starve the thread
+    /// pool.</summary>
     private static Task<T> _OnDedicatedThread<T>(Func<T> work) =>
         Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
@@ -88,7 +93,8 @@ internal sealed class SessionStackRetirementTests
         using ManualResetEventSlim release = new(false);
         retiring.SetParseHook(_ParkOn(entered, release));
 
-        // The reader passed every check and is parked inside the protocol's parse, on the stack that is about to retire.
+        // The reader passed every check and is parked inside the protocol's parse, on the stack that is about to
+        // retire.
         Task<bool> reader = _OnDedicatedThread(() => rig.Session.TryGetPacket(0, out _, out _));
         await Assert.That(entered.Wait(_Timeout)).IsTrue();
 
@@ -127,7 +133,8 @@ internal sealed class SessionStackRetirementTests
         using CancellationTokenSource stop = new();
         int successfulReads = 0;
 
-        // Two readers hammer single and range reads while the main thread swaps the stack again and again. A read that hits a
+        // Two readers hammer single and range reads while the main thread swaps the stack again and again. A read that
+        // hits a
         // restart is refused (QueriesDisabled); one that got in must finish on a live stack.
         Task[] readers = new Task[2];
         for (int r = 0; r < readers.Length; r++)
@@ -190,7 +197,8 @@ internal sealed class SessionStackRetirementTests
 
         // A packet that was fully materialized before the restart is a complete snapshot.
         int eagerValueOfPending = -1;
-        foreach (Core.Fields.Field field in pending!.IterFieldsFlat(materialize: false)) // Non-null: gotPending is asserted below.
+        foreach (Core.Fields.Field field in pending!.IterFieldsFlat(
+            materialize: false)) // Non-null: gotPending is asserted below.
         {
             if (field.FieldId == retiring.EagerFieldId)
             {
@@ -204,7 +212,8 @@ internal sealed class SessionStackRetirementTests
             materializedHasChild |= field.FieldId == retiring.ChildFieldId;
         }
 
-        // The lazy part of the other packet runs on the retired protocol: it must not throw into the reader, and it must not
+        // The lazy part of the other packet runs on the retired protocol: it must not throw into the reader, and it
+        // must not
         // pretend to have the data; the failure shows up as an error child.
         bool pendingHasChild = false;
         foreach (Core.Fields.Field field in pending.IterFieldsFlat(materialize: true))
@@ -226,7 +235,8 @@ internal sealed class SessionStackRetirementTests
     public async Task RestartThatFailsAfterTheSwapStillRetiresTheReplacedStack()
     {
         // The hole makes the re-parse of frame 2 fail, after the new stack was installed and the old one retired.
-        using Rig rig = new(frameCount: 4, wrapSource: static inner => new HoleRandomAccessSource(inner, holeFrameIndex: 2));
+        using Rig rig = new(frameCount: 4, wrapSource: static inner => new HoleRandomAccessSource(inner,
+            holeFrameIndex: 2));
         ProbeProtocol? first = null;
         ProbeProtocol? second = null;
         SessionException? firstFailure = null;
@@ -287,7 +297,8 @@ internal sealed class SessionStackRetirementTests
         RetirableStack holder = rig.Session.StackHolder;
         bool leased = holder.TryAcquire();
 
-        // No timeout: the shutdown can only finish after the release below. Queries are disabled right before it starts to
+        // No timeout: the shutdown can only finish after the release below. Queries are disabled right before it starts
+        // to
         // wait for the stacks, so waiting for that flag is the deterministic "shutdown is on its way" point.
         Task shutdown = _OnDedicatedThread(() =>
         {

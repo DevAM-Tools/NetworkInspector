@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application;
 
-/// <summary>The sample's run-time pages: <c>sample.page.add</c> and <c>sample.page.remove</c> add and remove pages whose views the
-/// sample registered at build (<c>counter-2</c>, <c>long-title</c>), so a person can watch the menu follow a page list that changes.</summary>
+/// <summary>The sample's run-time pages: <c>sample.page.add</c> and <c>sample.page.remove</c> add and remove pages
+/// whose views the
+/// sample registered at build (<c>counter-2</c>, <c>long-title</c>), so a person can watch the menu follow a page list
+/// that changes.</summary>
 /// <param name="pages">The page registry of the run.</param>
 /// <remarks>Thread-safe: the registry is.</remarks>
 internal sealed class SampleRuntimePages(PageRegistry pages)
@@ -34,8 +37,10 @@ internal sealed class SampleRuntimePages(PageRegistry pages)
             return _Refuse(Invariant($"title must have 1 to {_MaxTitle} characters."), "title");
         }
 
-        // Without an icon the page takes file-plus, an icon no base page and no other sample page uses, so it stands apart in the rail.
-        PageDeclaration page = new(parameters.Id, LocalText.Fixed(parameters.Title), parameters.Icon ?? DefaultIcon, MenuPlace.Application, 200,
+        // Without an icon the page takes file-plus, an icon no base page and no other sample page uses, so it stands
+        // apart in the rail.
+        PageDeclaration page = new(parameters.Id, LocalText.Fixed(parameters.Title), parameters.Icon ?? DefaultIcon,
+            MenuPlace.Application, 200,
             ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name);
         return pages.TryAdd(page, out string? problem)
             ? ValueTask.FromResult(CommandResult.Ok<Done>(new()))
@@ -59,5 +64,6 @@ internal sealed class SampleRuntimePages(PageRegistry pages)
     /// <param name="parameter">The parameter.</param>
     /// <returns>The refusal.</returns>
     private static ValueTask<CommandResult<Done>> _Refuse(string message, string parameter) =>
-        ValueTask.FromResult(CommandResult.Fail<Done>(new CommandError(CommandErrorCode.InvalidParameters, message, parameter)));
+        ValueTask.FromResult(CommandResult.Fail<Done>(new CommandError(CommandErrorCode.InvalidParameters, message,
+            parameter)));
 }

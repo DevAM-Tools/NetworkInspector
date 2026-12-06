@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -134,7 +135,8 @@ internal sealed class SettingsIntegrationTests
         builder.SettingsRegistrar.RegisterBoolSetting("test.a", "A", "test", true);
         builder.SettingsRegistrar.RegisterBoolSetting("test.b", "B", "test", false);
         Stack stack = builder.Build();
-        await Assert.That(stack.Settings.AllSettings.Count).IsEqualTo(2 + CoreLimits.All.Count); // 2 user settings plus the limits of Core
+        await Assert.That(stack.Settings.AllSettings.Count).IsEqualTo(2 + CoreLimits.All
+            .Count); // 2 user settings plus the limits of Core
     }
 
     [Test]
@@ -145,7 +147,8 @@ internal sealed class SettingsIntegrationTests
         builder.SettingsRegistrar.RegisterBoolSetting("test.a", "A", "test", true);
         builder.SettingsRegistrar.RegisterStringSetting("test.b", "B", "test", "x");
         Stack stack = builder.Build();
-        await Assert.That(stack.Settings.SettingCount).IsEqualTo(2 + CoreLimits.All.Count); // 2 user settings plus the limits of Core
+        await Assert.That(stack.Settings.SettingCount).IsEqualTo(2 + CoreLimits.All
+            .Count); // 2 user settings plus the limits of Core
     }
 
     [Test]
@@ -179,7 +182,8 @@ internal sealed class SettingsIntegrationTests
         Stack stack = builder.Build();
         IReadOnlyList<string> groups = stack.Settings.AllGroups;
         int limitGroups = CoreLimits.All.Select(static definition => definition.Group).Distinct().Count();
-        await Assert.That(groups.Count).IsEqualTo(2 + limitGroups); // group1, group2, and the groups of the limits of Core
+        await Assert.That(groups.Count).IsEqualTo(2
+            + limitGroups); // group1, group2, and the groups of the limits of Core
     }
 
     [Test]

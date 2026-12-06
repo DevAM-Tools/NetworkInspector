@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Pbf.Columnar;
 
@@ -9,8 +10,10 @@ namespace NetworkInspector.Exporters.Pbf.Columnar;
 /// <para>
 /// Each field becomes a separate <c>FieldColumn</c> sub-message (see
 /// <see cref="PbfFieldNumbers.ColumnFieldId"/> and neighbouring constants). The string-value column is written as plain
-/// repeated strings; the custom-representation and custom-text columns are presence-encoded (a present text, also an empty one, or
-/// a run of absent rows) and left out when no row has a text; the address types are integers in packed fixed-width columns
+/// repeated strings; the custom-representation and custom-text columns are presence-encoded (a present text, also an
+/// empty one, or
+/// a run of absent rows) and left out when no row has a text; the address types are integers in packed fixed-width
+/// columns
 /// (<see cref="PbfFieldNumbers.ColumnFixed32Values"/>).
 /// </para>
 /// <para>
@@ -25,15 +28,20 @@ namespace NetworkInspector.Exporters.Pbf.Columnar;
 /// <c>FieldColumn</c> sub-message per field ID that has rows in this block.
 /// </para>
 /// <para>
-/// <b>Allocation strategy:</b> the builder owns four <see cref="PooledBuffer"/> objects for its whole life (payload, envelope, one
-/// field column, one sub-column), created in the constructor on the caller's thread (exporter guide §11.7) and returned in
-/// <see cref="Dispose"/>. Every <see cref="Build"/> resets and refills them, so a block allocates no buffer object and, once the
-/// buffers reached the size of the largest block, no array. The column writers read the batch through spans, never through
+/// <b>Allocation strategy:</b> the builder owns four <see cref="PooledBuffer"/> objects for its whole life (payload,
+/// envelope, one
+/// field column, one sub-column), created in the constructor on the caller's thread (exporter guide §11.7) and returned
+/// in
+/// <see cref="Dispose"/>. Every <see cref="Build"/> resets and refills them, so a block allocates no buffer object and,
+/// once the
+/// buffers reached the size of the largest block, no array. The column writers read the batch through spans, never
+/// through
 /// the list interfaces.
 /// </para>
 /// <para>
 /// <b>Thread safety:</b> Not thread-safe; owned by one thread at a time. The caller's thread fills the block; in
-/// <see cref="ExportWriteMode.Background"/> the writer thread then calls <see cref="Build"/> and <see cref="Reset"/> and hands the
+/// <see cref="ExportWriteMode.Background"/> the writer thread then calls <see cref="Build"/> and <see cref="Reset"/>
+/// and hands the
 /// block back. The hand-off of <see cref="BatchWriterPipeline{TBatch}"/> is the memory barrier between the two (see
 /// <see cref="IExportBatch"/>); no member may keep state that belongs to one specific thread.
 /// The span returned by <see cref="Build"/> aliases a pooled buffer and must be consumed before the next call to
@@ -44,33 +52,40 @@ internal sealed class ColumnarBlockBuilder : IDisposable
 {
     #region Configuration and state
 
-    /// <summary>The shared batch that collects the packets of the open block and is encoded by <see cref="Build"/>.</summary>
+    /// <summary>The shared batch that collects the packets of the open block and is encoded by
+    /// <see cref="Build"/>.</summary>
     private readonly ColumnarPacketBatch _Batch;
 
-    /// <summary>Field ids that have rows in the built block; merged into the trailer's global bitmap by the block writer.</summary>
+    /// <summary>Field ids that have rows in the built block; merged into the trailer's global bitmap by the block
+    /// writer.</summary>
     private readonly FieldPresence _FieldPresence;
 
     /// <summary>
-    /// Assembles the block payload (header, packet-level columns, field columns) before the envelope wraps it, because the envelope
+    /// Assembles the block payload (header, packet-level columns, field columns) before the envelope wraps it, because
+    /// the envelope
     /// needs the payload length first. Reset at the start of every <see cref="Build"/>.
     /// </summary>
     private readonly PooledBuffer _Payload = new(64 * 1024);
 
     /// <summary>
-    /// Owns the bytes <see cref="Build"/> returns (block type plus the length-delimited payload). Reset at the start of every
-    /// <see cref="Build"/>, so the returned span stays valid until the next <see cref="Build"/> or <see cref="Dispose"/>.
+    /// Owns the bytes <see cref="Build"/> returns (block type plus the length-delimited payload). Reset at the start of
+    /// every
+    /// <see cref="Build"/>, so the returned span stays valid until the next <see cref="Build"/> or
+    /// <see cref="Dispose"/>.
     /// </summary>
     private readonly PooledBuffer _Envelope = new(64 * 1024);
 
     /// <summary>
     /// Encodes one length-delimited message whose length prefix must precede its content: a <c>FieldColumn</c> in
-    /// <see cref="_WriteFieldColumns"/>, the topology message in <see cref="_WriteTopology"/>. Reset before each use; never used by
+    /// <see cref="_WriteFieldColumns"/>, the topology message in <see cref="_WriteTopology"/>. Reset before each use;
+    /// never used by
     /// two messages at once (a field column is copied into <see cref="_Payload"/> before the next one starts).
     /// </summary>
     private readonly PooledBuffer _ColumnScratch = new(256);
 
     /// <summary>
-    /// Encodes one sub-column (a delta or string column) inside a message or the payload. Reset at the entry of each column writer;
+    /// Encodes one sub-column (a delta or string column) inside a message or the payload. Reset at the entry of each
+    /// column writer;
     /// it is the innermost buffer, so no writer that uses it calls another one that does.
     /// </summary>
     private readonly PooledBuffer _SubColumnScratch = new(1024);
@@ -80,7 +95,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     /// Exclusive upper bound of the field IDs tracked in the presence bitmap. IDs at or above it are not rejected
     /// (unlike the standard block builder); they are written normally but are missing from the presence bitmap.
     /// </param>
-    /// <param name="content">Validated export content; decides the shape, the optional columns, and the topology (hierarchy only).</param>
+    /// <param name="content">Validated export content; decides the shape, the optional columns, and the topology
+    /// (hierarchy only).</param>
     /// <param name="maxPacketsPerBlock">Maximum packets before flush.</param>
     /// <param name="maxBlockSize">Maximum estimated block size before flush.</param>
     /// <param name="isTimestampSorted">Whether the caller guarantees non-decreasing packet timestamps.</param>
@@ -100,8 +116,10 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     internal int PacketCount => _Batch.PacketCount;
 
     /// <summary>
-    /// The batch the block is built from. The flat shapes stage fields straight into it while the packet is parsed (it is the
-    /// <see cref="IFieldStage"/> of the exporter); the hierarchy shape adds finished packets through <see cref="AddPacket"/>.
+    /// The batch the block is built from. The flat shapes stage fields straight into it while the packet is parsed (it
+    /// is the
+    /// <see cref="IFieldStage"/> of the exporter); the hierarchy shape adds finished packets through
+    /// <see cref="AddPacket"/>.
     /// </summary>
     internal ColumnarPacketBatch Batch => _Batch;
 
@@ -129,7 +147,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         get; private set;
     }
 
-    /// <summary>Field presence bitmap of the built block, for trailer aggregation; valid after <see cref="Build"/>.</summary>
+    /// <summary>Field presence bitmap of the built block, for trailer aggregation; valid after
+    /// <see cref="Build"/>.</summary>
     internal FieldPresence FieldPresence => _FieldPresence;
 
     #endregion
@@ -159,7 +178,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     /// <exception cref="InvalidOperationException">
     /// A field column has a type the format cannot store, or a buffer would exceed <see cref="Array.MaxLength"/> bytes.
     /// </exception>
-    /// <remarks>Cost: one pass over every column of the batch; allocation-free once the four buffers have reached the block's size.</remarks>
+    /// <remarks>Cost: one pass over every column of the batch; allocation-free once the four buffers have reached the
+    /// block's size.</remarks>
     internal ReadOnlySpan<byte> Build()
     {
         // The header values (min/max timestamp and packet ID) and the presence bitmap are computed from the whole
@@ -167,7 +187,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         _ComputeTimestampRange();
         _MarkFieldPresence();
 
-        // The payload is assembled first because the envelope needs its final length; both buffers are reused from block to block.
+        // The payload is assembled first because the envelope needs its final length; both buffers are reused from
+        // block to block.
         _Payload.Reset();
         PooledBuffer payload = _Payload;
 
@@ -236,7 +257,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         return envelope.WrittenSpan;
     }
 
-    /// <summary>Resets all state for reuse by the next block. Field catalog / bag metadata is retained; the buffers are kept.</summary>
+    /// <summary>Resets all state for reuse by the next block. Field catalog / bag metadata is retained; the buffers are
+    /// kept.</summary>
     internal void Reset()
     {
         _Batch.Reset();
@@ -245,7 +267,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         MaxTimestamp = 0;
     }
 
-    /// <summary>Returns the four pooled buffers and releases the underlying batch; must run after the writer thread ended.</summary>
+    /// <summary>Returns the four pooled buffers and releases the underlying batch; must run after the writer thread
+    /// ended.</summary>
     public void Dispose()
     {
         _Payload.Return();
@@ -335,7 +358,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
             return;
         }
 
-        // The column is encoded into the sub-column scratch first because the length prefix of the enclosing field must precede
+        // The column is encoded into the sub-column scratch first because the length prefix of the enclosing field must
+        // precede
         // the content.
         PooledBuffer col = _SubColumnScratch;
         col.Reset();
@@ -398,8 +422,10 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     }
 
     /// <summary>
-    /// Writes the frame bytes straight from the batch arena: no <c>byte[]</c> per frame (the arena already holds the copy of each
-    /// frame, and the encoder's copy into the block buffer is the one copy the block needs). Perf: reading the batch's array list
+    /// Writes the frame bytes straight from the batch arena: no <c>byte[]</c> per frame (the arena already holds the
+    /// copy of each
+    /// frame, and the encoder's copy into the block buffer is the one copy the block needs). Perf: reading the batch's
+    /// array list
     /// instead would build one array per frame per flush, garbage of the block's size.
     /// </summary>
     /// <param name="buffer">The message the column is appended to.</param>
@@ -418,14 +444,18 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     }
 
     /// <summary>
-    /// Writes the additional packet buffers of the batch as one <see cref="PbfFieldNumbers.ColumnarBuffers"/> sub-message with
-    /// three parallel columns: the owning packet ids (delta encoded), the buffer indexes, and the bytes. The field is omitted when
+    /// Writes the additional packet buffers of the batch as one <see cref="PbfFieldNumbers.ColumnarBuffers"/>
+    /// sub-message with
+    /// three parallel columns: the owning packet ids (delta encoded), the buffer indexes, and the bytes. The field is
+    /// omitted when
     /// the block has no buffer row, so an export whose packets carry no additional buffers costs nothing.
     /// </summary>
     /// <param name="buffer">The payload the buffers message is appended to.</param>
     /// <remarks>
-    /// Perf: the bytes come from the batch arena as spans, so no <c>byte[]</c> is created per buffer; the encoder's copies into
-    /// the message scratch and then into the block are the two copies the length prefixes need (the same as the topology message).
+    /// Perf: the bytes come from the batch arena as spans, so no <c>byte[]</c> is created per buffer; the encoder's
+    /// copies into
+    /// the message scratch and then into the block are the two copies the length prefixes need (the same as the
+    /// topology message).
     /// </remarks>
     private void _WriteBuffers(ref PooledBuffer buffer)
     {
@@ -439,7 +469,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         message.Reset();
 
         // Packet ids: base value then differences, like the packet id column; rows of one packet repeat the id, so most
-        // differences are 0 and cost one byte. The sub-column scratch holds the delta column until it is copied into the message.
+        // differences are 0 and cost one byte. The sub-column scratch holds the delta column until it is copied into
+        // the message.
         ReadOnlySpan<int> packetIds = _Batch.BufferPacketIdSpan;
         PooledBuffer packetIdColumn = _SubColumnScratch;
         packetIdColumn.Reset();
@@ -457,7 +488,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
             ProtobufEncoder.WriteVarintField(ref message, PbfFieldNumbers.BuffersIndexes, index);
         }
 
-        // Bytes: one length-delimited entry per row, straight from the arena; an empty buffer is a zero-length entry, so the
+        // Bytes: one length-delimited entry per row, straight from the arena; an empty buffer is a zero-length entry,
+        // so the
         // column always has exactly one entry per row.
         for (int i = 0; i < rows; i++)
         {
@@ -468,7 +500,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     }
 
     /// <summary>
-    /// Writes the <see cref="ColumnarPacketBatch.Topology"/> rows as four parallel columns and, with custom texts in the content, the
+    /// Writes the <see cref="ColumnarPacketBatch.Topology"/> rows as four parallel columns and, with custom texts in
+    /// the content, the
     /// presence-encoded text column of the nodes without a value.
     /// </summary>
     /// <param name="buffer">The payload the topology message is appended to.</param>
@@ -486,7 +519,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         PooledBuffer topo = _ColumnScratch;
         topo.Reset();
 
-        // Packet IDs: delta-encoded (topology rows are grouped by ascending packet insertion order). The sub-column scratch holds
+        // Packet IDs: delta-encoded (topology rows are grouped by ascending packet insertion order). The sub-column
+        // scratch holds
         // the delta column only until it is copied into the topology message.
         PooledBuffer packetIdCol = _SubColumnScratch;
         packetIdCol.Reset();
@@ -513,8 +547,10 @@ internal sealed class ColumnarBlockBuilder : IDisposable
             ProtobufEncoder.WriteSint64(ref topo, PbfFieldNumbers.TopologyParentNodeIds, node.ParentNodeId);
         }
 
-        // The display line of a node without a value (a protocol layer, a group) is a presence-encoded text column like the field texts:
-        // a value node and a node whose dissector set no text are absent rows, so a reader can rebuild the same line as the Text export.
+        // The display line of a node without a value (a protocol layer, a group) is a presence-encoded text column like
+        // the field texts:
+        // a value node and a node whose dissector set no text are absent rows, so a reader can rebuild the same line as
+        // the Text export.
         if (_Batch.Content.CustomText)
         {
             _WriteTopologyTexts(ref topo, topology);
@@ -524,13 +560,15 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     }
 
     /// <summary>
-    /// Writes the custom texts of the topology rows as one presence-encoded column (<see cref="WriteTextColumn"/>) into the topology
+    /// Writes the custom texts of the topology rows as one presence-encoded column (<see cref="WriteTextColumn"/>) into
+    /// the topology
     /// message; nothing when no row has a text.
     /// </summary>
     /// <param name="topo">The topology message being built.</param>
     /// <param name="topology">The rows of the block, in row order.</param>
     /// <remarks>
-    /// Perf: <see cref="WriteTextColumn"/> takes a span of strings, so the texts are copied into a pooled array (a reference copy per row,
+    /// Perf: <see cref="WriteTextColumn"/> takes a span of strings, so the texts are copied into a pooled array (a
+    /// reference copy per row,
     /// no string allocation) that is cleared on return so the pool keeps no reference to a text.
     /// </remarks>
     private void _WriteTopologyTexts(ref PooledBuffer topo, ReadOnlySpan<TopologyNode> topology)
@@ -567,8 +605,10 @@ internal sealed class ColumnarBlockBuilder : IDisposable
                 continue;
             }
 
-            // One FieldColumn sub-message per field ID, built in the column scratch (length prefix first) and copied into the
-            // payload right after. Bags that exist but received no rows in this block (the batch keeps bags across blocks) are
+            // One FieldColumn sub-message per field ID, built in the column scratch (length prefix first) and copied
+            // into the
+            // payload right after. Bags that exist but received no rows in this block (the batch keeps bags across
+            // blocks) are
             // skipped. Perf: one reused buffer for all columns of all blocks, not one buffer object per column.
             PooledBuffer colBuf = _ColumnScratch;
             colBuf.Reset();
@@ -583,8 +623,10 @@ internal sealed class ColumnarBlockBuilder : IDisposable
 
             _WriteTypedValues(ref colBuf, bag);
 
-            // The two text columns carry presence (absent rows are runs, an empty text is an entry), so a reader can rebuild the
-            // display line only from texts a dissector set (EXPORTER_GUIDE § Rebuilding the display line). The string value column
+            // The two text columns carry presence (absent rows are runs, an empty text is an entry), so a reader can
+            // rebuild the
+            // display line only from texts a dissector set (EXPORTER_GUIDE § Rebuilding the display line). The string
+            // value column
             // below keeps its own encoding: a string value is data, not an optional text.
             if (_Batch.Content.CustomRepresentation)
             {
@@ -657,7 +699,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
                 // The bytes come from the arena: no byte[] per value (BytesValues would create one per row at flush).
                 for (int row = 0; row < bag.RowCount; row++)
                 {
-                    ProtobufEncoder.WriteLengthDelimited(ref colBuf, PbfFieldNumbers.ColumnBytesValues, bag.GetBlob(row));
+                    ProtobufEncoder.WriteLengthDelimited(ref colBuf, PbfFieldNumbers.ColumnBytesValues, bag.GetBlob(
+                        row));
                 }
 
                 break;
@@ -687,23 +730,32 @@ internal sealed class ColumnarBlockBuilder : IDisposable
 
     #region Address columns
 
-    // The five address types are written as integers in packed fixed-width columns (one length prefix per column, no tag per value),
-    // whose numeric order is the address order. Why fixed width and packed: an address uses all its bits, so a varint would not be
-    // shorter, and a packed column of n values is exactly n times the width, so a reader can index a row without scanning. The
-    // columns are written straight into the column buffer (ProtobufEncoder.ReservePackedFixed32/64): no scratch array and no
-    // allocation per value. Each loop reads the address with the typed accessor of its type; the type was fixed when the bag was
-    // created, so a false is a broken invariant and is reported from a cold helper (the block build fails, the batch is not
-    // written wrong). Sync: PbfFieldNumbers.ColumnFixed32Values / ColumnFixed64Values / ColumnFixed64LowValues and the PBF README
+    // The five address types are written as integers in packed fixed-width columns (one length prefix per column, no
+    // tag per value),
+    // whose numeric order is the address order. Why fixed width and packed: an address uses all its bits, so a varint
+    // would not be
+    // shorter, and a packed column of n values is exactly n times the width, so a reader can index a row without
+    // scanning. The
+    // columns are written straight into the column buffer (ProtobufEncoder.ReservePackedFixed32/64): no scratch array
+    // and no
+    // allocation per value. Each loop reads the address with the typed accessor of its type; the type was fixed when
+    // the bag was
+    // created, so a false is a broken invariant and is reported from a cold helper (the block build fails, the batch is
+    // not
+    // written wrong).
+    // Sync: PbfFieldNumbers.ColumnFixed32Values / ColumnFixed64Values / ColumnFixed64LowValues and the PBF README
     // § Field values; docs/decisions/export-integer-addresses.md.
 
-    /// <summary>Writes the packed fixed32 column of an <see cref="FieldType.IPv4Address"/> bag (field 19), one address per row.</summary>
+    /// <summary>Writes the packed fixed32 column of an <see cref="FieldType.IPv4Address"/> bag (field 19), one address
+    /// per row.</summary>
     /// <param name="colBuf">The field column message the column is appended to.</param>
     /// <param name="bag">An IPv4 bag with at least one row.</param>
     /// <exception cref="InvalidOperationException">A row is no IPv4 value (a broken invariant).</exception>
     private static void _WriteIPv4Column(ref PooledBuffer colBuf, FieldColumnBag bag)
     {
         ReadOnlySpan<FieldValueData> values = bag.FixedValueSpan;
-        Span<byte> payload = ProtobufEncoder.ReservePackedFixed32(ref colBuf, PbfFieldNumbers.ColumnFixed32Values, values.Length);
+        Span<byte> payload = ProtobufEncoder.ReservePackedFixed32(ref colBuf, PbfFieldNumbers.ColumnFixed32Values,
+            values.Length);
         for (int row = 0; row < values.Length; row++)
         {
             if (!values[row].TryGetAsIPv4(out IPv4Address address))
@@ -715,14 +767,16 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         }
     }
 
-    /// <summary>Writes the packed fixed64 column of a <see cref="FieldType.MacAddress"/> bag (field 20), the 48-bit address in each entry.</summary>
+    /// <summary>Writes the packed fixed64 column of a <see cref="FieldType.MacAddress"/> bag (field 20), the 48-bit
+    /// address in each entry.</summary>
     /// <param name="colBuf">The field column message the column is appended to.</param>
     /// <param name="bag">A MAC bag with at least one row.</param>
     /// <exception cref="InvalidOperationException">A row is no MAC value (a broken invariant).</exception>
     private static void _WriteMacColumn(ref PooledBuffer colBuf, FieldColumnBag bag)
     {
         ReadOnlySpan<FieldValueData> values = bag.FixedValueSpan;
-        Span<byte> payload = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64Values, values.Length);
+        Span<byte> payload = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64Values,
+            values.Length);
         for (int row = 0; row < values.Length; row++)
         {
             if (!values[row].TryGetAsMacAddress(out MacAddress address))
@@ -734,14 +788,16 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         }
     }
 
-    /// <summary>Writes the packed fixed64 column of a <see cref="FieldType.Eui64"/> bag (field 20), one identifier per row.</summary>
+    /// <summary>Writes the packed fixed64 column of a <see cref="FieldType.Eui64"/> bag (field 20), one identifier per
+    /// row.</summary>
     /// <param name="colBuf">The field column message the column is appended to.</param>
     /// <param name="bag">An EUI-64 bag with at least one row.</param>
     /// <exception cref="InvalidOperationException">A row is no EUI-64 value (a broken invariant).</exception>
     private static void _WriteEui64Column(ref PooledBuffer colBuf, FieldColumnBag bag)
     {
         ReadOnlySpan<FieldValueData> values = bag.FixedValueSpan;
-        Span<byte> payload = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64Values, values.Length);
+        Span<byte> payload = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64Values,
+            values.Length);
         for (int row = 0; row < values.Length; row++)
         {
             if (!values[row].TryGetAsEui64(out Eui64 identifier))
@@ -754,7 +810,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     }
 
     /// <summary>
-    /// Writes the two packed fixed64 columns of an <see cref="FieldType.IPv6Address"/> bag: the high 64 bits of every row (field 20)
+    /// Writes the two packed fixed64 columns of an <see cref="FieldType.IPv6Address"/> bag: the high 64 bits of every
+    /// row (field 20)
     /// and then the low 64 bits (field 21).
     /// </summary>
     /// <param name="colBuf">The field column message the columns are appended to.</param>
@@ -763,7 +820,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     private static void _WriteIPv6Columns(ref PooledBuffer colBuf, FieldColumnBag bag)
     {
         ReadOnlySpan<FieldValueData> values = bag.FixedValueSpan;
-        Span<byte> high = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64Values, values.Length);
+        Span<byte> high = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64Values, values
+            .Length);
         for (int row = 0; row < values.Length; row++)
         {
             if (!values[row].TryGetAsIPv6(out IPv6Address address))
@@ -774,9 +832,11 @@ internal sealed class ColumnarBlockBuilder : IDisposable
             BinaryPrimitives.WriteUInt64LittleEndian(high[(row * 8)..], address.High);
         }
 
-        // The second column is reserved only after the first one is complete: reserving grows the buffer and would move the array
+        // The second column is reserved only after the first one is complete: reserving grows the buffer and would move
+        // the array
         // under a span that is still being filled.
-        Span<byte> low = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64LowValues, values.Length);
+        Span<byte> low = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64LowValues, values
+            .Length);
         for (int row = 0; row < values.Length; row++)
         {
             if (!values[row].TryGetAsIPv6(out IPv6Address address))
@@ -789,7 +849,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     }
 
     /// <summary>
-    /// Writes the two packed fixed64 columns of a <see cref="FieldType.Uuid"/> bag: the high 64 bits of every row (field 20) and then
+    /// Writes the two packed fixed64 columns of a <see cref="FieldType.Uuid"/> bag: the high 64 bits of every row
+    /// (field 20) and then
     /// the low 64 bits (field 21).
     /// </summary>
     /// <param name="colBuf">The field column message the columns are appended to.</param>
@@ -798,7 +859,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     private static void _WriteUuidColumns(ref PooledBuffer colBuf, FieldColumnBag bag)
     {
         ReadOnlySpan<FieldValueData> values = bag.FixedValueSpan;
-        Span<byte> high = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64Values, values.Length);
+        Span<byte> high = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64Values, values
+            .Length);
         for (int row = 0; row < values.Length; row++)
         {
             if (!values[row].TryGetAsUuid(out Uuid uuid))
@@ -810,7 +872,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
         }
 
         // Reserved after the first column is complete, see _WriteIPv6Columns.
-        Span<byte> low = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64LowValues, values.Length);
+        Span<byte> low = ProtobufEncoder.ReservePackedFixed64(ref colBuf, PbfFieldNumbers.ColumnFixed64LowValues, values
+            .Length);
         for (int row = 0; row < values.Length; row++)
         {
             if (!values[row].TryGetAsUuid(out Uuid uuid))
@@ -828,7 +891,8 @@ internal sealed class ColumnarBlockBuilder : IDisposable
 
     /// <summary>
     /// Writes the string-value column of a <see cref="FieldType.String"/> field: one entry per row, in row order, a
-    /// <see langword="null"/> value as an empty string. The column is omitted entirely when there are no rows. Null and empty
+    /// <see langword="null"/> value as an empty string. The column is omitted entirely when there are no rows. Null and
+    /// empty
     /// therefore cannot be told apart by a PBF reader here; the optional text columns do not have this limit
     /// (<see cref="WriteTextColumn"/>).
     /// </summary>
@@ -853,20 +917,27 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     }
 
     /// <summary>
-    /// Writes a custom-text or custom-representation column with presence: sub-field 1 (<see cref="PbfFieldNumbers.TextColumnPresent"/>)
-    /// is one present text, also an empty one; sub-field 2 (<see cref="PbfFieldNumbers.TextColumnAbsentRun"/>) is the number of
-    /// consecutive rows without a text. The entries follow the rows in order. The column is omitted when no row has a text, so an
+    /// Writes a custom-text or custom-representation column with presence: sub-field 1
+    /// (<see cref="PbfFieldNumbers.TextColumnPresent"/>)
+    /// is one present text, also an empty one; sub-field 2 (<see cref="PbfFieldNumbers.TextColumnAbsentRun"/>) is the
+    /// number of
+    /// consecutive rows without a text. The entries follow the rows in order. The column is omitted when no row has a
+    /// text, so an
     /// export without texts costs nothing.
     /// </summary>
     /// <param name="buffer">The message the column is appended to.</param>
     /// <param name="fieldNumber">Field number of the column in that message.</param>
     /// <param name="values">
-    /// One entry per row: <see langword="null"/> for a row without a text (never written as an empty string), the text otherwise.
+    /// One entry per row: <see langword="null"/> for a row without a text (never written as an empty string), the text
+    /// otherwise.
     /// </param>
     /// <remarks>
-    /// Perf and size: a field whose dissector sets a text on few rows (a column of mostly absent rows) costs one varint per
-    /// run instead of one empty string (2 bytes) per absent row. Rejected alternative: a presence bitmap column (a second column
-    /// and more code, not smaller than the runs for the usual all-or-nothing columns). Cost: one pass to find out whether any row
+    /// Perf and size: a field whose dissector sets a text on few rows (a column of mostly absent rows) costs one varint
+    /// per
+    /// run instead of one empty string (2 bytes) per absent row. Rejected alternative: a presence bitmap column (a
+    /// second column
+    /// and more code, not smaller than the runs for the usual all-or-nothing columns). Cost: one pass to find out
+    /// whether any row
     /// has a text, one pass to encode; no allocation. Not thread-safe: it uses the builder's sub-column scratch.
     /// Visibility: internal so the encoder tests can feed rows without parsing packets.
     /// Sync: <see cref="PbfFieldNumbers.TextColumnPresent"/>, the PBF README § Texts, and the exporter tests' decoder.
@@ -889,8 +960,10 @@ internal sealed class ColumnarBlockBuilder : IDisposable
             return;
         }
 
-        // The entries are encoded into the sub-column scratch first because the length prefix of the column must precede its content.
-        // Invariant: an absent run is flushed before the next present text and after the last row, so runs are maximal and the
+        // The entries are encoded into the sub-column scratch first because the length prefix of the column must
+        // precede its content.
+        // Invariant: an absent run is flushed before the next present text and after the last row, so runs are maximal
+        // and the
         // entry sequence is unique for a given row list.
         PooledBuffer col = _SubColumnScratch;
         col.Reset();

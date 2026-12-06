@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// Option registration and reading shared by the file source registrations (BLF, PCAPNG, PCAP, ASC) and the Random source.
-/// The names, types, defaults, and bounds are Core settings, so the CLI, MCP, and the UI parse the same texts and show the
+/// Option registration and reading shared by the file source registrations (BLF, PCAPNG, PCAP, ASC) and the Random
+/// source.
+/// The names, types, defaults, and bounds are Core settings, so the CLI, MCP, and the UI parse the same texts and show
+/// the
 /// same messages. Every option has group <c>""</c>, a UI name, and a one-sentence description. Stateless; thread-safe.
 /// </summary>
 internal static class FileSourceOptions
 {
-    /// <summary>Legacy numeric request options take precedence when set. The typed option provides its live holder otherwise.</summary>
+    /// <summary>Legacy numeric request options take precedence when set. The typed option provides its live holder
+    /// otherwise.</summary>
     internal static Limit? GetLiveLimit(SourceRequest request, LimitDefinition definition)
     {
         ReadOnlySettingsManagerView values = request.Options;
@@ -53,7 +57,8 @@ internal static class FileSourceOptions
     internal const string FrameSlabOption = "frameSlabBytes";
 
     /// <summary>
-    /// Option name: time zone of timestamps. For sources it applies to file timestamps that carry no zone; the BLF exporter
+    /// Option name: time zone of timestamps. For sources it applies to file timestamps that carry no zone; the BLF
+    /// exporter
     /// reuses the name for the absolute timestamps it writes.
     /// </summary>
     internal const string TimeZoneOption = "timestampTimeZone";
@@ -61,10 +66,13 @@ internal static class FileSourceOptions
     /// <summary>Option name used in errors about the file list.</summary>
     internal const string PathsOption = "paths";
 
-    // Limit: frame slab size, 0 (off) or 1 KiB to 16 MiB. These are facts of the Core file sources (their option classes
+    // Limit: frame slab size, 0 (off) or 1 KiB to 16 MiB. These are facts of the Core file sources (their option
+    // classes
     // validate the same range), so they are constants and not configurable here; the Core classes stay the authority.
-    // Threat: a slab keeps all its frames alive while one consumer holds one frame, so the upper bound caps that retention.
-    /// <summary>Smallest non-zero slab size of the Core file sources (see <c>FrameSlabSize</c> of their option classes).</summary>
+    // Threat: a slab keeps all its frames alive while one consumer holds one frame, so the upper bound caps that
+    // retention.
+    /// <summary>Smallest non-zero slab size of the Core file sources (see <c>FrameSlabSize</c> of their option
+    /// classes).</summary>
     private const long _MinFrameSlabBytes = 1024;
 
     /// <summary>Largest slab size of the Core file sources: 16 MiB.</summary>
@@ -93,11 +101,13 @@ internal static class FileSourceOptions
             EnumSettingMetadata.FromPairs([("tolerant", 0), ("strict", 1)]),
             description: "tolerant skips damaged records and reports them; strict stops at the first damaged record.");
 
-    /// <summary>Registers <c>preloadBudgetBytes</c> with the default of the Core source of the registering kind.</summary>
+    /// <summary>Registers <c>preloadBudgetBytes</c> with the default of the Core source of the registering
+    /// kind.</summary>
     /// <param name="options">The registrar over the fresh option manager of one request.</param>
     /// <param name="defaultBytes">Default of the kind's option class (256 MiB).</param>
     internal static void RegisterPreloadBudget(SettingsRegistrar options, long defaultBytes) =>
-        // The budget is the resident memory a source may take for the file, not a trust limit: a larger file is memory-mapped,
+        // The budget is the resident memory a source may take for the file, not a trust limit: a larger file is
+        // memory-mapped,
         // never rejected. So there is no upper bound; the default comes from the Core options class of each kind.
         options.RegisterI64Alias(PreloadBudgetOption, "Preload budget", "", defaultBytes, min: 0,
             description: "Largest file in bytes that is read into memory; larger files are memory-mapped. 0 always maps.");
@@ -120,7 +130,8 @@ internal static class FileSourceOptions
     #region Reading
 
     /// <summary>
-    /// Finds the single file of a request. Dialogs, MCP, and the CLI create one source per file, so a request with zero or
+    /// Finds the single file of a request. Dialogs, MCP, and the CLI create one source per file, so a request with zero
+    /// or
     /// several paths is a caller mistake, reported with the option name <c>paths</c>.
     /// </summary>
     /// <param name="paths">The paths of the request.</param>
@@ -160,7 +171,9 @@ internal static class FileSourceOptions
         {
             normalized = Path.GetFullPath(path);
         }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception exception) when (exception is ArgumentException
+            or NotSupportedException
+            or PathTooLongException)
         {
             error = new PluginError(PluginErrorCode.InvalidOption, Invariant($"'{path}' is not a valid file path: {exception.Message}"),
                 PathsOption);
@@ -230,7 +243,8 @@ internal static class FileSourceOptions
     /// <param name="bytes">The slab size; 0 when the option is off or invalid.</param>
     /// <param name="error">Why the value is unusable; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> when <paramref name="bytes"/> is valid.</returns>
-    internal static bool TryGetFrameSlab(ReadOnlySettingsManagerView options, out int bytes, [NotNullWhen(false)] out PluginError? error)
+    internal static bool TryGetFrameSlab(ReadOnlySettingsManagerView options, out int bytes, [NotNullWhen(
+        false)] out PluginError? error)
     {
         long value = OptionValues.GetI64(options, FrameSlabOption);
         if (value != 0 && value < _MinFrameSlabBytes)
@@ -266,7 +280,8 @@ internal static class FileSourceOptions
 
     /// <summary>Reads <c>uiName</c>.</summary>
     /// <param name="options">The applied option settings of the request.</param>
-    /// <returns>The display name, or <see langword="null"/> when the option is empty (the source then shows the file name).</returns>
+    /// <returns>The display name, or <see langword="null"/> when the option is empty (the source then shows the file
+    /// name).</returns>
     internal static string? GetUiName(ReadOnlySettingsManagerView options)
     {
         string name = OptionValues.GetString(options, UiNameOption);
@@ -289,12 +304,14 @@ internal static class FileSourceOptions
     /// <param name="source">The opened source; <see langword="null"/> on failure.</param>
     /// <param name="error">Why the file could not be opened; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> when <paramref name="source"/> is set.</returns>
-    internal static bool TryOpen(Func<IFrameSource> open, string path, string kindName, [NotNullWhen(true)] out IFrameSource? source,
+    internal static bool TryOpen(Func<IFrameSource> open, string path, string kindName, [NotNullWhen(
+        true)] out IFrameSource? source,
         [NotNullWhen(false)] out PluginError? error)
     {
         ArgumentNullException.ThrowIfNull(open);
 
-        // Catch order matters for one pair: FileNotFoundException and DirectoryNotFoundException derive from IOException, so
+        // Catch order matters for one pair: FileNotFoundException and DirectoryNotFoundException derive from
+        // IOException, so
         // their clause must precede the IOException clause. The format exceptions (PcapException, BlfException,
         // InvalidDataException) do not derive from IOException; they get their own clause so that a damaged or foreign
         // file is reported as an unsupported format, not as an unreadable one. Anything else is a bug and propagates.

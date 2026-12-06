@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Status;
 
@@ -8,11 +9,14 @@ namespace NetworkInspector.BaseApp.Core.Status;
 public sealed record CloseImpactLine(string Group, string Text);
 
 /// <summary>
-/// The providers of the lines <c>app.exit</c> and the close popup show: what closing would end. Base and application providers run
-/// inline, each in its own <c>try</c>; plugin providers run through the containment side by side, so a read waits at most one
+/// The providers of the lines <c>app.exit</c> and the close popup show: what closing would end. Base and application
+/// providers run
+/// inline, each in its own <c>try</c>; plugin providers run through the containment side by side, so a read waits at
+/// most one
 /// <c>plugins.callTimeout</c> in total.
 /// </summary>
-/// <remarks>Thread safety: providers are an immutable array replaced by compare-exchange; reads run without a lock. A throwing
+/// <remarks>Thread safety: providers are an immutable array replaced by compare-exchange; reads run without a lock. A
+/// throwing
 /// base or application provider gives one Error per provider and run.</remarks>
 public sealed class CloseImpactRegistry
 {
@@ -85,7 +89,8 @@ public sealed class CloseImpactRegistry
 
     #region Read
 
-    /// <summary>Reads every provider. A provider that threw, timed out, or belongs to a disabled plugin is left out; the first
+    /// <summary>Reads every provider. A provider that threw, timed out, or belongs to a disabled plugin is left out;
+    /// the first
     /// fault of a provider gives one Error, a timeout also counts as a fault of its plugin.</summary>
     /// <returns>The lines of all providers that answered, in registration order.</returns>
     public async ValueTask<IReadOnlyList<CloseImpactLine>> ReadAsync()
@@ -94,7 +99,8 @@ public sealed class CloseImpactRegistry
         PluginContainment? containment = Volatile.Read(ref _Containment);
 
         // Plugin providers start first and side by side; the inline providers run meanwhile.
-        Task<PluginCallResult<IReadOnlyList<CloseImpactLine>>>?[] calls = new Task<PluginCallResult<IReadOnlyList<CloseImpactLine>>>?[providers.Length];
+        Task<PluginCallResult<IReadOnlyList<CloseImpactLine>>>?[] calls =
+            new Task<PluginCallResult<IReadOnlyList<CloseImpactLine>>>?[providers.Length];
         for (int index = 0; index < providers.Length; index++)
         {
             Provider provider = providers[index];
@@ -145,7 +151,8 @@ public sealed class CloseImpactRegistry
             // Catch everything: one provider must not hide the others; one Error per provider and run.
             if (Interlocked.Exchange(ref provider.Reported, 1) == 0)
             {
-                _Messages?.Emit(MessageType.Error, provider.Owner, Invariant($"A close-impact provider failed: {SafeExceptionText.Message(exception)}"), exception);
+                _Messages?.Emit(MessageType.Error, provider.Owner, Invariant($"A close-impact provider failed: {SafeExceptionText.Message(exception)}"),
+                    exception);
             }
 
             return [];

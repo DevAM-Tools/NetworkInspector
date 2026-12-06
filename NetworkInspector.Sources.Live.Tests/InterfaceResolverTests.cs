@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
@@ -7,7 +8,8 @@ public sealed class InterfaceResolverTests
 {
     #region Fixtures
 
-    /// <summary>Builds the standard multi-adapter fixture with a unique Wi-Fi adapter and two ambiguous VLAN adapters.</summary>
+    /// <summary>Builds the standard multi-adapter fixture with a unique Wi-Fi adapter and two ambiguous VLAN
+    /// adapters.</summary>
     private static IReadOnlyList<LiveInterfaceInfo> _CreateAdapters() =>
     [
         new LiveInterfaceInfo(
@@ -62,14 +64,16 @@ public sealed class InterfaceResolverTests
 
         foreach (string selector in validSelectors)
         {
-            bool ok = InterfaceResolver.TryResolve(selector, adapters, out LiveInterfaceInfo? match, out LiveCaptureError? err);
+            bool ok = InterfaceResolver.TryResolve(selector, adapters, out LiveInterfaceInfo? match,
+                out LiveCaptureError? err);
             await Assert.That(ok).IsTrue();
             await Assert.That(err).IsNull();
             await Assert.That(match!.DeviceName).IsEqualTo(expectedDevice);
         }
 
         // Missing selector → InterfaceNotFound.
-        bool missingOk = InterfaceResolver.TryResolve("missing", adapters, out LiveInterfaceInfo? missingMatch, out LiveCaptureError? missingErr);
+        bool missingOk = InterfaceResolver.TryResolve("missing", adapters, out LiveInterfaceInfo? missingMatch,
+            out LiveCaptureError? missingErr);
         await Assert.That(missingOk).IsFalse();
         await Assert.That(missingMatch).IsNull();
         await Assert.That(missingErr!.Value.Code).IsEqualTo(LiveCaptureErrorCode.InterfaceNotFound);
@@ -77,21 +81,24 @@ public sealed class InterfaceResolverTests
         // Blank selector → InvalidOption.
         foreach (string blank in new[] { "", "   " })
         {
-            bool blankOk = InterfaceResolver.TryResolve(blank, adapters, out LiveInterfaceInfo? blankMatch, out LiveCaptureError? blankErr);
+            bool blankOk = InterfaceResolver.TryResolve(blank, adapters, out LiveInterfaceInfo? blankMatch,
+                out LiveCaptureError? blankErr);
             await Assert.That(blankOk).IsFalse();
             await Assert.That(blankMatch).IsNull();
             await Assert.That(blankErr!.Value.Code).IsEqualTo(LiveCaptureErrorCode.InvalidOption);
         }
 
         // Ambiguous friendly name → AmbiguousInterface naming both candidate selectors.
-        bool ambigOk = InterfaceResolver.TryResolve("VLAN", adapters, out LiveInterfaceInfo? ambigMatch, out LiveCaptureError? ambigErr);
+        bool ambigOk = InterfaceResolver.TryResolve("VLAN", adapters, out LiveInterfaceInfo? ambigMatch,
+            out LiveCaptureError? ambigErr);
         await Assert.That(ambigOk).IsFalse();
         await Assert.That(ambigMatch).IsNull();
         await Assert.That(ambigErr!.Value.Code).IsEqualTo(LiveCaptureErrorCode.AmbiguousInterface);
         await Assert.That(ambigErr.Value.Message).Contains("11111111-2222-3333-4444-555555555555");
         await Assert.That(ambigErr.Value.Message).Contains("AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE");
 
-        // Case-insensitive "any" / "ANY" opens multi-interface capture when usable adapters exist and no single device is named "any".
+        // Case-insensitive "any" / "ANY" opens multi-interface capture when usable adapters exist and no single device
+        // is named "any".
         using FakePcapNative fakeNative = new();
         fakeNative.Devices.Add(new NativePcapDevice(
             expectedDevice,
@@ -116,17 +123,20 @@ public sealed class InterfaceResolverTests
     }
 
     /// <summary>
-    /// Covers null-list guard, direct <see cref="InterfaceResolutionKind"/> branches, and single-only <c>TryResolve</c> rejection of <c>any</c>.
+    /// Covers null-list guard, direct <see cref="InterfaceResolutionKind"/> branches, and single-only <c>TryResolve</c>
+    /// rejection of <c>any</c>.
     /// </summary>
     [Test]
-    public async Task TryResolveSelectorValidatesNullGuardDistinguishesNativeSingleAnyFromWildcardAndRejectsAnyInSingleOnlyTryResolve()
+    public async Task TryResolveSelectorValidatesNullGuardDistinguishesAnyAndRejectsSingleOnlyAny()
     {
         IReadOnlyList<LiveInterfaceInfo> adapters = _CreateAdapters();
 
-        await Assert.That(() => InterfaceResolver.TryResolveSelector("any", null!, out _, out _, out _)) // Invariant: testing null guard.
+        await Assert.That(() => InterfaceResolver.TryResolveSelector("any", null!, out _, out _,
+            out _)) // Invariant: testing null guard.
             .Throws<ArgumentNullException>();
 
-        // Without a native "any" device: TryResolveSelector returns Any, whereas single-only TryResolve returns InterfaceNotFound.
+        // Without a native "any" device: TryResolveSelector returns Any, whereas single-only TryResolve returns
+        // InterfaceNotFound.
         bool wildcardOk = InterfaceResolver.TryResolveSelector(
             "any",
             adapters,
@@ -138,7 +148,8 @@ public sealed class InterfaceResolverTests
         await Assert.That(wildcardMatch).IsNull();
         await Assert.That(wildcardErr).IsNull();
 
-        bool singleOnlyAny = InterfaceResolver.TryResolve("any", adapters, out LiveInterfaceInfo? singleMatch, out LiveCaptureError? singleErr);
+        bool singleOnlyAny = InterfaceResolver.TryResolve("any", adapters, out LiveInterfaceInfo? singleMatch,
+            out LiveCaptureError? singleErr);
         await Assert.That(singleOnlyAny).IsFalse();
         await Assert.That(singleMatch).IsNull();
         await Assert.That(singleErr!.Value.Code).IsEqualTo(LiveCaptureErrorCode.InterfaceNotFound);

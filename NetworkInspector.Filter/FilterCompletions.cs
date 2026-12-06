@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter;
 
@@ -16,7 +17,8 @@ public enum FilterCompletionKind : byte
     /// <summary>A field alias group such as <c>eth.addr</c> (any member matches).</summary>
     FieldAlias = 2,
 
-    /// <summary>A word of the language: <c>and</c>, <c>or</c>, <c>not</c>, <c>in</c>, <c>contains</c>, <c>flank</c>, …</summary>
+    /// <summary>A word of the language: <c>and</c>, <c>or</c>, <c>not</c>, <c>in</c>, <c>contains</c>, <c>flank</c>,
+    /// …</summary>
     Keyword = 3,
 
     /// <summary>A symbolic operator: <c>==</c>, <c>!=</c>, <c>&lt;</c>, <c>&amp;&amp;</c>, <c>||</c>, …</summary>
@@ -31,7 +33,8 @@ public enum FilterCompletionKind : byte
 #region Item
 
 /// <summary>One completion candidate.</summary>
-/// <param name="Text">The text that replaces <see cref="FilterCompletions.ReplaceStart"/> … <see cref="FilterCompletions.ReplaceLength"/>.</param>
+/// <param name="Text">The text that replaces <see cref="FilterCompletions.ReplaceStart"/> …
+/// <see cref="FilterCompletions.ReplaceLength"/>.</param>
 /// <param name="Kind">What the text is.</param>
 /// <param name="ValueType">
 /// The value type of a <see cref="FilterCompletionKind.Field"/>, or of a <see cref="FilterCompletionKind.FieldAlias"/>
@@ -57,7 +60,8 @@ public sealed class FilterCompletions
     #region Construction
 
     /// <summary>Creates a result; <paramref name="items"/> is owned by the new instance.</summary>
-    internal FilterCompletions(int replaceStart, int replaceLength, string prefix, FilterCompletionItem[] items, FilterError? error = null)
+    internal FilterCompletions(int replaceStart, int replaceLength, string prefix, FilterCompletionItem[] items,
+        FilterError? error = null)
     {
         ReplaceStart = replaceStart;
         ReplaceLength = replaceLength;
@@ -73,7 +77,8 @@ public sealed class FilterCompletions
 
     #region Properties
 
-    /// <summary>Source-length diagnostic when completion was refused. Items and prefix are then empty and the replacement range is the caret.</summary>
+    /// <summary>Source-length diagnostic when completion was refused. Items and prefix are then empty and the
+    /// replacement range is the caret.</summary>
     public FilterError? Error { get; }
 
     /// <summary>Start offset of the text an accepted item replaces.</summary>

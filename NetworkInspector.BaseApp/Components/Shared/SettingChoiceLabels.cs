@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>The display name of one choice of a setting in a window's language: the theme as <see cref="BaseTexts.ThemeDark"/> and
-/// <see cref="BaseTexts.ThemeLight"/>, a language by its native name (<c>English</c>, <c>Deutsch</c>), any other choice as its
+/// <summary>The display name of one choice of a setting in a window's language: the theme as
+/// <see cref="BaseTexts.ThemeDark"/> and
+/// <see cref="BaseTexts.ThemeLight"/>, a language by its native name (<c>English</c>, <c>Deutsch</c>), any other choice
+/// as its
 /// value. The choice list of <see cref="SettingEditor"/> shows these names and sends the value.</summary>
-/// <remarks>Pure; thread-safe. The core's <see cref="SettingRow.ChoiceLabels"/> carries the English names for agents; a window
-/// resolves the names of its own language here, because the core does not know a window's language. Sync: the label rules of
-/// <c>SettingsService</c> (<c>_ChoiceLabelsOf</c>, <c>_ThemeLabel</c>) in NetworkInspector.BaseApp.Core, the theme names <c>dark</c>
-/// and <c>light</c> of <c>BaseSettings</c>, and the keys <c>ui.theme</c> and <c>ui.language</c> (internal there, so the web package
+/// <remarks>Pure; thread-safe. The core's <see cref="SettingRow.ChoiceLabels"/> carries the English names for agents; a
+/// window
+/// resolves the names of its own language here, because the core does not know a window's language.
+/// Sync: the label rules of
+/// <c>SettingsService</c> (<c>_ChoiceLabelsOf</c>, <c>_ThemeLabel</c>) in NetworkInspector.BaseApp.Core, the theme
+/// names <c>dark</c>
+/// and <c>light</c> of <c>BaseSettings</c>, and the keys <c>ui.theme</c> and <c>ui.language</c> (internal there, so the
+/// web package
 /// repeats them).</remarks>
 /// <seealso cref="SettingRow"/>
 internal static class SettingChoiceLabels
@@ -24,7 +31,8 @@ internal static class SettingChoiceLabels
     /// <param name="value">The choice as the row lists it (a value of <see cref="SettingRow.Choices"/>).</param>
     /// <param name="texts">The base texts of the window's language.</param>
     /// <param name="languages">The registered languages (<see cref="TextRegistry.Languages"/>).</param>
-    /// <returns>The name to show; the value itself for a theme or a language the base does not know and for every other key.</returns>
+    /// <returns>The name to show; the value itself for a theme or a language the base does not know and for every other
+    /// key.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <remarks>Cost: a linear search of the languages for a language row; a registry holds a few languages.</remarks>
     internal static string Label(string key, string value, BaseTexts texts, IReadOnlyList<TextLanguage> languages)
@@ -41,7 +49,8 @@ internal static class SettingChoiceLabels
         };
     }
 
-    /// <summary>The name of a theme in the window's language, or the value for a theme the base does not know.</summary>
+    /// <summary>The name of a theme in the window's language, or the value for a theme the base does not
+    /// know.</summary>
     /// <param name="value">The theme name.</param>
     /// <param name="texts">The base texts of the window's language.</param>
     /// <returns>The name.</returns>

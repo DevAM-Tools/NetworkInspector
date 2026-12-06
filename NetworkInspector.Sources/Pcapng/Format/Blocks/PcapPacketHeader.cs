@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 
@@ -9,8 +10,10 @@ namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 /// based on the global header's magic number.
 /// </summary>
 /// <remarks>
-/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of a
-/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value type.
+/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of
+/// a
+/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value
+/// type.
 /// </remarks>
 internal readonly struct PcapPacketHeader
 {
@@ -47,7 +50,8 @@ internal readonly struct PcapPacketHeader
     /// <summary>Header size in bytes.</summary>
     internal const int Size = 16;
 
-    /// <summary>Decodes the 16-byte record header; <see langword="false"/> with a default value when fewer bytes are present.</summary>
+    /// <summary>Decodes the 16-byte record header; <see langword="false"/> with a default value when fewer bytes are
+    /// present.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryParse(ReadOnlySpan<byte> source, out PcapPacketHeader value)
     {

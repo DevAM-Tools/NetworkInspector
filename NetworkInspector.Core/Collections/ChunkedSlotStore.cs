@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Collections;
 
@@ -49,7 +50,8 @@ internal sealed class ChunkedSlotStore<T>
         internal volatile int Count;
 
         /// <summary>
-        /// Writer-only cache of the chunk the last append wrote into (single writer by contract); readers never read it.
+        /// Writer-only cache of the chunk the last append wrote into (single writer by contract); readers never read
+        /// it.
         /// The outer array returns the same chunk for an index for the whole generation, so a cached chunk can never go
         /// stale; a new generation starts without a cache.
         /// </summary>
@@ -62,7 +64,8 @@ internal sealed class ChunkedSlotStore<T>
     /// <summary>Log₂ of slots per chunk; passed on to every new <see cref="Generation"/>.</summary>
     private readonly int _ChunkShift;
 
-    /// <summary>Slots per chunk (<c>1 &lt;&lt; _ChunkShift</c>); a power of two so index math is shift and mask.</summary>
+    /// <summary>Slots per chunk (<c>1 &lt;&lt; _ChunkShift</c>); a power of two so index math is shift and
+    /// mask.</summary>
     private readonly int _ChunkSize;
 
     /// <summary>Value of a slot that was never written; also what failed reads return.</summary>
@@ -75,7 +78,8 @@ internal sealed class ChunkedSlotStore<T>
     private readonly bool _FillUnset;
 
     /// <summary>
-    /// <see cref="_CreateChunk"/> converted to a delegate once. Converting the instance method group on every call would
+    /// <see cref="_CreateChunk"/> converted to a delegate once. Converting the instance method group on every call
+    /// would
     /// allocate a delegate each time a chunk is requested.
     /// </summary>
     private readonly Func<T[]> _ChunkFactory;
@@ -86,7 +90,8 @@ internal sealed class ChunkedSlotStore<T>
     /// </summary>
     private volatile Generation _Current;
 
-    /// <summary>1 while an <see cref="Append"/> or <see cref="AppendRange"/> runs. A misuse detector, not a lock.</summary>
+    /// <summary>1 while an <see cref="Append"/> or <see cref="AppendRange"/> runs. A misuse detector, not a
+    /// lock.</summary>
     private volatile int _AppendGate;
 
     /// <summary>Creates an empty store.</summary>
@@ -99,7 +104,8 @@ internal sealed class ChunkedSlotStore<T>
         _ChunkShift = chunkShift;
         _ChunkSize = _Current.Outer.ChunkSize;
         _UnsetValue = unsetValue;
-        _FillUnset = !EqualityComparer<T>.Default.Equals(unsetValue, default!); // default! only feeds the comparer; default(T) is a valid T value.
+        _FillUnset = !EqualityComparer<T>.Default.Equals(unsetValue,
+            default!); // default! only feeds the comparer; default(T) is a valid T value.
         _ChunkFactory = _CreateChunk;
     }
 
@@ -110,7 +116,8 @@ internal sealed class ChunkedSlotStore<T>
 
     #region Copying reads
 
-    /// <summary>Reads a published slot, or returns the unset sentinel when <paramref name="index"/> is not published.</summary>
+    /// <summary>Reads a published slot, or returns the unset sentinel when <paramref name="index"/> is not
+    /// published.</summary>
     /// <param name="index">Slot index.</param>
     /// <returns>The slot value, or the unset sentinel when the index is not published.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -195,7 +202,8 @@ internal sealed class ChunkedSlotStore<T>
     /// can corrupt the published count, so it must never be used without such a gate.
     /// </summary>
     /// <param name="item">Entry stored at the current count.</param>
-    /// <exception cref="InvalidOperationException">The store reached <see cref="Ids.ArrayIndexIdRange.MaxValue"/> entries.</exception>
+    /// <exception cref="InvalidOperationException">The store reached <see cref="Ids.ArrayIndexIdRange.MaxValue"/>
+    /// entries.</exception>
     internal void AppendOwned(in T item)
     {
         while (true)
@@ -215,16 +223,21 @@ internal sealed class ChunkedSlotStore<T>
     }
 
     /// <summary>
-    /// Makes the next append slot addressable: checks the index range and allocates its chunk into the tail cache, without
+    /// Makes the next append slot addressable: checks the index range and allocates its chunk into the tail cache,
+    /// without
     /// writing or publishing. After it returns, an <see cref="AppendOwned"/> of the same generation cannot throw.
     /// </summary>
     /// <remarks>
-    /// Why: an owner that appends several stores as one row (value-cache series: packet ids, timestamps, values) calls this on
-    /// every store first, so an allocation failure or an index-limit failure happens before the first store changes and the
-    /// columns never get out of step. The caller serializes it with every append and clear, like <see cref="AppendOwned"/>.
+    /// Why: an owner that appends several stores as one row (value-cache series: packet ids, timestamps, values) calls
+    /// this on
+    /// every store first, so an allocation failure or an index-limit failure happens before the first store changes and
+    /// the
+    /// columns never get out of step. The caller serializes it with every append and clear, like
+    /// <see cref="AppendOwned"/>.
     /// Cost: one generation read and one compare when the tail chunk exists (the common case).
     /// </remarks>
-    /// <exception cref="InvalidOperationException">The store reached <see cref="Ids.ArrayIndexIdRange.MaxValue"/> entries.</exception>
+    /// <exception cref="InvalidOperationException">The store reached <see cref="Ids.ArrayIndexIdRange.MaxValue"/>
+    /// entries.</exception>
     internal void PrepareNextSlot()
     {
         Generation generation = _Current;
@@ -263,8 +276,10 @@ internal sealed class ChunkedSlotStore<T>
                 Generation generation = _Current;
                 int index = generation.Count;
 
-                // Capacity check before any write. Summed in long: index and Length are non-negative ints, so the long sum cannot
-                // wrap. A sum above int.MaxValue is reported as the same capacity error as any other index beyond the range
+                // Capacity check before any write. Summed in long: index and Length are non-negative ints, so the long
+                // sum cannot
+                // wrap. A sum above int.MaxValue is reported as the same capacity error as any other index beyond the
+                // range
                 // (InvalidValue is never a valid index) instead of a bare OverflowException.
                 long lastLong = (long)index + values.Length - 1;
                 int last = lastLong > int.MaxValue
@@ -333,7 +348,8 @@ internal sealed class ChunkedSlotStore<T>
             int run = Math.Min(outer.ChunkSize - slotIdx, values.Length - offset);
             ReadOnlySpan<T> slice = values.Slice(offset, run);
 
-            // One bulk copy for every T: slots are plain stores, because the count published after the range orders them
+            // One bulk copy for every T: slots are plain stores, because the count published after the range orders
+            // them
             // (see _WriteLiveSlot).
             slice.CopyTo(chunk.AsSpan(slotIdx, run));
 
@@ -378,7 +394,8 @@ internal sealed class ChunkedSlotStore<T>
         return ref _ItemRefUnchecked(generation, index, count);
     }
 
-    /// <summary>Captures the generation before checking its published count. A clear detaches its slots without rewriting them.</summary>
+    /// <summary>Captures the generation before checking its published count. A clear detaches its slots without
+    /// rewriting them.</summary>
     internal ref T PublishedSlotOrNull(int index)
     {
         Generation generation = _Current;
@@ -409,7 +426,8 @@ internal sealed class ChunkedSlotStore<T>
     /// </summary>
     /// <param name="index">Published slot index.</param>
     /// <param name="value">The slot value, or the unset sentinel on a miss.</param>
-    /// <returns><see langword="false"/> when the index is not published or the generation was replaced meanwhile.</returns>
+    /// <returns><see langword="false"/> when the index is not published or the generation was replaced
+    /// meanwhile.</returns>
     internal bool TryReadPublished(int index, out T value)
     {
         // A generation replaced before this read returns is a miss, not a hit from the cleared log: the caller
@@ -431,7 +449,8 @@ internal sealed class ChunkedSlotStore<T>
     /// </summary>
     /// <param name="sortKey">Key to find.</param>
     /// <param name="getSortKey">
-    /// Key extractor. A delegate (not an interface constraint) keeps this engine generic over any <typeparamref name="T"/>;
+    /// Key extractor. A delegate (not an interface constraint) keeps this engine generic over any
+    /// <typeparamref name="T"/>;
     /// callers pass a cached static delegate so a search allocates nothing.
     /// </param>
     /// <returns>The entry index, or -1 when no entry has the key or a <see cref="Clear"/> raced the search.</returns>
@@ -462,7 +481,8 @@ internal sealed class ChunkedSlotStore<T>
                 break;
             }
 
-            // Perf: read the key in place; the slot is below the count loaded above, so it is fully written (no copy of the
+            // Perf: read the key in place; the slot is below the count loaded above, so it is fully written (no copy of
+            // the
             // entry, which for an effect row is a payload-sized struct per probe).
             int midKey = getSortKey(in chunk[slotIdx]);
             if (midKey == sortKey)
@@ -497,7 +517,8 @@ internal sealed class ChunkedSlotStore<T>
     /// <typeparam name="TField">Class type of the field.</typeparam>
     /// <param name="index">Published slot index.</param>
     /// <param name="getter">Returns a reference to the field inside the live slot.</param>
-    /// <returns>The field value, or <see langword="null"/> when the index is not published or a <see cref="Clear"/> raced.</returns>
+    /// <returns>The field value, or <see langword="null"/> when the index is not published or a <see cref="Clear"/>
+    /// raced.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="getter"/> is <see langword="null"/>.</exception>
     internal TField? ReadVolatileRefField<TField>(int index, GetRefField<T, TField> getter)
         where TField : class?
@@ -605,7 +626,8 @@ internal sealed class ChunkedSlotStore<T>
     private static void _ThrowConcurrentAppend() =>
         throw new InvalidOperationException("Concurrent Append is not supported.");
 
-    /// <summary>Allocates one chunk, filled with the unset sentinel when it is not <c>default</c>. Used through <see cref="_ChunkFactory"/>.</summary>
+    /// <summary>Allocates one chunk, filled with the unset sentinel when it is not <c>default</c>. Used through
+    /// <see cref="_ChunkFactory"/>.</summary>
     private T[] _CreateChunk()
     {
         T[] chunk = new T[_ChunkSize];
@@ -637,15 +659,20 @@ internal sealed class ChunkedSlotStore<T>
             generation.TailChunkIndex = chunkIndex;
         }
 
-        // Plain store. Every reader reads a slot only below a count it loaded with acquire semantics, and the writer publishes
-        // that count with a release store after this call, so the count orders the slot; a per-slot fence would pay one barrier
-        // per appended element on ARM64 (a store-release instruction) for an ordering the count already provides. A reference
-        // store is atomic by the CLR guarantee, so a reader never sees a torn reference. Fields written after the publish
+        // Plain store. Every reader reads a slot only below a count it loaded with acquire semantics, and the writer
+        // publishes
+        // that count with a release store after this call, so the count orders the slot; a per-slot fence would pay one
+        // barrier
+        // per appended element on ARM64 (a store-release instruction) for an ordering the count already provides. A
+        // reference
+        // store is atomic by the CLR guarantee, so a reader never sees a torn reference. Fields written after the
+        // publish
         // (ItemRef mutation) are the caller's ordering; see ReadVolatileRefField.
         chunk[index & (_ChunkSize - 1)] = value;
     }
 
-    /// <summary>Reads a published slot of <paramref name="generation"/>; the caller checked the index against its count.</summary>
+    /// <summary>Reads a published slot of <paramref name="generation"/>; the caller checked the index against its
+    /// count.</summary>
     /// <param name="generation">The generation to read from.</param>
     /// <param name="index">Slot index below the count of <paramref name="generation"/>.</param>
     /// <param name="value">The slot value, or the unset sentinel when the chunk does not exist.</param>
@@ -666,10 +693,12 @@ internal sealed class ChunkedSlotStore<T>
         return true;
     }
 
-    /// <summary>Returns a reference to a slot whose index the caller already checked against <paramref name="count"/>.</summary>
+    /// <summary>Returns a reference to a slot whose index the caller already checked against
+    /// <paramref name="count"/>.</summary>
     /// <param name="generation">The generation to read from.</param>
     /// <param name="index">Slot index below <paramref name="count"/>.</param>
-    /// <param name="count">The count that the caller loaded from <paramref name="generation"/>; used for the error message.</param>
+    /// <param name="count">The count that the caller loaded from <paramref name="generation"/>; used for the error
+    /// message.</param>
     /// <returns>A reference to the slot.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The chunk of the slot does not exist.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

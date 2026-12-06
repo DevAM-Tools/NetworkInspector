@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Content;
 
 /// <summary>
-/// Walks a packet's field tree in depth-first pre-order with <c>materialize: true</c> (lazy containers expand) and feeds the
-/// values to the collector of a flat shape. Core offers no replay of a tree into an observer; the hierarchy layouts walk the tree
+/// Walks a packet's field tree in depth-first pre-order with <c>materialize: true</c> (lazy containers expand) and
+/// feeds the
+/// values to the collector of a flat shape. Core offers no replay of a tree into an observer; the hierarchy layouts
+/// walk the tree
 /// themselves because they need node ids and parents.
 /// </summary>
 /// <seealso cref="ExportFieldCollector"/>
@@ -19,8 +22,10 @@ internal static class ExportTreeWalker
     {
         foreach (Field field in packet.RootField().Descendants(materialize: true))
         {
-            // One value read per node (the slot read copies a 32-byte struct). Perf: the custom text is read only when the export
-            // writes it — reading it can complete a deferred text — and then through the field, so a deferred text caches in the
+            // One value read per node (the slot read copies a 32-byte struct). Perf: the custom text is read only when
+            // the export
+            // writes it — reading it can complete a deferred text — and then through the field, so a deferred text
+            // caches in the
             // slab slot.
             FieldValue value = field.Value;
             LazyString text = default;

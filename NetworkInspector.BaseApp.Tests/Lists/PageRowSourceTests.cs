@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
-/// <summary>The row source of the snapshot pages (Jobs, Commands, Plugins): replace, bounded reads, find by id.</summary>
+/// <summary>The row source of the snapshot pages (Jobs, Commands, Plugins): replace, bounded reads, find by
+/// id.</summary>
 public sealed class SnapshotRowSourceTests
 {
     [Test]
@@ -14,7 +16,8 @@ public sealed class SnapshotRowSourceTests
         source.Replace([1, 2, 3]);
         source.Replace([4]);
 
-        await Assert.That(changes).IsEquivalentTo(new[] { new RowSourceChange(3, 1, true), new RowSourceChange(1, 2, true) });
+        await Assert.That(changes).IsEquivalentTo(new[] { new RowSourceChange(3, 1, true), new RowSourceChange(1, 2,
+            true) });
         await Assert.That(source.Count).IsEqualTo(1);
         await Assert.That(source.Generation).IsEqualTo(2);
     }
@@ -67,8 +70,10 @@ public sealed class SnapshotRowSourceTests
     {
         SnapshotRowSource<long> source = new(static item => item, new RecordingSink());
 
-        await Assert.That(() => new SnapshotRowSource<long>(null!, new RecordingSink())).Throws<ArgumentNullException>();
-        await Assert.That(() => new SnapshotRowSource<long>(static item => item, null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => new SnapshotRowSource<long>(null!, new RecordingSink()))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => new SnapshotRowSource<long>(static item => item, null!))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => source.Replace(null!)).Throws<ArgumentNullException>();
     }
 
@@ -78,20 +83,23 @@ public sealed class SnapshotRowSourceTests
         SnapshotRowSource<long> source = new(static item => item, new RecordingSink());
         source.Replace([3, 1, 2]);
 
-        await Assert.That(await _ShownAsync(source)).IsEquivalentTo(new long[] { 3, 1, 2 }, CollectionOrdering.Matching);
+        await Assert.That(await _ShownAsync(source)).IsEquivalentTo(new long[] { 3, 1, 2 }, CollectionOrdering
+            .Matching);
         await Assert.That(source.All).IsEquivalentTo(new long[] { 3, 1, 2 }, CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task AnOrderSortsEveryReplace()
     {
-        SnapshotRowSource<long> source = new(static item => item, new RecordingSink(), static (left, right) => right.CompareTo(left));
+        SnapshotRowSource<long> source = new(static item => item, new RecordingSink(), static (left, right) => right
+            .CompareTo(left));
         source.Replace([1, 3, 2]);
         long[] first = await _ShownAsync(source);
         source.Replace([5, 4, 6]);
 
         await Assert.That(first).IsEquivalentTo(new long[] { 3, 2, 1 }, CollectionOrdering.Matching);
-        await Assert.That(await _ShownAsync(source)).IsEquivalentTo(new long[] { 6, 5, 4 }, CollectionOrdering.Matching);
+        await Assert.That(await _ShownAsync(source)).IsEquivalentTo(new long[] { 6, 5, 4 }, CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -168,7 +176,8 @@ public sealed class SnapshotRowSourceTests
         source.Narrow(static item => item == 2);
         source.Narrow(null);
 
-        await Assert.That(await _ShownAsync(source)).IsEquivalentTo(new long[] { 1, 2, 3 }, CollectionOrdering.Matching);
+        await Assert.That(await _ShownAsync(source)).IsEquivalentTo(new long[] { 1, 2, 3 }, CollectionOrdering
+            .Matching);
         await Assert.That(source.IsNarrowed).IsFalse();
         await Assert.That(source.Hidden).IsEqualTo(0);
     }
@@ -195,7 +204,8 @@ public sealed class SnapshotRowSourceTests
         source.Replace([1, 2]);
         long generation = source.Generation;
 
-        await Assert.That(() => source.Narrow(static _ => throw new InvalidOperationException("match failed"))).Throws<InvalidOperationException>();
+        await Assert.That(() => source.Narrow(static _ => throw new InvalidOperationException("match failed")))
+            .Throws<InvalidOperationException>();
         await Assert.That(await _ShownAsync(source)).IsEquivalentTo(new long[] { 1, 2 }, CollectionOrdering.Matching);
         await Assert.That(source.Generation).IsEqualTo(generation);
     }
@@ -203,7 +213,8 @@ public sealed class SnapshotRowSourceTests
     [Test]
     public async Task ReadersOnOtherThreadsSeeAWholeStateWhileTheOwnerNarrowsAndReplaces()
     {
-        // The owner replaces and narrows on one thread; readers on others must see Count, Hidden, and Total from one state: the
+        // The owner replaces and narrows on one thread; readers on others must see Count, Hidden, and Total from one
+        // state: the
         // shown rows are always the even items of a full list of 100, so Count is 50 or 100 and Hidden is 0 or 50.
         SnapshotRowSource<long> source = new(static item => item, new RecordingSink());
         long[] items = [.. Enumerable.Range(0, 100).Select(static value => (long)value)];
@@ -296,7 +307,8 @@ public sealed class MessageRowSourceTests
     }
 
     [Test]
-    public async Task NullHubIsRefused() => await Assert.That(() => new MessageRowSource(null!)).Throws<ArgumentNullException>();
+    public async Task NullHubIsRefused() => await Assert.That(() => new MessageRowSource(null!))
+        .Throws<ArgumentNullException>();
 }
 
 /// <summary>Agent answers write times as UTC with Z and read any ISO offset form.</summary>
@@ -333,7 +345,8 @@ public sealed class UtcTimeJsonTests
 
     [Test]
     public async Task TextThatIsNoTimeIsRefused() =>
-        await Assert.That(() => JsonSerializer.Deserialize<DateTimeOffset>("\"yesterday\"", BaseJson.Options)).Throws<JsonException>();
+        await Assert.That(() => JsonSerializer.Deserialize<DateTimeOffset>("\"yesterday\"", BaseJson.Options))
+            .Throws<JsonException>();
 }
 
 /// <summary>The badges of the base pages: unseen Errors and Warnings for Messages, running jobs for Jobs.</summary>

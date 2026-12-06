@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -34,7 +35,8 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Returns whether an active value cache or parse observer needs the contents of lazy container <paramref name="id"/>
+    /// Returns whether an active value cache or parse observer needs the contents of lazy container
+    /// <paramref name="id"/>
     /// expanded synchronously during a <see cref="FieldTreeMode.Skip"/> parse.
     /// </summary>
     /// <param name="id">Field identifier of the lazy container.</param>
@@ -70,7 +72,8 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Invokes <paramref name="populator"/> under the thread-local nesting guard and records any returned error or caught
+    /// Invokes <paramref name="populator"/> under the thread-local nesting guard and records any returned error or
+    /// caught
     /// exception as a <c>packet.error</c> child of <paramref name="container"/>.
     /// </summary>
     /// <param name="container">Mutable cursor of the lazy container being populated.</param>
@@ -138,7 +141,8 @@ public sealed partial class Packet
         }
     }
 
-    /// <summary>Takes the writer or reenters a claim already held by this thread. A recycle invalidates a waiting reader.</summary>
+    /// <summary>Takes the writer or reenters a claim already held by this thread. A recycle invalidates a waiting
+    /// reader.</summary>
     private bool _TryEnterWriter(out bool release)
     {
         release = false;
@@ -172,7 +176,8 @@ public sealed partial class Packet
         return false;
     }
 
-    /// <summary>Runs one registry entry once and restores the writer's outer scope before releasing the pending count.</summary>
+    /// <summary>Runs one registry entry once and restores the writer's outer scope before releasing the pending
+    /// count.</summary>
     private bool _RunPending(ushort container, bool descendants)
     {
         ref FieldBody body = ref GetFieldRef(container);
@@ -215,7 +220,8 @@ public sealed partial class Packet
     /// <summary>Completes all outstanding containers, taking the writer once for the traversal.</summary>
     public void MaterializeAll() => _MaterializeSelected(null);
 
-    /// <summary>Completes potential producers of a cache column. A reentrant pull can encounter its own unfinished callback.</summary>
+    /// <summary>Completes potential producers of a cache column. A reentrant pull can encounter its own unfinished
+    /// callback.</summary>
     internal bool MaterializeFor(ValueCache cache) => _MaterializeSelected(cache);
 
     /// <summary>

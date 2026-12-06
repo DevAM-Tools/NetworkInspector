@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The path editor's members of <see cref="SettingEditor"/>: the move tool states at one and two entries with their reasons,
+/// <summary>The path editor's members of <see cref="SettingEditor"/>: the move tool states at one and two entries with
+/// their reasons,
 /// the refused arguments, the file browser parameters of a path list (the key in the head, the <c>*.dll</c> filter of
-/// <c>plugins.paths</c> only), and the scale note of the UI scale row (which row, when it is filled, its template).</summary>
+/// <c>plugins.paths</c> only), and the scale note of the UI scale row (which row, when it is filled, its
+/// template).</summary>
 /// <remarks>Host effect: Contained (pure members, no I/O).</remarks>
 public sealed class SettingEditorCodeTests
 {
@@ -137,7 +140,9 @@ public sealed class SettingEditorCodeTests
     [Test]
     public async Task BrowseParametersRefuseAMissingKey()
     {
-        await Assert.That(() => SettingEditor.BrowseParameters(string.Empty, FileBrowserMode.Open)).Throws<ArgumentException>();
-        await Assert.That(() => SettingEditor.BrowseParameters(null!, FileBrowserMode.Open)).Throws<ArgumentException>();
+        await Assert.That(() => SettingEditor.BrowseParameters(string.Empty, FileBrowserMode.Open))
+            .Throws<ArgumentException>();
+        await Assert.That(() => SettingEditor.BrowseParameters(null!, FileBrowserMode.Open))
+            .Throws<ArgumentException>();
     }
 }

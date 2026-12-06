@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Tests for <see cref="FieldStorage"/> through <see cref="Packet"/>: the first-chunk / follow-up-chunk split keeps order
+/// Tests for <see cref="FieldStorage"/> through <see cref="Packet"/>: the first-chunk / follow-up-chunk split keeps
+/// order
 /// and links, slot access stays inside the slab slice, recycling keeps, clears, and releases chunks by the retention
 /// policy, pooled chunks carry no data of an earlier packet, the field limit and its reserved error slot still hold,
 /// and post-Seal lazy growth into follow-up chunks is race free.
@@ -42,14 +44,16 @@ internal sealed class FieldStorageTests
         FieldId container = builder.RegisterField(protocol, "storage.container", "Container", FieldType.None);
         FieldId child = builder.RegisterField(protocol, "storage.child", "Child", FieldType.U64);
         FieldId nested = builder.RegisterField(protocol, "storage.nested", "Nested", FieldType.None);
-        return new Fields { Stack = builder.Build(), Item = item, Container = container, Child = child, Nested = nested };
+        return new Fields { Stack = builder.Build(), Item = item, Container = container, Child = child, Nested =
+            nested };
     }
 
     private static Frame _Frame(Stack stack, int id) => Frame.Create(
         id, Timestamp.FromSecs(id), new byte[] { 0x01 }, LinkType.Ethernet,
         FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
 
-    /// <summary>A fresh Build-mode packet whose root has <paramref name="count"/> U64 children with values 0..count-1.</summary>
+    /// <summary>A fresh Build-mode packet whose root has <paramref name="count"/> U64 children with values
+    /// 0..count-1.</summary>
     private static Packet _PacketWithChildren(Fields fields, int count, int valueOffset = 0)
     {
         Packet packet = new(0, fields.Stack, _Frame(fields.Stack, 0));
@@ -68,7 +72,8 @@ internal sealed class FieldStorageTests
     }
 
     /// <summary>Recycles <paramref name="packet"/> and fills it with <paramref name="count"/> children.</summary>
-    private static void _Recycle(Fields fields, Packet packet, int id, int count, int valueOffset, FieldTreeMode mode = FieldTreeMode.Build)
+    private static void _Recycle(Fields fields, Packet packet, int id, int count, int valueOffset, FieldTreeMode mode =
+        FieldTreeMode.Build)
     {
         RecycleError? error = packet.PrepareForReuse(id, fields.Stack, _Frame(fields.Stack, id), mode);
         if (error is not null)
@@ -112,7 +117,8 @@ internal sealed class FieldStorageTests
         return values;
     }
 
-    private static List<ulong> _Range(int start, int count) => [.. Enumerable.Range(start, count).Select(static i => (ulong)i)];
+    private static List<ulong> _Range(int start, int count) => [.. Enumerable.Range(start, count).Select(static i =>
+        (ulong)i)];
 
     /// <summary>A copy of the packet's embedded storage (reading through the copy sees the same slab arrays).</summary>
     private static FieldStorage _Storage(Packet packet) =>
@@ -136,14 +142,17 @@ internal sealed class FieldStorageTests
     private static (FieldBody[] Buffer, int Offset)[] _ChunkBuffers(Packet packet)
     {
         object storage = _Storage(packet);
-        object? table = typeof(FieldStorage).GetField("_Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(storage);
+        object? table = typeof(FieldStorage).GetField("_Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(
+            storage);
         if (table is null)
         {
             return [];
         }
 
-        FieldBodyChunk[] chunks = (FieldBodyChunk[])table.GetType().GetField("Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(table)!;
-        int allocated = (int)table.GetType().GetField("Allocated", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(table)!;
+        FieldBodyChunk[] chunks = (FieldBodyChunk[])table.GetType().GetField("Chunks", BindingFlags.Instance | BindingFlags
+            .NonPublic)!.GetValue(table)!;
+        int allocated = (int)table.GetType().GetField("Allocated", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(
+            table)!;
         (FieldBody[] Buffer, int Offset)[] result = new (FieldBody[], int)[allocated];
         for (int c = 0; c < allocated; c++)
         {
@@ -157,13 +166,16 @@ internal sealed class FieldStorageTests
     private static int _DescriptorCapacity(Packet packet)
     {
         object storage = _Storage(packet);
-        object? table = typeof(FieldStorage).GetField("_Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(storage);
+        object? table = typeof(FieldStorage).GetField("_Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(
+            storage);
         return table is null
             ? 0
-            : ((FieldBodyChunk[])table.GetType().GetField("Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(table)!).Length;
+            : ((FieldBodyChunk[])table.GetType().GetField("Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(
+                table)!).Length;
     }
 
-    /// <summary>Every slot of the first chunk and of every follow-up chunk with a buffer, including unused ones.</summary>
+    /// <summary>Every slot of the first chunk and of every follow-up chunk with a buffer, including unused
+    /// ones.</summary>
     private static List<FieldBody> _AllSlots(Packet packet)
     {
         List<FieldBody> slots = [];
@@ -187,14 +199,16 @@ internal sealed class FieldStorageTests
 
     /// <summary>This thread's chunk pool, or null when this thread never released surplus chunks.</summary>
     private static FieldChunkPool? _PoolOnThisThread() =>
-        (FieldChunkPool?)typeof(FieldStorage).GetField("_Pool", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null);
+        (FieldChunkPool?)typeof(FieldStorage).GetField("_Pool", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(
+            null);
 
     // The pool and slab are [ThreadStatic]; a LongRunning task gets a dedicated thread, so pool counts are exact.
     private static Task<T> _OnFreshThread<T>(Func<T> body) =>
         Task.Factory.StartNew(body, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     /// <summary>Follow-up chunks a parse with <paramref name="slots"/> slots needs.</summary>
-    private static int _ChunksFor(int slots) => (slots - FieldStorage.FirstChunkSize + FieldStorage.ChunkSize - 1) / FieldStorage.ChunkSize;
+    private static int _ChunksFor(int slots) => (slots - FieldStorage.FirstChunkSize + FieldStorage.ChunkSize - 1)
+        / FieldStorage.ChunkSize;
 
     #endregion
 
@@ -237,8 +251,10 @@ internal sealed class FieldStorageTests
         {
             linksOk &= _U64(child) == (ulong)index;
             linksOk &= child.TryGetParent(out Field parent) && parent.Equals(root);
-            linksOk &= child.TryGetPrev(out Field prev) == (index > 0) && (index == 0 || _U64(prev) == (ulong)(index - 1));
-            linksOk &= child.TryGetNext(out Field next) == (index < count - 1) && (index == count - 1 || _U64(next) == (ulong)(index + 1));
+            linksOk &= child.TryGetPrev(out Field prev) == (index > 0) && (index == 0 || _U64(prev) == (ulong)(index
+                - 1));
+            linksOk &= child.TryGetNext(out Field next) == (index < count - 1) && (index == count - 1 || _U64(next)
+                == (ulong)(index + 1));
             index++;
         }
 
@@ -353,7 +369,8 @@ internal sealed class FieldStorageTests
         BinaryPrimitives.WriteUInt32BigEndian(can, 0x123u);
         can[4] = 8;
         Frame frame = Frame.Create(
-            0, Timestamp.FromSecs(0), can, LinkType.CanSocketcan, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), can, LinkType.CanSocketcan, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
         ParseOptions options = new();
         bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure failure);
         packet!.MaterializeAll();
@@ -446,8 +463,10 @@ internal sealed class FieldStorageTests
         bool sameSecond = afterSecond.Length == before.Length;
         for (int c = 0; c < before.Length && sameFirst && sameSecond; c++)
         {
-            sameFirst &= ReferenceEquals(afterFirst[c].Buffer, before[c].Buffer) && afterFirst[c].Offset == before[c].Offset;
-            sameSecond &= ReferenceEquals(afterSecond[c].Buffer, before[c].Buffer) && afterSecond[c].Offset == before[c].Offset;
+            sameFirst &= ReferenceEquals(afterFirst[c].Buffer, before[c].Buffer) && afterFirst[c].Offset == before[c]
+                .Offset;
+            sameSecond &= ReferenceEquals(afterSecond[c].Buffer, before[c].Buffer) && afterSecond[c].Offset == before[c]
+                .Offset;
         }
 
         await Assert.That(allocatedBefore).IsEqualTo(_ChunksFor(children + 1));
@@ -476,7 +495,8 @@ internal sealed class FieldStorageTests
         }
 
         await Assert.That(_AllocatedChunks(packet)).IsGreaterThan(0);
-        await Assert.That(slots.Count).IsEqualTo(FieldStorage.FirstChunkSize + (_AllocatedChunks(packet) * FieldStorage.ChunkSize));
+        await Assert.That(slots.Count).IsEqualTo(FieldStorage.FirstChunkSize + (_AllocatedChunks(packet) * FieldStorage
+            .ChunkSize));
         await Assert.That(restZero).IsTrue();
         await Assert.That(_ChildValues(packet).SequenceEqual(new ulong[] { 500, 501, 502 })).IsTrue();
     }
@@ -491,7 +511,8 @@ internal sealed class FieldStorageTests
             Packet packet = _PacketWithChildren(fields, 600);
             List<(int FieldId, ulong Value)> large = _Dfs(packet, materialize: false);
 
-            // A 5-child recycle after the 600-child parse (bounded: surplus to the pool, small descriptor table); then the
+            // A 5-child recycle after the 600-child parse (bounded: surplus to the pool, small descriptor table); then
+            // the
             // same 600-child parse again.
             _Recycle(fields, packet, 1, 5, valueOffset: 0);
             int allocated = _AllocatedChunks(packet);
@@ -505,7 +526,8 @@ internal sealed class FieldStorageTests
         int used = _ChunksFor(601);
         int retained = FieldStorage.RetainedSlots / FieldStorage.ChunkSize;
         await Assert.That(result.Allocated).IsEqualTo(retained);
-        await Assert.That(result.PoolCount).IsEqualTo(Math.Min(used - retained, FieldChunkPool.MaxPooledSlots / FieldStorage.ChunkSize));
+        await Assert.That(result.PoolCount).IsEqualTo(Math.Min(used - retained, FieldChunkPool.MaxPooledSlots
+            / FieldStorage.ChunkSize));
         await Assert.That(result.Descriptors).IsEqualTo(Math.Max(retained, 4));
         await Assert.That(result.SameTree).IsTrue();
     }
@@ -540,7 +562,8 @@ internal sealed class FieldStorageTests
             Fields fields = _BuildStack();
             using Stack stack = fields.Stack;
 
-            // Packet A: 600 children with values ≥ 1 000 000; the 5-child recycle passes its surplus chunks to the pool.
+            // Packet A: 600 children with values ≥ 1 000 000; the 5-child recycle passes its surplus chunks to the
+            // pool.
             Packet a = _PacketWithChildren(fields, 600, valueOffset: (int)earlier);
             _Recycle(fields, a, 1, 5, valueOffset: 0);
             int poolBefore = _PoolOnThisThread()?.Count ?? -1;
@@ -649,7 +672,8 @@ internal sealed class FieldStorageTests
 
     /// <summary>
     /// Builds a packet with 40 eager children and 200 lazy containers. Container k's populator appends three children
-    /// (values 3k, 3k+1, 3k+2); every tenth also requests an inner container whose callback immediately adds three children.
+    /// (values 3k, 3k+1, 3k+2); every tenth also requests an inner container whose callback immediately adds three
+    /// children.
     /// </summary>
     private static Packet _LazyPacket(Fields fields)
     {
@@ -663,7 +687,8 @@ internal sealed class FieldStorageTests
         for (int k = 0; k < 200; k++)
         {
             int captured = k;
-            _ = root.AppendLazy(fields.Container, FieldValue.NewU64((ulong)(10_000 + k)), (in LazyContext containerContext) =>
+            _ = root.AppendLazy(fields.Container, FieldValue.NewU64((ulong)(10_000 + k)), (
+                in LazyContext containerContext) =>
             {
                 MutField container = containerContext.Container;
                 for (int j = 0; j < 3; j++)
@@ -673,7 +698,8 @@ internal sealed class FieldStorageTests
 
                 if (captured % 10 == 0)
                 {
-                    _ = container.AppendLazy(fields.Nested, FieldValue.NewU64((ulong)(20_000 + captured)), (in LazyContext nestedContext) =>
+                    _ = container.AppendLazy(fields.Nested, FieldValue.NewU64((ulong)(20_000 + captured)), (
+                        in LazyContext nestedContext) =>
                     {
                         MutField nested = nestedContext.Container;
                         for (int j = 0; j < 3; j++)
@@ -714,7 +740,8 @@ internal sealed class FieldStorageTests
                 start.SignalAndWait(timeout.Token);
 
                 // Contend on distinct containers of the same packet before mixing the public traversal paths.
-                Field own = packet.RootField().Children(materialize: false).Where(f => f.FieldId == fields.Container).ElementAt(slot);
+                Field own = packet.RootField().Children(materialize: false).Where(f => f.FieldId == fields.Container)
+                    .ElementAt(slot);
                 _ = own.ChildCount(materialize: true);
                 // Mixed materializing readers also reject any default field id.
                 switch (mode)
@@ -767,10 +794,12 @@ internal sealed class FieldStorageTests
     }
 
     /// <summary>
-    /// A sealed packet with one lazy container whose populator appends one child, signals <paramref name="inPopulator"/>, parks
+    /// A sealed packet with one lazy container whose populator appends one child, signals
+    /// <paramref name="inPopulator"/>, parks
     /// until <paramref name="release"/> opens, then appends two more children.
     /// </summary>
-    private static Packet _ParkedPopulatorPacket(Fields fields, ManualResetEventSlim inPopulator, ManualResetEventSlim release)
+    private static Packet _ParkedPopulatorPacket(Fields fields, ManualResetEventSlim inPopulator,
+        ManualResetEventSlim release)
     {
         Packet packet = new(0, fields.Stack, _Frame(fields.Stack, 0));
         MutField root = packet.RootFieldMut();
@@ -799,7 +828,8 @@ internal sealed class FieldStorageTests
     public async Task AReaderWaitsForAPopulatorThatAnotherThreadIsRunning()
     {
         // The thread that wins the claim parks inside the populator. A second reader that asks for the children with
-        // materialize: true must not return the half-built list (here: one child); it waits until the populator is done.
+        // materialize: true must not return the half-built list (here: one child); it waits until the populator is
+        // done.
         Fields fields = _BuildStack();
         using Stack stack = fields.Stack;
         using ManualResetEventSlim inPopulator = new(false);
@@ -828,7 +858,8 @@ internal sealed class FieldStorageTests
     [Test]
     public async Task APopulatorThatReadsItsOwnContainerDoesNotWaitForItself()
     {
-        // A populator reads its own container with materialize: true. The container is "in progress" (by this very thread),
+        // A populator reads its own container with materialize: true. The container is "in progress" (by this very
+        // thread),
         // so waiting would spin for ever; the read must return what is linked so far.
         Fields fields = _BuildStack();
         using Stack stack = fields.Stack;
@@ -855,7 +886,8 @@ internal sealed class FieldStorageTests
     [Test]
     public async Task APopulatorThatCallsMaterializeAllDoesNotWaitForItself()
     {
-        // MaterializeAll post-Seal waits until no lazy field is pending; from inside a populator the pending field may be
+        // MaterializeAll post-Seal waits until no lazy field is pending; from inside a populator the pending field may
+        // be
         // the caller's own container, so it must return with what is linked so far instead of spinning for ever.
         Fields fields = _BuildStack();
         using Stack stack = fields.Stack;
@@ -887,10 +919,12 @@ internal sealed class FieldStorageTests
         Packet reference = _LazyPacket(fields);
         reference.MaterializeAll();
         List<(int FieldId, ulong Value)> expected = _Dfs(reference, materialize: false);
-        HashSet<int> allowed = [stack.RootFieldId.Value, fields.Item.Value, fields.Container.Value, fields.Child.Value, fields.Nested.Value];
+        HashSet<int> allowed = [stack.RootFieldId.Value, fields.Item.Value, fields.Container.Value, fields.Child.Value,
+            fields.Nested.Value];
 
         Packet packet = _LazyPacket(fields);
-        (List<(int FieldId, ulong Value)>[] finals, int foreign) = await _MaterializeConcurrently(fields, packet, allowed);
+        (List<(int FieldId, ulong Value)>[] finals, int foreign) = await _MaterializeConcurrently(fields, packet,
+            allowed);
 
         await Assert.That(foreign).IsEqualTo(0);
         await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(reference.FieldCount(materialize: false));
@@ -902,7 +936,8 @@ internal sealed class FieldStorageTests
     }
 
     /// <summary>
-    /// "same" when the walk equals the expected walk; otherwise the worker, both lengths and the first differing entry, so a
+    /// "same" when the walk equals the expected walk; otherwise the worker, both lengths and the first differing entry,
+    /// so a
     /// rare concurrency failure names what went missing instead of only "expected true".
     /// </summary>
     private static string _DescribeFirstDifference(
@@ -930,7 +965,8 @@ internal sealed class FieldStorageTests
     {
         Fields fields = _BuildStack();
         using Stack stack = fields.Stack;
-        HashSet<int> allowed = [stack.RootFieldId.Value, fields.Item.Value, fields.Container.Value, fields.Child.Value, fields.Nested.Value];
+        HashSet<int> allowed = [stack.RootFieldId.Value, fields.Item.Value, fields.Container.Value, fields.Child.Value,
+            fields.Nested.Value];
         Packet packet = _LazyPacket(fields);
         (_, int foreign) = await _MaterializeConcurrently(fields, packet, allowed);
 

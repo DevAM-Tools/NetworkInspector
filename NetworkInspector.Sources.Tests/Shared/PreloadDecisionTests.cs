@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Shared;
 
 /// <summary>
-/// Tests for <see cref="PreloadDecision"/>, the in-memory vs. mapped backend choice of the PCAPNG, BLF, and ASC file sources.
+/// Tests for <see cref="PreloadDecision"/>, the in-memory vs. mapped backend choice of the PCAPNG, BLF, and ASC file
+/// sources.
 /// </summary>
 internal sealed class PreloadDecisionTests
 {

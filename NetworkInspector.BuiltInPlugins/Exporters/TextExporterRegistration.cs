@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -20,7 +21,8 @@ internal static class TextExporterRegistration
     private const string _TruncateOption = "truncate";
 
     /// <summary>
-    /// The content members of the Text options: the frame bytes and the additional buffers (a hex dump of each after the packet). The
+    /// The content members of the Text options: the frame bytes and the additional buffers (a hex dump of each after
+    /// the packet). The
     /// text format shows the packet info as a field line, so it has no <c>info</c> option.
     /// </summary>
     private const ExportContentOptions.ContentMembers _Members =
@@ -30,7 +32,8 @@ internal static class TextExporterRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IPacketListener> Create() => new(
         Format: Format,
@@ -44,7 +47,8 @@ internal static class TextExporterRegistration
 
     #region Private Helpers
 
-    /// <summary>Registers the options with the defaults of the command line (standard detail, 256 characters).</summary>
+    /// <summary>Registers the options with the defaults of the command line (standard detail, 256
+    /// characters).</summary>
     private static void _RegisterOptions(SettingsRegistrar options)
     {
         ExportContentOptions.RegisterContent(options, TextExporter.DefaultContent, _Members);
@@ -52,8 +56,10 @@ internal static class TextExporterRegistration
             EnumSettingMetadata.FromPairs([("summary", 0), ("standard", 1), ("full", 2), ("line", 3)]),
             description: "summary: protocol containers only; standard: all fields except raw bytes; full: all fields including raw bytes; "
                 + "line: one summary line per packet without a field tree.");
-        // Limit: characters per string or byte value, 0 to int.MaxValue (the builder takes an int). Threat: with 0 (unlimited) one
-        // very large value is formatted completely and the exporter's scratch buffer grows to its size. Secure by default:
+        // Limit: characters per string or byte value, 0 to int.MaxValue (the builder takes an int). Threat: with 0
+        // (unlimited) one
+        // very large value is formatted completely and the exporter's scratch buffer grows to its size. Secure by
+        // default:
         // 256 truncates; unlimited is opt-in and only advisable for trusted input.
         options.RegisterI64Setting(_TruncateOption, "Value length limit", "", 256, min: 0, max: int.MaxValue,
             description: "Maximum characters of a string or byte value; 0 writes values in full.");
@@ -77,7 +83,8 @@ internal static class TextExporterRegistration
 
         int truncate = (int)OptionValues.GetI64(values, _TruncateOption);
 
-        // The content names fields of the stack that parses the packets, so a typo is reported here, before a file is created.
+        // The content names fields of the stack that parses the packets, so a typo is reported here, before a file is
+        // created.
         if (!ExportContentOptions.TryReadContent(values, request.Stack, TextExporter.DefaultContent,
                 _Members, out ExportContent? content, out error))
         {

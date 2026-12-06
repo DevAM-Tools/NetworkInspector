@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.BuiltInPlugins;
 /// Registers the dissectors of <c>NetworkInspector.Protocols</c> in every stack the application builds. The standard
 /// protocols are a plugin like any other, so a stack without this plugin is a lean stack.
 /// <para>
-/// Thread safety: the stack contribution runs for every stack on any thread. The only state is the log reference, which is
+/// Thread safety: the stack contribution runs for every stack on any thread. The only state is the log reference, which
+/// is
 /// written by <see cref="StartAsync"/> and <see cref="StopAsync"/> and read by the contribution; a single volatile
 /// reference needs no lock (one word, no invariant spanning several fields).
 /// </para>
@@ -56,7 +58,8 @@ public sealed class StandardProtocolsPlugin : IPlugin
     {
         IReadOnlyList<SettingsLoadWarning> warnings = stack.RegisterStandardProtocols();
 
-        // The probe build at load time runs before the start, so there is no log: its warnings concern an empty in-memory
+        // The probe build at load time runs before the start, so there is no log: its warnings concern an empty
+        // in-memory
         // profile and would only confuse. Stacks of real sessions run after the start and report their warnings.
         IPluginLog? log = _Log;
         if (log is null)

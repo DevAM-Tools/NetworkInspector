@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using IDesktopShell = NetworkInspector.BaseApp.Hosting.IDesktopShell;
 
@@ -10,10 +11,13 @@ namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 /// <param name="Closed">What the shell runs when the window closes (returns the widget).</param>
 internal sealed record RecordedWindow(Uri Address, string Title, Action Closed);
 
-/// <summary>An <see cref="IDesktopShell"/> without windows for in-process desktop journeys: records the start address, the close
+/// <summary>An <see cref="IDesktopShell"/> without windows for in-process desktop journeys: records the start address,
+/// the close
 /// question, and each further window; <see cref="Run"/> blocks until the stop token, as the real shell does.</summary>
-/// <remarks>Thread safety: the start is published through a <see cref="TaskCompletionSource{T}"/> after the close question was
-/// stored (the completion orders the write before every reader); the windows go through an unbounded <see cref="Channel{T}"/> (the
+/// <remarks>Thread safety: the start is published through a <see cref="TaskCompletionSource{T}"/> after the close
+/// question was
+/// stored (the completion orders the write before every reader); the windows go through an unbounded
+/// <see cref="Channel{T}"/> (the
 /// web package writes from any thread, the test reads). Not reusable: one run per instance.</remarks>
 internal sealed class RecordingDesktopShell : IDesktopShell
 {
@@ -43,7 +47,8 @@ internal sealed class RecordingDesktopShell : IDesktopShell
     /// <summary>Waits for the next further window.</summary>
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>The window.</returns>
-    public ValueTask<RecordedWindow> NextWindowAsync(CancellationToken cancellationToken) => _Windows.Reader.ReadAsync(cancellationToken);
+    public ValueTask<RecordedWindow> NextWindowAsync(CancellationToken cancellationToken) => _Windows.Reader.ReadAsync(
+        cancellationToken);
 
     /// <inheritdoc/>
     public bool TryCheckWebView([NotNullWhen(false)] out string? missing)
@@ -60,7 +65,8 @@ internal sealed class RecordingDesktopShell : IDesktopShell
         _ConfirmClose = confirmClose;
         _ = _Started.TrySetResult(startAddress);
 
-        // The contract: Run blocks the calling thread until the application ends (the real shell runs its window loop here).
+        // The contract: Run blocks the calling thread until the application ends (the real shell runs its window loop
+        // here).
         _ = stop.WaitHandle.WaitOne();
         _ = _Windows.Writer.TryComplete();
         return 0;

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -28,19 +29,28 @@ namespace NetworkInspector.Settings;
 /// <see cref="Limit"/> holders behind it are read lock-free.
 /// </para>
 /// <para>
-/// <b>Own limits:</b> the manager works with the limits of <see cref="SettingsLimits"/>. The values given at construction apply
-/// at once. After <see cref="RegisterOwnLimits"/> the limits are also settings of the group <see cref="SettingsLimits.Group"/>:
-/// <see cref="Load"/> reads that group's file first, so a stored value bounds every later file, and a value that is applied,
+/// <b>Own limits:</b> the manager works with the limits of <see cref="SettingsLimits"/>. The values given at
+/// construction apply
+/// at once. After <see cref="RegisterOwnLimits"/> the limits are also settings of the group
+/// <see cref="SettingsLimits.Group"/>:
+/// <see cref="Load"/> reads that group's file first, so a stored value bounds every later file, and a value that is
+/// applied,
 /// reset, or stored changes the live holder that the loader reads.
 /// </para>
 /// <para>
-/// <b>Locking:</b> the instance lock guards the registries (settings, groups, orphans, preloads); each critical section is a few
+/// <b>Locking:</b> the instance lock guards the registries (settings, groups, orphans, preloads); each critical section
+/// is a few
 /// dictionary operations or a copy, with no I/O, no JSON work, and no callback. The order is always instance
-/// lock first, then the lock of a <see cref="Setting"/> or <see cref="SettingGroup"/>; those never call back into the manager
-/// while holding their own lock. <see cref="Load"/> reads and converts a file without the lock and takes it only to apply the
-/// converted values, and <see cref="Save"/> copies what it needs under the lock and builds and writes the JSON afterwards. Events
-/// (<see cref="SettingsApplied"/>, <see cref="PendingChanged"/>) are raised after every lock is released, so a handler may call
-/// back into the manager. Cross-process safety of the storage folder comes from the lock file used by <see cref="Save"/> and
+/// lock first, then the lock of a <see cref="Setting"/> or <see cref="SettingGroup"/>; those never call back into the
+/// manager
+/// while holding their own lock. <see cref="Load"/> reads and converts a file without the lock and takes it only to
+/// apply the
+/// converted values, and <see cref="Save"/> copies what it needs under the lock and builds and writes the JSON
+/// afterwards. Events
+/// (<see cref="SettingsApplied"/>, <see cref="PendingChanged"/>) are raised after every lock is released, so a handler
+/// may call
+/// back into the manager. Cross-process safety of the storage folder comes from the lock file used by
+/// <see cref="Save"/> and
 /// <see cref="SaveChanged"/>, not from the instance lock.
 /// </para>
 /// </summary>
@@ -49,16 +59,21 @@ public sealed partial class SettingsManager : IDisposable
     #region Configuration and state
 
     /// <summary>
-    /// Depth passed to System.Text.Json when <see cref="SettingsLimitValues.MaxJsonDepth"/> is <see cref="LimitValue.Off"/>.
-    /// STJ treats <c>0</c> as "use the default of 64", so a large positive ceiling is required. Internal tuning, not a limit: it
+    /// Depth passed to System.Text.Json when <see cref="SettingsLimitValues.MaxJsonDepth"/> is
+    /// <see cref="LimitValue.Off"/>.
+    /// STJ treats <c>0</c> as "use the default of 64", so a large positive ceiling is required. Internal tuning, not a
+    /// limit: it
     /// only says "no depth cap" to the parser.
     /// </summary>
     internal const int UnboundedJsonMaxDepth = 1_000_000;
 
-    // Guards _SettingsByName, _SettingsList, _GroupsByName, _GroupsList, _OrphanedValues, and _PreloadedValues. Every critical
-    // section is a handful of dictionary operations or a copy, so a plain lock costs less per lookup than a reader-writer lock
+    // Guards _SettingsByName, _SettingsList, _GroupsByName, _GroupsList, _OrphanedValues, and _PreloadedValues. Every
+    // critical
+    // section is a handful of dictionary operations or a copy, so a plain lock costs less per lookup than a
+    // reader-writer lock
     // and no thread waits for JSON work (Section 4.3). Names are ordinal (case-sensitive).
-    // Not guarded by it: _KnownGroupFiles (copy on write), _Disposed and _IsLoading (atomic flags). _IsLoading is claimed under it,
+    // Not guarded by it: _KnownGroupFiles (copy on write), _Disposed and _IsLoading (atomic flags). _IsLoading is
+    // claimed under it,
     // though, so a member that reads the flag under the lock knows that no load starts until it releases the lock.
     /// <summary>The instance lock; see the comment above for what it guards and why it is a plain lock.</summary>
     private readonly Lock _Lock = new();
@@ -76,7 +91,8 @@ public sealed partial class SettingsManager : IDisposable
     private readonly List<string> _GroupsList = [];
 
     /// <summary>
-    /// Orphaned values: group name, then setting name, then the JSON node. Values loaded from persistence before settings are
+    /// Orphaned values: group name, then setting name, then the JSON node. Values loaded from persistence before
+    /// settings are
     /// registered are stored here and automatically applied when the setting is later registered. Guarded by
     /// <see cref="_Lock"/>.
     /// </summary>
@@ -97,16 +113,21 @@ public sealed partial class SettingsManager : IDisposable
     public int GroupJsonMaxDepth => EffectiveJsonMaxDepth(_LiveMaxJsonDepth.Value);
 
     /// <summary>
-    /// Group files this manager saw at Load or wrote itself, and whether Load ran. Save deletes only known files as stale: a
-    /// file that another manager or process created after Load is not this manager's to delete; a manager that never loaded
+    /// Group files this manager saw at Load or wrote itself, and whether Load ran. Save deletes only known files as
+    /// stale: a
+    /// file that another manager or process created after Load is not this manager's to delete; a manager that never
+    /// loaded
     /// has seen nothing and replaces everything it owns (all manifest files).
-    /// Lock-free by design (copy on write): the snapshot is immutable and replaced with Interlocked.CompareExchange. It changes
-    /// once per Load, Save, or SaveChanged and is read once per Save, so a new small set per change costs nothing that matters,
+    /// Lock-free by design (copy on write): the snapshot is immutable and replaced with Interlocked.CompareExchange. It
+    /// changes
+    /// once per Load, Save, or SaveChanged and is read once per Save, so a new small set per change costs nothing that
+    /// matters,
     /// and no caller ever waits for another.
     /// </summary>
     private KnownGroupFiles _KnownGroupFiles = KnownGroupFiles.Empty;
 
-    /// <summary>Files read in the last incomplete load or subsequently written in full, or null for a complete scan. Guarded by the registry lock.</summary>
+    /// <summary>Files read in the last incomplete load or subsequently written in full, or null for a complete scan.
+    /// Guarded by the registry lock.</summary>
     private FrozenSet<string>? _FullSaveCoverage;
 
     /// <summary>
@@ -119,16 +140,20 @@ public sealed partial class SettingsManager : IDisposable
     /// </summary>
     private readonly Dictionary<string, SettingValue> _PreloadedValues = new(StringComparer.Ordinal);
 
-    /// <summary>Guards against double-dispose (0 = live, 1 = disposed). Written via <see cref="Interlocked"/>.</summary>
+    /// <summary>Guards against double-dispose (0 = live, 1 = disposed). Written via
+    /// <see cref="Interlocked"/>.</summary>
     private volatile int _Disposed;
 
-    /// <summary>Non-zero while <see cref="Load"/> is applying persisted values (0 = idle, 1 = loading). Set by a compare-exchange
+    /// <summary>Non-zero while <see cref="Load"/> is applying persisted values (0 = idle, 1 = loading). Set by a
+    /// compare-exchange
     /// under <see cref="_Lock"/>, cleared without it; read without a lock by the settings' mutators.</summary>
     private volatile int _IsLoading;
 
     /// <summary>
-    /// The writers of the five limits of <see cref="SettingsLimits"/>, in the order of <see cref="SettingsLimits.All"/>: file size,
-    /// nesting depth, lock wait, group-file count, text length. The manager keeps the writers and enforces through the read sides
+    /// The writers of the five limits of <see cref="SettingsLimits"/>, in the order of
+    /// <see cref="SettingsLimits.All"/>: file size,
+    /// nesting depth, lock wait, group-file count, text length. The manager keeps the writers and enforces through the
+    /// read sides
     /// below; <see cref="RegisterOwnLimits"/> hands the same writers to the settings it registers.
     /// </summary>
     private readonly LimitWriter[] _OwnLimitWriters;
@@ -160,8 +185,10 @@ public sealed partial class SettingsManager : IDisposable
     #endregion
 
     /// <summary>
-    /// Creates a new settings manager without a storage path and without a layout: it keeps its values in memory and cannot
-    /// <see cref="Load"/> or <see cref="Save"/> (both throw <see cref="PersistenceSettingsException"/>). Every limit has the
+    /// Creates a new settings manager without a storage path and without a layout: it keeps its values in memory and
+    /// cannot
+    /// <see cref="Load"/> or <see cref="Save"/> (both throw <see cref="PersistenceSettingsException"/>). Every limit
+    /// has the
     /// default of <see cref="SettingsLimits"/>.
     /// </summary>
     public SettingsManager()
@@ -175,10 +202,12 @@ public sealed partial class SettingsManager : IDisposable
     /// </summary>
     /// <param name="storagePath">Directory for JSON persistence.</param>
     /// <param name="layout">
-    /// The file names of the application. Required, because the names of the lock file and of the ownership manifest are part of
+    /// The file names of the application. Required, because the names of the lock file and of the ownership manifest
+    /// are part of
     /// the format on disk: a manager that wrote other names than an earlier run would strand the files that run owned.
     /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="storagePath"/> or <paramref name="layout"/> is <see langword="null"/>.
+    /// <exception cref="ArgumentNullException"><paramref name="storagePath"/> or <paramref name="layout"/> is
+    /// <see langword="null"/>.
     /// A manager that does not persist is created with the parameterless constructor.</exception>
     public SettingsManager(string storagePath, SettingsStorageLayout layout)
         : this(_RequireStoragePath(storagePath), layout, SettingsLimitValues.Default)
@@ -186,7 +215,8 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>
-    /// Checks the argument of the path constructor. A null path would otherwise turn the manager into one that cannot persist
+    /// Checks the argument of the path constructor. A null path would otherwise turn the manager into one that cannot
+    /// persist
     /// without any sign, and the first <see cref="Save"/> would report "No storage path configured" far from the cause.
     /// </summary>
     /// <param name="storagePath">The path argument of the public constructor.</param>
@@ -200,8 +230,10 @@ public sealed partial class SettingsManager : IDisposable
 
     /// <summary>
     /// Creates a new settings manager with a storage path, a layout, and the starting values of the limits of
-    /// <see cref="SettingsLimits"/>. They apply until a stored value replaces them (see <see cref="RegisterOwnLimits"/>).
-    /// Omitted validation: <paramref name="storagePath"/> is neither checked nor created; a path that cannot be used shows up
+    /// <see cref="SettingsLimits"/>. They apply until a stored value replaces them (see
+    /// <see cref="RegisterOwnLimits"/>).
+    /// Omitted validation: <paramref name="storagePath"/> is neither checked nor created; a path that cannot be used
+    /// shows up
     /// when <see cref="Load"/> or <see cref="Save"/> touches the file system.
     /// </summary>
     /// <param name="storagePath">
@@ -209,12 +241,16 @@ public sealed partial class SettingsManager : IDisposable
     /// </param>
     /// <param name="layout">The file names of the application; required (see <see cref="Layout"/>).</param>
     /// <param name="limits">
-    /// The starting values of the limits: the largest file, the deepest nesting, the wait for the folder lock, the most group
-    /// files, and the longest value text. Start from <see cref="SettingsLimitValues.Default"/> and change a value with <c>with</c>.
+    /// The starting values of the limits: the largest file, the deepest nesting, the wait for the folder lock, the most
+    /// group
+    /// files, and the longest value text. Start from <see cref="SettingsLimitValues.Default"/> and change a value with
+    /// <c>with</c>.
     /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="layout"/> or <paramref name="limits"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="layout"/> or <paramref name="limits"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// A value of <paramref name="limits"/> is outside the range of its definition; <c>0</c> is refused, <see cref="LimitValue.Off"/>
+    /// A value of <paramref name="limits"/> is outside the range of its definition; <c>0</c> is refused,
+    /// <see cref="LimitValue.Off"/>
     /// is the only way to remove a limit.
     /// </exception>
     public SettingsManager(string? storagePath, SettingsStorageLayout layout, SettingsLimitValues limits)
@@ -223,7 +259,8 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>
-    /// The one constructor that sets the fields. A manager without a storage path may have no layout; a manager with one has
+    /// The one constructor that sets the fields. A manager without a storage path may have no layout; a manager with
+    /// one has
     /// both (the public constructors guarantee it).
     /// </summary>
     /// <param name="limits">The limit values; checked here.</param>
@@ -233,14 +270,17 @@ public sealed partial class SettingsManager : IDisposable
     {
         ArgumentNullException.ThrowIfNull(limits);
 
-        // A forgotten value is default(LimitValue), which is Of(0): below every range, so it fails here and never runs open.
+        // A forgotten value is default(LimitValue), which is Of(0): below every range, so it fails here and never runs
+        // open.
         limits.Validate();
         StoragePath = storagePath;
         Layout = layout;
         _StartLimits = limits;
 
-        // One live holder per limit, created here so that the loader enforces through it from the first file on. The writers start
-        // at the chosen values: validated above, so TrySet cannot refuse them. A manager that never registers its own limits keeps
+        // One live holder per limit, created here so that the loader enforces through it from the first file on. The
+        // writers start
+        // at the chosen values: validated above, so TrySet cannot refuse them. A manager that never registers its own
+        // limits keeps
         // these values for its whole life; one that does registers settings that adopt the same writers.
         _OwnLimitWriters = new LimitWriter[SettingsLimits.All.Count];
         for (int index = 0; index < _OwnLimitWriters.Length; index++)
@@ -266,7 +306,8 @@ public sealed partial class SettingsManager : IDisposable
     /// The value of <see cref="SettingsLimitValues"/> for that limit; inside the range (checked by
     /// <see cref="SettingsLimitValues.Validate"/>).
     /// </param>
-    /// <exception cref="InvalidOperationException">The writer refused the value: a broken invariant, never an expected failure.</exception>
+    /// <exception cref="InvalidOperationException">The writer refused the value: a broken invariant, never an expected
+    /// failure.</exception>
     private static void _Publish(LimitWriter writer, LimitValue value)
     {
         if (!writer.TrySet(value, out string? problem))
@@ -300,14 +341,16 @@ public sealed partial class SettingsManager : IDisposable
     public string? StoragePath { get; }
 
     /// <summary>
-    /// The file names this manager uses in its storage folder (lock file, ownership manifest, reserved folders); <see langword="null"/>
+    /// The file names this manager uses in its storage folder (lock file, ownership manifest, reserved folders);
+    /// <see langword="null"/>
     /// for the in-memory manager, which has no storage path and never touches a file.
     /// </summary>
     public SettingsStorageLayout? Layout { get; }
 
     /// <summary>
     /// The layout for a member that writes or reads the storage folder.
-    /// Invariant: every constructor that sets <see cref="StoragePath"/> also sets <see cref="Layout"/>, and each persisting member
+    /// Invariant: every constructor that sets <see cref="StoragePath"/> also sets <see cref="Layout"/>, and each
+    /// persisting member
     /// returns "No storage path configured" before it reads this property, so the exception cannot be reached through a
     /// public member.
     /// </summary>
@@ -315,9 +358,12 @@ public sealed partial class SettingsManager : IDisposable
         ?? throw new InvalidOperationException("The manager has no storage layout.");
 
     /// <summary>
-    /// The values of the limits of <see cref="SettingsLimits"/> this manager works with now: the largest file, the deepest JSON
-    /// nesting, the wait for the folder lock, the most group files, and the longest value text. A new snapshot on every call, for
-    /// display and for a caller that passes the values on; it takes no lock. The values change when the own limits are registered
+    /// The values of the limits of <see cref="SettingsLimits"/> this manager works with now: the largest file, the
+    /// deepest JSON
+    /// nesting, the wait for the folder lock, the most group files, and the longest value text. A new snapshot on every
+    /// call, for
+    /// display and for a caller that passes the values on; it takes no lock. The values change when the own limits are
+    /// registered
     /// and a stored value is applied; hot code keeps the <see cref="Limit"/> from <see cref="GetLiveLimit"/> instead.
     /// </summary>
     /// <remarks>Cost: one small record per call; read it once before a loop, never per item.</remarks>
@@ -331,7 +377,8 @@ public sealed partial class SettingsManager : IDisposable
     };
 
     /// <summary>
-    /// Maps the depth limit to the value System.Text.Json accepts: the number itself, or <see cref="UnboundedJsonMaxDepth"/> for
+    /// Maps the depth limit to the value System.Text.Json accepts: the number itself, or
+    /// <see cref="UnboundedJsonMaxDepth"/> for
     /// <see cref="LimitValue.Off"/>, because STJ <c>MaxDepth == 0</c> means the library default of 64, not unlimited.
     /// </summary>
     /// <param name="maxJsonDepth">A value of <see cref="SettingsLimits.MaxJsonDepth"/>.</param>
@@ -346,7 +393,8 @@ public sealed partial class SettingsManager : IDisposable
 
     /// <summary>Refuses a call on a manager that was disposed.</summary>
     /// <exception cref="ObjectDisposedException"><see cref="Dispose"/> was called before.</exception>
-    /// <remarks>Cost: one volatile read. The plain lock cannot be disposed, so this check keeps the documented behavior after disposal.</remarks>
+    /// <remarks>Cost: one volatile read. The plain lock cannot be disposed, so this check keeps the documented behavior
+    /// after disposal.</remarks>
     private void _ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_Disposed != 0, this);
 
     #region Counts
@@ -406,11 +454,13 @@ public sealed partial class SettingsManager : IDisposable
     /// Registers a group with explicit UI name and description.
     /// Groups can also be created implicitly when registering a setting with a new group name.
     /// </summary>
-    /// <param name="name">The group name: lower case, dot-separated ASCII identifier; not <c>default</c>; empty for the default group.</param>
+    /// <param name="name">The group name: lower case, dot-separated ASCII identifier; not <c>default</c>; empty for the
+    /// default group.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
     /// <param name="description">Optional help text, or <see langword="null"/>.</param>
     /// <exception cref="InvalidNameSettingsException">Thrown when the name or UI name is invalid.</exception>
-    /// <exception cref="DuplicateNameSettingsException">Thrown when a group with the same name already exists.</exception>
+    /// <exception cref="DuplicateNameSettingsException">Thrown when a group with the same name already
+    /// exists.</exception>
     public void RegisterGroup(
         string name, string uiName, string? description = null)
     {
@@ -449,8 +499,10 @@ public sealed partial class SettingsManager : IDisposable
     /// <returns>What happened to a stored value of this name, and the current value of the setting.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="setting"/> is null.</exception>
     /// <exception cref="InvalidNameSettingsException">Thrown when the name or UI name is invalid.</exception>
-    /// <exception cref="DuplicateNameSettingsException">Thrown when a setting with the same name already exists.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when <paramref name="setting"/> belongs to another manager.</exception>
+    /// <exception cref="DuplicateNameSettingsException">Thrown when a setting with the same name already
+    /// exists.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <paramref name="setting"/> belongs to another
+    /// manager.</exception>
     public SettingRegistrationResult RegisterSetting(Setting setting)
     {
         ArgumentNullException.ThrowIfNull(setting);
@@ -480,7 +532,8 @@ public sealed partial class SettingsManager : IDisposable
                 }
             }
 
-            PreparedOrphan prepared = _DecodeOrphan(source, groupName, name, setting.Type, setting.EnumMetadata, setting.LimitDefinition);
+            PreparedOrphan prepared = _DecodeOrphan(source, groupName, name, setting.Type, setting.EnumMetadata, setting
+                .LimitDefinition);
             lock (_Lock)
             {
                 if (ReferenceEquals(prepared.Source, _OrphanLocked(groupName, name)))
@@ -496,14 +549,17 @@ public sealed partial class SettingsManager : IDisposable
     {
         string name = setting.Name;
         string groupName = setting.GroupName;
-        // The duplicate check comes first so that a rejected registration changes nothing (no group, no preload consumed).
+        // The duplicate check comes first so that a rejected registration changes nothing (no group, no preload
+        // consumed).
         if (_SettingsByName.ContainsKey(name))
         {
             throw DuplicateNameSettingsException.ForSetting(name);
         }
 
-        // A Setting has one owner for its whole life: the load guard and the pending-change event follow it. A second manager
-        // would take them over silently, so it is refused before any group is created. Binding before the stored value is
+        // A Setting has one owner for its whole life: the load guard and the pending-change event follow it. A second
+        // manager
+        // would take them over silently, so it is refused before any group is created. Binding before the stored value
+        // is
         // applied makes the setting coordinate with Load from now on.
         if (!setting.TryBindToManager(this))
         {
@@ -530,8 +586,10 @@ public sealed partial class SettingsManager : IDisposable
             }
             catch (TypeMismatchSettingsException)
             {
-                // A refused preload never fails the registration: the setting keeps its default and the result says why.
-                // A value of the wrong type is a type mismatch, not a range problem; reporting OutOfRange would send the
+                // A refused preload never fails the registration: the setting keeps its default and the result says
+                // why.
+                // A value of the wrong type is a type mismatch, not a range problem; reporting OutOfRange would send
+                // the
                 // caller looking for a bound that does not exist. The preload is consumed either way.
                 loadResult = SettingLoadResult.TypeMismatch;
             }
@@ -543,7 +601,8 @@ public sealed partial class SettingsManager : IDisposable
         }
         else
         {
-            // Try to load persisted value from orphaned values; a refusal comes with the same text Load would have reported.
+            // Try to load persisted value from orphaned values; a refusal comes with the same text Load would have
+            // reported.
             (loadResult, refusal) = _ApplyOrphanLocked(setting, prepared);
         }
 
@@ -565,30 +624,44 @@ public sealed partial class SettingsManager : IDisposable
 
     /// <summary>
     /// Registers the limits of <see cref="SettingsLimits"/> as settings of this manager, in the group
-    /// <see cref="SettingsLimits.Group"/>, so a user can read, change, and store them like any other setting. Each setting starts
-    /// at the value the application chose when it created the manager, so a sparse save stores only a value that differs from it,
-    /// and it adopts the live holder that the manager enforces through: a value that is applied, loaded, or reset takes effect for
-    /// the next file at once. Call it once, before <see cref="Load"/>: <see cref="Load"/> then reads <c>settings.json</c> first,
+    /// <see cref="SettingsLimits.Group"/>, so a user can read, change, and store them like any other setting. Each
+    /// setting starts
+    /// at the value the application chose when it created the manager, so a sparse save stores only a value that
+    /// differs from it,
+    /// and it adopts the live holder that the manager enforces through: a value that is applied, loaded, or reset takes
+    /// effect for
+    /// the next file at once. Call it once, before <see cref="Load"/>: <see cref="Load"/> then reads
+    /// <c>settings.json</c> first,
     /// so a stored value bounds every other file.
     /// </summary>
     /// <param name="defaults">
-    /// The default values of the settings (what a reset returns to and what a sparse save leaves out), or <see langword="null"/>
-    /// for the values given at construction. A front end that enforces a different value while it loads (for example a value
-    /// that the user passed for one run) gives its normal defaults here. The live value becomes the default of each setting at
+    /// The default values of the settings (what a reset returns to and what a sparse save leaves out), or
+    /// <see langword="null"/>
+    /// for the values given at construction. A front end that enforces a different value while it loads (for example a
+    /// value
+    /// that the user passed for one run) gives its normal defaults here. The live value becomes the default of each
+    /// setting at
     /// the registration, so call this member before <see cref="Load"/>, or set the wanted value again afterwards.
     /// </param>
     /// <returns>
-    /// The warnings for stored values that the registration refused (a value outside the range or in a form that cannot be read),
-    /// each with the spelling to write instead; empty when <see cref="Load"/> has not run yet, because then the load reports them.
+    /// The warnings for stored values that the registration refused (a value outside the range or in a form that cannot
+    /// be read),
+    /// each with the spelling to write instead; empty when <see cref="Load"/> has not run yet, because then the load
+    /// reports them.
     /// </returns>
     /// <remarks>
-    /// Opt-in by design: the short-lived managers that a request builds for its options must not list the limits of the loader,
-    /// and a manager that never calls this member has no settings of the group settings. Security: whoever can write the settings folder can
-    /// raise these limits; that person also owns the files that they bound, so no separate protection is added. Rejected:
+    /// Opt-in by design: the short-lived managers that a request builds for its options must not list the limits of the
+    /// loader,
+    /// and a manager that never calls this member has no settings of the group settings. Security: whoever can write
+    /// the settings folder can
+    /// raise these limits; that person also owns the files that they bound, so no separate protection is added.
+    /// Rejected:
     /// registering automatically in the constructor (it would add five settings to every manager).
     /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException">A value of <paramref name="defaults"/> is outside the range of its definition.</exception>
-    /// <exception cref="DuplicateNameSettingsException">The limits were registered before, or the application registered one of the keys.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value of <paramref name="defaults"/> is outside the range of its
+    /// definition.</exception>
+    /// <exception cref="DuplicateNameSettingsException">The limits were registered before, or the application
+    /// registered one of the keys.</exception>
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     public IReadOnlyList<SettingsLoadWarning> RegisterOwnLimits(SettingsLimitValues? defaults = null)
     {
@@ -621,7 +694,8 @@ public sealed partial class SettingsManager : IDisposable
                     {
                         throw DuplicateNameSettingsException.ForSetting(definition.Key);
                     }
-                    changed |= !ReferenceEquals(prepared[index].Source, _OrphanLocked(definition.Group, definition.Key));
+                    changed |= !ReferenceEquals(prepared[index].Source, _OrphanLocked(definition.Group, definition
+                        .Key));
                 }
                 if (changed)
                 {
@@ -632,7 +706,8 @@ public sealed partial class SettingsManager : IDisposable
                 List<SettingsLoadWarning> warnings = [];
                 for (int index = 0; index < starts.Length; index++)
                 {
-                    Setting setting = Setting.FromOwnLimit(SettingsLimits.All[index], starts[index], _OwnLimitWriters[index]);
+                    Setting setting = Setting.FromOwnLimit(SettingsLimits.All[index], starts[index], _OwnLimitWriters[
+                        index]);
                     if (_RegisterLocked(setting, prepared[index]).Warning is { } warning)
                     {
                         warnings.Add(warning);
@@ -663,7 +738,8 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>Decoded JSON paired with the source identity that the registry commit must recheck.</summary>
-    private readonly record struct PreparedOrphan(JsonNode? Source, SettingValue? Value, SettingLoadResult Result, SettingsLoadWarning? Warning);
+    private readonly record struct PreparedOrphan(JsonNode? Source, SettingValue? Value, SettingLoadResult Result,
+        SettingsLoadWarning? Warning);
 
     /// <summary>Gets the immutable source under the registry lock. Null represents no typed override.</summary>
     private JsonNode? _OrphanLocked(string group, string name) =>
@@ -672,7 +748,8 @@ public sealed partial class SettingsManager : IDisposable
             : null;
 
     /// <summary>Captures the source under the lock and decodes JSON outside it.</summary>
-    private PreparedOrphan _PrepareOrphan(string group, string name, SettingType type, EnumSettingMetadata? metadata, LimitDefinition? definition)
+    private PreparedOrphan _PrepareOrphan(string group, string name, SettingType type, EnumSettingMetadata? metadata,
+        LimitDefinition? definition)
     {
         JsonNode? node;
         lock (_Lock)
@@ -695,10 +772,13 @@ public sealed partial class SettingsManager : IDisposable
         return new PreparedOrphan(node, value, result, warning);
     }
 
-    /// <summary>Adopts the decoded value while its source is still current. Refused values remain in the orphan registry.</summary>
-    private (SettingLoadResult Result, SettingsLoadWarning? Warning) _ApplyOrphanLocked(Setting setting, PreparedOrphan prepared)
+    /// <summary>Adopts the decoded value while its source is still current. Refused values remain in the orphan
+    /// registry.</summary>
+    private (SettingLoadResult Result, SettingsLoadWarning? Warning) _ApplyOrphanLocked(Setting setting,
+        PreparedOrphan prepared)
     {
-        (JsonNode? source, SettingValue? value, SettingLoadResult parseResult, SettingsLoadWarning? parseWarning) = prepared;
+        (JsonNode? source, SettingValue? value, SettingLoadResult parseResult, SettingsLoadWarning? parseWarning) =
+            prepared;
         if (source is null)
         {
             _RemoveGroupOrphanLocked(setting.GroupName, setting.Name);
@@ -706,7 +786,8 @@ public sealed partial class SettingsManager : IDisposable
         }
         if (value is null)
         {
-            // Return the specific parse failure reason (TypeMismatch or DeserializationError) with the text of the converter.
+            // Return the specific parse failure reason (TypeMismatch or DeserializationError) with the text of the
+            // converter.
             return (parseResult, parseWarning);
         }
 
@@ -746,7 +827,8 @@ public sealed partial class SettingsManager : IDisposable
     /// </summary>
     /// <param name="name">The setting name to pre-load.</param>
     /// <param name="value">The typed value to apply when the setting is registered.</param>
-    /// <exception cref="InvalidNameSettingsException">Thrown when <paramref name="name"/> is not a valid setting name.</exception>
+    /// <exception cref="InvalidNameSettingsException">Thrown when <paramref name="name"/> is not a valid setting
+    /// name.</exception>
     public void PreloadValue(string name, SettingValue value)
     {
         if (!SettingNames.IsValidName(name))
@@ -765,9 +847,11 @@ public sealed partial class SettingsManager : IDisposable
 
     #region Querying
 
-    /// <summary>Looks up a registered setting by its exact name; the typed accessors and <see cref="GetLiveLimit"/> build on it.</summary>
+    /// <summary>Looks up a registered setting by its exact name; the typed accessors and <see cref="GetLiveLimit"/>
+    /// build on it.</summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The setting, or <see langword="null"/> when no setting has this name. Takes the manager lock for one dictionary lookup.</returns>
+    /// <returns>The setting, or <see langword="null"/> when no setting has this name. Takes the manager lock for one
+    /// dictionary lookup.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     /// <seealso cref="TryGetSetting"/>
     public Setting? GetSetting(string name)
@@ -793,7 +877,8 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>
-    /// Snapshot of all settings as read-only views. <c>Wrap</c> copies the list into a new array while the lock is held, so
+    /// Snapshot of all settings as read-only views. <c>Wrap</c> copies the list into a new array while the lock is
+    /// held, so
     /// the returned array is private to the caller and later registrations do not appear in it.
     /// </summary>
     private IReadOnlyList<ReadOnlySettingView> _AllSettings
@@ -808,10 +893,12 @@ public sealed partial class SettingsManager : IDisposable
         }
     }
 
-    /// <summary>Snapshot of all settings as read-only struct views (used by <see cref="ReadOnlySettingsManagerView"/>).</summary>
+    /// <summary>Snapshot of all settings as read-only struct views (used by
+    /// <see cref="ReadOnlySettingsManagerView"/>).</summary>
     internal IReadOnlyList<ReadOnlySettingView> ReadOnlyAllSettings => _AllSettings;
 
-    /// <summary>Group settings snapshot as read-only struct views (used by <see cref="ReadOnlySettingsManagerView"/>).</summary>
+    /// <summary>Group settings snapshot as read-only struct views (used by
+    /// <see cref="ReadOnlySettingsManagerView"/>).</summary>
     /// <param name="groupName">The group name; empty for the default group.</param>
     /// <returns>The views in registration order; empty when no group has this name.</returns>
     internal IReadOnlyList<ReadOnlySettingView> GetSettingsInGroupAsReadOnly(string groupName) =>
@@ -843,9 +930,11 @@ public sealed partial class SettingsManager : IDisposable
         }
     }
 
-    /// <summary>Gets all settings in a group, in registration order. Delegates to the group's own snapshot to avoid a linear scan.</summary>
+    /// <summary>Gets all settings in a group, in registration order. Delegates to the group's own snapshot to avoid a
+    /// linear scan.</summary>
     /// <param name="groupName">The group name; compared ordinally; empty for the default group.</param>
-    /// <returns>A read-only snapshot; empty when no group has this name. Later registrations do not appear in it.</returns>
+    /// <returns>A read-only snapshot; empty when no group has this name. Later registrations do not appear in
+    /// it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="groupName"/> is <see langword="null"/>.</exception>
     public IReadOnlyList<Setting> GetSettingsInGroup(string groupName)
     {
@@ -865,14 +954,19 @@ public sealed partial class SettingsManager : IDisposable
 
     #region Typed accessors
 
-    // Each accessor looks the setting up under the manager lock (GetSetting) and then reads the value lock-free from the
-    // setting's snapshot. They return null both for an unknown name and for a setting of another type, so callers that must tell
-    // the two apart use GetSetting. A caller that reads the same setting repeatedly should keep the Setting and use its own
+    // Each accessor looks the setting up under the manager lock (GetSetting) and then reads the value lock-free from
+    // the
+    // setting's snapshot. They return null both for an unknown name and for a setting of another type, so callers that
+    // must tell
+    // the two apart use GetSetting. A caller that reads the same setting repeatedly should keep the Setting and use its
+    // own
     // members, which take no lock at all. The array accessors return defensive copies.
 
-    /// <summary>Convenience: gets a boolean setting value by name. Returns null if not found or not a Bool setting.</summary>
+    /// <summary>Convenience: gets a boolean setting value by name. Returns null if not found or not a Bool
+    /// setting.</summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public bool? GetBoolSetting(string name)
     {
@@ -884,9 +978,11 @@ public sealed partial class SettingsManager : IDisposable
         return null;
     }
 
-    /// <summary>Convenience: gets a string setting value by name. Returns null if not found or not a String setting.</summary>
+    /// <summary>Convenience: gets a string setting value by name. Returns null if not found or not a String
+    /// setting.</summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public string? GetStringSetting(string name)
     {
@@ -898,9 +994,11 @@ public sealed partial class SettingsManager : IDisposable
         return null;
     }
 
-    /// <summary>Convenience: gets a double setting value by name. Returns null if not found or not an F64 setting.</summary>
+    /// <summary>Convenience: gets a double setting value by name. Returns null if not found or not an F64
+    /// setting.</summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public double? GetF64Setting(string name)
     {
@@ -912,9 +1010,11 @@ public sealed partial class SettingsManager : IDisposable
         return null;
     }
 
-    /// <summary>Convenience: gets a ulong setting value by name. Returns null if not found or not a U64 setting.</summary>
+    /// <summary>Convenience: gets a ulong setting value by name. Returns null if not found or not a U64
+    /// setting.</summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public ulong? GetU64Setting(string name)
     {
@@ -926,9 +1026,11 @@ public sealed partial class SettingsManager : IDisposable
         return null;
     }
 
-    /// <summary>Convenience: gets a long setting value by name. Returns null if not found or not an I64 setting.</summary>
+    /// <summary>Convenience: gets a long setting value by name. Returns null if not found or not an I64
+    /// setting.</summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public long? GetI64Setting(string name)
     {
@@ -942,7 +1044,8 @@ public sealed partial class SettingsManager : IDisposable
 
     /// <summary>Convenience: gets a limit value by key. Returns null if not found or not a limit setting.</summary>
     /// <param name="name">The key of the limit setting; compared ordinally.</param>
-    /// <returns>The value, or <see langword="null"/> when the key is unregistered or the setting is not a limit.</returns>
+    /// <returns>The value, or <see langword="null"/> when the key is unregistered or the setting is not a
+    /// limit.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public LimitValue? GetLimit(string name)
     {
@@ -961,14 +1064,17 @@ public sealed partial class SettingsManager : IDisposable
     /// </summary>
     /// <param name="name">The key of the limit setting.</param>
     /// <returns>
-    /// The holder of this manager's setting (<see cref="Setting.LiveLimit"/>), the same object on every call; <see langword="null"/>
+    /// The holder of this manager's setting (<see cref="Setting.LiveLimit"/>), the same object on every call;
+    /// <see langword="null"/>
     /// when the key is unregistered or the setting is not a <see cref="SettingType.Limit"/>.
     /// </returns>
     public Limit? GetLiveLimit(string name) => GetSetting(name)?.LiveLimit;
 
-    /// <summary>Convenience: gets a byte array copy by name. Returns null if not found or not a Bytes setting.</summary>
+    /// <summary>Convenience: gets a byte array copy by name. Returns null if not found or not a Bytes
+    /// setting.</summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public byte[]? GetBytesSetting(string name)
     {
@@ -980,9 +1086,11 @@ public sealed partial class SettingsManager : IDisposable
         return null;
     }
 
-    /// <summary>Convenience: gets an enum (name, numeric value) by name. Returns null if not found or not an Enum setting.</summary>
+    /// <summary>Convenience: gets an enum (name, numeric value) by name. Returns null if not found or not an Enum
+    /// setting.</summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public (string Name, ulong Value)? GetEnumSetting(string name)
     {
@@ -1000,7 +1108,8 @@ public sealed partial class SettingsManager : IDisposable
     /// or the setting is not <see cref="SettingType.BoolArray"/>.
     /// </summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public bool[]? GetBoolArraySetting(string name)
     {
@@ -1018,7 +1127,8 @@ public sealed partial class SettingsManager : IDisposable
     /// or the setting is not <see cref="SettingType.StringArray"/>.
     /// </summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public string[]? GetStringArraySetting(string name)
     {
@@ -1036,7 +1146,8 @@ public sealed partial class SettingsManager : IDisposable
     /// or the setting is not <see cref="SettingType.F64Array"/>.
     /// </summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public double[]? GetF64ArraySetting(string name)
     {
@@ -1054,7 +1165,8 @@ public sealed partial class SettingsManager : IDisposable
     /// or the setting is not <see cref="SettingType.U64Array"/>.
     /// </summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public ulong[]? GetU64ArraySetting(string name)
     {
@@ -1072,7 +1184,8 @@ public sealed partial class SettingsManager : IDisposable
     /// or the setting is not <see cref="SettingType.I64Array"/>.
     /// </summary>
     /// <param name="name">The setting name; compared ordinally, so names are case-sensitive.</param>
-    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another type.</returns>
+    /// <returns>The value, or <see langword="null"/> when the name is unregistered or the setting has another
+    /// type.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public long[]? GetI64ArraySetting(string name)
     {
@@ -1099,15 +1212,19 @@ public sealed partial class SettingsManager : IDisposable
     #region Bulk Operations
 
     /// <summary>Applies all pending changes of all settings in one step, returns the names of the changed settings,
-    /// and fires <see cref="SettingsApplied"/> if at least one setting changed. The returned list is the same instance that the
+    /// and fires <see cref="SettingsApplied"/> if at least one setting changed. The returned list is the same instance
+    /// that the
     /// event carries.</summary>
-    /// <returns>The names of the settings whose current value changed, in registration order; empty when nothing changed.</returns>
-    /// <exception cref="InvalidOperationException">A <see cref="Load"/> is in progress (raised by the setting).</exception>
+    /// <returns>The names of the settings whose current value changed, in registration order; empty when nothing
+    /// changed.</returns>
+    /// <exception cref="InvalidOperationException">A <see cref="Load"/> is in progress (raised by the
+    /// setting).</exception>
     public IReadOnlyList<string> ApplyChanges()
     {
         List<string> changed;
 
-        // The lock makes the batch one step with respect to registration and other bulk operations, so subscribers see a
+        // The lock makes the batch one step with respect to registration and other bulk operations, so subscribers see
+        // a
         // consistent set of changed names. IsDirty is a lock-free pre-check; clean settings never take their own lock.
         _ThrowIfDisposed();
         lock (_Lock)
@@ -1131,14 +1248,18 @@ public sealed partial class SettingsManager : IDisposable
         return changed;
     }
 
-    /// <summary>Resets all pending changes to current values and raises <see cref="PendingChanged"/> for each changed setting.</summary>
+    /// <summary>Resets all pending changes to current values and raises <see cref="PendingChanged"/> for each changed
+    /// setting.</summary>
     /// <exception cref="InvalidOperationException">A <see cref="Load"/> is in progress; nothing was reset.</exception>
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     public void ResetChanges()
     {
-        // The settings are reset without events while the lock is held and the events are raised for the collected names after
-        // the lock is released (see _RaisePendingChanged): a handler may call back into the manager. The load check runs once,
-        // under the lock, before the first change: a load claims its flag under the same lock, so none starts during the loop.
+        // The settings are reset without events while the lock is held and the events are raised for the collected
+        // names after
+        // the lock is released (see _RaisePendingChanged): a handler may call back into the manager. The load check
+        // runs once,
+        // under the lock, before the first change: a load claims its flag under the same lock, so none starts during
+        // the loop.
         List<string> changed = [];
         _ThrowIfDisposed();
         lock (_Lock)
@@ -1157,8 +1278,10 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>
-    /// Resets all settings to their default values (current and pending) and raises <see cref="PendingChanged"/> for each
-    /// setting whose pending value changed. A setting whose current value changed but whose pending value already was the
+    /// Resets all settings to their default values (current and pending) and raises <see cref="PendingChanged"/> for
+    /// each
+    /// setting whose pending value changed. A setting whose current value changed but whose pending value already was
+    /// the
     /// default raises no event, and <see cref="SettingsApplied"/> is not raised by this member.
     /// </summary>
     /// <exception cref="InvalidOperationException">A <see cref="Load"/> is in progress; nothing was reset.</exception>
@@ -1184,8 +1307,10 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>
-    /// Refuses a change of several settings while <see cref="Load"/> applies values, before anything changed. The caller holds
-    /// <c>_Lock</c>: <see cref="Load"/> claims its flag under that lock, so the answer holds until the caller releases it.
+    /// Refuses a change of several settings while <see cref="Load"/> applies values, before anything changed. The
+    /// caller holds
+    /// <c>_Lock</c>: <see cref="Load"/> claims its flag under that lock, so the answer holds until the caller releases
+    /// it.
     /// </summary>
     /// <exception cref="InvalidOperationException">A load is in progress.</exception>
     private void _ThrowIfLoading()
@@ -1219,7 +1344,8 @@ public sealed partial class SettingsManager : IDisposable
         }
     }
 
-    /// <summary>Drops every stored value that belongs to no registered setting; the next save no longer writes them back.</summary>
+    /// <summary>Drops every stored value that belongs to no registered setting; the next save no longer writes them
+    /// back.</summary>
     public void ClearOrphanedEntries()
     {
         _ThrowIfDisposed();
@@ -1290,7 +1416,8 @@ public sealed partial class SettingsManager : IDisposable
                 return [];
             }
 
-            // The file of the own limits first: a stored limit then bounds every other file of this load. Only a manager that
+            // The file of the own limits first: a stored limit then bounds every other file of this load. Only a
+            // manager that
             // registered its own limits reads it first; for every other manager it is an ordinary group file below.
             string ownFileName = SettingsLimits.Group + ".json";
             string ownPath = Path.Combine(StoragePath, ownFileName);
@@ -1306,7 +1433,8 @@ public sealed partial class SettingsManager : IDisposable
                 seen.Add(ownFileName);
             }
 
-            // Each group file is independent: a bad file produces a warning and is skipped, only I/O errors abort the load.
+            // Each group file is independent: a bad file produces a warning and is skipped, only I/O errors abort the
+            // load.
             foreach (string filePath in Directory.EnumerateFiles(StoragePath, "*.json"))
             {
                 string fileName = Path.GetFileName(filePath);
@@ -1315,8 +1443,10 @@ public sealed partial class SettingsManager : IDisposable
                     continue;
                 }
 
-                // The ceiling is read once per file, so a value loaded from the own file applies at once. Security: the number of
-                // files multiplies the size limit, so it is bounded too; the files after the limit stay unread and unseen, so a
+                // The ceiling is read once per file, so a value loaded from the own file applies at once. Security: the
+                // number of
+                // files multiplies the size limit, so it is bounded too; the files after the limit stay unread and
+                // unseen, so a
                 // later Save does not treat them as its own.
                 LimitValue fileLimit = _LiveMaxGroupFiles.Value;
                 if (++filesRead > fileLimit.Ceiling)
@@ -1364,12 +1494,14 @@ public sealed partial class SettingsManager : IDisposable
         return warnings;
     }
 
-    /// <summary>Adopts file values whose setting registered during conversion. A concurrent edit invalidates the prepared value.</summary>
+    /// <summary>Adopts file values whose setting registered during conversion. A concurrent edit invalidates the
+    /// prepared value.</summary>
     private void _AdoptLateOrphan(Setting setting, List<SettingsLoadWarning> warnings)
     {
         while (true)
         {
-            PreparedOrphan prepared = _PrepareOrphan(setting.GroupName, setting.Name, setting.Type, setting.EnumMetadata, setting.LimitDefinition);
+            PreparedOrphan prepared = _PrepareOrphan(setting.GroupName, setting.Name, setting.Type, setting
+                .EnumMetadata, setting.LimitDefinition);
             lock (_Lock)
             {
                 if (!ReferenceEquals(prepared.Source, _OrphanLocked(setting.GroupName, setting.Name)))
@@ -1388,17 +1520,20 @@ public sealed partial class SettingsManager : IDisposable
     /// <summary>
     /// Loads a single group file and appends any encountered warnings to <paramref name="warnings"/>.
     /// </summary>
-    /// <param name="filePath">The group file; the group is its name without extension (<c>default</c> is the default group).</param>
+    /// <param name="filePath">The group file; the group is its name without extension (<c>default</c> is the default
+    /// group).</param>
     /// <param name="warnings">Receives one warning per skipped file or value.</param>
-    /// <exception cref="PersistenceSettingsException">The file cannot be read for a reason other than that it vanished.</exception>
+    /// <exception cref="PersistenceSettingsException">The file cannot be read for a reason other than that it
+    /// vanished.</exception>
     /// <returns>Whether the manager read the group and processed its keys.</returns>
     private bool _LoadGroupFile(string filePath, List<SettingsLoadWarning> warnings)
     {
         string groupName = Path.GetFileNameWithoutExtension(filePath);
         try
         {
-            // The stem of the default group maps to the empty-string group. Sync: SettingNames.DefaultGroupStem; the save maps the
-            // group "" to the same stem (_StemOf in SettingsManager.Merge.cs).
+            // The stem of the default group maps to the empty-string group.
+            // Sync: SettingNames.DefaultGroupStem; the save maps the group "" to the same stem (_StemOf in
+            // SettingsManager.Merge.cs).
             if (groupName == SettingNames.DefaultGroupStem)
             {
                 groupName = SettingGroup.DefaultGroupName;
@@ -1420,15 +1555,19 @@ public sealed partial class SettingsManager : IDisposable
             }
 
             // Size cap on the reported length first, then on the bytes actually read: the file can grow between the
-            // length check and the parse, and a non-regular file reports no useful length. The cheap length check avoids
-            // starting a parse of an obviously oversized file. The file is parsed into a complete JsonNode tree (not streamed)
+            // length check and the parse, and a non-regular file reports no useful length. The cheap length check
+            // avoids
+            // starting a parse of an obviously oversized file. The file is parsed into a complete JsonNode tree (not
+            // streamed)
             // because unknown keys must be kept verbatim as orphans; that is why the size and depth caps matter. This
             // happens before the manager lock is taken so no file I/O runs under it.
             JsonNode? root;
             using (FileStream stream = SettingsFileAccess.OpenSharedRead(filePath))
             {
-                // The ceiling is long.MaxValue when the limit is off, so the same code runs with and without a cap. Read from the
-                // live holder, once per file: a value that an earlier file (the own limits) changed applies from this file on.
+                // The ceiling is long.MaxValue when the limit is off, so the same code runs with and without a cap.
+                // Read from the
+                // live holder, once per file: a value that an earlier file (the own limits) changed applies from this
+                // file on.
                 long maxBytes = _LiveMaxFileSize.Ceiling;
                 if (stream.Length > maxBytes)
                 {
@@ -1442,7 +1581,8 @@ public sealed partial class SettingsManager : IDisposable
                     root = JsonNode.Parse(
                         bounded,
                         nodeOptions: null,
-                        documentOptions: new JsonDocumentOptions { MaxDepth = EffectiveJsonMaxDepth(_LiveMaxJsonDepth.Value) });
+                        documentOptions: new JsonDocumentOptions { MaxDepth = EffectiveJsonMaxDepth(_LiveMaxJsonDepth
+                            .Value) });
                 }
                 catch (JsonException) when (bounded.Exceeded)
                 {
@@ -1486,9 +1626,12 @@ public sealed partial class SettingsManager : IDisposable
                 return false;
             }
 
-            // Perf and Section 4.3: the conversion of a file allocates in proportion to the file, so it runs without the lock. The
-            // lock is taken twice, each time for a few dictionary operations: once to resolve the file's keys, once to apply the converted
-            // values. Rejected: converting under the lock (a file of the size limit would block every lookup of the manager).
+            // Perf and Section 4.3: the conversion of a file allocates in proportion to the file, so it runs without
+            // the lock. The
+            // lock is taken twice, each time for a few dictionary operations: once to resolve the file's keys, once to
+            // apply the converted
+            // values. Rejected: converting under the lock (a file of the size limit would block every lookup of the
+            // manager).
             string[] fileKeys = [.. obj.Select(static item => item.Key)];
             Dictionary<string, Setting> known;
             _ThrowIfDisposed();
@@ -1504,16 +1647,19 @@ public sealed partial class SettingsManager : IDisposable
                 }
             }
 
-            // Collect what to apply and what to orphan. Conversion (shape and decoding) runs for the whole file first; only then are
+            // Collect what to apply and what to orphan. Conversion (shape and decoding) runs for the whole file first;
+            // only then are
             // the values applied, so every conversion warning is known before the first setting changes.
             List<Setting> lateSettings = [];
             List<(Setting Setting, SettingValue Value)> toApply = [];
             List<(string Name, JsonNode? Value)> toOrphan = [];
             foreach (KeyValuePair<string, JsonNode?> prop in obj)
             {
-                if (known.TryGetValue(prop.Key, out Setting? setting) && !string.Equals(setting.GroupName, groupName, StringComparison.Ordinal))
+                if (known.TryGetValue(prop.Key, out Setting? setting) && !string.Equals(setting.GroupName, groupName,
+                    StringComparison.Ordinal))
                 {
-                    // A key belongs to the file of its group. Applying it from another file would make the result depend on the
+                    // A key belongs to the file of its group. Applying it from another file would make the result
+                    // depend on the
                     // undefined order of the directory listing. It stays an orphan of this file, so a save keeps it.
                     warnings.Add(new SettingsLoadWarning(
                         SettingsLoadWarningKind.WrongGroupFile,
@@ -1531,7 +1677,8 @@ public sealed partial class SettingsManager : IDisposable
                     }
 
                     (SettingValue? value, SettingLoadResult parseResult, SettingsLoadWarning? parseWarning) =
-                        SettingValueJson.FromNode(prop.Value, setting.Type, setting.EnumMetadata, groupName, prop.Key, setting.LimitDefinition);
+                        SettingValueJson.FromNode(prop.Value, setting.Type, setting.EnumMetadata, groupName, prop.Key,
+                            setting.LimitDefinition);
                     if (parseWarning is not null)
                     {
                         warnings.Add(parseWarning.Value);
@@ -1543,7 +1690,8 @@ public sealed partial class SettingsManager : IDisposable
                     }
                     else if (parseWarning is not null)
                     {
-                        // The converter already described the refusal (a limit text with the spelling to write instead);
+                        // The converter already described the refusal (a limit text with the spelling to write
+                        // instead);
                         // a second, generic warning for the same value would only repeat it.
                     }
                     else if (parseResult == SettingLoadResult.DeserializationError)
@@ -1572,7 +1720,8 @@ public sealed partial class SettingsManager : IDisposable
                 }
             }
 
-            // Apply the converted values. Registrations and bulk operations cannot interleave with this step, and each setting still
+            // Apply the converted values. Registrations and bulk operations cannot interleave with this step, and each
+            // setting still
             // swaps its snapshot atomically under its own lock.
             _ThrowIfDisposed();
             lock (_Lock)
@@ -1599,8 +1748,10 @@ public sealed partial class SettingsManager : IDisposable
                     }
                 }
 
-                // Store orphaned values for later resolution when the setting is registered (for example a component that loads
-                // later). They are also what Save writes back, so keys of settings that are not registered in this run survive.
+                // Store orphaned values for later resolution when the setting is registered (for example a component
+                // that loads
+                // later). They are also what Save writes back, so keys of settings that are not registered in this run
+                // survive.
                 if (toOrphan.Count > 0)
                 {
                     if (!_OrphanedValues.TryGetValue(groupName, out Dictionary<string, JsonNode?>? orphans))
@@ -1614,8 +1765,10 @@ public sealed partial class SettingsManager : IDisposable
                         orphans[name] = node;
                     }
 
-                    // Invariant: a setting that was registered after the copy above still gets its stored value. Its key came
-                    // in as an orphan; with the orphan stored, the registration path applies it now, so a registration during
+                    // Invariant: a setting that was registered after the copy above still gets its stored value. Its
+                    // key came
+                    // in as an orphan; with the orphan stored, the registration path applies it now, so a registration
+                    // during
                     // the conversion loses nothing. A key of another group stays an orphan (see WrongGroupFile).
                     foreach ((string name, JsonNode? _) in toOrphan)
                     {
@@ -1641,7 +1794,8 @@ public sealed partial class SettingsManager : IDisposable
         }
         catch (FileNotFoundException)
         {
-            // Another process deleted the file after the directory listing (a save that removes a stale group file does this at any
+            // Another process deleted the file after the directory listing (a save that removes a stale group file does
+            // this at any
             // time): a file that is gone has nothing to load. Every other I/O error still aborts the load below.
             return false;
         }
@@ -1656,7 +1810,8 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>
-    /// Warning for a group file above <see cref="SettingsLimits.MaxFileSize"/> (reported length or bytes read): the standard hit
+    /// Warning for a group file above <see cref="SettingsLimits.MaxFileSize"/> (reported length or bytes read): the
+    /// standard hit
     /// sentence with the limit in its unit and its key, then the fact that the file is skipped.
     /// </summary>
     /// <param name="groupName">The group of the file.</param>
@@ -1674,7 +1829,8 @@ public sealed partial class SettingsManager : IDisposable
             _LiveMaxFileSize.Value,
             SettingsLimits.ChangeHint(SettingsLimits.MaxFileSize));
 
-    /// <summary>The hit sentence of a settings file that nests deeper than <see cref="SettingsLimits.MaxJsonDepth"/>.</summary>
+    /// <summary>The hit sentence of a settings file that nests deeper than
+    /// <see cref="SettingsLimits.MaxJsonDepth"/>.</summary>
     /// <param name="fileLabel">The file name without folder.</param>
     /// <returns>The event, the limit in its unit, the key, and the hint of the library.</returns>
     private string _TooDeepText(string fileLabel) =>
@@ -1684,14 +1840,17 @@ public sealed partial class SettingsManager : IDisposable
             SettingsLimits.ChangeHint(SettingsLimits.MaxJsonDepth));
 
     /// <summary>
-    /// Whether a file that failed to parse nests deeper than the live depth limit. The parser reports a too deep file as a plain
-    /// <see cref="JsonException"/> whose text is localized and names neither the cause nor the limit, so the failure path counts
+    /// Whether a file that failed to parse nests deeper than the live depth limit. The parser reports a too deep file
+    /// as a plain
+    /// <see cref="JsonException"/> whose text is localized and names neither the cause nor the limit, so the failure
+    /// path counts
     /// the nesting itself (<see cref="JsonDepthProbe"/>).
     /// </summary>
     /// <param name="filePath">The file that failed.</param>
     /// <returns>
     /// <see langword="true"/> when the nesting is deeper than <see cref="SettingsLimits.MaxJsonDepth"/> allows;
-    /// <see langword="false"/> also when the file cannot be read again (it vanished or is locked), because the caller already has a
+    /// <see langword="false"/> also when the file cannot be read again (it vanished or is locked), because the caller
+    /// already has a
     /// syntax failure to report.
     /// </returns>
     private bool _IsTooDeep(string filePath)
@@ -1707,7 +1866,8 @@ public sealed partial class SettingsManager : IDisposable
         }
     }
 
-    /// <summary>The warning for a group file that failed to parse: a too deep file names its limit, any other failure is a syntax error.</summary>
+    /// <summary>The warning for a group file that failed to parse: a too deep file names its limit, any other failure
+    /// is a syntax error.</summary>
     /// <param name="filePath">The file that failed.</param>
     /// <param name="groupName">The group of the file.</param>
     /// <param name="exception">The parser failure.</param>
@@ -1720,7 +1880,8 @@ public sealed partial class SettingsManager : IDisposable
         string label = SettingsFileAccess.SafeFileLabel(filePath);
         if (_IsTooDeep(filePath))
         {
-            return new SettingsLoadWarning(SettingsLoadWarningKind.JsonTooDeep, groupName, string.Empty, _TooDeepText(label) + " The file is skipped.");
+            return new SettingsLoadWarning(SettingsLoadWarningKind.JsonTooDeep, groupName, string.Empty, _TooDeepText(
+                label) + " The file is skipped.");
         }
 
         return new SettingsLoadWarning(
@@ -1738,36 +1899,51 @@ public sealed partial class SettingsManager : IDisposable
     /// <summary>
     /// Saves the settings to JSON files in the storage path: one pretty-printed file per group.
     /// <para>
-    /// <b>Sparse:</b> ordinary defaults are omitted. An inherited limit preserves an explicit override equal to its displayed
-    /// default. A later default reaches folders without an override. Values loaded for settings that are not registered in this run
-    /// (<see cref="Orphans"/>, for example the settings of a component that is not loaded) are written back unchanged, so saving
-    /// never loses them. A group without content has no file; an owned group file that no longer has content is deleted.
+    /// <b>Sparse:</b> ordinary defaults are omitted. An inherited limit preserves an explicit override equal to its
+    /// displayed
+    /// default. A later default reaches folders without an override. Values loaded for settings that are not registered
+    /// in this run
+    /// (<see cref="Orphans"/>, for example the settings of a component that is not loaded) are written back unchanged,
+    /// so saving
+    /// never loses them. A group without content has no file; an owned group file that no longer has content is
+    /// deleted.
     /// </para>
     /// <para>
-    /// <b>Last writer wins:</b> <c>Save</c> writes the whole state of this manager. For every registered setting the key is set,
-    /// or removed when it has no stored override, so a value that another process stored for a registered setting since <see cref="Load"/> is
+    /// <b>Last writer wins:</b> <c>Save</c> writes the whole state of this manager. For every registered setting the
+    /// key is set,
+    /// or removed when it has no stored override, so a value that another process stored for a registered setting since
+    /// <see cref="Load"/> is
     /// replaced. Use <see cref="SaveChanged"/> to change single keys without touching the rest.
     /// </para>
     /// <para>
-    /// Stale cleanup deletes only group files that are listed in the previous save manifest <i>and</i> that this manager saw at
-    /// <see cref="Load"/> or wrote itself, never unrelated JSON in <see cref="StoragePath"/> and never a group file that another
-    /// manager or process created after <see cref="Load"/> (a manager that never called <see cref="Load"/> has seen nothing and
+    /// Stale cleanup deletes only group files that are listed in the previous save manifest <i>and</i> that this
+    /// manager saw at
+    /// <see cref="Load"/> or wrote itself, never unrelated JSON in <see cref="StoragePath"/> and never a group file
+    /// that another
+    /// manager or process created after <see cref="Load"/> (a manager that never called <see cref="Load"/> has seen
+    /// nothing and
     /// treats every listed file as its own). The save runs under the cross-process lock file of the folder
     /// (<see cref="SettingsStorageLayout.LockFileName"/>), the
     /// same lock <see cref="SaveChanged"/> uses; other processes that save at the same time wait for it (see
     /// <see cref="SaveChanged"/>). Each file is replaced atomically (temporary file, then move).
     /// </para>
     /// <para>
-    /// After an incomplete load, a full save protects existing groups that it did not read. Use a named merge to edit one of those groups.
+    /// After an incomplete load, a full save protects existing groups that it did not read. Use a named merge to edit
+    /// one of those groups.
     /// The ownership manifest, when present, and every file that the save would replace or delete are
-    /// read. <see cref="Load"/> only warns about a file that is too large, nests too deep, or is not valid JSON, and skips it; the
-    /// file may still hold values the user wants back. A save that would overwrite or delete such a file throws instead, and the
+    /// read. <see cref="Load"/> only warns about a file that is too large, nests too deep, or is not valid JSON, and
+    /// skips it; the
+    /// file may still hold values the user wants back. A save that would overwrite or delete such a file throws
+    /// instead, and the
     /// folder stays as it was.
     /// </para>
     /// </summary>
-    /// <exception cref="PersistenceSettingsException">Thrown when no storage path is configured, when the folder lock is not
-    /// available within <see cref="SettingsLimitValues.FolderLockTimeout"/> (the message names the limit), when a file that the
-    /// save would replace or delete cannot be read (nothing is written then), or on I/O, access, or JSON errors.</exception>
+    /// <exception cref="PersistenceSettingsException">Thrown when no storage path is configured, when the folder lock
+    /// is not
+    /// available within <see cref="SettingsLimitValues.FolderLockTimeout"/> (the message names the limit), when a file
+    /// that the
+    /// save would replace or delete cannot be read (nothing is written then), or on I/O, access, or JSON
+    /// errors.</exception>
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     /// <exception cref="InvalidOperationException">The manager is loading when the save takes its snapshot.</exception>
     public void Save()
@@ -1780,11 +1956,14 @@ public sealed partial class SettingsManager : IDisposable
         _ThrowIfDisposed();
         try
         {
-            // The folder lock serializes every writer of the folder across processes (Save and SaveChanged), so the sequence
-            // below (read manifest, preflight files, replace current groups, delete stale files, publish manifest) cannot interleave with another
+            // The folder lock serializes every writer of the folder across processes (Save and SaveChanged), so the
+            // sequence
+            // below (read manifest, preflight files, replace current groups, delete stale files, publish manifest)
+            // cannot interleave with another
             // writer's. It is taken before the instance lock and is not held during Load, which only reads.
             _CreateStorageFolder(StoragePath);
-            using FolderLock folderLock = FolderLock.Acquire(StoragePath, _PersistLayout.LockFileName, _LiveFolderLockTimeout.Value);
+            using FolderLock folderLock = FolderLock.Acquire(StoragePath, _PersistLayout.LockFileName,
+                _LiveFolderLockTimeout.Value);
 
             // Capture applied values and orphan references in the same critical section as bulk apply.
             List<(string Group, string Name, SettingValue Value)> settings = [];
@@ -1804,10 +1983,14 @@ public sealed partial class SettingsManager : IDisposable
                     }
                 }
 
-                // Orphans are written back; their group files therefore stay "current" and are not deleted. A stored value whose
-                // setting is registered by now (the registration refused it, so it stayed in the orphan table) is not an orphan
-                // of this run: the registered setting decides the key, like in SaveChanged. Without the skip the stale value
-                // would be written after the setting's value and replace it, and a value the user corrected would come back.
+                // Orphans are written back; their group files therefore stay "current" and are not deleted. A stored
+                // value whose
+                // setting is registered by now (the registration refused it, so it stayed in the orphan table) is not
+                // an orphan
+                // of this run: the registered setting decides the key, like in SaveChanged. Without the skip the stale
+                // value
+                // would be written after the setting's value and replace it, and a value the user corrected would come
+                // back.
                 foreach (KeyValuePair<string, Dictionary<string, JsonNode?>> orphanGroup in _OrphanedValues)
                 {
                     foreach (KeyValuePair<string, JsonNode?> orphan in orphanGroup.Value)
@@ -1823,7 +2006,8 @@ public sealed partial class SettingsManager : IDisposable
                 }
             }
 
-            // Group the content by file name: non-default values and orphans only. A group object is created only when something is
+            // Group the content by file name: non-default values and orphans only. A group object is created only when
+            // something is
             // written, so a group whose orphans were all skipped gets no empty file.
             Dictionary<string, JsonObject> groups = [];
             foreach ((string group, string name, SettingValue stored) in settings)
@@ -1842,9 +2026,12 @@ public sealed partial class SettingsManager : IDisposable
                 currentGroupFiles.Add(Invariant($"{stem}.json"));
             }
 
-            // Remove stale group files this manager knows, never unrelated JSON and never what another process created since Load.
-            // A file is deleted only when all three hold: the manifest lists it (it is a group file of ours, not foreign JSON),
-            // this manager saw it at Load or wrote it itself (or never loaded at all), and this save does not write it. The
+            // Remove stale group files this manager knows, never unrelated JSON and never what another process created
+            // since Load.
+            // A file is deleted only when all three hold: the manifest lists it (it is a group file of ours, not
+            // foreign JSON),
+            // this manager saw it at Load or wrote it itself (or never loaded at all), and this save does not write it.
+            // The
             // manifest is the allow-list that keeps an unrelated "notes.json" in the folder safe from the cleanup.
             string manifestPath = Path.Combine(StoragePath, _PersistLayout.OwnedManifestFileName);
             HashSet<string> previouslyOwned = _ReadOwnedGroupFiles(manifestPath);
@@ -1852,7 +2039,8 @@ public sealed partial class SettingsManager : IDisposable
             foreach (string existingPath in Directory.EnumerateFiles(StoragePath, "*.json"))
             {
                 string existingFileName = Path.GetFileName(existingPath);
-                if (previouslyOwned.Contains(existingFileName) && (!known.HasLoaded || known.Files.Contains(existingFileName))
+                if (previouslyOwned.Contains(existingFileName) && (!known.HasLoaded || known.Files.Contains(
+                    existingFileName))
                     && (fullSaveCoverage is null || fullSaveCoverage.Contains(existingFileName))
                     && !currentGroupFiles.Contains(existingFileName))
                 {
@@ -1860,11 +2048,16 @@ public sealed partial class SettingsManager : IDisposable
                 }
             }
 
-            // Invariant: every file this save replaces or deletes can be read by this manager. Load only warns about a file it
-            // cannot read (too large, too deep, not valid JSON) and skips it, so the file may hold values the user wants back.
-            // _ReadGroupObject throws a JsonException for it, which fails the save before anything is written. Rejected: skipping
-            // the file silently, which would drop the new values of that group, and overwriting it, which would destroy its content.
-            // Cost: each of these files is parsed once more; a save is rare and the files are bounded by the size limit.
+            // Invariant: every file this save replaces or deletes can be read by this manager. Load only warns about a
+            // file it
+            // cannot read (too large, too deep, not valid JSON) and skips it, so the file may hold values the user
+            // wants back.
+            // _ReadGroupObject throws a JsonException for it, which fails the save before anything is written.
+            // Rejected: skipping
+            // the file silently, which would drop the new values of that group, and overwriting it, which would destroy
+            // its content.
+            // Cost: each of these files is parsed once more; a save is rare and the files are bounded by the size
+            // limit.
             foreach (string fileName in currentGroupFiles)
             {
                 string path = Path.Combine(StoragePath, fileName);
@@ -1881,9 +2074,12 @@ public sealed partial class SettingsManager : IDisposable
                 _ = _ReadGroupObject(stalePath);
             }
 
-            // Write each group atomically via temp file + replace: a reader sees the old file or the new one, never half of
-            // one (the temp file is not flushed to disk before the move, so this protects against concurrent readers and
-            // interrupted processes, not against power loss). The temp file lives in the same folder, so the move is a rename within one volume.
+            // Write each group atomically via temp file + replace: a reader sees the old file or the new one, never
+            // half of
+            // one (the temp file is not flushed to disk before the move, so this protects against concurrent readers
+            // and
+            // interrupted processes, not against power loss). The temp file lives in the same folder, so the move is a
+            // rename within one volume.
             foreach (KeyValuePair<string, JsonObject> group in groups)
             {
                 string filePath = Path.Combine(StoragePath, Invariant($"{group.Key}.json"));
@@ -1899,14 +2095,16 @@ public sealed partial class SettingsManager : IDisposable
                 deleted.Add(Path.GetFileName(stalePath));
             }
 
-            // Keep the manifest entries of files that other managers own; add what this save wrote, drop what it deleted.
+            // Keep the manifest entries of files that other managers own; add what this save wrote, drop what it
+            // deleted.
             previouslyOwned.UnionWith(currentGroupFiles);
             previouslyOwned.ExceptWith(deleted);
             _WriteOwnedGroupFiles(manifestPath, previouslyOwned);
             _RecordKnownGroupFiles(loaded: false, currentGroupFiles, deleted);
             if (fullSaveCoverage is not null && currentGroupFiles.Any(file => !fullSaveCoverage.Contains(file)))
             {
-                FrozenSet<string> expanded = fullSaveCoverage.Concat(currentGroupFiles).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+                FrozenSet<string> expanded = fullSaveCoverage.Concat(currentGroupFiles).ToFrozenSet(StringComparer
+                    .OrdinalIgnoreCase);
                 lock (_Lock)
                 {
                     if (ReferenceEquals(_FullSaveCoverage, fullSaveCoverage))
@@ -1916,10 +2114,14 @@ public sealed partial class SettingsManager : IDisposable
                 }
             }
 
-            // Clean up leftover temp files from interrupted saves. Security: only names of the form SettingsFileAccess.NewTempPath
-            // writes are deleted (a 32-digit id), because a user's own "notes.json.tmp" in this folder is not ours. Every writer
-            // of the folder holds the folder lock while it owns such a file, so none can be in flight now. Rejected: deleting every
-            // "*.tmp" (it removes foreign files). Residual risk: a foreign file that carries a 32-digit id in this exact form.
+            // Clean up leftover temp files from interrupted saves. Security: only names of the form
+            // SettingsFileAccess.NewTempPath
+            // writes are deleted (a 32-digit id), because a user's own "notes.json.tmp" in this folder is not ours.
+            // Every writer
+            // of the folder holds the folder lock while it owns such a file, so none can be in flight now. Rejected:
+            // deleting every
+            // "*.tmp" (it removes foreign files). Residual risk: a foreign file that carries a 32-digit id in this
+            // exact form.
             foreach (string tempFile in Directory.EnumerateFiles(StoragePath, "*.tmp"))
             {
                 if (SettingsFileAccess.IsTempFileName(Path.GetFileName(tempFile)))
@@ -2002,7 +2204,8 @@ public sealed partial class SettingsManager : IDisposable
     }
 
     /// <summary>
-    /// Writes the owned-group manifest as one file name per line (UTF-8 with a byte-order mark, which the reader detects).
+    /// Writes the owned-group manifest as one file name per line (UTF-8 with a byte-order mark, which the reader
+    /// detects).
     /// The completed temporary file replaces the manifest atomically while the writer holds the folder lock.
     /// </summary>
     /// <param name="manifestPath">The manifest file to create or replace.</param>
@@ -2035,7 +2238,8 @@ public sealed partial class SettingsManager : IDisposable
     #region Disposal
 
     /// <summary>
-    /// Marks the manager as disposed: every member that is called afterwards throws <see cref="ObjectDisposedException"/>.
+    /// Marks the manager as disposed: every member that is called afterwards throws
+    /// <see cref="ObjectDisposedException"/>.
     /// When ownership has transferred to another component, that component calls this
     /// when it is disposed. In standalone usage (for example tests)
     /// callers must call this directly.
@@ -2043,8 +2247,10 @@ public sealed partial class SettingsManager : IDisposable
     /// </summary>
     public void Dispose()
     {
-        // The manager owns no unmanaged resource: a plain lock is not disposable and the groups own no lock (they publish
-        // immutable snapshots). The flag is the whole state; the exchange makes the first caller the only one that sets it.
+        // The manager owns no unmanaged resource: a plain lock is not disposable and the groups own no lock (they
+        // publish
+        // immutable snapshots). The flag is the whole state; the exchange makes the first caller the only one that sets
+        // it.
         _ = Interlocked.Exchange(ref _Disposed, 1);
     }
 

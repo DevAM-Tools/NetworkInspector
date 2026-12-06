@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs.Tests.Helpers;
 
 /// <summary>
-/// A clock that moves only when a test moves it: the wall time and the timestamp advance together through <see cref="Advance"/>.
-/// Thread-safe: both values are read and written with Interlocked, so a job thread may read the clock while the test advances it.
+/// A clock that moves only when a test moves it: the wall time and the timestamp advance together through
+/// <see cref="Advance"/>.
+/// Thread-safe: both values are read and written with Interlocked, so a job thread may read the clock while the test
+/// advances it.
 /// </summary>
 /// <remarks>Timers are not overridden: a test that needs a timer (a wait of <see cref="JobManager.StopAllAsync"/>) uses
 /// <see cref="TimeProvider.System"/>.</remarks>

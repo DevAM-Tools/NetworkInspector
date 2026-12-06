@@ -1,21 +1,27 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// The default string representation of <see cref="Field"/> and <see cref="MutField"/>: the default display line. A custom text
+/// The default string representation of <see cref="Field"/> and <see cref="MutField"/>: the default display line. A
+/// custom text
 /// is the whole line, a field without a value shows its UI name, every other field shows UI name, <c>": "</c>, and the
-/// value's default string. The character, UTF-8, and string paths of both cursors agree, and no formatting member throws.
+/// value's default string. The character, UTF-8, and string paths of both cursors agree, and no formatting member
+/// throws.
 /// </summary>
 internal sealed class FieldStringRepresentationTests
 {
     #region Helpers
 
     /// <summary>Builds a stack with the probe protocol and parses one frame through it.</summary>
-    /// <param name="snapshotCursors">Whether the protocol formats every cursor it appends (see <see cref="LineProtocol"/>).</param>
+    /// <param name="snapshotCursors">Whether the protocol formats every cursor it appends (see
+    /// <see cref="LineProtocol"/>).</param>
     /// <param name="mode">Whether the parse keeps a field tree.</param>
-    /// <returns>The stack (the caller disposes it), the parsed packet, and the protocol that recorded the cursors.</returns>
-    private static (Stack Stack, Packet Packet, LineProtocol Protocol) _Parse(bool snapshotCursors, FieldTreeMode mode = FieldTreeMode.Build)
+    /// <returns>The stack (the caller disposes it), the parsed packet, and the protocol that recorded the
+    /// cursors.</returns>
+    private static (Stack Stack, Packet Packet, LineProtocol Protocol) _Parse(bool snapshotCursors, FieldTreeMode mode =
+        FieldTreeMode.Build)
     {
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
@@ -28,8 +34,10 @@ internal sealed class FieldStringRepresentationTests
         Stack stack = builder.Build();
         ParseOptions options = new(mode, firstProtocol: id);
         Frame frame = Frame.Create(
-            0, Timestamp.FromSecs(0), new byte[4], LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
-        if (!Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure failure) || packet is null)
+            0, Timestamp.FromSecs(0), new byte[4], LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
+        if (!Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure failure)
+            || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
         }
@@ -68,7 +76,8 @@ internal sealed class FieldStringRepresentationTests
     }
 
     /// <summary>
-    /// Formats the field with every path and collects the results; no async state machine runs here, so the allocation count of
+    /// Formats the field with every path and collects the results; no async state machine runs here, so the allocation
+    /// count of
     /// the callers is not disturbed.
     /// </summary>
     /// <param name="field">The field to format.</param>
@@ -109,7 +118,8 @@ internal sealed class FieldStringRepresentationTests
         return (fits, written, Encoding.UTF8.GetString(buffer, 0, written));
     }
 
-    /// <summary>Allocated bytes of repeated formatting of the given fields on the character and UTF-8 paths, after a warm-up round.</summary>
+    /// <summary>Allocated bytes of repeated formatting of the given fields on the character and UTF-8 paths, after a
+    /// warm-up round.</summary>
     /// <param name="fields">The fields to format.</param>
     /// <param name="rounds">How often every field is formatted on each path.</param>
     /// <returns>The bytes the calling thread allocated during the measured rounds.</returns>
@@ -118,7 +128,8 @@ internal sealed class FieldStringRepresentationTests
         Span<char> chars = stackalloc char[256];
         Span<byte> bytes = stackalloc byte[512];
 
-        // Warm-up: the first round compiles the paths and builds and caches every deferred text, which are one-time costs.
+        // Warm-up: the first round compiles the paths and builds and caches every deferred text, which are one-time
+        // costs.
         for (int i = 0; i < fields.Length; i++)
         {
             _ = fields[i].TryFormat(chars, out _, default, CultureInfo.InvariantCulture);
@@ -138,7 +149,8 @@ internal sealed class FieldStringRepresentationTests
         return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
-    /// <summary>Formats a default (invalid) cursor with every path of <see cref="MutField"/>; a ref struct cannot live across an await.</summary>
+    /// <summary>Formats a default (invalid) cursor with every path of <see cref="MutField"/>; a ref struct cannot live
+    /// across an await.</summary>
     /// <returns>The empty-line results.</returns>
     private static (string Text, bool CharsFit, int Chars, bool BytesFit, int Bytes) _FormatDefaultCursor()
     {
@@ -162,11 +174,13 @@ internal sealed class FieldStringRepresentationTests
 
     #region Display line rule
 
-    // Sync: EXPORTER_GUIDE.md § Rebuilding the display line (the three cases). The test reads no Markdown; the strings below are
+    // Sync: EXPORTER_GUIDE.md § Rebuilding the display line (the three cases).
+    // The test reads no Markdown; the strings below are
     // a copy of the guide's examples.
 
     /// <summary>
-    /// The default line of every case of the rule: custom text alone, representation after the label, value after the label,
+    /// The default line of every case of the rule: custom text alone, representation after the label, value after the
+    /// label,
     /// label alone, empty text, a representation on a value of type None, non-ASCII text, and a float.
     /// </summary>
     [Test]
@@ -210,7 +224,8 @@ internal sealed class FieldStringRepresentationTests
     }
 
     /// <summary>
-    /// <c>FieldValue.ToString()</c> stays the value part (representation, else data text) and <c>Data.ToString()</c> stays the
+    /// <c>FieldValue.ToString()</c> stays the value part (representation, else data text) and <c>Data.ToString()</c>
+    /// stays the
     /// default text of the data, with and without a custom representation.
     /// </summary>
     [Test]
@@ -218,7 +233,8 @@ internal sealed class FieldStringRepresentationTests
     [Arguments("disptest.echo", "Echo", "5")]
     [Arguments("disptest.port", "53", "53")]
     [Arguments("disptest.container", "", "")]
-    public async Task ValueStringsStayTheValuePartAndTheDataText(string fieldName, string expectedValueText, string expectedDataText)
+    public async Task ValueStringsStayTheValuePartAndTheDataText(string fieldName, string expectedValueText,
+        string expectedDataText)
     {
         (Stack stack, Packet packet, _) = _Parse(snapshotCursors: false);
         using (stack)
@@ -233,7 +249,8 @@ internal sealed class FieldStringRepresentationTests
         }
     }
 
-    /// <summary>Every part of a line (label, value data, representation, custom text) is reachable, so a caller can build an own line.</summary>
+    /// <summary>Every part of a line (label, value data, representation, custom text) is reachable, so a caller can
+    /// build an own line.</summary>
     [Test]
     public async Task EveryPartOfALineStaysReadableForAnOwnLine()
     {
@@ -258,7 +275,8 @@ internal sealed class FieldStringRepresentationTests
     }
 
     /// <summary>
-    /// The registered dissectors follow the rule: the <c>udp</c> layer carries its summary as custom text, which is the whole line,
+    /// The registered dissectors follow the rule: the <c>udp</c> layer carries its summary as custom text, which is the
+    /// whole line,
     /// and <c>udp.length</c> has none, so its line is label, separator, and value.
     /// </summary>
     [Test]
@@ -287,14 +305,16 @@ internal sealed class FieldStringRepresentationTests
         await Assert.That(layer.CustomText.IsNull).IsFalse();
         await Assert.That(layerLine).IsEqualTo(layer.CustomText.AsString);
         await Assert.That(length.CustomText.IsNull).IsTrue();
-        await Assert.That(lengthLine).IsEqualTo(string.Concat("Length: ", length.Value.ToString(null, CultureInfo.InvariantCulture)));
+        await Assert.That(lengthLine).IsEqualTo(string.Concat("Length: ", length.Value.ToString(null, CultureInfo
+            .InvariantCulture)));
     }
 
     #endregion
 
     #region Format paths
 
-    /// <summary>The string, interpolation, character, and UTF-8 paths give one line, into an exactly sized destination.</summary>
+    /// <summary>The string, interpolation, character, and UTF-8 paths give one line, into an exactly sized
+    /// destination.</summary>
     [Test]
     [Arguments("disptest.length", "Length: 8 bytes")]
     [Arguments("disptest.echo", "UI: Echo")]
@@ -311,7 +331,8 @@ internal sealed class FieldStringRepresentationTests
 
             PathResults paths = _FormatAllPaths(field);
             (bool exactFits, int exactWritten, string exactText) = _FormatChars(field, expectedLine.Length);
-            (bool utf8Fits, int utf8Written, string utf8Text) = _FormatUtf8(field, Encoding.UTF8.GetByteCount(expectedLine));
+            (bool utf8Fits, int utf8Written, string utf8Text) = _FormatUtf8(field, Encoding.UTF8.GetByteCount(
+                expectedLine));
             string interpolated = Invariant($"{field}");
             string created = string.Create(CultureInfo.InvariantCulture, $"{field}");
 
@@ -331,7 +352,8 @@ internal sealed class FieldStringRepresentationTests
         }
     }
 
-    /// <summary>A destination one character (one byte) too small reports false and 0 written on the character and UTF-8 paths.</summary>
+    /// <summary>A destination one character (one byte) too small reports false and 0 written on the character and UTF-8
+    /// paths.</summary>
     [Test]
     [Arguments("disptest.length")]
     [Arguments("disptest.echo")]
@@ -359,7 +381,8 @@ internal sealed class FieldStringRepresentationTests
     }
 
     /// <summary>
-    /// A destination that cannot hold the label, the label and the separator, or the value after them fails cleanly: false and 0
+    /// A destination that cannot hold the label, the label and the separator, or the value after them fails cleanly:
+    /// false and 0
     /// written on both paths (the line <c>Source Port: 53</c> needs 15 units: label 11, separator 2, value 2).
     /// </summary>
     [Test]
@@ -460,7 +483,8 @@ internal sealed class FieldStringRepresentationTests
         }
     }
 
-    /// <summary>Eight threads reading the line of one sealed field (the first read of a deferred text racing) all get the same line.</summary>
+    /// <summary>Eight threads reading the line of one sealed field (the first read of a deferred text racing) all get
+    /// the same line.</summary>
     [Test]
     public async Task EightThreadsFormattingOneSealedFieldAllGetTheSameLine()
     {
@@ -471,7 +495,8 @@ internal sealed class FieldStringRepresentationTests
             const int readerCount = 8;
             string[] seen = new string[readerCount];
 
-            // Dedicated threads, not pool tasks: all eight must be alive at the barrier together, so the first reads of the one
+            // Dedicated threads, not pool tasks: all eight must be alive at the barrier together, so the first reads of
+            // the one
             // deferred text race on the sealed packet.
             using Barrier barrier = new(readerCount);
             Task[] readers = new Task[readerCount];
@@ -497,7 +522,8 @@ internal sealed class FieldStringRepresentationTests
 
     #region Default texts
 
-    // Sync: EXPORTER_GUIDE.md § Rebuilding the display line, default text table (the same strings; this test reads no Markdown).
+    // Sync: EXPORTER_GUIDE.md § Rebuilding the display line, default text table
+    // (the same strings; this test reads no Markdown).
 
     /// <summary>One value of every field type with the default text that the exporter guide documents for it.</summary>
     /// <returns>The cases, as factories (a <see cref="FieldValue"/> is not a constant).</returns>
@@ -519,11 +545,13 @@ internal sealed class FieldStringRepresentationTests
         yield return static () => ("None", FieldValue.None, string.Empty);
     }
 
-    /// <summary>The default text of every field type (the strings of the exporter guide's default-text table).</summary>
+    /// <summary>The default text of every field type (the strings of the exporter guide's default-text
+    /// table).</summary>
     /// <param name="testCase">The field type name, a value of it, and the expected text.</param>
     [Test]
     [MethodDataSource(nameof(DefaultTextCases))]
-    public async Task EveryFieldTypeHasItsDocumentedDefaultText((string Name, FieldValue Value, string Expected) testCase)
+    public async Task EveryFieldTypeHasItsDocumentedDefaultText((string Name, FieldValue Value,
+        string Expected) testCase)
     {
         string valueText = testCase.Value.ToString(null, CultureInfo.InvariantCulture);
         string dataText = testCase.Value.Data.ToString(null, CultureInfo.InvariantCulture);
@@ -536,7 +564,8 @@ internal sealed class FieldStringRepresentationTests
 
     #region Cursor and field agree
 
-    /// <summary>The cursor read inside the dissector gives, on every path, the line that the field gives after the parse.</summary>
+    /// <summary>The cursor read inside the dissector gives, on every path, the line that the field gives after the
+    /// parse.</summary>
     [Test]
     [Arguments("disptest.length")]
     [Arguments("disptest.echo")]
@@ -568,7 +597,8 @@ internal sealed class FieldStringRepresentationTests
     }
 
     /// <summary>
-    /// A field id that the stack does not know has no label: its line is the value part alone (no label, no separator), the empty
+    /// A field id that the stack does not know has no label: its line is the value part alone (no label, no separator),
+    /// the empty
     /// line without a value, and a custom text still wins; the cursor and every path agree.
     /// </summary>
     [Test]
@@ -614,7 +644,8 @@ internal sealed class FieldStringRepresentationTests
         Field field = default;
         PathResults fieldPaths = _FormatAllPaths(field);
         (bool charsFit, int charsWritten, _) = _FormatChars(field, 0);
-        (string text, bool cursorCharsFit, int cursorChars, bool cursorBytesFit, int cursorBytes) = _FormatDefaultCursor();
+        (string text, bool cursorCharsFit, int cursorChars, bool cursorBytesFit, int cursorBytes) =
+            _FormatDefaultCursor();
 
         await Assert.That(field.IsValid).IsFalse();
         await Assert.That(fieldPaths.Text).IsEqualTo(string.Empty);
@@ -635,7 +666,8 @@ internal sealed class FieldStringRepresentationTests
 
     #region Skip-tree fields
 
-    /// <summary>A child of a skip-tree packet shows its label alone (no throw) and its <c>Try</c> readers miss; the root stays readable.</summary>
+    /// <summary>A child of a skip-tree packet shows its label alone (no throw) and its <c>Try</c> readers miss; the
+    /// root stays readable.</summary>
     [Test]
     public async Task ASkipTreeChildShowsItsLabelAloneAndTheRootStaysReadable()
     {
@@ -669,7 +701,8 @@ internal sealed class FieldStringRepresentationTests
     }
 
     /// <summary>
-    /// A cursor that carries the skip slot index while no populator runs has no body behind it: the line must not read the slot,
+    /// A cursor that carries the skip slot index while no populator runs has no body behind it: the line must not read
+    /// the slot,
     /// so it is the label alone on every path (string, characters, UTF-8) and nothing throws.
     /// </summary>
     [Test]
@@ -691,7 +724,8 @@ internal sealed class FieldStringRepresentationTests
     }
 
     /// <summary>
-    /// Inside a skip-tree populator both the container and an appended child carry the skip slot index, so both show their label
+    /// Inside a skip-tree populator both the container and an appended child carry the skip slot index, so both show
+    /// their label
     /// alone: the line never reads the scratch slot, not even for the container whose text is set.
     /// </summary>
     [Test]
@@ -706,7 +740,8 @@ internal sealed class FieldStringRepresentationTests
         ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.ChildId)]);
         ParseOptions options = new(FieldTreeMode.Skip, cache, firstProtocol: id);
         Frame frame = Frame.Create(
-            0, Timestamp.FromSecs(0), new byte[4], LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), new byte[4], LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
 
         bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure failure);
 
@@ -730,29 +765,34 @@ internal sealed class FieldStringRepresentationTests
     private readonly record struct CursorLine(string Text, bool CharsFit, string Chars, bool Utf8Fits, string Utf8);
 
     /// <summary>
-    /// Appends one field per line case of the rule (custom text, custom representation, plain value, container, empty text,
+    /// Appends one field per line case of the rule (custom text, custom representation, plain value, container, empty
+    /// text,
     /// non-ASCII text, deferred text, float), plus three fields whose id the stack does not know.
     /// </summary>
     private sealed class LineProtocol : IProtocol
     {
         /// <summary>
-        /// Field id values that no stack registers; any valid index works because the packet never checks an id against the stack.
+        /// Field id values that no stack registers; any valid index works because the packet never checks an id against
+        /// the stack.
         /// </summary>
         private const int _UnknownBase = 900_000;
 
         /// <summary>
-        /// The count behind <see cref="FactoryCalls"/>; changed with <see cref="Interlocked"/> because a deferred text may be read by
+        /// The count behind <see cref="FactoryCalls"/>; changed with <see cref="Interlocked"/> because a deferred text
+        /// may be read by
         /// several threads.
         /// </summary>
         private int _FactoryCalls;
 
-        /// <summary>Whether <see cref="Parse"/> formats every cursor it appends and records the results in <see cref="Cursors"/>.</summary>
+        /// <summary>Whether <see cref="Parse"/> formats every cursor it appends and records the results in
+        /// <see cref="Cursors"/>.</summary>
         public bool SnapshotCursors { get; init; }
 
         /// <summary>How often the factory of the deferred custom text ran.</summary>
         public int FactoryCalls => Volatile.Read(ref _FactoryCalls);
 
-        /// <summary>The cursor results by field id value (only filled when <see cref="SnapshotCursors"/> is true).</summary>
+        /// <summary>The cursor results by field id value (only filled when <see cref="SnapshotCursors"/> is
+        /// true).</summary>
         public Dictionary<int, CursorLine> Cursors { get; } = [];
 
         /// <summary>An unregistered field id appended without a value.</summary>
@@ -869,7 +909,8 @@ internal sealed class FieldStringRepresentationTests
     }
 
     /// <summary>
-    /// A lazy container whose populator reads the line of the container and of an appended child while it runs on the scratch
+    /// A lazy container whose populator reads the line of the container and of an appended child while it runs on the
+    /// scratch
     /// slot of a skip-tree parse; the value cache that records the child makes the skip parse run the populator.
     /// </summary>
     private sealed class SkipPopulatorProtocol : IProtocol
@@ -877,7 +918,8 @@ internal sealed class FieldStringRepresentationTests
         /// <summary>The lazy container.</summary>
         public FieldId ContainerId { get; private set; }
 
-        /// <summary>The child that the populator appends; the value cache records it, which makes the skip parse run the populator.</summary>
+        /// <summary>The child that the populator appends; the value cache records it, which makes the skip parse run
+        /// the populator.</summary>
         public FieldId ChildId { get; private set; }
 
         /// <summary>How often the populator ran.</summary>
@@ -895,7 +937,8 @@ internal sealed class FieldStringRepresentationTests
         /// <inheritdoc/>
         public string UiName => "Skip Populator";
 
-        /// <summary>Registers the container and the child in one index group (the cache materializes a group).</summary>
+        /// <summary>Registers the container and the child in one index group (the cache materializes a
+        /// group).</summary>
         /// <param name="builder">The stack builder.</param>
         /// <param name="protocolId">The id of this protocol.</param>
         public void RegisterFields(StackBuilder builder, ProtocolId protocolId)
@@ -917,7 +960,8 @@ internal sealed class FieldStringRepresentationTests
                     PopulatorRuns++;
                     LineInsidePopulator = container.ToString(null, CultureInfo.InvariantCulture);
 
-                    // The child is appended to a skip packet: it keeps no storage and carries the same slot index as the container,
+                    // The child is appended to a skip packet: it keeps no storage and carries the same slot index as
+                    // the container,
                     // so the line of each is the label alone.
                     MutField child = container.Append(ChildId, FieldValue.NewU64(3));
                     LineOfAppendedChild = child.ToString(null, CultureInfo.InvariantCulture);

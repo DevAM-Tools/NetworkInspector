@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Files;
 
@@ -24,7 +25,8 @@ public sealed class AgentFileAccessIntegrationTests
         // The user turns the restriction on (the window's origin; agents cannot change access.* themselves).
         SettingsService settings = sample.Composition.Settings;
         await Assert.That(settings.TrySetPending(SettingScopeId.Application, "access.restrictAgentFiles", "true", out _)).IsTrue();
-        await Assert.That(settings.TrySetPending(SettingScopeId.Application, "access.agentReadFolders", JsonSerializer.Serialize(new[] { data }), out _)).IsTrue();
+        await Assert.That(settings.TrySetPending(SettingScopeId.Application, "access.agentReadFolders", JsonSerializer.Serialize(
+            new[] { data }), out _)).IsTrue();
         _ = await settings.ApplyAsync(SettingScopeId.Application);
         (int refusedStatus, JsonDocument refused) = await sample.PostCommandAsync("sample.import", _Paths(outside));
         (int allowedStatus, JsonDocument allowed) = await sample.PostCommandAsync("sample.import", _Paths(inside));
@@ -91,7 +93,8 @@ public sealed class AgentFileAccessIntegrationTests
         (int _, JsonDocument opened) = await sample.PostCommandAsync("ui.popup.open", "{\"type\":\"base.fileBrowser\",\"parameters\":{\"mode\":\"save\"}}");
         long id = opened.RootElement.GetProperty("result").GetProperty("id").GetInt64();
         (int saveStatus, JsonDocument save) = await sample.PostCommandAsync("ui.popup.answer",
-            JsonSerializer.Serialize(new { id, button = "Choose", values = new { paths = new[] { Path.Combine(allowed, "new.json") } } }));
+            JsonSerializer.Serialize(new { id, button = "Choose", values = new { paths = new[] { Path.Combine(allowed,
+                "new.json") } } }));
 
         // journal.replay through a link leaving the allowed folder must be refused before reading or counting lines.
         (int replayStatus, JsonDocument replay) = await sample.PostCommandAsync("journal.replay",
@@ -122,7 +125,8 @@ public sealed class AgentFileAccessIntegrationTests
     /// <returns>The JSON.</returns>
     private static string _List(string path) => JsonSerializer.Serialize(new { path });
 
-    /// <summary>Creates a directory link: a symbolic link, or a junction where Windows refuses symbolic links without the privilege.</summary>
+    /// <summary>Creates a directory link: a symbolic link, or a junction where Windows refuses symbolic links without
+    /// the privilege.</summary>
     /// <param name="link">The link path.</param>
     /// <param name="target">The target folder.</param>
     /// <exception cref="InvalidOperationException">Neither could be created (reported, never skipped).</exception>
@@ -133,12 +137,14 @@ public sealed class AgentFileAccessIntegrationTests
             _ = Directory.CreateSymbolicLink(link, target);
             return;
         }
-        catch (Exception exception) when (OperatingSystem.IsWindows() && exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (OperatingSystem.IsWindows()
+            && exception is IOException or UnauthorizedAccessException)
         {
             // Windows without the symbolic-link privilege: a junction needs none.
         }
 
-        ProcessStartInfo start = new("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        ProcessStartInfo start = new("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput =
+            true, RedirectStandardError = true };
         foreach (string argument in (string[])["/c", "mklink", "/J", link, target])
         {
             start.ArgumentList.Add(argument);
@@ -154,7 +160,8 @@ public sealed class AgentFileAccessIntegrationTests
     }
 }
 
-/// <summary>The listing limit: at the limit listed, above it refused with the hit sentence, off pages everything.</summary>
+/// <summary>The listing limit: at the limit listed, above it refused with the hit sentence, off pages
+/// everything.</summary>
 [Category("Slow")] // Slow by design: two in-process hosts and 10,251 files.
 public sealed class FileListingLimitTests
 {
@@ -173,7 +180,8 @@ public sealed class FileListingLimitTests
             string? cursor = null;
             do
             {
-                (int status, JsonDocument page) = await limited.PostCommandAsync("files.list", JsonSerializer.Serialize(new { path = hundred, cursor }));
+                (int status, JsonDocument page) = await limited.PostCommandAsync("files.list", JsonSerializer.Serialize(
+                    new { path = hundred, cursor }));
                 await Assert.That(status).IsEqualTo(200);
                 JsonElement result = page.RootElement.GetProperty("result");
                 listed += result.GetProperty("entries").GetArrayLength();
@@ -183,7 +191,8 @@ public sealed class FileListingLimitTests
             }
             while (cursor is not null);
 
-            (int overStatus, JsonDocument refused) = await limited.PostCommandAsync("files.list", JsonSerializer.Serialize(new { path = over }));
+            (int overStatus, JsonDocument refused) = await limited.PostCommandAsync("files.list", JsonSerializer.Serialize(
+                new { path = over }));
             JsonElement error = refused.RootElement.GetProperty("error");
 
             await Assert.That(listed).IsEqualTo(100);
@@ -199,7 +208,8 @@ public sealed class FileListingLimitTests
         string? more = null;
         do
         {
-            (int status, JsonDocument page) = await open.PostCommandAsync("files.list", JsonSerializer.Serialize(new { path = many, cursor = more }));
+            (int status, JsonDocument page) = await open.PostCommandAsync("files.list", JsonSerializer.Serialize(new { path =
+                many, cursor = more }));
             await Assert.That(status).IsEqualTo(200);
             JsonElement result = page.RootElement.GetProperty("result");
             total += result.GetProperty("entries").GetArrayLength();

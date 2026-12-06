@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// A plugin registry that holds the built-in plugins only, for the tests of the spec parsers. Disposing releases the registry
+/// A plugin registry that holds the built-in plugins only, for the tests of the spec parsers. Disposing releases the
+/// registry
 /// and the scan cache folder. Not thread-safe; one test uses it.
 /// </summary>
 internal sealed class BuiltInRegistry : IDisposable
@@ -25,20 +27,24 @@ internal sealed class BuiltInRegistry : IDisposable
     /// <summary>Loads the given built-in entry types (default: the four of <c>ni</c>) into a new registry.</summary>
     /// <param name="builtIns">The built-in entry types.</param>
     /// <returns>The registry holder and the load report.</returns>
-    internal static async Task<(BuiltInRegistry Holder, PluginLoadReport Report)> LoadAsync(IReadOnlyList<Type> builtIns)
+    internal static async Task<(BuiltInRegistry Holder, PluginLoadReport Report)> LoadAsync(
+        IReadOnlyList<Type> builtIns)
     {
         BuiltInRegistry holder = new(TestRunTemp.CreateFolder("ni-registry-").FullName);
         PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(holder._Folder, "cache.json"), "Network Inspector",
             new SemanticVersion(1, 0, 0), [NetworkInspectorPlugins.Kind(holder.Registry)], builtIns,
-            new PluginLoaderLimits(new LimitWriter(PluginLimits.MetadataSize).Limit, new LimitWriter(PluginLimits.CallTimeout).Limit),
+            new PluginLoaderLimits(new LimitWriter(PluginLimits.MetadataSize).Limit, new LimitWriter(PluginLimits
+                .CallTimeout).Limit),
             PluginLimitTexts.WithChangeHint(static _ => "Change it in the test.")));
-        PluginLoadReport report = await loader.LoadAsync(loader.Scan([], CancellationToken.None), CancellationToken.None);
+        PluginLoadReport report = await loader.LoadAsync(loader.Scan([], CancellationToken.None), CancellationToken
+            .None);
         return (holder, report);
     }
 
     /// <summary>Loads the four built-in plugins into a new registry.</summary>
     /// <returns>The registry holder.</returns>
-    internal static async Task<BuiltInRegistry> CreateAsync() => (await LoadAsync(NetworkInspectorBuiltIns.Types)).Holder;
+    internal static async Task<BuiltInRegistry> CreateAsync() => (await LoadAsync(NetworkInspectorBuiltIns.Types))
+        .Holder;
 
     /// <summary>Disposes the registry and deletes the cache folder.</summary>
     public void Dispose()

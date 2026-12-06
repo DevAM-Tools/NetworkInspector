@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using Icons = NetworkInspector.BaseApp.Components.Shared.Icons;
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The complete icon set by name: the sample plugin's page names a bundled icon no base page uses, the Gallery's icon
-/// catalog lists every icon with its name, filters by a part of the name and says how many match, and copies a name; a page that names
+/// <summary>The complete icon set by name: the sample plugin's page names a bundled icon no base page uses, the
+/// Gallery's icon
+/// catalog lists every icon with its name, filters by a part of the name and says how many match, and copies a name; a
+/// page that names
 /// an icon no one knows shows the neutral icon; nothing leaves the loopback address.</summary>
-/// <remarks>Contained: a headless browser whose context aborts every request to another host and whose clipboard is the in-page
-/// stand-in (<see cref="PageClipboard"/>), and the in-process sample with its own settings folder. Sync: the Gallery's icon card
-/// (samples/Sample.Application/Pages/GalleryPage.razor: data-test=icon-catalog-card, icon-search, icon-count, icon-list, icon-copy,
+/// <remarks>Contained: a headless browser whose context aborts every request to another host and whose clipboard is the
+/// in-page
+/// stand-in (<see cref="PageClipboard"/>), and the in-process sample with its own settings folder.
+/// Sync: the Gallery's icon card
+/// (samples/Sample.Application/Pages/GalleryPage.razor: data-test=icon-catalog-card, icon-search, icon-count,
+/// icon-list, icon-copy,
 /// data-icon) and the sample plugin's page icon (samples/Sample.Application.Plugin/SamplePlugin.cs).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with its plugin.
 public sealed class IconCatalogPageTests : JourneyTest
@@ -19,7 +25,8 @@ public sealed class IconCatalogPageTests : JourneyTest
     [Before(Test)]
     public Task UseThePageClipboardAsync() => PageClipboard.InstallAsync(Context);
 
-    /// <summary>The path data of every stroke of an element's icon, joined with <c>|</c>; empty when it draws none.</summary>
+    /// <summary>The path data of every stroke of an element's icon, joined with <c>|</c>; empty when it draws
+    /// none.</summary>
     private const string _StrokesScript =
         "(e) => [...(e.querySelector('svg')?.querySelectorAll('path') ?? [])].map(p => p.getAttribute('d')).join('|')";
 
@@ -92,7 +99,8 @@ public sealed class IconCatalogPageTests : JourneyTest
         await Assert.That(allRows).IsEqualTo(Invariant($"{Icons.Names.Length}"));
         await Assert.That(matching).Contains("plug");
         await Assert.That(shown).IsNotEmpty();
-        await Assert.That(shown.All(static name => name.Contains("plug", StringComparison.Ordinal))).IsTrue().Because(string.Join(", ", shown));
+        await Assert.That(shown.All(static name => name.Contains("plug", StringComparison.Ordinal))).IsTrue().Because(string
+            .Join(", ", shown));
         await Assert.That(names).IsEquivalentTo(shown, CollectionOrdering.Matching);
         await Assert.That(plugStrokes).IsEqualTo(_Strokes("plug"));
         await Assert.That(copied).IsEqualTo("plug");

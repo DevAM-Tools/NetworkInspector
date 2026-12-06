@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using DescribedFieldCapture = NetworkInspector.Exporters.Tests.Columnar.DescribedFieldCapture;
 using ValueOrStructureFieldCapture = NetworkInspector.Exporters.Tests.Columnar.ValueOrStructureFieldCapture;
@@ -171,7 +172,8 @@ internal sealed class ParquetExporterTests
         exporter.OnFinish();
 
         long catalogRows = await _CountRows(target, "catalog.parquet");
-        string[] fieldFiles = [.. target.EntryNames.Where(static name => name.StartsWith("fields/field_", StringComparison.Ordinal))];
+        string[] fieldFiles = [.. target.EntryNames.Where(static name => name.StartsWith("fields/field_", StringComparison
+            .Ordinal))];
 
         // One field_{id}.parquet data file per catalog entry (dict files use a different suffix
         // and are excluded by the "field_*.parquet" glob only incidentally sharing the prefix —
@@ -268,7 +270,8 @@ internal sealed class ParquetExporterTests
         }
         exporter.OnFinish();
 
-        string[] fieldFiles = [.. target.EntryNames.Where(static name => name.StartsWith("fields/field_", StringComparison.Ordinal))];
+        string[] fieldFiles = [.. target.EntryNames.Where(static name => name.StartsWith("fields/field_", StringComparison
+            .Ordinal))];
         await Assert.That(fieldFiles.Length).IsGreaterThan(0);
 
         string fieldPath = fieldFiles[0];
@@ -311,7 +314,8 @@ internal sealed class ParquetExporterTests
         MemoryExportTarget synchronous = new(seekable: true);
         Packet[] packets = PacketGenerators.CreateEthernetUdpPackets(3000);
 
-        using (ParquetExporter first = ParquetExporter.CreateBuilder().ToTarget(background).WithMaxPacketsPerBlock(1000).Build())
+        using (ParquetExporter first = ParquetExporter.CreateBuilder().ToTarget(background).WithMaxPacketsPerBlock(1000)
+            .Build())
         {
             foreach (Packet packet in packets)
             {
@@ -345,7 +349,8 @@ internal sealed class ParquetExporterTests
         using (ParquetExporter exporter = ParquetExporter.CreateBuilder()
             .ToTarget(target)
             .WithMaxPacketsPerBlock(10_000)
-            .WithMaxBlockSize(long.MaxValue) // only the packet limit decides here; the default 16 MiB estimate would flush earlier
+            .WithMaxBlockSize(long
+                .MaxValue) // only the packet limit decides here; the default 16 MiB estimate would flush earlier
             .Build())
         {
             foreach (Packet packet in PacketGenerators.CreateEthernetUdpPackets(25_000))
@@ -377,7 +382,8 @@ internal sealed class ParquetExporterTests
     [Test]
     public async Task WriteModeMustBeDefined()
     {
-        await Assert.That(() => ParquetExporter.CreateBuilder().WithWriteMode((ExportWriteMode)9)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => ParquetExporter.CreateBuilder().WithWriteMode((ExportWriteMode)9))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
@@ -412,7 +418,8 @@ internal sealed class ParquetExporterTests
     #region Catalog merge across batches
 
     /// <summary>
-    /// Background mode alternates two batches. One sees the field with a value, the other only as a node without one; the
+    /// Background mode alternates two batches. One sees the field with a value, the other only as a node without one;
+    /// the
     /// catalog row with a table must win, because <c>fields/field_{id}.parquet</c> exists.
     /// </summary>
     [Test]
@@ -447,7 +454,8 @@ internal sealed class ParquetExporterTests
         await Assert.That(target.EntryNames.Contains(Invariant($"fields/field_{fieldId}.parquet"))).IsTrue();
     }
 
-    /// <summary>The other write order: the structure row comes first, then the batch with the value; the value row replaces it.</summary>
+    /// <summary>The other write order: the structure row comes first, then the batch with the value; the value row
+    /// replaces it.</summary>
     [Test]
     public async Task ACatalogRowWithATableReplacesAnEarlierStructureRow()
     {
@@ -525,7 +533,8 @@ internal sealed class ParquetExporterTests
         await Assert.That(descriptions[plain]).IsNull();
     }
 
-    /// <summary><c>protocols.parquet</c> holds one row per protocol of the parsing stack: id, name and display name.</summary>
+    /// <summary><c>protocols.parquet</c> holds one row per protocol of the parsing stack: id, name and display
+    /// name.</summary>
     [Test]
     public async Task ProtocolsFileListsStackProtocols()
     {
@@ -543,7 +552,8 @@ internal sealed class ParquetExporterTests
         await Assert.That(string.Join(',', columns)).IsEqualTo("protocol_id,name,ui_name");
         await Assert.That(ids.Length).IsEqualTo(protocols.Length);
 
-        // A recurrence must be explainable from the failure message alone: the whole read column next to the whole expectation.
+        // A recurrence must be explainable from the failure message alone: the whole read column next to the whole
+        // expectation.
         string idContext = Invariant($"read ids [{string.Join(',', ids)}], stack ids [{string.Join(',', _ProtocolIds(protocols))}]");
         for (int i = 0; i < ids.Length; i++)
         {
@@ -557,11 +567,16 @@ internal sealed class ParquetExporterTests
 
     /// <summary>
     /// A required column is read independently of what the shared array pool still holds. Parquet.Net's nullable-buffer
-    /// <c>ReadAsync</c> overload rents an uncleared <c>int[]</c> for the definition levels, and a required column has no
-    /// definition levels in the file, so the stale content is read as levels and every negative stale value turns a row into
-    /// <see langword="null"/>. The shared pool holds such values whenever any earlier code returned an array with negative
-    /// content, which is why such a read fails in one full run out of many and never when a test runs alone. The test fills the
-    /// pool with negative values right before the read, which makes the nullable overload fail every time, and checks that the
+    /// <c>ReadAsync</c> overload rents an uncleared <c>int[]</c> for the definition levels, and a required column has
+    /// no
+    /// definition levels in the file, so the stale content is read as levels and every negative stale value turns a row
+    /// into
+    /// <see langword="null"/>. The shared pool holds such values whenever any earlier code returned an array with
+    /// negative
+    /// content, which is why such a read fails in one full run out of many and never when a test runs alone. The test
+    /// fills the
+    /// pool with negative values right before the read, which makes the nullable overload fail every time, and checks
+    /// that the
     /// plain-buffer read of <see cref="_ReadIntColumn"/> is unaffected.
     /// </summary>
     [Test]
@@ -622,8 +637,10 @@ internal sealed class ParquetExporterTests
     }
 
     /// <summary>
-    /// Strict mode: the first failed batch aborts the export (errors set, finished). Synchronous mode reports the failure in the
-    /// call that completed the batch; background mode reports it one batch later (at the latest by <c>OnFinish</c>), so there
+    /// Strict mode: the first failed batch aborts the export (errors set, finished). Synchronous mode reports the
+    /// failure in the
+    /// call that completed the batch; background mode reports it one batch later (at the latest by <c>OnFinish</c>), so
+    /// there
     /// only the end state is asserted.
     /// </summary>
     [Test]
@@ -697,7 +714,8 @@ internal sealed class ParquetExporterTests
         return names;
     }
 
-    private static async Task<(int[] PacketIds, long[] Timestamps)> _ReadPacketsFile(MemoryExportTarget target, string entry)
+    private static async Task<(int[] PacketIds, long[] Timestamps)> _ReadPacketsFile(MemoryExportTarget target,
+        string entry)
     {
         using MemoryStream stream = new(target.Bytes(entry));
         await using ParquetReader reader = await ParquetReader.CreateAsync(stream);
@@ -781,7 +799,8 @@ internal sealed class ParquetExporterTests
         return values.ToArray();
     }
 
-    private static async Task<string?[]> _ReadNullableStringColumn(MemoryExportTarget target, string entry, string columnName)
+    private static async Task<string?[]> _ReadNullableStringColumn(MemoryExportTarget target, string entry,
+        string columnName)
     {
         using MemoryStream stream = new(target.Bytes(entry));
         await using ParquetReader reader = await ParquetReader.CreateAsync(stream);
@@ -815,9 +834,12 @@ internal sealed class ParquetExporterTests
     }
 
     /// <summary>
-    /// Fills the shared <c>int[]</c> pool with negative values: rents several arrays of every size class a small column read
-    /// can use, fills them with <c>-1</c>, and returns them. Rent and return happen on the calling thread, whose thread-local and
-    /// per-core pool slots the next rent of the same thread takes first, so the call has to run right before the read it
+    /// Fills the shared <c>int[]</c> pool with negative values: rents several arrays of every size class a small column
+    /// read
+    /// can use, fills them with <c>-1</c>, and returns them. Rent and return happen on the calling thread, whose
+    /// thread-local and
+    /// per-core pool slots the next rent of the same thread takes first, so the call has to run right before the read
+    /// it
     /// disturbs (an <see langword="await"/> in between may continue on another thread).
     /// </summary>
     private static void _FillSharedIntPoolWithNegativeValues()
@@ -840,17 +862,23 @@ internal sealed class ParquetExporterTests
     }
 
     /// <summary>
-    /// Reads a required (non-nullable) <c>INT32</c> column of every row group. The buffer is a plain <c>int[]</c>, the same read the
-    /// other tests use for required columns. The nullable-buffer overload (<c>int?[]</c>) must not be used on a required column:
-    /// it rents an uncleared pooled array for the definition levels, a required column has none in the file, and the stale
-    /// content decides which rows read as <see langword="null"/> (see <see cref="RequiredColumnReadIsIndependentOfStalePooledMemory"/>).
+    /// Reads a required (non-nullable) <c>INT32</c> column of every row group. The buffer is a plain <c>int[]</c>, the
+    /// same read the
+    /// other tests use for required columns. The nullable-buffer overload (<c>int?[]</c>) must not be used on a
+    /// required column:
+    /// it rents an uncleared pooled array for the definition levels, a required column has none in the file, and the
+    /// stale
+    /// content decides which rows read as <see langword="null"/> (see
+    /// <see cref="RequiredColumnReadIsIndependentOfStalePooledMemory"/>).
     /// </summary>
     /// <param name="target">Target after the export.</param>
     /// <param name="entry">Entry name of the Parquet file.</param>
     /// <param name="columnName">Name of the required <c>INT32</c> column.</param>
-    /// <param name="beforeEachRead">Optional action that runs right before every row-group read; tests use it to disturb the shared array pool.</param>
+    /// <param name="beforeEachRead">Optional action that runs right before every row-group read; tests use it to
+    /// disturb the shared array pool.</param>
     /// <returns>The values of all row groups in file order.</returns>
-    private static async Task<int[]> _ReadIntColumn(MemoryExportTarget target, string entry, string columnName, Action? beforeEachRead = null)
+    private static async Task<int[]> _ReadIntColumn(MemoryExportTarget target, string entry, string columnName,
+        Action? beforeEachRead = null)
     {
         using MemoryStream stream = new(target.Bytes(entry));
         await using ParquetReader reader = await ParquetReader.CreateAsync(stream);

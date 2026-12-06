@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
-/// <summary>The named contributions and the reasons of <c>plugins.list</c> over REST: the sample plugin's items as an agent reads them,
-/// what the web builder records for app menu entries, status items, and Welcome content, and the start error kept in the reason of
+/// <summary>The named contributions and the reasons of <c>plugins.list</c> over REST: the sample plugin's items as an
+/// agent reads them,
+/// what the web builder records for app menu entries, status items, and Welcome content, and the start error kept in
+/// the reason of
 /// a plugin whose start threw.</summary>
-/// <remarks>Host effect: Contained. The sample runs in the test process; test plugin folders are fresh copies in the test's own
-/// temporary folder. Sync: the descriptions of <c>WebPluginBuilder</c> and <c>BasePluginBuilder</c> (the expected texts below), the
-/// sample plugin (samples/Sample.Application.Plugin/SamplePlugin.cs), and <c>StartFailPlugin</c> and <c>LongReasonPlugin</c> of
+/// <remarks>Host effect: Contained. The sample runs in the test process; test plugin folders are fresh copies in the
+/// test's own
+/// temporary folder.
+/// Sync: the descriptions of <c>WebPluginBuilder</c> and <c>BasePluginBuilder</c> (the expected texts below), the
+/// sample plugin (samples/Sample.Application.Plugin/SamplePlugin.cs), and <c>StartFailPlugin</c> and
+/// <c>LongReasonPlugin</c> of
 /// samples/Sample.Application.TestPlugins.PluginsPage.</remarks>
 [Category("Slow")] // Slow by design: a whole application in process, for the scan and the start of its plugins.
 public sealed class PluginItemsCodeTests
@@ -27,7 +33,8 @@ public sealed class PluginItemsCodeTests
                 throw new InvalidOperationException(body.RootElement.GetRawText());
             }
 
-            return [.. body.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray().Select(static entry => entry.Clone())];
+            return [.. body.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray().Select(static entry => entry
+                .Clone())];
         }
     }
 
@@ -35,13 +42,15 @@ public sealed class PluginItemsCodeTests
     /// <param name="entries">The entries.</param>
     /// <param name="name">The unique name.</param>
     /// <returns>The entry.</returns>
-    private static JsonElement _Entry(JsonElement[] entries, string name) => entries.Single(entry => entry.GetProperty("name").GetString() == name);
+    private static JsonElement _Entry(JsonElement[] entries, string name) => entries.Single(entry => entry.GetProperty(
+        "name").GetString() == name);
 
     /// <summary>The items of an entry as <c>kind|name|description</c>, in list order.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The lines.</returns>
     private static string[] _Lines(JsonElement entry) =>
-        [.. entry.GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("kind").GetString() + "|" + item.GetProperty("name").GetString()
+        [.. entry.GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("kind").GetString() + "|" + item
+            .GetProperty("name").GetString()
             + "|" + item.GetProperty("description").GetString())];
 
     #endregion
@@ -58,10 +67,12 @@ public sealed class PluginItemsCodeTests
         string[] lines = _Lines(entry);
         JsonElement[] items = [.. entry.GetProperty("items").EnumerateArray()];
         string[] counts = [.. entry.GetProperty("contributions").EnumerateArray()
-            .Select(static count => Invariant($"{count.GetProperty("kind").GetString()}={count.GetProperty("count").GetInt32()}"))];
+            .Select(static count => Invariant(
+                $"{count.GetProperty("kind").GetString()}={count.GetProperty("count").GetInt32()}"))];
         string[] countedFromItems = [.. items.GroupBy(static item => item.GetProperty("kind").GetString())
             .Select(static group => Invariant($"{group.Key}={group.Count()}"))];
-        string[] marks = [.. items.Select(static item => string.Join(',', item.GetProperty("untrusted").EnumerateArray().Select(static mark => mark.GetString())))
+        string[] marks = [.. items.Select(static item => string.Join(',', item.GetProperty("untrusted").EnumerateArray().Select(
+            static mark => mark.GetString())))
             .Distinct(StringComparer.Ordinal)];
         string? greet = items.Where(static item => item.GetProperty("name").GetString() == "sampleplugin.greet")
             .Select(static item => item.GetProperty("description").GetString()).SingleOrDefault();
@@ -70,7 +81,8 @@ public sealed class PluginItemsCodeTests
         await Assert.That(lines).Contains("menuentry|Say hello|Say hello: runs the command sampleplugin.hello");
         await Assert.That(lines).Contains("page|sample-plugin|Plugin page");
         await Assert.That(lines).Contains("welcome|PluginWelcome|Content on the Welcome page");
-        // The group holds the greeting and the limit sampleplugin.emitTextSize (the Settings page shows the limit in the Limits group).
+        // The group holds the greeting and the limit sampleplugin.emitTextSize (the Settings page shows the limit in
+        // the Limits group).
         await Assert.That(lines).Contains("settings|sampleplugin|2 settings");
         await Assert.That(greet).StartsWith("Greets the target counter");
         await Assert.That(lines.Count(static line => line.StartsWith("command|sampleplugin.", StringComparison.Ordinal))).IsEqualTo(4);
@@ -85,7 +97,8 @@ public sealed class PluginItemsCodeTests
     [Test]
     public async Task WebBuilderRecordsMenuEntriesStatusItemsAndWelcomeContentWithTheirDescriptions()
     {
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds.AddBuiltIn<ItemsWebPlugin>());
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+            .AddBuiltIn<ItemsWebPlugin>());
         await sample.AcceptLicensesAsync();
 
         JsonElement entry = _Entry(await _EntriesAsync(sample), "test.itemsweb");
@@ -130,8 +143,10 @@ public sealed class PluginItemsCodeTests
     #endregion
 }
 
-/// <summary>A built-in test plugin with every description branch of the web builder: an app menu entry that runs a command (with a
-/// label of its own), one that names an action, one that runs nothing and has a blank label, a status item, and Welcome content twice.</summary>
+/// <summary>A built-in test plugin with every description branch of the web builder: an app menu entry that runs a
+/// command (with a
+/// label of its own), one that names an action, one that runs nothing and has a blank label, a status item, and Welcome
+/// content twice.</summary>
 [PluginEntry("test.itemsweb", "Items Web Plugin", "The web contributions of every description branch.")]
 public sealed class ItemsWebPlugin : ISamplePlugin
 {

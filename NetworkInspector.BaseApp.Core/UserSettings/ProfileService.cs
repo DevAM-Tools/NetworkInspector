@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.UserSettings;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.BaseApp.Core.UserSettings;
 /// <param name="oldName">The profile that was active.</param>
 /// <param name="newName">The profile that is active now.</param>
 /// <param name="discardedPendingKeys">The keys whose pending values were dropped with the old profile.</param>
-public sealed class ProfileChangedEventArgs(string oldName, string newName, IReadOnlyList<string> discardedPendingKeys) : EventArgs
+public sealed class ProfileChangedEventArgs(string oldName, string newName, IReadOnlyList<string> discardedPendingKeys)
+    : EventArgs
 {
     /// <summary>The profile that was active.</summary>
     public string OldName { get; } = oldName;
@@ -14,7 +16,8 @@ public sealed class ProfileChangedEventArgs(string oldName, string newName, IRea
     /// <summary>The profile that is active now.</summary>
     public string NewName { get; } = newName;
 
-    /// <summary>The keys whose pending values were dropped with the old profile; the Settings page names them.</summary>
+    /// <summary>The keys whose pending values were dropped with the old profile; the Settings page names
+    /// them.</summary>
     public IReadOnlyList<string> DiscardedPendingKeys { get; } = discardedPendingKeys;
 }
 
@@ -24,12 +27,15 @@ public sealed class ProfileChangedEventArgs(string oldName, string newName, IRea
 internal sealed record ProfileState(string Name, SettingsManager Manager);
 
 /// <summary>
-/// The profiles of the settings folder and the active one: switch (atomic for readers), create, rename, delete. The active
+/// The profiles of the settings folder and the active one: switch (atomic for readers), create, rename, delete. The
+/// active
 /// profile is remembered in <c>active-profile.txt</c> of the settings root.
 /// </summary>
-/// <remarks>Thread safety: <see cref="Current"/> is one immutable reference published with a volatile write, so a reader that
+/// <remarks>Thread safety: <see cref="Current"/> is one immutable reference published with a volatile write, so a
+/// reader that
 /// takes it once per read never mixes two profiles. Switch, create, rename, and delete are serialized by one
-/// <see cref="SemaphoreSlim"/>: they do file I/O and build a manager, which a <see cref="Lock"/> must not hold, and a second
+/// <see cref="SemaphoreSlim"/>: they do file I/O and build a manager, which a <see cref="Lock"/> must not hold, and a
+/// second
 /// caller waits for the first by design. Events are raised after the semaphore is released.
 /// <para>Invariant: a reader takes <see cref="Current"/> once per read.</para>
 /// <para>Architecture: docs/architecture.md § BaseApp.Core (Flows: profile switch).</para></remarks>
@@ -41,7 +47,8 @@ public sealed class ProfileService
     /// <summary>The file of the active profile in the settings root.</summary>
     internal const string ActiveFileName = "active-profile.txt";
 
-    /// <summary>UTF-8 without a byte order mark: the reader trims white space only, and U+FEFF is none, so a mark would make the
+    /// <summary>UTF-8 without a byte order mark: the reader trims white space only, and U+FEFF is none, so a mark would
+    /// make the
     /// stored name invalid on the next start.</summary>
     private static readonly UTF8Encoding _NoMark = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -63,7 +70,8 @@ public sealed class ProfileService
     /// <summary>Where warnings and throwing handlers are reported.</summary>
     private readonly IMessageSink _Messages;
 
-    /// <summary>Serializes the operations; see the remarks of the type. Created by <see cref="TryOpen"/> and owned by this service,
+    /// <summary>Serializes the operations; see the remarks of the type. Created by <see cref="TryOpen"/> and owned by
+    /// this service,
     /// which releases it in <see cref="Dispose"/> (the composition's last shutdown stage).</summary>
     private readonly SemaphoreSlim _Operation;
 
@@ -77,7 +85,8 @@ public sealed class ProfileService
     /// <param name="messages">The message sink.</param>
     /// <param name="current">The opened active profile.</param>
     /// <param name="operation">The semaphore of the operations, initial count 1.</param>
-    private ProfileService(string folder, SettingsStorageLayout layout, ProfileOpener opener, IMessageSink messages, ProfileState current,
+    private ProfileService(string folder, SettingsStorageLayout layout, ProfileOpener opener, IMessageSink messages,
+        ProfileState current,
         SemaphoreSlim operation)
     {
         _Operation = operation;
@@ -112,13 +121,17 @@ public sealed class ProfileService
     /// <param name="messages">The message sink.</param>
     /// <param name="requested">The <c>--profile</c> name, or null.</param>
     /// <param name="service">The service when the method returns <see langword="true"/>.</param>
-    /// <param name="problem">The refusal of the start: a missing requested profile or a refused run override (exit 2), or a
+    /// <param name="problem">The refusal of the start: a missing requested profile or a refused run override (exit 2),
+    /// or a
     /// profile that cannot be created or read (exit 1).</param>
-    /// <param name="exitCode">2 for a usage error, 1 otherwise; 0 when the method returns <see langword="true"/>.</param>
+    /// <param name="exitCode">2 for a usage error, 1 otherwise; 0 when the method returns
+    /// <see langword="true"/>.</param>
     /// <returns><see langword="false"/> when the start is refused.</returns>
-    /// <remarks>A damaged, empty, or stale <c>active-profile.txt</c> falls back to <c>default</c> with one Warning naming the
+    /// <remarks>A damaged, empty, or stale <c>active-profile.txt</c> falls back to <c>default</c> with one Warning
+    /// naming the
     /// file, and the file is rewritten. A <c>--profile</c> choice is not stored.</remarks>
-    internal static bool TryOpen(string folder, SettingsStorageLayout layout, ProfileOpener opener, IMessageSink messages, string? requested,
+    internal static bool TryOpen(string folder, SettingsStorageLayout layout, ProfileOpener opener,
+        IMessageSink messages, string? requested,
         [NotNullWhen(true)] out ProfileService? service, [NotNullWhen(false)] out string? problem, out int exitCode)
     {
         service = null;
@@ -142,7 +155,8 @@ public sealed class ProfileService
 
         // The default profile is created when missing, so exactly one profile is always active.
         if (_IsDefault(name) && !SettingsProfiles.Exists(folder, layout, SettingsProfiles.DefaultProfile)
-            && !SettingsProfiles.TryCreate(folder, layout, SettingsProfiles.DefaultProfile, null, out string? createProblem))
+            && !SettingsProfiles.TryCreate(folder, layout, SettingsProfiles.DefaultProfile, null,
+                out string? createProblem))
         {
             problem = Invariant($"The profile {SettingsProfiles.DefaultProfile} cannot be created: {createProblem}");
             exitCode = 1;
@@ -157,11 +171,13 @@ public sealed class ProfileService
         }
 
         exitCode = 0;
-        service = new ProfileService(folder, layout, opener, messages, new ProfileState(name, manager), new SemaphoreSlim(1, 1));
+        service = new ProfileService(folder, layout, opener, messages, new ProfileState(name, manager),
+            new SemaphoreSlim(1, 1));
         return true;
     }
 
-    /// <summary>Reads the active profile name; a missing file is created with <c>default</c>; any damage falls back to <c>default</c>
+    /// <summary>Reads the active profile name; a missing file is created with <c>default</c>; any damage falls back to
+    /// <c>default</c>
     /// with one Warning and a rewritten file.</summary>
     /// <param name="folder">The settings root.</param>
     /// <param name="layout">The layout.</param>
@@ -172,14 +188,16 @@ public sealed class ProfileService
         string path = Path.Combine(folder, ActiveFileName);
         if (!File.Exists(path))
         {
-            // A fresh settings root: the file is created, so the active profile is always written down (an agent can read it).
+            // A fresh settings root: the file is created, so the active profile is always written down (an agent can
+            // read it).
             _WriteActive(folder, SettingsProfiles.DefaultProfile, messages);
             return SettingsProfiles.DefaultProfile;
         }
 
         string? text = _TryReadSmall(path);
         // default needs no folder yet: the start creates it right after.
-        if (text is not null && ProfileNames.TryValidate(text, layout, out _) && (_IsDefault(text) || SettingsProfiles.Exists(folder, layout, text)))
+        if (text is not null && ProfileNames.TryValidate(text, layout, out _) && (_IsDefault(text) || SettingsProfiles
+            .Exists(folder, layout, text)))
         {
             return text;
         }
@@ -196,8 +214,10 @@ public sealed class ProfileService
     /// <summary>Reads at most <see cref="_MaxActiveFileBytes"/> bytes as UTF-8, trimmed.</summary>
     /// <param name="path">The file.</param>
     /// <returns>The text, or null when unreadable or longer than the bound.</returns>
-    /// <remarks>Security: the file is read bounded into a stack buffer. Threat: a huge or hostile file in the settings root.
-    /// Rejected: <c>File.ReadAllText</c> (unbounded). Residual risk: none; a longer file is treated as damaged.</remarks>
+    /// <remarks>Security: the file is read bounded into a stack buffer. Threat: a huge or hostile file in the settings
+    /// root.
+    /// Rejected: <c>File.ReadAllText</c> (unbounded). Residual risk: none; a longer file is treated as
+    /// damaged.</remarks>
     private static string? _TryReadSmall(string path)
     {
         try
@@ -243,7 +263,8 @@ public sealed class ProfileService
     /// <summary>Whether a name is the default profile (ignoring case, as profile names compare).</summary>
     /// <param name="name">The name.</param>
     /// <returns><see langword="true"/> for <c>default</c>.</returns>
-    private static bool _IsDefault(string name) => string.Equals(name, SettingsProfiles.DefaultProfile, StringComparison.OrdinalIgnoreCase);
+    private static bool _IsDefault(string name) => string.Equals(name, SettingsProfiles.DefaultProfile, StringComparison
+        .OrdinalIgnoreCase);
 
     /// <summary>The listed spelling of an existing profile name.</summary>
     /// <param name="folder">The settings root.</param>
@@ -252,7 +273,8 @@ public sealed class ProfileService
     /// <returns>The listed name, or <paramref name="name"/>.</returns>
     private static string _Canonical(string folder, SettingsStorageLayout layout, string name)
     {
-        string? listed = SettingsProfiles.List(folder, layout).FirstOrDefault(listed => string.Equals(listed, name, StringComparison.OrdinalIgnoreCase));
+        string? listed = SettingsProfiles.List(folder, layout).FirstOrDefault(listed => string.Equals(listed, name,
+            StringComparison.OrdinalIgnoreCase));
         if (listed is not null)
         {
             return listed;
@@ -269,7 +291,8 @@ public sealed class ProfileService
     /// <returns>A new list.</returns>
     public IReadOnlyList<string> List() => SettingsProfiles.List(_Folder, _Layout);
 
-    /// <summary>Makes another profile active: its manager is opened fully first, then published at once; the pending values of
+    /// <summary>Makes another profile active: its manager is opened fully first, then published at once; the pending
+    /// values of
     /// the old profile are discarded.</summary>
     /// <param name="name">The profile name.</param>
     /// <param name="problem"><c>Profile '{name}' does not exist.</c> or why it cannot be opened.</param>
@@ -302,7 +325,8 @@ public sealed class ProfileService
                 return false;
             }
 
-            string[] discarded = [.. old.Manager.AllSettings.Where(static setting => setting.IsDirty).Select(static setting => setting.Name)];
+            string[] discarded = [.. old.Manager.AllSettings.Where(static setting => setting.IsDirty).Select(
+                static setting => setting.Name)];
             Volatile.Write(ref _Current, new ProfileState(canonical, manager));
             _WriteActive(_Folder, canonical, _Messages);
             changed = new ProfileChangedEventArgs(old.Name, canonical, discarded);
@@ -321,7 +345,8 @@ public sealed class ProfileService
     /// <summary>Creates a profile, empty or as a copy.</summary>
     /// <param name="name">The new name.</param>
     /// <param name="copyFrom">The profile to copy, or null.</param>
-    /// <param name="problem"><c>Profile name '{name}': {rule}.</c> (no folder created), or the library's sentence.</param>
+    /// <param name="problem"><c>Profile name '{name}': {rule}.</c> (no folder created), or the library's
+    /// sentence.</param>
     /// <returns><see langword="true"/> when the profile exists now.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
     public bool TryCreate(string name, string? copyFrom, [NotNullWhen(false)] out string? problem)
@@ -360,14 +385,16 @@ public sealed class ProfileService
         _Operation.Wait();
         try
         {
-            // Renaming the active profile is refused first: the simplest rule that keeps the open manager and its folder together.
+            // Renaming the active profile is refused first: the simplest rule that keeps the open manager and its
+            // folder together.
             if (string.Equals(Current.Name, oldName, StringComparison.OrdinalIgnoreCase))
             {
                 problem = Invariant($"Profile '{StrictParameters.Clip(oldName)}' is active; switch to another profile first.");
                 return false;
             }
 
-            renamed = _CheckName(newName, out problem) && SettingsProfiles.TryRename(_Folder, _Layout, oldName, newName, out problem);
+            renamed = _CheckName(newName, out problem) && SettingsProfiles.TryRename(_Folder, _Layout, oldName, newName,
+                out problem);
         }
         finally
         {
@@ -422,9 +449,12 @@ public sealed class ProfileService
     /// <returns><see langword="true"/> when acceptable.</returns>
     private bool _CheckName(string name, [NotNullWhen(false)] out string? problem)
     {
-        // Security: a profile name becomes a folder name; the library's allow-list refuses separators, traversal, device names,
-        // and reserved folders. Threat: path traversal or a name Windows cannot open. Rejected: sanitizing the name (the person
-        // would get another folder than asked). Residual risk: none known; the library is the one rule for every caller.
+        // Security: a profile name becomes a folder name; the library's allow-list refuses separators, traversal,
+        // device names,
+        // and reserved folders. Threat: path traversal or a name Windows cannot open. Rejected: sanitizing the name
+        // (the person
+        // would get another folder than asked). Residual risk: none known; the library is the one rule for every
+        // caller.
         if (!ProfileNames.TryValidate(name, _Layout, out string? rule))
         {
             problem = Invariant($"Profile name '{StrictParameters.Clip(name)}': {rule}.");
@@ -456,7 +486,8 @@ public sealed class ProfileService
 
 /// <summary>
 /// Opens the settings manager of one profile: base profile settings, the profile declarations of the application and of
-/// committed plugins, the load (warnings become Warnings), the check of stored values against the value rules, then the run
+/// committed plugins, the load (warnings become Warnings), the check of stored values against the value rules, then the
+/// run
 /// overrides of the profile scope. Thread-safe when the declarations are (they are read as a snapshot).
 /// </summary>
 /// <param name="folder">The settings root.</param>
@@ -466,7 +497,8 @@ public sealed class ProfileService
 /// <param name="rules">The value rules.</param>
 /// <param name="overrides">The run overrides.</param>
 /// <param name="messages">The sink of the Warnings.</param>
-internal sealed class ProfileOpener(string folder, SettingsStorageLayout layout, Func<SettingsLimitValues> limits, SettingsDeclarations declarations,
+internal sealed class ProfileOpener(string folder, SettingsStorageLayout layout, Func<SettingsLimitValues> limits,
+    SettingsDeclarations declarations,
     ValueRules rules, RunOverrides overrides, IMessageSink messages)
 {
     /// <summary>Opens one profile's manager.</summary>
@@ -475,7 +507,8 @@ internal sealed class ProfileOpener(string folder, SettingsStorageLayout layout,
     /// <param name="problem">A refused run override (exit 2 at the start) or a profile that cannot be read.</param>
     /// <param name="usage">Whether the refusal is a refused run override (a usage error).</param>
     /// <returns><see langword="false"/> when the profile cannot be used.</returns>
-    internal bool TryOpen(string name, [NotNullWhen(true)] out SettingsManager? manager, [NotNullWhen(false)] out string? problem, out bool usage)
+    internal bool TryOpen(string name, [NotNullWhen(true)] out SettingsManager? manager, [NotNullWhen(
+        false)] out string? problem, out bool usage)
     {
         manager = null;
         usage = false;
@@ -487,7 +520,8 @@ internal sealed class ProfileOpener(string folder, SettingsStorageLayout layout,
             declarations.RunOn(SettingScopeId.Profile, opened);
             foreach (SettingsLoadWarning warning in opened.Load())
             {
-                messages.Emit(MessageType.Warning, "settings", Invariant($"{name}: {warning.GroupName}/{warning.SettingName}: {warning.Message}"));
+                messages.Emit(MessageType.Warning, "settings", Invariant(
+                    $"{name}: {warning.GroupName}/{warning.SettingName}: {warning.Message}"));
             }
         }
         catch (PersistenceSettingsException exception)
@@ -497,7 +531,8 @@ internal sealed class ProfileOpener(string folder, SettingsStorageLayout layout,
             return false;
         }
 
-        // (1) Stored values the rules refuse go back to their default in memory, said once each; before the overrides, so an
+        // (1) Stored values the rules refuse go back to their default in memory, said once each; before the overrides,
+        // so an
         // override is never taken for a stored value.
         foreach (Setting setting in opened.AllSettings)
         {

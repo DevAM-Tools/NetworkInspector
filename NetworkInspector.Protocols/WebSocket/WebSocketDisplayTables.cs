@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.WebSocket;
 
@@ -10,7 +11,8 @@ internal static class WebSocketDisplayTables
 {
     #region Opcodes — 16-entry table
 
-    // The opcode is a 4-bit value, so the whole domain (0..15) is tabulated and the lookup never allocates; reserved values
+    // The opcode is a 4-bit value, so the whole domain (0..15) is tabulated and the lookup never allocates; reserved
+    // values
     // show their hex number only.
     private static readonly string[] _OpcodeDisplayText =
     [
@@ -41,7 +43,8 @@ internal static class WebSocketDisplayTables
 
     /// <summary>
     /// Returns display text for a WebSocket close status code (RFC 6455 Section 7.4.1; 1012 to 1014 are IANA
-    /// registrations). Codes 1005, 1006 and 1015 are reserved for local use and must not be sent in a close frame, so seeing
+    /// registrations). Codes 1005, 1006 and 1015 are reserved for local use and must not be sent in a close frame, so
+    /// seeing
     /// one on the wire indicates a non-conforming peer. Unknown codes (including application codes in the
     /// 3000-4999 ranges) print as their decimal number, which allocates one string.
     /// </summary>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -21,7 +22,8 @@ internal sealed class BlfCompressionTests
 {
     #region Helpers
 
-    private static readonly byte[] _CanFrame = TestFrames.BuildSocketCanClassic(0x123, [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
+    private static readonly byte[] _CanFrame = TestFrames.BuildSocketCanClassic(0x123, [0x11, 0x22, 0x33, 0x44, 0x55,
+        0x66, 0x77, 0x88]);
 
     /// <summary>
     /// Builds an inner generator with <paramref name="count"/> identical CAN frames.
@@ -87,7 +89,8 @@ internal sealed class BlfCompressionTests
 
     /// <summary>
     /// CompressionNone copies the compressed span into a new array byte-for-byte;
-    /// <paramref name="uncompressedSize"/> must equal the payload length for the None path (a mismatch is a BlfException).
+    /// <paramref name="uncompressedSize"/> must equal the payload length for the None path (a mismatch is a
+    /// BlfException).
     /// </summary>
     [Test]
     public async Task Decompress_None_CopiesDataExactly()
@@ -719,7 +722,8 @@ internal sealed class BlfCompressionTests
             .Build();
 
         using BlfStreamSource source = BlfStreamSource.FromStream(
-            new MemoryStream(blfData), "test.blf", options: new BlfSourceOptions { MaxUncompressedContainerSize = 1024 * 1024 });
+            new MemoryStream(blfData), "test.blf", options: new BlfSourceOptions { MaxUncompressedContainerSize = 1024
+                * 1024 });
         SourceTestFixture.InitializeAndStartSource(source);
 
         List<Frame> frames = _ReadAll(source);
@@ -747,12 +751,14 @@ internal sealed class BlfCompressionTests
         using BlfStreamSource configured = BlfStreamSource.FromStream(
             new MemoryStream([]),
             "test.blf",
-            options: new BlfSourceOptions { MaxUncompressedContainerSize = 4096, ErrorTolerance = ErrorToleranceMode.Strict });
+            options: new BlfSourceOptions { MaxUncompressedContainerSize = 4096, ErrorTolerance = ErrorToleranceMode
+                .Strict });
         using BlfStreamSource defaults = _CreateStreamSource([]);
 
         await Assert.That(configured.MaxUncompressedContainerSize).IsEqualTo(4096L);
         await Assert.That(configured.ErrorTolerance).IsEqualTo(ErrorToleranceMode.Strict);
-        await Assert.That(defaults.MaxUncompressedContainerSize).IsEqualTo(BlfSourceOptions.DefaultMaxUncompressedContainerSize);
+        await Assert.That(defaults.MaxUncompressedContainerSize).IsEqualTo(BlfSourceOptions
+            .DefaultMaxUncompressedContainerSize);
         await Assert.That(defaults.ErrorTolerance).IsEqualTo(ErrorToleranceMode.Tolerant);
     }
 
@@ -852,7 +858,8 @@ internal sealed class BlfCompressionTests
             deflate.Write([1, 2, 3]);
         }
         byte[] bytes = compressed.ToArray();
-        await Assert.That(() => BlfContainer.Decompress(bytes, BlfConstants.CompressionZlib, (uint)declared)).Throws<BlfException>();
+        await Assert.That(() => BlfContainer.Decompress(bytes, BlfConstants.CompressionZlib, (uint)declared))
+            .Throws<BlfException>();
     }
 
 }

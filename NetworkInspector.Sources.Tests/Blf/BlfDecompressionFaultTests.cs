@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -12,7 +13,8 @@ internal sealed class BlfDecompressionFaultTests
 {
     private static readonly TimeSpan _Bound = TimeSpan.FromSeconds(30);
 
-    private static readonly byte[] _CanFrame = TestFrames.BuildSocketCanClassic(0x123, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
+    private static readonly byte[] _CanFrame = TestFrames.BuildSocketCanClassic(0x123, [0x01, 0x02, 0x03, 0x04, 0x05,
+        0x06, 0x07, 0x08]);
 
     private static byte[] _BuildFile()
     {
@@ -45,7 +47,8 @@ internal sealed class BlfDecompressionFaultTests
 
     private static BlfSource _OpenWithBrokenSemaphore()
     {
-        BlfSource source = BlfSource.FromData(_BuildFile(), "fault.blf", new BlfSourceOptions { ScanMode = ScanMode.Full, CacheBudget = 0 });
+        BlfSource source = BlfSource.FromData(_BuildFile(), "fault.blf", new BlfSourceOptions { ScanMode = ScanMode.Full,
+            CacheBudget = 0 });
         SourceTestFixture.InitializeAndStartSource(source);
         _Field<BlfSource.DecompressionGate>(source, "_DecompressionSemaphore").Close();
         return source;
@@ -54,7 +57,8 @@ internal sealed class BlfDecompressionFaultTests
     [Test]
     public async Task LazyScanUsesTheSourceDecompressionGate()
     {
-        using BlfSource source = BlfSource.FromData(_BuildFile(), "lazy.blf", new BlfSourceOptions { ScanMode = ScanMode.Lazy });
+        using BlfSource source = BlfSource.FromData(_BuildFile(), "lazy.blf", new BlfSourceOptions { ScanMode = ScanMode
+            .Lazy });
         SourceTestFixture.InitializeAndStartSource(source);
         _Field<BlfSource.DecompressionGate>(source, "_DecompressionSemaphore").Close();
 

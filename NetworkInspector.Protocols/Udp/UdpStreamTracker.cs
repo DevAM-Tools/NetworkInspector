@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Udp;
 
@@ -22,13 +23,18 @@ namespace NetworkInspector.Protocols.Udp;
 /// </para>
 /// <para>
 /// <b>Thread safety:</b> not thread-safe. The tracker is mutated only by the ordered first-parse path of
-/// <see cref="UdpProtocol"/> (serialized by the session); replays read the recorded stream index instead and never call it.
+/// <see cref="UdpProtocol"/> (serialized by the session); replays read the recorded stream index instead and never call
+/// it.
 /// </para>
 /// <para>
-/// <b>Limit:</b> the dictionary gets one entry per distinct 4-tuple for the lifetime of the protocol instance, capped by the
-/// caller through the <c>maxStreams</c> argument of <see cref="TryGetOrCreateStreamIndex"/> (the <c>udp.max_tracked_streams</c>
-/// setting, like <c>tcp.max_tracked_streams</c> for TCP). Threat: a scan or flood of distinct UDP tuples would otherwise grow
-/// this table, which lives as long as the protocol instance, without bound. A new tuple beyond the cap gets no stream; tuples
+/// <b>Limit:</b> the dictionary gets one entry per distinct 4-tuple for the lifetime of the protocol instance, capped
+/// by the
+/// caller through the <c>maxStreams</c> argument of <see cref="TryGetOrCreateStreamIndex"/> (the
+/// <c>udp.max_tracked_streams</c>
+/// setting, like <c>tcp.max_tracked_streams</c> for TCP). Threat: a scan or flood of distinct UDP tuples would
+/// otherwise grow
+/// this table, which lives as long as the protocol instance, without bound. A new tuple beyond the cap gets no stream;
+/// tuples
 /// that are already tracked keep their index.
 /// </para>
 /// </summary>
@@ -65,12 +71,15 @@ internal sealed class UdpStreamTracker
     /// </summary>
     /// <param name="key">Normalized UDP connection key.</param>
     /// <param name="maxStreams">
-    /// Upper bound for the number of tracked conversations (trust-boundary limit against memory exhaustion by a flood of
-    /// distinct tuples; set by the caller from the <c>udp.max_tracked_streams</c> setting). Reaching it is an expected failure
+    /// Upper bound for the number of tracked conversations (trust-boundary limit against memory exhaustion by a flood
+    /// of
+    /// distinct tuples; set by the caller from the <c>udp.max_tracked_streams</c> setting). Reaching it is an expected
+    /// failure
     /// that the caller reports, not an exception; tracked conversations keep working.
     /// </param>
     /// <param name="streamIndex">The stream index on success; 0 when the limit is reached.</param>
-    /// <returns><see langword="true"/> when a stream index is available; <see langword="false"/> for a new key at the limit.</returns>
+    /// <returns><see langword="true"/> when a stream index is available; <see langword="false"/> for a new key at the
+    /// limit.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryGetOrCreateStreamIndex(in UdpConnectionKey key, int maxStreams, out uint streamIndex)
     {
@@ -98,9 +107,12 @@ internal sealed class UdpStreamTracker
             }
         }
 
-        // Cache miss — fall through to dictionary. A key never seen before gets the next index; indices are never reused
-        // or removed, so a stream index identifies one conversation for the whole session. A new key is refused beyond the
-        // limit; the check sits after the lookups so conversations that are already tracked keep their index when the table
+        // Cache miss — fall through to dictionary. A key never seen before gets the next index; indices are never
+        // reused
+        // or removed, so a stream index identifies one conversation for the whole session. A new key is refused beyond
+        // the
+        // limit; the check sits after the lookups so conversations that are already tracked keep their index when the
+        // table
         // is full, and no index is consumed by a refusal.
         uint index;
         if (_Streams.TryGetValue(key, out uint existingIndex))
@@ -118,7 +130,8 @@ internal sealed class UdpStreamTracker
             _Streams[key] = index;
         }
 
-        // Insert at MRU position [0] — shift existing entries toward LRU; when the cache is full the LRU entry (last slot)
+        // Insert at MRU position [0] — shift existing entries toward LRU; when the cache is full the LRU entry (last
+        // slot)
         // falls out, which is harmless because the dictionary still holds it.
         // Only runs on cache miss, so the shift cost is amortized.
         int shiftCount = Math.Min(_CacheCount, _CacheSize - 1);
@@ -162,7 +175,8 @@ internal sealed class UdpStreamTracker
 /// </summary>
 internal readonly struct UdpConnectionKey : IEquatable<UdpConnectionKey>
 {
-    // Immutable value type, hence safe to share between threads. The normalization in the constructor (lower pair first,
+    // Immutable value type, hence safe to share between threads. The normalization in the constructor (lower pair
+    // first,
     // ports as tie-breaker) makes both directions of a conversation produce an identical key; the direction itself is
     // not part of the key.
 

@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Blf;
 
 /// <summary>
-/// The write modes of the BLF exporter: a writer thread compresses (zlib) and writes the containers in background mode, the
-/// caller's thread does it in synchronous mode. Both must produce the same file; the container size is configurable inside a
-/// documented range; the caller's stream must hold the complete, patched file when <c>OnFinish</c> returns; a stream that fails
+/// The write modes of the BLF exporter: a writer thread compresses (zlib) and writes the containers in background mode,
+/// the
+/// caller's thread does it in synchronous mode. Both must produce the same file; the container size is configurable
+/// inside a
+/// documented range; the caller's stream must hold the complete, patched file when <c>OnFinish</c> returns; a stream
+/// that fails
 /// must be reported as a lost container.
 /// </summary>
 [Category("Slow")]
@@ -63,7 +67,8 @@ internal sealed class BlfWriterThreadTests
         exporter.OnFinish();
         byte[] file = stream.ToArray();
 
-        // The header was patched after the last container: the object count of the LOGG header is not the placeholder 0, and the
+        // The header was patched after the last container: the object count of the LOGG header is not the placeholder
+        // 0, and the
         // stored file length equals the stream length.
         uint objectCount = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(32, 4));
         ulong storedLength = BinaryPrimitives.ReadUInt64LittleEndian(file.AsSpan(16, 8));
@@ -121,7 +126,8 @@ internal sealed class BlfWriterThreadTests
 
         exporter.OnFinish();
 
-        // The first write is the file header, the second the first container's header (fails): its frames are skipped, the
+        // The first write is the file header, the second the first container's header (fails): its frames are skipped,
+        // the
         // others are written.
         await Assert.That(exporter.SkippedCount).IsGreaterThan(0);
         await Assert.That(exporter.WrittenCount + exporter.SkippedCount).IsEqualTo(3000);
@@ -141,7 +147,8 @@ internal sealed class BlfWriterThreadTests
             .Build();
         exporter.ErrorTolerance = ErrorToleranceMode.Strict;
 
-        // The first container is written (and fails) inside the OnFrame call that completes it. That very call must stop the driver.
+        // The first container is written (and fails) inside the OnFrame call that completes it. That very call must
+        // stop the driver.
         int stoppedAt = -1;
         bool stoppedWithError = false;
         for (int index = 0; index < frames.Length; index++)
@@ -172,7 +179,8 @@ internal sealed class BlfWriterThreadTests
         {
             // An accepted size must yield a working exporter: one frame goes in and is counted as written.
             using MemoryStream stream = new();
-            using BlfExporter exporter = BlfExporter.CreateBuilder().ToStream(stream).WithMaxContainerSize(bytes).Build();
+            using BlfExporter exporter = BlfExporter.CreateBuilder().ToStream(stream).WithMaxContainerSize(bytes)
+                .Build();
             exporter.OnFrame(PacketGenerators.CreateEthernetFrames(1)[0]);
             exporter.OnFinish();
 
@@ -214,6 +222,7 @@ internal sealed class BlfWriterThreadTests
     [Test]
     public async Task WriteModeMustBeDefined()
     {
-        await Assert.That(() => BlfExporter.CreateBuilder().WithWriteMode((ExportWriteMode)9)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => BlfExporter.CreateBuilder().WithWriteMode((ExportWriteMode)9))
+            .Throws<ArgumentOutOfRangeException>();
     }
 }

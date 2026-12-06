@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
@@ -105,10 +106,12 @@ public sealed class SyntheticRowSourceTests
         Sample.Application.Lists.SyntheticRowSource source = new(new RecordingSink());
         source.SetCount(count);
         List<string> wrong = [];
-        foreach (Sample.Application.Lists.SyntheticSort sort in Enum.GetValues<Sample.Application.Lists.SyntheticSort>())
+        foreach (Sample.Application.Lists.SyntheticSort sort in Enum
+            .GetValues<Sample.Application.Lists.SyntheticSort>())
         {
             source.SetSort(sort);
-            foreach (long row in new[] { 0, 1, count / 2, count - 2, count - 1 }.Where(r => r >= 0 && r < count).Distinct())
+            foreach (long row in new[] { 0, 1, count / 2, count - 2, count - 1 }.Where(r => r >= 0 && r < count)
+                .Distinct())
             {
                 Sample.Application.Lists.SampleRow[] one = new Sample.Application.Lists.SampleRow[1];
                 _ = await source.ReadAsync(row, one, CancellationToken.None);
@@ -135,7 +138,8 @@ public sealed class SyntheticRowSourceTests
         await Assert.That(before).IsEqualTo(10);
         await Assert.That(after).IsEqualTo(10);
         await Assert.That(async () => await source.ReadAsync(95, ten, CancellationToken.None)).Throws<IOException>();
-        await Assert.That(async () => await source.ReadAsync(109, ten.AsMemory(0, 1), CancellationToken.None)).Throws<IOException>();
+        await Assert.That(async () => await source.ReadAsync(109, ten.AsMemory(0, 1), CancellationToken.None))
+            .Throws<IOException>();
         await Assert.That(source.Generation).IsEqualTo(0);
     }
 }

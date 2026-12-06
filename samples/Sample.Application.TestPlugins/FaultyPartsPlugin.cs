@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins;
 
 /// <summary>The empty state of the faulty widgets.</summary>
 public sealed record FaultyWidgetState;
 
-/// <summary>A test plugin whose parts fail on purpose: a page that throws, a status item that throws, a command that never returns,
-/// a widget that throws on its first render, a widget one of whose header tools throws in its state check, and a blocked widget.
+/// <summary>A test plugin whose parts fail on purpose: a page that throws, a status item that throws, a command that
+/// never returns,
+/// a widget that throws on its first render, a widget one of whose header tools throws in its state check, and a
+/// blocked widget.
 /// The shell, the dashboard, and the command queues of others must keep working.</summary>
 [PluginEntry("testplugins.faulty", "Faulty Parts Plugin", "Parts that fail on purpose.")]
 public sealed class FaultyPartsPlugin : ISamplePlugin
@@ -19,7 +22,8 @@ public sealed class FaultyPartsPlugin : ISamplePlugin
     {
         ArgumentNullException.ThrowIfNull(builder);
         string owner = builder.Plugin.UiName;
-        builder.AddPage<FaultyPage>(new PageDeclaration("faulty.page", LocalText.Fixed("Faulty page"), Icons.Warning, MenuPlace.Application, 410,
+        builder.AddPage<FaultyPage>(new PageDeclaration("faulty.page", LocalText.Fixed("Faulty page"), Icons.Warning, MenuPlace.Application,
+            410,
             ReachableBeforeAcceptance: false, ParametersType: null, builder.Plugin.Name));
         _ = builder.AddStatusItem("faulty.status", 60, static () => throw new InvalidOperationException("The faulty status item failed on purpose."));
         builder.AddCommand(Hang, static async (_, context) =>
@@ -31,7 +35,8 @@ public sealed class FaultyPartsPlugin : ISamplePlugin
             16, new(), owner));
         builder.AddWidget<FailingHeaderWidget, FaultyWidgetState>(new WidgetType<FaultyWidgetState>("faulty.failingheader",
             LocalText.Fixed("Failing header widget"), 16, new(), owner));
-        builder.AddWidget<BlockedWidget, FaultyWidgetState>(new WidgetType<FaultyWidgetState>("faulty.blocked", LocalText.Fixed("Blocked widget"), 16,
+        builder.AddWidget<BlockedWidget, FaultyWidgetState>(new WidgetType<FaultyWidgetState>("faulty.blocked", LocalText.Fixed("Blocked widget"),
+            16,
             new(), owner));
     }
 }
@@ -67,8 +72,11 @@ public partial class FailingWidget
     }
 }
 
-/// <summary>The widget with a healthy body and two header tools: one writes a status line, the state check of the other throws on
-/// every render, so the frame leaves that tool out with one Error. Sync: WidgetFrameJourneyTests (the ids, the tooltip, the status).</summary>
+/// <summary>The widget with a healthy body and two header tools: one writes a status line, the state check of the other
+/// throws on
+/// every render, so the frame leaves that tool out with one Error.
+/// Sync: WidgetFrameJourneyTests (the ids, the tooltip, the status).
+/// </summary>
 public partial class FailingHeaderWidget
 {
     /// <inheritdoc/>

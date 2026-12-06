@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
 /// <summary>The error boundary of one welcome or about item: a throwing item is left out in every window, with one
 /// Error message per item and run that names it. Not meant for direct use: the shell renders it.</summary>
-/// <remarks>The failed set lives in the shell contributions, so a second window skips the item without rendering it and the Error is
+/// <remarks>The failed set lives in the shell contributions, so a second window skips the item without rendering it and
+/// the Error is
 /// not repeated on each render.</remarks>
 public sealed class ContributionBoundary : ErrorBoundaryBase
 {
@@ -32,7 +34,8 @@ public sealed class ContributionBoundary : ErrorBoundaryBase
     [Inject]
     private CoreComposition _Composition { get; set; } = null!;
 
-    /// <summary>The message text of an exception, or a fixed text when its getter throws (a hostile exception type).</summary>
+    /// <summary>The message text of an exception, or a fixed text when its getter throws (a hostile exception
+    /// type).</summary>
     /// <param name="exception">The exception.</param>
     /// <returns>The text.</returns>
     internal static string SafeMessage(Exception exception)
@@ -77,7 +80,8 @@ public sealed class ContributionBoundary : ErrorBoundaryBase
     {
         if (_Web.Shell.TryMarkFailed(ItemId))
         {
-            _Composition.Messages.Emit(MessageType.Error, OwnerName, Invariant($"{Kind} {ItemId} failed: {SafeMessage(exception)}"), exception);
+            _Composition.Messages.Emit(MessageType.Error, OwnerName, Invariant(
+                $"{Kind} {ItemId} failed: {SafeMessage(exception)}"), exception);
         }
 
         return Task.CompletedTask;

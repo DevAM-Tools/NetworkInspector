@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using ParserDispatchBinding = NetworkInspector.Protocols.SignalMessage.DispatchBinding;
 
@@ -96,7 +97,8 @@ internal static class SignalMessageConfigBridge
     /// <summary>Returns the parser's JSON <c>value_type</c> of a layout encoding.</summary>
     /// <param name="encoding">How the layout signal carries its value.</param>
     /// <returns>Null for layouts using the unsigned default, otherwise <c>signed</c> or <c>float</c>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="encoding"/> is not a defined member (a bug).</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="encoding"/> is not a defined member (a
+    /// bug).</exception>
     private static string? _ValueTypeName(SignalValueEncoding encoding) => encoding switch
     {
         SignalValueEncoding.Unsigned => null,

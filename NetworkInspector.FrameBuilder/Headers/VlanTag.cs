@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Headers;
 
@@ -66,10 +67,12 @@ internal readonly struct VlanTag
         ArgumentOutOfRangeException.ThrowIfGreaterThan(dei, (byte)1, nameof(dei));
     }
 
-    /// <summary>Writes the 4 tag bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
+    /// <summary>Writes the 4 tag bytes in network order; <see langword="false"/> and 0 when the destination is
+    /// shorter.</summary>
     /// <remarks>
     /// Perf: one length check, then fixed-offset big-endian stores on an exact-size slice, so the JIT
-    /// drops the per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
+    /// drops the per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it
+    /// fails.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryWrite(Span<byte> destination, out int bytesWritten)

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Generators;
 
@@ -94,7 +95,8 @@ internal static class PacketGenerators
         TestHarness.CreateFrame(
             id, (long)id * 1_000_000, FrameGenerators.BuildIpInIpUdpFrame(0x0A000001, 0xC0A80001));
 
-    /// <summary>Creates a classic SocketCAN frame (id 0x123, 8 data bytes): a packet without any <c>ip.src</c>.</summary>
+    /// <summary>Creates a classic SocketCAN frame (id 0x123, 8 data bytes): a packet without any
+    /// <c>ip.src</c>.</summary>
     /// <param name="id">Frame id; the timestamp is one millisecond per id.</param>
     internal static Frame CreateCanFrame(int id = 0)
     {
@@ -105,7 +107,8 @@ internal static class PacketGenerators
     }
 
     /// <summary>
-    /// Creates frames in the fixed order UDP, tunnel, CAN (repeated) for tree-free parses: plain packets, a packet with two values
+    /// Creates frames in the fixed order UDP, tunnel, CAN (repeated) for tree-free parses: plain packets, a packet with
+    /// two values
     /// of the same field, and a packet of another protocol family.
     /// </summary>
     /// <param name="count">Number of frames.</param>

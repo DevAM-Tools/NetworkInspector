@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -82,7 +83,8 @@ internal sealed class EthernetBasicTests
         using (stack)
         {
             // Packet should exist (frame protocol always runs), but Ethernet fields may not
-            await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThanOrEqualTo(1); // materialize: false — current materialized count only
+            await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThanOrEqualTo(
+                1); // materialize: false — current materialized count only
         }
     }
 

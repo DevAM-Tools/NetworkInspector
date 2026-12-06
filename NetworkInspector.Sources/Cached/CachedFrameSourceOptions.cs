@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
@@ -7,8 +8,10 @@ namespace NetworkInspector.Sources.Cached;
 /// sources and threads.
 /// </summary>
 /// <remarks>
-/// When <see cref="EnableDiskSpill"/> is <see langword="false"/> (the default), <see cref="CachedFrameSource"/> runs its
-/// zero-copy chunked in-memory store bounded by <see cref="CoreLimits.MaxCachedPayload"/> (<c>frames.maxCachedPayload</c>).
+/// When <see cref="EnableDiskSpill"/> is <see langword="false"/> (the default), <see cref="CachedFrameSource"/> runs
+/// its
+/// zero-copy chunked in-memory store bounded by <see cref="CoreLimits.MaxCachedPayload"/>
+/// (<c>frames.maxCachedPayload</c>).
 /// When <see cref="EnableDiskSpill"/> is <see langword="true"/>, <see cref="MemoryBudget"/> (<c>cache.memoryBudget</c>)
 /// bounds resident RAM before cold blocks spill sequentially to disk up to <see cref="MaxSpillSize"/>
 /// (<c>cache.maxSpillSize</c>).
@@ -35,10 +38,12 @@ public sealed class CachedFrameSourceOptions
 
     #region Configuration and state
 
-    /// <summary>Live holder for <see cref="CachedFrameSource.MemoryBudgetLimit"/>, or <see langword="null"/> when unbound.</summary>
+    /// <summary>Live holder for <see cref="CachedFrameSource.MemoryBudgetLimit"/>, or <see langword="null"/> when
+    /// unbound.</summary>
     private readonly Limit? _LiveMemoryBudget;
 
-    /// <summary>Live holder for <see cref="CachedFrameSource.MaxSpillSizeLimit"/>, or <see langword="null"/> when unbound.</summary>
+    /// <summary>Live holder for <see cref="CachedFrameSource.MaxSpillSizeLimit"/>, or <see langword="null"/> when
+    /// unbound.</summary>
     private readonly Limit? _LiveMaxSpillSize;
 
     /// <summary>Backing value of <see cref="MemoryBudget"/>; validated by its <c>init</c> accessor.</summary>
@@ -50,13 +55,16 @@ public sealed class CachedFrameSourceOptions
     /// <summary>Backing value of <see cref="SpillBlockSize"/>; validated by its <c>init</c> accessor.</summary>
     private readonly int _SpillBlockSize = DefaultSpillBlockSize;
 
-    /// <summary>Normalized backing value of <see cref="SpillDirectory"/>; validated by its <c>init</c> accessor.</summary>
+    /// <summary>Normalized backing value of <see cref="SpillDirectory"/>; validated by its <c>init</c>
+    /// accessor.</summary>
     private readonly string? _SpillDirectory;
 
-    /// <summary>True when the caller explicitly initialized <see cref="MemoryBudget"/> (takes precedence over profile live limits).</summary>
+    /// <summary>True when the caller explicitly initialized <see cref="MemoryBudget"/> (takes precedence over profile
+    /// live limits).</summary>
     private readonly bool _HasExplicitMemoryBudget;
 
-    /// <summary>True when the caller explicitly initialized <see cref="MaxSpillSize"/> (takes precedence over profile live limits).</summary>
+    /// <summary>True when the caller explicitly initialized <see cref="MaxSpillSize"/> (takes precedence over profile
+    /// live limits).</summary>
     private readonly bool _HasExplicitMaxSpillSize;
 
     /// <summary>Creates options with default RAM-only settings.</summary>
@@ -64,15 +72,18 @@ public sealed class CachedFrameSourceOptions
     {
     }
 
-    /// <summary>Internal constructor used by <see cref="BindForSession"/> to merge explicit overrides with live session limits.</summary>
+    /// <summary>Internal constructor used by <see cref="BindForSession"/> to merge explicit overrides with live session
+    /// limits.</summary>
     /// <param name="allowRandomAccessInner">Whether wrapping an inner random-access source is permitted.</param>
     /// <param name="enableDiskSpill">Whether disk spill is active.</param>
     /// <param name="spillDirectory">Already validated spill directory path, or <see langword="null"/>.</param>
     /// <param name="spillBlockSize">Already validated block size in bytes.</param>
     /// <param name="memoryBudget">Already validated memory budget.</param>
-    /// <param name="hasExplicitMemoryBudget">Whether <paramref name="memoryBudget"/> was explicitly set by the caller.</param>
+    /// <param name="hasExplicitMemoryBudget">Whether <paramref name="memoryBudget"/> was explicitly set by the
+    /// caller.</param>
     /// <param name="maxSpillSize">Already validated disk spill ceiling.</param>
-    /// <param name="hasExplicitMaxSpillSize">Whether <paramref name="maxSpillSize"/> was explicitly set by the caller.</param>
+    /// <param name="hasExplicitMaxSpillSize">Whether <paramref name="maxSpillSize"/> was explicitly set by the
+    /// caller.</param>
     /// <param name="liveMemoryBudget">Optional live holder for <c>cache.memoryBudget</c>.</param>
     /// <param name="liveMaxSpillSize">Optional live holder for <c>cache.maxSpillSize</c>.</param>
     private CachedFrameSourceOptions(
@@ -104,7 +115,8 @@ public sealed class CachedFrameSourceOptions
     #region Properties
 
     /// <summary>
-    /// Binds unset <c>cache.*</c> limits to live holders from a settings manager. An explicit <see cref="MemoryBudget"/>
+    /// Binds unset <c>cache.*</c> limits to live holders from a settings manager. An explicit
+    /// <see cref="MemoryBudget"/>
     /// or <see cref="MaxSpillSize"/> on this options instance takes precedence over the live holder.
     /// </summary>
     /// <exception cref="ArgumentNullException">Assigned <see langword="null"/>.</exception>
@@ -126,7 +138,8 @@ public sealed class CachedFrameSourceOptions
 
     /// <summary>
     /// When <see langword="true"/>, enables the tiered RAM-first + disk-spilling backend bounded by
-    /// <see cref="MemoryBudget"/> and <see cref="MaxSpillSize"/>. Default <see langword="false"/> (pure in-memory store).
+    /// <see cref="MemoryBudget"/> and <see cref="MaxSpillSize"/>. Default <see langword="false"/> (pure in-memory
+    /// store).
     /// </summary>
     public bool EnableDiskSpill { get; init; }
 
@@ -150,7 +163,8 @@ public sealed class CachedFrameSourceOptions
     /// Target size in bytes of each sequential spill block in disk-spill mode (default 64 KiB, range 16 KiB to 4 MiB).
     /// Frames larger than a single block are written in dedicated single-frame blocks.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value lies outside <see cref="MinSpillBlockSize"/> to <see cref="MaxSpillBlockSize"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value lies outside <see cref="MinSpillBlockSize"/> to
+    /// <see cref="MaxSpillBlockSize"/>.</exception>
     public int SpillBlockSize
     {
         get => _SpillBlockSize;
@@ -163,10 +177,12 @@ public sealed class CachedFrameSourceOptions
     }
 
     /// <summary>
-    /// Maximum resident working-set memory in bytes in disk-spill mode (limit <see cref="CachedFrameSource.MemoryBudgetLimit"/>,
+    /// Maximum resident working-set memory in bytes in disk-spill mode (limit
+    /// <see cref="CachedFrameSource.MemoryBudgetLimit"/>,
     /// <c>cache.memoryBudget</c>, default 256 MiB, range 1 MiB to 64 GiB, <see cref="LimitValue.Off"/> allowed).
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of <see cref="CachedFrameSource.MemoryBudgetLimit"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of
+    /// <see cref="CachedFrameSource.MemoryBudgetLimit"/>.</exception>
     public LimitValue MemoryBudget
     {
         get => _HasExplicitMemoryBudget
@@ -181,10 +197,12 @@ public sealed class CachedFrameSourceOptions
     }
 
     /// <summary>
-    /// Maximum temporary spill file size in bytes in disk-spill mode (limit <see cref="CachedFrameSource.MaxSpillSizeLimit"/>,
+    /// Maximum temporary spill file size in bytes in disk-spill mode (limit
+    /// <see cref="CachedFrameSource.MaxSpillSizeLimit"/>,
     /// <c>cache.maxSpillSize</c>, default 64 GiB, range 16 MiB to 16 TiB, <see cref="LimitValue.Off"/> allowed).
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of <see cref="CachedFrameSource.MaxSpillSizeLimit"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of
+    /// <see cref="CachedFrameSource.MaxSpillSizeLimit"/>.</exception>
     public LimitValue MaxSpillSize
     {
         get => _HasExplicitMaxSpillSize
@@ -203,17 +221,21 @@ public sealed class CachedFrameSourceOptions
     #region Session binding
 
     /// <summary>
-    /// Merges optional caller-supplied cache options with session-level flags and live profile limit holders so explicit
+    /// Merges optional caller-supplied cache options with session-level flags and live profile limit holders so
+    /// explicit
     /// per-source limit overrides stay intact while unset limits track the session stack's settings.
     /// </summary>
     /// <param name="baseOptions">Optional base options supplied by the caller.</param>
     /// <param name="allowRandomAccessInner">Whether wrapping an inner random-access source is allowed.</param>
-    /// <param name="enableDiskSpill">Session-level opt-in flag; combined via logical OR with <paramref name="baseOptions"/>.</param>
+    /// <param name="enableDiskSpill">Session-level opt-in flag; combined via logical OR with
+    /// <paramref name="baseOptions"/>.</param>
     /// <param name="spillDirectory">Optional session-level spill directory override.</param>
     /// <param name="liveLimits">Resolver returning live limit holders from the session stack's settings.</param>
-    /// <returns>A validated <see cref="CachedFrameSourceOptions"/> instance ready for <see cref="CachedFrameSource"/>.</returns>
+    /// <returns>A validated <see cref="CachedFrameSourceOptions"/> instance ready for
+    /// <see cref="CachedFrameSource"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="liveLimits"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="spillDirectory"/> is invalid or points to an existing regular file.</exception>
+    /// <exception cref="ArgumentException"><paramref name="spillDirectory"/> is invalid or points to an existing
+    /// regular file.</exception>
     public static CachedFrameSourceOptions BindForSession(
         CachedFrameSourceOptions? baseOptions,
         bool allowRandomAccessInner,
@@ -266,12 +288,14 @@ public sealed class CachedFrameSourceOptions
     /// <param name="path">Non-null caller path.</param>
     /// <param name="parameterName">Name of the option parameter for error reporting.</param>
     /// <returns>The normalized full path.</returns>
-    /// <exception cref="ArgumentException">The path is invalid, contains control characters, or names an existing regular file.</exception>
+    /// <exception cref="ArgumentException">The path is invalid, contains control characters, or names an existing
+    /// regular file.</exception>
     private static string _ValidateAndNormalizeDirectory(string path, string parameterName)
     {
         // Security: Threat = path injection, null-byte truncation, or clobbering an existing regular file when opening
         // temporary spill storage. Mitigation = reject blank/control characters, normalize with Path.GetFullPath, and
-        // refuse paths that already name a regular file. Rejected alternative = rejecting symlinks along ancestors (breaks
+        // refuse paths that already name a regular file. Rejected alternative = rejecting symlinks along ancestors
+        // (breaks
         // macOS /var -> /private/var temporary directories). Residual risk = a TOCTOU race between validation and
         // directory creation is still handled fail-closed by FileSpillStorage.EnsureOpen.
         ArgumentException.ThrowIfNullOrWhiteSpace(path, parameterName);

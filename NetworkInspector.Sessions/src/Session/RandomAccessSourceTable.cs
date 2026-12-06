@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -7,9 +8,12 @@ namespace NetworkInspector.Sessions;
 /// source is added or removed (copy-on-write); a reader takes one snapshot per call.
 /// </summary>
 /// <remarks>
-/// <b>Why not a dictionary.</b> A session resolves the source of every packet it reads, per id or per run, on a hot path,
-/// and has one to a few sources. A sorted <see cref="int"/> array searched with <see cref="Array.BinarySearch{T}(T[], T)"/>
-/// needs no hashing and no per-lookup state; the table is replaced as a whole on the rare add or remove (copy-on-write), so a
+/// <b>Why not a dictionary.</b> A session resolves the source of every packet it reads, per id or per run, on a hot
+/// path,
+/// and has one to a few sources. A sorted <see cref="int"/> array searched with
+/// <see cref="Array.BinarySearch{T}(T[], T)"/>
+/// needs no hashing and no per-lookup state; the table is replaced as a whole on the rare add or remove
+/// (copy-on-write), so a
 /// reader needs no lock. <c>Session.RandomAccessLookup</c> adds a one-entry cache on top, so a run over one source does
 /// one search. Immutable; thread-safe.
 /// </remarks>

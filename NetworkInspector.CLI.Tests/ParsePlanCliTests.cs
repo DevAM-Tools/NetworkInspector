@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// The CLI on the parse plan: the <c>--verbose</c> line for each kind of run, the shared parse of a filter and an exporter, the
-/// observer and the tree form of the filter, rotation of split outputs with staged fields, and the rule that an output without a
+/// The CLI on the parse plan: the <c>--verbose</c> line for each kind of run, the shared parse of a filter and an
+/// exporter, the
+/// observer and the tree form of the filter, rotation of split outputs with staged fields, and the rule that an output
+/// without a
 /// packet leaves no file behind.
 /// </summary>
 internal sealed class ParsePlanCliTests
@@ -25,7 +28,8 @@ internal sealed class ParsePlanCliTests
         return stackBuilder.Build();
     }
 
-    private static RandomFrameSource _StartedSource(int count, FrameInterfaceRegistry registry, RandomFrameMode mode = RandomFrameMode.UdpIPv4)
+    private static RandomFrameSource _StartedSource(int count, FrameInterfaceRegistry registry, RandomFrameMode mode =
+        RandomFrameMode.UdpIPv4)
     {
         RandomFrameSource source = new(count: count, seed: 11, mode: mode);
         FrameSourceId sourceId = registry.RegisterSource(source);
@@ -123,7 +127,8 @@ internal sealed class ParsePlanCliTests
 
         CliResult result = await sandbox.RunAsync("export", _Source, "-o", sandbox.Combine("out.csv"));
 
-        await Assert.That(result.ErrorLines.Any(static line => line.StartsWith("parse:", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(result.ErrorLines.Any(static line => line.StartsWith("parse:", StringComparison.Ordinal)))
+            .IsFalse();
     }
 
     #endregion
@@ -154,14 +159,17 @@ internal sealed class ParsePlanCliTests
         string all = sandbox.Combine("all.csv");
         string some = sandbox.Combine("some.csv");
 
-        // Every second frame of the random source differs in the destination port or the length; the filter keeps a strict subset.
+        // Every second frame of the random source differs in the destination port or the length; the filter keeps a
+        // strict subset.
         CliResult everything = await sandbox.RunAsync("export", _Source, "-o", all, "-f", "csv:fields=udp.length,text=false,repr=false");
-        long[] lengths = [.. File.ReadAllLines(all).Skip(1).Select(static line => long.Parse(line.Split(',')[^1], CultureInfo.InvariantCulture))];
+        long[] lengths = [.. File.ReadAllLines(all).Skip(1).Select(static line => long.Parse(line.Split(',')[^1],
+            CultureInfo.InvariantCulture))];
         long threshold = lengths.OrderBy(static length => length).ElementAt(lengths.Length / 2);
         CliResult filtered = await sandbox.RunAsync("export", _Source, "-o", some, "-f", "csv:fields=udp.length,text=false,repr=false",
             "--filter", Invariant($"udp.length >= {threshold}"));
 
-        long[] kept = [.. File.ReadAllLines(some).Skip(1).Select(static line => long.Parse(line.Split(',')[^1], CultureInfo.InvariantCulture))];
+        long[] kept = [.. File.ReadAllLines(some).Skip(1).Select(static line => long.Parse(line.Split(',')[^1],
+            CultureInfo.InvariantCulture))];
 
         await Assert.That(everything.Exit).IsEqualTo(0);
         await Assert.That(filtered.Exit).IsEqualTo(0);
@@ -200,12 +208,14 @@ internal sealed class ParsePlanCliTests
                 filter = CliRunFilter.FromTree(tree!, stack);
             }
 
-            // Packet ids are dense per stack: the second pass continues where the first ended (a repeated id would be a replay,
+            // Packet ids are dense per stack: the second pass continues where the first ended (a repeated id would be a
+            // replay,
             // which records no protocol presence in the index).
             int counter = useObserver
                 ? 0
                 : 200;
-            _ = ExportCommand.RunExportLoop([source], _ => collector, new SplitOutputManager("c.json", 0, 0), stack, filter, 0, 0, false, error,
+            _ = ExportCommand.RunExportLoop([source], _ => collector, new SplitOutputManager("c.json", 0, 0), stack, filter,
+                0, 0, false, error,
                 planLog: null, ref counter, CancellationToken.None, out _, out _);
         }
 
@@ -249,7 +259,8 @@ internal sealed class ParsePlanCliTests
 
     #region Test doubles
 
-    /// <summary>Records the ids of the packets it receives; demands a packet-depth parse without a tree, like a tree-free exporter.</summary>
+    /// <summary>Records the ids of the packets it receives; demands a packet-depth parse without a tree, like a
+    /// tree-free exporter.</summary>
     private sealed class Collector(List<int> ids) : IPacketListener, IParseDemandSource
     {
         public string UiName => "collector";

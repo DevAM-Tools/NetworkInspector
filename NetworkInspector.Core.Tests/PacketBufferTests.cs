@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -118,7 +119,8 @@ internal sealed class PacketBufferTests
 
         await Assert.That(packet.BufferCount).IsEqualTo(256);
 
-        bool bindOk = packet.TryBindBuffer(new byte[] { 0xAB }, out ReadOnlyMemory<byte> bound, out BufferBindFailure bindFailure);
+        bool bindOk = packet.TryBindBuffer(new byte[] { 0xAB }, out ReadOnlyMemory<byte> bound,
+            out BufferBindFailure bindFailure);
         bool found = packet.TryGetEffectLayerKey(new byte[] { 0xAB }, out _);
 
         await Assert.That(bindOk).IsFalse();
@@ -197,7 +199,8 @@ internal sealed class PacketBufferTests
 
         int successes = (first is null ? 1 : 0) + (second is null ? 1 : 0);
         await Assert.That(successes).IsEqualTo(1);
-        await Assert.That(first == RecycleError.MaterializerActive || second == RecycleError.MaterializerActive).IsTrue();
+        await Assert.That(first == RecycleError.MaterializerActive || second == RecycleError.MaterializerActive)
+            .IsTrue();
     }
 
     [Test]
@@ -323,7 +326,8 @@ internal sealed class PacketBufferTests
         }
 
         FieldId ethType = stack.GetFieldId("eth.type")!.Value;
-        bool found = packet.TryGetFieldValue(ethType, out FieldValue value, materialize: true); // materialize: true — need complete field tree for assertion
+        bool found = packet.TryGetFieldValue(ethType, out FieldValue value,
+            materialize: true); // materialize: true — need complete field tree for assertion
         await Assert.That(found).IsTrue();
         await Assert.That(value.Type).IsNotEqualTo(FieldType.None);
     }
@@ -333,14 +337,16 @@ internal sealed class PacketBufferTests
     {
         using Stack stack = _BuildStack();
         Frame frame = _MakeFrame(stack, FrameBuilders.GenerateStaticUdpFrame(64));
-        // An unsealed packet, like every production caller of SetError (parse boundaries run before Seal); after Seal an append
+        // An unsealed packet, like every production caller of SetError (parse boundaries run before Seal); after Seal
+        // an append
         // under the root is refused (see PostSealAppendUnderSealedParentThrows).
         Packet packet = new(0, stack, frame, FieldTreeMode.Build);
         packet.SetError("parse failed");
         packet.Seal();
 
         bool found = packet.TryGetFieldValue(
-            stack.PacketErrorFieldId, out FieldValue err, materialize: true); // materialize: true — need complete field tree for assertion
+            stack.PacketErrorFieldId, out FieldValue err,
+                materialize: true); // materialize: true — need complete field tree for assertion
         await Assert.That(found).IsTrue();
         err.Data.TryGetAsString(out string msg);
         await Assert.That(msg.Contains("parse failed", StringComparison.Ordinal)).IsTrue();
@@ -463,7 +469,8 @@ internal sealed class PacketBufferTests
         packet.SetFieldError(0, "field error");
         packet.Seal();
 
-        await Assert.That(packet.FieldCount(materialize: true)).IsEqualTo(2); // materialize: true — count after full materialization
+        await Assert.That(packet.FieldCount(materialize: true)).IsEqualTo(
+            2); // materialize: true — count after full materialization
         await Assert.That(packet.RootField().ChildCount(materialize: false)).IsEqualTo(1);
     }
 

@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The parts of an app menu entry, read each time the menu opens: icon, tooltip, check mark, enabled state with its reason,
-/// and groups with a separator; the entries of a plugin that failed to start stay disabled with the reason, and an entry whose check
+/// <summary>The parts of an app menu entry, read each time the menu opens: icon, tooltip, check mark, enabled state
+/// with its reason,
+/// and groups with a separator; the entries of a plugin that failed to start stay disabled with the reason, and an
+/// entry whose check
 /// throws is left out with one Error.</summary>
-/// <remarks>Contained: a headless browser and the in-process sample with its own settings folder. Sync: the node keys of
-/// NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, the hooks of AppMenu.razor (data-menu, data-icon, role=separator),
+/// <remarks>
+/// Contained: a headless browser and the in-process sample with its own settings folder. Sync: the node keys of
+/// NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, the hooks of AppMenu.razor (data-menu, data-icon,
+/// role=separator),
 /// the sample's entries (samples/Sample.Application/Shell/SampleMenu.cs), and the test plugins
 /// (samples/Sample.Application.TestPlugins/MenuTestPlugins.cs).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample, some runs with the test plugins.
@@ -39,14 +44,16 @@ public sealed class AppMenuEntriesTests : JourneyTest
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         ILocator entry = Shells.AppMenuNode(Page, _CountOnStart);
 
-        // The menu opens: the entry shows its icon and is unchecked; a separator stands between the two groups of Sample.
+        // The menu opens: the entry shows its icon and is unchecked; a separator stands between the two groups of
+        // Sample.
         await _OpenSampleAsync();
         await Assertions.Expect(entry).ToHaveAttributeAsync("role", "menuitemcheckbox");
         await Assertions.Expect(entry).ToHaveAttributeAsync("aria-checked", "false");
         await Assertions.Expect(entry.Locator(".ni-menu-icon[data-icon='plus'] svg.ni-icon")).ToBeVisibleAsync();
         string[] level = await Page.Locator(".ni-rail [data-menu='app/sample'] + [role=menu]").EvaluateAsync<string[]>(_LevelScript);
 
-        // Its tooltip shows on hover, and on keyboard focus: ArrowDown from the last entry of the first group skips the separator.
+        // Its tooltip shows on hover, and on keyboard focus: ArrowDown from the last entry of the first group skips the
+        // separator.
         await entry.HoverAsync();
         string hovered = await TooltipTests.ShownAsync(Page, "Add one");
         await Shells.AppMenuNode(Page, "app/sample").HoverAsync();
@@ -95,7 +102,8 @@ public sealed class AppMenuEntriesTests : JourneyTest
         await Assertions.Expect(reset).ToHaveAttributeAsync("aria-disabled", "true");
         await reset.HoverAsync();
         string reason = await TooltipTests.ShownAsync(Page, "Already");
-        // Force: Playwright waits for an enabled element before it clicks, and the person clicks the disabled entry on purpose here.
+        // Force: Playwright waits for an enabled element before it clicks, and the person clicks the disabled entry on
+        // purpose here.
         await reset.ClickAsync(new() { Force = true });
         if (!await reset.IsVisibleAsync())
         {
@@ -105,7 +113,8 @@ public sealed class AppMenuEntriesTests : JourneyTest
         await reset.FocusAsync();
         await Page.Keyboard.PressAsync("Enter");
 
-        // After Add one the next opening shows it enabled. The command log is read after the add showed: the window's events run in
+        // After Add one the next opening shows it enabled. The command log is read after the add showed: the window's
+        // events run in
         // order, so a run of the click or of Enter would be logged by then.
         if (await reset.IsVisibleAsync())
         {
@@ -118,14 +127,16 @@ public sealed class AppMenuEntriesTests : JourneyTest
         await _OpenSampleAsync();
         await Assertions.Expect(reset).Not.ToHaveAttributeAsync("aria-disabled", "true");
 
-        // The plugin that failed in its start keeps its entry, disabled, with a tooltip naming the plugin and the failed start.
+        // The plugin that failed in its start keeps its entry, disabled, with a tooltip naming the plugin and the
+        // failed start.
         await Shells.AppMenuNode(Page, "plugin/testplugins.menufail").ClickAsync();
         ILocator failed = Shells.AppMenuNode(Page, _RunTestCommand);
         await Assertions.Expect(failed).ToHaveAttributeAsync("aria-disabled", "true");
         await failed.HoverAsync();
         string failedTip = await TooltipTests.ShownAsync(Page, "plugin Menu Fail Plugin");
 
-        // An entry whose enabled check throws is left out with one Error naming it, also on the next opening; the rest works.
+        // An entry whose enabled check throws is left out with one Error naming it, also on the next opening; the rest
+        // works.
         await Shells.AppMenuButton(Page).ClickAsync();
         _ = await Shells.RunAsync(sample, "testplugins.menucheck.arm");
         await Shells.AppMenuButton(Page).ClickAsync();
@@ -142,12 +153,14 @@ public sealed class AppMenuEntriesTests : JourneyTest
         await Assert.That(resetsFromUi).IsEqualTo(0);
         await Assert.That(failedTip).IsEqualTo("plugin Menu Fail Plugin is disabled: plugin testplugins.menufail failed to start");
         await Assert.That(throwingShown).IsEqualTo(0);
-        await Assert.That(errors.Count).IsEqualTo(1).Because(string.Join(Environment.NewLine, errors.Select(static m => m.Source + ": " + m.Text)));
+        await Assert.That(errors.Count).IsEqualTo(1).Because(string.Join(Environment.NewLine, errors.Select(static m =>
+            m.Source + ": " + m.Text)));
         await Assert.That(errors[0].Source).IsEqualTo("Menu Check Plugin");
         await Assert.That(errors[0].Text).IsEqualTo("App menu entry Throwing check failed: The menu check failed on purpose.");
     }
 
-    /// <summary>Opens the app menu with its button and then the branch Sample, and waits until Sample's entries show.</summary>
+    /// <summary>Opens the app menu with its button and then the branch Sample, and waits until Sample's entries
+    /// show.</summary>
     /// <returns>A task.</returns>
     private async Task _OpenSampleAsync()
     {

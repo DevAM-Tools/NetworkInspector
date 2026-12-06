@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>The view of <see cref="BasePopups.FileBrowser"/>: a typed path, the parent folder, a filter with the count of the files it
-/// hides, the entries of one folder (folders first), multi-select within one folder, a file name for a save, and the choose button of
+/// <summary>The view of <see cref="BasePopups.FileBrowser"/>: a typed path, the parent folder, a filter with the count
+/// of the files it
+/// hides, the entries of one folder (folders first), multi-select within one folder, a file name for a save, and the
+/// choose button of
 /// the mode; for a setting the head names the setting (<see cref="SettingTitle"/>).</summary>
-/// <remarks>Listing runs <c>files.list</c> with origin Ui (every page of a folder, at most <c>ui.fileListEntries</c> entries); a
-/// limit refusal shows its sentence. The answer is checked by the core (existence, one folder, the agent folders for agents).</remarks>
+/// <remarks>Listing runs <c>files.list</c> with origin Ui (every page of a folder, at most <c>ui.fileListEntries</c>
+/// entries); a
+/// limit refusal shows its sentence. The answer is checked by the core (existence, one folder, the agent folders for
+/// agents).</remarks>
 public partial class FileBrowser
 {
     /// <summary>The next id of this process.</summary>
@@ -45,7 +50,8 @@ public partial class FileBrowser
     /// <summary>The entries of the current folder.</summary>
     private IReadOnlyList<FileEntry> _Entries = [];
 
-    /// <summary>The files of the current folder that the chosen filter hides (<see cref="FilesListResult.FilteredOut"/>); 0 without a
+    /// <summary>The files of the current folder that the chosen filter hides
+    /// (<see cref="FilesListResult.FilteredOut"/>); 0 without a
     /// filter. Above 0 the browser shows the line <c>3 files are hidden by the type filter *.dll</c>.</summary>
     private long _FilteredOut;
 
@@ -73,14 +79,17 @@ public partial class FileBrowser
     };
 
     /// <summary>The head of a file browser that serves a setting: <c>Choose a folder for {key}</c> in folder mode, else
-    /// <c>Choose a file for {key}</c>; null without <see cref="FileBrowserParameters.ForSetting"/> (the frame shows the type's title).
+    /// <c>Choose a file for {key}</c>; null without <see cref="FileBrowserParameters.ForSetting"/> (the frame shows the
+    /// type's title).
     /// The popup frame's title reads it, so the header and the trail name the same.</summary>
     /// <param name="parameters">The popup's parameters.</param>
     /// <param name="texts">The base texts of the window language.</param>
     /// <returns>The head, or null.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <remarks>Security: the key comes from the parameters, which an agent may set through <c>ui.popup.open</c>; Blazor shows it as
-    /// text, never as markup, like the confirm popup's own title. Residual risk: a long text wraps in the header.</remarks>
+    /// <remarks>Security: the key comes from the parameters, which an agent may set through <c>ui.popup.open</c>;
+    /// Blazor shows it as
+    /// text, never as markup, like the confirm popup's own title. Residual risk: a long text wraps in the
+    /// header.</remarks>
     internal static string? SettingTitle(FileBrowserParameters parameters, BaseTexts texts)
     {
         ArgumentNullException.ThrowIfNull(parameters);
@@ -125,7 +134,8 @@ public partial class FileBrowser
         await _ListAsync(start).ConfigureAwait(true);
     }
 
-    /// <summary>Lists a folder: every page of <c>files.list</c> and the count of files the filter hides; a refusal shows its sentence
+    /// <summary>Lists a folder: every page of <c>files.list</c> and the count of files the filter hides; a refusal
+    /// shows its sentence
     /// and keeps the folder shown before.</summary>
     /// <param name="folder">The folder.</param>
     /// <returns>A task.</returns>
@@ -147,7 +157,8 @@ public partial class FileBrowser
                 parameters["cursor"] = cursor;
             }
 
-            JsonCommandAnswer answer = await _Commands.RunAsync("files.list", parameters.ToJsonString(), toastOnRefusal: false).ConfigureAwait(true);
+            JsonCommandAnswer answer = await _Commands.RunAsync("files.list", parameters.ToJsonString(), toastOnRefusal: false)
+                .ConfigureAwait(true);
             if (!answer.Ok || answer.ResultJson is null)
             {
                 _Problem = answer.Error?.Message ?? _T.PathMissing(folder);
@@ -181,7 +192,8 @@ public partial class FileBrowser
         }
     }
 
-    /// <summary>A typed path: a folder is entered, a file is selected in its folder, a missing path shows a problem.</summary>
+    /// <summary>A typed path: a folder is entered, a file is selected in its folder, a missing path shows a
+    /// problem.</summary>
     /// <param name="args">The change.</param>
     /// <returns>A task.</returns>
     private async Task _OnTypedAsync(ChangeEventArgs args)
@@ -194,7 +206,8 @@ public partial class FileBrowser
             return;
         }
 
-        if (path.Length > 0 && Path.IsPathFullyQualified(path) && File.Exists(path) && Path.GetDirectoryName(path) is { } folder)
+        if (path.Length > 0 && Path.IsPathFullyQualified(path) && File.Exists(path) && Path.GetDirectoryName(
+            path) is { } folder)
         {
             await _ListAsync(folder).ConfigureAwait(true);
             _Typed = path;
@@ -224,7 +237,8 @@ public partial class FileBrowser
     /// <param name="entry">The entry.</param>
     private void _OnClick(MouseEventArgs args, FileEntry entry)
     {
-        bool add = (args.CtrlKey || args.MetaKey) && Parameters.MultiSelect && Parameters.Mode == FileBrowserMode.Open && !entry.Folder;
+        bool add = (args.CtrlKey || args.MetaKey) && Parameters.MultiSelect && Parameters.Mode == FileBrowserMode.Open
+            && !entry.Folder;
         if (!add)
         {
             _Selected.Clear();
@@ -293,7 +307,8 @@ public partial class FileBrowser
         {
             FileBrowserMode.Save => [Path.Combine(_Folder, _Name.Trim())],
             FileBrowserMode.Folder => [_Selected.Count == 1 ? Path.Combine(_Folder, _Selected.First()) : _Folder],
-            _ => [.. _Entries.Where(entry => _Selected.Contains(entry.Name)).Select(entry => Path.Combine(_Folder, entry.Name))],
+            _ => [.. _Entries.Where(entry => _Selected.Contains(entry.Name)).Select(entry => Path.Combine(_Folder, entry
+                .Name))],
         };
         _Refusal = await AnswerAsync(BasePopups.ChooseButton, new FileBrowserResult(paths)).ConfigureAwait(true);
     }

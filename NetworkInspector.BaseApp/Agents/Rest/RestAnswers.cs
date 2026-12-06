@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents.Rest;
 
@@ -33,7 +34,8 @@ internal static class RestAnswers
     /// <param name="status">The status.</param>
     /// <param name="error">The error.</param>
     /// <returns>A task.</returns>
-    public static Task WriteErrorAsync(HttpContext context, int status, CommandError error) => _WriteAsync(context, status, writer =>
+    public static Task WriteErrorAsync(HttpContext context, int status, CommandError error) => _WriteAsync(context,
+        status, writer =>
     {
         writer.WriteBoolean("ok", false);
         CommandErrorJson.WriteMember(writer, error);

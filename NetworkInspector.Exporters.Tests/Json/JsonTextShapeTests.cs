@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Json;
 
 /// <summary>
-/// The flat export shapes of the JSON and Text exporters: selected fields and all fields, fed by a tree-free parse with the
+/// The flat export shapes of the JSON and Text exporters: selected fields and all fields, fed by a tree-free parse with
+/// the
 /// exporter's own observer and by tree packets. JSON output is parsed with <see cref="System.Text.Json"/> in every
 /// <see cref="JsonExportFormat"/>; Text output is read line by line.
 /// </summary>
@@ -11,7 +13,8 @@ internal sealed class JsonTextShapeTests
 {
     #region Selections and feeds
 
-    /// <summary>The selected-fields content of the tests: <c>ip.src</c> with the given occurrences and the first <c>udp.dstport</c>.</summary>
+    /// <summary>The selected-fields content of the tests: <c>ip.src</c> with the given occurrences and the first
+    /// <c>udp.dstport</c>.</summary>
     /// <param name="ipSrc">Which occurrences of <c>ip.src</c> to select.</param>
     /// <param name="texts">Whether custom texts and representations are written.</param>
     /// <returns>The content, without info and frame bytes.</returns>
@@ -36,7 +39,8 @@ internal sealed class JsonTextShapeTests
     private static string _RunJson(JsonExportFormat format, ExportContent content)
     {
         using MemoryStream stream = new();
-        using (JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(format).WithContent(content).Build())
+        using (JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(format).WithContent(
+            content).Build())
         {
             _ = TreeFreeFeed.Run(exporter, ShapeFrames.TunnelUdpCan());
             exporter.OnFinish();
@@ -52,7 +56,8 @@ internal sealed class JsonTextShapeTests
     private static string _RunText(ExportContent content, int maxTextLength = 256)
     {
         using MemoryStream stream = new();
-        using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithContent(content).WithMaxTextLength(maxTextLength).Build())
+        using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithContent(content)
+            .WithMaxTextLength(maxTextLength).Build())
         {
             _ = TreeFreeFeed.Run(exporter, ShapeFrames.TunnelUdpCan());
             exporter.OnFinish();
@@ -66,7 +71,8 @@ internal sealed class JsonTextShapeTests
     #region JSON
 
     /// <summary>
-    /// Proves that selected fields are a map in which "all occurrences" is always an array and "first occurrence" a scalar, and that
+    /// Proves that selected fields are a map in which "all occurrences" is always an array and "first occurrence" a
+    /// scalar, and that
     /// a packet without the fields keeps its object with the field keys omitted.
     /// </summary>
     /// <param name="format">The JSON style under test.</param>
@@ -99,7 +105,8 @@ internal sealed class JsonTextShapeTests
         await Assert.That(packets[2].TryGetProperty("timestamp", out _)).IsTrue();
     }
 
-    /// <summary>The tree styles write the packet info key only when the content asks for it (<c>Info</c>, on by default).</summary>
+    /// <summary>The tree styles write the packet info key only when the content asks for it (<c>Info</c>, on by
+    /// default).</summary>
     /// <param name="format">The JSON style.</param>
     /// <param name="key">The spelling of the info key in that style.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -115,7 +122,8 @@ internal sealed class JsonTextShapeTests
         {
             using MemoryStream stream = new();
             ExportContent content = new() { Shape = ExportShape.Hierarchy, Info = i == 0, FrameBytes = false };
-            using (JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(format).WithContent(content).Build())
+            using (JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(format).WithContent(
+                content).Build())
             {
                 await Assert.That(exporter.OnPacket(packet)).IsTrue();
                 exporter.OnFinish();
@@ -125,13 +133,15 @@ internal sealed class JsonTextShapeTests
             present[i] = document.RootElement[0].TryGetProperty(key, out _);
         }
 
-        // The packet has an info text, so the key is there with the member on (the positive control) and gone with it off.
+        // The packet has an info text, so the key is there with the member on (the positive control) and gone with it
+        // off.
         await Assert.That(packet.Info.Length).IsGreaterThan(0);
         await Assert.That(present[0]).IsTrue();
         await Assert.That(present[1]).IsFalse();
     }
 
-    /// <summary>Proves that selecting the first or the last occurrence of a field writes a scalar string with that occurrence's value.</summary>
+    /// <summary>Proves that selecting the first or the last occurrence of a field writes a scalar string with that
+    /// occurrence's value.</summary>
     /// <param name="choice">The occurrence that is selected.</param>
     /// <param name="expected">The value that occurrence has in the first packet.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -149,16 +159,19 @@ internal sealed class JsonTextShapeTests
         await Assert.That(value.GetString()).IsEqualTo(expected);
     }
 
-    /// <summary>Proves that the all-fields shape is an array of named occurrences, with a text key only where a dissector set a text.</summary>
+    /// <summary>Proves that the all-fields shape is an array of named occurrences, with a text key only where a
+    /// dissector set a text.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AllFieldsAreAnArrayOfNamedOccurrencesWithTheTextKeyOnlyWhereADissectorSetOne()
     {
-        string json = _RunJson(JsonExportFormat.Pretty, new ExportContent { Shape = ExportShape.AllFields, FrameBytes = false });
+        string json = _RunJson(JsonExportFormat.Pretty, new ExportContent { Shape = ExportShape.AllFields, FrameBytes =
+            false });
 
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement fields = document.RootElement[0].GetProperty("fields");
-        JsonElement[] ipSrc = [.. fields.EnumerateArray().Where(static entry => entry.GetProperty("name").GetString() == "ip.src")];
+        JsonElement[] ipSrc = [.. fields.EnumerateArray().Where(static entry => entry.GetProperty("name").GetString()
+            == "ip.src")];
 
         await Assert.That(fields.GetArrayLength()).IsGreaterThan(10);
         await Assert.That(ipSrc.Length).IsEqualTo(2);
@@ -167,17 +180,21 @@ internal sealed class JsonTextShapeTests
         // Every occurrence is an object that carries its value.
         await Assert.That(ipSrc[0].TryGetProperty("value", out _)).IsTrue();
 
-        // Texts are on by default (the content default) and written only where a dissector set one: the checksum of the UDP header
+        // Texts are on by default (the content default) and written only where a dissector set one: the checksum of the
+        // UDP header
         // has a custom text, the source port has none, so its key is left out.
-        JsonElement[] checksums = [.. fields.EnumerateArray().Where(static entry => entry.GetProperty("name").GetString() == "udp.checksum")];
-        JsonElement[] ports = [.. fields.EnumerateArray().Where(static entry => entry.GetProperty("name").GetString() == "udp.srcport")];
+        JsonElement[] checksums = [.. fields.EnumerateArray().Where(static entry => entry.GetProperty("name").GetString()
+            == "udp.checksum")];
+        JsonElement[] ports = [.. fields.EnumerateArray().Where(static entry => entry.GetProperty("name").GetString()
+            == "udp.srcport")];
         await Assert.That(checksums.Length).IsGreaterThan(0);
         await Assert.That(checksums.All(static entry => entry.TryGetProperty("custom_text", out _))).IsTrue();
         await Assert.That(ports.Length).IsGreaterThan(0);
         await Assert.That(ports.Any(static entry => entry.TryGetProperty("custom_text", out _))).IsFalse();
     }
 
-    /// <summary>Proves that with custom texts on, a selected field is an object that carries its value instead of a bare scalar.</summary>
+    /// <summary>Proves that with custom texts on, a selected field is an object that carries its value instead of a
+    /// bare scalar.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task CustomTextsMakeEveryOccurrenceAnObjectWithTheValue()
@@ -191,7 +208,8 @@ internal sealed class JsonTextShapeTests
         await Assert.That(port.GetProperty("value").GetInt64()).IsEqualTo(53L);
     }
 
-    /// <summary>Proves that feeding tree packets and feeding a tree-free parse write the same selected-field JSON.</summary>
+    /// <summary>Proves that feeding tree packets and feeding a tree-free parse write the same selected-field
+    /// JSON.</summary>
     /// <param name="format">The JSON style under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -201,7 +219,8 @@ internal sealed class JsonTextShapeTests
     public async Task TheTreeFeedWritesTheSameJsonAsTheTreeFreeFeed(JsonExportFormat format)
     {
         using MemoryStream tree = new();
-        using (JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(tree).WithFormat(format).WithContent(_Selected()).Build())
+        using (JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(tree).WithFormat(format).WithContent(
+            _Selected()).Build())
         {
             foreach (Frame frame in ShapeFrames.TunnelUdpCan())
             {
@@ -215,19 +234,23 @@ internal sealed class JsonTextShapeTests
         static string FieldsOf(string json)
         {
             using JsonDocument document = JsonDocument.Parse(json);
-            return string.Join("|", document.RootElement.EnumerateArray().Select(static packet => packet.GetProperty("fields").GetRawText()));
+            return string.Join("|", document.RootElement.EnumerateArray().Select(static packet => packet.GetProperty("fields")
+                .GetRawText()));
         }
 
-        await Assert.That(FieldsOf(Encoding.UTF8.GetString(tree.ToArray()))).IsEqualTo(FieldsOf(_RunJson(format, _Selected())));
+        await Assert.That(FieldsOf(Encoding.UTF8.GetString(tree.ToArray()))).IsEqualTo(FieldsOf(_RunJson(format,
+            _Selected())));
     }
 
-    /// <summary>Proves that the JSON hierarchy shape writes the packet's fields as a tree: an array of named field objects.</summary>
+    /// <summary>Proves that the JSON hierarchy shape writes the packet's fields as a tree: an array of named field
+    /// objects.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheJsonHierarchyShapeWritesTheTree()
     {
         using MemoryStream stream = new();
-        using (JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(JsonExportFormat.Array).Build())
+        using (JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(JsonExportFormat.Array)
+            .Build())
         {
             _ = TreeFreeFeed.Run(exporter, [ShapeFrames.TunnelUdpCan()[1]]);
             exporter.OnFinish();
@@ -239,22 +262,26 @@ internal sealed class JsonTextShapeTests
         await Assert.That(document.RootElement[0].GetProperty("fields")[0].TryGetProperty("name", out _)).IsTrue();
     }
 
-    /// <summary>Proves that the JSON builder accepts a content with frame bytes and refuses a content whose shape does not fit.</summary>
+    /// <summary>Proves that the JSON builder accepts a content with frame bytes and refuses a content whose shape does
+    /// not fit.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task JsonAcceptsFrameBytesAndRefusesAMismatchedShape()
     {
         JsonExporter.Builder builder = JsonExporter.CreateBuilder();
 
-        await Assert.That(() => builder.WithContent(JsonExporter.DefaultContent with { FrameBytes = true })).ThrowsNothing();
-        await Assert.That(() => builder.WithContent(JsonExporter.DefaultContent with { Shape = ExportShape.SelectedFields })).Throws<ArgumentException>();
+        await Assert.That(() => builder.WithContent(JsonExporter.DefaultContent with { FrameBytes = true }))
+            .ThrowsNothing();
+        await Assert.That(() => builder.WithContent(JsonExporter.DefaultContent with { Shape = ExportShape
+            .SelectedFields })).Throws<ArgumentException>();
     }
 
     #endregion
 
     #region Text
 
-    /// <summary>Proves that a selected-fields text line joins the occurrences of a field with a bar and leaves out fields a packet lacks.</summary>
+    /// <summary>Proves that a selected-fields text line joins the occurrences of a field with a bar and leaves out
+    /// fields a packet lacks.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheSelectedTextLineJoinsOccurrencesAndSkipsAbsentFields()
@@ -279,7 +306,8 @@ internal sealed class JsonTextShapeTests
     [Test]
     public async Task TheAllFieldsTextHasOneLinePerOccurrence()
     {
-        string text = _RunText(new ExportContent { Shape = ExportShape.AllFields, FrameBytes = false, CustomText = false });
+        string text = _RunText(new ExportContent { Shape = ExportShape.AllFields, FrameBytes = false, CustomText =
+            false });
         string[] lines = text.Split('\n');
 
         await Assert.That(lines.Count(static line => line.StartsWith("ip.src[0]=", StringComparison.Ordinal))).IsEqualTo(2);
@@ -287,32 +315,40 @@ internal sealed class JsonTextShapeTests
         await Assert.That(lines.Contains("udp.dstport[0]=Destination Port: 53")).IsTrue();
     }
 
-    /// <summary>Proves that with custom texts on, a field that has a display text shows it instead of the plain value.</summary>
+    /// <summary>Proves that with custom texts on, a field that has a display text shows it instead of the plain
+    /// value.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheCustomTextReplacesTheValueWhenTheContentAsksForIt()
     {
-        string withTexts = _RunText(new ExportContent { Shape = ExportShape.AllFields, FrameBytes = false, CustomText = true });
+        string withTexts = _RunText(new ExportContent { Shape = ExportShape.AllFields, FrameBytes = false, CustomText =
+            true });
 
-        // With texts on, a field that has a display text shows it instead of the plain value (the rule of the tree lines).
+        // With texts on, a field that has a display text shows it instead of the plain value (the rule of the tree
+        // lines).
         await Assert.That(withTexts).Contains("udp.length[0]=");
         bool hasEthernetType = withTexts.Split('\n').Any(
-            static line => line.StartsWith("eth.type[0]=", StringComparison.Ordinal) && line.Contains("IPv4", StringComparison.Ordinal));
+            static line => line.StartsWith("eth.type[0]=", StringComparison.Ordinal) && line.Contains("IPv4", StringComparison
+                .Ordinal));
         await Assert.That(hasEthernetType).IsTrue();
     }
 
-    /// <summary>Proves that a bytes field longer than the maximum text length is cut and ends with an ellipsis.</summary>
+    /// <summary>Proves that a bytes field longer than the maximum text length is cut and ends with an
+    /// ellipsis.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task LongBytesAreCutAtTheMaximumTextLength()
     {
-        string text = _RunText(new ExportContent { Shape = ExportShape.AllFields, FrameBytes = false, CustomText = false }, maxTextLength: 8);
+        string text = _RunText(new ExportContent { Shape = ExportShape.AllFields, FrameBytes = false, CustomText =
+            false }, maxTextLength: 8);
 
         // The raw frame is a bytes field of the all-fields shape: it is hex, cut at 8 characters, with the ellipsis.
-        await Assert.That(text.Split('\n').Any(static line => line.StartsWith("frame[0]=", StringComparison.Ordinal) && line.EndsWith('…'))).IsTrue();
+        await Assert.That(text.Split('\n').Any(static line => line.StartsWith("frame[0]=", StringComparison.Ordinal) && line
+            .EndsWith('…'))).IsTrue();
     }
 
-    /// <summary>Proves that feeding tree packets and feeding a tree-free parse write the same selected-field text lines.</summary>
+    /// <summary>Proves that feeding tree packets and feeding a tree-free parse write the same selected-field text
+    /// lines.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheTextTreeFeedWritesTheSameLinesAsTheTreeFreeFeed()
@@ -330,12 +366,15 @@ internal sealed class JsonTextShapeTests
 
         // Compare the field part of each line (the packet number and the timestamp differ between the runs).
         static string[] FieldParts(string text) =>
-            [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => line[(line.IndexOf(']', StringComparison.Ordinal) + 1)..])];
+            [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => line[(line.IndexOf(']',
+                StringComparison.Ordinal) + 1)..])];
 
-        await Assert.That(FieldParts(Encoding.UTF8.GetString(tree.ToArray()))).IsEquivalentTo(FieldParts(_RunText(_Selected())));
+        await Assert.That(FieldParts(Encoding.UTF8.GetString(tree.ToArray()))).IsEquivalentTo(FieldParts(_RunText(
+            _Selected())));
     }
 
-    /// <summary>Proves that the Text hierarchy shape writes an indented tree and that its builder accepts a content with frame bytes.</summary>
+    /// <summary>Proves that the Text hierarchy shape writes an indented tree and that its builder accepts a content
+    /// with frame bytes.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheTextHierarchyShapeWritesTheTreeAndAcceptsFrameBytes()
@@ -352,10 +391,12 @@ internal sealed class JsonTextShapeTests
         // The tree format indents the children of a protocol; the flat lines never start with spaces.
         string[] lines = Encoding.UTF8.GetString(stream.ToArray()).Split('\n');
         await Assert.That(lines.Any(static line => line.StartsWith("  ", StringComparison.Ordinal))).IsTrue();
-        await Assert.That(() => builder.WithContent(TextExporter.DefaultContent with { FrameBytes = true })).ThrowsNothing();
+        await Assert.That(() => builder.WithContent(TextExporter.DefaultContent with { FrameBytes = true }))
+            .ThrowsNothing();
     }
 
-    /// <summary>Proves that both the JSON and the Text exporter skip a packet that has neither a field tree nor staged fields and report why.</summary>
+    /// <summary>Proves that both the JSON and the Text exporter skip a packet that has neither a field tree nor staged
+    /// fields and report why.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task APacketWithNeitherTreeNorStagedFieldsIsSkippedWithTheNamedMessageByBothFormats()

@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
 /// Decodes the argument types of custom attribute blobs as type names, so the scan can read the string arguments of
-/// <c>[PluginEntry]</c>, <c>[PluginRequiresHost]</c>, and the informational version without loading the assembly. Stateless;
+/// <c>[PluginEntry]</c>, <c>[PluginRequiresHost]</c>, and the informational version without loading the assembly.
+/// Stateless;
 /// thread-safe; one shared instance.
 /// </summary>
 internal sealed class AttributeArgumentTypes : ICustomAttributeTypeProvider<string>

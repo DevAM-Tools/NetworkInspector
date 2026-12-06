@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>License texts as paragraphs: blank lines separate them, plain hard line breaks are joined, list items and indented lines
+/// <summary>License texts as paragraphs: blank lines separate them, plain hard line breaks are joined, list items and
+/// indented lines
 /// keep their own line, and every line end form is accepted.</summary>
 public sealed class LicenseTextLayoutTests
 {

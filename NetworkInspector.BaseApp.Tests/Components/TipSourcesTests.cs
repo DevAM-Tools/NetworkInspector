@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>Tooltip texts computed when shown: registration, lookup, dispose, the guarded owner function, the clip, and the
+/// <summary>Tooltip texts computed when shown: registration, lookup, dispose, the guarded owner function, the clip, and
+/// the
 /// window's callback that the browser calls.</summary>
 public sealed class TipSourcesTests
 {
@@ -71,7 +73,8 @@ public sealed class TipSourcesTests
         await Assert.That(once).IsNull();
         await Assert.That(twice).IsNull();
         await Assert.That(other).IsNull();
-        await Assert.That(messages.Entries.Select(static entry => entry.Type + " " + entry.Source + ": " + entry.Text)).IsEquivalentTo(
+        await Assert.That(messages.Entries.Select(static entry => entry.Type + " " + entry.Source + ": " + entry.Text))
+            .IsEquivalentTo(
             ["Error Shell: Tooltip of Plugin A failed: boom", "Error Shell: Tooltip of Plugin B failed: bad"], CollectionOrdering.Matching);
     }
 

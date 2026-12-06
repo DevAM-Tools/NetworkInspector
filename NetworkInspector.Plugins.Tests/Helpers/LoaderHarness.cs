@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// One loader run in a private folder: its own scan cache file, a new registry per load, and the folder for plugin copies.
+/// One loader run in a private folder: its own scan cache file, a new registry per load, and the folder for plugin
+/// copies.
 /// Each test owns one harness, so tests share nothing. Not thread-safe; a test uses it from one thread.
 /// </summary>
 internal sealed class LoaderHarness : IDisposable
@@ -61,12 +63,14 @@ internal sealed class LoaderHarness : IDisposable
     {
         Registry.Dispose();
         Registry = new();
-        PluginLoader loader = new(Options(Registry, CacheFile, builtIns, extraKinds, applicationName, hostVersion, callTimeout));
+        PluginLoader loader = new(Options(Registry, CacheFile, builtIns, extraKinds, applicationName, hostVersion,
+            callTimeout));
         LastScan = loader.Scan(paths, CancellationToken.None);
         return await loader.LoadAsync(LastScan, CancellationToken.None);
     }
 
-    /// <summary>Scans and loads plugin instances as built-ins (through <see cref="InstanceBridge"/>), after them the paths.</summary>
+    /// <summary>Scans and loads plugin instances as built-ins (through <see cref="InstanceBridge"/>), after them the
+    /// paths.</summary>
     /// <param name="paths">Configured paths.</param>
     /// <param name="instances">Built-in plugin instances with distinct names, in load order.</param>
     /// <param name="extraKinds">Kinds after <c>networkinspector</c>.</param>
@@ -85,10 +89,12 @@ internal sealed class LoaderHarness : IDisposable
     /// <param name="hostVersion">The host version.</param>
     /// <param name="callTimeout">The live call limit.</param>
     /// <returns>The options.</returns>
-    internal static PluginLoaderOptions Options(PluginRegistry registry, string cacheFile, IReadOnlyList<Type>? builtIns = null,
+    internal static PluginLoaderOptions Options(PluginRegistry registry, string cacheFile,
+        IReadOnlyList<Type>? builtIns = null,
         IReadOnlyList<PluginKind>? extraKinds = null, string applicationName = "Test Application", SemanticVersion? hostVersion = null,
         Limit? callTimeout = null) =>
-        new(cacheFile, applicationName, hostVersion ?? DefaultHostVersion, [NetworkInspectorPlugins.Kind(registry), .. extraKinds ?? []],
+        new(cacheFile, applicationName, hostVersion ?? DefaultHostVersion, [NetworkInspectorPlugins.Kind(registry),
+            .. extraKinds ?? []],
             builtIns ?? [], new PluginLoaderLimits(new LimitWriter(PluginLimits.MetadataSize).Limit,
                 callTimeout ?? new LimitWriter(PluginLimits.CallTimeout).Limit), Texts);
 

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
@@ -11,7 +12,8 @@ public sealed class RunTests
     /// <param name="listen">The listen address.</param>
     /// <returns>The seams.</returns>
     internal static HostSeams Seams(StringWriter output, StringWriter error, IPAddress listen) =>
-        new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false, PortOverride: 0, listen, Started: null);
+        new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false, PortOverride: 0,
+            listen, Started: null);
 
     [Test, Property("Card", "TEST-APP-START-FAILURE-CASES")]
     [Category("Slow")] // Slow by design: composes the core twice and tries a real bind.
@@ -23,14 +25,17 @@ public sealed class RunTests
         using StringWriter bindOutput = new();
         using StringWriter bindError = new();
         BaseApp unbindable = InProcessSample.Build(temp.Combine("a"), null);
-        int bindExit = await unbindable.RunAsync(Seams(bindOutput, bindError, IPAddress.Parse("192.0.2.1")), CancellationToken.None);
+        int bindExit = await unbindable.RunAsync(Seams(bindOutput, bindError, IPAddress.Parse("192.0.2.1")), CancellationToken
+            .None);
 
         using StringWriter cancelOutput = new();
         using StringWriter cancelError = new();
         BaseApp cancelled = InProcessSample.Build(temp.Combine("b"), null);
-        int cancelExit = await cancelled.RunAsync(Seams(cancelOutput, cancelError, IPAddress.Loopback), new CancellationToken(canceled: true));
+        int cancelExit = await cancelled.RunAsync(Seams(cancelOutput, cancelError, IPAddress.Loopback),
+            new CancellationToken(canceled: true));
 
-        string[] bindLines = bindError.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string[] bindLines = bindError.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions
+            .TrimEntries);
         await Assert.That(bindExit).IsEqualTo(1);
         await Assert.That(bindLines.Length).IsEqualTo(1);
         await Assert.That(bindLines[0]).StartsWith("Cannot listen on 127.0.0.1");
@@ -49,7 +54,8 @@ public sealed class RunTests
         int first = await app.RunAsync(Seams(output, error, IPAddress.Loopback), CancellationToken.None);
 
         await Assert.That(first).IsEqualTo(0);
-        await Assert.That(async () => await app.RunAsync(Seams(output, error, IPAddress.Loopback), CancellationToken.None))
+        await Assert.That(async () => await app.RunAsync(Seams(output, error, IPAddress.Loopback), CancellationToken
+            .None))
             .Throws<InvalidOperationException>();
     }
 }
@@ -92,7 +98,8 @@ public sealed class WebHostTests
         try
         {
             int preferred = ((IPEndPoint)held.LocalEndpoint).Port;
-            await using InProcessSample sample = await InProcessSample.StartAsync(adjust: seams => seams with { PortOverride = preferred });
+            await using InProcessSample sample = await InProcessSample.StartAsync(adjust: seams =>
+                seams with { PortOverride = preferred });
 
             await Assert.That(sample.App.Address.Port).IsNotEqualTo(preferred);
             await Assert.That(sample.Output.ToString()).Contains(sample.App.Address.AbsoluteUri);
@@ -110,7 +117,8 @@ public sealed class WebHostTests
     [Category("Slow")] // Slow by design: starts the web host in process five times.
     public async Task PortAutoListensOnAFreePortAtEachStartWithoutTheTakenPortMessage()
     {
-        // The stored app.port is a port held here: a run that still used it would fall back and say so in an Info message.
+        // The stored app.port is a port held here: a run that still used it would fall back and say so in an Info
+        // message.
         TcpListener held = new(IPAddress.Loopback, 0);
         held.Start();
         List<PortRun> runs = [];
@@ -123,7 +131,8 @@ public sealed class WebHostTests
             _ = await seed.StopAsync();
             string folder = seed.SettingsPath;
 
-            // Switch off: --port auto for one run; without it the stored app.port stays in use. The second run then turns the switch on.
+            // Switch off: --port auto for one run; without it the stored app.port stays in use. The second run then
+            // turns the switch on.
             PortRun once = await PortRun.StartAsync(runs, folder, "--port", "auto");
             string[] onceMessages = once.TakenPortMessages();
             _ = await once.StopAsync();
@@ -173,7 +182,8 @@ public sealed class WebHostTests
     [Category("Slow")] // Slow by design: starts the web host in process.
     public async Task PortNumberWinsOverTheSwitchForOneRun()
     {
-        // The number names a held port: a run that used it falls back and says so; a run that took the switch would not.
+        // The number names a held port: a run that used it falls back and says so; a run that took the switch would
+        // not.
         TcpListener held = new(IPAddress.Loopback, 0);
         held.Start();
         List<PortRun> runs = [];
@@ -200,7 +210,8 @@ public sealed class WebHostTests
         }
     }
 
-    /// <summary>Runs the sample in process with <paramref name="arguments"/> until it ends by itself (a usage problem ends it before
+    /// <summary>Runs the sample in process with <paramref name="arguments"/> until it ends by itself (a usage problem
+    /// ends it before
     /// anything starts).</summary>
     /// <param name="folder">The settings folder.</param>
     /// <param name="arguments">The arguments.</param>
@@ -209,12 +220,14 @@ public sealed class WebHostTests
     {
         using StringWriter output = new();
         using StringWriter error = new();
-        int exit = await InProcessSample.Build(folder, null, arguments).RunAsync(RunTests.Seams(output, error, IPAddress.Loopback), CancellationToken.None)
+        int exit = await InProcessSample.Build(folder, null, arguments).RunAsync(RunTests.Seams(output, error, IPAddress
+            .Loopback), CancellationToken.None)
             .WaitAsync(TimeSpan.FromSeconds(30));
         return (exit, error.ToString().Trim());
     }
 
-    /// <summary>One in-process run of the sample on a given settings folder with the port choice of a real process: no port override,
+    /// <summary>One in-process run of the sample on a given settings folder with the port choice of a real process: no
+    /// port override,
     /// so <c>app.port</c>, <c>app.portAuto</c>, and <c>--port</c> decide. Not thread-safe; one per run.</summary>
     /// <param name="App">The running host.</param>
     /// <param name="Output">Standard output of the run: the address line.</param>
@@ -233,7 +246,8 @@ public sealed class WebHostTests
             BaseApp app = InProcessSample.Build(folder, null, arguments);
             StringWriter output = new();
             TaskCompletionSource<RunningApp> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            HostSeams seams = new(TextWriter.Synchronized(output), TextWriter.Null, TextReader.Null, new NoBrowser(), TimeProvider.System,
+            HostSeams seams = new(TextWriter.Synchronized(output), TextWriter.Null, TextReader.Null, new NoBrowser(),
+                TimeProvider.System,
                 OwnsProcess: false, PortOverride: null, IPAddress.Loopback, running => started.TrySetResult(running));
             Task<int> run = app.RunAsync(seams, CancellationToken.None);
             Task first = await Task.WhenAny(started.Task, run).WaitAsync(TimeSpan.FromSeconds(30));
@@ -251,20 +265,24 @@ public sealed class WebHostTests
         /// <summary>The taken-port messages of the run now (<c>Port … is taken; … uses …</c>).</summary>
         /// <returns>The texts.</returns>
         public string[] TakenPortMessages() =>
-            [.. App.Composition.Messages.Read().Select(static entry => entry.Text).Where(static text => text.Contains(" is taken; ", StringComparison.Ordinal))];
+            [.. App.Composition.Messages.Read().Select(static entry => entry.Text).Where(static text => text.Contains(
+                " is taken; ", StringComparison.Ordinal))];
 
-        /// <summary>Sets and applies one application setting as the person, so it is stored for the next start.</summary>
+        /// <summary>Sets and applies one application setting as the person, so it is stored for the next
+        /// start.</summary>
         /// <param name="key">The key.</param>
         /// <param name="value">The value text.</param>
         /// <returns>A task.</returns>
         /// <exception cref="InvalidOperationException">The set or the apply was refused.</exception>
         public async Task SetAsync(string key, string value)
         {
-            byte[] set = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["scope"] = "application", ["key"] = key, ["value"] = value });
+            byte[] set = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["scope"] = "application", ["key"] = key, [
+                "value"] = value });
             byte[] apply = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["scope"] = "application" });
             foreach ((string name, byte[] parameters) in ((string, byte[])[])[("settings.set", set), ("settings.apply", apply)])
             {
-                JsonCommandAnswer answer = await App.Composition.Commands.RunJsonAsync(name, parameters, CommandOrigin.Ui, new(), CancellationToken.None);
+                JsonCommandAnswer answer = await App.Composition.Commands.RunJsonAsync(name, parameters, CommandOrigin
+                    .Ui, new(), CancellationToken.None);
                 if (!answer.Ok)
                 {
                     throw new InvalidOperationException(answer.Error?.Message);
@@ -272,7 +290,8 @@ public sealed class WebHostTests
             }
         }
 
-        /// <summary>Asks the run to end and waits for it (bounded, 30 s); a run that ended already answers its code again.</summary>
+        /// <summary>Asks the run to end and waits for it (bounded, 30 s); a run that ended already answers its code
+        /// again.</summary>
         /// <returns>The exit code.</returns>
         public async Task<int> StopAsync()
         {

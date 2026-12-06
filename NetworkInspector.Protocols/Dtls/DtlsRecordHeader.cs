@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Dtls;
 
@@ -11,8 +12,10 @@ namespace NetworkInspector.Protocols.Dtls;
 /// <param name="ContentType">Record content type byte.</param>
 /// <param name="Version">Record version as sent. DTLS uses inverted numbers (1.0 = 0xFEFF, 1.2 = 0xFEFD).</param>
 /// <param name="Epoch">Epoch counter; increases with each key change.</param>
-/// <param name="SequenceNumber">The 48-bit record sequence number, widened to 64 bits (upper 16 bits always zero).</param>
-/// <param name="Length">Length of the record payload in bytes as declared by the sender; not checked against the data.</param>
+/// <param name="SequenceNumber">The 48-bit record sequence number, widened to 64 bits (upper 16 bits always
+/// zero).</param>
+/// <param name="Length">Length of the record payload in bytes as declared by the sender; not checked against the
+/// data.</param>
 internal readonly record struct DtlsRecordHeader(
     byte ContentType,
     ushort Version,
@@ -23,7 +26,8 @@ internal readonly record struct DtlsRecordHeader(
     #region Constants
 
     /// <summary>
-    /// Size of the DTLS record header in bytes. Does not apply to a connection ID record (content type 25), whose header
+    /// Size of the DTLS record header in bytes. Does not apply to a connection ID record (content type 25), whose
+    /// header
     /// has a connection ID of negotiated length before the length field.
     /// </summary>
     internal const int Size = 13;
@@ -37,7 +41,8 @@ internal readonly record struct DtlsRecordHeader(
     /// Only the header is decoded and the declared length is not validated against the data; callers must clamp it.
     /// </summary>
     /// <param name="data">Bytes starting at the first header byte; at least <see cref="Size"/> are required.</param>
-    /// <param name="header">The decoded header, or <see langword="default"/> when the method returns <see langword="false"/>.</param>
+    /// <param name="header">The decoded header, or <see langword="default"/> when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when <paramref name="data"/> holds a whole header.</returns>
     internal static bool TryParse(ReadOnlySpan<byte> data, out DtlsRecordHeader header)
     {

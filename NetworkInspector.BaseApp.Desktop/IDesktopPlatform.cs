@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
-/// <summary>The window system the desktop shell runs on: Avalonia's detected platform with the operating system's WebView in a real
-/// run (<see cref="AvaloniaDesktopPlatform"/>), the headless platform with a stand-in web view in the shell's tests.</summary>
-/// <remarks>Why a seam: the shell's own logic (window layout, close hold, further windows, external addresses, shutdown, the clipboard
-/// bridge) is tested without a native window, a WebView process, or the person's clipboard. Thread affinity is stated per member.</remarks>
+/// <summary>The window system the desktop shell runs on: Avalonia's detected platform with the operating system's
+/// WebView in a real
+/// run (<see cref="AvaloniaDesktopPlatform"/>), the headless platform with a stand-in web view in the shell's
+/// tests.</summary>
+/// <remarks>Why a seam: the shell's own logic (window layout, close hold, further windows, external addresses,
+/// shutdown, the clipboard
+/// bridge) is tested without a native window, a WebView process, or the person's clipboard. Thread affinity is stated
+/// per member.</remarks>
 /// <seealso cref="DesktopShell"/>
 /// <seealso cref="IShellWebView"/>
 internal interface IDesktopPlatform

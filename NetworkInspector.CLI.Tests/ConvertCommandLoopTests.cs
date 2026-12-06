@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
@@ -25,7 +26,8 @@ internal sealed class ConvertCommandLoopTests
         return stackBuilder.Build();
     }
 
-    /// <summary>Creates a started <see cref="RandomFrameSource"/> registered with <paramref name="registry"/>.</summary>
+    /// <summary>Creates a started <see cref="RandomFrameSource"/> registered with
+    /// <paramref name="registry"/>.</summary>
     private static RandomFrameSource _CreateAndStartSource(int count, FrameInterfaceRegistry registry)
     {
         RandomFrameSource source = new(count: count, seed: 42, mode: RandomFrameMode.UdpIPv4);
@@ -71,10 +73,13 @@ internal sealed class ConvertCommandLoopTests
             out listenerStopped);
     }
 
-    /// <summary>Runs the convert loop in tolerant mode without a filter and returns the number of frames written.</summary>
-    private static long _RunTolerantLoop(List<IFrameSource> sources, CapturingFrameExporter exporter, TextWriter error) =>
+    /// <summary>Runs the convert loop in tolerant mode without a filter and returns the number of frames
+    /// written.</summary>
+    private static long _RunTolerantLoop(List<IFrameSource> sources, CapturingFrameExporter exporter,
+        TextWriter error) =>
         ConvertCommand.RunConvertLoop(sources, _ => exporter, new SplitOutputManager("capture.pcapng", maxSize: 0, maxCount: 0),
-            stack: null, filter: null, maxFrames: 0, progressInterval: 0, tolerant: true, error, CancellationToken.None, out _, out _);
+            stack: null, filter: null, maxFrames: 0, progressInterval: 0, tolerant: true, error, CancellationToken.None,
+                out _, out _);
 
     // ── Tests ─────────────────────────────────────────────────────────────────────────
 
@@ -158,7 +163,8 @@ internal sealed class ConvertCommandLoopTests
         }
 
         PacketId secondId = 1;
-        if (!Packet.TryParse(secondId, stack, poisonFrame, in options, out Packet? second, out ParseFailure secondFailure)
+        if (!Packet.TryParse(secondId, stack, poisonFrame, in options, out Packet? second,
+            out ParseFailure secondFailure)
             || second is null)
         {
             throw new InvalidOperationException(secondFailure.ToString());
@@ -222,7 +228,8 @@ internal sealed class ConvertCommandLoopTests
     }
 
     /// <summary>
-    /// A listener that returns false stopped taking frames: the loop must end after that frame instead of reading on and dropping
+    /// A listener that returns false stopped taking frames: the loop must end after that frame instead of reading on
+    /// and dropping
     /// the rest, finish the open output, and tell the caller that the input was not converted completely.
     /// </summary>
     [Test]
@@ -233,7 +240,8 @@ internal sealed class ConvertCommandLoopTests
         CapturingFrameExporter exporter = new(stopAfter: 3);
         List<IFrameSource> sources = [source];
 
-        long written = _RunLoop(sources, exporter, stack: null, filter: null, out int filesWritten, out bool listenerStopped);
+        long written = _RunLoop(sources, exporter, stack: null, filter: null, out int filesWritten,
+            out bool listenerStopped);
 
         await Assert.That(written).IsEqualTo(3L);
         await Assert.That(exporter.FrameCount).IsEqualTo(3);
@@ -294,7 +302,8 @@ internal sealed class ConvertCommandLoopTests
     }
 
     /// <summary>
-    /// A listener that returns false because the first stop signal arrived ends the loop as an orderly stop rather than reporting
+    /// A listener that returns false because the first stop signal arrived ends the loop as an orderly stop rather than
+    /// reporting
     /// <c>listenerStopped</c> and finalizes the frames already written.
     /// </summary>
     [Test]
@@ -309,7 +318,8 @@ internal sealed class ConvertCommandLoopTests
 
         long written = ConvertCommand.RunConvertLoop(sources, _ => exporter,
             new SplitOutputManager(sandbox.Combine("capture.pcapng"), 0, 0),
-            stack: null, filter: null, maxFrames: 0, progressInterval: 0, tolerant: false, TextWriter.Null, cancel.Token,
+            stack: null, filter: null, maxFrames: 0, progressInterval: 0, tolerant: false, TextWriter.Null, cancel
+                .Token,
             out int filesWritten, out bool listenerStopped);
 
         await Assert.That(written).IsEqualTo(2L);
@@ -319,7 +329,8 @@ internal sealed class ConvertCommandLoopTests
     }
 
     /// <summary>
-    /// A source that fails once and then reads again loses only the failed read: the other frames are converted, and the
+    /// A source that fails once and then reads again loses only the failed read: the other frames are converted, and
+    /// the
     /// warning names the source.
     /// </summary>
     [Test]
@@ -340,7 +351,8 @@ internal sealed class ConvertCommandLoopTests
     }
 
     /// <summary>
-    /// A source that fails on every read must not keep the loop alive: it is dropped when it fails again before it delivered a
+    /// A source that fails on every read must not keep the loop alive: it is dropped when it fails again before it
+    /// delivered a
     /// frame, with a warning that names it, and the other sources are converted completely.
     /// </summary>
     [Test]
@@ -383,14 +395,17 @@ internal sealed class ConvertCommandLoopTests
         CapturingFrameExporter exporter = new();
         List<IFrameSource> sources = [broken];
 
-        await Assert.That(() => _RunLoop(sources, exporter, stack: null, filter: null, out _, out _)).Throws<IOException>();
+        await Assert.That(() => _RunLoop(sources, exporter, stack: null, filter: null, out _, out _))
+            .Throws<IOException>();
     }
 
     // ── Supporting types ──────────────────────────────────────────────────────────────
 
     /// <summary>Counts the frames handed to it and records whether the loop finalized it.</summary>
-    /// <param name="stopAfter">Return <see langword="false"/> from <see cref="OnFrame"/> at this frame (0 = never).</param>
-    /// <param name="cancelOnStop">Cancelled when the listener stops, to model a listener that stops because of a cancellation.</param>
+    /// <param name="stopAfter">Return <see langword="false"/> from <see cref="OnFrame"/> at this frame (0 =
+    /// never).</param>
+    /// <param name="cancelOnStop">Cancelled when the listener stops, to model a listener that stops because of a
+    /// cancellation.</param>
     /// <param name="continueAfterCancellation">Whether the listener still accepts the last frame.</param>
     private sealed class CapturingFrameExporter(int stopAfter = 0, CancellationTokenSource? cancelOnStop = null,
         bool continueAfterCancellation = false) : IFrameListener

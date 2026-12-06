@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -28,7 +29,8 @@ internal enum RecycleError
     MaterializerActive,
 
     /// <summary>
-    /// The <see cref="Frame.Registry"/> of the new frame is not the <see cref="Stack.FrameInterfaceRegistry"/> of the stack
+    /// The <see cref="Frame.Registry"/> of the new frame is not the <see cref="Stack.FrameInterfaceRegistry"/> of the
+    /// stack
     /// supplied to the recycling parse. Frame and that stack must share the same <see cref="FrameInterfaceRegistry"/>
     /// instance.
     /// </summary>
@@ -37,7 +39,8 @@ internal enum RecycleError
     /// <summary>
     /// The stack supplied to the recycling parse uses another <see cref="FrameInterfaceRegistry"/> than the stack the
     /// <c>recycle</c> packet belongs to, so its interface and source ids would not match the frame.
-    /// A different stack of the same registry is accepted: the packet is rebound to it (see <see cref="Packet.Stack"/>).
+    /// A different stack of the same registry is accepted: the packet is rebound to it (see
+    /// <see cref="Packet.Stack"/>).
     /// </summary>
     StackMismatch,
 }

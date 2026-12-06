@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources;
 
@@ -67,7 +68,8 @@ internal sealed class CaptureFileGuard : IDisposable
 
     /// <summary>
     /// Completed once on the first detected change; null where no monitor runs. Created with
-    /// <see cref="TaskCreationOptions.RunContinuationsAsynchronously"/> so a waiter's continuation never runs inline on the
+    /// <see cref="TaskCreationOptions.RunContinuationsAsynchronously"/> so a waiter's continuation never runs inline on
+    /// the
     /// monitor or source thread that detected the change.
     /// </summary>
     private readonly TaskCompletionSource? _ChangeSignal;
@@ -75,10 +77,12 @@ internal sealed class CaptureFileGuard : IDisposable
     /// <summary>The background check; null where none runs (Windows, or after <see cref="StopMonitoring"/>).</summary>
     private volatile Timer? _Monitor;
 
-    /// <summary>Change latch: written only from false to true, read by every random-access call without a system call.</summary>
+    /// <summary>Change latch: written only from false to true, read by every random-access call without a system
+    /// call.</summary>
     private volatile bool _Changed;
 
-    /// <summary>Dispose latch (0 = live, 1 = disposed), set with <c>Interlocked.Exchange</c> so exactly one caller disposes.</summary>
+    /// <summary>Dispose latch (0 = live, 1 = disposed), set with <c>Interlocked.Exchange</c> so exactly one caller
+    /// disposes.</summary>
     private volatile int _Disposed;
 
     #endregion
@@ -86,11 +90,13 @@ internal sealed class CaptureFileGuard : IDisposable
     #region Constructors
 
     /// <summary>
-    /// Records the length and last write time at open and, on Linux and macOS, starts the background monitor. The monitor is
+    /// Records the length and last write time at open and, on Linux and macOS, starts the background monitor. The
+    /// monitor is
     /// started last, after the length, write time, and signal are set, because a tick reads all three.
     /// </summary>
     /// <param name="handle">Open read handle; owned by the guard from here on.</param>
-    /// <param name="monitorInterval">Period of the background check (positive; validated by <see cref="Open(string, TimeSpan)"/>).</param>
+    /// <param name="monitorInterval">Period of the background check (positive; validated by
+    /// <see cref="Open(string, TimeSpan)"/>).</param>
     private CaptureFileGuard(SafeFileHandle handle, TimeSpan monitorInterval)
     {
         Handle = handle;
@@ -136,13 +142,15 @@ internal sealed class CaptureFileGuard : IDisposable
 
     #region Public API
 
-    /// <summary>Opens <paramref name="path"/> for reading, denying writers, with the default <see cref="MonitorInterval"/>.</summary>
+    /// <summary>Opens <paramref name="path"/> for reading, denying writers, with the default
+    /// <see cref="MonitorInterval"/>.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="FileNotFoundException">The file does not exist.</exception>
     /// <exception cref="IOException">The file is open for writing elsewhere (Windows) or cannot be read.</exception>
     internal static CaptureFileGuard Open(string path) => Open(path, MonitorInterval);
 
-    /// <summary>Opens <paramref name="path"/> for reading, denying writers, with a background check every <paramref name="monitorInterval"/>.</summary>
+    /// <summary>Opens <paramref name="path"/> for reading, denying writers, with a background check every
+    /// <paramref name="monitorInterval"/>.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="monitorInterval"/> is not positive.</exception>
     /// <exception cref="FileNotFoundException">The file does not exist.</exception>
@@ -151,7 +159,8 @@ internal sealed class CaptureFileGuard : IDisposable
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(monitorInterval, TimeSpan.Zero);
-        SafeFileHandle handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.RandomAccess);
+        SafeFileHandle handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions
+            .RandomAccess);
         try
         {
             return new CaptureFileGuard(handle, monitorInterval);
@@ -164,14 +173,16 @@ internal sealed class CaptureFileGuard : IDisposable
     }
 
     /// <summary>
-    /// True while the file is unchanged. Windows, and every call after <see cref="StopMonitoring"/>: always true without a
+    /// True while the file is unchanged. Windows, and every call after <see cref="StopMonitoring"/>: always true
+    /// without a
     /// system call (writers are denied on Windows; a copied file is no longer read). Linux/macOS: two file-status calls
     /// (length, last write time) per check; a change sets the flag for the rest of the lifetime and completes
     /// <see cref="ChangeSignal"/>.
     /// </summary>
     internal bool IsUnchanged()
     {
-        // The switch comes first: a stopped guard is true for the rest of its lifetime, also after Dispose, as on Windows.
+        // The switch comes first: a stopped guard is true for the rest of its lifetime, also after Dispose, as on
+        // Windows.
         if (!_ChecksChanges)
         {
             return true;
@@ -206,7 +217,8 @@ internal sealed class CaptureFileGuard : IDisposable
 
     /// <summary>
     /// The change check of a sequential read at frame <paramref name="frameIndex"/>: every
-    /// <see cref="SequentialCheckInterval"/>-th frame (and frame 0, which callers also use at the end of a read) asks the
+    /// <see cref="SequentialCheckInterval"/>-th frame (and frame 0, which callers also use at the end of a read) asks
+    /// the
     /// file through <see cref="IsUnchanged"/>; for the other frames it only reads the latch.
     /// </summary>
     /// <returns>True when the file changed.</returns>
@@ -217,12 +229,15 @@ internal sealed class CaptureFileGuard : IDisposable
             : ChangeDetected;
 
     /// <summary>Reads the whole file through the guarded handle (preload backends).</summary>
-    /// <remarks>Caller bounds the size (<see cref="PreloadDecision.ShouldPreload(long, LimitValue)"/> limits it to an array).</remarks>
+    /// <remarks>Caller bounds the size (<see cref="PreloadDecision.ShouldPreload(long, LimitValue)"/> limits it to an
+    /// array).</remarks>
     /// <exception cref="IOException">The file is shorter than at open.</exception>
-    /// <exception cref="OverflowException">The length at open does not fit an array (caller did not bound it).</exception>
+    /// <exception cref="OverflowException">The length at open does not fit an array (caller did not bound
+    /// it).</exception>
     internal byte[] ReadAll()
     {
-        // Uninitialised array: every byte is overwritten by the read loop, or the method throws and the array is dropped,
+        // Uninitialised array: every byte is overwritten by the read loop, or the method throws and the array is
+        // dropped,
         // so the zero-fill of a plain new byte[] (one extra pass over a possibly large file) is skipped.
         // The length is the one captured at open; a file that grew since is not read past that length, and a file that
         // shrank is reported by the zero-length read below instead of returning a partly filled array.
@@ -250,7 +265,8 @@ internal sealed class CaptureFileGuard : IDisposable
     /// thread after the open-time check.
     /// </summary>
     /// <remarks>
-    /// Preloaded (in-memory) sources only. A source that still reads the file keeps detection: its frame re-reads depend
+    /// Preloaded (in-memory) sources only. A source that still reads the file keeps detection: its frame re-reads
+    /// depend
     /// on the file, and a change must fail them closed.
     /// </remarks>
     internal void StopMonitoring()
@@ -263,7 +279,8 @@ internal sealed class CaptureFileGuard : IDisposable
     }
 
     /// <inheritdoc/>
-    /// <remarks>Stops the monitor first, then closes the handle; a tick that still runs sees the dispose latch or a closed handle and stops.</remarks>
+    /// <remarks>Stops the monitor first, then closes the handle; a tick that still runs sees the dispose latch or a
+    /// closed handle and stops.</remarks>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _Disposed, 1) != 0)
@@ -286,7 +303,8 @@ internal sealed class CaptureFileGuard : IDisposable
         _ = _ChangeSignal?.TrySetResult();
     }
 
-    /// <summary>Starts the periodic check. The timer state is a weak reference, so the timer never roots the guard.</summary>
+    /// <summary>Starts the periodic check. The timer state is a weak reference, so the timer never roots the
+    /// guard.</summary>
     private static Timer _StartMonitor(CaptureFileGuard guard, TimeSpan interval)
     {
         WeakReference<CaptureFileGuard> target = new(guard);
@@ -296,7 +314,8 @@ internal sealed class CaptureFileGuard : IDisposable
         AsyncFlowControl flow = suppress ? ExecutionContext.SuppressFlow() : default;
         try
         {
-            return new Timer(static state => _OnMonitorTick((WeakReference<CaptureFileGuard>)state!), target, interval, interval);
+            return new Timer(static state => _OnMonitorTick((WeakReference<CaptureFileGuard>)state!), target, interval,
+                interval);
         }
         finally
         {
@@ -307,11 +326,13 @@ internal sealed class CaptureFileGuard : IDisposable
         }
     }
 
-    /// <summary>One background check; stops the timer once the result can no longer change (changed or disposed).</summary>
+    /// <summary>One background check; stops the timer once the result can no longer change (changed or
+    /// disposed).</summary>
     private static void _OnMonitorTick(WeakReference<CaptureFileGuard> target)
     {
         // _Monitor may still be null for a tick that fires before the constructor stored the timer (only with a tiny
-        // interval, as tests pass). The change is latched anyway, so the next tick finds the field set and stops the timer.
+        // interval, as tests pass). The change is latched anyway, so the next tick finds the field set and stops the
+        // timer.
         if (target.TryGetTarget(out CaptureFileGuard? guard) && !guard.IsUnchanged())
         {
             guard._Monitor?.Dispose();

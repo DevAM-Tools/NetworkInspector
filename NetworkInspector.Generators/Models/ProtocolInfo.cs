@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators.Models;
 
@@ -98,7 +99,8 @@ internal sealed class ProtocolInfo : IEquatable<ProtocolInfo>
         get;
     }
 
-    /// <summary>All dispatch-table registrations extracted from <c>[RegisterAtTable]</c> and related attributes.</summary>
+    /// <summary>All dispatch-table registrations extracted from <c>[RegisterAtTable]</c> and related
+    /// attributes.</summary>
     public ImmutableArray<TableRegistration> TableRegistrations
     {
         get;

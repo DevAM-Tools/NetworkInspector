@@ -1,22 +1,28 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Content;
 
 /// <summary>
-/// The stage of the row formats (CSV, JSON, Text, PBF Standard): holds the fields of exactly one packet until the exporter
+/// The stage of the row formats (CSV, JSON, Text, PBF Standard): holds the fields of exactly one packet until the
+/// exporter
 /// formats them in <c>OnPacket</c>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why a stage at all:</b> a row format writes one packet as one unit (a CSV row, a JSON object, a PBF record), but the fields
-/// arrive one by one during the parse, before the filter has decided. The stage keeps them until the commit; it is the one
+/// <b>Why a stage at all:</b> a row format writes one packet as one unit (a CSV row, a JSON object, a PBF record), but
+/// the fields
+/// arrive one by one during the parse, before the filter has decided. The stage keeps them until the commit; it is the
+/// one
 /// buffer of the packet, reused for every packet, so a warm stage allocates nothing.
 /// </para>
 /// <para>
 /// <b>Ownership of values:</b> scalar and address payloads are inline in <see cref="FieldValueData"/> and stay valid; a
 /// <see cref="FieldType.Bytes"/> payload may alias a recycled packet buffer and is copied into the
-/// <see cref="BatchByteArena"/> at once (the entry keeps an <see cref="ArenaRef"/> and its value is cleared). Strings are immutable.
-/// Custom texts stay <see cref="LazyString"/> structs until <see cref="EndPacket"/> evaluates them: a deferred text may be
+/// <see cref="BatchByteArena"/> at once (the entry keeps an <see cref="ArenaRef"/> and its value is cleared). Strings
+/// are immutable.
+/// Custom texts stay <see cref="LazyString"/> structs until <see cref="EndPacket"/> evaluates them: a deferred text may
+/// be
 /// completed by the dissector later in the parse, so it must not be read earlier.
 /// </para>
 /// <para><b>Thread safety:</b> not thread-safe (parse thread and commit on the same thread).</para>
@@ -60,8 +66,10 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
     }
 
     /// <summary>
-    /// Where the staging is in its life. <see cref="Committed"/> keeps the entries readable for the exporter's formatting while
-    /// refusing a second commit of the same packet (a replayed or doubled <c>OnPacket</c> must not write the packet twice).
+    /// Where the staging is in its life. <see cref="Committed"/> keeps the entries readable for the exporter's
+    /// formatting while
+    /// refusing a second commit of the same packet (a replayed or doubled <c>OnPacket</c> must not write the packet
+    /// twice).
     /// </summary>
     private enum StageState : byte
     {
@@ -74,17 +82,20 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
         /// <summary>The packet ended completely; it can be committed.</summary>
         Closed,
 
-        /// <summary>The packet was committed; the entries stay readable until the next <see cref="BeginPacket"/>.</summary>
+        /// <summary>The packet was committed; the entries stay readable until the next
+        /// <see cref="BeginPacket"/>.</summary>
         Committed,
 
         /// <summary>The staging cannot be committed (a muted observer, a faulty text).</summary>
         Failed,
     }
 
-    /// <summary>The staged entries of the current packet, in arrival order; cleared per packet, capacity kept.</summary>
+    /// <summary>The staged entries of the current packet, in arrival order; cleared per packet, capacity
+    /// kept.</summary>
     private readonly List<Entry> _Entries = new(64);
 
-    /// <summary>Byte store of the <see cref="FieldType.Bytes"/> payloads of the current packet; reset per packet.</summary>
+    /// <summary>Byte store of the <see cref="FieldType.Bytes"/> payloads of the current packet; reset per
+    /// packet.</summary>
     private readonly BatchByteArena _Bytes = new();
 
     /// <summary>Id of the staged packet; -1 when nothing is staged.</summary>
@@ -97,7 +108,8 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
     private StageState _State;
 
     /// <summary>
-    /// The reason of a <see cref="StageState.Failed"/> staging that has a specific cause (a faulty text); null for the generic
+    /// The reason of a <see cref="StageState.Failed"/> staging that has a specific cause (a faulty text); null for the
+    /// generic
     /// "not received completely".
     /// </summary>
     private string? _FailureMessage;
@@ -108,7 +120,8 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
     /// <summary>Timestamp of the staged packet in nanoseconds.</summary>
     internal long TimestampNanos => _TimestampNanos;
 
-    /// <summary>The committed packet's entries, in arrival order; valid until the next <see cref="BeginPacket"/>.</summary>
+    /// <summary>The committed packet's entries, in arrival order; valid until the next
+    /// <see cref="BeginPacket"/>.</summary>
     internal ReadOnlySpan<Entry> Entries => CollectionsMarshal.AsSpan(_Entries);
 
     /// <summary>The bytes of a <see cref="FieldType.Bytes"/> entry.</summary>
@@ -116,7 +129,8 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
     /// <returns>The copied payload; valid until the next <see cref="BeginPacket"/>.</returns>
     internal ReadOnlySpan<byte> GetBytes(in Entry entry) => _Bytes.Get(entry.Bytes);
 
-    /// <summary>The bytes of a <see cref="FieldType.Bytes"/> entry as memory, so a caller can wrap them without a copy.</summary>
+    /// <summary>The bytes of a <see cref="FieldType.Bytes"/> entry as memory, so a caller can wrap them without a
+    /// copy.</summary>
     /// <param name="entry">An entry of <see cref="Entries"/>.</param>
     /// <returns>The copied payload in the stage's arena; valid until the next <see cref="BeginPacket"/>.</returns>
     internal ReadOnlyMemory<byte> GetBytesMemory(in Entry entry) => _Bytes.GetMemory(entry.Bytes);
@@ -136,16 +150,20 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
     /// <summary>Most recent occurrence per field in the current sequence.</summary>
     private int[] _LastIndexById = new int[64];
 
-    /// <summary>Per field id, the <see cref="_Sequence"/> of the packet its <see cref="_LastIndexById"/> entry belongs to.</summary>
+    /// <summary>Per field id, the <see cref="_Sequence"/> of the packet its <see cref="_LastIndexById"/> entry belongs
+    /// to.</summary>
     private int[] _LastStampById = new int[64];
 
-    /// <summary>Packet sequence number, stamped like the collector's counters; never 0 while a packet is staged.</summary>
+    /// <summary>Packet sequence number, stamped like the collector's counters; never 0 while a packet is
+    /// staged.</summary>
     private int _Sequence;
 
     /// <summary>
-    /// Moves the packet sequence so that the wrap at 2^32 packets can be reached in a few packets; production code never calls it.
+    /// Moves the packet sequence so that the wrap at 2^32 packets can be reached in a few packets; production code
+    /// never calls it.
     /// </summary>
-    /// <param name="sequence">The sequence after which the next <see cref="BeginPacket"/> increments; -1 makes the next packet wrap.</param>
+    /// <param name="sequence">The sequence after which the next <see cref="BeginPacket"/> increments; -1 makes the next
+    /// packet wrap.</param>
     internal void RestartSequenceAt(int sequence) => _Sequence = sequence;
 
     /// <inheritdoc/>
@@ -154,8 +172,10 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
         // A staging that was never committed (filter rejected, parse failed) is dropped here; no reject call is needed.
         _Clear();
 
-        // Invariant: a stamp equals _Sequence only for an entry of this packet. At the wrap (once per 2^32 packets) the stamps
-        // are cleared and the sequence restarts at 1, because a field last seen at the wrapped value would otherwise point a
+        // Invariant: a stamp equals _Sequence only for an entry of this packet. At the wrap (once per 2^32 packets) the
+        // stamps
+        // are cleared and the sequence restarts at 1, because a field last seen at the wrapped value would otherwise
+        // point a
         // Last replacement at a stale entry index.
         _Sequence = unchecked(_Sequence + 1);
         if (_Sequence == 0)
@@ -170,14 +190,18 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
     }
 
     /// <inheritdoc/>
-    public void AddValue(int fieldId, int occurrence, in FieldValueData value, LazyString customRepresentation, LazyString customText) =>
+    public void AddValue(int fieldId, int occurrence, in FieldValueData value, LazyString customRepresentation,
+        LazyString customText) =>
         _Add(fieldId, occurrence, in value, customRepresentation, customText);
 
     /// <inheritdoc/>
-    public void ReplaceLastValue(int fieldId, in FieldValueData value, LazyString customRepresentation, LazyString customText)
+    public void ReplaceLastValue(int fieldId, in FieldValueData value, LazyString customRepresentation,
+        LazyString customText)
     {
-        // The last staged entry of this field in this packet is overwritten in place (Occurrences.Last). A bytes payload is
-        // appended to the arena again; the old bytes stay unused until the next packet resets the arena (bounded by one packet).
+        // The last staged entry of this field in this packet is overwritten in place (Occurrences.Last). A bytes
+        // payload is
+        // appended to the arena again; the old bytes stay unused until the next packet resets the arena (bounded by one
+        // packet).
         int index = -1;
         if ((uint)fieldId < (uint)_LastStampById.Length && _LastStampById[fieldId] == _Sequence)
         {
@@ -245,7 +269,8 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
         }
     }
 
-    /// <summary>Stores a value into an entry; a bytes payload is copied into the arena and the inline value cleared.</summary>
+    /// <summary>Stores a value into an entry; a bytes payload is copied into the arena and the inline value
+    /// cleared.</summary>
     /// <param name="entry">The entry to fill.</param>
     /// <param name="value">The value; valid only for the call.</param>
     private void _SetValue(ref Entry entry, in FieldValueData value)
@@ -283,8 +308,10 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
             return;
         }
 
-        // Deferred texts are complete now (the parse ended); evaluate each once, into the entry. Evaluating may throw (a faulty text
-        // factory of a dissector); the packet then fails like in the columnar stage, nothing of it is written, and the refusal at
+        // Deferred texts are complete now (the parse ended); evaluate each once, into the entry. Evaluating may throw
+        // (a faulty text
+        // factory of a dissector); the packet then fails like in the columnar stage, nothing of it is written, and the
+        // refusal at
         // commit names the cause instead of a missing staging.
         try
         {
@@ -323,7 +350,8 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
             return true;
         }
 
-        // Every refusal is a SerializationError (the enum has no "none" member); the callers decide the feed before they call
+        // Every refusal is a SerializationError (the enum has no "none" member); the callers decide the feed before
+        // they call
         // (StagedPacketId, HasFieldTree), so a false result is always a reportable packet error, never "try the tree".
         kind = ExportErrorKind.SerializationError;
         message = (_State, sameId) switch
@@ -345,7 +373,8 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
     /// <summary>Returns the pooled chunks of the byte arena.</summary>
     public void Dispose() => _Bytes.Dispose();
 
-    /// <summary>Drops the staged entries and their bytes and returns the stage to <see cref="StageState.Empty"/>.</summary>
+    /// <summary>Drops the staged entries and their bytes and returns the stage to
+    /// <see cref="StageState.Empty"/>.</summary>
     private void _Clear()
     {
         _Entries.Clear();

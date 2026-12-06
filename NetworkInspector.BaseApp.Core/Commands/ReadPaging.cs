@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands;
 
-/// <summary>Cuts a list snapshot into pages bounded by agent.pageRows and agent.pageDataSize, with tamper-proof cursors.</summary>
+/// <summary>Cuts a list snapshot into pages bounded by agent.pageRows and agent.pageDataSize, with tamper-proof
+/// cursors.</summary>
 /// <remarks>
-/// Security: a cursor comes back from an untrusted caller. Mitigation: it carries the list's version and position (or, for a
-/// list read by key, the key of the last entry) and an HMAC-SHA256 tag (first 16 bytes) over the list name and those fields,
-/// keyed by 32 random bytes per process; a changed character, a cursor of another list, or one from before a change of the list
-/// fails with InvalidParameters naming cursor. Rejected: a plain offset (forgeable; silently skips or repeats rows after a
+/// Security: a cursor comes back from an untrusted caller. Mitigation: it carries the list's version and position (or,
+/// for a
+/// list read by key, the key of the last entry) and an HMAC-SHA256 tag (first 16 bytes) over the list name and those
+/// fields,
+/// keyed by 32 random bytes per process; a changed character, a cursor of another list, or one from before a change of
+/// the list
+/// fails with InvalidParameters naming cursor. Rejected: a plain offset (forgeable; silently skips or repeats rows
+/// after a
 /// change). Residual risk: cursors do not survive a restart (by design).
 /// Thread-safe: the key is immutable; the limits are live holders read once per call; every buffer belongs to one call.
 /// Related: <see cref="ReadPage{TEntry}"/> (the answer shape), <see cref="PageParameters"/> (the request shape).
@@ -54,7 +60,8 @@ public sealed class ReadPaging
     /// <summary>The format byte of a cursor by key (<see cref="TryPageByKey{TEntry}"/>).</summary>
     private const byte _KeyFormat = 2;
 
-    /// <summary>The longest list name. List names are constants of the base; the bound keeps the tag input on the stack.</summary>
+    /// <summary>The longest list name. List names are constants of the base; the bound keeps the tag input on the
+    /// stack.</summary>
     private const int _MaxListName = 64;
 
     /// <summary>The one sentence of every refused cursor; it reveals nothing about which check failed.</summary>
@@ -65,19 +72,24 @@ public sealed class ReadPaging
     /// <summary>The per-process key of the cursor tags.</summary>
     private readonly byte[] _Key = RandomNumberGenerator.GetBytes(32);
 
-    /// <summary>Returns the page that starts at <paramref name="cursor"/> (or at the start), at most <paramref name="pageSize"/> rows.</summary>
+    /// <summary>Returns the page that starts at <paramref name="cursor"/> (or at the start), at most
+    /// <paramref name="pageSize"/> rows.</summary>
     /// <typeparam name="TEntry">The entry type.</typeparam>
-    /// <param name="listName">A stable name of the list, for example <c>jobs</c>; part of the tag; at most 64 characters.</param>
+    /// <param name="listName">A stable name of the list, for example <c>jobs</c>; part of the tag; at most 64
+    /// characters.</param>
     /// <param name="version">The list's version when <paramref name="all"/> was read.</param>
     /// <param name="all">The snapshot of the whole list, already filtered.</param>
     /// <param name="pageSize">Optional row count, 1 to the ceiling of agent.pageRows.</param>
     /// <param name="cursor">Optional cursor of a previous page of the same list.</param>
     /// <param name="page">The page when the method returns <see langword="true"/>.</param>
-    /// <param name="error">InvalidParameters naming cursor or pageSize, or LimitExceeded naming agent.pageDataSize.</param>
+    /// <param name="error">InvalidParameters naming cursor or pageSize, or LimitExceeded naming
+    /// agent.pageDataSize.</param>
     /// <returns><see langword="true"/> when <paramref name="page"/> is set.</returns>
-    /// <exception cref="ArgumentException"><paramref name="listName"/> is empty or longer than 64 characters (a bug of the caller).</exception>
+    /// <exception cref="ArgumentException"><paramref name="listName"/> is empty or longer than 64 characters (a bug of
+    /// the caller).</exception>
     public bool TryPage<TEntry>(string listName, long version, IReadOnlyList<TEntry> all, int? pageSize, string? cursor,
-        [NotNullWhen(true)] out ReadPage<TEntry>? page, [NotNullWhen(false)] out CommandError? error) where TEntry : class
+        [NotNullWhen(true)] out ReadPage<TEntry>? page, [NotNullWhen(false)] out CommandError? error)
+            where TEntry : class
     {
         _CheckListName(listName);
         ArgumentNullException.ThrowIfNull(all);
@@ -104,7 +116,8 @@ public sealed class ReadPaging
         }
 
         // 3. Bytes: fill the page from the start position.
-        if (!_TryFill(_Indexed(all, start), rows, pageSize is not null, out List<TEntry> entries, out long lastKey, out bool more,
+        if (!_TryFill(_Indexed(all, start), rows, pageSize is not null, out List<TEntry> entries, out long lastKey,
+            out bool more,
             out string? cut, out error))
         {
             return false;
@@ -119,18 +132,23 @@ public sealed class ReadPaging
     }
 
     /// <summary>Returns the page of a list ordered by a strictly decreasing key that continues below the key in
-    /// <paramref name="cursor"/>, so entries that arrive at the front while an agent pages never invalidate its cursor.</summary>
+    /// <paramref name="cursor"/>, so entries that arrive at the front while an agent pages never invalidate its
+    /// cursor.</summary>
     /// <typeparam name="TEntry">The entry type.</typeparam>
     /// <param name="listName">A stable name of the list; part of the tag; at most 64 characters.</param>
-    /// <param name="rowsBelow">Yields the entries whose key is below the given key (all entries for <see langword="null"/>),
+    /// <param name="rowsBelow">Yields the entries whose key is below the given key (all entries for
+    /// <see langword="null"/>),
     /// newest first, each with its key; it reads lazily, so the call costs the rows of one page, not the list.</param>
     /// <param name="pageSize">As <see cref="TryPage{TEntry}"/>.</param>
     /// <param name="cursor">Optional cursor of a previous page of the same list.</param>
     /// <param name="page">The page when the method returns <see langword="true"/>.</param>
-    /// <param name="error">As <see cref="TryPage{TEntry}"/>; a cursor of another list or a changed character fails.</param>
+    /// <param name="error">As <see cref="TryPage{TEntry}"/>; a cursor of another list or a changed character
+    /// fails.</param>
     /// <returns><see langword="true"/> when <paramref name="page"/> is set.</returns>
-    /// <exception cref="ArgumentException"><paramref name="listName"/> is empty or longer than 64 characters (a bug of the caller).</exception>
-    /// <remarks>Used by messages.list (key: the message id). Entries the list removed since the previous page are simply
+    /// <exception cref="ArgumentException"><paramref name="listName"/> is empty or longer than 64 characters (a bug of
+    /// the caller).</exception>
+    /// <remarks>Used by messages.list (key: the message id). Entries the list removed since the previous page are
+    /// simply
     /// absent; no entry appears twice, because the keys only decrease.</remarks>
     public bool TryPageByKey<TEntry>(string listName, Func<long?, IEnumerable<(long Key, TEntry Entry)>> rowsBelow,
         int? pageSize, string? cursor, [NotNullWhen(true)] out ReadPage<TEntry>? page,
@@ -146,7 +164,8 @@ public sealed class ReadPaging
             return false;
         }
 
-        // 2. Cursor: same list and format; no version check, because a key stays valid while the list grows at the front.
+        // 2. Cursor: same list and format; no version check, because a key stays valid while the list grows at the
+        // front.
         long? below = null;
         if (cursor is not null)
         {
@@ -160,7 +179,8 @@ public sealed class ReadPaging
         }
 
         // 3. Bytes: the rows below the key, one row read ahead to know whether more follow.
-        if (!_TryFill(rowsBelow(below), rows, pageSize is not null, out List<TEntry> entries, out long lastKey, out bool more,
+        if (!_TryFill(rowsBelow(below), rows, pageSize is not null, out List<TEntry> entries, out long lastKey,
+            out bool more,
             out string? cut, out error))
         {
             return false;
@@ -226,7 +246,8 @@ public sealed class ReadPaging
         return true;
     }
 
-    /// <summary>Fills one page: stops at the row count, before the entry that would pass the byte ceiling, or at the end.</summary>
+    /// <summary>Fills one page: stops at the row count, before the entry that would pass the byte ceiling, or at the
+    /// end.</summary>
     /// <typeparam name="TEntry">The entry type.</typeparam>
     /// <param name="rows">The rows with their keys (the position for an indexed list).</param>
     /// <param name="most">The row count of this page.</param>
@@ -237,11 +258,15 @@ public sealed class ReadPaging
     /// <param name="cut">The sentence of an early end, or null.</param>
     /// <param name="error">LimitExceeded naming agent.pageDataSize for one entry above the ceiling.</param>
     /// <returns><see langword="false"/> with <paramref name="error"/> set.</returns>
-    /// <remarks>Page bytes are the sum of the entries' compact JSON sizes (brackets and commas not counted). Overflow: the sum
-    /// only grows while it stays at or below the ceiling, and the comparison subtracts instead of adding, so it cannot wrap even
+    /// <remarks>Page bytes are the sum of the entries' compact JSON sizes (brackets and commas not counted). Overflow:
+    /// the sum
+    /// only grows while it stays at or below the ceiling, and the comparison subtracts instead of adding, so it cannot
+    /// wrap even
     /// when the limit is off. Perf: one buffer and one writer per call, reset per entry.</remarks>
-    private bool _TryFill<TEntry>(IEnumerable<(long Key, TEntry Entry)> rows, int most, bool bySize, out List<TEntry> entries,
-        out long lastKey, out bool more, out string? cut, [NotNullWhen(false)] out CommandError? error) where TEntry : class
+    private bool _TryFill<TEntry>(IEnumerable<(long Key, TEntry Entry)> rows, int most, bool bySize,
+        out List<TEntry> entries,
+        out long lastKey, out bool more, out string? cut, [NotNullWhen(false)] out CommandError? error)
+            where TEntry : class
     {
         JsonTypeInfo<TEntry> info = (JsonTypeInfo<TEntry>)_Options.GetTypeInfo(typeof(TEntry));
         LimitValue sizeValue = _PageDataSize.Value;
@@ -275,8 +300,10 @@ public sealed class ReadPaging
             long size = buffer.WrittenCount;
             if (size > ceiling)
             {
-                error = new CommandError(CommandErrorCode.LimitExceeded, BaseAppLimits.HitMessage(BaseAppLimits.AgentPageDataSize,
-                    Invariant($"One entry is {BaseAppLimits.AgentPageDataSize.Format(LimitValue.Of(size))}"), sizeValue), BaseAppLimits.AgentPageDataSize.Key);
+                error = new CommandError(CommandErrorCode.LimitExceeded, BaseAppLimits.HitMessage(BaseAppLimits
+                    .AgentPageDataSize,
+                    Invariant($"One entry is {BaseAppLimits.AgentPageDataSize.Format(LimitValue.Of(size))}"), sizeValue),
+                        BaseAppLimits.AgentPageDataSize.Key);
                 return false;
             }
 
@@ -346,7 +373,8 @@ public sealed class ReadPaging
         value = 0;
         position = 0;
         Span<byte> bytes = stackalloc byte[_CursorBytes];
-        if (cursor.Length != _CursorChars || !Base64Url.TryDecodeFromChars(cursor, bytes, out int written) || written != _CursorBytes
+        if (cursor.Length != _CursorChars || !Base64Url.TryDecodeFromChars(cursor, bytes, out int written) || written
+            != _CursorBytes
             || bytes[0] != format)
         {
             return false;

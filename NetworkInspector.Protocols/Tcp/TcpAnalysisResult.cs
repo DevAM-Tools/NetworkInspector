@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -18,24 +19,29 @@ internal enum TcpAnalysisFlags : uint
     None = 0,
 
     /// <summary>
-    /// Segment is a retransmission: it starts before the end of the data already sent and is neither a fast retransmission,
+    /// Segment is a retransmission: it starts before the end of the data already sent and is neither a fast
+    /// retransmission,
     /// a spurious one nor reordering.
     /// </summary>
     Retransmission = 1 << 0,
 
-    /// <summary>Fast retransmission: the peer sent two duplicate ACKs for this sequence number shortly before.</summary>
+    /// <summary>Fast retransmission: the peer sent two duplicate ACKs for this sequence number shortly
+    /// before.</summary>
     FastRetransmission = 1 << 1,
 
     /// <summary>
-    /// Out-of-order segment: it starts before the end of the data already sent, was not sent before, and arrived within the
+    /// Out-of-order segment: it starts before the end of the data already sent, was not sent before, and arrived within
+    /// the
     /// reordering window.
     /// </summary>
     OutOfOrder = 1 << 2,
 
-    /// <summary>Duplicate ACK (same sequence, ACK number and window as the previous segment of this direction, no data).</summary>
+    /// <summary>Duplicate ACK (same sequence, ACK number and window as the previous segment of this direction, no
+    /// data).</summary>
     DuplicateAck = 1 << 3,
 
-    /// <summary>Lost segment: the segment starts beyond the end of the data already seen, so bytes in between were not captured.</summary>
+    /// <summary>Lost segment: the segment starts beyond the end of the data already seen, so bytes in between were not
+    /// captured.</summary>
     LostSegment = 1 << 4,
 
     /// <summary>Keep-alive probe (seq = next-1, len &lt;= 1).</summary>
@@ -59,19 +65,22 @@ internal enum TcpAnalysisFlags : uint
     /// <summary>Window is full (the segment reaches the right edge of the window the peer advertised).</summary>
     WindowFull = 1 << 11,
 
-    /// <summary>A new connection starts on an address/port pair that an earlier connection of the capture used.</summary>
+    /// <summary>A new connection starts on an address/port pair that an earlier connection of the capture
+    /// used.</summary>
     ReusedPorts = 1 << 12,
 
     /// <summary>Spurious retransmission (the data was already acknowledged by the peer).</summary>
     SpuriousRetransmission = 1 << 13,
 
-    /// <summary>The ACK acknowledges bytes that were never captured (a gap that the peer already received, common at capture start).</summary>
+    /// <summary>The ACK acknowledges bytes that were never captured (a gap that the peer already received, common at
+    /// capture start).</summary>
     AckLostSegment = 1 << 14,
 
     /// <summary>The ACK acknowledges only the front part of a segment that is still unacknowledged.</summary>
     PartialAck = 1 << 15,
 
-    /// <summary>The ACK acknowledges bytes that were sent more than once, so it cannot say which transmission it answers.</summary>
+    /// <summary>The ACK acknowledges bytes that were sent more than once, so it cannot say which transmission it
+    /// answers.</summary>
     AmbiguousAck = 1 << 16,
 }
 
@@ -102,7 +111,8 @@ internal readonly record struct TcpAnalysisResult
     /// <summary>Bytes currently in flight (unacknowledged). 0 if not applicable.</summary>
     internal ulong BytesInFlight { get; init; }
 
-    /// <summary>Initial RTT in seconds (SYN → third handshake packet) of the connection. NaN until it is measured.</summary>
+    /// <summary>Initial RTT in seconds (SYN → third handshake packet) of the connection. NaN until it is
+    /// measured.</summary>
     internal double InitialRtt { get; init; }
 
     /// <summary>ACK RTT in seconds (data → ACK delta). NaN if not measured.</summary>
@@ -115,13 +125,15 @@ internal readonly record struct TcpAnalysisResult
     internal double TimeDelta { get; init; }
 
     /// <summary>
-    /// Calculated window size: the advertised window shifted by the sender's scale when the scale is known, otherwise the
+    /// Calculated window size: the advertised window shifted by the sender's scale when the scale is known, otherwise
+    /// the
     /// advertised value itself.
     /// </summary>
     internal ulong ScaledWindowSize { get; init; }
 
     /// <summary>
-    /// Window scaling factor of the sender: <c>-1</c> when unknown (the capture has no SYN of the connection), <c>-2</c>
+    /// Window scaling factor of the sender: <c>-1</c> when unknown (the capture has no SYN of the connection),
+    /// <c>-2</c>
     /// when the handshake did not negotiate scaling, otherwise the multiplier <c>1 &lt;&lt; shift</c>.
     /// </summary>
     internal int WindowScaleFactor { get; init; }
@@ -155,10 +167,12 @@ internal readonly record struct TcpAnalysisResult
     /// <summary>Source IP address as UInt128 for direction detection in the reassembly engine.</summary>
     internal UInt128 SrcAddr { get; init; }
 
-    /// <summary>Wire sequence minus this direction's ISN when relative sequence numbers are on and the ISN is known.</summary>
+    /// <summary>Wire sequence minus this direction's ISN when relative sequence numbers are on and the ISN is
+    /// known.</summary>
     internal uint RelativeSeq { get; init; }
 
-    /// <summary>Wire acknowledgement minus the peer ISN when relative sequence numbers are on and that ISN is known.</summary>
+    /// <summary>Wire acknowledgement minus the peer ISN when relative sequence numbers are on and that ISN is
+    /// known.</summary>
     internal uint RelativeAck { get; init; }
 
     /// <summary>Whether <see cref="RelativeSeq"/> is the ISN-adjusted value.</summary>
@@ -167,7 +181,8 @@ internal readonly record struct TcpAnalysisResult
     /// <summary>Whether <see cref="RelativeAck"/> is the ISN-adjusted value.</summary>
     internal bool AckIsRelative { get; init; }
 
-    /// <summary>The stream table refused this key. Header fields are still parsed; <c>tcp.stream</c> is not appended.</summary>
+    /// <summary>The stream table refused this key. Header fields are still parsed; <c>tcp.stream</c> is not
+    /// appended.</summary>
     internal bool StreamLimitReached { get; init; }
 
     /// <summary>
@@ -178,7 +193,8 @@ internal readonly record struct TcpAnalysisResult
 
     /// <summary>
     /// The stream identity this result shows: <see cref="EffectMissing"/>, then <see cref="NoIpLayer"/>, then
-    /// <see cref="StreamLimitReached"/>, otherwise <see cref="StreamIndex"/>. At most one of the three flags is set by the
+    /// <see cref="StreamLimitReached"/>, otherwise <see cref="StreamIndex"/>. At most one of the three flags is set by
+    /// the
     /// producers; the order only makes the mapping total.
     /// </summary>
     internal TransportStream Stream => EffectMissing
@@ -189,10 +205,12 @@ internal readonly record struct TcpAnalysisResult
                 ? TransportStream.TableFull
                 : TransportStream.Tracked(StreamIndex);
 
-    /// <summary>Packet id of the segment this ACK acknowledges, or -1 when it acknowledges none that is remembered.</summary>
+    /// <summary>Packet id of the segment this ACK acknowledges, or -1 when it acknowledges none that is
+    /// remembered.</summary>
     internal int AcksPacketId { get; init; }
 
-    /// <summary>Retransmission timeout in seconds (time since the retransmitted data was first sent). NaN if not applicable.</summary>
+    /// <summary>Retransmission timeout in seconds (time since the retransmitted data was first sent). NaN if not
+    /// applicable.</summary>
     internal double Rto { get; init; }
 
     /// <summary>Packet id the retransmission timeout is measured from, or -1.</summary>
@@ -201,7 +219,8 @@ internal readonly record struct TcpAnalysisResult
     /// <summary>Packet id of the ACK this duplicate ACK repeats, or -1.</summary>
     internal int DupAckPacketId { get; init; }
 
-    /// <summary>Completeness bitmask of the conversation up to and including this packet (see <see cref="TcpConnectionState.Completeness"/>).</summary>
+    /// <summary>Completeness bitmask of the conversation up to and including this packet (see
+    /// <see cref="TcpConnectionState.Completeness"/>).</summary>
     internal byte Completeness { get; init; }
 
     #endregion
@@ -209,7 +228,8 @@ internal readonly record struct TcpAnalysisResult
     #region Sentinels
 
     /// <summary>
-    /// Default result with no flags and NaN RTT values (NaN means "not measured", unlike 0 which is a valid measurement),
+    /// Default result with no flags and NaN RTT values (NaN means "not measured", unlike 0 which is a valid
+    /// measurement),
     /// a window scale factor of -1 ("unknown") and -1 for every "no such packet" id.
     /// </summary>
     internal static TcpAnalysisResult Empty => new()
@@ -227,7 +247,8 @@ internal readonly record struct TcpAnalysisResult
     };
 
     /// <summary>
-    /// The result of a replay that found no recorded effect: <see cref="Empty"/> with <see cref="EffectMissing"/> set, so the
+    /// The result of a replay that found no recorded effect: <see cref="Empty"/> with <see cref="EffectMissing"/> set,
+    /// so the
     /// caller shows <c>tcp.error.stream_unknown</c> instead of stream 0 and appends no analysis fields.
     /// </summary>
     internal static TcpAnalysisResult NotRecorded => Empty with { EffectMissing = true };

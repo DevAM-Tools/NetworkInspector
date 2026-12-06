@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Json;
 
@@ -12,8 +13,10 @@ internal sealed class JsonLinesFormatTests
     #region Newline-delimited JSON
 
     /// <summary>
-    /// Verifies that <see cref="JsonExportFormat.Lines"/> writes zero bytes when zero packets are exported and writes one
-    /// independently valid JSON object per line without array brackets or inter-packet commas across all shapes and content switches.
+    /// Verifies that <see cref="JsonExportFormat.Lines"/> writes zero bytes when zero packets are exported and writes
+    /// one
+    /// independently valid JSON object per line without array brackets or inter-packet commas across all shapes and
+    /// content switches.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
     [Test, Property("Card", "TEST-CLI-JSON-LINES")]
@@ -79,7 +82,8 @@ internal sealed class JsonLinesFormatTests
             }
         }
 
-        // 3. SelectedFields shape (with Info, FrameBytes, CustomText, CustomRepresentation) across 3 packets -> 3 standalone JSON objects.
+        // 3. SelectedFields shape (with Info, FrameBytes, CustomText, CustomRepresentation) across 3 packets ->
+        // 3 standalone JSON objects.
         using CustomFieldPacketFactory customFactory = new();
         FieldRequest[] requests = [new FieldRequest("tst.number"), new FieldRequest("tst.text")];
         bool selectedOk = FieldSelection.TryCreate(
@@ -121,14 +125,16 @@ internal sealed class JsonLinesFormatTests
 
             exporter.OnFinish();
 
-            string[] lines = Encoding.UTF8.GetString(selectedStream.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = Encoding.UTF8.GetString(selectedStream.ToArray()).Split('\n', StringSplitOptions
+                .RemoveEmptyEntries);
             await Assert.That(lines.Length).IsEqualTo(3);
             for (int i = 0; i < lines.Length; i++)
             {
                 using JsonDocument doc = JsonDocument.Parse(lines[i]);
                 await Assert.That(doc.RootElement.ValueKind).IsEqualTo(JsonValueKind.Object);
                 await Assert.That(doc.RootElement.GetProperty("info").GetString()).IsNotEmpty();
-                await Assert.That(doc.RootElement.GetProperty("fields").GetProperty("tst.number").GetProperty("value").GetInt64()).IsEqualTo((i + 1) * 10L);
+                await Assert.That(doc.RootElement.GetProperty("fields").GetProperty("tst.number").GetProperty("value").GetInt64()).IsEqualTo(
+                    (i + 1) * 10L);
             }
         }
 
@@ -154,7 +160,8 @@ internal sealed class JsonLinesFormatTests
 
             exporter.OnFinish();
 
-            string[] lines = Encoding.UTF8.GetString(allStream.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = Encoding.UTF8.GetString(allStream.ToArray()).Split('\n', StringSplitOptions
+                .RemoveEmptyEntries);
             await Assert.That(lines.Length).IsEqualTo(3);
             for (int i = 0; i < lines.Length; i++)
             {
@@ -166,8 +173,10 @@ internal sealed class JsonLinesFormatTests
     }
 
     /// <summary>
-    /// Covers undefined <see cref="JsonExportFormat"/> guard, zero-file creation on empty <see cref="JsonExportFormat.Lines"/>
-    /// file export, skipped-packet resilience, and immediate per-frame flushing on unbuffered <see cref="IExportTarget"/> targets
+    /// Covers undefined <see cref="JsonExportFormat"/> guard, zero-file creation on empty
+    /// <see cref="JsonExportFormat.Lines"/>
+    /// file export, skipped-packet resilience, and immediate per-frame flushing on unbuffered
+    /// <see cref="IExportTarget"/> targets
     /// in <see cref="AscExporter"/> and <see cref="BlfExporter"/>.
     /// </summary>
     [Test]
@@ -199,7 +208,8 @@ internal sealed class JsonLinesFormatTests
             }
         }
 
-        // 2. Unbuffered IExportTarget flushes every frame immediately in both AscExporter and BlfExporter before OnFinish().
+        // 2. Unbuffered IExportTarget flushes every frame immediately in both AscExporter and BlfExporter before
+        // OnFinish().
         byte[] canData = new byte[16];
         BinaryPrimitives.WriteUInt32BigEndian(canData, 0x123u);
         canData[4] = 4;

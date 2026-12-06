@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc;
 
@@ -25,7 +26,8 @@ internal enum AscBusType : byte
     /// <summary>Ethernet. An AFDX data frame is stored on this bus. AFDX status is not.</summary>
     Ethernet = 5,
 
-    /// <summary>CAN XL (<c>XLFF</c>). Classic and FD rows wrapped in <c>CANXL</c> use <see cref="Can"/> and <see cref="CanFd"/>.</summary>
+    /// <summary>CAN XL (<c>XLFF</c>). Classic and FD rows wrapped in <c>CANXL</c> use <see cref="Can"/> and
+    /// <see cref="CanFd"/>.</summary>
     CanXl = 6,
 }
 
@@ -53,7 +55,8 @@ internal static class AscBusTypeExtensions
     /// Returns the <see cref="LinkType"/> used when registering a frame interface for this bus. Classic CAN, CAN FD and
     /// CAN XL all use the SocketCAN link type: the parsers write all three into SocketCAN-layout frames, and the CAN
     /// protocol parser tells them apart by the flag bits in the frame, not by link type. No source calls this method
-    /// today: they assign the link type directly where they parse a line, so the two mappings have to be kept in step by hand.
+    /// today: they assign the link type directly where they parse a line, so the two mappings have to be kept in step
+    /// by hand.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static LinkType ToLinkType(this AscBusType busType) => busType switch

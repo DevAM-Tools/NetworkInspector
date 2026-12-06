@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -12,8 +13,10 @@ internal sealed class Icmpv6ChecksumTests
 
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x33, 0x33, 0x00, 0x00, 0x00, 0x01]);
-    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01]);
-    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01]);
+    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0x01]);
+    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0x01]);
 
     private static byte[] _BuildEchoRequestFrame()
     {
@@ -66,7 +69,8 @@ internal sealed class Icmpv6ChecksumTests
 
         byte[] target = [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01];
         byte[] option = Icmpv6PacketBuilder.BuildLinkLayerAddressOption(2, [0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
-        byte[] frame = Icmpv6PacketBuilder.Build(136, 0, Icmpv6PacketBuilder.BuildNeighborAdvertisementBody(true, true, true, target, option));
+        byte[] frame = Icmpv6PacketBuilder.Build(136, 0, Icmpv6PacketBuilder.BuildNeighborAdvertisementBody(true, true,
+            true, target, option));
         Packet packet = ProtocolTestHelper.ParseFrame(stack, frame, packetIndex: 0, timestamp: Timestamp.FromMillis(0));
 
         await ProtocolTestHelper.AssertStringField(stack, packet, "icmpv6.checksum.status", "[Good]").ConfigureAwait(false);

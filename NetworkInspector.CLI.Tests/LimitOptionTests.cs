@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// The command line seeds the limit options of a source and of an output format from the limits stored in the profile, lets an
+/// The command line seeds the limit options of a source and of an output format from the limits stored in the profile,
+/// lets an
 /// inline option override them, and reports a stored value that the option refuses.
 /// </summary>
 internal sealed class LimitOptionTests
@@ -14,7 +16,8 @@ internal sealed class LimitOptionTests
 
     #region Helpers
 
-    /// <summary>Builds a text set that every definition below shares; the sentences end with a period as the definition requires.</summary>
+    /// <summary>Builds a text set that every definition below shares; the sentences end with a period as the definition
+    /// requires.</summary>
     private static LimitTexts _Texts() => new(
         Title: "Largest demo size",
         Description: "The largest size of one demo item.",
@@ -28,7 +31,8 @@ internal sealed class LimitOptionTests
     private static readonly LimitDefinition _StoredDefinition = new(
         "demo.maxSize", LimitUnits.Bytes, 128 * _MiB, 1, 1L << 40, _Texts());
 
-    /// <summary>The same limit as the plugin's option declares it: a narrower range, as another plugin version might.</summary>
+    /// <summary>The same limit as the plugin's option declares it: a narrower range, as another plugin version
+    /// might.</summary>
     private static readonly LimitDefinition _OptionDefinition = new(
         "demo.maxSize", LimitUnits.Bytes, 128 * _MiB, _MiB, 1L << 30, _Texts());
 
@@ -65,7 +69,8 @@ internal sealed class LimitOptionTests
         public void Dispose() => holder.Dispose();
     }
 
-    /// <summary>A plugin with one source kind and one packet format that both declare the limit as the option <c>maxSize</c>.</summary>
+    /// <summary>A plugin with one source kind and one packet format that both declare the limit as the option
+    /// <c>maxSize</c>.</summary>
     [PluginEntry("Test.LimitDemo", "Limit demo", "Limit demo plugin.")]
     public sealed class DemoPlugin : IPlugin
     {
@@ -82,7 +87,8 @@ internal sealed class LimitOptionTests
                 ExporterCreation.ForStreams<IPacketListener>(_TryCreateFormat)));
         }
 
-        public ValueTask StartAsync(IPluginContext context, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        public ValueTask StartAsync(IPluginContext context, CancellationToken cancellationToken) => ValueTask
+            .CompletedTask;
 
         public ValueTask StopAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
@@ -109,7 +115,8 @@ internal sealed class LimitOptionTests
     private static string _TempPath() =>
         Path.Combine(TestRunTemp.Root, "ni-limit-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".limitdemo");
 
-    /// <summary>A stack whose settings hold the stored limit, as the stack of a run holds the profile settings.</summary>
+    /// <summary>A stack whose settings hold the stored limit, as the stack of a run holds the profile
+    /// settings.</summary>
     private static Stack _Stack(SettingsManager settings)
     {
         StackBuilder builder = new(settings, new FrameInterfaceRegistry());
@@ -140,9 +147,11 @@ internal sealed class LimitOptionTests
         using SettingsManager empty = new();
         using SettingsManager profile = _Profile(stored: 256 * _MiB);
 
-        SourceConfig.Parse("limitdemo:", demo.Registry).TryCreateSource(empty.ReadOnly, empty.GetLimit, out _, out _, static _ => { });
+        SourceConfig.Parse("limitdemo:", demo.Registry).TryCreateSource(empty.ReadOnly, empty.GetLimit, out _, out _, static _ =>
+            { });
         LimitValue? withoutStore = demo.Plugin.SeenBySource;
-        SourceConfig.Parse("limitdemo:maxSize=64MiB", demo.Registry).TryCreateSource(profile.ReadOnly, profile.GetLimit, out _, out _, static _ => { });
+        SourceConfig.Parse("limitdemo:maxSize=64MiB", demo.Registry).TryCreateSource(profile.ReadOnly, profile.GetLimit, out _, out _,
+            static _ => { });
         LimitValue? withInline = demo.Plugin.SeenBySource;
 
         await Assert.That(withoutStore).IsEqualTo((LimitValue?)_OptionDefinition.DefaultValue);
@@ -156,7 +165,8 @@ internal sealed class LimitOptionTests
         using SettingsManager profile = _Profile(stored: _KiB);
         List<PluginError> reported = [];
 
-        SourceConfig.Parse("limitdemo:", demo.Registry).TryCreateSource(profile.ReadOnly, profile.GetLimit, out _, out _, reported.Add);
+        SourceConfig.Parse("limitdemo:", demo.Registry).TryCreateSource(profile.ReadOnly, profile.GetLimit, out _, out _, reported
+            .Add);
 
         await Assert.That(demo.Plugin.SeenBySource).IsEqualTo((LimitValue?)_OptionDefinition.DefaultValue);
         await Assert.That(reported.Count).IsEqualTo(1);

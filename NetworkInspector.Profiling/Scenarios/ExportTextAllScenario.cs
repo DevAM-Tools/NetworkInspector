@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix by plan and writes every value field of every packet as text lines in the all-fields shape. The parse
+/// Parses the export mix by plan and writes every value field of every packet as text lines in the all-fields shape.
+/// The parse
 /// is tree-free (an observer for all fields). The reference is <c>export-text-hierarchy</c>.
 /// </summary>
 [SuppressMessage("Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Instantiated via reflection in ScenarioDiscovery.Discover.")]

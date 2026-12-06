@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators;
 
@@ -49,7 +50,8 @@ public sealed partial class ProtocolGenerator
             string ns = classSymbol.ContainingNamespace.IsGlobalNamespace
                 ? "<global>"
                 : classSymbol.ContainingNamespace.ToDisplayString();
-            return new ProtocolInfo(ns, classSymbol.Name, "", "", null, [], [], [], [], [], [], diagnostics, classLocation);
+            return new ProtocolInfo(ns, classSymbol.Name, "", "", null, [], [], [], [], [], [], diagnostics,
+                classLocation);
         }
 
         // Extract [Protocol] constructor arguments
@@ -105,7 +107,8 @@ public sealed partial class ProtocolGenerator
         HashSet<string> indexGroupSet = [];
         List<string> indexGroups = [];
 
-        _ExtractFieldsTablesSettings(classSymbol, className, fields, protocolTables, usesTables, settings, indexGroupSet, indexGroups, diagnostics);
+        _ExtractFieldsTablesSettings(classSymbol, className, fields, protocolTables, usesTables, settings,
+            indexGroupSet, indexGroups, diagnostics);
         _ValidateDuplicates(className, fields, settings, protocolTables, diagnostics);
 
         // Sort index groups lexicographically so the generated output is deterministic regardless
@@ -118,8 +121,10 @@ public sealed partial class ProtocolGenerator
             fields, protocolTables, usesTables, settings, tableRegistrations, indexGroups, diagnostics, classLocation);
     }
 
-    /// <summary>Extracts class-level [RegisterAt*Table] attributes into <see cref="TableRegistration"/> entries.</summary>
-    private static List<TableRegistration> _ExtractTableRegistrations(INamedTypeSymbol classSymbol, string className, List<DiagnosticInfo> diagnostics)
+    /// <summary>Extracts class-level [RegisterAt*Table] attributes into <see cref="TableRegistration"/>
+    /// entries.</summary>
+    private static List<TableRegistration> _ExtractTableRegistrations(INamedTypeSymbol classSymbol, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         List<TableRegistration> registrations = [];
 
@@ -312,7 +317,8 @@ public sealed partial class ProtocolGenerator
                 {
                     if (attr.ConstructorArguments.Length < 1)
                     {
-                        diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, "UsesTableAttribute", fieldSymbol.Name, className));
+                        diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, "UsesTableAttribute", fieldSymbol.Name,
+                            className));
                     }
                     else if (attr.ConstructorArguments[0].Value is string tableName)
                     {
@@ -320,7 +326,8 @@ public sealed partial class ProtocolGenerator
                     }
                     else
                     {
-                        diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, "UsesTableAttribute", fieldSymbol.Name, className));
+                        diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, "UsesTableAttribute", fieldSymbol.Name,
+                            className));
                     }
                 }
                 else if (fqn == _FqnBoolSettingAttribute)
@@ -425,18 +432,21 @@ public sealed partial class ProtocolGenerator
 
     /// <summary>Extracts a single field's metadata from a recognized <c>[*Field]</c> attribute.</summary>
     private static FieldInfo? _ExtractFieldInfo(
-        IFieldSymbol fieldSymbol, AttributeData attr, string attrShortName, string className, List<DiagnosticInfo> diagnostics)
+        IFieldSymbol fieldSymbol, AttributeData attr, string attrShortName, string className,
+            List<DiagnosticInfo> diagnostics)
     {
         if (attr.ConstructorArguments.Length < 2)
         {
-            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attrShortName, fieldSymbol.Name, className));
+            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attrShortName, fieldSymbol.Name,
+                className));
             return null;
         }
 
         if (attr.ConstructorArguments[0].Value is not string name
             || attr.ConstructorArguments[1].Value is not string uiName)
         {
-            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attrShortName, fieldSymbol.Name, className));
+            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attrShortName, fieldSymbol.Name,
+                className));
             return null;
         }
 
@@ -500,19 +510,22 @@ public sealed partial class ProtocolGenerator
 
     /// <summary>Extracts a protocol-table descriptor for the given key type.</summary>
     private static ProtocolTableInfo? _ExtractProtocolTableInfo(
-        IFieldSymbol fieldSymbol, AttributeData attr, string keyType, string className, List<DiagnosticInfo> diagnostics)
+        IFieldSymbol fieldSymbol, AttributeData attr, string keyType, string className,
+            List<DiagnosticInfo> diagnostics)
     {
         string attrShortName = Invariant($"ProtocolTable{keyType}Attribute");
         if (attr.ConstructorArguments.Length < 2)
         {
-            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attrShortName, fieldSymbol.Name, className));
+            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attrShortName, fieldSymbol.Name,
+                className));
             return null;
         }
 
         if (attr.ConstructorArguments[0].Value is not string name
             || attr.ConstructorArguments[1].Value is not string uiName)
         {
-            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attrShortName, fieldSymbol.Name, className));
+            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attrShortName, fieldSymbol.Name,
+                className));
             return null;
         }
 
@@ -548,7 +561,8 @@ public sealed partial class ProtocolGenerator
             || attr.ConstructorArguments[1].Value is not string parsedUiName
             || attr.ConstructorArguments[2].Value is not string parsedGroupName)
         {
-            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attributeName, fieldSymbol.Name, className));
+            diagnostics.Add(new DiagnosticInfo(_DiagAttributePayloadIncomplete, attributeName, fieldSymbol.Name,
+                className));
             name = uiName = groupName = "";
             return false;
         }
@@ -560,7 +574,8 @@ public sealed partial class ProtocolGenerator
     }
 
     /// <summary>Extracts a <c>[BoolSetting]</c> descriptor.</summary>
-    private static SettingInfo? _ExtractBoolSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className, List<DiagnosticInfo> diagnostics)
+    private static SettingInfo? _ExtractBoolSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         if (!_TryExtractSettingHeader(fieldSymbol, attr, "BoolSettingAttribute", className, diagnostics,
             out string name, out string uiName, out string groupName))
@@ -587,7 +602,8 @@ public sealed partial class ProtocolGenerator
     }
 
     /// <summary>Extracts a <c>[StringSetting]</c> descriptor.</summary>
-    private static SettingInfo? _ExtractStringSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className, List<DiagnosticInfo> diagnostics)
+    private static SettingInfo? _ExtractStringSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr,
+        string className, List<DiagnosticInfo> diagnostics)
     {
         if (!_TryExtractSettingHeader(fieldSymbol, attr, "StringSettingAttribute", className, diagnostics,
             out string name, out string uiName, out string groupName))
@@ -613,7 +629,8 @@ public sealed partial class ProtocolGenerator
     }
 
     /// <summary>Extracts an <c>[F64Setting]</c> descriptor.</summary>
-    private static SettingInfo? _ExtractF64SettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className, List<DiagnosticInfo> diagnostics)
+    private static SettingInfo? _ExtractF64SettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         if (!_TryExtractSettingHeader(fieldSymbol, attr, "F64SettingAttribute", className, diagnostics,
             out string name, out string uiName, out string groupName))
@@ -653,7 +670,8 @@ public sealed partial class ProtocolGenerator
     }
 
     /// <summary>Extracts a <c>[U64Setting]</c> descriptor.</summary>
-    private static SettingInfo? _ExtractU64SettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className, List<DiagnosticInfo> diagnostics)
+    private static SettingInfo? _ExtractU64SettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         if (!_TryExtractSettingHeader(fieldSymbol, attr, "U64SettingAttribute", className, diagnostics,
             out string name, out string uiName, out string groupName))
@@ -703,7 +721,8 @@ public sealed partial class ProtocolGenerator
     }
 
     /// <summary>Extracts an <c>[I64Setting]</c> descriptor.</summary>
-    private static SettingInfo? _ExtractI64SettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className, List<DiagnosticInfo> diagnostics)
+    private static SettingInfo? _ExtractI64SettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         if (!_TryExtractSettingHeader(fieldSymbol, attr, "I64SettingAttribute", className, diagnostics,
             out string name, out string uiName, out string groupName))
@@ -753,7 +772,8 @@ public sealed partial class ProtocolGenerator
     }
 
     /// <summary>Extracts a <c>[BytesSetting]</c> descriptor and validates <c>DefaultHex</c>.</summary>
-    private static SettingInfo? _ExtractBytesSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className, List<DiagnosticInfo> diagnostics)
+    private static SettingInfo? _ExtractBytesSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         if (!_TryExtractSettingHeader(fieldSymbol, attr, "BytesSettingAttribute", className, diagnostics,
             out string name, out string uiName, out string groupName))
@@ -788,7 +808,8 @@ public sealed partial class ProtocolGenerator
     }
 
     /// <summary>Extracts an <c>[EnumSetting]</c> descriptor; pre-formats the allowed-values tuple list.</summary>
-    private static SettingInfo? _ExtractEnumSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className, List<DiagnosticInfo> diagnostics)
+    private static SettingInfo? _ExtractEnumSettingInfo(IFieldSymbol fieldSymbol, AttributeData attr, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         if (!_TryExtractSettingHeader(fieldSymbol, attr, "EnumSettingAttribute", className, diagnostics,
             out string name, out string uiName, out string groupName))
@@ -820,7 +841,8 @@ public sealed partial class ProtocolGenerator
         string formattedPairs = _FormatEnumPairs(allowedValues, name, className, diagnostics);
         string defaultStr = defaultValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "Enum", defaultStr, desc, EnumValues: formattedPairs);
+        return new SettingInfo(fieldSymbol.Name, name, uiName, groupName, "Enum", defaultStr, desc,
+            EnumValues: formattedPairs);
     }
 
     /// <summary>Extracts a <c>[BoolArraySetting]</c> descriptor with an emit-ready default expression.</summary>
@@ -1155,7 +1177,8 @@ public sealed partial class ProtocolGenerator
 
     #region Validation
 
-    /// <summary>Checks for duplicate field, setting, and table names within one protocol class and appends diagnostics.</summary>
+    /// <summary>Checks for duplicate field, setting, and table names within one protocol class and appends
+    /// diagnostics.</summary>
     private static void _ValidateDuplicates(
         string className,
         List<FieldInfo> fields,
@@ -1341,7 +1364,8 @@ public sealed partial class ProtocolGenerator
     /// diagnostics for any entry whose value cannot be parsed as a <see cref="ulong"/>.
     /// Returns the C# tuple initializer string for the generated EnumSettingMetadata.FromPairs call.
     /// </summary>
-    private static string _FormatEnumPairs(string allowedValues, string settingName, string className, List<DiagnosticInfo> diagnostics)
+    private static string _FormatEnumPairs(string allowedValues, string settingName, string className,
+        List<DiagnosticInfo> diagnostics)
     {
         if (string.IsNullOrWhiteSpace(allowedValues))
         {
@@ -1367,9 +1391,11 @@ public sealed partial class ProtocolGenerator
             string entryName = pair.Substring(0, eqIndex).Trim();
             string entryValue = pair.Substring(eqIndex + 1).Trim();
 
-            if (!ulong.TryParse(entryValue, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _))
+            if (!ulong.TryParse(entryValue, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo
+                .InvariantCulture, out _))
             {
-                diagnostics.Add(new DiagnosticInfo(_DiagInvalidEnumPairValue, entryName, entryValue, settingName + " in " + className));
+                diagnostics.Add(new DiagnosticInfo(_DiagInvalidEnumPairValue, entryName, entryValue, settingName + " in "
+                    + className));
                 continue;
             }
 

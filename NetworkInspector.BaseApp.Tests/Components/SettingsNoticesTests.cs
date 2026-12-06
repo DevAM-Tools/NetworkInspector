@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The window notices of Apply (<see cref="SettingsNotices"/>): one notice per kind of wait, the action only for a kind with a
-/// reset, merged and fresh values, the hand-over of a settings change to the window's dispatcher, a notice that goes when its wait
+/// <summary>The window notices of Apply (<see cref="SettingsNotices"/>): one notice per kind of wait, the action only
+/// for a kind with a
+/// reset, merged and fresh values, the hand-over of a settings change to the window's dispatcher, a notice that goes
+/// when its wait
 /// ends, the reset action and its refusal, and the guards.</summary>
-/// <remarks>Host effect: Contained. The sample runs in the test process (its own settings folder from <see cref="TestRunTemp"/>);
-/// the window's dispatcher is a queue the test runs by hand, and the script runtime counts calls and answers as a gone circuit.
-/// <see cref="NotInParallelAttribute"/>: the tests share the sample's settings of counter 1 (its waiting values and the reset that
+/// <remarks>Host effect: Contained. The sample runs in the test process (its own settings folder from
+/// <see cref="TestRunTemp"/>);
+/// the window's dispatcher is a queue the test runs by hand, and the script runtime counts calls and answers as a gone
+/// circuit.
+/// <see cref="NotInParallelAttribute"/>: the tests share the sample's settings of counter 1 (its waiting values and the
+/// reset that
 /// releases them), so two tests at once would read each other's waits.</remarks>
 [Category("Slow")] // Slow by design: composes the sample in process once for the class.
 [NotInParallel(nameof(SettingsNoticesTests))]
@@ -31,14 +37,16 @@ public sealed class SettingsNoticesTests
     private static InProcessSample? _Sample;
 
     /// <summary>The composition of the sample.</summary>
-    private static CoreComposition _Composition => _Sample!.Composition; // Non-null: the class start ran before every test.
+    private static CoreComposition _Composition => _Sample!
+        .Composition; // Non-null: the class start ran before every test.
 
     /// <summary>Starts the sample with the kind <c>testbox</c> (no reset) and accepts its licenses.</summary>
     /// <returns>A task.</returns>
     [Before(Class)]
     public static async Task StartAsync()
     {
-        _Sample = await InProcessSample.StartAsync(static builder => builder.Core.Commands.AddTargetKind(_BoxKind, LocalText.Fixed("Box"), "Box test"));
+        _Sample = await InProcessSample.StartAsync(static builder => builder.Core.Commands.AddTargetKind(_BoxKind,
+            LocalText.Fixed("Box"), "Box test"));
         await _Sample.AcceptLicensesAsync();
     }
 
@@ -53,7 +61,8 @@ public sealed class SettingsNoticesTests
         }
     }
 
-    /// <summary>Raises the settings change event without touching any waiting value (a discard of the profile's pending values).</summary>
+    /// <summary>Raises the settings change event without touching any waiting value (a discard of the profile's pending
+    /// values).</summary>
     private static void _Touch() => _Composition.Settings.Discard(SettingScopeId.Profile);
 
     /// <summary>Applies a new reset value on counter 1, so it waits for the counter's reset.</summary>
@@ -72,10 +81,13 @@ public sealed class SettingsNoticesTests
 
     /// <summary>The state of counter 1's reset value now.</summary>
     /// <returns>The state.</returns>
-    private static SettingRowState _ResetValueState() => _Composition.Settings.Read(new SettingsQuery(Scope: _Counter1, Key: _ResetValueKey))[0].State;
+    private static SettingRowState _ResetValueState() => _Composition.Settings.Read(new SettingsQuery(Scope: _Counter1,
+        Key: _ResetValueKey))[0].State;
 
-    /// <summary>One window of the test: its view state, its notices, a dispatcher queue, and a counting script runtime.</summary>
-    /// <remarks>Thread safety: the queue is guarded by one lock, because a settings change may arrive on any thread; the rest is
+    /// <summary>One window of the test: its view state, its notices, a dispatcher queue, and a counting script
+    /// runtime.</summary>
+    /// <remarks>Thread safety: the queue is guarded by one lock, because a settings change may arrive on any thread;
+    /// the rest is
     /// used by the test's thread only.</remarks>
     private sealed class Window : IDisposable
     {
@@ -121,7 +133,8 @@ public sealed class SettingsNoticesTests
         /// <summary>The notice with an id.</summary>
         /// <param name="id">The id.</param>
         /// <returns>The notice.</returns>
-        /// <exception cref="InvalidOperationException">The window shows no notice with that id (the test fails with it).</exception>
+        /// <exception cref="InvalidOperationException">The window shows no notice with that id (the test fails with
+        /// it).</exception>
         public ShellNotice Find(string id) => Session.Notices.FirstOrDefault(notice => notice.Id == id)
             ?? throw new InvalidOperationException("No notice " + id + ".");
 
@@ -134,7 +147,8 @@ public sealed class SettingsNoticesTests
         /// <param name="id">The id.</param>
         /// <returns>A task.</returns>
         /// <exception cref="InvalidOperationException">No such notice, or it has no action.</exception>
-        public Task RunActionAsync(string id) => (Find(id).Action ?? throw new InvalidOperationException("Notice " + id + " has no action."))();
+        public Task RunActionAsync(string id) => (Find(id).Action ?? throw new InvalidOperationException("Notice " + id
+            + " has no action."))();
 
         /// <summary>Runs the work handed to the dispatcher, as the window's dispatcher would.</summary>
         public void RunQueued()
@@ -391,7 +405,8 @@ public sealed class SettingsNoticesTests
         await window.RunActionAsync("settings.reset.counter:1");
         SettingRowState afterReset = _ResetValueState();
 
-        // The activation of the reset raised a change while the notice was still tracked; that check finds nothing left.
+        // The activation of the reset raised a change while the notice was still tracked; that check finds nothing
+        // left.
         window.RunQueued();
         _Touch();
 
@@ -425,9 +440,12 @@ public sealed class SettingsNoticesTests
         EnglishTexts texts = new();
 
         await Assert.That(() => new SettingsNotices(null!, session, commands, texts)).Throws<ArgumentNullException>();
-        await Assert.That(() => new SettingsNotices(_Composition, null!, commands, texts)).Throws<ArgumentNullException>();
-        await Assert.That(() => new SettingsNotices(_Composition, session, null!, texts)).Throws<ArgumentNullException>();
-        await Assert.That(() => new SettingsNotices(_Composition, session, commands, null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => new SettingsNotices(_Composition, null!, commands, texts))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => new SettingsNotices(_Composition, session, null!, texts))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => new SettingsNotices(_Composition, session, commands, null!))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -437,7 +455,8 @@ public sealed class SettingsNoticesTests
         await Assert.That(() => window.Notices.Show(_Counter1, null!)).Throws<ArgumentNullException>();
         window.Dispose();
 
-        await Assert.That(() => window.Notices.Show(_Counter1, new ApplyResult([], [], ["plugins.paths"]))).Throws<ObjectDisposedException>();
+        await Assert.That(() => window.Notices.Show(_Counter1, new ApplyResult([], [], ["plugins.paths"])))
+            .Throws<ObjectDisposedException>();
     }
 
     #endregion
@@ -468,7 +487,8 @@ public sealed class SettingsNoticesTests
         }
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             InvokeAsync<TValue>(identifier, args);
     }
 

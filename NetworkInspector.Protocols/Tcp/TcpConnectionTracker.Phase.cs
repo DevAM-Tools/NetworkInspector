@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -10,7 +11,8 @@ internal sealed partial class TcpConnectionTracker
     #region Completeness
 
     /// <summary>
-    /// Records which parts of a conversation the capture contains: SYN, SYN-ACK, the ACK that completes the handshake, data,
+    /// Records which parts of a conversation the capture contains: SYN, SYN-ACK, the ACK that completes the handshake,
+    /// data,
     /// FIN and RST. The bits only ever get set, so the value at a packet describes the conversation up to that packet.
     /// </summary>
     private static void _UpdateCompleteness(
@@ -28,8 +30,10 @@ internal sealed partial class TcpConnectionTracker
         }
 
         // The ACK bit marks the data-less ACK that completes the handshake. Which numbers identify it depends on which
-        // SYNs the capture contains: with both, the segment must continue both initial sequence numbers; with only one SYN,
-        // the number of that side must match; a direction whose ISN is unknown cannot be checked and does not disqualify, so
+        // SYNs the capture contains: with both, the segment must continue both initial sequence numbers; with only one
+        // SYN,
+        // the number of that side must match; a direction whose ISN is unknown cannot be checked and does not
+        // disqualify, so
         // without any SYN (a capture joined mid-stream) every data-less ACK counts.
         if (!s.Syn && s.HasAck && !s.Fin && !s.Rst && s.PayloadLength == 0
             && (!flow.IsnSet || s.Seq == flow.Isn + 1) && (!reverse.IsnSet || s.AckNumber == reverse.Isn + 1))
@@ -66,14 +70,19 @@ internal sealed partial class TcpConnectionTracker
     #region Connection state machine
 
     /// <summary>
-    /// Records the close facts of this segment and derives the connection phase from them. The phase is the state of the side
-    /// that closed first (the active closer, RFC 9293 figure 5); a connection whose handshake was not captured is reported
+    /// Records the close facts of this segment and derives the connection phase from them. The phase is the state of
+    /// the side
+    /// that closed first (the active closer, RFC 9293 figure 5); a connection whose handshake was not captured is
+    /// reported
     /// as established as soon as it carries data or acknowledgements, never as closed.
     /// </summary>
     /// <remarks>
-    /// Facts, not flags: a FIN is recorded once per direction (a retransmitted FIN changes nothing), and a FIN counts as
-    /// acknowledged when an ACK number at or past its end arrives from the peer. Stepping the phase by flags alone reports
-    /// CLOSING on a retransmitted FIN and FIN_WAIT_2 on any ACK, including the FIN sender's own next segment. An RST ends the
+    /// Facts, not flags: a FIN is recorded once per direction (a retransmitted FIN changes nothing), and a FIN counts
+    /// as
+    /// acknowledged when an ACK number at or past its end arrives from the peer. Stepping the phase by flags alone
+    /// reports
+    /// CLOSING on a retransmitted FIN and FIN_WAIT_2 on any ACK, including the FIN sender's own next segment. An RST
+    /// ends the
     /// connection in RESET for good; only a new connection on the same address/port pair (a new state) leaves it.
     /// </remarks>
     private static void _UpdateConnectionPhase(
@@ -107,7 +116,8 @@ internal sealed partial class TcpConnectionTracker
         bool synSeen = (conn.Completeness & TcpConnectionState.SynSeen) != 0;
         bool synAckSeen = (conn.Completeness & TcpConnectionState.SynAckSeen) != 0;
 
-        // Any ACK segment without SYN after the handshake started ends the handshake: it acknowledges the SYN-ACK, or data
+        // Any ACK segment without SYN after the handshake started ends the handshake: it acknowledges the SYN-ACK, or
+        // data
         // and acknowledgements flow although a handshake packet is missing from the capture.
         if (!s.Syn && s.HasAck && (synSeen || synAckSeen))
         {
@@ -144,7 +154,8 @@ internal sealed partial class TcpConnectionTracker
 
         // Both sides sent a FIN: the acknowledgements decide. Both FINs acknowledged is TIME_WAIT. Only the first FIN
         // acknowledged is the normal close, waiting for the last ACK. Anything else (neither acknowledged, or only the
-        // second FIN acknowledged) is the simultaneous close: the active closer's own FIN is still unacknowledged, which
+        // second FIN acknowledged) is the simultaneous close: the active closer's own FIN is still unacknowledged,
+        // which
         // keeps it in CLOSING until the peer's ACK arrives (RFC 9293 figure 5).
         if (first.FinAcked && second.FinAcked)
         {
@@ -163,7 +174,8 @@ internal sealed partial class TcpConnectionTracker
     /// <summary>The phase of a connection that no side has started to close.</summary>
     private static TcpConnectionPhase _PhaseBeforeClose(TcpConnectionState conn, bool synSeen, bool synAckSeen)
     {
-        // No SYN or SYN-ACK in the capture: the connection was joined mid-stream and carries traffic (this very segment).
+        // No SYN or SYN-ACK in the capture: the connection was joined mid-stream and carries traffic (this very
+        // segment).
         if (!synSeen && !synAckSeen)
         {
             return TcpConnectionPhase.EstablishedMidStream;
@@ -205,7 +217,8 @@ internal sealed partial class TcpConnectionTracker
     };
 
     /// <summary>
-    /// Formats the completeness bitmask as six letters, most significant bit first: <c>R</c>eset, <c>F</c>in, <c>D</c>ata,
+    /// Formats the completeness bitmask as six letters, most significant bit first: <c>R</c>eset, <c>F</c>in,
+    /// <c>D</c>ata,
     /// <c>A</c>ck, <c>S</c>yn-ack, <c>S</c>yn, with <c>·</c> for a part that is missing. Zero reads <c>[ Null ]</c>.
     /// </summary>
     /// <param name="completeness">Bitmask from <see cref="TcpConnectionState.Completeness"/>.</param>

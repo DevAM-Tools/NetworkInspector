@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SignalMessage;
 
@@ -99,7 +100,8 @@ public sealed class SignalFieldConfig
     public string UiName { get; set; } = string.Empty;
 
     /// <summary>
-    /// Bit position of the signal start, counted as <c>byte_index * 8 + bit_in_byte</c> with bit 0 the least significant
+    /// Bit position of the signal start, counted as <c>byte_index * 8 + bit_in_byte</c> with bit 0 the least
+    /// significant
     /// bit of a byte (DBC convention). It is the MSB for <c>big_endian</c> (Motorola) and the LSB for
     /// <c>little_endian</c> (Intel). Valid range is 0..65535 (stored as <see cref="ushort"/>).
     /// </summary>
@@ -141,7 +143,8 @@ public sealed class SignalFieldConfig
 
     /// <summary>
     /// Scaling factor: physical = value × factor + offset, where value is the raw bits read as <see cref="ValueType"/>.
-    /// The decimal places of factor and offset determine the resolution used to display explicitly typed integer signals.
+    /// The decimal places of factor and offset determine the resolution used to display explicitly typed integer
+    /// signals.
     /// </summary>
     [JsonPropertyName("factor")]
     public double Factor { get; set; } = 1.0;
@@ -213,7 +216,8 @@ public sealed class MuxSignalConfig
     [JsonPropertyName("ui_name")]
     public string UiName { get; set; } = string.Empty;
 
-    /// <summary>Bit position of the mux selector; same convention and range as <see cref="SignalFieldConfig.StartBit"/>.</summary>
+    /// <summary>Bit position of the mux selector; same convention and range as
+    /// <see cref="SignalFieldConfig.StartBit"/>.</summary>
     [JsonPropertyName("start_bit")]
     public int StartBit
     {
@@ -227,7 +231,8 @@ public sealed class MuxSignalConfig
         get; set;
     }
 
-    /// <summary>Byte order of the mux selector (<c>big_endian</c> or <c>little_endian</c>; defaults to <c>big_endian</c>).</summary>
+    /// <summary>Byte order of the mux selector (<c>big_endian</c> or <c>little_endian</c>; defaults to
+    /// <c>big_endian</c>).</summary>
     [JsonPropertyName("byte_order")]
     public string ByteOrder { get; set; } = "big_endian";
 }

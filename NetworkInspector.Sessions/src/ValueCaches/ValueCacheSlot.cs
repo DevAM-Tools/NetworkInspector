@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.ValueCaches;
 
@@ -55,9 +56,12 @@ internal sealed class ValueCacheSlot : IDisposable
     // NotifyOnly only: returns the session's current ingest cache, which Restart replaces.
     private Func<ValueCache?> _GetIngestWriter { get; }
 
-    // PullFill only: takes a lease on the session's current stack for one skip-parse. The lease keeps a stack that a Restart
-    // just replaced from being disposed while this slot thread still parses on it (see RetirableStack), and it refuses while
-    // queries are disabled. Rejected: reading ISessionReader.Stack and parsing without a lease (the stack could be shut down
+    // PullFill only: takes a lease on the session's current stack for one skip-parse. The lease keeps a stack that a
+    // Restart
+    // just replaced from being disposed while this slot thread still parses on it (see RetirableStack), and it refuses
+    // while
+    // queries are disabled. Rejected: reading ISessionReader.Stack and parsing without a lease (the stack could be shut
+    // down
     // under the parse).
     private TryLeaseStack _TryLeaseStack { get; }
     private Job _Job { get; }
@@ -67,7 +71,8 @@ internal sealed class ValueCacheSlot : IDisposable
     private int _LastCompletedGeneration = -1;
     private readonly ManualResetEventSlim _Wake = new(initialState: false);
 
-    // The cache this slot fills (PullFill) or observes (NotifyOnly). Written by the slot thread on a stack change and by
+    // The cache this slot fills (PullFill) or observes (NotifyOnly). Written by the slot thread on a stack change and
+    // by
     // the coordinator in BindWriter; volatile so each side sees the other's swap.
     private volatile ValueCache _Writer;
 
@@ -121,7 +126,8 @@ internal sealed class ValueCacheSlot : IDisposable
         _Rebuild = rebuild;
         _GetIngestWriter = getIngestWriter;
         _TryLeaseStack = tryLeaseStack;
-        // Independent, generation -1: a value-cache slot rebuilds its cache from the stored request on StackChanged; a restart
+        // Independent, generation -1: a value-cache slot rebuilds its cache from the stored request on StackChanged; a
+        // restart
         // never ends it (same reasoning as for the listener slot).
         _Job = new Job(
             jobId,
@@ -186,11 +192,13 @@ internal sealed class ValueCacheSlot : IDisposable
     }
 
     /// <summary>
-    /// Starts the slot's thread like <see cref="Start"/>, but returns <see langword="false"/> instead of throwing when the
+    /// Starts the slot's thread like <see cref="Start"/>, but returns <see langword="false"/> instead of throwing when
+    /// the
     /// thread cannot be started. The job is then already Failed with <paramref name="failure"/> recorded
     /// (<see cref="JobInfo.FailureException"/>), and the listener has been told it is unsubscribed.
     /// </summary>
-    /// <param name="failure">The exception that stopped the thread from starting; <see langword="null"/> on success.</param>
+    /// <param name="failure">The exception that stopped the thread from starting; <see langword="null"/> on
+    /// success.</param>
     /// <returns><see langword="true"/> when the slot is running or was started before.</returns>
     internal bool TryStart([NotNullWhen(false)] out Exception? failure)
     {
@@ -216,10 +224,12 @@ internal sealed class ValueCacheSlot : IDisposable
     }
 
     /// <summary>
-    /// Requests cancellation of the slot and wakes the run loop. Safe on a disposed slot (shutdown may cancel a slot from its
+    /// Requests cancellation of the slot and wakes the run loop. Safe on a disposed slot (shutdown may cancel a slot
+    /// from its
     /// snapshot that a concurrent unsubscribe has already disposed).
     /// </summary>
-    /// <param name="reason">Why the slot is ended; recorded before the token fires (see <see cref="Job.Cancel(JobEndReason)"/>).</param>
+    /// <param name="reason">Why the slot is ended; recorded before the token fires (see
+    /// <see cref="Job.Cancel(JobEndReason)"/>).</param>
     internal void Cancel(JobEndReason reason)
     {
         _Job.Cancel(reason);
@@ -316,7 +326,8 @@ internal sealed class ValueCacheSlot : IDisposable
                     continue;
                 }
 
-                // The cancellation interrupts the wait; it leaves the loop through the drain below instead of an exception,
+                // The cancellation interrupts the wait; it leaves the loop through the drain below instead of an
+                // exception,
                 // because an exception would skip the drain and drop what a producer raised just before the cancel.
                 if (!_WaitForWork(ct))
                 {
@@ -324,7 +335,8 @@ internal sealed class ValueCacheSlot : IDisposable
                 }
             }
 
-            // Drain once, whichever way the loop was left (loop condition while dispatching, or interrupted wait): deliver
+            // Drain once, whichever way the loop was left (loop condition while dispatching, or interrupted wait):
+            // deliver
             // what was set before the cancellation took effect, then leave through the finally block that tells the
             // listener it is unsubscribed. One pass keeps the exit bounded.
             int remaining = Interlocked.Exchange(ref Flags, 0);
@@ -333,7 +345,8 @@ internal sealed class ValueCacheSlot : IDisposable
                 _DispatchFlags((NotifyFlags)remaining);
             }
 
-            // Every cancelled slot ends Cancelled (the job maps this exception); a normal return would end it Completed.
+            // Every cancelled slot ends Cancelled (the job maps this exception); a normal return would end it
+            // Completed.
             ct.ThrowIfCancellationRequested();
         }
         finally
@@ -346,7 +359,8 @@ internal sealed class ValueCacheSlot : IDisposable
     /// Blocks on the wake event until a producer signals or the job is cancelled.
     /// </summary>
     /// <returns>
-    /// <see langword="true"/> when the event was signalled; <see langword="false"/> when the cancellation ended the wait.
+    /// <see langword="true"/> when the event was signalled; <see langword="false"/> when the cancellation ended the
+    /// wait.
     /// </returns>
     private bool _WaitForWork(CancellationToken ct)
     {
@@ -357,7 +371,8 @@ internal sealed class ValueCacheSlot : IDisposable
         }
         catch (OperationCanceledException ex) when (ex.CancellationToken == ct)
         {
-            // Expected: this slot's own cancellation. Reported as a return value so the caller can still drain the flags
+            // Expected: this slot's own cancellation. Reported as a return value so the caller can still drain the
+            // flags
             // that were raised before it. A cancellation from any other token is not ours and propagates.
             return false;
         }
@@ -412,7 +427,8 @@ internal sealed class ValueCacheSlot : IDisposable
         if ((notify & NotifyFlags.AllSourcesCompleted) != 0)
         {
             int generation = _SessionReader.Generation;
-            if (_LastCompletedGeneration != generation && generation == _DispatchGeneration && _SessionReader.Phase != SessionPhase.Restarting)
+            if (_LastCompletedGeneration != generation && generation == _DispatchGeneration && _SessionReader.Phase
+                != SessionPhase.Restarting)
             {
                 _LastCompletedGeneration = generation;
                 _Listener.OnAllSourcesCompleted(_SessionReader);
@@ -497,19 +513,24 @@ internal sealed class ValueCacheSlot : IDisposable
                         $"ValueCache PullFill cannot load frame for PacketId {id.ToString(CultureInfo.InvariantCulture)}."));
             }
 
-            // A Restart abandons this writer from another thread; stop before parsing into it and report how far we got.
+            // A Restart abandons this writer from another thread; stop before parsing into it and report how far we
+            // got.
             if (_Writer.IsAbandoned)
             {
                 return id;
             }
 
-            // Skip-parse with this slot's writer. recordOnReplay is required: ingest already first-parsed every announced
-            // id (without this slot's cache), so the parser sees a replay, which would not write a cache otherwise. Skip
+            // Skip-parse with this slot's writer. recordOnReplay is required: ingest already first-parsed every
+            // announced
+            // id (without this slot's cache), so the parser sees a replay, which would not write a cache otherwise.
+            // Skip
             // mode because only the cache rows are needed, not a field tree.
             PacketId packetId = id;
 
-            // The lease keeps the stack from being disposed under this parse when a Restart replaces it meanwhile, and it is
-            // refused while queries are disabled: the same outcome as a refused TryGetFrame (the cursor stays, Restart refills).
+            // The lease keeps the stack from being disposed under this parse when a Restart replaces it meanwhile, and
+            // it is
+            // refused while queries are disabled: the same outcome as a refused TryGetFrame (the cursor stays, Restart
+            // refills).
             if (!_TryLeaseStack(out StackLease lease))
             {
                 return id;
@@ -521,17 +542,21 @@ internal sealed class ValueCacheSlot : IDisposable
                 {
                     if (!_TryParseInto(lease.Stack, packetId, frame, out ParseFailure parseFailure))
                     {
-                        // The writer belongs to a stack that was swapped out (a Restart that has not rebound this slot yet).
+                        // The writer belongs to a stack that was swapped out (a Restart that has not rebound this slot
+                        // yet).
                         // Nothing is wrong with the frame: stop at this id and keep the cursor here, exactly like an
-                        // abandoned writer. The StackChanged flag that follows the swap rebuilds the cache and refills from 0.
+                        // abandoned writer. The StackChanged flag that follows the swap rebuilds the cache and refills
+                        // from 0.
                         if (parseFailure is ParseFailure.CacheStackMismatch or ParseFailure.StackMismatch)
                         {
                             return id;
                         }
 
                         // Any other rejection means an announced, already first-parsed frame cannot be parsed again: a
-                        // broken invariant, not something to skip. Returning the end of the window here would report ids as
-                        // delivered that were never recorded, so the slot fails instead (documented for an unreadable frame).
+                        // broken invariant, not something to skip. Returning the end of the window here would report
+                        // ids as
+                        // delivered that were never recorded, so the slot fails instead (documented for an unreadable
+                        // frame).
                         throw new InvalidOperationException(
                             Invariant(
                                 $"ValueCache PullFill cannot parse PacketId {id.ToString(CultureInfo.InvariantCulture)}: {parseFailure}."));
@@ -549,17 +574,21 @@ internal sealed class ValueCacheSlot : IDisposable
     }
 
     /// <summary>
-    /// Skip-parses one frame into this slot's writer on <paramref name="stack"/>, recycling the slot's private packet when the
+    /// Skip-parses one frame into this slot's writer on <paramref name="stack"/>, recycling the slot's private packet
+    /// when the
     /// parser accepts it. The caller holds a lease on <paramref name="stack"/>.
     ///
     /// <para>
-    /// The recycle packet may still belong to the stack before a restart: the parser rebinds it to <paramref name="stack"/>
+    /// The recycle packet may still belong to the stack before a restart: the parser rebinds it to
+    /// <paramref name="stack"/>
     /// (same frame registry), so the slot keeps its one packet across a restart. The slot still stops on
     /// <see cref="ParseFailure.CacheStackMismatch"/> (its writer is of the old stack until the slot rebuilds it on
-    /// <see cref="NotifyFlags.StackChanged"/>), because rebinding the packet does not make a writer of another stack valid.
+    /// <see cref="NotifyFlags.StackChanged"/>), because rebinding the packet does not make a writer of another stack
+    /// valid.
     /// </para>
     /// </summary>
-    /// <returns><see langword="false"/> with the parser's reason in <paramref name="failure"/> when the parse was rejected.</returns>
+    /// <returns><see langword="false"/> with the parser's reason in <paramref name="failure"/> when the parse was
+    /// rejected.</returns>
     private bool _TryParseInto(Stack stack, PacketId packetId, Frame frame, out ParseFailure failure)
     {
         ParseOptions options = new(FieldTreeMode.Skip, _Writer, recordOnReplay: true);

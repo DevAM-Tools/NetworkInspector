@@ -1,18 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
 /// <summary>
-/// The one text form of setting values, used by a command line, by option texts of remote clients and components, and by text inputs
+/// The one text form of setting values, used by a command line, by option texts of remote clients and components, and
+/// by text inputs
 /// of a user interface, so every front end accepts the same texts and gives the same messages.
 /// <list type="bullet">
 ///   <item>Bool: <c>true</c> or <c>false</c> in any case.</item>
-///   <item>I64, U64, F64: invariant culture whatever the thread culture is (integers with an optional sign, F64 in float
-///   style and finite).</item>
+///   <item>
+///     I64, U64, F64: invariant culture whatever the thread culture is (integers with an optional sign, F64 in float
+///     style and finite).
+///   </item>
 ///   <item>Bytes: hex digits with an optional <c>0x</c> prefix; empty text is empty bytes.</item>
 ///   <item>Enum: a name in any case, or an allowed number.</item>
 ///   <item>Limit: a whole number with an optional unit word of the unit of its definition (<c>256 MiB</c>,
-///   <c>90 s</c>), or <c>off</c> when the definition allows it; ambiguous or inexact forms are refused with the form to write
+/// <c>90 s</c>), or <c>off</c> when the definition allows it; ambiguous or inexact forms are refused with the form to
+/// write
 ///   instead.</item>
 ///   <item>String: the text as given, spaces included.</item>
 ///   <item>Arrays: a JSON array (<c>[1,2]</c>, <c>["a,b","c"]</c>) or a comma list (<c>1, 2</c>; elements are trimmed);
@@ -27,9 +32,12 @@ public static class SettingValueText
     /// <summary>
     /// Deepest nesting accepted in the JSON array form. An array of scalars needs depth 1; the limit only keeps hostile
     /// nesting from reaching the JSON reader's recursion (the text is a trust boundary).
-    /// Limit record: value 64 · threat: deeply nested text exhausting the stack or time of the JSON reader · constant, because
-    /// the legitimate form never nests (no application needs a different value) · secure by default. A deeper text is refused as
-    /// "not a valid JSON array". The length of the text is bounded by <see cref="SettingsLimits.MaxTextLength"/>, checked in
+    /// Limit record: value 64 · threat: deeply nested text exhausting the stack or time of the JSON reader · constant,
+    /// because
+    /// the legitimate form never nests (no application needs a different value) · secure by default. A deeper text is
+    /// refused as
+    /// "not a valid JSON array". The length of the text is bounded by <see cref="SettingsLimits.MaxTextLength"/>,
+    /// checked in
     /// <see cref="TryParse(IReadOnlySetting, string, LimitValue, out SettingValue, out SettingProblem?)"/>.
     /// </summary>
     private const int _MaxJsonDepth = 64;
@@ -43,10 +51,14 @@ public static class SettingValueText
 
     /// <summary>
     /// Writer options of the compact array form: readable (no <c>'</c> escapes) and without indentation.
-    /// Security decision: <c>UnsafeRelaxedJsonEscaping</c> leaves characters such as <c>&lt;</c>, <c>&amp;</c>, and <c>'</c>
-    /// unescaped, which is unsafe inside HTML or script. That is acceptable because this text is for the command line, remote
-    /// text, and text inputs, and is never embedded in markup by this library; the default encoder was rejected because it
-    /// would print <c>'</c> for every apostrophe in a list the user is meant to read and retype. Residual risk: a front end
+    /// Security decision: <c>UnsafeRelaxedJsonEscaping</c> leaves characters such as <c>&lt;</c>, <c>&amp;</c>, and
+    /// <c>'</c>
+    /// unescaped, which is unsafe inside HTML or script. That is acceptable because this text is for the command line,
+    /// remote
+    /// text, and text inputs, and is never embedded in markup by this library; the default encoder was rejected because
+    /// it
+    /// would print <c>'</c> for every apostrophe in a list the user is meant to read and retype. Residual risk: a front
+    /// end
     /// that places the text into HTML must encode it itself.
     /// </summary>
     private static readonly JsonWriterOptions _WriterOptions = new()
@@ -60,7 +72,8 @@ public static class SettingValueText
     #region Parsing a value text
 
     /// <summary>
-    /// Parses and validates <paramref name="text"/> for <paramref name="setting"/> (type, bounds, enumeration) with the default
+    /// Parses and validates <paramref name="text"/> for <paramref name="setting"/> (type, bounds, enumeration) with the
+    /// default
     /// of <see cref="SettingsLimits.MaxTextLength"/>.
     /// </summary>
     /// <param name="setting">The setting that defines the type and the constraints.</param>
@@ -75,26 +88,33 @@ public static class SettingValueText
         TryParse(setting, text, SettingsLimits.MaxTextLength.DefaultValue, out value, out problem);
 
     /// <summary>
-    /// Parses and validates <paramref name="text"/> for <paramref name="setting"/> (type, bounds, enumeration); a text longer
+    /// Parses and validates <paramref name="text"/> for <paramref name="setting"/> (type, bounds, enumeration); a text
+    /// longer
     /// than <paramref name="maxTextLength"/> characters is refused before anything is parsed or allocated for it.
     /// </summary>
     /// <param name="setting">The setting that defines the type and the constraints.</param>
     /// <param name="text">The text to parse.</param>
     /// <param name="maxTextLength">
-    /// A value of <see cref="SettingsLimits.MaxTextLength"/> (a front end passes <see cref="SettingsLimitValues.MaxTextLength"/>);
+    /// A value of <see cref="SettingsLimits.MaxTextLength"/> (a front end passes
+    /// <see cref="SettingsLimitValues.MaxTextLength"/>);
     /// <see cref="LimitValue.Off"/> accepts a text of any length.
     /// </param>
     /// <param name="value">The value on success, otherwise the default <see cref="SettingValue"/>.</param>
     /// <param name="problem">Why the text is refused; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> when <paramref name="value"/> is set.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextLength"/> is outside the range of its definition.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextLength"/> is outside the range of its
+    /// definition.</exception>
     /// <remarks>
-    /// The length limit is the one trust-boundary check of this member. Threat: a text of hundreds of megabytes makes an array or
+    /// The length limit is the one trust-boundary check of this member. Threat: a text of hundreds of megabytes makes
+    /// an array or
     /// bytes setting allocate memory in proportion (one string per comma element, half the text length for hex bytes).
-    /// Mitigation: the check runs first; the default is 1,048,576 characters and the front end chooses the value. Rejected: no
-    /// limit with "the caller bounds it" (the first caller to forget is an agent or a remote client). Residual risk: a value
-    /// near the maximum or <c>off</c> allocates in proportion to the text; the array nesting depth is bounded separately (64).
+    /// Mitigation: the check runs first; the default is 1,048,576 characters and the front end chooses the value.
+    /// Rejected: no
+    /// limit with "the caller bounds it" (the first caller to forget is an agent or a remote client). Residual risk: a
+    /// value
+    /// near the maximum or <c>off</c> allocates in proportion to the text; the array nesting depth is bounded
+    /// separately (64).
     /// </remarks>
     public static bool TryParse(IReadOnlySetting setting, string text, LimitValue maxTextLength, out SettingValue value,
         [NotNullWhen(false)] out SettingProblem? problem)
@@ -117,7 +137,8 @@ public static class SettingValueText
             return false;
         }
 
-        // Parse the shape first; the shared validation then checks bounds and enumeration, so the text path and every other
+        // Parse the shape first; the shared validation then checks bounds and enumeration, so the text path and every
+        // other
         // path refuse a value with the same words.
         value = default;
         SettingValue parsed;
@@ -149,8 +170,10 @@ public static class SettingValueText
     }
 
     /// <summary>
-    /// Formats a value in the text form: lower-case Bool, invariant numbers (F64 in the round-trip form), upper-case hex
-    /// without prefix for Bytes, the enumeration name, the string as it is, and compact JSON for arrays. The formatted text
+    /// Formats a value in the text form: lower-case Bool, invariant numbers (F64 in the round-trip form), upper-case
+    /// hex
+    /// without prefix for Bytes, the enumeration name, the string as it is, and compact JSON for arrays. The formatted
+    /// text
     /// parses back to the same value.
     /// </summary>
     /// <param name="setting">The setting the value belongs to (it supplies the canonical enumeration names).</param>
@@ -161,7 +184,8 @@ public static class SettingValueText
     {
         ArgumentNullException.ThrowIfNull(setting);
 
-        // Scalars first; the cases are short and have no shared work. A value of an unexpected shape formats as empty text.
+        // Scalars first; the cases are short and have no shared work. A value of an unexpected shape formats as empty
+        // text.
         switch (value.Type)
         {
             case SettingType.Bool:
@@ -217,7 +241,8 @@ public static class SettingValueText
     /// <summary>Parses <c>true</c> or <c>false</c> in any case.</summary>
     /// <param name="setting">The boolean setting; its name appears in the problem.</param>
     /// <param name="text">The text to parse.</param>
-    /// <param name="parsed">The boolean value when the method returns <see langword="null"/>; otherwise the default value.</param>
+    /// <param name="parsed">The boolean value when the method returns <see langword="null"/>; otherwise the default
+    /// value.</param>
     /// <returns>The problem, or <see langword="null"/> when the text is <c>true</c> or <c>false</c>.</returns>
     private static SettingProblem? _ParseBool(IReadOnlySetting setting, string text, out SettingValue parsed)
     {
@@ -227,13 +252,15 @@ public static class SettingValueText
         }
 
         parsed = default;
-        return new SettingProblem(SettingProblemKind.WrongType, setting.Name, Invariant($"'{SettingValidation.Quote(text)}' is not true or false"));
+        return new SettingProblem(SettingProblemKind.WrongType, setting.Name, Invariant(
+            $"'{SettingValidation.Quote(text)}' is not true or false"));
     }
 
     /// <summary>Parses a floating-point number in the invariant culture; NaN and infinity are refused.</summary>
     /// <param name="setting">The floating-point setting; its name and bounds appear in the problem.</param>
     /// <param name="text">The text to parse.</param>
-    /// <param name="parsed">The number when the method returns <see langword="null"/>; otherwise the default value.</param>
+    /// <param name="parsed">The number when the method returns <see langword="null"/>; otherwise the default
+    /// value.</param>
     /// <returns>The problem, or <see langword="null"/> when the text is a finite number.</returns>
     private static SettingProblem? _ParseF64(IReadOnlySetting setting, string text, out SettingValue parsed)
     {
@@ -244,10 +271,12 @@ public static class SettingValueText
         return problem;
     }
 
-    /// <summary>Parses an unsigned integer; a whole number outside the type range is reported as below or above it.</summary>
+    /// <summary>Parses an unsigned integer; a whole number outside the type range is reported as below or above
+    /// it.</summary>
     /// <param name="setting">The unsigned setting; its name and bounds appear in the problem.</param>
     /// <param name="text">The text to parse.</param>
-    /// <param name="parsed">The number when the method returns <see langword="null"/>; otherwise the default value.</param>
+    /// <param name="parsed">The number when the method returns <see langword="null"/>; otherwise the default
+    /// value.</param>
     /// <returns>The problem, or <see langword="null"/> when the text is a whole number of the type.</returns>
     private static SettingProblem? _ParseU64(IReadOnlySetting setting, string text, out SettingValue parsed)
     {
@@ -258,10 +287,12 @@ public static class SettingValueText
         return problem;
     }
 
-    /// <summary>Parses a signed integer; a whole number outside the type range is reported as below or above it.</summary>
+    /// <summary>Parses a signed integer; a whole number outside the type range is reported as below or above
+    /// it.</summary>
     /// <param name="setting">The signed setting; its name and bounds appear in the problem.</param>
     /// <param name="text">The text to parse.</param>
-    /// <param name="parsed">The number when the method returns <see langword="null"/>; otherwise the default value.</param>
+    /// <param name="parsed">The number when the method returns <see langword="null"/>; otherwise the default
+    /// value.</param>
     /// <returns>The problem, or <see langword="null"/> when the text is a whole number of the type.</returns>
     private static SettingProblem? _ParseI64(IReadOnlySetting setting, string text, out SettingValue parsed)
     {
@@ -273,18 +304,22 @@ public static class SettingValueText
     }
 
     /// <summary>
-    /// Parses a limit: a whole number with an optional unit word of the unit of its definition, or <c>off</c> when allowed. Only the
+    /// Parses a limit: a whole number with an optional unit word of the unit of its definition, or <c>off</c> when
+    /// allowed. Only the
     /// shape is checked here; the range is checked by the shared validation afterwards.
     /// </summary>
     /// <param name="setting">The limit setting; its definition parses the text.</param>
     /// <param name="text">The text a user wrote: a number with a unit word, or <c>off</c>.</param>
-    /// <param name="parsed">The limit value when the method returns <see langword="null"/>; otherwise the default value.</param>
-    /// <returns>The problem with the spelling to write instead, or <see langword="null"/> when the text has the right shape.</returns>
+    /// <param name="parsed">The limit value when the method returns <see langword="null"/>; otherwise the default
+    /// value.</param>
+    /// <returns>The problem with the spelling to write instead, or <see langword="null"/> when the text has the right
+    /// shape.</returns>
     private static SettingProblem? _ParseLimit(IReadOnlySetting setting, string text, out SettingValue parsed)
     {
         parsed = default;
 
-        // A limit setting always has a definition (Setting.FromLimit); another IReadOnlySetting implementation might not.
+        // A limit setting always has a definition (Setting.FromLimit); another IReadOnlySetting implementation might
+        // not.
         if (setting.LimitDefinition is not { } definition)
         {
             return new SettingProblem(SettingProblemKind.WrongType, setting.Name, "a limit setting needs a limit definition");
@@ -317,7 +352,8 @@ public static class SettingValueText
         // .NET parses "NaN", "Infinity", and an overflowing "1e400" successfully; a setting only holds finite numbers.
         if (!double.IsFinite(number))
         {
-            return new SettingProblem(SettingProblemKind.NotFinite, setting.Name, Invariant($"'{SettingValidation.Quote(text)}' is not a finite number"));
+            return new SettingProblem(SettingProblemKind.NotFinite, setting.Name, Invariant(
+                $"'{SettingValidation.Quote(text)}' is not a finite number"));
         }
 
         return null;
@@ -354,16 +390,20 @@ public static class SettingValueText
     }
 
     /// <summary>
-    /// Explains why an integer text was refused: a whole number that does not fit is a range problem (no rounding through
+    /// Explains why an integer text was refused: a whole number that does not fit is a range problem (no rounding
+    /// through
     /// double), anything else has the wrong shape.
     /// </summary>
     /// <param name="setting">The integer setting; its name and bounds appear in the problem.</param>
     /// <param name="text">The text that did not parse as an integer of the type.</param>
-    /// <returns>The problem: below or above the type range for a whole number, not finite, or the wrong shape.</returns>
+    /// <returns>The problem: below or above the type range for a whole number, not finite, or the wrong
+    /// shape.</returns>
     private static SettingProblem _IntegerProblem(IReadOnlySetting setting, string text)
     {
-        // The shape is checked digit by digit instead of parsing a big integer: the parse of a very long digit string grows
-        // quadratically, and the text may come from outside. The accepted shape is the one of NumberStyles.Integer: optional
+        // The shape is checked digit by digit instead of parsing a big integer: the parse of a very long digit string
+        // grows
+        // quadratically, and the text may come from outside. The accepted shape is the one of NumberStyles.Integer:
+        // optional
         // surrounding white space, an optional sign, and decimal digits.
         ReadOnlySpan<char> trimmed = text.AsSpan().Trim(" \t\n\v\f\r");
         bool negative = trimmed.Length > 0 && trimmed[0] == '-';
@@ -386,11 +426,13 @@ public static class SettingValueText
     /// <summary>Parses hex digits with an optional prefix.</summary>
     /// <param name="setting">The bytes setting; its name appears in the problem.</param>
     /// <param name="text">The hex digits, with an optional prefix.</param>
-    /// <param name="parsed">The byte array value when the method returns <see langword="null"/>; otherwise the default value.</param>
+    /// <param name="parsed">The byte array value when the method returns <see langword="null"/>; otherwise the default
+    /// value.</param>
     /// <returns>The problem, or <see langword="null"/> when the text is valid hex.</returns>
     private static SettingProblem? _ParseBytes(IReadOnlySetting setting, string text, out SettingValue parsed)
     {
-        // Surrounding spaces and the prefix do not belong to the digits; an odd digit count or a non-hex character is refused.
+        // Surrounding spaces and the prefix do not belong to the digits; an odd digit count or a non-hex character is
+        // refused.
         string digits = text.Trim();
         if (digits.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
         {
@@ -414,8 +456,10 @@ public static class SettingValueText
     /// <summary>Parses an enumeration by name (any case) or by an allowed number.</summary>
     /// <param name="setting">The enum setting; its metadata lists the allowed names and numbers.</param>
     /// <param name="text">An allowed name (any case) or an allowed number.</param>
-    /// <param name="parsed">The enum value when the method returns <see langword="null"/>; otherwise the default value.</param>
-    /// <returns>The problem that lists the allowed names, or <see langword="null"/> when the text names an allowed value.</returns>
+    /// <param name="parsed">The enum value when the method returns <see langword="null"/>; otherwise the default
+    /// value.</param>
+    /// <returns>The problem that lists the allowed names, or <see langword="null"/> when the text names an allowed
+    /// value.</returns>
     private static SettingProblem? _ParseEnum(IReadOnlySetting setting, string text, out SettingValue parsed)
     {
         parsed = default;
@@ -448,8 +492,10 @@ public static class SettingValueText
     /// <summary>Parses a JSON array or a comma list into an array value.</summary>
     /// <param name="setting">The array setting; its element type decides how each element is parsed.</param>
     /// <param name="text">A JSON array, a comma list, or the empty text for an empty array.</param>
-    /// <param name="parsed">The array value when the method returns <see langword="null"/>; otherwise the default value.</param>
-    /// <returns>The problem with the 1-based position of the first bad element, or <see langword="null"/> when every element parsed.</returns>
+    /// <param name="parsed">The array value when the method returns <see langword="null"/>; otherwise the default
+    /// value.</param>
+    /// <returns>The problem with the 1-based position of the first bad element, or <see langword="null"/> when every
+    /// element parsed.</returns>
     private static SettingProblem? _ParseArray(IReadOnlySetting setting, string text, out SettingValue parsed)
     {
         parsed = default;
@@ -459,8 +505,10 @@ public static class SettingValueText
             return problem;
         }
 
-        // Each element is parsed with the scalar parser of the element type, so an array and a scalar refuse a bad value with
-        // the same words, prefixed by the 1-based element position. The first bad element ends the parse. The bounds are
+        // Each element is parsed with the scalar parser of the element type, so an array and a scalar refuse a bad
+        // value with
+        // the same words, prefixed by the 1-based element position. The first bad element ends the parse. The bounds
+        // are
         // checked afterwards by SettingValidation, per element, in TryParse.
         switch (setting.Type)
         {
@@ -520,7 +568,8 @@ public static class SettingValueText
     /// <summary>Splits the text into element texts: empty, a JSON array, or a comma list.</summary>
     /// <param name="setting">The array setting; its name appears in the problem.</param>
     /// <param name="text">The text of the whole array.</param>
-    /// <param name="elements">The element texts when the method returns <see langword="null"/>; otherwise an empty list.</param>
+    /// <param name="elements">The element texts when the method returns <see langword="null"/>; otherwise an empty
+    /// list.</param>
     /// <returns>The problem for text that starts like a JSON array but is not one, or <see langword="null"/>.</returns>
     private static SettingProblem? _SplitElements(IReadOnlySetting setting, string text, out List<string> elements)
     {
@@ -560,7 +609,8 @@ public static class SettingValueText
                         Invariant($"{SettingValidation.Quote(element.GetRawText())} is not a JSON string")));
                 }
 
-                // A string element of a numeric array is parsed like the text (persisted files do the same for numbers).
+                // A string element of a numeric array is parsed like the text (persisted files do the same for
+                // numbers).
                 elements.Add(element.ValueKind == JsonValueKind.String
                     ? element.GetString() ?? string.Empty
                     : element.GetRawText());
@@ -586,7 +636,8 @@ public static class SettingValueText
     /// <param name="problem">The problem of that element.</param>
     /// <returns>The same problem with <c>element N:</c> in front of its message, N counted from one.</returns>
     private static SettingProblem _ElementProblem(int zeroBasedIndex, SettingProblem problem) =>
-        problem with { Message = string.Create(CultureInfo.InvariantCulture, $"element {zeroBasedIndex + 1}: {problem.Message}") };
+        problem with { Message = string.Create(CultureInfo.InvariantCulture,
+            $"element {zeroBasedIndex + 1}: {problem.Message}") };
 
     #endregion
 
@@ -596,7 +647,8 @@ public static class SettingValueText
     /// <param name="setting">The enum setting; its metadata holds the canonical names.</param>
     /// <param name="value">The enum value to format.</param>
     /// <returns>
-    /// The canonical name of the metadata; the name stored in <paramref name="value"/> when the metadata does not know its number;
+    /// The canonical name of the metadata; the name stored in <paramref name="value"/> when the metadata does not know
+    /// its number;
     /// an empty string when <paramref name="value"/> is not an enum value.
     /// </returns>
     private static string _FormatEnum(IReadOnlySetting setting, SettingValue value)
@@ -606,7 +658,8 @@ public static class SettingValueText
             return string.Empty;
         }
 
-        // The canonical name comes from the metadata, so a value created with another spelling prints the registered one.
+        // The canonical name comes from the metadata, so a value created with another spelling prints the registered
+        // one.
         EnumSettingValue? canonical = setting.EnumMetadata?.GetByNumeric(entry.Value);
         return canonical is null
             ? entry.Name
@@ -618,8 +671,10 @@ public static class SettingValueText
     /// <returns>The compact JSON array text of the elements.</returns>
     private static string _FormatArray(SettingValue value)
     {
-        // Not a hot path (display and command line): a growable buffer plus one string per call is fine. The writer is disposed,
-        // which flushes it, before the buffer is read below; reading earlier would miss buffered bytes. An unexpected value type
+        // Not a hot path (display and command line): a growable buffer plus one string per call is fine. The writer is
+        // disposed,
+        // which flushes it, before the buffer is read below; reading earlier would miss buffered bytes. An unexpected
+        // value type
         // yields "[]".
         ArrayBufferWriter<byte> buffer = new();
         using (Utf8JsonWriter writer = new(buffer, _WriterOptions))
@@ -673,25 +728,30 @@ public static class SettingValueText
     }
 
     /// <summary>
-    /// An example text for messages: the formatted default (the first element for arrays) when there is one, otherwise a
+    /// An example text for messages: the formatted default (the first element for arrays) when there is one, otherwise
+    /// a
     /// sample of the type.
     /// </summary>
     /// <param name="setting">The setting whose type and bounds decide the sample.</param>
     /// <returns>
-    /// A short example text for refusal messages: the default (the first element for an array) when the setting has a usable
+    /// A short example text for refusal messages: the default (the first element for an array) when the setting has a
+    /// usable
     /// one, otherwise a fixed sample of the type.
     /// </returns>
     private static string _Sample(IReadOnlySetting setting)
     {
         string formatted = setting.DefaultValue.Type switch
         {
-            SettingType.U64Array when setting.DefaultValue.TryGetAsU64Array(out ulong[] unsigned) && unsigned.Length > 0 =>
+            SettingType.U64Array when setting.DefaultValue.TryGetAsU64Array(out ulong[] unsigned) && unsigned.Length
+                > 0 =>
                 unsigned[0].ToString(CultureInfo.InvariantCulture),
             SettingType.I64Array when setting.DefaultValue.TryGetAsI64Array(out long[] signed) && signed.Length > 0 =>
                 signed[0].ToString(CultureInfo.InvariantCulture),
-            SettingType.F64Array when setting.DefaultValue.TryGetAsF64Array(out double[] doubles) && doubles.Length > 0 =>
+            SettingType.F64Array when setting.DefaultValue.TryGetAsF64Array(out double[] doubles) && doubles.Length
+                > 0 =>
                 SettingValidation.FormatF64(doubles[0]),
-            SettingType.U64 or SettingType.I64 or SettingType.F64 or SettingType.Bytes => Format(setting, setting.DefaultValue),
+            SettingType.U64 or SettingType.I64 or SettingType.F64 or SettingType.Bytes => Format(setting, setting
+                .DefaultValue),
             _ => string.Empty,
         };
         if (formatted.Length > 0)

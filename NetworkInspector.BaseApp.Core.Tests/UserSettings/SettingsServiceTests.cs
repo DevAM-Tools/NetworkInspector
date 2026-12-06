@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.UserSettings;
 
@@ -70,14 +71,16 @@ public sealed class SettingsServiceTests
         await Assert.That(three.WaitingForReset).IsEquivalentTo(["sample.reset"]);
         await Assert.That(three.WaitingForRestart).IsEquivalentTo(["sample.restart"]);
         await Assert.That(appliedEvents).IsEqualTo(1);
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, "sample.reset").State).IsEqualTo(SettingRowState.WaitingForReset);
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, "sample.reset").State).IsEqualTo(SettingRowState
+            .WaitingForReset);
 
         // Discard after two edits leaves nothing pending and the files untouched.
         string applied = SampleSettings.FilesOf(application);
         _ = core.Settings.TrySetPending(SettingScopeId.Application, "sample.greeting", "Yo", out _);
         _ = core.Settings.TrySetPending(SettingScopeId.Application, "sample.reset", "c", out _);
         core.Settings.Discard(SettingScopeId.Application);
-        await Assert.That(core.Settings.Read(new SettingsQuery(SettingScopeId.Application)).Any(static row => row.PendingText is not null)).IsFalse();
+        await Assert.That(core.Settings.Read(new SettingsQuery(SettingScopeId.Application)).Any(static row => row
+            .PendingText is not null)).IsFalse();
         await Assert.That(SampleSettings.FilesOf(application)).IsEqualTo(applied);
     }
 
@@ -105,7 +108,8 @@ public sealed class SettingsServiceTests
         {
             for (int i = 0; i < 1_000; i++)
             {
-                _ = core.Settings.TrySetPending(SettingScopeId.Profile, BaseSettings.Scale, scales[i % scales.Length], out _);
+                _ = core.Settings.TrySetPending(SettingScopeId.Profile, BaseSettings.Scale, scales[i % scales.Length],
+                    out _);
             }
         });
         Task read = Task.Run(() =>
@@ -133,8 +137,10 @@ public sealed class SettingsServiceTests
 
         await Assert.That(torn).IsEqualTo(0);
         _ = await core.Settings.ApplyAsync(SettingScopeId.Profile);
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme).ValueText).IsEqualTo(themes[999 % 2]);
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).ValueText).IsEqualTo(scales[999 % scales.Length]);
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme).ValueText).IsEqualTo(
+            themes[999 % 2]);
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).ValueText).IsEqualTo(
+            scales[999 % scales.Length]);
     }
 
     [Test, Property("Card", "TEST-SETTINGS-READ-FILTER")]
@@ -147,7 +153,8 @@ public sealed class SettingsServiceTests
 
         await Assert.That(core.Settings.Read(new SettingsQuery(Search: "zzz")).Count).IsEqualTo(0);
         await Assert.That(core.Settings.Read(new SettingsQuery(Key: BaseSettings.Theme)).Count).IsEqualTo(1);
-        IReadOnlyList<SettingRow> scale = core.Settings.Read(new SettingsQuery(Group: BaseSettings.AppearanceGroup, Search: "scale"));
+        IReadOnlyList<SettingRow> scale = core.Settings.Read(new SettingsQuery(Group: BaseSettings.AppearanceGroup,
+            Search: "scale"));
         await Assert.That(scale.Select(static row => row.Key)).IsEquivalentTo([BaseSettings.Scale]);
         IReadOnlyList<SettingRow> instance = core.Settings.Read(new SettingsQuery(two));
         await Assert.That(instance.Count).IsGreaterThan(0);
@@ -172,7 +179,8 @@ public sealed class SettingsServiceTests
         ];
         foreach ((string key, string text, string sentence) in cases)
         {
-            await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, key, text, out string? problem)).IsFalse();
+            await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, key, text, out string? problem))
+                .IsFalse();
             await Assert.That(problem).IsEqualTo(sentence);
             SettingRow row = SampleSettings.Row(core, SettingScopeId.Profile, key);
             await Assert.That(row.State).IsEqualTo(SettingRowState.Invalid);
@@ -186,7 +194,8 @@ public sealed class SettingsServiceTests
     {
         using TempFolder folder = new();
         await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path);
-        await Assert.That(core.Settings.TrySetPending(SettingScopeId.Application, "sample.greting", "Hi", out string? problem)).IsFalse();
+        await Assert.That(core.Settings.TrySetPending(SettingScopeId.Application, "sample.greting", "Hi", out string? problem))
+            .IsFalse();
         await Assert.That(problem).IsEqualTo("Unknown setting sample.greting. Did you mean sample.greeting?");
         await Assert.That(core.Settings.TrySetPending(SettingScopeId.Application, "zzzzzzzzzzzz", "Hi", out problem)).IsFalse();
         await Assert.That(problem).IsEqualTo("Unknown setting zzzzzzzzzzzz.");
@@ -197,7 +206,8 @@ public sealed class SettingsServiceTests
     {
         using TempFolder folder = new();
         await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path);
-        await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, ValueRules.Language, "xx", out string? problem)).IsFalse();
+        await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, ValueRules.Language, "xx",
+            out string? problem)).IsFalse();
         await Assert.That(problem).StartsWith("ui.language: 'xx' is refused: one of the languages ");
         await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, ValueRules.Language, "en", out _)).IsTrue();
     }
@@ -211,8 +221,10 @@ public sealed class SettingsServiceTests
         using TempFolder folder = new();
         await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path);
 
-        await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, BaseSettings.Scale, text, out string? problem)).IsTrue().Because(problem ?? text);
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).PendingText).IsEqualTo(pending);
+        await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, BaseSettings.Scale, text,
+            out string? problem)).IsTrue().Because(problem ?? text);
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).PendingText).IsEqualTo(
+            pending);
     }
 
     [Test]
@@ -228,7 +240,8 @@ public sealed class SettingsServiceTests
         await Assert.That(row.Choices).IsEquivalentTo(
             ["90 %", "100 %", "110 %", "120 %", "130 %", "140 %", "150 %", "160 %", "170 %", "180 %", "190 %", "200 %"], CollectionOrdering.Matching);
         await Assert.That(row.ValueText).IsEqualTo("100 %");
-        await Assert.That(core.Settings.View(SettingScopeId.Profile).GetEnumSetting(BaseSettings.Scale)?.Value).IsEqualTo(100UL);
+        await Assert.That(core.Settings.View(SettingScopeId.Profile).GetEnumSetting(BaseSettings.Scale)?.Value)
+            .IsEqualTo(100UL);
     }
 
     [Test]
@@ -254,7 +267,8 @@ public sealed class SettingsServiceTests
         using TempFolder folder = new();
         await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path);
         _ = core.Settings.TrySetPending(SettingScopeId.Profile, BaseSettings.Scale, "abc", out _);
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).State).IsEqualTo(SettingRowState.Invalid);
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).State).IsEqualTo(
+            SettingRowState.Invalid);
         core.Settings.Discard(SettingScopeId.Profile);
         SettingRow row = SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale);
         await Assert.That(row.State).IsEqualTo(SettingRowState.Default);
@@ -272,7 +286,8 @@ public sealed class SettingsServiceTests
         await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path);
         _ = core.Settings.TrySetPending(SettingScopeId.Profile, BaseSettings.Theme, "light", out _);
         _ = await core.Settings.ApplyAsync(SettingScopeId.Profile);
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme).State).IsEqualTo(SettingRowState.Stored);
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme).State).IsEqualTo(
+            SettingRowState.Stored);
         List<string> keys = [];
         core.Settings.Applied += (_, args) => keys.AddRange(args.ChangedSettings);
 
@@ -287,19 +302,22 @@ public sealed class SettingsServiceTests
     public async Task SaveFailureGivesWarning()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path, [new RunOverride(SettingsLimits.FolderLockTimeout.Key, "100 ms")]);
+        await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path, [new RunOverride(SettingsLimits
+            .FolderLockTimeout.Key, "100 ms")]);
 
         // Another holder of the folder lock makes the save wait for the bound and fail.
         string application = Path.Combine(folder.Path, "application");
         _ = Directory.CreateDirectory(application);
-        using (FileStream held = new(Path.Combine(application, ".settings.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        using (FileStream held = new(Path.Combine(application, ".settings.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite,
+            FileShare.None))
         {
             _ = core.Settings.TrySetPending(SettingScopeId.Application, "sample.greeting", "Hi", out _);
             ApplyResult result = await core.Settings.ApplyAsync(SettingScopeId.Application);
             await Assert.That(result.Applied).IsEquivalentTo(["sample.greeting"]);
         }
 
-        MessageEntry[] warnings = [.. core.Messages.Read().Where(static entry => entry.Type == MessageType.Warning && entry.Source == "settings")];
+        MessageEntry[] warnings = [.. core.Messages.Read().Where(static entry => entry.Type == MessageType.Warning
+            && entry.Source == "settings")];
         await Assert.That(warnings.Length).IsEqualTo(1);
         await Assert.That(warnings[0].Text).StartsWith("Settings applied for this run but not saved: ");
         await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, "sample.greeting").ValueText).IsEqualTo("Hi");
@@ -309,7 +327,8 @@ public sealed class SettingsServiceTests
     public async Task RunOverrideRowIsSetForThisRun()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path, [new RunOverride(BaseSettings.Theme, "light")]);
+        await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path, [new RunOverride(BaseSettings
+            .Theme, "light")]);
         SettingRow row = SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme);
         await Assert.That(row.State).IsEqualTo(SettingRowState.SetForThisRun);
         await Assert.That(row.ValueText).IsEqualTo("light");
@@ -323,7 +342,8 @@ public sealed class SettingsServiceTests
         SettingRow row = SampleSettings.Row(core, SettingScopeId.Application, BaseAppLimits.MessagesEntries.Key);
         LimitRowFacts facts = Expect.NotNull(row.Limit);
         await Assert.That(facts.Range).IsEqualTo(BaseAppLimits.MessagesEntries.FormatRange());
-        await Assert.That(facts.Default).IsEqualTo(BaseAppLimits.MessagesEntries.Format(BaseAppLimits.MessagesEntries.DefaultValue));
+        await Assert.That(facts.Default).IsEqualTo(BaseAppLimits.MessagesEntries.Format(BaseAppLimits.MessagesEntries
+            .DefaultValue));
         await Assert.That(facts.AllowOff).IsEqualTo(BaseAppLimits.MessagesEntries.AllowOff);
         await Assert.That(facts.OffEffect).IsEqualTo(BaseAppLimits.MessagesEntries.Texts.OffEffect);
         await Assert.That(facts.HelpTexts.Count).IsEqualTo(5);
@@ -488,7 +508,8 @@ public sealed class SettingsServiceTests
             activations[row.GetProperty("key").ToString()] = row.GetProperty("activation").ToString();
         }
 
-        string[] untrusted = [.. result.RootElement.GetProperty("rows")[0].GetProperty("untrusted").EnumerateArray().Select(static name => name.ToString())];
+        string[] untrusted = [.. result.RootElement.GetProperty("rows")[0].GetProperty("untrusted").EnumerateArray().Select(
+            static name => name.ToString())];
 
         await Assert.That(activations["sample.greeting"]).IsEqualTo("immediate");
         await Assert.That(activations["sample.reset"]).IsEqualTo("reset");
@@ -524,7 +545,8 @@ public sealed class SettingsServiceTests
     /// <summary>A counter setting in effect after a restart.</summary>
     private const string _Mode = "counter.mode";
 
-    /// <summary>Declares the target kind <c>counter</c> with its reset <c>test.counter.reset</c>, the command <c>test.counter.poke</c>,
+    /// <summary>Declares the target kind <c>counter</c> with its reset <c>test.counter.reset</c>, the command
+    /// <c>test.counter.poke</c>,
     /// and the counter scope kind with one setting per activation (two after a reset).</summary>
     /// <param name="builder">The builder.</param>
     private static void _DeclareWithReset(CoreBuilder builder)
@@ -533,7 +555,8 @@ public sealed class SettingsServiceTests
         builder.Commands.Add(_Reset, static (parameters, _) => ValueTask.FromResult(parameters.Fail
             ? CommandResult.Fail<Done>(new CommandError(CommandErrorCode.InvalidState, "The counter cannot reset now."))
             : CommandResult.Ok<Done>(new())), SampleSettings.Owner);
-        builder.Commands.Add(_Poke, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())), SampleSettings.Owner);
+        builder.Commands.Add(_Poke, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())), SampleSettings
+            .Owner);
         builder.Settings.AddScopeKind("counter", SampleSettings.Owner);
         builder.Settings.Add(SampleSettings.CounterKind, SampleSettings.Owner, static registrar =>
         {
@@ -545,7 +568,8 @@ public sealed class SettingsServiceTests
         });
     }
 
-    /// <summary>Composes the core with <see cref="_DeclareWithReset"/>, accepts the licenses, and starts <c>counter:1</c> and
+    /// <summary>Composes the core with <see cref="_DeclareWithReset"/>, accepts the licenses, and starts
+    /// <c>counter:1</c> and
     /// <c>counter:2</c>.</summary>
     /// <param name="folder">The settings folder.</param>
     /// <returns>The composition.</returns>
@@ -581,7 +605,8 @@ public sealed class SettingsServiceTests
     /// <param name="scope">The scope.</param>
     /// <param name="key">The key.</param>
     /// <returns>The state.</returns>
-    private static SettingRowState _State(CoreComposition core, SettingScopeId scope, string key) => SampleSettings.Row(core, scope, key).State;
+    private static SettingRowState _State(CoreComposition core, SettingScopeId scope, string key) => SampleSettings.Row(
+        core, scope, key).State;
 
     [Test]
     public async Task ResetActivatesOnlyTheResetScopesValuesThatWaitForAReset()
@@ -658,7 +683,8 @@ public sealed class SettingsServiceTests
         core.Settings.Changed += (_, _) => Interlocked.Increment(ref changed);
         int released = 0;
 
-        // No barrier: a blocking start would wait for pool threads; Parallel.For runs the calls at once on the threads it has.
+        // No barrier: a blocking start would wait for pool threads; Parallel.For runs the calls at once on the threads
+        // it has.
         _ = Parallel.For(0, 8, _ => Interlocked.Add(ref released, core.Settings.ActivateReset(one)));
 
         await Assert.That(released).IsEqualTo(2).Because("each waiting value is released by exactly one activation");

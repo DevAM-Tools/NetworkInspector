@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents.Rest;
 
-/// <summary>Writes the OpenAPI 3.1 document of the REST surface from the command catalog. Stateless; thread-safe.</summary>
+/// <summary>Writes the OpenAPI 3.1 document of the REST surface from the command catalog. Stateless;
+/// thread-safe.</summary>
 /// <remarks>
-/// The document is generated, never edited: one literal <c>POST /api/commands/&lt;name&gt;</c> per command in catalog order
-/// (OpenAPI 3.1 matches literal paths before templated ones), plus the fixed read routes. The descriptor schemas are written raw;
+/// The document is generated, never edited: one literal <c>POST /api/commands/&lt;name&gt;</c> per command in catalog
+/// order
+/// (OpenAPI 3.1 matches literal paths before templated ones), plus the fixed read routes. The descriptor schemas are
+/// written raw;
 /// core produced them with <see cref="JsonSchemaExporter"/>. Sync: <see cref="RestEndpoints.Map"/> (the fixed routes),
 /// <see cref="RestErrorBody"/> (the error schema), <see cref="RestAnswers.StatusOf"/> (the error statuses).
 /// </remarks>
@@ -155,7 +159,8 @@ internal static class OpenApiDocumentWriter
     /// <param name="operationId">The operation id.</param>
     /// <param name="command">The command it runs.</param>
     /// <param name="parameters">Writes the parameter objects.</param>
-    private static void _WriteRead(Utf8JsonWriter writer, CommandCatalog catalog, string operationId, string command, Action<Utf8JsonWriter> parameters)
+    private static void _WriteRead(Utf8JsonWriter writer, CommandCatalog catalog, string operationId, string command,
+        Action<Utf8JsonWriter> parameters)
     {
         bool known = catalog.TryGet(command, out CommandDescriptor? descriptor);
         writer.WriteStartObject("get");
@@ -261,8 +266,10 @@ internal static class OpenApiDocumentWriter
 
     /// <summary>Writes <c>content.application/json</c> with a schema.</summary>
     /// <param name="writer">The writer.</param>
-    /// <param name="schema">Writes the schema object's members, or (with <paramref name="rawSchema"/>) the <c>schema</c> member itself.</param>
-    /// <param name="rawSchema">Whether <paramref name="schema"/> writes the <c>schema</c> property name and value.</param>
+    /// <param name="schema">Writes the schema object's members, or (with <paramref name="rawSchema"/>) the
+    /// <c>schema</c> member itself.</param>
+    /// <param name="rawSchema">Whether <paramref name="schema"/> writes the <c>schema</c> property name and
+    /// value.</param>
     private static void _WriteJsonContent(Utf8JsonWriter writer, Action<Utf8JsonWriter> schema, bool rawSchema = false)
     {
         writer.WriteStartObject("content");
@@ -289,7 +296,8 @@ internal static class OpenApiDocumentWriter
     /// <param name="required">Whether it is required.</param>
     /// <param name="type">The JSON schema type.</param>
     /// <param name="description">One English sentence.</param>
-    private static void _WriteParameter(Utf8JsonWriter writer, string name, string location, bool required, string type, string description)
+    private static void _WriteParameter(Utf8JsonWriter writer, string name, string location, bool required, string type,
+        string description)
     {
         writer.WriteStartObject();
         writer.WriteString("name", name);

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Pbf;
 
@@ -26,7 +27,8 @@ namespace NetworkInspector.Exporters.Pbf;
 /// packet ID, minimum and maximum timestamp) followed by one length-delimited message per packet. Each packet
 /// holds ID, timestamp, optional info, optional same-flags, the optional frame bytes
 /// (<see cref="PbfFieldNumbers.PacketFrameBytes"/>), the optional additional buffers (one
-/// <see cref="PbfFieldNumbers.PacketBuffer"/> record each), and one nested message per top-level field, which nests its children the
+/// <see cref="PbfFieldNumbers.PacketBuffer"/> record each), and one nested message per top-level field, which nests its
+/// children the
 /// same way.
 /// </para>
 /// <para>
@@ -40,13 +42,16 @@ namespace NetworkInspector.Exporters.Pbf;
 /// </para>
 /// <para>
 /// <b>Text presence:</b> a custom representation (<see cref="PbfFieldNumbers.FieldValueText"/>) and a custom text
-/// (<see cref="PbfFieldNumbers.FieldCustomText"/>) are written only when the dissector set one; an empty text is a zero-length
-/// field, so a reader tells "set but empty" from "absent" by the field's presence. A text that equals the previous occurrence's is
+/// (<see cref="PbfFieldNumbers.FieldCustomText"/>) are written only when the dissector set one; an empty text is a
+/// zero-length
+/// field, so a reader tells "set but empty" from "absent" by the field's presence. A text that equals the previous
+/// occurrence's is
 /// omitted and signalled by its same-flag, never an absent one: an absent text is never flagged.
 /// </para>
 /// <para>
 /// <b>Thread safety:</b> Not thread-safe; owned by one thread at a time. The caller's thread fills the block; in
-/// <see cref="ExportWriteMode.Background"/> the writer thread then calls <see cref="Build"/> and <see cref="Reset"/> and hands the
+/// <see cref="ExportWriteMode.Background"/> the writer thread then calls <see cref="Build"/> and <see cref="Reset"/>
+/// and hands the
 /// block back. The hand-off of <see cref="BatchWriterPipeline{TBatch}"/> is the memory barrier between the two (see
 /// <see cref="IExportBatch"/>); no member may keep state that belongs to one specific thread.
 /// The span returned by <see cref="Build"/> aliases an internal buffer and must be consumed before the next call
@@ -60,19 +65,24 @@ internal sealed class StandardBlockBuilder
     /// <summary>Accumulated serialized packets of the current block (the payload without header).</summary>
     private PooledBuffer _Buffer;
 
-    /// <summary>Field ids already described (name, UI name, type) in the open block; cleared with every block.</summary>
+    /// <summary>Field ids already described (name, UI name, type) in the open block; cleared with every
+    /// block.</summary>
     private readonly FieldPresence _FieldPresence;
 
-    /// <summary>Field ids newly marked in <see cref="_FieldPresence"/> by the packet being added (undo log of AddPacket).</summary>
+    /// <summary>Field ids newly marked in <see cref="_FieldPresence"/> by the packet being added (undo log of
+    /// AddPacket).</summary>
     private readonly List<int> _PresenceJournal = new(64);
 
     /// <summary>
-    /// Same-as-previous state of the field values. Created by the first packet and sized by its stack, so a small stack takes the
-    /// dense array path of the store; ids beyond the first stack's field count still compare correctly through its dictionary.
+    /// Same-as-previous state of the field values. Created by the first packet and sized by its stack, so a small stack
+    /// takes the
+    /// dense array path of the store; ids beyond the first stack's field count still compare correctly through its
+    /// dictionary.
     /// </summary>
     private PreviousFieldValueStore? _PreviousFields;
 
-    /// <summary>Exclusive upper bound of the field ids this builder accepts (the size of the presence bitmap).</summary>
+    /// <summary>Exclusive upper bound of the field ids this builder accepts (the size of the presence
+    /// bitmap).</summary>
     private readonly int _MaxFieldId;
 
     // The content members are read once into booleans: the serializer tests them per packet and per field.
@@ -80,10 +90,12 @@ internal sealed class StandardBlockBuilder
     /// <summary>Whether the packet info text is written (and read from the packet at all).</summary>
     private readonly bool _IncludeInfo;
 
-    /// <summary>Whether the raw frame bytes of every packet are written as the packet field <see cref="PbfFieldNumbers.PacketFrameBytes"/>.</summary>
+    /// <summary>Whether the raw frame bytes of every packet are written as the packet field
+    /// <see cref="PbfFieldNumbers.PacketFrameBytes"/>.</summary>
     private readonly bool _IncludeFrameBytes;
 
-    /// <summary>Whether the additional packet buffers are written as the repeated packet field <see cref="PbfFieldNumbers.PacketBuffer"/>.</summary>
+    /// <summary>Whether the additional packet buffers are written as the repeated packet field
+    /// <see cref="PbfFieldNumbers.PacketBuffer"/>.</summary>
     private readonly bool _IncludeBuffers;
 
     /// <summary>Whether each value's custom representation is written.</summary>
@@ -92,7 +104,8 @@ internal sealed class StandardBlockBuilder
     /// <summary>Whether each field's custom text is written.</summary>
     private readonly bool _IncludeCustomText;
 
-    /// <summary>Info text of the previously serialized packet of the block, for the packet's same-as-previous flag; null at the start.</summary>
+    /// <summary>Info text of the previously serialized packet of the block, for the packet's same-as-previous flag;
+    /// null at the start.</summary>
     private string? _PreviousPacketInfo;
 
     /// <summary>Number of packets in the open block.</summary>
@@ -104,16 +117,21 @@ internal sealed class StandardBlockBuilder
     /// <summary>Largest packet id in the open block; meaningful when <see cref="_PacketCount"/> is above 0.</summary>
     private int _MaxPacketId;
 
-    /// <summary>Smallest packet timestamp (nanoseconds) in the open block; meaningful when <see cref="_PacketCount"/> is above 0.</summary>
+    /// <summary>Smallest packet timestamp (nanoseconds) in the open block; meaningful when <see cref="_PacketCount"/>
+    /// is above 0.</summary>
     private long _MinTimestamp;
 
-    /// <summary>Largest packet timestamp (nanoseconds) in the open block; meaningful when <see cref="_PacketCount"/> is above 0.</summary>
+    /// <summary>Largest packet timestamp (nanoseconds) in the open block; meaningful when <see cref="_PacketCount"/> is
+    /// above 0.</summary>
     private long _MaxTimestamp;
 
     /// <summary>
-    /// Flush threshold by packet count: the block is handed back for writing once either threshold is reached. The thresholds
-    /// bound the memory held by the open block (<see cref="_Buffer"/> grows to about <see cref="_MaxBlockSize"/>) and therefore
-    /// also the size of a block a reader must decompress at once. Supplied by <see cref="PbfExporter"/> from its builder options
+    /// Flush threshold by packet count: the block is handed back for writing once either threshold is reached. The
+    /// thresholds
+    /// bound the memory held by the open block (<see cref="_Buffer"/> grows to about <see cref="_MaxBlockSize"/>) and
+    /// therefore
+    /// also the size of a block a reader must decompress at once. Supplied by <see cref="PbfExporter"/> from its
+    /// builder options
     /// (default 50 000 packets / 16 MiB, see <see cref="BatchLimits"/>).
     /// </summary>
     private readonly int _MaxPacketsPerBlock;
@@ -134,27 +152,36 @@ internal sealed class StandardBlockBuilder
     /// <summary>
     /// Deepest nesting level that is serialized (level 0 is the packet itself).
     /// <para>
-    /// Per-depth scratch buffers are used during packet/field serialization: index 0 = packet buffer, 1 = top-level field buffer,
-    /// 2+ = nested. They are pre-allocated once and reset between uses — zero per-call allocations for protocol trees with depth
-    /// below this constant. Why one buffer per depth: a length-delimited message needs its length before its content, so each
-    /// nesting level is encoded completely into its own buffer and then copied into the parent. A level can reuse its buffer for
-    /// the next sibling because the parent has copied the previous one by then. Cost: every byte is copied once per level of
-    /// nesting; the naive alternative of renting a new <see cref="PooledBuffer"/> per field would allocate per field instead.
+    /// Per-depth scratch buffers are used during packet/field serialization: index 0 = packet buffer, 1 = top-level
+    /// field buffer,
+    /// 2+ = nested. They are pre-allocated once and reset between uses — zero per-call allocations for protocol trees
+    /// with depth
+    /// below this constant. Why one buffer per depth: a length-delimited message needs its length before its content,
+    /// so each
+    /// nesting level is encoded completely into its own buffer and then copied into the parent. A level can reuse its
+    /// buffer for
+    /// the next sibling because the parent has copied the previous one by then. Cost: every byte is copied once per
+    /// level of
+    /// nesting; the naive alternative of renting a new <see cref="PooledBuffer"/> per field would allocate per field
+    /// instead.
     /// </para>
     /// <para>
-    /// The default has 15 field levels and a packet buffer. The live nesting setting can raise the depth or disable truncation.
+    /// The default has 15 field levels and a packet buffer. The live nesting setting can raise the depth or disable
+    /// truncation.
     /// Scratch storage grows only when the traversal reaches a deeper node.
     /// </para>
     /// </summary>
     private const int _MaxNestingDepth = ExporterLimits.DefaultNestingDepth;
 
-    /// <summary>The per-depth scratch buffers described at <see cref="_MaxNestingDepth"/>; index 0 holds the packet being serialized.</summary>
+    /// <summary>The per-depth scratch buffers described at <see cref="_MaxNestingDepth"/>; index 0 holds the packet
+    /// being serialized.</summary>
     private PooledBuffer[] _Scratch;
 
     internal int TruncatedAtDepth { get; private set; }
 
     /// <summary>
-    /// Reusable envelope buffer: holds the final serialized block bytes returned from <see cref="Build"/>. Reset before each
+    /// Reusable envelope buffer: holds the final serialized block bytes returned from <see cref="Build"/>. Reset before
+    /// each
     /// <see cref="Build"/> call so its array is reused rather than rented per block.
     /// </summary>
     private PooledBuffer _EnvelopeBuffer;
@@ -165,11 +192,13 @@ internal sealed class StandardBlockBuilder
     /// <param name="maxFieldId">
     /// Exclusive upper bound of the field IDs this builder accepts; <see cref="AddPacket"/> rejects larger IDs.
     /// </param>
-    /// <param name="content">Validated export content; decides the optional info, frame bytes, custom representation, and custom text.</param>
+    /// <param name="content">Validated export content; decides the optional info, frame bytes, custom representation,
+    /// and custom text.</param>
     /// <param name="maxPacketsPerBlock">Maximum packets before a flush is triggered.</param>
     /// <param name="maxBlockSize">Maximum serialized block size in bytes before flush.</param>
     /// <param name="limits">Optional live exporter limits.</param>
-    /// <remarks>Arguments are not validated: the constructor is internal and <see cref="PbfExporter"/> validates its options.</remarks>
+    /// <remarks>Arguments are not validated: the constructor is internal and <see cref="PbfExporter"/> validates its
+    /// options.</remarks>
     internal StandardBlockBuilder(
         int maxFieldId,
         ExportContent content,
@@ -238,7 +267,8 @@ internal sealed class StandardBlockBuilder
     /// </summary>
     /// <param name="packet">A packet parsed with a field tree.</param>
     /// <returns><see langword="true"/> when the packet count or serialized size threshold has been reached.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="packet"/> has no field tree (skip packet).</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="packet"/> has no field tree (skip
+    /// packet).</exception>
     /// <exception cref="ArgumentOutOfRangeException">A field ID is outside <c>[0, maxFieldId)</c>.</exception>
     /// <remarks>
     /// All-or-nothing: when the method throws, the block is unchanged by the call. The packet's bytes are not
@@ -257,7 +287,8 @@ internal sealed class StandardBlockBuilder
     }
 
     /// <summary>
-    /// A packet without a field tree reached the tree path: the exporter refuses skip packets before the builder, so this is a
+    /// A packet without a field tree reached the tree path: the exporter refuses skip packets before the builder, so
+    /// this is a
     /// broken invariant, reported from a cold helper (the message every exporter with a hierarchy shape reports).
     /// </summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
@@ -267,9 +298,12 @@ internal sealed class StandardBlockBuilder
         throw new InvalidOperationException("Skip packets cannot be exported (HasFieldTree is false).");
 
     /// <summary>
-    /// Appends one packet of a flat shape from the committed stage: packet id, timestamp, optional info, then one field record per
-    /// staged entry in arrival order (field id, occurrence, value, texts). Same all-or-nothing contract, presence journal, and
-    /// same-as-previous compression as <see cref="AddPacket"/>: the previous-value state is keyed by field id, so repeated
+    /// Appends one packet of a flat shape from the committed stage: packet id, timestamp, optional info, then one field
+    /// record per
+    /// staged entry in arrival order (field id, occurrence, value, texts). Same all-or-nothing contract, presence
+    /// journal, and
+    /// same-as-previous compression as <see cref="AddPacket"/>: the previous-value state is keyed by field id, so
+    /// repeated
     /// occurrences compress against each other the same way repeated packets do.
     /// </summary>
     /// <param name="packet">The committed packet (for id, timestamp, info, and field names on first presence).</param>
@@ -284,7 +318,8 @@ internal sealed class StandardBlockBuilder
     }
 
     /// <summary>
-    /// The shared body of both ways in: the block bounds, the undo journal, the all-or-nothing rollback, and the flush check. Only
+    /// The shared body of both ways in: the block bounds, the undo journal, the all-or-nothing rollback, and the flush
+    /// check. Only
     /// the serialization of the packet differs (<paramref name="stage"/> is <see langword="null"/> for the field tree).
     /// </summary>
     private bool _Append(Packet packet, RowFieldStage? stage)
@@ -292,8 +327,10 @@ internal sealed class StandardBlockBuilder
         int packetId = packet.Id.Value;
         long timestamp = packet.Timestamp.AsNanos;
 
-        // Perf: the previous-value store is sized by the stack of the first packet (once per export), capped at the field id
-        // range this builder accepts; passing the id limit instead would exceed the store's dense threshold and send every field
+        // Perf: the previous-value store is sized by the stack of the first packet (once per export), capped at the
+        // field id
+        // range this builder accepts; passing the id limit instead would exceed the store's dense threshold and send
+        // every field
         // through the dictionary path.
         _PreviousFields ??= new PreviousFieldValueStore(Math.Min(packet.Stack.FieldCount, _MaxFieldId));
 
@@ -313,7 +350,8 @@ internal sealed class StandardBlockBuilder
             newMaxTimestamp = Math.Max(timestamp, _MaxTimestamp);
         }
 
-        // Undo information for a failure part-way through: the diagnostic counter, the length of the block buffer, and the
+        // Undo information for a failure part-way through: the diagnostic counter, the length of the block buffer, and
+        // the
         // field ids this packet marked as seen (journal, reused list). The previous-value state is reset instead of
         // restored (see below).
         int truncatedBefore = _TruncatedFieldCount;
@@ -339,7 +377,8 @@ internal sealed class StandardBlockBuilder
         }
         catch
         {
-            // A field that was marked as seen while this packet was serialized would never get its name, UI name and type
+            // A field that was marked as seen while this packet was serialized would never get its name, UI name and
+            // type
             // written (the bytes are discarded), yet later packets would leave them out. Unmark those fields.
             foreach (int markedFieldId in _PresenceJournal)
             {
@@ -404,8 +443,10 @@ internal sealed class StandardBlockBuilder
 
         // Build envelope into _EnvelopeBuffer (block type + length-delimited payload)
         _EnvelopeBuffer.Reset();
-        ProtobufEncoder.WriteVarintField(ref _EnvelopeBuffer, PbfFieldNumbers.BlockType, PbfFieldNumbers.BlockTypeStandard);
-        ProtobufEncoder.WriteLengthDelimited(ref _EnvelopeBuffer, PbfFieldNumbers.BlockPayload, payloadScratch.WrittenSpan);
+        ProtobufEncoder.WriteVarintField(ref _EnvelopeBuffer, PbfFieldNumbers.BlockType, PbfFieldNumbers
+            .BlockTypeStandard);
+        ProtobufEncoder.WriteLengthDelimited(ref _EnvelopeBuffer, PbfFieldNumbers.BlockPayload, payloadScratch
+            .WrittenSpan);
 
         return _EnvelopeBuffer.WrittenSpan;
     }
@@ -446,7 +487,8 @@ internal sealed class StandardBlockBuilder
         }
     }
 
-    /// <summary>Deepest nesting level that is serialized (level 0 is the packet itself); deeper fields are dropped and counted.</summary>
+    /// <summary>Deepest nesting level that is serialized (level 0 is the packet itself); deeper fields are dropped and
+    /// counted.</summary>
     internal static int MaxNestingDepth => _MaxNestingDepth;
 
     /// <summary>Returns the field presence bitmap for the trailer.</summary>
@@ -461,7 +503,8 @@ internal sealed class StandardBlockBuilder
     /// Uses depth-indexed scratch buffers for nested field serialization —
     /// no <see cref="PooledBuffer"/> objects are allocated per call.
     /// </summary>
-    /// <param name="packet">A packet with a field tree; its fields are materialized (lazy protocol trees included).</param>
+    /// <param name="packet">A packet with a field tree; its fields are materialized (lazy protocol trees
+    /// included).</param>
     /// <exception cref="ArgumentOutOfRangeException">A field ID is outside <c>[0, maxFieldId)</c>.</exception>
     private void _SerializePacket(Packet packet)
     {
@@ -503,7 +546,8 @@ internal sealed class StandardBlockBuilder
     }
 
     /// <summary>
-    /// Serializes a packet of a flat shape into <see cref="_Scratch"/>[0]: the packet header of the tree path, then one flat field
+    /// Serializes a packet of a flat shape into <see cref="_Scratch"/>[0]: the packet header of the tree path, then one
+    /// flat field
     /// record per staged entry, in arrival order. There are no nested records, so no depth limit applies.
     /// </summary>
     /// <param name="packet">The committed packet (for id, timestamp, info, and field names on first presence).</param>
@@ -522,11 +566,13 @@ internal sealed class StandardBlockBuilder
     }
 
     /// <summary>
-    /// Writes the packet-level part both ways in share: id, timestamp, the optional info with its same-as-previous flag, the
+    /// Writes the packet-level part both ways in share: id, timestamp, the optional info with its same-as-previous
+    /// flag, the
     /// packet same flags, and the optional frame bytes.
     /// </summary>
     /// <param name="buffer">The packet buffer (<see cref="_Scratch"/>[0]) the header fields are appended to.</param>
-    /// <param name="packet">The packet whose id, timestamp, and (when the content asks for them) info and frame bytes are written.</param>
+    /// <param name="packet">The packet whose id, timestamp, and (when the content asks for them) info and frame bytes
+    /// are written.</param>
     private void _WritePacketHeader(ref PooledBuffer buffer, Packet packet)
     {
         // Packet ID (non-negative, so the plain varint cast keeps it short)
@@ -537,7 +583,8 @@ internal sealed class StandardBlockBuilder
 
         // Info string with same-as-previous: a repeat of the previous packet's info is replaced by a flag bit
         // instead of writing the string again. An empty info is simply omitted and, unlike a repeat, carries no flag.
-        // The previous info is updated even for an empty one, so an empty info breaks the chain of repeats. A content without
+        // The previous info is updated even for an empty one, so an empty info breaks the chain of repeats. A content
+        // without
         // info neither reads nor writes it (reading it would cost the summary line of every packet for nothing).
         uint packetSameFlags = 0;
         if (_IncludeInfo)
@@ -565,10 +612,14 @@ internal sealed class StandardBlockBuilder
             ProtobufEncoder.WriteVarintField(ref buffer, PbfFieldNumbers.PacketSameFlags, packetSameFlags);
         }
 
-        // Frame bytes: opt-in, because the field tree already holds the parsed bytes and the copy would roughly double a default
-        // export. The bytes are encoded into the packet buffer here, inside AddPacket, because the packet's buffers are recycled
-        // after OnPacket returns. No same-as-previous rule: frames of consecutive packets are practically never equal, and a
-        // comparison would cost a pass over every frame. An empty frame is a zero-length field (the field is present in every
+        // Frame bytes: opt-in, because the field tree already holds the parsed bytes and the copy would roughly double
+        // a default
+        // export. The bytes are encoded into the packet buffer here, inside AddPacket, because the packet's buffers are
+        // recycled
+        // after OnPacket returns. No same-as-previous rule: frames of consecutive packets are practically never equal,
+        // and a
+        // comparison would cost a pass over every frame. An empty frame is a zero-length field (the field is present in
+        // every
         // record of an export with frames), so a reader never has to guess between "empty" and "not exported".
         if (_IncludeFrameBytes)
         {
@@ -582,19 +633,25 @@ internal sealed class StandardBlockBuilder
     }
 
     /// <summary>
-    /// Writes the additional buffers of <paramref name="packet"/> (index 1 up to <see cref="Packet.BufferCount"/> - 1) as one repeated
-    /// packet field <see cref="PbfFieldNumbers.PacketBuffer"/> per buffer: a sub-message with the index and the bytes. A packet
+    /// Writes the additional buffers of <paramref name="packet"/> (index 1 up to <see cref="Packet.BufferCount"/> - 1)
+    /// as one repeated
+    /// packet field <see cref="PbfFieldNumbers.PacketBuffer"/> per buffer: a sub-message with the index and the bytes.
+    /// A packet
     /// without additional buffers writes nothing; a bound empty buffer writes a record with zero-length bytes.
     /// </summary>
     /// <param name="buffer">The packet buffer (<see cref="_Scratch"/>[0]) the records are appended to.</param>
     /// <param name="packet">The packet whose buffers are encoded.</param>
     /// <exception cref="InvalidOperationException">
-    /// A buffer inside the packet's own buffer count is missing (broken invariant); <see cref="_Append"/> rolls the block back.
+    /// A buffer inside the packet's own buffer count is missing (broken invariant); <see cref="_Append"/> rolls the
+    /// block back.
     /// </exception>
     /// <remarks>
-    /// The bytes are encoded into the block here, inside <c>AddPacket</c>, because the packet's buffers are recycled after
-    /// <c>OnPacket</c> returns. Perf: the length of the sub-message is computed from the varint sizes instead of encoding the record
-    /// into a scratch buffer first, so a large buffer is copied once, straight into the packet buffer. No same-as-previous rule: the
+    /// The bytes are encoded into the block here, inside <c>AddPacket</c>, because the packet's buffers are recycled
+    /// after
+    /// <c>OnPacket</c> returns. Perf: the length of the sub-message is computed from the varint sizes instead of
+    /// encoding the record
+    /// into a scratch buffer first, so a large buffer is copied once, straight into the packet buffer. No
+    /// same-as-previous rule: the
     /// buffers of consecutive packets are practically never equal.
     /// </remarks>
     private static void _WritePacketBuffers(ref PooledBuffer buffer, Packet packet)
@@ -604,10 +661,13 @@ internal sealed class StandardBlockBuilder
         {
             ReadOnlySpan<byte> bytes = PacketBuffers.Get(packet, index);
 
-            // Sub-message length = index field (tag 1 byte + varint) + bytes field (tag 1 byte + length varint + the bytes). The
-            // tags are one byte because the sub-field numbers are below 16. Sync: ProtobufEncoder.VarintSize must match the
+            // Sub-message length = index field (tag 1 byte + varint) + bytes field (tag 1 byte + length varint + the
+            // bytes). The
+            // tags are one byte because the sub-field numbers are below 16.
+            // Sync: ProtobufEncoder.VarintSize must match the
             // varints written below, which the PBF tests prove by decoding the records.
-            int length = 1 + ProtobufEncoder.VarintSize((ulong)index) + 1 + ProtobufEncoder.VarintSize((ulong)bytes.Length) + bytes.Length;
+            int length = 1 + ProtobufEncoder.VarintSize((ulong)index) + 1 + ProtobufEncoder.VarintSize((ulong)bytes
+                .Length) + bytes.Length;
             ProtobufEncoder.WriteTag(ref buffer, PbfFieldNumbers.PacketBuffer, 2);
             ProtobufEncoder.WriteVarint(ref buffer, (ulong)length);
             ProtobufEncoder.WriteVarintField(ref buffer, PbfFieldNumbers.PacketBufferIndex, (ulong)index);
@@ -616,21 +676,27 @@ internal sealed class StandardBlockBuilder
     }
 
     /// <summary>
-    /// Writes one flat field record into <paramref name="buffer"/>: field id, name / UI name / type on the first presence in the
-    /// block (the same dedup as the tree path), the occurrence when it is not 0, the value, and the texts. Values and texts use the
-    /// same encoders and the same same-as-previous state as the tree path, so a reader decodes a value the same way in every shape.
+    /// Writes one flat field record into <paramref name="buffer"/>: field id, name / UI name / type on the first
+    /// presence in the
+    /// block (the same dedup as the tree path), the occurrence when it is not 0, the value, and the texts. Values and
+    /// texts use the
+    /// same encoders and the same same-as-previous state as the tree path, so a reader decodes a value the same way in
+    /// every shape.
     /// </summary>
-    /// <param name="buffer">The record buffer (<see cref="_Scratch"/>[1]); reset at entry and filled with one field record.</param>
+    /// <param name="buffer">The record buffer (<see cref="_Scratch"/>[1]); reset at entry and filled with one field
+    /// record.</param>
     /// <param name="stack">The stack of the packet; names the field on its first presence in the block.</param>
     /// <param name="stage">The committed stage that owns the bytes of a <see cref="FieldType.Bytes"/> entry.</param>
     /// <param name="entry">The staged entry to write.</param>
     /// <exception cref="ArgumentOutOfRangeException">The field ID is outside <c>[0, maxFieldId)</c>.</exception>
-    private void _WriteFlatField(ref PooledBuffer buffer, Stack stack, RowFieldStage stage, in RowFieldStage.Entry entry)
+    private void _WriteFlatField(ref PooledBuffer buffer, Stack stack, RowFieldStage stage,
+        in RowFieldStage.Entry entry)
     {
         buffer.Reset();
         int fieldIdValue = entry.FieldId;
 
-        // Same trust-boundary guard as the tree path: an id beyond the bitmaps could not be recorded in the presence state.
+        // Same trust-boundary guard as the tree path: an id beyond the bitmaps could not be recorded in the presence
+        // state.
         if ((uint)fieldIdValue >= (uint)_MaxFieldId)
         {
             throw new ArgumentOutOfRangeException(nameof(entry),
@@ -652,16 +718,20 @@ internal sealed class StandardBlockBuilder
             }
         }
 
-        // Occurrence 0 is the common case and is omitted (the protobuf default), so a two-field selection costs no extra byte per
+        // Occurrence 0 is the common case and is omitted (the protobuf default), so a two-field selection costs no
+        // extra byte per
         // value; a reader treats an absent occurrence as 0.
         if (entry.Occurrence != 0)
         {
             ProtobufEncoder.WriteVarintField(ref buffer, PbfFieldNumbers.FieldOccurrence, (ulong)entry.Occurrence);
         }
 
-        // A bytes payload lives in the stage's arena; the comparison and the encoder take a value, so the arena range is wrapped as
-        // memory (scalars, strings, and addresses are inline in the entry). Perf: no array per value. The range stays valid until
-        // the stage's next BeginPacket, which is after this record is written, and the previous-value store copies the bytes into
+        // A bytes payload lives in the stage's arena; the comparison and the encoder take a value, so the arena range
+        // is wrapped as
+        // memory (scalars, strings, and addresses are inline in the entry). Perf: no array per value. The range stays
+        // valid until
+        // the stage's next BeginPacket, which is after this record is written, and the previous-value store copies the
+        // bytes into
         // its own array before then.
         FieldValueData data = entry.Value;
         if (entry.Type == FieldType.Bytes)
@@ -671,7 +741,8 @@ internal sealed class StandardBlockBuilder
 
         string? customRepresentation = entry.Representation;
         string? customText = entry.Text;
-        uint fieldSameFlags = _PreviousFields!.CompareAndUpdate( // Invariant: _Append created the store before any field is written.
+        uint fieldSameFlags = _PreviousFields!.CompareAndUpdate(
+            // Invariant: _Append created the store before any field is written.
             fieldIdValue, hasValue: true, in data, customRepresentation, customText);
 
         if ((fieldSameFlags & SameFlags.FieldSameValue) == 0)
@@ -699,7 +770,8 @@ internal sealed class StandardBlockBuilder
     /// Encodes the attributes of one field in its depth's scratch buffer. The traversal appends its children on exit.
     /// </summary>
     /// <param name="field">The field to serialize with its children.</param>
-    /// <param name="depth">Nesting level of the field (1 for a top-level field); a depth at the limit drops the field and counts it.</param>
+    /// <param name="depth">Nesting level of the field (1 for a top-level field); a depth at the limit drops the field
+    /// and counts it.</param>
     /// <exception cref="ArgumentOutOfRangeException">The field ID is outside <c>[0, maxFieldId)</c>.</exception>
     private void _SerializeField(Field field, int depth)
     {
@@ -744,16 +816,19 @@ internal sealed class StandardBlockBuilder
         // Field value with same-as-previous. Payloads are Core FieldValueData; comparison is
         // typed via FieldValueData.Equals — never formatted through FieldValueFormatter (formatting every value to
         // text only to compare it would allocate and cost far more than comparing the typed payloads).
-        // The custom texts are extracted only when the content asks for them (a cleared flag costs nothing); they are lazy
+        // The custom texts are extracted only when the content asks for them (a cleared flag costs nothing); they are
+        // lazy
         // strings, so reading them materializes them.
 
         FieldValue fieldValue = field.Value;
         FieldValueData data = fieldValue.Data;
         bool hasValue = data.Type != FieldType.None;
-        string? customRepresentation = OptionalTextReader.GetCustomRepresentation(fieldValue, _IncludeCustomRepresentation);
+        string? customRepresentation = OptionalTextReader.GetCustomRepresentation(fieldValue,
+            _IncludeCustomRepresentation);
         string? customText = OptionalTextReader.GetCustomText(field, _IncludeCustomText);
 
-        uint fieldSameFlags = _PreviousFields!.CompareAndUpdate( // Invariant: _Append created the store before any field is written.
+        uint fieldSameFlags = _PreviousFields!.CompareAndUpdate(
+            // Invariant: _Append created the store before any field is written.
             fieldIdValue, hasValue, in data, customRepresentation, customText);
 
         // Value, omitted when it equals the previous occurrence of this field ID (the reader restores it from the
@@ -793,7 +868,8 @@ internal sealed class StandardBlockBuilder
     /// Writes a Core <see cref="FieldValueData"/> using the appropriate protobuf encoding: signed integers and
     /// timestamps as zigzag varints, unsigned as plain varints, doubles as fixed64, booleans as 0/1 varints,
     /// strings as UTF-8, bytes as length-delimited, and the address types as integers (see
-    /// <see cref="_WriteValuePayload"/>). Every typed accessor result is checked: the type discriminant was just read from the same
+    /// <see cref="_WriteValuePayload"/>). Every typed accessor result is checked: the type discriminant was just read
+    /// from the same
     /// value, so a failing accessor is a broken invariant and is reported, never written as a missing or zero value.
     /// </summary>
     /// <param name="buffer">The field record the value is appended to.</param>
@@ -829,7 +905,8 @@ internal sealed class StandardBlockBuilder
                 ProtobufEncoder.WriteDouble(ref buffer, PbfFieldNumbers.FieldValue, f64Value);
                 break;
             case FieldType.String:
-                // A deferred string whose formatter threw fails the packet with the cause; any other mismatch is a broken column type.
+                // A deferred string whose formatter threw fails the packet with the cause; any other mismatch is a
+                // broken column type.
                 if (!ExportTextReader.TryReadString(in data, out string stringValue))
                 {
                     FieldColumnBag.ThrowBrokenColumnType(fieldIdValue, FieldType.String, data.Type);
@@ -868,24 +945,36 @@ internal sealed class StandardBlockBuilder
     }
 
     /// <summary>
-    /// Writes the value of a <see cref="FieldType.Bytes"/> or address field into the field record. Bytes are written straight from
-    /// the value's memory (no array per value; the encoder's copy into the block buffer is the one copy the block needs). The
+    /// Writes the value of a <see cref="FieldType.Bytes"/> or address field into the field record. Bytes are written
+    /// straight from
+    /// the value's memory (no array per value; the encoder's copy into the block buffer is the one copy the block
+    /// needs). The
     /// addresses are written as integers, whose numeric order is the address order:
     /// <list type="table">
     ///   <item><term>IPv4</term><description>field 5 fixed32 (<see cref="IPv4Address.RawValue"/>)</description></item>
-    ///   <item><term>MAC</term><description>field 5 varint (the 48-bit <see cref="MacAddress.RawValue"/>)</description></item>
+    ///   <item>
+    ///     <term>MAC</term>
+    ///     <description>field 5 varint (the 48-bit <see cref="MacAddress.RawValue"/>)</description>
+    ///   </item>
     ///   <item><term>EUI-64</term><description>field 5 fixed64 (<see cref="Eui64.RawValue"/>)</description></item>
-    ///   <item><term>IPv6, UUID</term><description>field 5 fixed64 with the high 64 bits and field 11 fixed64 with the low 64 bits</description></item>
+    ///   <item>
+    ///     <term>IPv6, UUID</term>
+    ///     <description>field 5 fixed64 with the high 64 bits and field 11 fixed64 with the low 64 bits</description>
+    ///   </item>
     /// </list>
     /// </summary>
     /// <param name="buffer">The field record the payload is appended to.</param>
     /// <param name="fieldIdValue">The field id of the record; names the field in a broken-invariant message.</param>
     /// <param name="data">A bytes or address value.</param>
-    /// <exception cref="InvalidOperationException">An address value whose typed accessor fails (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">An address value whose typed accessor fails (a broken
+    /// invariant).</exception>
     /// <remarks>
-    /// Perf: no scratch buffer and no array; each integer is written with the encoder's fixed-width methods. Why integers and why
-    /// these wire types: <c>docs/decisions/export-integer-addresses.md</c>. Rejected alternative for MAC: fixed64, which is larger
-    /// than the length-delimited 6 bytes it replaces. The same-as-previous flag of the field covers both IPv6 and UUID halves, so
+    /// Perf: no scratch buffer and no array; each integer is written with the encoder's fixed-width methods. Why
+    /// integers and why
+    /// these wire types: <c>docs/decisions/export-integer-addresses.md</c>. Rejected alternative for MAC: fixed64,
+    /// which is larger
+    /// than the length-delimited 6 bytes it replaces. The same-as-previous flag of the field covers both IPv6 and UUID
+    /// halves, so
     /// they are written or omitted together (the caller decides).
     /// Sync: <see cref="PbfFieldNumbers.FieldValue"/> and the PBF README § Field values.
     /// </remarks>
@@ -904,7 +993,8 @@ internal sealed class StandardBlockBuilder
                 ProtobufEncoder.WriteLengthDelimited(ref buffer, PbfFieldNumbers.FieldValue, bytes);
                 break;
             case FieldType.MacAddress:
-                // Invariant: the type was just read from this value, so the accessor cannot fail; a false is a broken invariant
+                // Invariant: the type was just read from this value, so the accessor cannot fail; a false is a broken
+                // invariant
                 // and is reported from a cold helper (the packet is rolled back, not written wrong).
                 if (!data.TryGetAsMacAddress(out MacAddress mac))
                 {

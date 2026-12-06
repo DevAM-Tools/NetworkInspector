@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 
-/// <summary>Builds Playwright launch options from the test parameters <c>browser-executable</c> and <c>browser-channel</c>
-/// (<c>--test-parameter browser-channel=chrome</c>): the installed system browser by default (Edge on Windows, Chrome elsewhere,
+/// <summary>Builds Playwright launch options from the test parameters <c>browser-executable</c> and
+/// <c>browser-channel</c>
+/// (<c>--test-parameter browser-channel=chrome</c>): the installed system browser by default (Edge on Windows, Chrome
+/// elsewhere,
 /// bundled Chromium on Linux ARM64), always headless and without the GPU.</summary>
-/// <remarks>Why parameters: the owner rejected environment variables for test behavior; a parameter is visible on the command line of
-/// the run. Why <c>--disable-gpu</c>: many browser processes on the GPU caused driver glitches on the person's screen during a run.
+/// <remarks>Why parameters: the owner rejected environment variables for test behavior; a parameter is visible on the
+/// command line of
+/// the run. Why <c>--disable-gpu</c>: many browser processes on the GPU caused driver glitches on the person's screen
+/// during a run.
 /// Stateless; thread-safe. A launch that fails is reported with the browser's error; nothing falls back silently.
 /// Sync: NetworkInspector.BaseApp/README.md § Build and test (the two parameters).</remarks>
 internal static class PlaywrightBrowserSettings
@@ -48,7 +53,8 @@ internal static class PlaywrightBrowserSettings
     private static string? _SystemChannel()
     {
         // Linux ARM64 has no branded Chrome build; bundled Chromium is the only option.
-        if (OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64)
+        if (OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System
+            .Runtime.InteropServices.Architecture.Arm64)
         {
             return null;
         }

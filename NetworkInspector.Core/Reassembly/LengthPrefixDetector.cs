@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Reassembly;
 
@@ -25,7 +26,8 @@ public sealed class LengthPrefixDetector : IPduBoundaryDetector
 {
     #region Configuration and state
 
-    /// <summary>Byte offset of the length field within the PDU header; not negative, and <c>_LengthOffset + _LengthSize</c> fits an int.</summary>
+    /// <summary>Byte offset of the length field within the PDU header; not negative, and
+    /// <c>_LengthOffset + _LengthSize</c> fits an int.</summary>
     private readonly int _LengthOffset;
 
     /// <summary>Width of the length field in bytes: 1, 2, or 4.</summary>
@@ -34,16 +36,19 @@ public sealed class LengthPrefixDetector : IPduBoundaryDetector
     /// <summary>Byte order of the length field: <see langword="true"/> for big endian.</summary>
     private readonly bool _BigEndian;
 
-    /// <summary>Whether the announced length already covers the header; when false, <see cref="_EffectiveHeaderSize"/> is added.</summary>
+    /// <summary>Whether the announced length already covers the header; when false, <see cref="_EffectiveHeaderSize"/>
+    /// is added.</summary>
     private readonly bool _LengthIncludesHeader;
 
     /// <summary>
-    /// Header size that is added to an announced payload length: the explicit header size, or the end of the length field
+    /// Header size that is added to an announced payload length: the explicit header size, or the end of the length
+    /// field
     /// when none was given. Resolved once so <see cref="Detect"/> does no recomputation per call.
     /// </summary>
     private readonly int _EffectiveHeaderSize;
 
-    /// <summary>Shortest total length that is a valid PDU: the header and at least the bytes up to the end of the length field.</summary>
+    /// <summary>Shortest total length that is a valid PDU: the header and at least the bytes up to the end of the
+    /// length field.</summary>
     private readonly int _MinPduLength;
 
     /// <summary>
@@ -66,9 +71,12 @@ public sealed class LengthPrefixDetector : IPduBoundaryDetector
     /// <see cref="PduBoundaryResult.Invalid"/>). A value of <c>0</c> defaults to <c>lengthOffset + lengthSize</c>.
     /// </param>
     /// <param name="maxPduSize">
-    /// Maximum allowed PDU length in bytes for this detector, or <see langword="null"/> for no limit of its own. Length values
-    /// that exceed it or overflow when combined with the header size yield <see cref="PduBoundaryResult.Invalid"/>. With
-    /// <see langword="null"/> the bound is the PDU limit of the stream (<see cref="StreamReassemblyConfig.MaxPduSize"/>, limit
+    /// Maximum allowed PDU length in bytes for this detector, or <see langword="null"/> for no limit of its own. Length
+    /// values
+    /// that exceed it or overflow when combined with the header size yield <see cref="PduBoundaryResult.Invalid"/>.
+    /// With
+    /// <see langword="null"/> the bound is the PDU limit of the stream
+    /// (<see cref="StreamReassemblyConfig.MaxPduSize"/>, limit
     /// <see cref="CoreLimits.MaxStreamPduSize"/>), which the stream checks for every reported PDU length.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -115,7 +123,8 @@ public sealed class LengthPrefixDetector : IPduBoundaryDetector
             ? headerSize
             : minRequired;
 
-        // The shortest valid total PDU length: the header, and never less than the bytes up to the end of the length field
+        // The shortest valid total PDU length: the header, and never less than the bytes up to the end of the length
+        // field
         // (a PDU is at least as long as the field it was announced by). Always at least 1.
         _MinPduLength = Math.Max(_EffectiveHeaderSize, minRequired);
 
@@ -165,7 +174,8 @@ public sealed class LengthPrefixDetector : IPduBoundaryDetector
 
         // A PDU shorter than its own header is invalid: with a total length that includes the header, a value below the
         // header size (at least the length field itself) would describe a PDU that cannot contain the field it was read
-        // from, and a zero-length PDU would never advance the stream. A length above the cap is rejected here, before the
+        // from, and a zero-length PDU would never advance the stream. A length above the cap is rejected here, before
+        // the
         // owner waits for that many bytes.
         if (pduLength < _MinPduLength || pduLength > _MaxPduSize)
         {

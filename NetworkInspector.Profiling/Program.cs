@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 #pragma warning disable CA1303 // Console output in developer-tool does not require localization
 
@@ -25,10 +26,13 @@ namespace NetworkInspector.Profiling;
 ///                                           --affinity pins every child to the processor mask (Windows,
 ///                                           Linux); --warmup/--duration replace the phase lengths of
 ///                                           every child (both variants alike)
-///   profiling.exe --report &lt;csv[,csv…]&gt; --out &lt;md&gt; [--noise &lt;aaCsv&gt;] [--set a,b,…] [--title &lt;text&gt;]
-///                 [--min-improvement &lt;fraction&gt;] [--floor &lt;fraction&gt;] [--statistic median|best] [--stable &lt;fraction&gt;]
+/// profiling.exe --report &lt;csv[,csv…]&gt; --out &lt;md&gt; [--noise &lt;aaCsv&gt;] [--set a,b,…] [--title
+/// &lt;text&gt;]
+///                 [--min-improvement &lt;fraction&gt;] [--floor &lt;fraction&gt;]
+///                 [--statistic median|best] [--stable &lt;fraction&gt;]
 ///                                         — medians, Δ, noise limits, geomean, GC pause, retained memory,
-///                                           gate verdict (exit 0 PASS, 3 FAIL, 4 re-measure unstable scenarios, 1 invalid input);
+/// gate verdict (exit 0 PASS, 3 FAIL, 4 re-measure unstable scenarios, 1 invalid
+/// input);
 ///                                           defaults: --min-improvement 0.03, --floor 0.02
 ///   profiling.exe --run-once &lt;name&gt; --result &lt;csv&gt; --variant &lt;A|B&gt; --run &lt;n&gt;
 ///                                         — one child run (used by --ab)
@@ -41,7 +45,8 @@ namespace NetworkInspector.Profiling;
 ///   profiling.exe --write-session-digest &lt;dir&gt; --out &lt;file&gt;
 ///                                         — session result oracle over the captures in &lt;dir&gt;
 ///   profiling.exe --write-export-sizes &lt;dir&gt; --out &lt;csv&gt; [--frames &lt;n&gt;]
-///                                         — export the size sample in every configuration, record bytes per configuration
+/// — export the size sample in every configuration, record bytes per
+/// configuration
 ///   profiling.exe --compare-export-sizes &lt;beforeCsv&gt; &lt;afterCsv&gt; --out &lt;md&gt;
 ///                                         — exit 1 when a configuration grew or is missing
 /// </code>
@@ -104,7 +109,8 @@ internal static class Program
             return GoldenInputWriter.Run(parsed.GoldenDirectory);
         }
 
-        // Export size gate: the sample is written in every configuration and measured, or two such measurements are compared.
+        // Export size gate: the sample is written in every configuration and measured, or two such measurements are
+        // compared.
         if (parsed.SizesDirectory is not null)
         {
             if (!ExportSizeReport.TryWriteSizes(
@@ -174,7 +180,8 @@ internal static class Program
                     return 1;
                 }
 
-                return AbRunner.Run(parsed.AbBaseline, names, parsed.Repeat, parsed.OutPath!, parsed.AffinityMask, phases);
+                return AbRunner.Run(parsed.AbBaseline, names, parsed.Repeat, parsed.OutPath!, parsed.AffinityMask,
+                    phases);
             }
 
             // ── --list: print all scenarios and exit ─────────────────────────────────
@@ -527,7 +534,8 @@ internal static class Program
     /// time has elapsed. This ensures every scenario runs for a predictable
     /// amount of time regardless of how fast a single iteration is.
     /// </summary>
-    private static ScenarioMeasurement _RunScenario(IProfilingScenario scenario, bool manualStart, PhaseOverrides phases)
+    private static ScenarioMeasurement _RunScenario(IProfilingScenario scenario, bool manualStart,
+        PhaseOverrides phases)
     {
         TimeSpan warmupDuration = phases.Warmup(scenario);
         TimeSpan timedDuration = phases.Duration(scenario);

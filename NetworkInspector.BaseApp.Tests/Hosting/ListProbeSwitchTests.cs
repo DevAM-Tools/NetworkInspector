@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>The list probe switch of the web registrations: off by default, set in code before the build, fixed by it.</summary>
+/// <summary>The list probe switch of the web registrations: off by default, set in code before the build, fixed by
+/// it.</summary>
 public sealed class ListProbeSwitchTests
 {
     [Test]

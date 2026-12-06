@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
@@ -9,7 +10,8 @@ internal static class RestArguments
     public static string[] WithAgentPlugin => ["--set", TestPluginFolders.PathsOverride(TestPluginFolders.Of("AgentTestPlugin"))];
 }
 
-/// <summary>The REST surface: the OpenAPI document against the catalog, the run route, and the status of every error code.</summary>
+/// <summary>The REST surface: the OpenAPI document against the catalog, the run route, and the status of every error
+/// code.</summary>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class RestSurfaceTests
 {
@@ -34,14 +36,16 @@ public sealed class RestSurfaceTests
         await Assert.That(names).Contains("sample.counter.add");
         foreach (string name in names)
         {
-            await Assert.That(paths.TryGetProperty(Invariant($"/api/commands/{name}"), out JsonElement item) && item.TryGetProperty("post", out _)).IsTrue();
+            await Assert.That(paths.TryGetProperty(Invariant($"/api/commands/{name}"), out JsonElement item) && item.TryGetProperty(
+                "post", out _)).IsTrue();
         }
 
         // The request schema of sample.counter.add: amount is an integer and required.
         JsonElement schema = paths.GetProperty("/api/commands/sample.counter.add").GetProperty("post").GetProperty("requestBody")
             .GetProperty("content").GetProperty("application/json").GetProperty("schema");
         await Assert.That(schema.GetProperty("properties").GetProperty("amount").GetProperty("type").ToString()).Contains("integer");
-        await Assert.That(schema.GetProperty("required").EnumerateArray().Select(static item => item.GetString()).ToArray()).Contains("amount");
+        await Assert.That(schema.GetProperty("required").EnumerateArray().Select(static item => item.GetString()).ToArray())
+            .Contains("amount");
 
         // Running it answers ok with result and sequence; a wrong method answers 405 with Allow.
         RawAnswer run = await sample.SendAsync(HttpMethod.Post, "/api/commands/sample.counter.add", "{\"amount\":2}");
@@ -112,7 +116,8 @@ public sealed class RestSurfaceTests
     internal static async Task NoStoreNoCorsAsync(RawAnswer answer)
     {
         await Assert.That(answer.Headers.TryGetValue("Cache-Control", out string? cache) ? cache : null).IsEqualTo("no-store");
-        await Assert.That(answer.Headers.Keys.Any(static name => name.StartsWith("Access-Control-", StringComparison.OrdinalIgnoreCase))).IsFalse();
+        await Assert.That(answer.Headers.Keys.Any(static name => name.StartsWith("Access-Control-", StringComparison
+            .OrdinalIgnoreCase))).IsFalse();
     }
 }
 
@@ -137,13 +142,15 @@ public sealed class PagingTests
     /// <param name="sample">The sample.</param>
     /// <param name="source">The source.</param>
     /// <param name="count">How many.</param>
-    /// <param name="length">The length of each text, at least 7; the texts differ in their first six characters, so the hub never
+    /// <param name="length">The length of each text, at least 7; the texts differ in their first six characters, so the
+    /// hub never
     /// counts them as repeats of one entry.</param>
     internal static void Emit(InProcessSample sample, string source, int count, int length = 16)
     {
         for (int index = 0; index < count; index++)
         {
-            sample.Composition.Messages.Emit(MessageType.Info, source, Invariant($"{index:D6}") + new string('x', length - 6));
+            sample.Composition.Messages.Emit(MessageType.Info, source, Invariant($"{index:D6}") + new string('x', length
+                - 6));
         }
     }
 
@@ -187,17 +194,20 @@ public sealed class PagingTests
     {
         // A fixed clock gives every entry the same time text, so the entry sizes are exact.
         ManualTime time = new();
-        await using InProcessSample sample = await InProcessSample.StartAsync(configure: builder => builder.Core.Time = time, time: time);
+        await using InProcessSample sample = await InProcessSample.StartAsync(configure: builder => builder.Core.Time =
+            time, time: time);
         await sample.AcceptLicensesAsync();
         await sample.SetSettingAsync("agent.pageDataSize", "off");
 
         // The ids of the next rows must have one digit count, or one row is a byte longer than the others.
-        for (long next = sample.Composition.Messages.View().Newest.Value + 1; _Digits(next) != _Digits(next + 20); next++)
+        for (long next = sample.Composition.Messages.View().Newest.Value + 1; _Digits(next) != _Digits(next
+            + 20); next++)
         {
             sample.Composition.Messages.Emit(MessageType.Info, "pad", Invariant($"pad {next}"));
         }
 
-        // Three rows of a known size; the fourth fills the page to exactly 4 KiB. The texts leave room for the row's other fields
+        // Three rows of a known size; the fourth fills the page to exactly 4 KiB. The texts leave room for the row's
+        // other fields
         // (four rows of 900 characters plus their fields stay below 4 KiB), so the fourth text only grows.
         const int TextLength = 900;
         Emit(sample, "bytes", 3, TextLength);
@@ -287,7 +297,8 @@ public sealed class StrictOverRestTests
         RawAnswer failed = await sample.SendAsync(HttpMethod.Post, "/api/commands/sample.counter.fail", "{}");
         using JsonDocument body = failed.Json();
         MessageEntry[] errors = [.. sample.Composition.Messages.Read()
-            .Where(static entry => entry.Type == MessageType.Error && entry.Text.StartsWith("sample.counter.fail failed", StringComparison.Ordinal))];
+            .Where(static entry => entry.Type == MessageType.Error && entry.Text.StartsWith("sample.counter.fail failed", StringComparison
+                .Ordinal))];
 
         await Assert.That(failed.Status).IsEqualTo(500);
         await Assert.That(body.RootElement.GetProperty("error").GetProperty("code").GetString()).IsEqualTo("Failed");
@@ -347,11 +358,13 @@ public sealed class OriginPolicyTests
         await Assert.That(stillWorks.Status).IsEqualTo(200);
 
         // The command line may rotate: a new token is printed and the old one stops working.
-        JsonCommandAnswer rotated = await sample.Composition.Commands.RunJsonAsync("access.token.rotate", "{}"u8.ToArray(), CommandOrigin.Cli, new(),
+        JsonCommandAnswer rotated = await sample.Composition.Commands.RunJsonAsync("access.token.rotate", "{}"u8.ToArray(), CommandOrigin
+            .Cli, new(),
             CancellationToken.None);
         await Assert.That(rotated.Ok).IsTrue();
         string after = sample.Output.ToString().Split('\n', StringSplitOptions.TrimEntries)
-            .Last(static line => line.StartsWith(WebMessages.AccessTokenRotatedLine, StringComparison.Ordinal))[WebMessages.AccessTokenRotatedLine.Length..];
+            .Last(static line => line.StartsWith(WebMessages.AccessTokenRotatedLine, StringComparison.Ordinal))[
+                WebMessages.AccessTokenRotatedLine.Length..];
         RawAnswer old = await sample.SendAsync(HttpMethod.Get, "/api/status");
 
         await Assert.That(rotated.Ok).IsTrue();
@@ -384,7 +397,8 @@ public sealed class DestructiveOverRestTests
         await Assert.That(unconfirmed.Status).IsEqualTo(400);
         await Assert.That(refused.RootElement.GetProperty("error").GetProperty("parameter").GetString()).IsEqualTo("confirm");
         await Assert.That(dryRun.Status).IsEqualTo(200);
-        await Assert.That(preview.RootElement.GetProperty("result").GetProperty("names").EnumerateArray().Select(static name => name.GetString()).ToArray())
+        await Assert.That(preview.RootElement.GetProperty("result").GetProperty("names").EnumerateArray().Select(static name =>
+            name.GetString()).ToArray())
             .DoesNotContain("Work");
         await Assert.That(listed).Contains("Work");
         await Assert.That(popupsAfterRefusal).IsEqualTo(0);
@@ -401,7 +415,8 @@ public sealed class DestructiveOverRestTests
     private static async Task<int> _PopupsAsync(InProcessSample sample)
     {
         using JsonDocument state = (await sample.SendAsync(HttpMethod.Post, "/api/commands/ui.state", "{}")).Json();
-        return state.RootElement.GetProperty("result").GetProperty("parts").GetProperty("ui.popups").GetProperty("value").GetProperty("stack").GetArrayLength();
+        return state.RootElement.GetProperty("result").GetProperty("parts").GetProperty("ui.popups").GetProperty("value").GetProperty("stack")
+            .GetArrayLength();
     }
 
     /// <summary>The profile names of <c>profiles.list</c>.</summary>
@@ -410,7 +425,8 @@ public sealed class DestructiveOverRestTests
     private static async Task<string[]> _ProfilesAsync(InProcessSample sample)
     {
         using JsonDocument list = (await sample.SendAsync(HttpMethod.Post, "/api/commands/profiles.list", "{}")).Json();
-        return [.. list.RootElement.GetProperty("result").GetProperty("names").EnumerateArray().Select(static name => name.GetString()!)];
+        return [.. list.RootElement.GetProperty("result").GetProperty("names").EnumerateArray().Select(static name => name
+            .GetString()!)];
     }
 }
 
@@ -485,8 +501,10 @@ public sealed partial class EnglishAnswerTests
         string[] between = [.. lines.SkipWhile(line => !line.EndsWith(start, StringComparison.Ordinal)).Skip(1)
             .TakeWhile(line => !line.EndsWith(end, StringComparison.Ordinal)).Select(_NormalizeLine)];
         string[] log = [.. sample.Composition.Commands.Log.Read().Where(entry => entry.Sequence > sequenceBefore)
-            .Select(static entry => Invariant($"{entry.Origin} {entry.Name} {entry.Outcome} {entry.Error} {entry.ParametersJson}"))];
-        return new Run([.. answers], log, [.. _JournalLines(sample).Skip(journalBefore).Select(_NormalizeLine)], between);
+            .Select(static entry => Invariant(
+                $"{entry.Origin} {entry.Name} {entry.Outcome} {entry.Error} {entry.ParametersJson}"))];
+        return new Run([.. answers], log, [.. _JournalLines(sample).Skip(journalBefore).Select(_NormalizeLine)],
+            between);
     }
 
     /// <summary>Every journal line of the run.</summary>
@@ -520,7 +538,8 @@ public sealed partial class EnglishAnswerTests
     private static string _Normalize(string text) =>
         _Numbers().Replace(_Times().Replace(text, "<time>"), static match => match.Groups[1].Value + "0");
 
-    /// <summary>A log or journal line with its time and every number replaced; words stay, so a translated word still differs.</summary>
+    /// <summary>A log or journal line with its time and every number replaced; words stay, so a translated word still
+    /// differs.</summary>
     /// <param name="line">The line.</param>
     /// <returns>The normalized line.</returns>
     private static string _NormalizeLine(string line) => _Digits().Replace(_Times().Replace(line, "<time>"), "0");
@@ -595,7 +614,9 @@ public sealed class MessageReadTests
                 int read = view.Read(0, rows);
                 for (int index = 0; index < read; index++)
                 {
-                    bool order = index == 0 ? rows[0].Id.Value <= view.Newest.Value : rows[index].Id.Value < rows[index - 1].Id.Value;
+                    bool order = index == 0
+                        ? rows[0].Id.Value <= view.Newest.Value
+                        : rows[index].Id.Value < rows[index - 1].Id.Value;
                     if (!order)
                     {
                         lock (viewProblems)
@@ -630,7 +651,8 @@ public sealed class MessageReadTests
             }
 
             JsonElement result = page.RootElement.GetProperty("result");
-            ids.AddRange(result.GetProperty("entries").EnumerateArray().Select(static entry => entry.GetProperty("id").GetInt64()));
+            ids.AddRange(result.GetProperty("entries").EnumerateArray().Select(static entry => entry.GetProperty("id")
+                .GetInt64()));
             cursor = result.GetProperty("cursor").GetString();
             pages++;
         }
@@ -646,7 +668,8 @@ public sealed class MessageReadTests
 
         await Assert.That(refusals).IsEmpty();
         await Assert.That(cursor).IsNull();
-        // The flood may overwrite the old rows before the walk reaches them; those rows are absent by design, so only the first
+        // The flood may overwrite the old rows before the walk reaches them; those rows are absent by design, so only
+        // the first
         // page is sure to be full.
         await Assert.That(ids.Count).IsGreaterThanOrEqualTo(500);
         await Assert.That(ids.Zip(ids.Skip(1)).All(static pair => pair.First > pair.Second)).IsTrue();
@@ -657,5 +680,6 @@ public sealed class MessageReadTests
     /// <param name="answer">The answer.</param>
     /// <returns>The texts in page order.</returns>
     private static string[] _Texts(JsonDocument answer) =>
-        [.. answer.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray().Select(static entry => entry.GetProperty("text").GetString()!)];
+        [.. answer.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray().Select(static entry => entry
+            .GetProperty("text").GetString()!)];
 }

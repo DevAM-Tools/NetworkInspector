@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -24,11 +25,13 @@ namespace NetworkInspector.Protocols;
 /// ├── tcp.checksum.status: 1           [optional: 0 bad, 1 good, 2 unverified]
 /// ├── tcp.urgent_pointer: 0
 /// ├── tcp.options: Options (12 bytes)  [optional, when the header is longer than 20 bytes]
-/// │   └── tcp.options.mss / wscale / sack_perm / sack / timestamp / tfo / mptcp / md5 / ao / user_to / echo / cc / scps / qs
+/// │   └── tcp.options.mss / wscale / sack_perm / sack / timestamp / tfo / mptcp / md5 / ao / user_to / echo / cc /
+/// scps / qs
 /// │       / acc_ecn / experimental / unknown ...
 /// ├── tcp.len: 1460                    [payload length]
 /// └── tcp.payload: (1460 bytes)        [optional]
-/// tcp.stream: 0                            [eager; only when tracked, otherwise tcp.error.stream_limit / no_ip / stream_unknown]
+/// tcp.stream: 0                            [eager; only when tracked, otherwise tcp.error.stream_limit / no_ip /
+/// stream_unknown]
 /// tcp.time_relative: 0.023                 [eager, optional]
 /// tcp.time_delta: 0.001                    [eager, optional]
 /// tcp.window_size: 64256                   [eager, scaled by the sender's window scale when it is known]
@@ -38,9 +41,11 @@ namespace NetworkInspector.Protocols;
 /// ├── tcp.analysis.flags                   [present when at least one anomaly applies]
 /// │   ├── tcp.analysis.retransmission / fast_retransmission / spurious_retransmission / out_of_order
 /// │   ├── tcp.analysis.duplicate_ack / lost_segment / ack_lost_segment / partial_ack / reused_ports
-/// │   └── tcp.analysis.keep_alive / keep_alive_ack / zero_window / zero_window_probe / zero_window_probe_ack / window_update / window_full
+/// │   └── tcp.analysis.keep_alive / keep_alive_ack / zero_window / zero_window_probe / zero_window_probe_ack /
+/// window_update / window_full
 /// ├── tcp.analysis.duplicate_ack_num / duplicate_ack_frame   [duplicate ACK: its number and the ACK it repeats]
-/// ├── tcp.analysis.rto / rto_frame                           [retransmission: the timeout and the packet it counts from]
+/// ├── tcp.analysis.rto / rto_frame                           [retransmission: the timeout and the packet it counts
+/// from]
 /// ├── tcp.analysis.acks_frame: 12          [the packet this ACK acknowledges]
 /// ├── tcp.analysis.ambiguous_ack           [the acknowledged bytes were sent more than once]
 /// ├── tcp.analysis.bytes_in_flight: 1460   [data segments]
@@ -62,13 +67,19 @@ namespace NetworkInspector.Protocols;
 /// while further packets are being parsed for the first time. The watermark
 /// <see cref="_Gate"/> separates both paths without any caller-supplied mode flag.</para>
 /// <para><b>Reassembly:</b> DNS, HTTP/1, TLS and HTTP/2 are reassembled before their parser runs: the segments of a
-/// direction are ordered by sequence number in a buffer, and every PDU the application protocol's boundary detector finds
-/// is handed over whole. This also holds for a protocol that was found by content (the heuristic table) on a port without
-/// an owner; a port with more than one registered protocol is not reassembled. A FIN delivers what is still buffered as the
-/// last PDU of its direction (a response that ends with the connection), an RST drops it. Retransmitted or reordered data on
+/// direction are ordered by sequence number in a buffer, and every PDU the application protocol's boundary detector
+/// finds
+/// is handed over whole. This also holds for a protocol that was found by content (the heuristic table) on a port
+/// without
+/// an owner; a port with more than one registered protocol is not reassembled. A FIN delivers what is still buffered as
+/// the
+/// last PDU of its direction (a response that ends with the connection), an RST drops it. Retransmitted or reordered
+/// data on
 /// the plain path is shown as <c>tcp.segment_data</c> and not parsed a second time.</para>
-/// <para><b>Analysis and known differences:</b> the sequence analysis follows the established rules of passive TCP analysis and
-/// is cross-checked against an independent dissector in the test suite. It is a single pass over the packets, so values that
+/// <para><b>Analysis and known differences:</b> the sequence analysis follows the established rules of passive TCP
+/// analysis and
+/// is cross-checked against an independent dissector in the test suite. It is a single pass over the packets, so values
+/// that
 /// need a later packet are not reproduced: <c>tcp.reassembled_in</c> on the earlier segments of a PDU, and the final
 /// (two-pass) conversation completeness. <c>tcp.completeness</c> shows the state before the packet itself.</para>
 /// </remarks>
@@ -88,15 +99,19 @@ public sealed partial class TcpProtocol : IProtocol
     private const string _TcpIndexGroup = "tcp";
 
     /// <summary>
-    /// Error text for a segment that completes more reassembled PDUs than the packet can bind. Limit: 255 additional buffers per
-    /// packet. Threat: a hostile segment packed with tiny PDUs. Constant (the effect-layer keys of the packet use 8 bits for the
-    /// buffer index, a format fact, not configurable); secure by default. Exceeding it is an expected failure that is named, not
+    /// Error text for a segment that completes more reassembled PDUs than the packet can bind. Limit: 255 additional
+    /// buffers per
+    /// packet. Threat: a hostile segment packed with tiny PDUs. Constant (the effect-layer keys of the packet use 8
+    /// bits for the
+    /// buffer index, a format fact, not configurable); secure by default. Exceeding it is an expected failure that is
+    /// named, not
     /// a silent drop.
     /// </summary>
     private const string _BoundBufferLimitMessage =
         "Too many reassembled PDUs in one packet: a packet can hold at most 255 additional buffers; the remaining PDUs were not parsed";
 
-    // Values of tcp.checksum.status. Format facts of the field (a protocol-wide convention shared with other analyzers), so
+    // Values of tcp.checksum.status. Format facts of the field (a protocol-wide convention shared with other
+    // analyzers), so
     // constants and not settings: filters written elsewhere rely on exactly these numbers.
     private const ulong _ChecksumBad = 0;
     private const ulong _ChecksumGood = 1;
@@ -159,7 +174,8 @@ public sealed partial class TcpProtocol : IProtocol
     [BoolField("tcp.flags.fin", "Fin", IndexGroup = _TcpIndexGroup)]
     private FieldId _FlagsFinFieldId;
 
-    // Bit 8 of the 12-bit flags field. RFC 3540 named it NS (Nonce Sum); Accurate ECN reuses the bit as AE, which is how
+    // Bit 8 of the 12-bit flags field. RFC 3540 named it NS (Nonce Sum); Accurate ECN reuses the bit as AE, which is
+    // how
     // current tools name it, so filters written for them match.
     [BoolField("tcp.flags.ae", "Accurate ECN", IndexGroup = _TcpIndexGroup)]
     private FieldId _FlagsAeFieldId;
@@ -207,7 +223,8 @@ public sealed partial class TcpProtocol : IProtocol
     [U64Field("tcp.window_size", "Calculated window size", IndexGroup = "tcp.windowsize")]
     private FieldId _WindowSizeFieldId;
 
-    // Signed on purpose: -1 means "unknown" (no SYN captured), -2 means "the handshake negotiated no scaling", anything else
+    // Signed on purpose: -1 means "unknown" (no SYN captured), -2 means "the handshake negotiated no scaling", anything
+    // else
     // is the multiplier (1 << shift). Present on every segment except SYN and SYN-ACK, whose window is never scaled.
     [I64Field("tcp.window_size_scalefactor", "Window size scaling factor", IndexGroup = "tcp.windowsize")]
     private FieldId _WindowScaleFactorFieldId;
@@ -457,7 +474,8 @@ public sealed partial class TcpProtocol : IProtocol
     [StringField("tcp.error.stream_limit", "Stream table full", IndexGroup = "tcp.error")]
     private FieldId _StreamLimitFieldId;
 
-    // A re-parse found no effect recorded for this layer, so its stream index is unknown (TransportStreamState.NotRecorded).
+    // A re-parse found no effect recorded for this layer, so its stream index is unknown
+    // (TransportStreamState.NotRecorded).
     [StringField("tcp.error.stream_unknown", "Stream index unknown", IndexGroup = "tcp.error")]
     private FieldId _StreamUnknownFieldId;
 
@@ -466,7 +484,8 @@ public sealed partial class TcpProtocol : IProtocol
     [StringField("tcp.error.reassembly_limit", "Reassembly limit reached", IndexGroup = "tcp.error")]
     private FieldId _ReassemblyLimitFieldId;
 
-    // The stream lost its message boundary and the resynchronization heuristic skipped bytes to find the next one. Reported on
+    // The stream lost its message boundary and the resynchronization heuristic skipped bytes to find the next one.
+    // Reported on
     // the segment whose bytes triggered it, so skipped bytes are never invisible.
     [StringField("tcp.error.resync", "Stream resynchronized", IndexGroup = "tcp.error")]
     private FieldId _ResyncFieldId;
@@ -475,12 +494,14 @@ public sealed partial class TcpProtocol : IProtocol
 
     #region Stream index (eagerly appended when the connection is tracked)
 
-    /// <summary>Conversation index of the TCP connection; present only when the layer is tracked (see <see cref="TransportStream"/>).</summary>
+    /// <summary>Conversation index of the TCP connection; present only when the layer is tracked (see
+    /// <see cref="TransportStream"/>).</summary>
     [U64Field("tcp.stream", "Stream index", IndexGroup = _TcpIndexGroup)]
     private FieldId _StreamFieldId;
 
     /// <summary>
-    /// The shared rule that shows the stream identity (<c>tcp.stream</c> or one of the three stream error fields), the same
+    /// The shared rule that shows the stream identity (<c>tcp.stream</c> or one of the three stream error fields), the
+    /// same
     /// one UDP uses. Built in <see cref="_OnStartCustom"/>, after field registration.
     /// </summary>
     private TransportStreamFields _StreamFields = null!;
@@ -597,7 +618,8 @@ public sealed partial class TcpProtocol : IProtocol
     [BoolField("tcp.completeness.syn", "SYN", IndexGroup = _CompletenessIndexGroup)]
     private FieldId _CompletenessSynFieldId;
 
-    // Field names allow letters, digits, dots and underscores only (the filter language reads '-' as a minus), so the name of
+    // Field names allow letters, digits, dots and underscores only (the filter language reads '-' as a minus), so the
+    // name of
     // this one uses an underscore where other analyzers use a hyphen.
     [BoolField("tcp.completeness.syn_ack", "SYN-ACK", IndexGroup = _CompletenessIndexGroup)]
     private FieldId _CompletenessSynAckFieldId;
@@ -625,7 +647,8 @@ public sealed partial class TcpProtocol : IProtocol
     [BytesField("tcp.segment_data", "TCP segment data", IndexGroup = _SegmentIndexGroup)]
     private FieldId _SegmentDataFieldId;
 
-    // On the segment that completes a PDU: the packets that carried its bytes. tcp.segments is the container; its children
+    // On the segment that completes a PDU: the packets that carried its bytes. tcp.segments is the container; its
+    // children
     // are one tcp.segment per contributing packet plus the count and the total length. The reverse reference (earlier
     // packets pointing at the completing one) is not available: a packet that was parsed is never amended.
     [NoneField("tcp.segments", "Reassembled TCP Segments", IndexGroup = _SegmentIndexGroup)]
@@ -664,37 +687,51 @@ public sealed partial class TcpProtocol : IProtocol
 
     #region Settings
 
-    // Off by default: verification costs one pass over the whole segment per packet and needs the enclosing IP addresses for the
+    // Off by default: verification costs one pass over the whole segment per packet and needs the enclosing IP
+    // addresses for the
     // pseudo-header. When off, tcp.checksum.status is not emitted at all.
     [BoolSetting("tcp.verify_checksum", "Verify Checksum", "tcp", Default = false)]
     private bool _VerifyChecksum;
 
-    // When on, the displayed tcp.seq / tcp.ack are ISN-relative; tcp.seq_raw / tcp.ack_raw always carry the wire values.
+    // When on, the displayed tcp.seq / tcp.ack are ISN-relative; tcp.seq_raw / tcp.ack_raw always carry the wire
+    // values.
     [BoolSetting("tcp.relative_sequence_numbers", "Relative sequence numbers", "tcp", Default = true)]
     private bool _RelativeSequenceNumbers;
 
-    // Stream-key extensions (off by default): with the plain address/port tuple, the same tuple seen on two VLANs or two capture
-    // interfaces is one stream. Turning these on splits such tuples into separate streams (see _TryCreateConnectionKey).
+    // Stream-key extensions (off by default): with the plain address/port tuple, the same tuple seen on two VLANs or
+    // two capture
+    // interfaces is one stream. Turning these on splits such tuples into separate streams (see
+    // _TryCreateConnectionKey).
     [BoolSetting("tcp.stream_key_last_vlan", "Include last VLAN id in the TCP stream key", "tcp", Default = false)]
     private bool _StreamKeyLastVlan;
 
-    // The key "tcp.stream_key_frame" keeps its historical name because saved settings refer to it; the value that enters the
-    // stream key is the capture interface id (see _ReadFrameIdentity), not an id of a frame, so the texts say "interface".
+    // The key "tcp.stream_key_frame" keeps its historical name because saved settings refer to it; the value that
+    // enters the
+    // stream key is the capture interface id (see _ReadFrameIdentity), not an id of a frame, so the texts say
+    // "interface".
     [BoolSetting("tcp.stream_key_frame", "Include capture interface id in the TCP stream key", "tcp", Default = false,
         Description = "Off: the same address/port tuple seen on two capture interfaces is one stream. "
             + "On: each interface id gets its own stream.")]
     private bool _StreamKeyFrame;
 
-    // Limit: number of TCP connections the tracker keeps. Value: default 10000; values at or above int.MaxValue are clamped to
-    // int.MaxValue in _RunAnalysis. Threat: every distinct tuple allocates a TcpConnectionState that lives as long as this
-    // protocol instance (the stack), so a scan or SYN flood would otherwise grow memory without bound. A tracked connection
-    // costs about 1 KiB idle (the unacked list is allocated on the first data segment), so the default holds roughly 10 MB of
-    // idle state; reassembly buffers of connections that carry data come on top, each bounded by the protocol's own limits.
-    // Configurable (setting, changed by the operator/user), not a constant, because the right size depends on the host and
+    // Limit: number of TCP connections the tracker keeps. Value: default 10000; values at or above int.MaxValue are
+    // clamped to
+    // int.MaxValue in _RunAnalysis. Threat: every distinct tuple allocates a TcpConnectionState that lives as long as
+    // this
+    // protocol instance (the stack), so a scan or SYN flood would otherwise grow memory without bound. A tracked
+    // connection
+    // costs about 1 KiB idle (the unacked list is allocated on the first data segment), so the default holds roughly 10
+    // MB of
+    // idle state; reassembly buffers of connections that carry data come on top, each bounded by the protocol's own
+    // limits.
+    // Configurable (setting, changed by the operator/user), not a constant, because the right size depends on the host
+    // and
     // the capture. Posture: secure by default (a tight default; raising it is opt-in), because the input comes from
-    // untrusted networks. Rejected alternative: a default derived from the host's memory (it would make the same capture
+    // untrusted networks. Rejected alternative: a default derived from the host's memory (it would make the same
+    // capture
     // behave differently on two machines). Exceeding it is an expected failure, reported per packet as
-    // tcp.error.stream_limit, never a silent drop; the application layer of such a connection stays visible (see _ParseBody).
+    // tcp.error.stream_limit, never a silent drop; the application layer of such a connection stays visible (see
+    // _ParseBody).
     [U64Setting("tcp.max_tracked_streams", "Maximum tracked TCP streams", "tcp", Default = 10000,
         Description = "Upper bound for the number of tracked TCP connections. A new connection beyond it keeps its header "
             + "and a stateless dispatch of its payload, but gets no stream index, no analysis and no reassembly, and is "
@@ -706,19 +743,23 @@ public sealed partial class TcpProtocol : IProtocol
 
     #region Cross-Protocol References
     /// <summary>
-    /// IP field ids for the tree fallback of <see cref="EnclosingIp.TryGet"/>, resolved in OnStart. The enclosing IP layer
+    /// IP field ids for the tree fallback of <see cref="EnclosingIp.TryGet"/>, resolved in OnStart. The enclosing IP
+    /// layer
     /// (stream key, checksum pseudo header) is read through <see cref="EnclosingIp"/> during Parse only.
     /// </summary>
     private IpTreeFieldIds _IpTreeIds;
 
-    // Populator delegate created once in OnStart: a method-group conversion per packet would allocate a delegate each time.
+    // Populator delegate created once in OnStart: a method-group conversion per packet would allocate a delegate each
+    // time.
     private LazyPopulator _Populator = null!;
 
     // Same reason for the lazy tcp.completeness container (one delegate per stack, not per packet).
     private LazyPopulator _CompletenessPopulator = null!;
 
-    // One entry per port that has exactly one registered protocol, built once in OnStart. _DispatchPort scans this short array
-    // linearly (cheaper than hashing for a handful of entries) before falling back to the table lookup, which also handles ports
+    // One entry per port that has exactly one registered protocol, built once in OnStart. _DispatchPort scans this
+    // short array
+    // linearly (cheaper than hashing for a handful of entries) before falling back to the table lookup, which also
+    // handles ports
     // with several registered protocols.
     private (ulong Key, ProtocolId Id)[] _PortSparseCache = [];
 
@@ -726,7 +767,8 @@ public sealed partial class TcpProtocol : IProtocol
     // (see the class remarks); replays read the recorded effect instead.
     private readonly TcpConnectionTracker _ConnectionTracker = new();
 
-    // TCP stream reassembly engine (buffers segments and extracts PDUs). Same single-writer rule as the connection tracker.
+    // TCP stream reassembly engine (buffers segments and extracts PDUs). Same single-writer rule as the connection
+    // tracker.
     // Created in OnStart because it needs the stack to look up per-protocol reassembly configurations.
     private TcpReassemblyEngine? _ReassemblyEngine;
 
@@ -739,7 +781,8 @@ public sealed partial class TcpProtocol : IProtocol
         _HeuristicTableId = stack.GetHeuristicProtocolTableId(HeuristicTableName) ?? HeuristicProtocolTableId.Invalid;
 
         // Per-stack state, built once here and never per packet: the populator delegate, the sparse port-dispatch cache
-        // (DispatchCacheHelper requires OnStart), and the reassembly engine that needs the stack for its config lookups.
+        // (DispatchCacheHelper requires OnStart), and the reassembly engine that needs the stack for its config
+        // lookups.
         _Populator = _PopulateTcp;
         _CompletenessPopulator = _PopulateCompleteness;
         _PortSparseCache = stack.BuildU64SparseIdCache(_PortTableId);
@@ -839,7 +882,8 @@ public sealed partial class TcpProtocol : IProtocol
     private ParseResult _PopulateTcp(in LazyContext context)
     {
         MutField container = context.Container;
-        // The container value is the whole TCP segment (header + payload) stored by _ParseBody, so the populator can re-read
+        // The container value is the whole TCP segment (header + payload) stored by _ParseBody, so the populator can
+        // re-read
         // the header itself and the lazy work costs nothing when nobody expands the node.
         if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> tcpData))
         {
@@ -860,11 +904,16 @@ public sealed partial class TcpProtocol : IProtocol
         string csumText = DisplayTables.FormatHexU16(header.Checksum);
         container.AppendWithCustomText(_ChecksumFieldId, FieldValue.NewU64(header.Checksum), csumText);
 
-        // Optional verification. Field order matters: tcp.checksum.status directly follows tcp.checksum (the index group is
-        // recorded in _ParseBody under the same _VerifyChecksum condition, so the setting must not change between the two).
-        // Invariant: the verdict comes only from Shared. Parse decided it (_DecideChecksum), because only Parse may read the
-        // enclosing IP layer; this callback can run after Seal, on another thread, while the thread parses another packet.
-        // No verdict means Parse built no container that a reader could open, which this callback then cannot meet either;
+        // Optional verification. Field order matters: tcp.checksum.status directly follows tcp.checksum (the index
+        // group is
+        // recorded in _ParseBody under the same _VerifyChecksum condition, so the setting must not change between the
+        // two).
+        // Invariant: the verdict comes only from Shared. Parse decided it (_DecideChecksum), because only Parse may
+        // read the
+        // enclosing IP layer; this callback can run after Seal, on another thread, while the thread parses another
+        // packet.
+        // No verdict means Parse built no container that a reader could open, which this callback then cannot meet
+        // either;
         // it reads as unverified rather than guessing.
         if (_VerifyChecksum)
         {
@@ -881,7 +930,8 @@ public sealed partial class TcpProtocol : IProtocol
             container.AppendWithCustomText(_ChecksumStatusFieldId, FieldValue.NewU64(status), statusText);
         }
 
-        // Header length and payload length. _ParseBody has already rejected data offsets below 5 and headers longer than the
+        // Header length and payload length. _ParseBody has already rejected data offsets below 5 and headers longer
+        // than the
         // data, so headerLen <= tcpData.Length holds here and the slices below cannot go out of range.
         int headerLen = header.HeaderLength;
         int payloadLen = Math.Max(0, tcpData.Length - headerLen);
@@ -893,9 +943,12 @@ public sealed partial class TcpProtocol : IProtocol
 
         container.Append(_HdrLenFieldId, FieldValue.NewU64((ulong)headerLen));
 
-        // Flags: header byte 13 plus the low four bits of byte 12. CWR/ECE are the ECN bits (RFC 3168), the other six are the
-        // classic RFC 793 control bits. AE (the former NS bit, lowest bit of byte 12) and the three reserved bits above it
-        // are part of the 12-bit flags field, so the field value carries them too and a filter on the whole field sees them.
+        // Flags: header byte 13 plus the low four bits of byte 12. CWR/ECE are the ECN bits (RFC 3168), the other six
+        // are the
+        // classic RFC 793 control bits. AE (the former NS bit, lowest bit of byte 12) and the three reserved bits above
+        // it
+        // are part of the 12-bit flags field, so the field value carries them too and a filter on the whole field sees
+        // them.
         // The display text prints three hex digits ("0x018") because the field is 12 bits wide.
         byte flags = header.Flags;
         string flagsText = TcpFlagsFormatter.Format(flags);
@@ -926,7 +979,8 @@ public sealed partial class TcpProtocol : IProtocol
 
             MutField optionsContainer = container.AppendWithCustomText(
                 _OptionsFieldId, FieldValue.None,
-                // Eager text (one string): the field tree stores it right away; InvariantCulture per the repository rule.
+                // Eager text (one string): the field tree stores it right away; InvariantCulture per the repository
+                // rule.
                 string.Create(CultureInfo.InvariantCulture, $"Options: ({optionsLen} bytes)"));
 
             TcpOptionsParser.Parse(optionsData, in optionsContainer, in _OptionsFieldIds);
@@ -944,17 +998,21 @@ public sealed partial class TcpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Decides the TCP checksum verdict during Parse (RFC 9293 section 3.1: the ones' complement sum over the pseudo header
+    /// Decides the TCP checksum verdict during Parse (RFC 9293 section 3.1: the ones' complement sum over the pseudo
+    /// header
     /// and the whole segment is zero for a valid segment) and packs it for the populator.
     /// </summary>
     /// <param name="parentField">The field TCP was dispatched on; the enclosing IP layer is found from it.</param>
     /// <param name="segment">The whole TCP segment (header and payload) as captured.</param>
     /// <returns>
-    /// The interned facts that carry the verdict: <see cref="TransportChecksum.Unverified"/> without an enclosing IP layer or
-    /// when the enclosing header declares more bytes than were captured (the sum would cover a part of the segment only).
+    /// The interned facts that carry the verdict: <see cref="TransportChecksum.Unverified"/> without an enclosing IP
+    /// layer or
+    /// when the enclosing header declares more bytes than were captured (the sum would cover a part of the segment
+    /// only).
     /// </returns>
     /// <remarks>
-    /// Parse only: reads the enclosing IP layer through <see cref="EnclosingIp"/> (Sync: UDP <c>_DecideChecksum</c>, ICMPv6
+    /// Parse only: reads the enclosing IP layer through <see cref="EnclosingIp"/>
+    /// (Sync: UDP <c>_DecideChecksum</c>, ICMPv6
     /// <c>_DecideChecksum</c>: the same lookup and the same cut rule). Cost: one pass over the segment; no allocation.
     /// </remarks>
     private EnclosingIpFacts _DecideChecksum(in MutField parentField, ReadOnlySpan<byte> segment)
@@ -967,7 +1025,8 @@ public sealed partial class TcpProtocol : IProtocol
         return EnclosingIpFacts.From(found, in layer, segment.Length, verdict);
     }
 
-    /// <summary>Appends the lazy <c>tcp</c> container with the short registration (the container value is the input).</summary>
+    /// <summary>Appends the lazy <c>tcp</c> container with the short registration (the container value is the
+    /// input).</summary>
     /// <param name="parentField">The field TCP was dispatched on.</param>
     /// <param name="containerValue">The whole segment, the populator's input.</param>
     /// <param name="srcPort">Source port for the title.</param>
@@ -976,7 +1035,8 @@ public sealed partial class TcpProtocol : IProtocol
     /// <param name="flagsText">The flag letters for the title.</param>
     /// <returns>The container cursor.</returns>
     private MutField _AppendContainer(
-        in MutField parentField, FieldValue containerValue, ushort srcPort, ushort dstPort, int payloadLen, string flagsText)
+        in MutField parentField, FieldValue containerValue, ushort srcPort, ushort dstPort, int payloadLen,
+            string flagsText)
         => payloadLen > 0
             ? parentField.AppendLazyWithCustomText(
                 _ProtocolFieldId, containerValue,
@@ -1038,7 +1098,8 @@ public sealed partial class TcpProtocol : IProtocol
     /// still raised in the <see langword="finally"/>, so the packet can never re-enter the first-parse path).
     /// </para>
     /// <para>
-    /// Thread safety: see the class remarks; the first-parse path must be serialized by the caller, replays may be concurrent.
+    /// Thread safety: see the class remarks; the first-parse path must be serialized by the caller, replays may be
+    /// concurrent.
     /// </para>
     /// </summary>
     /// <param name="parentField">Parent field that receives the decoded protocol container and child fields.</param>
@@ -1049,7 +1110,8 @@ public sealed partial class TcpProtocol : IProtocol
     {
         Packet packet = parentField.Packet;
 
-        // The effect store is keyed by (packet id, buffer location of this layer's data). A slice that is not inside the
+        // The effect store is keyed by (packet id, buffer location of this layer's data). A slice that is not inside
+        // the
         // packet's buffers (for example a heap copy) cannot be keyed, so ingest and replay would disagree: reject it.
         if (!parentField.TryGetEffectLayerKey(data, out int layerKey))
         {
@@ -1079,8 +1141,10 @@ public sealed partial class TcpProtocol : IProtocol
 
     /// <summary>
     /// Parse body. <paramref name="layerKey"/> is <see cref="MutField.TryGetEffectLayerKey"/> at the parse call and
-    /// <paramref name="isReplay"/> selects effect replay over stateful analysis. Everything that is shown in the packet list or
-    /// the filter index is appended eagerly here; only the bulky header details are deferred to <see cref="_PopulateTcp"/>.
+    /// <paramref name="isReplay"/> selects effect replay over stateful analysis. Everything that is shown in the packet
+    /// list or
+    /// the filter index is appended eagerly here; only the bulky header details are deferred to
+    /// <see cref="_PopulateTcp"/>.
     /// </summary>
     private ParseResult _ParseBody(
         in MutField parentField,
@@ -1100,7 +1164,8 @@ public sealed partial class TcpProtocol : IProtocol
             return ParseError.InsufficientDataWithInfo(ProtocolName, TcpHeader.MinSize, (ulong)data.Length);
         }
 
-        // Validate data offset (minimum 5 words = 20 bytes header). Both checks protect _PopulateTcp, which slices the options and
+        // Validate data offset (minimum 5 words = 20 bytes header). Both checks protect _PopulateTcp, which slices the
+        // options and
         // the payload from the stored segment without re-validating (a data offset of 15 means up to 60 header bytes).
         if (header.DataOffset < 5)
         {
@@ -1113,7 +1178,8 @@ public sealed partial class TcpProtocol : IProtocol
             return ParseError.InsufficientDataWithInfo(ProtocolName, (ulong)headerLen, (ulong)data.Length);
         }
 
-        // Index presence is recorded for the packet index (filters/lookups) regardless of whether the lazy tree is ever built.
+        // Index presence is recorded for the packet index (filters/lookups) regardless of whether the lazy tree is ever
+        // built.
         context.RecordProtocolPresence(_ProtocolId);
         context.RecordGroupPresence(_TcpGroupId);
 
@@ -1142,12 +1208,15 @@ public sealed partial class TcpProtocol : IProtocol
             context.RecordGroupPresence(_TcpOptionsGroupId);  // IndexGroup = "tcp.options"
         }
 
-        // Summary text. flagsText comes from a precomputed 256-entry table (no allocation). The packet info is set below, after
+        // Summary text. flagsText comes from a precomputed 256-entry table (no allocation). The packet info is set
+        // below, after
         // the analysis: it shows the displayed (relative) numbers, which only the analysis knows.
         string flagsText = TcpFlagsFormatter.Format(flags);
 
-        // Store full TCP segment (header + payload) for the lazy populator. The custom representation ("32 bytes") is only
-        // built when the packet wants custom text (tree or cache needs it); on a skip-mode parse this saves the allocation.
+        // Store full TCP segment (header + payload) for the lazy populator. The custom representation ("32 bytes") is
+        // only
+        // built when the packet wants custom text (tree or cache needs it); on a skip-mode parse this saves the
+        // allocation.
         FieldValue containerValue = FieldValue.NewBytes(data);
         if (parentField.WantsCustomText(_ProtocolFieldId))
         {
@@ -1155,23 +1224,30 @@ public sealed partial class TcpProtocol : IProtocol
                 headerLen, static s => string.Create(CultureInfo.InvariantCulture, $"{s} bytes")));
         }
 
-        // Checksum verdict for the populator, decided here because only Parse may read the enclosing IP layer. Decided only
-        // when a reader can open the container (a tree, or a Skip consumer that expands it inline); otherwise the populator
+        // Checksum verdict for the populator, decided here because only Parse may read the enclosing IP layer. Decided
+        // only
+        // when a reader can open the container (a tree, or a Skip consumer that expands it inline); otherwise the
+        // populator
         // never runs and the sum would be wasted work. Perf: the short registration below stores only the callback, the
         // explicit one adds a row to the packet's input table, so the explicit form is used only when a verdict exists.
         EnclosingIpFacts? checksumFacts = _VerifyChecksum && parentField.WantsFieldContents(_ProtocolFieldId)
             ? _DecideChecksum(in parentField, span)
             : null;
 
-        // The title line differs only in the ", Len: " part; the call sites keep the format arguments typed (no boxing, no
+        // The title line differs only in the ", Len: " part; the call sites keep the format arguments typed (no boxing,
+        // no
         // intermediate string) and the title is only formatted if the packet wants custom text.
         MutField tcpContainer = checksumFacts is null
             ? _AppendContainer(in parentField, containerValue, srcPort, dstPort, payloadLen, flagsText)
-            : _AppendContainer(in parentField, in containerValue, srcPort, dstPort, payloadLen, flagsText, checksumFacts);
+            : _AppendContainer(in parentField, in containerValue, srcPort, dstPort, payloadLen, flagsText,
+                checksumFacts);
 
-        // Eagerly append ports and the displayed sequence numbers. Ports are needed by checksum validation and stream tracking
-        // without materialising the lazy group. Relative seq/ack values come from the analysis, which only exists during
-        // parse (live tracker or recorded effect), so they cannot be produced by the lazy populator, which may run later on
+        // Eagerly append ports and the displayed sequence numbers. Ports are needed by checksum validation and stream
+        // tracking
+        // without materialising the lazy group. Relative seq/ack values come from the analysis, which only exists
+        // during
+        // parse (live tracker or recorded effect), so they cannot be produced by the lazy populator, which may run
+        // later on
         // any thread; it keeps tcp.seq_raw / tcp.ack_raw as the wire values.
         tcpContainer.Append(_SrcPortFieldId, FieldValue.NewU64(srcPort));
         tcpContainer.Append(_DstPortFieldId, FieldValue.NewU64(dstPort));
@@ -1187,7 +1263,8 @@ public sealed partial class TcpProtocol : IProtocol
         tcpContainer.Append(_SeqFieldId, FieldValue.NewU64(shownSeq));
         tcpContainer.Append(_AckFieldId, FieldValue.NewU64(shownAck));
 
-        // tcp.nxtseq: the sequence number the next segment of this direction should carry. SYN and FIN each occupy one number.
+        // tcp.nxtseq: the sequence number the next segment of this direction should carry. SYN and FIN each occupy one
+        // number.
         // It follows the displayed numbering (relative when tcp.seq is relative), so seq and nxtseq of one packet are
         // comparable. The sum wraps modulo 2^32 like the sequence space itself.
         bool isSyn = (flags & 0x02) != 0;
@@ -1195,31 +1272,42 @@ public sealed partial class TcpProtocol : IProtocol
         uint nextSeq = unchecked(shownSeq + (uint)payloadLen + (isSyn ? 1u : 0u) + (isFin ? 1u : 0u));
         tcpContainer.Append(_NxtSeqFieldId, FieldValue.NewU64(nextSeq));
 
-        // The advertised window is shown on every segment: scaled when the sender's scale is known, otherwise the raw value.
-        // An analysis without a window (no IP layer, full stream table, replay without a recorded effect) carries 0, which
+        // The advertised window is shown on every segment: scaled when the sender's scale is known, otherwise the raw
+        // value.
+        // An analysis without a window (no IP layer, full stream table, replay without a recorded effect) carries 0,
+        // which
         // can only mean "not computed" for a non-zero header value, so the header value is shown then.
         ulong windowSize = analysis.ScaledWindowSize == 0 && header.WindowSize != 0
             ? header.WindowSize
             : analysis.ScaledWindowSize;
 
-        // Packet info: ports, flags, displayed numbers, window and payload length. Built lazily from value-typed state, so the
+        // Packet info: ports, flags, displayed numbers, window and payload length. Built lazily from value-typed state,
+        // so the
         // text exists only if somebody reads the info column. The ACK number is left out when the ACK flag is clear.
         parentField.SetPacketInfo(LazyString.FormatLazy(
             (srcPort, dstPort, flags, shownSeq, shownAck, windowSize, payloadLen),
-            static s => _FormatPacketInfo(s.srcPort, s.dstPort, s.flags, s.shownSeq, s.shownAck, s.windowSize, s.payloadLen)));
+            static s => _FormatPacketInfo(s.srcPort, s.dstPort, s.flags, s.shownSeq, s.shownAck, s.windowSize, s
+                .payloadLen)));
 
-        // Stream table full (see tcp.max_tracked_streams): the header stays visible and the condition is reported as a field,
-        // never dropped silently, but there is no stream state, so no tcp.stream, no analysis and no reassembly. The payload
-        // is still dispatched (stateless, by port or by content): the limit protects memory, and an HTTP request line or a TLS
+        // Stream table full (see tcp.max_tracked_streams): the header stays visible and the condition is reported as a
+        // field,
+        // never dropped silently, but there is no stream state, so no tcp.stream, no analysis and no reassembly. The
+        // payload
+        // is still dispatched (stateless, by port or by content): the limit protects memory, and an HTTP request line
+        // or a TLS
         // hello needs no connection state, so the application layer of an untracked connection stays visible
-        // (a limit must not cripple the host). The effect carries StreamLimitReached, so a replay reproduces this outcome even
-        // if the table has room later, instead of asking the tracker again. No IP layer and a replay without a recorded effect
-        // are the other untracked states. The shared rule (TransportStreamFields, the same as UDP) shows tcp.stream for a
+        // (a limit must not cripple the host). The effect carries StreamLimitReached, so a replay reproduces this
+        // outcome even
+        // if the table has room later, instead of asking the tracker again. No IP layer and a replay without a recorded
+        // effect
+        // are the other untracked states. The shared rule (TransportStreamFields, the same as UDP) shows tcp.stream for
+        // a
         // tracked layer only and one named error field otherwise, as a sibling of the lazy TCP container.
         TransportStream stream = analysis.Stream;
         _StreamFields.Append(in parentField, in context, stream);
 
-        // Eagerly append stream timing fields. NaN is the "not measured" sentinel of TcpAnalysisResult (also for replays).
+        // Eagerly append stream timing fields. NaN is the "not measured" sentinel of TcpAnalysisResult (also for
+        // replays).
         if (!double.IsNaN(analysis.TimeRelative))
         {
             parentField.Append(_TimeRelativeFieldId, FieldValue.NewF64(analysis.TimeRelative));
@@ -1230,7 +1318,8 @@ public sealed partial class TcpProtocol : IProtocol
             parentField.Append(_TimeDeltaFieldId, FieldValue.NewF64(analysis.TimeDelta));
         }
 
-        // Window: tcp.window_size is on every segment; the scaling factor is on every segment except SYN and SYN-ACK, whose
+        // Window: tcp.window_size is on every segment; the scaling factor is on every segment except SYN and SYN-ACK,
+        // whose
         // window is never scaled (-1 unknown, -2 no scaling, otherwise the multiplier).
         parentField.Append(_WindowSizeFieldId, FieldValue.NewU64(windowSize));
         context.RecordGroupPresence(_TcpWindowsizeGroupId);
@@ -1240,7 +1329,8 @@ public sealed partial class TcpProtocol : IProtocol
         }
 
         // Eagerly append analysis and completeness fields. The analysis container always carries at least
-        // tcp.analysis.connection_state, so the group is recorded whenever the connection was tracked. The untracked states
+        // tcp.analysis.connection_state, so the group is recorded whenever the connection was tracked. The untracked
+        // states
         // (full stream table, no IP layer, replay without a recorded effect) have no connection state to describe.
         if (stream.IsTracked)
         {
@@ -1249,12 +1339,14 @@ public sealed partial class TcpProtocol : IProtocol
             _AppendCompletenessFields(in parentField, analysis.Completeness, in context);
         }
 
-        // Dispatch by port on parentField (sibling of the TCP container, not a child), with reassembly and heuristic fallback.
+        // Dispatch by port on parentField (sibling of the TCP container, not a child), with reassembly and heuristic
+        // fallback.
         // Every segment goes through the dispatch, also a pure ACK or FIN without payload: a FIN or RST must reach the
         // reassembly engine to flush or drop the stream, and the recorded effect must exist for every first parse.
         ReadOnlyMemory<byte> payload = data[headerLen..];
         return _DispatchTcpPayload(
-            in parentField, srcPort, dstPort, header.SeqNumber, flags, payload, data.Length, in context, in analysis, layerKey, isReplay);
+            in parentField, srcPort, dstPort, header.SeqNumber, flags, payload, data.Length, in context, in analysis,
+                layerKey, isReplay);
     }
 
     /// <summary>
@@ -1321,8 +1413,10 @@ public sealed partial class TcpProtocol : IProtocol
         // RFC 7323 section 2.3: a shift count above 14 must be treated as 14 (the largest window stays below 1 GiB).
         const byte MaxWindowScale = 14;
 
-        // Walk the option list (kind, length, data; EOL and NOP are single bytes). Every length is validated against the
-        // remaining span, so a malformed option ends the scan instead of reading out of range or looping forever (length < 2).
+        // Walk the option list (kind, length, data; EOL and NOP are single bytes). Every length is validated against
+        // the
+        // remaining span, so a malformed option ends the scan instead of reading out of range or looping forever
+        // (length < 2).
         int offset = 0;
         while (offset < optionsData.Length)
         {
@@ -1355,7 +1449,8 @@ public sealed partial class TcpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Builds a <see cref="TcpConnectionKey"/> from the enclosing IP layer (<see cref="EnclosingIp"/>: the innermost active
+    /// Builds a <see cref="TcpConnectionKey"/> from the enclosing IP layer (<see cref="EnclosingIp"/>: the innermost
+    /// active
     /// IP parse, or the field tree as fallback). Parse only.
     /// </summary>
     /// <param name="parentField">The field TCP was dispatched on.</param>
@@ -1372,8 +1467,10 @@ public sealed partial class TcpProtocol : IProtocol
     {
         Packet packet = parentField.Packet;
 
-        // Optional key extensions (settings tcp.stream_key_last_vlan / tcp.stream_key_frame). Both default to 0 so streams
-        // are not split unless the setting is on; the discard is deliberate (no VLAN tag simply leaves the key part at 0).
+        // Optional key extensions (settings tcp.stream_key_last_vlan / tcp.stream_key_frame). Both default to 0 so
+        // streams
+        // are not split unless the setting is on; the discard is deliberate (no VLAN tag simply leaves the key part at
+        // 0).
         ushort lastVlan = 0;
         if (_StreamKeyLastVlan)
         {
@@ -1394,7 +1491,8 @@ public sealed partial class TcpProtocol : IProtocol
             return false;
         }
 
-        // IPv4 addresses are stored as IPv4-mapped IPv6 (::ffff:a.b.c.d: upper 64 bits zero, bits 47..32 of the lower half
+        // IPv4 addresses are stored as IPv4-mapped IPv6 (::ffff:a.b.c.d: upper 64 bits zero, bits 47..32 of the lower
+        // half
         // set) so one UInt128 address type serves both IP versions in the key and in the direction check.
         if (!layer.IsIpv6)
         {
@@ -1430,7 +1528,8 @@ public sealed partial class TcpProtocol : IProtocol
     /// <summary>
     /// Dispatches to the next protocol by TCP port using the sparse cache (ports with exactly one registered protocol).
     /// Falls back to full table dispatch for uncached ports, which also covers ports with several registered protocols
-    /// and ports without any. Returns <see cref="ParseResult.NotDispatched"/> when the table has no protocol for the port.
+    /// and ports without any. Returns <see cref="ParseResult.NotDispatched"/> when the table has no protocol for the
+    /// port.
     /// </summary>
     private ParseResult _DispatchPort(
         in MutField parentField, ulong port, ReadOnlyMemory<byte> payload, in ParseContext context)
@@ -1447,7 +1546,8 @@ public sealed partial class TcpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Returns the protocols registered for <paramref name="port"/> in the TCP port table, or an empty span when the parse
+    /// Returns the protocols registered for <paramref name="port"/> in the TCP port table, or an empty span when the
+    /// parse
     /// context carries no stack. Used to decide whether a port has a single owner (the precondition for reassembly).
     /// </summary>
     private ReadOnlySpan<ProtocolId> _PortProtocols(ushort port, in ParseContext context)

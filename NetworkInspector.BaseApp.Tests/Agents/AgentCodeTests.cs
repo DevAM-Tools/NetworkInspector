@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
@@ -27,7 +28,8 @@ internal static class TestLimits
     /// <exception cref="InvalidOperationException">The text is refused.</exception>
     public static void Change(LimitWriter writer, string text)
     {
-        if (!writer.Limit.Definition.TryParse(text, out LimitValue value, out string? problem) || !writer.TrySet(value, out problem))
+        if (!writer.Limit.Definition.TryParse(text, out LimitValue value, out string? problem) || !writer.TrySet(value,
+            out problem))
         {
             throw new InvalidOperationException(problem);
         }
@@ -44,7 +46,8 @@ public sealed class AgentSlotsTests
     private static (AgentSlots Slots, LimitWriter Connections) _Slots(string connections, string wait)
     {
         LimitWriter limit = TestLimits.Set(BaseAppLimits.AgentConnections, connections);
-        return (new AgentSlots(limit.Limit, TestLimits.Set(BaseAppLimits.AgentConnectionWait, wait).Limit, TimeProvider.System), limit);
+        return (new AgentSlots(limit.Limit, TestLimits.Set(BaseAppLimits.AgentConnectionWait, wait).Limit, TimeProvider
+            .System), limit);
     }
 
     [Test]
@@ -232,7 +235,8 @@ public sealed class AgentClientsTests
     public async Task LimitOfOneWithEightThreadsLeavesOneRowSevenUnlistedAndOneWarning()
     {
         (AgentClients clients, RecordingSink sink, LimitWriter listed) = _List("1");
-        Dictionary<object, object?>[] items = [.. Enumerable.Range(0, 8).Select(static _ => new Dictionary<object, object?>())];
+        Dictionary<object, object?>[] items = [.. Enumerable.Range(0, 8).Select(static _ => new Dictionary<object,
+            object?>())];
 
         await Task.WhenAll(Enumerable.Range(0, 8).Select(index => Task.Run(() =>
         {
@@ -340,7 +344,8 @@ public sealed class LineLimitedStreamTests
     }
 }
 
-/// <summary>The agent limits middleware on its own: other paths untouched, size by header, buffered body, returned buffer.</summary>
+/// <summary>The agent limits middleware on its own: other paths untouched, size by header, buffered body, returned
+/// buffer.</summary>
 public sealed class AgentLimitsMiddlewareTests
 {
     /// <summary>Registrations with agent parts of given limits.</summary>
@@ -354,7 +359,8 @@ public sealed class AgentLimitsMiddlewareTests
             TestLimits.Set(BaseAppLimits.AgentRequestTime, "5 s").Limit, connections.Limit, wait.Limit);
         WebRegistrations web = new()
         {
-            Agents = new AgentParts(new AgentClients(TimeProvider.System, new RecordingSink(), TestLimits.Set(BaseAppLimits.AgentClientsListed, "10").Limit),
+            Agents = new AgentParts(new AgentClients(TimeProvider.System, new RecordingSink(), TestLimits.Set(
+                BaseAppLimits.AgentClientsListed, "10").Limit),
                 new AgentSlots(connections.Limit, wait.Limit, TimeProvider.System), limits, TimeProvider.System),
         };
         return web;
@@ -421,7 +427,8 @@ public sealed class AgentLimitsMiddlewareTests
     }
 }
 
-/// <summary>The MCP tools on their own: argument refusals, defaults, error shape, and the protocol error of an unknown tool.</summary>
+/// <summary>The MCP tools on their own: argument refusals, defaults, error shape, and the protocol error of an unknown
+/// tool.</summary>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class AgentToolsTests
 {
@@ -430,12 +437,15 @@ public sealed class AgentToolsTests
     /// <param name="name">The tool.</param>
     /// <param name="arguments">The arguments as JSON object text.</param>
     /// <returns>The structured content and isError.</returns>
-    private static async Task<(JsonElement Content, bool IsError)> _CallAsync(AgentTools tools, string name, string arguments = "{}")
+    private static async Task<(JsonElement Content, bool IsError)> _CallAsync(AgentTools tools, string name,
+        string arguments = "{}")
     {
         using JsonDocument document = JsonDocument.Parse(arguments);
-        Dictionary<string, JsonElement> values = document.RootElement.EnumerateObject().ToDictionary(static member => member.Name,
+        Dictionary<string, JsonElement> values = document.RootElement.EnumerateObject().ToDictionary(static member =>
+            member.Name,
             static member => member.Value.Clone(), StringComparer.Ordinal);
-        CallToolResult result = await tools.CallAsync(new CallToolRequestParams { Name = name, Arguments = values }, CancellationToken.None);
+        CallToolResult result = await tools.CallAsync(new CallToolRequestParams { Name = name, Arguments = values },
+            CancellationToken.None);
         return (result.StructuredContent!.Value, result.IsError == true);
     }
 
@@ -463,8 +473,10 @@ public sealed class AgentToolsTests
         await Assert.That(notObject.GetProperty("error").GetProperty("parameter").GetString()).IsEqualTo("parameters");
         await Assert.That(zeroMax.GetProperty("error").GetProperty("parameter").GetString()).IsEqualTo("max");
         await Assert.That(noParameters).IsFalse();
-        await Assert.That(unknownCommand.GetProperty("error").GetRawText()).IsEqualTo(rest.RootElement.GetProperty("error").GetRawText());
-        await Assert.That(async () => await tools.CallAsync(new CallToolRequestParams { Name = "no_tool" }, CancellationToken.None))
+        await Assert.That(unknownCommand.GetProperty("error").GetRawText()).IsEqualTo(rest.RootElement.GetProperty("error")
+            .GetRawText());
+        await Assert.That(async () => await tools.CallAsync(new CallToolRequestParams { Name = "no_tool" }, CancellationToken
+            .None))
             .Throws<McpProtocolException>();
     }
 
@@ -475,9 +487,11 @@ public sealed class AgentToolsTests
         await using McpClient client = await McpHttp.ConnectAsync(sample);
 
         IList<McpClientTool> tools = await client.ListToolsAsync();
-        Dictionary<string, ToolAnnotations> annotations = tools.ToDictionary(static tool => tool.Name, static tool => tool.ProtocolTool.Annotations!);
+        Dictionary<string, ToolAnnotations> annotations = tools.ToDictionary(static tool => tool.Name, static tool =>
+            tool.ProtocolTool.Annotations!);
 
-        await Assert.That(tools.Select(static tool => tool.Name).ToArray()).IsEquivalentTo(McpStdioTests.SixTools, CollectionOrdering.Matching);
+        await Assert.That(tools.Select(static tool => tool.Name).ToArray()).IsEquivalentTo(McpStdioTests.SixTools,
+            CollectionOrdering.Matching);
         await Assert.That(annotations["read_status"].ReadOnlyHint == true).IsTrue();
         await Assert.That(annotations["run_command"].DestructiveHint == true).IsTrue();
         await Assert.That(annotations.Values.All(static annotation => annotation.OpenWorldHint == false)).IsTrue();

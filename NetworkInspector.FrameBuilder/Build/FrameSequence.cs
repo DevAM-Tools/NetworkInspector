@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -70,11 +71,13 @@ public ref struct FrameSequence<TStack, TTrailer, TInterceptor>
     /// <param name="values">Cons-list values of this build.</param>
     /// <param name="trailer">Trailer.</param>
     /// <param name="interceptor">Interceptor.</param>
-    /// <param name="layout">Layout of <paramref name="values"/>, or <c>default</c> to read it on the first frame.</param>
+    /// <param name="layout">Layout of <paramref name="values"/>, or <c>default</c> to read it on the first
+    /// frame.</param>
     /// <param name="payload">Frame payload.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal FrameSequence(
-        TStack values, TTrailer trailer, TInterceptor interceptor, StackLayoutDescriptor layout, ReadOnlySpan<byte> payload)
+        TStack values, TTrailer trailer, TInterceptor interceptor, StackLayoutDescriptor layout,
+            ReadOnlySpan<byte> payload)
         => _Engine = new(values, trailer, interceptor, default, layout, payload);
 
     /// <summary>

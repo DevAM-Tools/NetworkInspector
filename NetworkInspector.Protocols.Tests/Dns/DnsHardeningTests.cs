@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for DNS parsing of crafted input: the summary texts, the NSEC type bit map limits and the agreement between the
+/// Tests for DNS parsing of crafted input: the summary texts, the NSEC type bit map limits and the agreement between
+/// the
 /// eager index groups and the lazily built field tree for truncated messages.
 /// </summary>
 internal sealed class DnsHardeningTests
@@ -48,7 +50,8 @@ internal sealed class DnsHardeningTests
     #region NSEC type bit maps
 
     /// <summary>
-    /// Builds a response holding one NSEC record whose RDATA is the root name followed by the given type bit map blocks.
+    /// Builds a response holding one NSEC record whose RDATA is the root name followed by the given type bit map
+    /// blocks.
     /// </summary>
     private static byte[] _NsecFrame(params byte[][] blocks)
     {
@@ -106,7 +109,8 @@ internal sealed class DnsHardeningTests
     #region Truncated records
 
     /// <summary>
-    /// An answer whose RDLENGTH (100) runs past the message but whose declared RDATA bytes contain a complete OPT record.
+    /// An answer whose RDLENGTH (100) runs past the message but whose declared RDATA bytes contain a complete OPT
+    /// record.
     /// The additional section declares one record. The tree and the index must both stop at the truncated answer.
     /// </summary>
     private static byte[] _TruncatedAnswerWithEmbeddedOptFrame()
@@ -148,7 +152,8 @@ internal sealed class DnsHardeningTests
     [Test]
     public async Task IndexGroupsMatchTheTreeWhenAQuestionIsTruncated()
     {
-        // One question whose name is complete but whose type and class are cut off after two bytes, followed by nothing.
+        // One question whose name is complete but whose type and class are cut off after two bytes, followed by
+        // nothing.
         List<byte> dns = [];
         byte[] header = new byte[DnsPayloadBuilder.HeaderSize];
         DnsPayloadBuilder.WriteHeader(header, id: 9, flags: 0x0100, qdCount: 1, anCount: 1, nsCount: 0, arCount: 0);
@@ -156,7 +161,8 @@ internal sealed class DnsHardeningTests
         dns.AddRange(DnsPayloadBuilder.EncodeName("a.b"));
         dns.AddRange([0x00, 0x01]);
 
-        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(DnsPayloadBuilder.WrapUdp(dns.ToArray())).ConfigureAwait(false);
+        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(DnsPayloadBuilder.WrapUdp(dns.ToArray()))
+            .ConfigureAwait(false);
     }
 
     #endregion

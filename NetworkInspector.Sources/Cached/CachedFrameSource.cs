@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
@@ -8,18 +9,21 @@ namespace NetworkInspector.Sources.Cached;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Modes:</b> When constructed without disk spill (default, <see cref="CachedFrameSourceOptions.EnableDiskSpill"/> is
+/// <b>Modes:</b> When constructed without disk spill (default, <see cref="CachedFrameSourceOptions.EnableDiskSpill"/>
+/// is
 /// <see langword="false"/>), each slot retains the inner <see cref="Frame"/> directly without copying payload bytes up
 /// to <see cref="CoreLimits.MaxCachedPayload"/> (<c>frames.maxCachedPayload</c>, default 4 GiB). When
 /// <see cref="CachedFrameSourceOptions.EnableDiskSpill"/> is <see langword="true"/>, the source stays purely in RAM up
-/// to <see cref="MemoryBudgetLimit"/> (<c>cache.memoryBudget</c>, default 256 MiB) and lazily spills sealed CRC32C-verified
+/// to <see cref="MemoryBudgetLimit"/> (<c>cache.memoryBudget</c>, default 256 MiB) and lazily spills sealed
+/// CRC32C-verified
 /// blocks sequentially to an exclusive temporary file up to <see cref="MaxSpillSizeLimit"/> (<c>cache.maxSpillSize</c>,
 /// default 64 GiB) while keeping hot blocks in a scan-resistant 2Q cache plus per-thread block memo.
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> <see cref="NextFrame"/> is the single cache writer (the source job thread). Any number of
 /// threads may call <see cref="FrameById"/> and <see cref="FramesById"/> concurrently while <see cref="NextFrame"/> is
-/// ingesting. <see cref="Dispose"/> is idempotent and synchronizes disk spill handle shutdown via <see cref="ReaderGate"/>.
+/// ingesting. <see cref="Dispose"/> is idempotent and synchronizes disk spill handle shutdown via
+/// <see cref="ReaderGate"/>.
 /// </para>
 /// </remarks>
 /// <seealso cref="CachedFrameSourceOptions"/>
@@ -38,8 +42,10 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// configurable by every front end (settings file, <c>ni settings set</c>, <c>--set</c>) and through
     /// <see cref="CachedFrameSourceOptions.MemoryBudget"/> · secure by default: ~1.5 % of the 16 GB reference machine,
     /// matching <c>pcapng.maxPreloadSize</c>, holding hundreds of thousands of hot frames in RAM while spilling older
-    /// blocks sequentially to disk when <see cref="EnableDiskSpill"/> is <see langword="true"/>. Pure in-memory wrappers
-    /// (<see cref="EnableDiskSpill"/> is <see langword="false"/>) use <see cref="CoreLimits.MaxCachedPayload"/> instead.
+    /// blocks sequentially to disk when <see cref="EnableDiskSpill"/> is <see langword="true"/>. Pure in-memory
+    /// wrappers
+    /// (<see cref="EnableDiskSpill"/> is <see langword="false"/>) use <see cref="CoreLimits.MaxCachedPayload"/>
+    /// instead.
     /// <c>off</c> keeps every block resident in RAM without spilling to disk and can exhaust host memory on unbounded
     /// streams.
     /// </remarks>
@@ -70,7 +76,8 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// <see cref="CachedFrameSourceOptions.MaxSpillSize"/> · secure by default: 16 times the 4 GiB in-memory cap while
     /// bounding temporary storage growth. When exceeded, <see cref="IsCacheCapped"/> becomes <see langword="true"/> and
     /// <see cref="NextFrame"/> throws <see cref="InvalidOperationException"/> with the hit message while all previously
-    /// published frames remain readable. <c>off</c> lets the spill file grow until the underlying volume runs out of space.
+    /// published frames remain readable. <c>off</c> lets the spill file grow until the underlying volume runs out of
+    /// space.
     /// </remarks>
     public static LimitDefinition MaxSpillSizeLimit { get; } = new(
         "cache.maxSpillSize",
@@ -95,22 +102,27 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// <summary>The wrapped source; pulled sequentially by <see cref="NextFrame"/>.</summary>
     private readonly IFrameSource _Inner;
 
-    /// <summary>Inner source cast to <see cref="IFrameSourceStatistics"/>, or <see langword="null"/> if unsupported.</summary>
+    /// <summary>Inner source cast to <see cref="IFrameSourceStatistics"/>, or <see langword="null"/> if
+    /// unsupported.</summary>
     private readonly IFrameSourceStatistics? _InnerStatistics;
 
-    /// <summary>Fallback returned-frame counter used when <see cref="_Inner"/> does not implement <see cref="IFrameSourceStatistics"/>.</summary>
+    /// <summary>Fallback returned-frame counter used when <see cref="_Inner"/> does not implement
+    /// <see cref="IFrameSourceStatistics"/>.</summary>
     private readonly SaturatingVolatileCounter _ReturnedFrames = new();
 
-    /// <summary>Inner source cast to <see cref="IErrorTolerantFrameSource"/>, or <see langword="null"/> if unsupported.</summary>
+    /// <summary>Inner source cast to <see cref="IErrorTolerantFrameSource"/>, or <see langword="null"/> if
+    /// unsupported.</summary>
     private readonly IErrorTolerantFrameSource? _InnerErrorTolerant;
 
     /// <summary>
-    /// Inner source cast to <see cref="IRandomAccessFrameSource"/> when <see cref="CachedFrameSourceOptions.AllowRandomAccessInner"/>
+    /// Inner source cast to <see cref="IRandomAccessFrameSource"/> when
+    /// <see cref="CachedFrameSourceOptions.AllowRandomAccessInner"/>
     /// was enabled; <see langword="null"/> otherwise.
     /// </summary>
     private readonly IRandomAccessFrameSource? _InnerRandomAccess;
 
-    /// <summary>Active storage engine (<see cref="InMemoryCacheBackend"/> or <see cref="TieredSpillBackend"/>).</summary>
+    /// <summary>Active storage engine (<see cref="InMemoryCacheBackend"/> or
+    /// <see cref="TieredSpillBackend"/>).</summary>
     private readonly ICachedFrameStore _Store;
 
     /// <summary>Registry captured at <see cref="Start"/>; read by concurrent random-access lookups.</summary>
@@ -126,9 +138,11 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// Creates a new pure in-memory <see cref="CachedFrameSource"/> wrapping <paramref name="inner"/>.
     /// The inner source must not already implement <see cref="IRandomAccessFrameSource"/>.
     /// </summary>
-    /// <param name="inner">Source to wrap. Must not be <see langword="null"/>, a <see cref="CachedFrameSource"/>, or random-access.</param>
+    /// <param name="inner">Source to wrap. Must not be <see langword="null"/>, a <see cref="CachedFrameSource"/>, or
+    /// random-access.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inner"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="inner"/> is a <see cref="CachedFrameSource"/> or random-access.</exception>
+    /// <exception cref="ArgumentException"><paramref name="inner"/> is a <see cref="CachedFrameSource"/> or
+    /// random-access.</exception>
     public CachedFrameSource(IFrameSource inner)
         : this(inner, options: null)
     {
@@ -137,8 +151,10 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// <summary>
     /// Creates a pure in-memory cache wrapper, optionally allowing an inner <see cref="IRandomAccessFrameSource"/>.
     /// </summary>
-    /// <param name="inner">Source to wrap. Must not be <see langword="null"/> or a <see cref="CachedFrameSource"/>.</param>
-    /// <param name="allowRandomAccessInner">When <see langword="true"/>, wrapping an <see cref="IRandomAccessFrameSource"/> is allowed.</param>
+    /// <param name="inner">Source to wrap. Must not be <see langword="null"/> or a
+    /// <see cref="CachedFrameSource"/>.</param>
+    /// <param name="allowRandomAccessInner">When <see langword="true"/>, wrapping an
+    /// <see cref="IRandomAccessFrameSource"/> is allowed.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inner"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="inner"/> is a <see cref="CachedFrameSource"/>, or an <see cref="IRandomAccessFrameSource"/> when
@@ -153,7 +169,8 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// Creates a <see cref="CachedFrameSource"/> wrapping <paramref name="inner"/> with optional
     /// <see cref="CachedFrameSourceOptions.EnableDiskSpill"/> tiered caching and disk spill.
     /// </summary>
-    /// <param name="inner">Source to wrap. Must not be <see langword="null"/> or another <see cref="CachedFrameSource"/>.</param>
+    /// <param name="inner">Source to wrap. Must not be <see langword="null"/> or another
+    /// <see cref="CachedFrameSource"/>.</param>
     /// <param name="options">Cache and spill options; <see langword="null"/> uses pure in-memory defaults.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inner"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
@@ -165,11 +182,14 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     {
     }
 
-    /// <summary>Internal constructor allowing unit tests to inject a deterministic <see cref="ISpillStorage"/> test double.</summary>
+    /// <summary>Internal constructor allowing unit tests to inject a deterministic <see cref="ISpillStorage"/> test
+    /// double.</summary>
     /// <param name="inner">Underlying frame source.</param>
     /// <param name="options">Optional cache options.</param>
-    /// <param name="spillStorageOverride">Optional spill storage override used only when <c>EnableDiskSpill</c> is true.</param>
-    internal CachedFrameSource(IFrameSource inner, CachedFrameSourceOptions? options, ISpillStorage? spillStorageOverride)
+    /// <param name="spillStorageOverride">Optional spill storage override used only when <c>EnableDiskSpill</c> is
+    /// true.</param>
+    internal CachedFrameSource(IFrameSource inner, CachedFrameSourceOptions? options,
+        ISpillStorage? spillStorageOverride)
     {
         ArgumentNullException.ThrowIfNull(inner);
         CachedFrameSourceOptions resolved = options ?? new CachedFrameSourceOptions();
@@ -220,19 +240,23 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// <summary>Whether disk spill mode was enabled on this <see cref="CachedFrameSource"/>.</summary>
     public bool EnableDiskSpill { get; }
 
-    /// <summary>Whether at least one block has spilled to temporary disk storage (<see langword="false"/> while fitting in RAM).</summary>
+    /// <summary>Whether at least one block has spilled to temporary disk storage (<see langword="false"/> while fitting
+    /// in RAM).</summary>
     public bool IsSpillingToDisk => _Store.IsSpillingToDisk;
 
-    /// <summary>Whether capture stopped at the payload/spill budget or due to a storage or allocation failure.</summary>
+    /// <summary>Whether capture stopped at the payload/spill budget or due to a storage or allocation
+    /// failure.</summary>
     public bool IsCacheCapped => _Store.IsCapped;
 
-    /// <summary>Sum of published <see cref="Frame.Data"/> lengths across all frames read through <see cref="NextFrame"/>.</summary>
+    /// <summary>Sum of published <see cref="Frame.Data"/> lengths across all frames read through
+    /// <see cref="NextFrame"/>.</summary>
     public long EstimatedPayloadBytes => _Store.TotalPayloadBytes;
 
     /// <summary>Estimated frame payload and block bytes currently resident in RAM.</summary>
     public long ResidentPayloadBytes => _Store.ResidentPayloadBytes;
 
-    /// <summary>Total serialized block bytes written to temporary disk storage (<c>0</c> while purely in RAM).</summary>
+    /// <summary>Total serialized block bytes written to temporary disk storage (<c>0</c> while purely in
+    /// RAM).</summary>
     public long SpilledBytes => _Store.SpilledBytes;
 
     /// <summary>
@@ -244,7 +268,8 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     /// <summary>Number of shared 2Q block cache hits in disk-spill mode (<c>0</c> in RAM-only mode).</summary>
     public long CacheHitCount => _Store.CacheHitCount;
 
-    /// <summary>Number of shared 2Q block cache misses served from disk in disk-spill mode (<c>0</c> in RAM-only mode).</summary>
+    /// <summary>Number of shared 2Q block cache misses served from disk in disk-spill mode (<c>0</c> in RAM-only
+    /// mode).</summary>
     public long CacheMissCount => _Store.CacheMissCount;
 
     /// <summary>Internal access to the active store for white-box diagnostics in tests.</summary>
@@ -284,7 +309,8 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         cancellationToken.ThrowIfCancellationRequested();
         _Store.ThrowIfCapped();
 
-        // Pull from the inner source outside any spill ReaderGate section so a FrameSkipped subscriber calling Dispose()
+        // Pull from the inner source outside any spill ReaderGate section so a FrameSkipped subscriber calling
+        // Dispose()
         // never self-deadlocks ReaderGate.Close(). If disposal occurred during the callback, stop cleanly without
         // mutating or spilling into the disposed store.
         Frame? frame = _Inner.NextFrame(cancellationToken);
@@ -440,7 +466,8 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         return _Store.ReadRange(first, frames, registry, _InnerRandomAccess, cancellationToken);
     }
 
-    /// <summary>Delegates to the opted-in inner random-access source when present; <see langword="null"/> otherwise.</summary>
+    /// <summary>Delegates to the opted-in inner random-access source when present; <see langword="null"/>
+    /// otherwise.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Frame? _TryInnerFrameById(FrameId id, CancellationToken cancellationToken)
     {

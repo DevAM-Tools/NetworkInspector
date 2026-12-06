@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core;
 
 /// <summary>
-/// Raises an event so that one throwing handler neither stops the others nor reaches the raiser: each handler runs in its own
+/// Raises an event so that one throwing handler neither stops the others nor reaches the raiser: each handler runs in
+/// its own
 /// <c>try</c>, and a failure becomes one Error message. Never call under a lock (a handler may take locks of its own).
 /// Stateless; thread-safe.
 /// </summary>
@@ -15,7 +17,8 @@ internal static class SafeEvents
     /// <param name="messages">Where a failing handler is reported.</param>
     /// <param name="source">Message source of the report.</param>
     /// <param name="eventName">Event name in the report, for example <c>MessageHub.Changed</c>.</param>
-    internal static void Raise(EventHandler? handlers, object sender, IMessageSink messages, string source, string eventName)
+    internal static void Raise(EventHandler? handlers, object sender, IMessageSink messages, string source,
+        string eventName)
     {
         if (handlers is null)
         {
@@ -31,7 +34,8 @@ internal static class SafeEvents
             }
             catch (Exception exception)
             {
-                messages.Emit(MessageType.Error, source, Invariant($"A handler of {eventName} failed: {SafeExceptionText.Message(exception)}"), exception);
+                messages.Emit(MessageType.Error, source, Invariant(
+                    $"A handler of {eventName} failed: {SafeExceptionText.Message(exception)}"), exception);
             }
         }
     }
@@ -44,7 +48,8 @@ internal static class SafeEvents
     /// <param name="messages">Where a failing handler is reported.</param>
     /// <param name="source">Message source of the report.</param>
     /// <param name="eventName">Event name in the report.</param>
-    internal static void Raise<T>(EventHandler<T>? handlers, object sender, T args, IMessageSink messages, string source, string eventName)
+    internal static void Raise<T>(EventHandler<T>? handlers, object sender, T args, IMessageSink messages,
+        string source, string eventName)
     {
         if (handlers is null)
         {
@@ -60,7 +65,8 @@ internal static class SafeEvents
             }
             catch (Exception exception)
             {
-                messages.Emit(MessageType.Error, source, Invariant($"A handler of {eventName} failed: {SafeExceptionText.Message(exception)}"), exception);
+                messages.Emit(MessageType.Error, source, Invariant(
+                    $"A handler of {eventName} failed: {SafeExceptionText.Message(exception)}"), exception);
             }
         }
     }
@@ -77,7 +83,8 @@ internal static class SafeExceptionText
     /// <summary>The text that stands for a message or stack trace whose getter threw.</summary>
     private const string _Unavailable = "(message unavailable)";
 
-    /// <summary>The message of <paramref name="exception"/>, or <c>(message unavailable)</c> when its getter throws.</summary>
+    /// <summary>The message of <paramref name="exception"/>, or <c>(message unavailable)</c> when its getter
+    /// throws.</summary>
     /// <param name="exception">The exception.</param>
     /// <returns>The message text.</returns>
     internal static string Message(Exception exception)
@@ -98,7 +105,8 @@ internal static class SafeExceptionText
     /// <paramref name="withStackTrace"/> each level adds its stack trace on the following lines.
     /// </summary>
     /// <param name="exception">The outermost exception.</param>
-    /// <param name="withStackTrace">Whether stack traces are added (the log file whole; the hub keeps them shortened for the
+    /// <param name="withStackTrace">Whether stack traces are added (the log file whole; the hub keeps them shortened
+    /// for the
     /// details while <c>messages.stackTraces</c> is on).</param>
     /// <returns>The description.</returns>
     internal static string Describe(Exception exception, bool withStackTrace = false)

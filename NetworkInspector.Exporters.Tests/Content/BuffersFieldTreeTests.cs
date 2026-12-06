@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Content;
 
 /// <summary>
-/// The field tree is the leading content of an export: the frame bytes and the additional buffers add packet-level records and never
-/// change a field row. Each test feeds the very same parsed packets to two exporters of one format, one with both members on and one
-/// with both off, and compares everything that is not a frame or a buffer record (DuckDB and Parquet: every field table or file, the
-/// topology, the catalog, the protocols; PBF: every block field except the frame and the buffers; JSON: every key of every packet
+/// The field tree is the leading content of an export: the frame bytes and the additional buffers add packet-level
+/// records and never
+/// change a field row. Each test feeds the very same parsed packets to two exporters of one format, one with both
+/// members on and one
+/// with both off, and compares everything that is not a frame or a buffer record (DuckDB and Parquet: every field table
+/// or file, the
+/// topology, the catalog, the protocols; PBF: every block field except the frame and the buffers; JSON: every key of
+/// every packet
 /// except the frame and the buffers; Text: every line outside the dumps).
 /// </summary>
 internal sealed class BuffersFieldTreeTests
@@ -19,7 +24,8 @@ internal sealed class BuffersFieldTreeTests
     /// <returns>The output with both members on, and the output with both off.</returns>
     private static (BufferRun On, BufferRun Off) _ExportTwice(BufferScenario scenario, TestDir? dir)
     {
-        OpenBufferExport on = BufferExportScenarios.Open(scenario, BufferMembers.Frames | BufferMembers.Buffers, dir, "on");
+        OpenBufferExport on = BufferExportScenarios.Open(scenario, BufferMembers.Frames | BufferMembers.Buffers, dir,
+            "on");
         OpenBufferExport off = BufferExportScenarios.Open(scenario, BufferMembers.None, dir, "off");
 
         // One parse serves both exporters, so they see the same packets with the same ids.
@@ -27,11 +33,14 @@ internal sealed class BuffersFieldTreeTests
         (string onPath, string onText) = on.Finish();
         (string offPath, string offText) = off.Finish();
         return (
-            new BufferRun(onPath, onText, fed.FirstPacketId, fed.Expected, fed.PacketCount, fed.PacketsWithFieldTree, on.Bytes, on.Target),
-            new BufferRun(offPath, offText, fed.FirstPacketId, fed.Expected, fed.PacketCount, fed.PacketsWithFieldTree, off.Bytes, off.Target));
+            new BufferRun(onPath, onText, fed.FirstPacketId, fed.Expected, fed.PacketCount, fed.PacketsWithFieldTree, on
+                .Bytes, on.Target),
+            new BufferRun(offPath, offText, fed.FirstPacketId, fed.Expected, fed.PacketCount, fed.PacketsWithFieldTree,
+                off.Bytes, off.Target));
     }
 
-    /// <summary>Asserts that two relations (SQL table expressions) hold the same rows: the difference is empty in both directions.</summary>
+    /// <summary>Asserts that two relations (SQL table expressions) hold the same rows: the difference is empty in both
+    /// directions.</summary>
     /// <param name="connection">The open DuckDB connection that can read both relations.</param>
     /// <param name="left">The SQL table expression of the export with the members on.</param>
     /// <param name="right">The SQL table expression of the export with the members off.</param>
@@ -39,7 +48,8 @@ internal sealed class BuffersFieldTreeTests
     /// <returns>A task that completes when the assertions have passed.</returns>
     private static async Task _AssertSameRowsAsync(DuckDBConnection connection, string left, string right, string label)
     {
-        // EXCEPT ALL keeps the duplicates: a row that one side holds twice and the other once is a difference, not a match.
+        // EXCEPT ALL keeps the duplicates: a row that one side holds twice and the other once is a difference, not a
+        // match.
         long leftOnly = DuckDbReadBack.Scalar(connection, Invariant($"SELECT COUNT(*) FROM (SELECT * FROM {left} EXCEPT ALL SELECT * FROM {right})"));
         long rightOnly = DuckDbReadBack.Scalar(connection, Invariant($"SELECT COUNT(*) FROM (SELECT * FROM {right} EXCEPT ALL SELECT * FROM {left})"));
         long leftCount = DuckDbReadBack.Scalar(connection, Invariant($"SELECT COUNT(*) FROM {left}"));
@@ -55,7 +65,8 @@ internal sealed class BuffersFieldTreeTests
     #region DuckDB and Parquet
 
     /// <summary>
-    /// Proves that the DuckDB export holds the same field tables, topology, catalog, and protocol rows with and without frames and
+    /// Proves that the DuckDB export holds the same field tables, topology, catalog, and protocol rows with and without
+    /// frames and
     /// buffers, and that the buffer table is the only addition.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -84,7 +95,8 @@ internal sealed class BuffersFieldTreeTests
         await Assert.That(tablesOff.Contains("packet_buffers")).IsFalse();
         tablesOn.Remove("packet_buffers");
         await Assert.That(tablesOn).IsEquivalentTo(tablesOff, CollectionOrdering.Matching);
-        await Assert.That(tablesOn.Count(static name => name.StartsWith("field_", StringComparison.Ordinal))).IsGreaterThan(5);
+        await Assert.That(tablesOn.Count(static name => name.StartsWith("field_", StringComparison.Ordinal))).IsGreaterThan(
+            5);
 
         // The packet rows differ by the frame column only: the other columns are the same.
         await _AssertSameRowsAsync(
@@ -96,7 +108,8 @@ internal sealed class BuffersFieldTreeTests
     }
 
     /// <summary>
-    /// Proves that the Parquet dataset holds the same field, topology, catalog, and protocol files with and without frames and
+    /// Proves that the Parquet dataset holds the same field, topology, catalog, and protocol files with and without
+    /// frames and
     /// buffers, and that the buffer file is the only addition.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -107,13 +120,15 @@ internal sealed class BuffersFieldTreeTests
         using TestDir dir = new("tree_leads_parquet");
         (BufferRun on, BufferRun off) = _ExportTwice(BufferScenario.ParquetHierarchy, dir);
 
-        // The files of the dataset: the same names on both sides, except the buffer file that only the export with buffers has.
+        // The files of the dataset: the same names on both sides, except the buffer file that only the export with
+        // buffers has.
         List<string> filesOn = _DatasetFiles(on.Path);
         List<string> filesOff = _DatasetFiles(off.Path);
         await Assert.That(filesOn.Contains("packet_buffers.parquet")).IsTrue();
         await Assert.That(filesOff.Contains("packet_buffers.parquet")).IsFalse();
         filesOn.Remove("packet_buffers.parquet");
-        await Assert.That(filesOn.Order(StringComparer.Ordinal)).IsEquivalentTo(filesOff.Order(StringComparer.Ordinal), CollectionOrdering.Matching);
+        await Assert.That(filesOn.Order(StringComparer.Ordinal)).IsEquivalentTo(filesOff.Order(StringComparer.Ordinal),
+            CollectionOrdering.Matching);
         await Assert.That(filesOn.Count(static name => name.StartsWith("fields", StringComparison.Ordinal))).IsGreaterThan(5);
 
         using DuckDBConnection connection = new("Data Source=:memory:");
@@ -136,7 +151,8 @@ internal sealed class BuffersFieldTreeTests
     /// <param name="directory">The dataset directory.</param>
     /// <returns>The path of each Parquet file relative to the directory.</returns>
     private static List<string> _DatasetFiles(string directory) =>
-        [.. Directory.GetFiles(directory, "*.parquet", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(directory, path))];
+        [.. Directory.GetFiles(directory, "*.parquet", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(
+            directory, path))];
 
     #endregion
 
@@ -165,7 +181,8 @@ internal sealed class BuffersFieldTreeTests
     }
 
     /// <summary>
-    /// Proves that the columnar PBF blocks are byte-equal with and without frames and buffers once the frame-bytes and buffers
+    /// Proves that the columnar PBF blocks are byte-equal with and without frames and buffers once the frame-bytes and
+    /// buffers
     /// columns are set aside.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -180,7 +197,8 @@ internal sealed class BuffersFieldTreeTests
         await Assert.That(blocksOn.Count).IsEqualTo(blocksOff.Count);
         for (int block = 0; block < blocksOn.Count; block++)
         {
-            // The block fields 13 (frame bytes) and 16 (buffers) are the only ones that differ; all columns, the topology, and
+            // The block fields 13 (frame bytes) and 16 (buffers) are the only ones that differ; all columns, the
+            // topology, and
             // the field columns are the same bytes.
             List<PbfField> withMembers = [.. blocksOn[block]];
             List<PbfField> fieldTree = [.. withMembers.Where(static f => f.Number is not (13 or 16))];
@@ -191,7 +209,8 @@ internal sealed class BuffersFieldTreeTests
     }
 
     /// <summary>
-    /// Proves that the standard PBF packet messages are byte-equal with and without frames and buffers once the frame-bytes and
+    /// Proves that the standard PBF packet messages are byte-equal with and without frames and buffers once the
+    /// frame-bytes and
     /// buffers fields are set aside.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -207,7 +226,8 @@ internal sealed class BuffersFieldTreeTests
         await Assert.That(packetsOn.Count).IsEqualTo(7);
         for (int packet = 0; packet < packetsOn.Count; packet++)
         {
-            // The packet fields 6 (frame bytes) and 7 (buffers) are the only ones that differ; the packet header and every field
+            // The packet fields 6 (frame bytes) and 7 (buffers) are the only ones that differ; the packet header and
+            // every field
             // record are the same bytes.
             List<PbfField> fieldTree = [.. packetsOn[packet].Where(static f => f.Number is not (6 or 7))];
             await Assert.That(packetsOn[packet].Any(static f => f.Number == 6)).IsTrue();
@@ -215,7 +235,8 @@ internal sealed class BuffersFieldTreeTests
         }
     }
 
-    /// <summary>The packet messages (the length-delimited field 5) of every block of a standard PBF file, in order.</summary>
+    /// <summary>The packet messages (the length-delimited field 5) of every block of a standard PBF file, in
+    /// order.</summary>
     /// <param name="file">The bytes of the PBF file.</param>
     /// <returns>The decoded fields of each packet message.</returns>
     private static List<List<PbfField>> _Packets(byte[] file)
@@ -230,7 +251,8 @@ internal sealed class BuffersFieldTreeTests
 
     #region JSON and Text
 
-    /// <summary>Every key of every packet object with its raw JSON text, without the frame and the buffers keys.</summary>
+    /// <summary>Every key of every packet object with its raw JSON text, without the frame and the buffers
+    /// keys.</summary>
     /// <param name="json">The JSON export, an array of packet objects.</param>
     /// <returns>One comma-joined <c>key:value</c> text per packet.</returns>
     private static List<string> _PacketsWithoutByteKeys(string json)
@@ -244,7 +266,8 @@ internal sealed class BuffersFieldTreeTests
     }
 
     /// <summary>
-    /// Proves that every packet object of the JSON export carries the same keys and values with and without frames and buffers once
+    /// Proves that every packet object of the JSON export carries the same keys and values with and without frames and
+    /// buffers once
     /// the frame and buffers keys are set aside.
     /// </summary>
     /// <param name="scenario">The JSON layout under test.</param>
@@ -260,13 +283,15 @@ internal sealed class BuffersFieldTreeTests
         List<string> withMembers = _PacketsWithoutByteKeys(on.Text);
         List<string> without = _PacketsWithoutByteKeys(off.Text);
 
-        await Assert.That(on.Text.Contains("\"buffers\":", StringComparison.Ordinal) || on.Text.Contains("\"buffers\": ", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(on.Text.Contains("\"buffers\":", StringComparison.Ordinal) || on.Text.Contains("\"buffers\": ", StringComparison
+            .Ordinal)).IsTrue();
         await Assert.That(off.Text.Contains("\"buffers\"", StringComparison.Ordinal)).IsFalse();
         await Assert.That(withMembers.Count).IsEqualTo(7);
         await Assert.That(withMembers).IsEquivalentTo(without, CollectionOrdering.Matching);
     }
 
-    /// <summary>Proves that the Text export has the same lines outside the frame and buffer dumps with and without those members.</summary>
+    /// <summary>Proves that the Text export has the same lines outside the frame and buffer dumps with and without
+    /// those members.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TextLinesOutsideTheDumpsAreTheSameWithAndWithoutFramesAndBuffers()
@@ -282,7 +307,8 @@ internal sealed class BuffersFieldTreeTests
         await Assert.That(withMembers).IsEquivalentTo(without, CollectionOrdering.Matching);
     }
 
-    /// <summary>The lines of a text export without the title and the dump lines of the frame and buffer blocks.</summary>
+    /// <summary>The lines of a text export without the title and the dump lines of the frame and buffer
+    /// blocks.</summary>
     /// <param name="text">The text export.</param>
     /// <returns>The lines that are not part of a frame or buffer dump.</returns>
     private static List<string> _LinesWithoutDumps(string text)

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -29,8 +30,10 @@ internal sealed class CommandRegistryTests
         CommandRegistry registry = new();
         _ = registry.TryFreeze(out _);
 
-        await Assert.That(() => registry.Add(TestCommands.Clean, _Ok<NoParameters>(), "Owner")).Throws<InvalidOperationException>();
-        await Assert.That(() => registry.AddTargetKind("counter", LocalText.Fixed("Counter"), "Owner")).Throws<InvalidOperationException>();
+        await Assert.That(() => registry.Add(TestCommands.Clean, _Ok<NoParameters>(), "Owner"))
+            .Throws<InvalidOperationException>();
+        await Assert.That(() => registry.AddTargetKind("counter", LocalText.Fixed("Counter"), "Owner"))
+            .Throws<InvalidOperationException>();
     }
 
     [Test]
@@ -39,7 +42,8 @@ internal sealed class CommandRegistryTests
         CommandRegistry registry = new();
         CommandDefinition<CounterAddParameters, CounterValue> broken = new("sample.counter.broken", "A broken example.", CommandKind.Change,
             examples: [new CommandExample("Wrong member", "{\"amout\":1}")]);
-        registry.Add(broken, static (parameters, _) => ValueTask.FromResult(CommandResult.Ok<CounterValue>(new(parameters.Amount))), "Owner");
+        registry.Add(broken, static (parameters, _) => ValueTask.FromResult(CommandResult.Ok<CounterValue>(new(
+            parameters.Amount))), "Owner");
 
         bool frozen = registry.TryFreeze(out string? problem);
 
@@ -109,15 +113,18 @@ internal sealed class CommandRegistryTests
         int changed = 0;
         registry.CatalogChanged += () => changed++;
 
-        bool duplicate = registry.TryAddLate([RegisteredCommand.ForPlugin(TestCommands.PluginOk, _Ok<NoParameters>(), "Plugin", "P"),
+        bool duplicate = registry.TryAddLate([RegisteredCommand.ForPlugin(TestCommands.PluginOk, _Ok<NoParameters>(),
+            "Plugin", "P"),
             RegisteredCommand.ForPlugin(TestCommands.Clean, _Ok<NoParameters>(), "Plugin", "P")], out string? problem);
-        bool added = registry.TryAddLate([RegisteredCommand.ForPlugin(TestCommands.PluginOk, _Ok<NoParameters>(), "Plugin", "P")], out _);
+        bool added = registry.TryAddLate([RegisteredCommand.ForPlugin(TestCommands.PluginOk, _Ok<NoParameters>(), "Plugin",
+            "P")], out _);
 
         await Assert.That(duplicate).IsFalse();
         await Assert.That(problem).IsEqualTo("The command test.items.clean of Plugin is registered already.");
         await Assert.That(added).IsTrue();
         await Assert.That(changed).IsEqualTo(1);
-        await Assert.That(Expect.NotNull(registry.Catalog.All.Single(static descriptor => descriptor.Name == "test.plugin.ok")).FromPlugin).IsTrue();
+        await Assert.That(Expect.NotNull(registry.Catalog.All.Single(static descriptor => descriptor.Name == "test.plugin.ok"))
+            .FromPlugin).IsTrue();
     }
 
     [Test]
@@ -174,9 +181,11 @@ internal sealed class CommandRegistryTests
     {
         CommandRegistry registry = new();
 
-        await Assert.That(() => registry.AddTargetKind("counter", LocalText.Fixed("Counter"), "Owner", resetCommand: "reset")).Throws<ArgumentException>()
+        await Assert.That(() => registry.AddTargetKind("counter", LocalText.Fixed("Counter"), "Owner", resetCommand: "reset"))
+            .Throws<ArgumentException>()
             .WithMessageMatching("The reset command 'reset' of the kind counter is not a command name.*");
-        await Assert.That(() => registry.AddTargetKind("counter", LocalText.Fixed("Counter"), "Owner", resetCommand: string.Empty)).Throws<ArgumentException>();
+        await Assert.That(() => registry.AddTargetKind("counter", LocalText.Fixed("Counter"), "Owner", resetCommand: string.Empty))
+            .Throws<ArgumentException>();
         await Assert.That(registry.TargetKindResets.Count).IsEqualTo(0);
         await Assert.That(registry.TargetKindNames.Count).IsEqualTo(0).Because("a refused declaration adds no kind");
     }

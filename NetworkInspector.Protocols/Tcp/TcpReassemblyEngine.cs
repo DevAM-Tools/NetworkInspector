@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -21,9 +22,11 @@ namespace NetworkInspector.Protocols.Tcp;
 /// by <see cref="StreamReassemblyConfig.MaxBufferSize"/>.
 /// </para>
 /// <para>
-/// <b>Lifetime:</b> a stream ends in one of three ways, so a finished connection stops holding memory: each direction is
+/// <b>Lifetime:</b> a stream ends in one of three ways, so a finished connection stops holding memory: each direction
+/// is
 /// closed by its own FIN or RST (<see cref="Close"/>), a reused address/port pair drops the whole stream
-/// (<see cref="Remove"/>), and the engine as a whole lives as long as its protocol instance (a stack swap builds a new one).
+/// (<see cref="Remove"/>), and the engine as a whole lives as long as its protocol instance (a stack swap builds a new
+/// one).
 /// </para>
 /// </summary>
 internal sealed class TcpReassemblyEngine
@@ -90,12 +93,16 @@ internal sealed class TcpReassemblyEngine
             return null;
         }
 
-        // A size the registration left unassigned is the current value of its limit (settings reassembly.*), read once for the
-        // new stream: a change applies to streams that start afterwards. One small allocation per connection, not per segment.
+        // A size the registration left unassigned is the current value of its limit (settings reassembly.*), read once
+        // for the
+        // new stream: a change applies to streams that start afterwards. One small allocation per connection, not per
+        // segment.
         config = config.WithLimits(_Stack.Limits);
 
-        // The stream id is an engine-local counter handed to stream-aware boundary detectors as their per-stream key. It is
-        // never reused for the life of the engine, so a detector that still holds state for a removed stream cannot confuse
+        // The stream id is an engine-local counter handed to stream-aware boundary detectors as their per-stream key.
+        // It is
+        // never reused for the life of the engine, so a detector that still holds state for a removed stream cannot
+        // confuse
         // it with a later one.
         TcpStreamState state = new(_NextStreamId++, protocolId, config);
         _Connections[key] = state;
@@ -103,7 +110,8 @@ internal sealed class TcpReassemblyEngine
     }
 
     /// <summary>
-    /// Finds the stream of a connection without creating it. Used by segments without payload (FIN, RST): a connection that
+    /// Finds the stream of a connection without creating it. Used by segments without payload (FIN, RST): a connection
+    /// that
     /// never carried data must not get a stream just because it ended.
     /// </summary>
     /// <param name="key">The normalized connection key.</param>
@@ -115,8 +123,10 @@ internal sealed class TcpReassemblyEngine
 
     /// <summary>
     /// Drops the stream of <paramref name="key"/>, if there is one. Called when the connection tracker started a new
-    /// connection on a reused address/port pair: the cursors and detector state of the old connection must not leak into
-    /// the new one (its first bytes would sit "behind a hole" of the old cursor until the buffer limit kills the stream).
+    /// connection on a reused address/port pair: the cursors and detector state of the old connection must not leak
+    /// into
+    /// the new one (its first bytes would sit "behind a hole" of the old cursor until the buffer limit kills the
+    /// stream).
     /// </summary>
     /// <param name="key">The normalized connection key.</param>
     internal void Remove(in TcpConnectionKey key)
@@ -166,9 +176,12 @@ internal sealed class TcpReassemblyEngine
     }
 
     /// <summary>
-    /// Closes one direction. On FIN the bytes that are still buffered in order are handed out as a final PDU; on RST they are
-    /// dropped. Returns <see langword="true"/> when <paramref name="tail"/> holds bytes to dispatch. After this call the
-    /// direction refuses every further append, so later segments of this direction fall back to the plain port dispatch.
+    /// Closes one direction. On FIN the bytes that are still buffered in order are handed out as a final PDU; on RST
+    /// they are
+    /// dropped. Returns <see langword="true"/> when <paramref name="tail"/> holds bytes to dispatch. After this call
+    /// the
+    /// direction refuses every further append, so later segments of this direction fall back to the plain port
+    /// dispatch.
     /// </summary>
     /// <param name="stream">The stream state.</param>
     /// <param name="isForward">Direction whose sender closed.</param>
@@ -195,7 +208,8 @@ internal sealed class TcpReassemblyEngine
         stream.GetBuffer(isForward).TakeLimitHit(out discardedBytes);
 
     /// <summary>
-    /// Reads and clears the bytes one direction skipped to resynchronize (see <see cref="SegmentBuffer.TakeResyncSkip"/>).
+    /// Reads and clears the bytes one direction skipped to resynchronize (see
+    /// <see cref="SegmentBuffer.TakeResyncSkip"/>).
     /// </summary>
     /// <param name="stream">The stream state.</param>
     /// <param name="isForward">Direction to read.</param>
@@ -204,10 +218,12 @@ internal sealed class TcpReassemblyEngine
         stream.GetBuffer(isForward).TakeResyncSkip();
 
     /// <summary>
-    /// Builds the per-call context for context-aware detectors. A value type, so there is no allocation on the per-segment
+    /// Builds the per-call context for context-aware detectors. A value type, so there is no allocation on the
+    /// per-segment
     /// path.
     /// </summary>
-    private static StreamDetectionContext _CreateContext(TcpStreamState stream, bool isForward, bool streamClosed) => new()
+    private static StreamDetectionContext _CreateContext(TcpStreamState stream, bool isForward, bool streamClosed) =>
+        new()
     {
         StreamId = stream.StreamId,
         ProtocolId = stream.ProtocolId,

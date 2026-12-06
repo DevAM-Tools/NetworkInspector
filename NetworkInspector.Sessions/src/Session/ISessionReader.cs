@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -58,9 +59,12 @@ public interface ISessionReader
     }
 
     /// <summary>
-    /// The failure that left the session in <see cref="SessionPhase.Faulted"/> (a restart that failed after the stack was
-    /// swapped), or <see langword="null"/> while the session is not faulted. Volatile read. While it is non-null, reads and
-    /// new work are refused with <see cref="SessionErrorCode.SessionFaulted"/> and ingest is parked; another restart or the
+    /// The failure that left the session in <see cref="SessionPhase.Faulted"/> (a restart that failed after the stack
+    /// was
+    /// swapped), or <see langword="null"/> while the session is not faulted. Volatile read. While it is non-null, reads
+    /// and
+    /// new work are refused with <see cref="SessionErrorCode.SessionFaulted"/> and ingest is parked; another restart or
+    /// the
     /// shutdown are the only ways out, and a successful restart clears it.
     /// </summary>
     SessionFailure? Fault
@@ -76,7 +80,8 @@ public interface ISessionReader
     /// can be loaded (cached stream source or random-access source). Returns <see langword="false"/>
     /// if the id is invalid, the frame cannot be re-read, or queries are disabled.
     /// </summary>
-    bool TryGetPacket(PacketId id, [NotNullWhen(true)] out Packet? packet, [NotNullWhen(false)] out SessionFailure? failure);
+    bool TryGetPacket(PacketId id, [NotNullWhen(true)] out Packet? packet, [NotNullWhen(
+        false)] out SessionFailure? failure);
 
     /// <summary>
     /// Like <see cref="TryGetPacket(PacketId, out Packet?, out SessionFailure?)"/>, but reuses the caller's
@@ -87,8 +92,10 @@ public interface ISessionReader
     /// A store hit is not possible: the session never keeps packets. When
     /// <paramref name="recycle"/> is accepted, the returned instance is that object.
     /// If the recycle attempt is rejected (for example because the packet still has an active
-    /// materialization or came from a stack of another frame registry), the re-parse falls back to a fresh allocation and
-    /// still succeeds. A recycle packet of an earlier stack of the same registry is rebound to the current one, so a buffer of
+    /// materialization or came from a stack of another frame registry), the re-parse falls back to a fresh allocation
+    /// and
+    /// still succeeds. A recycle packet of an earlier stack of the same registry is rebound to the current one, so a
+    /// buffer of
     /// packets survives a restart without a single allocation.
     /// </para>
     ///
@@ -99,25 +106,33 @@ public interface ISessionReader
     /// <see cref="MutField"/> reference — still reads it.
     /// </para>
     /// </summary>
-    bool TryGetPacket(PacketId id, Packet? recycle, [NotNullWhen(true)] out Packet? packet, [NotNullWhen(false)] out SessionFailure? failure);
+    bool TryGetPacket(PacketId id, Packet? recycle, [NotNullWhen(true)] out Packet? packet, [NotNullWhen(
+        false)] out SessionFailure? failure);
 
     /// <summary>
-    /// Parses one packet with the caller's <see cref="ParseOptions"/> (observers, a value cache, a first-protocol override, the
+    /// Parses one packet with the caller's <see cref="ParseOptions"/> (observers, a value cache, a first-protocol
+    /// override, the
     /// field-tree mode) under the session's own stack protection, and refuses options that were built for another stack
-    /// generation. This is the path for a caller that watches fields while it parses: the raw <see cref="Stack"/> property
-    /// parses without a lease (a restart can dispose the stack under the parse) and nothing validates the field ids in the
+    /// generation. This is the path for a caller that watches fields while it parses: the raw <see cref="Stack"/>
+    /// property
+    /// parses without a lease (a restart can dispose the stack under the parse) and nothing validates the field ids in
+    /// the
     /// observers (after a restart they name other fields, silently).
     ///
     /// <para>
     /// <b>Recipe:</b> take <c>StackView view = CurrentStack</c>, resolve the field ids on <c>view.Stack</c>, build the
-    /// options from them, and pass <paramref name="builtFor"/> = <c>view</c>. One integer compare against the generation of the
-    /// stack the call leases decides: a restart in between gives <see cref="SessionErrorCode.OptionsStackMismatch"/> (the
+    /// options from them, and pass <paramref name="builtFor"/> = <c>view</c>. One integer compare against the
+    /// generation of the
+    /// stack the call leases decides: a restart in between gives <see cref="SessionErrorCode.OptionsStackMismatch"/>
+    /// (the
     /// message names both generations) and the observers are not called; take the view again and rebuild the options.
     /// </para>
     ///
     /// <para>
-    /// <paramref name="options"/> carries ids and objects of one stack: <see cref="ParseOptions.Index"/> left <see langword="null"/>
-    /// is replaced by the session's packet index of the leased stack; an index or value cache of another stack inside the
+    /// <paramref name="options"/> carries ids and objects of one stack: <see cref="ParseOptions.Index"/> left
+    /// <see langword="null"/>
+    /// is replaced by the session's packet index of the leased stack; an index or value cache of another stack inside
+    /// the
     /// options is answered with <see cref="SessionErrorCode.OptionsStackMismatch"/> as well (a defined failure, not an
     /// exception). <paramref name="recycle"/> follows the rules of
     /// <see cref="TryGetPacket(PacketId, Packet?, out Packet?, out SessionFailure?)"/>.
@@ -146,44 +161,57 @@ public interface ISessionReader
 
     /// <summary>
     /// Parses the packets <paramref name="fromId"/> … <paramref name="toIdExclusive"/> − 1 with the caller's
-    /// <see cref="ParseOptions"/> and hands each to <paramref name="visitor"/> on the calling thread, in id order. This is the
-    /// pull read for consumers that parse with observers (an export of selected fields, a statistic over a few fields): the frames
-    /// are read in batches of 64 per source, the parse uses exactly the options given (a tree-free parse stays tree-free), and the
+    /// <see cref="ParseOptions"/> and hands each to <paramref name="visitor"/> on the calling thread, in id order. This
+    /// is the
+    /// pull read for consumers that parse with observers (an export of selected fields, a statistic over a few fields):
+    /// the frames
+    /// are read in batches of 64 per source, the parse uses exactly the options given (a tree-free parse stays
+    /// tree-free), and the
     /// session never pushes.
     ///
     /// <para>
     /// <b>Options and generation:</b> the same rules as
-    /// <see cref="TryGetPacket(PacketId, in ParseOptions, StackView, Packet?, out Packet?, out SessionFailure?)"/>: the options are
-    /// built on <paramref name="builtFor"/>; another generation gives <see cref="SessionErrorCode.OptionsStackMismatch"/> before the
-    /// first parse; <see cref="ParseOptions.Index"/> left <see langword="null"/> is replaced by the session's index of the leased
+    /// <see cref="TryGetPacket(PacketId, in ParseOptions, StackView, Packet?, out Packet?, out SessionFailure?)"/>: the
+    /// options are
+    /// built on <paramref name="builtFor"/>; another generation gives
+    /// <see cref="SessionErrorCode.OptionsStackMismatch"/> before the
+    /// first parse; <see cref="ParseOptions.Index"/> left <see langword="null"/> is replaced by the session's index of
+    /// the leased
     /// stack.
     /// </para>
     ///
     /// <para>
     /// <b>One call, one generation:</b> the call holds one stack lease for its whole range (as
-    /// <see cref="ReadPackets(int, Span{Packet?})"/>), so a caller reads a large range in windows (an export job uses 4 096 ids per
-    /// call) to release a retired stack soon after a restart. A restart that starts during the call ends it after the packet in
-    /// progress with <see cref="SessionErrorCode.QueriesDisabled"/>; <paramref name="visitedCount"/> says how far it got.
+    /// <see cref="ReadPackets(int, Span{Packet?})"/>), so a caller reads a large range in windows (an export job uses 4
+    /// 096 ids per
+    /// call) to release a retired stack soon after a restart. A restart that starts during the call ends it after the
+    /// packet in
+    /// progress with <see cref="SessionErrorCode.QueriesDisabled"/>; <paramref name="visitedCount"/> says how far it
+    /// got.
     /// </para>
     ///
     /// <para>
     /// <b>Refusals:</b> <see cref="SessionErrorCode.QueriesDisabled"/>, <see cref="SessionErrorCode.SessionFaulted"/>,
     /// <see cref="SessionErrorCode.OptionsStackMismatch"/>, <see cref="SessionErrorCode.PacketNotFound"/> when
     /// <paramref name="toIdExclusive"/> exceeds the published packet count (the message names the range and the count),
-    /// <see cref="SessionErrorCode.FrameUnavailable"/> when a frame cannot be re-read (the message names the id; the packets before
+    /// <see cref="SessionErrorCode.FrameUnavailable"/> when a frame cannot be re-read (the message names the id; the
+    /// packets before
     /// it were visited). A visitor that returns <see langword="false"/> ends the call successfully.
     /// </para>
     /// </summary>
     /// <param name="fromId">First packet id (inclusive), ≥ 0.</param>
-    /// <param name="toIdExclusive">End of the range (exclusive), ≥ <paramref name="fromId"/>. Equal values visit nothing.</param>
+    /// <param name="toIdExclusive">End of the range (exclusive), ≥ <paramref name="fromId"/>. Equal values visit
+    /// nothing.</param>
     /// <param name="options">The parse choices, built for <paramref name="builtFor"/>.</param>
     /// <param name="builtFor">The view the options were built on.</param>
     /// <param name="visitor">Receives each parsed packet.</param>
     /// <param name="visitedCount">Packets handed to <paramref name="visitor"/> (also on failure).</param>
     /// <param name="failure">Why the call ended early; <see langword="null"/> on success.</param>
-    /// <returns><see langword="true"/> when the whole range was visited or the visitor stopped; otherwise <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the whole range was visited or the visitor stopped; otherwise
+    /// <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="visitor"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fromId"/> is negative or <paramref name="toIdExclusive"/> is below it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fromId"/> is negative or
+    /// <paramref name="toIdExclusive"/> is below it.</exception>
     bool TryVisitPackets(
         int fromId,
         int toIdExclusive,
@@ -210,8 +238,10 @@ public interface ISessionReader
     /// Returns the number of slots actually filled. Returns 0 when queries are disabled.
     ///
     /// <para>
-    /// <b>One call, one generation:</b> the call parses on exactly one stack generation. A restart that starts during the
-    /// call leaves the remaining slots <see langword="null"/>; it never produces packets of another stack in the same buffer.
+    /// <b>One call, one generation:</b> the call parses on exactly one stack generation. A restart that starts during
+    /// the
+    /// call leaves the remaining slots <see langword="null"/>; it never produces packets of another stack in the same
+    /// buffer.
     /// A <see langword="null"/> slot inside the returned count therefore means "a restart overtook this call" (check
     /// <see cref="QueriesEnabled"/> and <see cref="Generation"/>), or that the frame could not be re-read.
     /// </para>
@@ -227,7 +257,8 @@ public interface ISessionReader
     /// </para>
     ///
     /// <para>
-    /// <b>One call, one generation:</b> see <see cref="ReadPackets(int, Span{Packet?})"/>; a restart that starts during the
+    /// <b>One call, one generation:</b> see <see cref="ReadPackets(int, Span{Packet?})"/>; a restart that starts during
+    /// the
     /// call leaves the remaining <see cref="PacketRef.Packet"/> values <see langword="null"/>.
     /// </para>
     /// </summary>
@@ -272,7 +303,8 @@ public interface ISessionReader
     ///
     /// <para>
     /// <b>One call, one generation:</b> both modes parse on exactly one stack generation per call, see
-    /// <see cref="ReadPackets(int, Span{Packet?})"/>. A matching scan that a restart overtakes ends early with the packets
+    /// <see cref="ReadPackets(int, Span{Packet?})"/>. A matching scan that a restart overtakes ends early with the
+    /// packets
     /// found so far.
     /// </para>
     /// </summary>
@@ -285,7 +317,8 @@ public interface ISessionReader
     /// <param name="failure">Receives the filter error when the filter refuses a verdict.</param>
     /// <param name="sessionFailure">
     /// Receives the session error when the listener is unknown or queries are disabled.
-    /// Exactly one of <paramref name="failure"/> and <paramref name="sessionFailure"/> is non-null when the method returns false.
+    /// Exactly one of <paramref name="failure"/> and <paramref name="sessionFailure"/> is non-null when the method
+    /// returns false.
     /// </param>
     /// <returns><see langword="true"/> when the read completed.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is undefined.</exception>
@@ -334,9 +367,13 @@ public interface ISessionReader
 
     /// <summary>
     /// The protocol stack currently bound to this session. Replaced by a restart
-    /// (<see cref="ISession.TryRestart(Func{FrameInterfaceRegistry, Stack}, out RestartReport?, out SessionFailure?)"/>). A caller that
-    /// parses with it outside the session's reads holds no protection: a stack the session owns is disposed once a restart
-    /// replaced it and the session's own reads ended, so read the property again after <c>OnStackChanged</c> and do not keep the
+    /// (<see cref="ISession.TryRestart(Func{FrameInterfaceRegistry, Stack},
+    /// out RestartReport?, out SessionFailure?)"/>).
+    /// A caller that
+    /// parses with it outside the session's reads holds no protection: a stack the session owns is disposed once a
+    /// restart
+    /// replaced it and the session's own reads ended, so read the property again after <c>OnStackChanged</c> and do not
+    /// keep the
     /// old reference. Prefer <see cref="CurrentStack"/>, which pairs the stack with its generation.
     /// </summary>
     Stack Stack
@@ -345,15 +382,24 @@ public interface ISessionReader
     }
 
     /// <summary>
-    /// The number of the stack that serves reads now: 0 for the stack the session was constructed with, plus one for every
+    /// The number of the stack that serves reads now: 0 for the stack the session was constructed with, plus one for
+    /// every
     /// stack swap. It moves at the swap, before reads are enabled again, so a caller that polls only this property and
     /// <see cref="QueriesEnabled"/> (no listener, no callback) can tell the three states of a restart apart:
     /// <list type="table">
     ///   <listheader><term>Generation / QueriesEnabled</term><description>Meaning</description></listheader>
-    ///   <item><term>N / true</term><description>Stable: everything derived from generation N is valid.</description></item>
-    ///   <item><term>N + 1 / false</term><description>A restart is in progress: the stack was swapped, packets are re-parsed,
+    ///   <item>
+    ///     <term>N / true</term>
+    ///     <description>Stable: everything derived from generation N is valid.</description>
+    ///   </item>
+    ///   <item>
+    ///     <term>N + 1 / false</term>
+    ///     <description>A restart is in progress: the stack was swapped, packets are re-parsed,
     ///   reads are refused.</description></item>
-    ///   <item><term>N + 1 / true</term><description>Done: reads serve generation N + 1; derived state of N must be rebuilt.</description></item>
+    ///   <item>
+    ///     <term>N + 1 / true</term>
+    ///     <description>Done: reads serve generation N + 1; derived state of N must be rebuilt.</description>
+    ///   </item>
     /// </list>
     /// Two restarts that a slow consumer observes in one wake-up show as a jump of two; compare for inequality with the
     /// number you hold, never assume "old + 1". Volatile read, no lock, no allocation.
@@ -364,10 +410,12 @@ public interface ISessionReader
     }
 
     /// <summary>
-    /// The current stack together with its generation, taken from one volatile load of the session's holder so the two can
+    /// The current stack together with its generation, taken from one volatile load of the session's holder so the two
+    /// can
     /// never disagree. The pair is immutable: after a restart a view taken before still names the old stack and the old
     /// number (<see cref="StackView.IsCurrent"/> then returns <see langword="false"/>). Resolve field names to ids on
-    /// <see cref="StackView.Stack"/>, keep the view next to the ids, and compare it before you use them again. No allocation.
+    /// <see cref="StackView.Stack"/>, keep the view next to the ids, and compare it before you use them again. No
+    /// allocation.
     /// </summary>
     StackView CurrentStack
     {

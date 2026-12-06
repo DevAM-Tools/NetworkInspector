@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -60,7 +61,8 @@ internal sealed class FlexRayLinkTypeFrameTests
     [Test]
     public async Task PayloadAboveTheMaximumThrows()
     {
-        await Assert.That(static () => FlexRayLinkTypeFrame.BuildFrame(false, 1, 1, 0, new byte[FlexRayLinkTypeFrame.MaxPayloadBytes + 1]))
+        await Assert.That(static () => FlexRayLinkTypeFrame.BuildFrame(false, 1, 1, 0, new byte[FlexRayLinkTypeFrame
+            .MaxPayloadBytes + 1]))
             .Throws<ArgumentOutOfRangeException>();
     }
 }

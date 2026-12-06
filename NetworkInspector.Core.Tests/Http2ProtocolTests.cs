@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -246,7 +247,8 @@ internal sealed class Http2ProtocolTests
         {
             FieldId? typeField = stack.GetFieldId("http2.frame.type");
             await Assert.That(typeField).IsNotNull();
-            bool has = packet.TryGetFieldValue(typeField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool has = packet.TryGetFieldValue(typeField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(has).IsFalse();
         }
     }

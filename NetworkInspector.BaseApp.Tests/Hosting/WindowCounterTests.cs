@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>The window counter: the number of open windows, and the end of the stop that waits for exactly the windows that were
+/// <summary>The window counter: the number of open windows, and the end of the stop that waits for exactly the windows
+/// that were
 /// connected when it began.</summary>
 public sealed class WindowCounterTests
 {
@@ -100,19 +102,24 @@ public sealed class WindowCounterTests
     {
         WindowCounter windows = new();
 
-        await Assert.That(() => windows.ConnectionUp(null!)).Throws<ArgumentNullException>(); // Null on purpose: the guard is the subject.
-        await Assert.That(() => windows.ConnectionDown(null!)).Throws<ArgumentNullException>(); // Null on purpose: the guard is the subject.
-        await Assert.That(() => windows.Closed(null!)).Throws<ArgumentNullException>(); // Null on purpose: the guard is the subject.
+        await Assert.That(() => windows.ConnectionUp(null!))
+            .Throws<ArgumentNullException>(); // Null on purpose: the guard is the subject.
+        await Assert.That(() => windows.ConnectionDown(null!))
+            .Throws<ArgumentNullException>(); // Null on purpose: the guard is the subject.
+        await Assert.That(() => windows.Closed(null!))
+            .Throws<ArgumentNullException>(); // Null on purpose: the guard is the subject.
         await Assert.That(windows.Count).IsEqualTo(0);
     }
 
     [Test]
     public async Task WindowsClosingOnManyThreadsCompleteTheEndOnce()
     {
-        // The circuits of many windows close on their own threads while the stop waits: the end completes once, after the last.
+        // The circuits of many windows close on their own threads while the stop waits: the end completes once, after
+        // the last.
         const int Circuits = 400;
         WindowCounter windows = new();
-        string[] ids = [.. Enumerable.Range(0, Circuits).Select(static index => index.ToString(CultureInfo.InvariantCulture))];
+        string[] ids = [.. Enumerable.Range(0, Circuits).Select(static index => index.ToString(CultureInfo
+            .InvariantCulture))];
         foreach (string id in ids)
         {
             windows.Opened();

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Columnar;
 
-/// <summary>Tests for <see cref="BatchByteArena"/>: the pooled byte store behind frame bytes and bytes values.</summary>
+/// <summary>Tests for <see cref="BatchByteArena"/>: the pooled byte store behind frame bytes and bytes
+/// values.</summary>
 internal sealed class BatchByteArenaTests
 {
     // One regular chunk is 1 MiB; the tests use payloads relative to it.
@@ -24,7 +26,8 @@ internal sealed class BatchByteArenaTests
         await Assert.That(_Read(arena, secondRef)).IsEquivalentTo(new byte[] { 4, 5 });
     }
 
-    /// <summary>The memory view reads back the stored bytes, wraps into an array-backed value without a copy, and is empty for no payload.</summary>
+    /// <summary>The memory view reads back the stored bytes, wraps into an array-backed value without a copy, and is
+    /// empty for no payload.</summary>
     [Test]
     public async Task MemoryViewReadsBackTheStoredBytesWithoutACopy()
     {
@@ -72,7 +75,8 @@ internal sealed class BatchByteArenaTests
         await Assert.That(_Holds(arena, secondRef, other)).IsTrue();
     }
 
-    /// <summary>A payload larger than a chunk gets a chunk of its own, and later small payloads start a new chunk.</summary>
+    /// <summary>A payload larger than a chunk gets a chunk of its own, and later small payloads start a new
+    /// chunk.</summary>
     [Test]
     public async Task OversizedPayloadGetsItsOwnChunk()
     {
@@ -150,5 +154,6 @@ internal sealed class BatchByteArenaTests
     /// <param name="reference">Location of the payload.</param>
     /// <param name="expected">The expected bytes.</param>
     /// <returns><see langword="true"/> when they are equal.</returns>
-    private static bool _Holds(BatchByteArena arena, ArenaRef reference, byte[] expected) => arena.Get(reference).SequenceEqual(expected);
+    private static bool _Holds(BatchByteArena arena, ArenaRef reference, byte[] expected) => arena.Get(reference)
+        .SequenceEqual(expected);
 }

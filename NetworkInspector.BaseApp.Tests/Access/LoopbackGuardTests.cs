@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Access;
 
-/// <summary>The loopback guard: loopback-only binding, foreign <c>Host</c> and <c>Origin</c> refused before the body, own authorities
+/// <summary>The loopback guard: loopback-only binding, foreign <c>Host</c> and <c>Origin</c> refused before the body,
+/// own authorities
 /// accepted exactly, and no allocation per request.</summary>
 public sealed class LoopbackGuardTests
 {
@@ -37,7 +39,8 @@ public sealed class LoopbackGuardTests
     {
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
-        IServerAddressesFeature addresses = sample.App.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
+        IServerAddressesFeature addresses = sample.App.Services.GetRequiredService<IServer>().Features
+            .Get<IServerAddressesFeature>()!;
         await Assert.That(addresses.Addresses.Count).IsGreaterThan(0);
         foreach (string address in addresses.Addresses)
         {
@@ -48,7 +51,8 @@ public sealed class LoopbackGuardTests
         long before = counter.Read();
         int port = sample.App.Address.Port;
 
-        // The body of 1,000 bytes is announced and never sent: an answer within the wait proves the check ran before the body.
+        // The body of 1,000 bytes is announced and never sent: an answer within the wait proves the check ran before
+        // the body.
         int foreignHost = await RawHttp.StatusAsync(port, _CounterAddHead("evil.example", null));
         int foreignOrigin = await RawHttp.StatusAsync(port, _CounterAddHead(Invariant($"127.0.0.1:{port}"), "http://evil.example"));
 

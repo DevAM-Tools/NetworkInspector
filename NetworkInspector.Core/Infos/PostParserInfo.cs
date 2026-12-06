@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Infos;
 
@@ -21,8 +22,10 @@ namespace NetworkInspector.Core.Infos;
 /// thread-safety contract as for normal parsers applies — no additional locking is introduced.
 /// </para>
 /// </summary>
-/// <param name="Id">Unique post-parser identifier. Reflects registration order; used as tie-breaker in build-time sort.</param>
-/// <param name="Priority">Execution priority. Lower values run first; default is 0. Equal-priority post-parsers run in registration order.</param>
+/// <param name="Id">Unique post-parser identifier. Reflects registration order; used as tie-breaker in build-time
+/// sort.</param>
+/// <param name="Priority">Execution priority. Lower values run first; default is 0. Equal-priority post-parsers run in
+/// registration order.</param>
 /// <param name="ProtocolId">Protocol that owns this post-parser.</param>
 /// <param name="Description">Optional description text.</param>
 public sealed record PostParserInfo(

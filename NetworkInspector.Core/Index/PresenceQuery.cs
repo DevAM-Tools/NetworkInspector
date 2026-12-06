@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -11,8 +12,10 @@ namespace NetworkInspector.Core.Index;
 /// very first operation on a fresh query (i.e. before any <c>Select*</c>/<c>Or*</c>). This makes
 /// <c>index.Query().AndProtocol(p).AndField(f)</c> behave the same as
 /// <c>index.Query().SelectProtocol(p).AndField(f)</c>. After the first call a result exists
-/// (it may still be empty) and subsequent <c>And*</c> calls perform a real intersection. A <c>Select*</c> call always starts
-/// the query again and discards the result built so far, so <c>Select*(a).Select*(b)</c> is the same as <c>Select*(b)</c>.
+/// (it may still be empty) and subsequent <c>And*</c> calls perform a real intersection. A <c>Select*</c> call always
+/// starts
+/// the query again and discards the result built so far, so <c>Select*(a).Select*(b)</c> is the same as
+/// <c>Select*(b)</c>.
 /// </para>
 /// <para>
 /// <c>OrField</c>/<c>OrGroup</c>/<c>OrProtocol</c> always perform a union with the current
@@ -43,7 +46,8 @@ public ref struct PresenceQuery
     #region Configuration and state
 
     /// <summary>
-    /// The index whose bitmaps are queried. Concrete <see cref="PacketIndex"/> (not <see cref="IPacketIndexReader"/>) so bitmap
+    /// The index whose bitmaps are queried. Concrete <see cref="PacketIndex"/> (not <see cref="IPacketIndexReader"/>)
+    /// so bitmap
     /// lookups can inline. Partial / mock readers that implement <see cref="IPacketIndexReader"/> still call through
     /// <see cref="PacketIndex.Query"/> when they wrap a real index.
     /// </summary>
@@ -61,7 +65,8 @@ public ref struct PresenceQuery
     // Nullable distinguishes "unset" from Empty (default struct); do not use IsEmpty for phase.
 
     /// <summary>
-    /// The result of phase 1: a live view over an index-owned bitmap (or <see cref="ReadOnlyRoaringBitmap.Empty"/> after an
+    /// The result of phase 1: a live view over an index-owned bitmap (or <see cref="ReadOnlyRoaringBitmap.Empty"/>
+    /// after an
     /// ANDNOT without a prior result). <see langword="null"/> in phase 0 and in phase 2.
     /// </summary>
     private ReadOnlyRoaringBitmap? _InitialResult;
@@ -72,10 +77,12 @@ public ref struct PresenceQuery
     /// </summary>
     private RoaringBitmap? _MutableResult;
 
-    /// <summary>Whether a first operation ran (phase 1 or 2). Distinguishes "no selection yet" from an empty result.</summary>
+    /// <summary>Whether a first operation ran (phase 1 or 2). Distinguishes "no selection yet" from an empty
+    /// result.</summary>
     private bool _HasResult;
 
-    /// <summary>Creates a presence query against the given packet index. Created through <see cref="PacketIndex.Query"/>.</summary>
+    /// <summary>Creates a presence query against the given packet index. Created through
+    /// <see cref="PacketIndex.Query"/>.</summary>
     /// <param name="index">The index whose bitmaps are queried.</param>
     /// <exception cref="ArgumentNullException"><paramref name="index"/> is <see langword="null"/>.</exception>
     internal PresenceQuery(PacketIndex index)
@@ -91,10 +98,12 @@ public ref struct PresenceQuery
 
     #region Select (initial set)
 
-    /// <summary>Starts a new result with the packets that contain a specific protocol; a result built so far is discarded.</summary>
+    /// <summary>Starts a new result with the packets that contain a specific protocol; a result built so far is
+    /// discarded.</summary>
     /// <param name="protocolId">Protocol ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery SelectProtocol(ProtocolId protocolId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveProtocolBitmap(protocolId);
@@ -102,10 +111,12 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>Starts a new result with the packets that contain a specific index group; a result built so far is discarded.</summary>
+    /// <summary>Starts a new result with the packets that contain a specific index group; a result built so far is
+    /// discarded.</summary>
     /// <param name="groupId">Index group ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery SelectGroup(IndexGroupId groupId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveGroupBitmap(groupId);
@@ -119,7 +130,8 @@ public ref struct PresenceQuery
     /// </summary>
     /// <param name="fieldId">Field ID of the index's own stack. A field without an index group selects nothing.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's
+    /// stack.</exception>
     public PresenceQuery SelectField(FieldId fieldId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveFieldBitmap(fieldId);
@@ -131,10 +143,12 @@ public ref struct PresenceQuery
 
     #region AND
 
-    /// <summary>ANDs with packets containing a specific protocol. The first operation of a query acts as a select.</summary>
+    /// <summary>ANDs with packets containing a specific protocol. The first operation of a query acts as a
+    /// select.</summary>
     /// <param name="protocolId">Protocol ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery AndProtocol(ProtocolId protocolId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveProtocolBitmap(protocolId);
@@ -142,10 +156,12 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>ANDs with packets containing a specific index group. The first operation of a query acts as a select.</summary>
+    /// <summary>ANDs with packets containing a specific index group. The first operation of a query acts as a
+    /// select.</summary>
     /// <param name="groupId">Index group ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery AndGroup(IndexGroupId groupId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveGroupBitmap(groupId);
@@ -153,10 +169,12 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>Intersects with the whole index group. A sibling field can also set its bit. The first operation selects the group.</summary>
+    /// <summary>Intersects with the whole index group. A sibling field can also set its bit. The first operation
+    /// selects the group.</summary>
     /// <param name="fieldId">Field ID of the index's own stack. A field without an index group matches nothing.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's
+    /// stack.</exception>
     public PresenceQuery AndField(FieldId fieldId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveFieldBitmap(fieldId);
@@ -171,7 +189,8 @@ public ref struct PresenceQuery
     /// <summary>ORs with packets containing a specific protocol.</summary>
     /// <param name="protocolId">Protocol ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery OrProtocol(ProtocolId protocolId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveProtocolBitmap(protocolId);
@@ -182,7 +201,8 @@ public ref struct PresenceQuery
     /// <summary>ORs with packets containing a specific index group.</summary>
     /// <param name="groupId">Index group ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery OrGroup(IndexGroupId groupId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveGroupBitmap(groupId);
@@ -193,7 +213,8 @@ public ref struct PresenceQuery
     /// <summary>Adds packets from the field's entire index group.</summary>
     /// <param name="fieldId">Field ID of the index's own stack. A field without an index group adds nothing.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's
+    /// stack.</exception>
     public PresenceQuery OrField(FieldId fieldId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveFieldBitmap(fieldId);
@@ -205,10 +226,12 @@ public ref struct PresenceQuery
 
     #region ANDNOT (difference)
 
-    /// <summary>Removes packets containing a specific protocol from the result. Without a prior result the result is empty.</summary>
+    /// <summary>Removes packets containing a specific protocol from the result. Without a prior result the result is
+    /// empty.</summary>
     /// <param name="protocolId">Protocol ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery AndNotProtocol(ProtocolId protocolId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveProtocolBitmap(protocolId);
@@ -216,10 +239,12 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>Removes packets containing a specific index group from the result. Without a prior result the result is empty.</summary>
+    /// <summary>Removes packets containing a specific index group from the result. Without a prior result the result is
+    /// empty.</summary>
     /// <param name="groupId">Index group ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery AndNotGroup(IndexGroupId groupId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveGroupBitmap(groupId);
@@ -227,10 +252,12 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>Removes the entire index group. For exact field negation, inspect candidate packets before excluding them.</summary>
+    /// <summary>Removes the entire index group. For exact field negation, inspect candidate packets before excluding
+    /// them.</summary>
     /// <param name="fieldId">Field ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's
+    /// stack.</exception>
     public PresenceQuery AndNotField(FieldId fieldId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveFieldBitmap(fieldId);
@@ -242,10 +269,12 @@ public ref struct PresenceQuery
 
     #region XOR (symmetric difference)
 
-    /// <summary>XORs with packets containing a specific protocol. Without a prior result this acts as a select.</summary>
+    /// <summary>XORs with packets containing a specific protocol. Without a prior result this acts as a
+    /// select.</summary>
     /// <param name="protocolId">Protocol ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery XorProtocol(ProtocolId protocolId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveProtocolBitmap(protocolId);
@@ -253,10 +282,12 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>XORs with packets containing a specific index group. Without a prior result this acts as a select.</summary>
+    /// <summary>XORs with packets containing a specific index group. Without a prior result this acts as a
+    /// select.</summary>
     /// <param name="groupId">Index group ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the
+    /// index.</exception>
     public PresenceQuery XorGroup(IndexGroupId groupId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveGroupBitmap(groupId);
@@ -264,10 +295,12 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>XAdds packets from the field's entire index group. Without a prior result this acts as a select.</summary>
+    /// <summary>XAdds packets from the field's entire index group. Without a prior result this acts as a
+    /// select.</summary>
     /// <param name="fieldId">Field ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's
+    /// stack.</exception>
     public PresenceQuery XorField(FieldId fieldId)
     {
         ReadOnlyRoaringBitmap bitmap = _ResolveFieldBitmap(fieldId);
@@ -304,7 +337,8 @@ public ref struct PresenceQuery
     /// packets committed later (preferred while capture is running); after chained operations it is a snapshot.
     /// </summary>
     /// <param name="packetId">Packet id to test.</param>
-    /// <returns><see langword="true"/> when the packet is in the result; <see langword="false"/> when no selection was made.</returns>
+    /// <returns><see langword="true"/> when the packet is in the result; <see langword="false"/> when no selection was
+    /// made.</returns>
     public readonly bool Contains(uint packetId)
     {
         if (_MutableResult is not null)
@@ -377,7 +411,8 @@ public ref struct PresenceQuery
     /// <summary>Looks up the bitmap of a protocol in the index.</summary>
     /// <param name="protocolId">Protocol ID of the index's own stack.</param>
     /// <returns>The live index bitmap of the protocol.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="protocolId"/> is out of range for the
+    /// index.</exception>
     private ReadOnlyRoaringBitmap _ResolveProtocolBitmap(ProtocolId protocolId)
     {
         if (_Index.TryGetProtocolBitmap(protocolId, out ReadOnlyRoaringBitmap bitmap))
@@ -394,7 +429,8 @@ public ref struct PresenceQuery
     /// <summary>Looks up the bitmap of an index group in the index.</summary>
     /// <param name="groupId">Index group ID of the index's own stack.</param>
     /// <returns>The live index bitmap of the group.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the index.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="groupId"/> is out of range for the
+    /// index.</exception>
     private ReadOnlyRoaringBitmap _ResolveGroupBitmap(IndexGroupId groupId)
     {
         if (_Index.TryGetGroupBitmap(groupId, out ReadOnlyRoaringBitmap bitmap))
@@ -410,8 +446,10 @@ public ref struct PresenceQuery
 
     /// <summary>Looks up the bitmap of a field in the index through the field's index group.</summary>
     /// <param name="fieldId">Field ID of the index's own stack.</param>
-    /// <returns>The live index bitmap of the field's group; <see cref="ReadOnlyRoaringBitmap.Empty"/> for a field without a group.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
+    /// <returns>The live index bitmap of the field's group; <see cref="ReadOnlyRoaringBitmap.Empty"/> for a field
+    /// without a group.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's
+    /// stack.</exception>
     private ReadOnlyRoaringBitmap _ResolveFieldBitmap(FieldId fieldId)
     {
         if (_Index.TryGetFieldBitmap(fieldId, out ReadOnlyRoaringBitmap bitmap))
@@ -419,7 +457,8 @@ public ref struct PresenceQuery
             return bitmap;
         }
 
-        // TryGetFieldBitmap reports false both for a field ID out of range and for a valid field without an index group.
+        // TryGetFieldBitmap reports false both for a field ID out of range and for a valid field without an index
+        // group.
         // GetFieldBitmap tells them apart: it returns the empty bitmap for the second case and throws the descriptive
         // ArgumentOutOfRangeException for the first.
         return _Index.GetFieldBitmap(fieldId);
@@ -458,7 +497,8 @@ public ref struct PresenceQuery
     // appended to (see the type remarks).
 
     /// <summary>
-    /// Applies a select: the result becomes <paramref name="bitmap"/> whatever the query held before. A result built so far,
+    /// Applies a select: the result becomes <paramref name="bitmap"/> whatever the query held before. A result built so
+    /// far,
     /// including its private mutable copy, is dropped, so a select always starts the query again.
     /// </summary>
     /// <param name="bitmap">The index bitmap that becomes the result; held by reference, no copy.</param>
@@ -470,7 +510,8 @@ public ref struct PresenceQuery
     }
 
     /// <summary>
-    /// Applies an AND: the first operation of a fresh query stores <paramref name="bitmap"/> as the result (it acts as a select), every
+    /// Applies an AND: the first operation of a fresh query stores <paramref name="bitmap"/> as the result (it acts as
+    /// a select), every
     /// later one intersects the result with it.
     /// </summary>
     /// <param name="bitmap">The index bitmap to select or intersect with.</param>
@@ -508,7 +549,8 @@ public ref struct PresenceQuery
     }
 
     /// <summary>
-    /// Applies an ANDNOT: without a prior result the result becomes empty (nothing to remove from), otherwise the values of
+    /// Applies an ANDNOT: without a prior result the result becomes empty (nothing to remove from), otherwise the
+    /// values of
     /// <paramref name="bitmap"/> are removed from the result.
     /// </summary>
     /// <param name="bitmap">The index bitmap whose values are removed.</param>

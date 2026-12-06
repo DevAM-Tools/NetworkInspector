@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Turns a nullable value that a test knows is present into a non-null value, failing the test with a clear message instead of
+/// Turns a nullable value that a test knows is present into a non-null value, failing the test with a clear message
+/// instead of
 /// a null reference. It replaces the null-forgiving operator in tests. Stateless; thread-safe.
 /// </summary>
 internal static class Expect

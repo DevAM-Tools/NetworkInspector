@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Values;
 /// Shortens untrusted input that a failure message quotes. Stateless and thread-safe.
 /// </summary>
 /// <remarks>
-/// Security: parse input comes from users, files, and remote clients and ends up in logs and terminals. Threat: forged log
+/// Security: parse input comes from users, files, and remote clients and ends up in logs and terminals. Threat: forged
+/// log
 /// lines and terminal control sequences, and messages that grow with the input. Mitigation: at most 32 characters, each
 /// control character replaced by U+FFFD, an ellipsis when cut. Rejected: quoting as given. Residual risk: none beyond a
 /// shortened quote. Sync: NetworkInspector.Limits/Utility/TableUnit.cs _Quote (same rule).
@@ -21,7 +23,8 @@ internal static class InputQuote
     /// <summary>Returns the quotable form of <paramref name="text"/>.</summary>
     /// <param name="text">The refused input; any length, any characters.</param>
     /// <returns>At most 32 characters without control characters, followed by an ellipsis when cut.</returns>
-    /// <remarks>Cost: one string of at most 33 characters; the work is bounded by the quote, not by the input.</remarks>
+    /// <remarks>Cost: one string of at most 33 characters; the work is bounded by the quote, not by the
+    /// input.</remarks>
     internal static string Of(ReadOnlySpan<char> text)
     {
         // Copy at most the quoted prefix into a stack buffer and replace every control character on the way, so a line

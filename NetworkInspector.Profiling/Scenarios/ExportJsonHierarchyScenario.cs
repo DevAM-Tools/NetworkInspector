@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix with a field tree and writes every packet as JSON with its complete tree (default style) — today's only JSON shape.
+/// Parses the export mix with a field tree and writes every packet as JSON with its complete tree (default style) —
+/// today's only JSON shape.
 /// <para>
 /// <b>Hot path:</b> the build-mode parse and the tree walk of <see cref="Exporters.Json.JsonExporter"/>.
 /// </para>

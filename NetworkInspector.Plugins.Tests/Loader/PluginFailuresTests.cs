@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -26,11 +27,14 @@ internal sealed class PluginFailuresTests
     [Test]
     public async Task DescribeRefusesNull()
     {
-        await Assert.That(() => PluginFailures.Describe(null!)).Throws<ArgumentNullException>(); // deliberate null: proves the guard
+        await Assert.That(() => PluginFailures.Describe(null!))
+            .Throws<ArgumentNullException>(); // deliberate null: proves the guard
     }
 
-    /// <summary>Control characters of a foreign message are escaped, so the description stays one line: a break between two
-    /// words, a control character first, and a carriage return with a tab at the end. Catches a plugin that forges log lines.</summary>
+    /// <summary>Control characters of a foreign message are escaped, so the description stays one line: a break between
+    /// two
+    /// words, a control character first, and a carriage return with a tab at the end. Catches a plugin that forges log
+    /// lines.</summary>
     [Test]
     [Arguments("a\nb", "InvalidOperationException: a\\u000Ab")]
     [Arguments("\u0007bell", "InvalidOperationException: \\u0007bell")]

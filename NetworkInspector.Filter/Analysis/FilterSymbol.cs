@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Analysis;
 
@@ -28,7 +29,8 @@ internal enum FilterSymbolKind : byte
 /// deals with <see cref="FieldId"/> arrays; a canonical field produces a one-element array. The
 /// arrays are shared by every emitted closure and must never be mutated.
 /// </para>
-/// <para><b>Thread-safety:</b> immutable after construction (provided the shared arrays are not modified), so it can be shared freely.</para>
+/// <para><b>Thread-safety:</b> immutable after construction (provided the shared arrays are not modified), so it can be
+/// shared freely.</para>
 /// </summary>
 internal sealed class FilterSymbol
 {
@@ -93,7 +95,8 @@ internal sealed class FilterSymbol
 
     /// <summary>
     /// Index group of a canonical field, or <see cref="IndexGroupId.Invalid"/>. Always invalid for protocol and alias
-    /// symbols: an alias spans several fields that may sit in different groups, so presence pruning looks up each member
+    /// symbols: an alias spans several fields that may sit in different groups, so presence pruning looks up each
+    /// member
     /// field instead.
     /// </summary>
     public IndexGroupId IndexGroup { get; }

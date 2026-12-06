@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format.Headers;
 
@@ -16,8 +17,10 @@ namespace NetworkInspector.Sources.Blf.Format.Headers;
 ///   [12..16) ObjectType — identifies the object kind (CAN, Ethernet, etc.)
 /// </summary>
 /// <remarks>
-/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of a
-/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value type.
+/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of
+/// a
+/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value
+/// type.
 /// </remarks>
 internal readonly partial struct BlfBlockHeader
 {
@@ -28,7 +31,8 @@ internal readonly partial struct BlfBlockHeader
     }
 
     /// <summary>
-    /// Total header size in bytes (block header + log object header). For a LOG_CONTAINER the BLF writer of this product
+    /// Total header size in bytes (block header + log object header). For a LOG_CONTAINER the BLF writer of this
+    /// product
     /// stores 16 (the block header alone); the 16-byte container header then starts at this offset. Untrusted: readers
     /// clamp it to at least 16 when they compute the skip distance.
     /// </summary>
@@ -69,7 +73,8 @@ internal readonly partial struct BlfBlockHeader
     /// <summary>Header size in bytes.</summary>
     internal const int Size = 16;
 
-    /// <summary>Decodes the 16-byte block header; <see langword="false"/> with a default value when fewer bytes are present.</summary>
+    /// <summary>Decodes the 16-byte block header; <see langword="false"/> with a default value when fewer bytes are
+    /// present.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryParse(ReadOnlySpan<byte> source, out BlfBlockHeader value)
     {

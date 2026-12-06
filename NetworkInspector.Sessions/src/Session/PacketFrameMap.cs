@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -103,7 +104,8 @@ internal sealed class PacketFrameMap
 
     #region Public API
 
-    /// <summary>Appends the mapping of packet <paramref name="packetIndex"/>, which must equal <see cref="Count"/>. Single writer.</summary>
+    /// <summary>Appends the mapping of packet <paramref name="packetIndex"/>, which must equal <see cref="Count"/>.
+    /// Single writer.</summary>
     /// <exception cref="InvalidOperationException"><paramref name="packetIndex"/> is not the next index.</exception>
     internal void Record(int packetIndex, FrameId frameId, FrameSourceId sourceId)
     {
@@ -198,7 +200,8 @@ internal sealed class PacketFrameMap
             }
             else if (frame <= _LastFrames[slot])
             {
-                // The source stepped back or repeated an id: a residual would be negative, so the group is raw. This keeps
+                // The source stepped back or repeated an id: a residual would be negative, so the group is raw. This
+                // keeps
                 // every input exact; real captures never take this branch.
                 raw = true;
             }
@@ -261,7 +264,8 @@ internal sealed class PacketFrameMap
     }
 
     /// <summary>
-    /// Lane <paramref name="lane"/> of the sealed group <paramref name="group"/> through the per-thread cache: the first
+    /// Lane <paramref name="lane"/> of the sealed group <paramref name="group"/> through the per-thread cache: the
+    /// first
     /// touch decodes one lane, the second consecutive touch decodes the whole group, later touches are an array load.
     /// Sealed groups never change, so a cached copy stays exact. The two-touch rule keeps a random single lookup cheap
     /// (one lane decoded, no 64-lane decode) while a reader that walks packets in order decodes each group once; the
@@ -325,7 +329,8 @@ internal sealed class PacketFrameMap
         }
     }
 
-    /// <summary>Decodes lane <paramref name="lane"/> of the sealed group <paramref name="group"/> as a packed mapping.</summary>
+    /// <summary>Decodes lane <paramref name="lane"/> of the sealed group <paramref name="group"/> as a packed
+    /// mapping.</summary>
     private long _ReadSealed(int group, int lane)
     {
         long info = _GroupInfo.Get(group);
@@ -346,7 +351,8 @@ internal sealed class PacketFrameMap
         int slot = (int)BitPlanes.Extract(slotPlanes, lane);
         ulong same = BitPlanes.EqualMask(slotPlanes, (ulong)slot) & BitPlanes.InclusivePrefixMask(lane);
         Session.UnpackFrameMapping(unchecked((long)words[slot]), out FrameId baseFrame, out FrameSourceId sourceId);
-        long frame = baseFrame.Value + BitOperations.PopCount(same) - 1 + (long)BitPlanes.PrefixSum(residualPlanes, same);
+        long frame = baseFrame.Value + BitOperations.PopCount(same) - 1 + (long)BitPlanes.PrefixSum(residualPlanes,
+            same);
         return Session.PackFrameMapping((int)frame, sourceId);
     }
 

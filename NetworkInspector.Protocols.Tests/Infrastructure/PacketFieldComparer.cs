@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -29,7 +30,8 @@ internal static class PacketFieldComparer
         List<(FieldId Id, FieldValue Value)> fields = new(count);
         foreach (Field field in packet.IterFieldsDfs(materialize: true))
         {
-            // Lazy texts stay unevaluated: the readers race on their first evaluation, which the in-repository LazyString
+            // Lazy texts stay unevaluated: the readers race on their first evaluation, which the in-repository
+            // LazyString
             // makes safe (compare-exchange publication).
             fields.Add((field.FieldId, field.Value));
         }
@@ -49,7 +51,8 @@ internal static class PacketFieldComparer
         await Assert.That(actual.FieldCount(materialize: true)).IsEqualTo(expected.FieldCount);
 
         // Compared position by position, not by looking the field id up: some fields occur several times in one packet
-        // (one tcp.segment per contributing packet, one SACK edge per block), and a lookup by id would always return the
+        // (one tcp.segment per contributing packet, one SACK edge per block), and a lookup by id would always return
+        // the
         // first occurrence and report a false mismatch for the others. Two dissects of the same bytes must also produce
         // the fields in the same order, which this comparison checks as well.
         List<(FieldId Id, FieldValue Value)> actualFields = _CollectFields(actual);
@@ -68,7 +71,8 @@ internal static class PacketFieldComparer
     }
 
     /// <summary>
-    /// Collects the fields of a packet in depth-first order. A separate synchronous method because the field enumerator is a
+    /// Collects the fields of a packet in depth-first order. A separate synchronous method because the field enumerator
+    /// is a
     /// ref struct, which cannot be held across the awaits of the assertions.
     /// </summary>
     private static List<(FieldId Id, FieldValue Value)> _CollectFields(Packet packet)
@@ -130,7 +134,8 @@ internal static class PacketFieldComparer
             FieldType.Bytes => left.Data.TryGetAsBytes(out ReadOnlyMemory<byte> lb)
                 && right.Data.TryGetAsBytes(out ReadOnlyMemory<byte> rb)
                 && lb.Span.SequenceEqual(rb.Span),
-            _ => left.ToString(null, CultureInfo.InvariantCulture) == right.ToString(null, CultureInfo.InvariantCulture),
+            _ => left.ToString(null, CultureInfo.InvariantCulture) == right.ToString(null, CultureInfo
+                .InvariantCulture),
         };
     }
 }

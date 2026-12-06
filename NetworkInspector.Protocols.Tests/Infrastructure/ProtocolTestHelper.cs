@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -28,7 +29,8 @@ internal static class ProtocolTestHelper
     /// then parses <paramref name="frameData"/> as if it were a captured frame
     /// with the given <paramref name="linkType"/>.
     /// </summary>
-    /// <returns>A tuple of the built <see cref="Stack"/> (caller must dispose) and the parsed <see cref="Packet"/>.</returns>
+    /// <returns>A tuple of the built <see cref="Stack"/> (caller must dispose) and the parsed
+    /// <see cref="Packet"/>.</returns>
     internal static (Stack Stack, Packet Packet) BuildAndParse(
         byte[] frameData,
         LinkType linkType = LinkType.Ethernet)
@@ -170,15 +172,18 @@ internal static class ProtocolTestHelper
     }
 
     /// <summary>
-    /// Asserts that an F64 field exists and its value is within <paramref name="tolerance"/> of <paramref name="expected"/>.
+    /// Asserts that an F64 field exists and its value is within <paramref name="tolerance"/> of
+    /// <paramref name="expected"/>.
     /// Useful for RTT and timing fields where floating-point precision may vary.
     /// </summary>
-    internal static async Task AssertF64FieldApprox(Stack stack, Packet packet, string fieldName, double expected, double tolerance)
+    internal static async Task AssertF64FieldApprox(Stack stack, Packet packet, string fieldName, double expected,
+        double tolerance)
     {
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
 
-        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsTrue().Because(Invariant($"Packet must contain field '{fieldName}'"));
 
         bool ok = value.Data.TryGetAsF64(out double actual);
@@ -302,7 +307,8 @@ internal static class ProtocolTestHelper
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
 
-        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsTrue().Because(Invariant($"Packet must contain field '{fieldName}'"));
 
         bool ok = value.Data.TryGetAsBool(out bool actual);
@@ -318,7 +324,8 @@ internal static class ProtocolTestHelper
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
 
-        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsTrue().Because(Invariant($"Packet must contain field '{fieldName}'"));
 
         bool ok = value.Data.TryGetAsString(out string? actual);
@@ -329,7 +336,8 @@ internal static class ProtocolTestHelper
     /// <summary>
     /// Asserts that a String field exists and its value contains <paramref name="expectedSubstring"/>.
     /// </summary>
-    internal static async Task AssertStringFieldContains(Stack stack, Packet packet, string fieldName, string expectedSubstring)
+    internal static async Task AssertStringFieldContains(Stack stack, Packet packet, string fieldName,
+        string expectedSubstring)
     {
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
@@ -350,12 +358,14 @@ internal static class ProtocolTestHelper
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
 
-        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsTrue().Because(Invariant($"Packet must contain field '{fieldName}'"));
 
         bool ok = value.Data.TryGetAsMacAddress(out MacAddress actual);
         await Assert.That(ok).IsTrue().Because(Invariant($"Field '{fieldName}' must be MacAddress"));
-        await Assert.That(actual.ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(expected).Because(Invariant($"Field '{fieldName}'"));
+        await Assert.That(actual.ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(expected).Because(Invariant(
+            $"Field '{fieldName}'"));
     }
 
     /// <summary>
@@ -366,12 +376,14 @@ internal static class ProtocolTestHelper
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
 
-        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsTrue().Because(Invariant($"Packet must contain field '{fieldName}'"));
 
         bool ok = value.Data.TryGetAsIPv4(out IPv4Address actual);
         await Assert.That(ok).IsTrue().Because(Invariant($"Field '{fieldName}' must be IPv4Address"));
-        await Assert.That(actual.ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(expected).Because(Invariant($"Field '{fieldName}'"));
+        await Assert.That(actual.ToString(null, CultureInfo.InvariantCulture)).IsEqualTo(expected).Because(Invariant(
+            $"Field '{fieldName}'"));
     }
 
     /// <summary>
@@ -382,7 +394,8 @@ internal static class ProtocolTestHelper
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
 
-        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsTrue().Because(Invariant($"Packet must contain field '{fieldName}'"));
 
         bool ok = value.Data.TryGetAsIPv6(out IPv6Address actual);
@@ -400,7 +413,8 @@ internal static class ProtocolTestHelper
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
 
-        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId!.Value, out FieldValue value,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsTrue().Because(Invariant($"Packet must contain field '{fieldName}'"));
 
         bool ok = value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> actual);
@@ -416,7 +430,8 @@ internal static class ProtocolTestHelper
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
 
-        bool found = packet.TryGetFieldValue(fieldId!.Value, out _, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId!.Value, out _,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsTrue().Because(Invariant($"Packet must contain field '{fieldName}'"));
     }
 
@@ -432,7 +447,8 @@ internal static class ProtocolTestHelper
             return;
         }
 
-        bool found = packet.TryGetFieldValue(fieldId.Value, out _, materialize: true); // materialize: true — include lazy fields in assertion
+        bool found = packet.TryGetFieldValue(fieldId.Value, out _,
+            materialize: true); // materialize: true — include lazy fields in assertion
         await Assert.That(found).IsFalse().Because(Invariant($"Packet must NOT contain field '{fieldName}'"));
     }
 
@@ -453,7 +469,8 @@ internal static class ProtocolTestHelper
     /// Custom text is stored on the field tree node (<see cref="FieldBody.CustomText"/>)
     /// by protocols via <c>AppendWithCustomText</c>, not on the <see cref="FieldValue"/>.
     /// </summary>
-    internal static async Task AssertDisplayText(Stack stack, Packet packet, string fieldName, string expectedDisplayText)
+    internal static async Task AssertDisplayText(Stack stack, Packet packet, string fieldName,
+        string expectedDisplayText)
     {
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));
@@ -469,7 +486,8 @@ internal static class ProtocolTestHelper
     /// Asserts that the custom display text of a field contains the expected substring.
     /// Useful when the exact display text format may vary.
     /// </summary>
-    internal static async Task AssertDisplayTextContains(Stack stack, Packet packet, string fieldName, string expectedSubstring)
+    internal static async Task AssertDisplayTextContains(Stack stack, Packet packet, string fieldName,
+        string expectedSubstring)
     {
         FieldId? fieldId = stack.GetFieldId(fieldName);
         await Assert.That(fieldId).IsNotNull().Because(Invariant($"Field '{fieldName}' must be registered"));

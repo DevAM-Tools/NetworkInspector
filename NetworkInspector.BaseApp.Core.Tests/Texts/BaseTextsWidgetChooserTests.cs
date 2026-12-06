@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
-/// <summary>The texts of the dashboard's widget chooser in English and German: the count beside its icon, its tooltip for one and for
+/// <summary>The texts of the dashboard's widget chooser in English and German: the count beside its icon, its tooltip
+/// for one and for
 /// more widgets, the reason it is disabled, and the word read for the shown mark.</summary>
 public sealed class BaseTextsWidgetChooserTests
 {

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -62,7 +63,8 @@ internal sealed class SettingNamesTests
     [Test]
     public async Task AnInvalidSettingNameIsReportedByTheSettingsErrorThatNamesIt()
     {
-        InvalidNameSettingsException exception = Assert.Throws<InvalidNameSettingsException>(() => Setting.Bool("1bad", "Flag", "test", true));
+        InvalidNameSettingsException exception = Assert.Throws<InvalidNameSettingsException>(() => Setting.Bool("1bad", "Flag",
+            "test", true));
 
         await Assert.That(exception.Name).IsEqualTo("1bad");
         await Assert.That(exception.Message).Contains("1bad");
@@ -83,7 +85,8 @@ internal sealed class SettingNamesTests
     [Test]
     public async Task AnInvalidGroupNameIsReportedByTheSettingsErrorThatNamesTheGroup()
     {
-        InvalidNameSettingsException exception = Assert.Throws<InvalidNameSettingsException>(() => Setting.Bool("test.flag", "Flag", "Bad Group", true));
+        InvalidNameSettingsException exception = Assert.Throws<InvalidNameSettingsException>(() => Setting.Bool("test.flag", "Flag",
+            "Bad Group", true));
 
         await Assert.That(exception.Name).IsEqualTo("Bad Group");
         await Assert.That(exception.Message).Contains("Bad Group");

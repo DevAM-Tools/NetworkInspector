@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -147,7 +148,8 @@ internal sealed class SampleFrameWriterTests
     [Test]
     public async Task TcpFrameHasTheDocumentedLayout()
     {
-        byte[] frame = SampleFrameWriter.WriteTcp(counter: 9, gear: 1, speed: 2, tcpPort: 41234, sequence: 0xFFFFFFF0, sourcePort: 50123);
+        byte[] frame = SampleFrameWriter.WriteTcp(counter: 9, gear: 1, speed: 2, tcpPort: 41234, sequence: 0xFFFFFFF0,
+            sourcePort: 50123);
 
         await Assert.That(frame.Length).IsEqualTo(68);
         await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(16))).IsEqualTo((ushort)54);

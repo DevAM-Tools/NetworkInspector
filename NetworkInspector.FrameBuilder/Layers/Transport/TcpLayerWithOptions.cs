@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -25,7 +26,8 @@ public readonly struct TcpLayerWithOptions :
     private const int _ChecksumOffset = 16;
 
     /// <summary>Maximum total TCP header size (data offset 15 × 4).</summary>
-    /// <remarks>FACT: the 4-bit Data Offset counts 32-bit words, so 15 × 4 = 60 bytes is the largest header (RFC 9293 §3.1).</remarks>
+    /// <remarks>FACT: the 4-bit Data Offset counts 32-bit words, so 15 × 4 = 60 bytes is the largest header (RFC 9293
+    /// §3.1).</remarks>
     private const int _MaxHeaderSize = 60;
 
     /// <summary>Source port written big-endian into bytes 0–1.</summary>
@@ -167,7 +169,8 @@ public readonly struct TcpLayerWithOptions :
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.InnerChecksum;
@@ -175,7 +178,8 @@ public readonly struct TcpLayerWithOptions :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         if (phase != FixPhase.InnerChecksum)
         {

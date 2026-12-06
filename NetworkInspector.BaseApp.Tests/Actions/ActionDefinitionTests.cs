@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Actions;
 
-/// <summary>Actions as the base, the application, and plugins define them: the order and the owners for a subject, a second
+/// <summary>Actions as the base, the application, and plugins define them: the order and the owners for a subject, a
+/// second
 /// definition of an id, an undeclared subject kind, and a command that does not exist.</summary>
-/// <remarks>Host effect: contained. The sample runs in process on a loopback port the system picks; the plugins load from the copies of
+/// <remarks>Host effect: contained. The sample runs in process on a loopback port the system picks; the plugins load
+/// from the copies of
 /// their folders in the build output.</remarks>
 [Category("Slow")] // Slow by design: starts the web host in process and loads plugins.
 public sealed class ActionDefinitionTests
@@ -23,9 +26,11 @@ public sealed class ActionDefinitionTests
     /// <summary>The <c>--set</c> arguments that load the plugins of one copied folder.</summary>
     /// <param name="folder">The folder name below <c>TestPlugins</c>.</param>
     /// <returns>The arguments.</returns>
-    private static string[] _Plugins(string folder) => ["--set", TestPluginFolders.PathsOverride(TestPluginFolders.Of(folder))];
+    private static string[] _Plugins(string folder) => ["--set", TestPluginFolders.PathsOverride(TestPluginFolders.Of(
+        folder))];
 
-    /// <summary>Builds the sample with <paramref name="configure"/> and runs it until it ends; a refused start ends at once.</summary>
+    /// <summary>Builds the sample with <paramref name="configure"/> and runs it until it ends; a refused start ends at
+    /// once.</summary>
     /// <param name="configure">The extra configuration.</param>
     /// <returns>The exit code and standard error.</returns>
     private static async Task<(int Code, string Error)> _RunRefusedAsync(Action<BaseApplicationBuilder> configure)
@@ -34,7 +39,8 @@ public sealed class ActionDefinitionTests
         BaseApp app = InProcessSample.Build(folder.Combine("s"), configure);
         StringWriter output = new();
         StringWriter error = new();
-        HostSeams seams = new(TextWriter.Synchronized(output), TextWriter.Synchronized(error), TextReader.Null, new NoBrowser(), TimeProvider.System,
+        HostSeams seams = new(TextWriter.Synchronized(output), TextWriter.Synchronized(error), TextReader.Null,
+            new NoBrowser(), TimeProvider.System,
             OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, null);
         using CancellationTokenSource stop = new(TimeSpan.FromSeconds(30));
         int code = await Task.Run(() => app.RunAsync(seams, stop.Token));
@@ -45,7 +51,8 @@ public sealed class ActionDefinitionTests
     /// <param name="sample">The sample.</param>
     /// <param name="name">The unique name.</param>
     /// <returns>The row.</returns>
-    private static PluginRow _Row(InProcessSample sample, string name) => sample.Composition.Plugins.Rows().Single(row => row.Name == name);
+    private static PluginRow _Row(InProcessSample sample, string name) => sample.Composition.Plugins.Rows().Single(
+        row => row.Name == name);
 
     /// <summary>The value of the <c>counter</c> member of an action's parameters.</summary>
     /// <param name="parameters">The parameters as JSON text.</param>
@@ -64,7 +71,8 @@ public sealed class ActionDefinitionTests
     [Property("Card", "TEST-ACTION-DEFINE")]
     public async Task SampleActionComesBeforeThePluginActionEachWithOwnerAndCounter()
     {
-        // The sample plugin loads from the sample's own plugin folder in the build output. The base's action without a subject kind,
+        // The sample plugin loads from the sample's own plugin folder in the build output. The base's action without a
+        // subject kind,
         // base.jobs.clearEnded, must never show for a counter, and actions.list must name it with owner Base.
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
@@ -75,9 +83,12 @@ public sealed class ActionDefinitionTests
         JsonElement clearEnded = listed.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray()
             .Single(static row => row.GetProperty("id").GetString() == "base.jobs.clearEnded");
 
-        await Assert.That(actions.Select(static action => action.Definition.Id)).IsEquivalentTo(["sample.counter.reset", "sample.plugin.greet"], CollectionOrdering.Matching);
-        await Assert.That(actions.Select(static action => action.Owner)).IsEquivalentTo(["Sample Application", "Sample plugin"], CollectionOrdering.Matching);
-        await Assert.That(actions.Select(static action => _CounterOf(action.Parameters) ?? "missing")).IsEquivalentTo(["1", "1"]);
+        await Assert.That(actions.Select(static action => action.Definition.Id)).IsEquivalentTo(["sample.counter.reset", "sample.plugin.greet"],
+            CollectionOrdering.Matching);
+        await Assert.That(actions.Select(static action => action.Owner)).IsEquivalentTo(["Sample Application", "Sample plugin"], CollectionOrdering
+            .Matching);
+        await Assert.That(actions.Select(static action => _CounterOf(action.Parameters) ?? "missing")).IsEquivalentTo(["1",
+            "1"]);
         await Assert.That(reset.Definition.Label.Resolve(sample.Composition.Texts, "en")).IsEqualTo("Reset to 0");
         await Assert.That(reset.Definition.Icon).IsEqualTo(Icons.Rotate);
         await Assert.That(reset.Definition.Tooltip.Resolve(sample.Composition.Texts, "en")).IsEqualTo("Reset this counter to 0");
@@ -97,7 +108,8 @@ public sealed class ActionDefinitionTests
         await using InProcessSample sample = await InProcessSample.StartAsync(arguments: _Plugins("AgentTestPlugin"));
         await sample.AcceptLicensesAsync();
 
-        // The sample's own plugin loads too (its greeting is a second action for counters): only the reset matters here.
+        // The sample's own plugin loads too (its greeting is a second action for counters): only the reset matters
+        // here.
         PluginRow duplicate = _Row(sample, _DuplicatePlugin);
         SubjectAction[] resets = [.. sample.Composition.Actions.ForSubject(_CounterOne)
             .Where(static action => action.Definition.Id == "sample.counter.reset")];
@@ -115,7 +127,8 @@ public sealed class ActionDefinitionTests
         await Assert.That(reset.Owner).IsEqualTo("Sample Application");
         await Assert.That(ran.Ok).IsTrue().Because(ran.Error?.Message ?? string.Empty);
         await Assert.That(pluginCommand.Error?.Code).IsEqualTo(CommandErrorCode.UnknownCommand);
-        await Assert.That(sample.Composition.Actions.Read(null).Any(static entry => entry.Definition.Id == "testplugins.duplicateaction.other")).IsFalse();
+        await Assert.That(sample.Composition.Actions.Read(null).Any(static entry => entry.Definition.Id == "testplugins.duplicateaction.other"))
+            .IsFalse();
         await Assert.That(sample.Composition.Actions.IsDeclared("duplicatething")).IsFalse();
     }
 
@@ -123,7 +136,8 @@ public sealed class ActionDefinitionTests
     [Property("Card", "TEST-ACTION-DEFINE-DUPLICATE")]
     public async Task ActionNamingAMissingCommandRefusesTheStartNamingTheCommand()
     {
-        (int code, string error) = await _RunRefusedAsync(static builder => builder.Actions.AddAction(new ActionDefinition("sample.counter.nothing",
+        (int code, string error) = await _RunRefusedAsync(static builder => builder.Actions.AddAction(
+            new ActionDefinition("sample.counter.nothing",
             LocalText.Fixed("Nothing"), null, LocalText.Fixed("Runs nothing"), "counter", "sample.counter.nosuch", static _ => "{}")));
 
         await Assert.That(code).IsEqualTo(ExitCodes.Failed);
@@ -134,7 +148,8 @@ public sealed class ActionDefinitionTests
     [Property("Card", "TEST-ACTION-SUBJECT-UNKNOWN")]
     public async Task ApplicationActionForAnUndeclaredKindRefusesTheStart()
     {
-        (int code, string error) = await _RunRefusedAsync(static builder => builder.Actions.AddAction(new ActionDefinition("sample.nosuch.reset",
+        (int code, string error) = await _RunRefusedAsync(static builder => builder.Actions.AddAction(
+            new ActionDefinition("sample.nosuch.reset",
             LocalText.Fixed("Reset"), null, LocalText.Fixed("Resets"), "nosuch", SampleCommands.CounterReset.Name, static _ => "{}")));
 
         await Assert.That(code).IsEqualTo(ExitCodes.Failed);
@@ -152,7 +167,8 @@ public sealed class ActionDefinitionTests
         IReadOnlyList<SubjectAction> first = sample.Composition.Actions.ForSubject(new Subject("nosuch", "1"));
         IReadOnlyList<SubjectAction> second = sample.Composition.Actions.ForSubject(new Subject("nosuch", "2"));
         MessageEntry[] warnings = [.. MessageReads.ReadAll(sample.Composition.Messages)
-            .Where(static message => message.Type == MessageType.Warning && message.Text.Contains("nosuch", StringComparison.Ordinal))];
+            .Where(static message => message.Type == MessageType.Warning && message.Text.Contains("nosuch", StringComparison
+                .Ordinal))];
 
         await Assert.That(unknown.State).IsEqualTo(PluginState.Failed);
         await Assert.That(unknown.Reason).Contains("Subject kind nosuch is not declared.");
@@ -170,7 +186,8 @@ public sealed class ActionDefinitionTests
             SampleApplication.CreateIdentity());
         SampleApplication.Configure(builder);
 
-        ArgumentException refused = (await Assert.That(() => builder.Actions.AddSubjectKind("job", LocalText.Fixed("Job"))).Throws<ArgumentException>())!;
+        ArgumentException refused = (await Assert.That(() => builder.Actions.AddSubjectKind("job", LocalText.Fixed("Job")))
+            .Throws<ArgumentException>())!;
 
         await Assert.That(refused.Message).Contains("job");
         await Assert.That(refused.Message).Contains("Sample Application");

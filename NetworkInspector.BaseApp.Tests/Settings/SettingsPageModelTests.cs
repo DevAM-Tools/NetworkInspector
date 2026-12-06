@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Settings;
 
-/// <summary>The pure model of the Settings page: group rules, order, limit parts per owner, search, counts, the hint, the description
+/// <summary>The pure model of the Settings page: group rules, order, limit parts per owner, search, counts, the hint,
+/// the description
 /// tooltip and its range, the guide texts, and the display of limit values.</summary>
 public sealed class SettingsPageModelTests
 {
@@ -24,7 +26,8 @@ public sealed class SettingsPageModelTests
         SettingRow plugin = _Row("sampleplugin.greeting", "sampleplugin", "Sample plugin", "Sample plugin");
         SettingRow second = _Row("sample.greeting", "sample", "Sample", "Sample Application");
 
-        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([plugin, plain, baseLimit, appLimit, second], string.Empty,
+        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([plugin, plain, baseLimit, appLimit, second],
+            string.Empty,
             static owner => owner == "Sample plugin" ? owner : null, "Limits", "Base");
 
         await Assert.That(groups.Select(static group => group.Key)).IsEquivalentTo(["appearance", "sample", "limits", "plugin:Sample plugin"],
@@ -45,7 +48,8 @@ public sealed class SettingsPageModelTests
         SettingRow theme = _Row("ui.theme", "appearance", "Appearance", "Base");
         SettingRow other = _Row("log.level", "log", "Log", "Base");
 
-        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([theme, other], search, static _ => null, "Limits", "Base");
+        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([theme, other], search, static _ => null, "Limits",
+            "Base");
 
         await Assert.That(groups.Count).IsEqualTo(1);
         await Assert.That(groups[0].Rows.Single().Key).IsEqualTo("ui.theme");
@@ -54,7 +58,8 @@ public sealed class SettingsPageModelTests
     [Test]
     public async Task EmptySearchShowsEveryRow()
     {
-        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([_Row("a.x", "a", "A", "Base"), _Row("b.x", "b", "B", "Base")], "  ",
+        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([_Row("a.x", "a", "A", "Base"), _Row("b.x", "b", "B", "Base")],
+            "  ",
             static _ => null, "Limits", "Base");
 
         await Assert.That(groups.Sum(static group => group.Rows.Count)).IsEqualTo(2);
@@ -69,7 +74,8 @@ public sealed class SettingsPageModelTests
         await Assert.That(SettingsPageModel.Edited([clean])).IsEqualTo(0);
         await Assert.That(SettingsPageModel.Edited([clean, edited])).IsEqualTo(1);
         await Assert.That(SettingsPageModel.Edited([edited, edited with { Key = "a.z" }])).IsEqualTo(2);
-        await Assert.That(SettingsPageModel.Build([clean, edited], string.Empty, static _ => null, "Limits", "Base")[0].Edited).IsEqualTo(1);
+        await Assert.That(SettingsPageModel.Build([clean, edited], string.Empty, static _ => null, "Limits", "Base")[0].Edited)
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -99,7 +105,8 @@ public sealed class SettingsPageModelTests
         SettingRow pluginSetting = _Row("aplugin.greeting", "aplugin", "A", "A plugin");
         SettingRow secondBase = _Row("commands.logEntries", "commands", "Commands", "Base", _Count);
 
-        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([pluginB, appLimit, baseLimit, pluginA, pluginSetting, secondBase],
+        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([pluginB, appLimit, baseLimit, pluginA,
+            pluginSetting, secondBase],
             string.Empty, static owner => owner.EndsWith(" plugin", StringComparison.Ordinal) ? owner : null, "Limits", "Basis");
         SettingsGroupView limits = groups.Single(static group => group.Key == SettingsPageModel.LimitsKey);
         SettingsGroupView plugin = groups.Single(static group => group.Key == "plugin:A plugin");
@@ -110,7 +117,8 @@ public sealed class SettingsPageModelTests
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(limits.Rows.Select(static row => row.Key)).IsEquivalentTo(
             ["messages.entries", "commands.logEntries", "sample.max", "aplugin.max", "bplugin.max"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(plugin.Rows.Select(static row => row.Key)).IsEquivalentTo(["aplugin.greeting"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(plugin.Rows.Select(static row => row.Key)).IsEquivalentTo(["aplugin.greeting"], TUnit.Assertions.Enums
+            .CollectionOrdering.Matching);
         await Assert.That(plugin.Sections.Single().Title).IsNull();
         await Assert.That(groups.Any(static group => group.Key == "plugin:b plugin")).IsFalse().Because("a plugin with only limits has no group");
     }
@@ -121,11 +129,13 @@ public sealed class SettingsPageModelTests
         SettingRow plain = _Row("ui.theme", "appearance", "Appearance", "Base");
         SettingRow baseLimit = _Row("messages.entries", "messages", "Messages", "Base", _Count);
 
-        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([plain, baseLimit], string.Empty, static _ => null, "Limits", "Base");
+        IReadOnlyList<SettingsGroupView> groups = SettingsPageModel.Build([plain, baseLimit], string.Empty, static _ =>
+            null, "Limits", "Base");
 
         await Assert.That(groups[0].Sections.Count).IsEqualTo(1);
         await Assert.That(groups[0].Sections[0].Title).IsNull();
-        await Assert.That(groups[0].Sections[0].Rows).IsEquivalentTo(groups[0].Rows, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(groups[0].Sections[0].Rows).IsEquivalentTo(groups[0].Rows, TUnit.Assertions.Enums
+            .CollectionOrdering.Matching);
         await Assert.That(groups[1].Sections.Select(static section => section.Title ?? "(none)")).IsEquivalentTo(["Base"],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
@@ -133,8 +143,10 @@ public sealed class SettingsPageModelTests
     [Test]
     public async Task BuildRefusesMissingTitles()
     {
-        await Assert.That(() => SettingsPageModel.Build([], string.Empty, static _ => null, null!, "Base")).Throws<ArgumentNullException>();
-        await Assert.That(() => SettingsPageModel.Build([], string.Empty, static _ => null, "Limits", null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => SettingsPageModel.Build([], string.Empty, static _ => null, null!, "Base"))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => SettingsPageModel.Build([], string.Empty, static _ => null, "Limits", null!))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -152,7 +164,8 @@ public sealed class SettingsPageModelTests
     [Test]
     public async Task HintNamesGroupsOrHitsInSingularAndPlural()
     {
-        IReadOnlyList<SettingsGroupView> one = SettingsPageModel.Build([_Row("a.x", "a", "A", "Base")], string.Empty, static _ => null, "Limits", "Base");
+        IReadOnlyList<SettingsGroupView> one = SettingsPageModel.Build([_Row("a.x", "a", "A", "Base")], string.Empty, static _ =>
+            null, "Limits", "Base");
         IReadOnlyList<SettingsGroupView> two = SettingsPageModel.Build(
             [_Row("a.x", "a", "A", "Base"), _Row("a.y", "a", "A", "Base"), _Row("b.x", "b", "B", "Base")], string.Empty, static _ => null, "Limits", "Base");
 
@@ -267,7 +280,10 @@ public sealed class SettingsPageModelTests
     /// <param name="owner">The owner.</param>
     /// <param name="limit">The limit facts, or null.</param>
     /// <returns>The row.</returns>
-    private static SettingRow _Row(string key, string group, string groupName, string owner, LimitRowFacts? limit = null) =>
+    private static SettingRow _Row(string key, string group, string groupName, string owner, LimitRowFacts? limit =
+        null) =>
         new(key, key == "ui.theme" ? "Theme" : key, key == "ui.theme" ? "Dark or light colors." : "A setting.", group, groupName, owner,
-            SettingScopeId.Application, limit is null ? "String" : "Limit", "v", "v", null, SettingRowState.Default, null, null, limit);
+            SettingScopeId.Application, limit is null
+                ? "String"
+                : "Limit", "v", "v", null, SettingRowState.Default, null, null, limit);
 }

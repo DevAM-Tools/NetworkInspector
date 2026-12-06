@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -31,7 +32,8 @@ namespace NetworkInspector.FrameBuilder;
 /// callers who want to author single segments manually.
 /// </para>
 /// </remarks>
-public readonly struct SomeIpTpLayer : IFixPhaseParticipant, IStatelessLayer, IPayloadLayer, IPseudoHeaderIndependent, IFragmentable
+public readonly struct SomeIpTpLayer : IFixPhaseParticipant, IStatelessLayer, IPayloadLayer, IPseudoHeaderIndependent,
+    IFragmentable
 {
     #region Header fields
 
@@ -64,7 +66,8 @@ public readonly struct SomeIpTpLayer : IFixPhaseParticipant, IStatelessLayer, IP
     /// <summary>Interface version written at header offset 13.</summary>
     private readonly byte _InterfaceVersion;
 
-    /// <summary>Message type written at header offset 14; always has <see cref="SomeIpMessageType.TpFlag"/> set.</summary>
+    /// <summary>Message type written at header offset 14; always has <see cref="SomeIpMessageType.TpFlag"/>
+    /// set.</summary>
     private readonly byte _MessageType;
 
     /// <summary>Return code written at header offset 15 (0 = OK).</summary>
@@ -154,7 +157,8 @@ public readonly struct SomeIpTpLayer : IFixPhaseParticipant, IStatelessLayer, IP
         BinaryPrimitives.WriteUInt32BigEndian(dst.Slice(SomeIpHeader.Size, 4), _TpWord);
     }
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length;
@@ -162,7 +166,8 @@ public readonly struct SomeIpTpLayer : IFixPhaseParticipant, IStatelessLayer, IP
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         if (phase != FixPhase.Length)
         {
@@ -215,7 +220,8 @@ public readonly struct SomeIpTpLayer : IFixPhaseParticipant, IStatelessLayer, IP
     /// re-runs over each emitted segment.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset, bool moreFragments)
+    public void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset,
+        bool moreFragments)
     {
         _ = myLength; // Repatched by FixPhase.Length.
         // Segment offset is in 16-byte units; the upper 28 bits of the TP word

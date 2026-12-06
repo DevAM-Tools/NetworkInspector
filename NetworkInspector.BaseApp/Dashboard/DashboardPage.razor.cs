@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Dashboard;
 
-/// <summary>The dashboard page of an application: one row of widget columns with width shares, the longest prefix that fits the
-/// window (one column below the tablet band, 744 layout px), the widget chooser in the top row at every width, the add control, the
-/// dashboard menu (layout transfer: Export to file, Copy layout, Import from file, Paste layout, Undo import; and Reset), and the
+/// <summary>The dashboard page of an application: one row of widget columns with width shares, the longest prefix that
+/// fits the
+/// window (one column below the tablet band, 744 layout px), the widget chooser in the top row at every width, the add
+/// control, the
+/// dashboard menu (layout transfer: Export to file, Copy layout, Import from file, Paste layout, Undo import; and
+/// Reset), and the
 /// arranging gestures (header drag, move buttons, divider drag, arrow keys, and double click). Not
 /// meant for direct use: the page registry routes it (public because a Razor component cannot be internal).</summary>
 /// <remarks>Shared state is the layout part, changed only by commands with origin Ui and followed through
-/// <see cref="UiStateStore.Watch{T}"/> (at most ten refreshes per second). Per-window view state (width, UI scale, phone, the
-/// front widget, the phone pick, the chooser's list) is no command and is not shared. Thread safety: the watch and the catalog event arrive on any
+/// <see cref="UiStateStore.Watch{T}"/> (at most ten refreshes per second). Per-window view state (width, UI scale,
+/// phone, the
+/// front widget, the phone pick, the chooser's list) is no command and is not shared. Thread safety: the watch and the
+/// catalog event arrive on any
 /// thread and re-enter the circuit through <c>InvokeAsync</c>.</remarks>
 public partial class DashboardPage : IAsyncDisposable, IDashboardInput
 {
@@ -22,7 +28,9 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
     /// <summary>The dashboard menu popover.</summary>
     private const string _MenuId = "dash-menu";
 
-    /// <summary>The widget chooser's popover. Sync: <c>data-popover-trigger</c> of the chooser in DashboardPage.razor and the UI tests
+    /// <summary>
+    /// The widget chooser's popover. Sync: <c>data-popover-trigger</c> of the chooser in DashboardPage.razor and the UI
+    /// tests
     /// (<c>data-test=dash-chooser</c>, <c>data-popover=dash-chooser</c>).</summary>
     private const string _ChooserId = "dash-chooser";
 
@@ -88,7 +96,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
     /// <summary>The chooser's list while its popover is open.</summary>
     private ElementReference _ChooserMenu;
 
-    /// <summary>Whether the arrow keys of the open chooser list were started (once per opening: each opening renders a new list).</summary>
+    /// <summary>Whether the arrow keys of the open chooser list were started (once per opening: each opening renders a
+    /// new list).</summary>
     private bool _ChooserKeys;
 
     /// <summary>Whether the first measure arrived (until then no column renders).</summary>
@@ -112,8 +121,10 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
     /// <summary>A widget this window added: it becomes the front widget when the window would hide it.</summary>
     private WidgetId? _Added;
 
-    /// <summary>The layout this window's last import published, or null: Undo import shows while the shared layout is still this
-    /// very value (any later change of the dashboard publishes a new value, and the core ends its Undo with it).</summary>
+    /// <summary>The layout this window's last import published, or null: Undo import shows while the shared layout is
+    /// still this
+    /// very value (any later change of the dashboard publishes a new value, and the core ends its Undo with
+    /// it).</summary>
     private DashboardLayout? _Imported;
 
     /// <summary>The layout watch.</summary>
@@ -146,11 +157,13 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
     private IEnumerable<WidgetRegistration> _Types =>
         _Web.Widgets.All.OrderBy(registration => _TitleOf(registration.Type), StringComparer.CurrentCultureIgnoreCase);
 
-    /// <summary>The widgets the chooser counts and lists: the shown and the hidden ones. A column whose type is not loaded (a missing
+    /// <summary>The widgets the chooser counts and lists: the shown and the hidden ones. A column whose type is not
+    /// loaded (a missing
     /// plugin) is in neither: it cannot be shown, so it is not offered.</summary>
     private int _Total => _Shown.Visible.Count + _Shown.Hidden.Count;
 
-    /// <summary>The chooser's accessible name and tooltip: how many widgets show of how many, or why it does nothing.</summary>
+    /// <summary>The chooser's accessible name and tooltip: how many widgets show of how many, or why it does
+    /// nothing.</summary>
     private string _ChooserTip => _Total == 0
         ? _T.NoWidgets
         : _T.ChooserTip(_Shown.Visible.Count, _Total);
@@ -173,7 +186,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
 
         await _Cancel.CancelAsync().ConfigureAwait(true);
 
-        // The module's dispose before the bridge reference: no call can arrive on a disposed reference (each in its own try).
+        // The module's dispose before the bridge reference: no call can arrive on a disposed reference (each in its own
+        // try).
         await _TryAsync(_Handle, static handle => handle.InvokeVoidAsync("dispose")).ConfigureAwait(true);
         await _TryAsync(_Handle, static handle => handle.DisposeAsync()).ConfigureAwait(true);
         await _TryAsync(_Module, static module => module.DisposeAsync()).ConfigureAwait(true);
@@ -199,7 +213,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
     /// <inheritdoc/>
     async Task IDashboardInput.MoveAsync(WidgetId widget, WidgetId target, bool after)
     {
-        // Both ids must be columns of the current layout; the target index counts in the order without the moved column.
+        // Both ids must be columns of the current layout; the target index counts in the order without the moved
+        // column.
         int from = _IndexOf(widget);
         int at = _IndexOf(target);
         if (from < 0 || at < 0 || from == at)
@@ -220,7 +235,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
             return;
         }
 
-        _ = await _Commands.RunAsync(DashboardCommands.Move.Name, Invariant($"{{\"widget\":{widget.Value},\"index\":{index}}}")).ConfigureAwait(true);
+        _ = await _Commands.RunAsync(DashboardCommands.Move.Name, Invariant($"{{\"widget\":{widget.Value},\"index\":{index}}}")).ConfigureAwait(
+            true);
     }
 
     /// <inheritdoc/>
@@ -260,7 +276,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         await _StartChooserKeysAsync().ConfigureAwait(true);
     }
 
-    /// <summary>Starts following the layout, the catalog, and the popovers, and starts the module that measures the dashboard.</summary>
+    /// <summary>Starts following the layout, the catalog, and the popovers, and starts the module that measures the
+    /// dashboard.</summary>
     /// <returns>A task.</returns>
     private async Task _StartAsync()
     {
@@ -278,9 +295,12 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
             }
 
             _Bridge = DotNetObjectReference.Create(new DashboardBridge(this));
-            _Handle = await _Module.InvokeAsync<IJSObjectReference>("observe", _Cancel.Token, _Root, _Bridge).ConfigureAwait(true);
+            _Handle = await _Module.InvokeAsync<IJSObjectReference>("observe", _Cancel.Token, _Root, _Bridge).ConfigureAwait(
+                true);
         }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or OperationCanceledException)
+        catch (Exception exception) when (exception is JSDisconnectedException
+            or TaskCanceledException
+            or OperationCanceledException)
         {
             // The window closed during the start: nothing to observe.
         }
@@ -300,7 +320,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         StateHasChanged();
     }
 
-    /// <summary>Computes this window's view and the chooser's entries; a widget this window added becomes the front widget when it
+    /// <summary>Computes this window's view and the chooser's entries; a widget this window added becomes the front
+    /// widget when it
     /// would be hidden.</summary>
     private void _Recompute()
     {
@@ -319,10 +340,12 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         _Choices = DashboardView.Choices(_Shown);
     }
 
-    /// <summary>A type known to the core with a view here; else null (its columns stay in the layout, hidden).</summary>
+    /// <summary>A type known to the core with a view here; else null (its columns stay in the layout,
+    /// hidden).</summary>
     /// <param name="typeId">The type id.</param>
     /// <returns>The type, or null.</returns>
-    private WidgetType? _Find(string typeId) => _Composition.Widgets.TryGet(typeId, out WidgetType? type) && _Web.Widgets.TryGet(typeId, out _)
+    private WidgetType? _Find(string typeId) => _Composition.Widgets.TryGet(typeId, out WidgetType? type) && _Web
+        .Widgets.TryGet(typeId, out _)
         ? type
         : null;
 
@@ -381,11 +404,15 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         ? _TitleOf(type)
         : column.TypeId;
 
-    /// <summary>The top row's tools, built per render in the window language: Add widget and the Dashboard menu, each a toggle of
-    /// the popover of its id (pressed while it is open). Sync: the UI tests (data-tool=dash-add, dash-menu; data-popover).</summary>
+    /// <summary>The top row's tools, built per render in the window language: Add widget and the Dashboard menu, each a
+    /// toggle of
+    /// the popover of its id (pressed while it is open).
+    /// Sync: the UI tests (data-tool=dash-add, dash-menu; data-popover).
+    /// </summary>
     private IReadOnlyList<Tool> _Tools =>
     [
-        new(_AddId, _T.AddWidget, Icons.Add, _T.AddWidget, () => _ToggleAsync(_AddId), state: () => new ToolState(Pressed: _Popovers.IsOpen(_AddId))),
+        new(_AddId, _T.AddWidget, Icons.Add, _T.AddWidget, () => _ToggleAsync(_AddId), state: () => new ToolState(
+            Pressed: _Popovers.IsOpen(_AddId))),
         new(_MenuId, _T.DashboardMenu, Icons.More, _T.DashboardMenu, () => _ToggleAsync(_MenuId),
             state: () => new ToolState(Pressed: _Popovers.IsOpen(_MenuId))),
     ];
@@ -399,7 +426,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         return Task.CompletedTask;
     }
 
-    /// <summary>Opens or closes the widget chooser's list; with no widget the chooser does nothing (its tooltip says why).</summary>
+    /// <summary>Opens or closes the widget chooser's list; with no widget the chooser does nothing (its tooltip says
+    /// why).</summary>
     private void _ToggleChooser()
     {
         if (_Total == 0)
@@ -410,10 +438,13 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         _Popovers.Toggle(_ChooserId);
     }
 
-    /// <summary>Starts the arrow keys of the chooser's list once per opening; the list is a new element each time the popover opens.</summary>
+    /// <summary>Starts the arrow keys of the chooser's list once per opening; the list is a new element each time the
+    /// popover opens.</summary>
     /// <returns>A task.</returns>
-    /// <remarks>Why here and not in the popover: the base popover traps the focus and closes on Escape but walks no menu, and the
-    /// chooser's list holds up to <c>ui.widgets</c> entries, which a person walks with ArrowDown and ArrowUp (wrapping at both ends)
+    /// <remarks>Why here and not in the popover: the base popover traps the focus and closes on Escape but walks no
+    /// menu, and the
+    /// chooser's list holds up to <c>ui.widgets</c> entries, which a person walks with ArrowDown and ArrowUp (wrapping
+    /// at both ends)
     /// and chooses with Enter.</remarks>
     private async Task _StartChooserKeysAsync()
     {
@@ -432,8 +463,10 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         await _Script.InitMenuAsync(_ChooserMenu).ConfigureAwait(true);
     }
 
-    /// <summary>Brings a widget chosen in the chooser into view in this window and closes the list: on a phone it becomes the one
-    /// widget shown; from the tablet band a hidden widget shows first, and a widget that shows already leaves the columns as they
+    /// <summary>Brings a widget chosen in the chooser into view in this window and closes the list: on a phone it
+    /// becomes the one
+    /// widget shown; from the tablet band a hidden widget shows first, and a widget that shows already leaves the
+    /// columns as they
     /// are.</summary>
     /// <param name="widget">The widget.</param>
     private void _Choose(WidgetId widget)
@@ -467,7 +500,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         return false;
     }
 
-    /// <summary>Adds a widget through its creation route (popup, then <c>widget.create</c>); a refusal shows its sentence.</summary>
+    /// <summary>Adds a widget through its creation route (popup, then <c>widget.create</c>); a refusal shows its
+    /// sentence.</summary>
     /// <param name="registration">The type.</param>
     /// <returns>A task.</returns>
     private async Task _AddAsync(WidgetRegistration registration)
@@ -501,7 +535,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         PopupOutcome<ConfirmResult> outcome;
         try
         {
-            outcome = await _Popups.OpenAsync(BasePopups.Confirm, new ConfirmParameters(t.ResetLayoutTitle, t.ResetLayoutStatement, t.ResetLayout, t.Cancel,
+            outcome = await _Popups.OpenAsync(BasePopups.Confirm, new ConfirmParameters(t.ResetLayoutTitle, t
+                .ResetLayoutStatement, t.ResetLayout, t.Cancel,
                 Destructive: true), _Cancel.Token).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
@@ -520,10 +555,12 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
     /// <summary>The file filter of the layout file browser.</summary>
     private static readonly IReadOnlyList<string> _LayoutFilters = ["*.json"];
 
-    /// <summary>Whether Undo import shows: this window imported, and the shared layout is still the one the import published.</summary>
+    /// <summary>Whether Undo import shows: this window imported, and the shared layout is still the one the import
+    /// published.</summary>
     private bool _CanUndoImport => _Imported is { } imported && ReferenceEquals(imported, _Composition.Dashboard.Value);
 
-    /// <summary>Exports the layout to a file the person chooses in the file browser; the toast names the file, and says when the
+    /// <summary>Exports the layout to a file the person chooses in the file browser; the toast names the file, and says
+    /// when the
     /// document is larger than this application would import. A refusal or a failed write shows its sentence.</summary>
     /// <returns>A task.</returns>
     private async Task _ExportToFileAsync()
@@ -532,7 +569,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         PopupOutcome<FileBrowserResult> outcome;
         try
         {
-            outcome = await _Popups.OpenAsync(BasePopups.FileBrowser, new FileBrowserParameters(FileBrowserMode.Save, Filters: _LayoutFilters,
+            outcome = await _Popups.OpenAsync(BasePopups.FileBrowser, new FileBrowserParameters(FileBrowserMode.Save,
+                Filters: _LayoutFilters,
                 SuggestedName: Invariant($"{_Composition.Identity.Name}.layout.json")), _Cancel.Token).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
@@ -546,8 +584,10 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
             return;
         }
 
-        // The command writes the file (temporary file and move); a refusal toasts its sentence through the shell commands.
-        JsonCommandAnswer answer = await _Commands.RunAsync(DashboardCommands.Export.Name, JsonSerializer.Serialize(new { path })).ConfigureAwait(true);
+        // The command writes the file (temporary file and move); a refusal toasts its sentence through the shell
+        // commands.
+        JsonCommandAnswer answer = await _Commands.RunAsync(DashboardCommands.Export.Name, JsonSerializer.Serialize(
+            new { path })).ConfigureAwait(true);
         if (answer is { Ok: true, ResultJson: { } json })
         {
             _ShowExported(_T.LayoutExported(path), json);
@@ -580,7 +620,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         _ShowExported(_T.LayoutCopied, json);
     }
 
-    /// <summary>The toast of an export: success, or a Warning that adds why an import of the document would be refused.</summary>
+    /// <summary>The toast of an export: success, or a Warning that adds why an import of the document would be
+    /// refused.</summary>
     /// <param name="done">The sentence of the export (the file, or copied).</param>
     /// <param name="resultJson">The answer of <c>dashboard.export</c>.</param>
     private void _ShowExported(string done, string resultJson)
@@ -599,9 +640,11 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
             return;
         }
 
-        Limit limit = _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.UiLayoutImportSize.Key)!; // Non-null: core limit.
+        Limit limit = _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits
+            .UiLayoutImportSize.Key)!; // Non-null: core limit.
         string size = limit.Definition.Format(LimitValue.Of(bytes));
-        _Toasts.Show(Invariant($"{done} {_T.LayoutAboveImportLimit(size, limit.Definition.Format(limit.Value))}"), ToastKind.Warning);
+        _Toasts.Show(Invariant($"{done} {_T.LayoutAboveImportLimit(size, limit.Definition.Format(limit.Value))}"),
+            ToastKind.Warning);
     }
 
     /// <summary>Imports a layout file the person chooses in the file browser.</summary>
@@ -612,7 +655,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         PopupOutcome<FileBrowserResult> outcome;
         try
         {
-            outcome = await _Popups.OpenAsync(BasePopups.FileBrowser, new FileBrowserParameters(FileBrowserMode.Open, Filters: _LayoutFilters), _Cancel.Token)
+            outcome = await _Popups.OpenAsync(BasePopups.FileBrowser, new FileBrowserParameters(FileBrowserMode.Open,
+                Filters: _LayoutFilters), _Cancel.Token)
                 .ConfigureAwait(true);
         }
         catch (OperationCanceledException)
@@ -627,7 +671,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         }
     }
 
-    /// <summary>Imports the text the paste button read from the clipboard (bounded by <c>ui.clipboardReadSize</c> there).</summary>
+    /// <summary>Imports the text the paste button read from the clipboard (bounded by <c>ui.clipboardReadSize</c>
+    /// there).</summary>
     /// <param name="text">The pasted text.</param>
     /// <returns>A task.</returns>
     private async Task _PasteLayoutAsync(string text)
@@ -636,16 +681,21 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         await _ImportAsync(JsonSerializer.Serialize(new { text })).ConfigureAwait(true);
     }
 
-    /// <summary>The import of one document: a dry run checks it and counts what goes and comes (a refusal toasts its sentence and
-    /// changes nothing), the person confirms with those counts, then the import replaces the dashboard in every window. The toast
+    /// <summary>The import of one document: a dry run checks it and counts what goes and comes (a refusal toasts its
+    /// sentence and
+    /// changes nothing), the person confirms with those counts, then the import replaces the dashboard in every window.
+    /// The toast
     /// says how many Warnings went to the Messages page.</summary>
     /// <param name="parameters">The parameters of <c>dashboard.import</c> (a path or a text).</param>
     /// <returns>A task.</returns>
-    /// <remarks>Why a dry run first: the confirmation names the counts of this very document, and a hostile or broken document is
-    /// refused before any question. The check runs again at the import, so a file changed in between is checked as it is then.</remarks>
+    /// <remarks>Why a dry run first: the confirmation names the counts of this very document, and a hostile or broken
+    /// document is
+    /// refused before any question. The check runs again at the import, so a file changed in between is checked as it
+    /// is then.</remarks>
     private async Task _ImportAsync(string parameters)
     {
-        JsonCommandAnswer preview = await _Commands.RunAsync(DashboardCommands.Import.Name, parameters, dryRun: true).ConfigureAwait(true);
+        JsonCommandAnswer preview = await _Commands.RunAsync(DashboardCommands.Import.Name, parameters, dryRun: true)
+            .ConfigureAwait(true);
         if (preview is not { Ok: true, ResultJson: { } json })
         {
             return;
@@ -665,8 +715,10 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         PopupOutcome<ConfirmResult> outcome;
         try
         {
-            // Not destructive: Undo import brings the replaced layout back, so the "cannot be undone" hint would be false.
-            outcome = await _Popups.OpenAsync(BasePopups.Confirm, new ConfirmParameters(t.ImportLayoutTitle, t.ImportQuestion(goes, comes, hidden),
+            // Not destructive: Undo import brings the replaced layout back, so the "cannot be undone" hint would be
+            // false.
+            outcome = await _Popups.OpenAsync(BasePopups.Confirm, new ConfirmParameters(t.ImportLayoutTitle, t
+                .ImportQuestion(goes, comes, hidden),
                 t.ImportLayout, t.Cancel, Destructive: false), _Cancel.Token).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
@@ -680,7 +732,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
             return;
         }
 
-        JsonCommandAnswer imported = await _Commands.RunAsync(DashboardCommands.Import.Name, parameters, confirm: true).ConfigureAwait(true);
+        JsonCommandAnswer imported = await _Commands.RunAsync(DashboardCommands.Import.Name, parameters, confirm: true)
+            .ConfigureAwait(true);
         if (imported is not { Ok: true, ResultJson: { } done })
         {
             return;
@@ -700,7 +753,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
             : ToastKind.Warning);
     }
 
-    /// <summary>Takes the last import back through <c>dashboard.importUndo</c>; the toast says whether it did.</summary>
+    /// <summary>Takes the last import back through <c>dashboard.importUndo</c>; the toast says whether it
+    /// did.</summary>
     /// <returns>A task.</returns>
     private async Task _UndoImportAsync()
     {
@@ -728,7 +782,8 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         _Toasts.Show(_T.NoImportToUndo, ToastKind.Info);
     }
 
-    /// <summary>Shows a hidden widget first in this window from the tablet band (no command: a view of this window only).</summary>
+    /// <summary>Shows a hidden widget first in this window from the tablet band (no command: a view of this window
+    /// only).</summary>
     /// <param name="widget">The widget.</param>
     private void _BringToFront(WidgetId widget)
     {
@@ -768,7 +823,9 @@ public partial class DashboardPage : IAsyncDisposable, IDashboardInput
         {
             await action(reference).ConfigureAwait(true);
         }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        catch (Exception exception) when (exception is JSDisconnectedException
+            or TaskCanceledException
+            or ObjectDisposedException)
         {
             // The circuit is gone: nothing left to release.
         }

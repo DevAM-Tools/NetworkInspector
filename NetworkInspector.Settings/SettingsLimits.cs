@@ -1,23 +1,33 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
 /// <summary>
-/// The trust-boundary limits of the settings library: the size and the nesting of the files it parses, the number of files it
-/// reads, the time it waits for the folder lock of another process, and the length of a value text. Immutable static data;
+/// The trust-boundary limits of the settings library: the size and the nesting of the files it parses, the number of
+/// files it
+/// reads, the time it waits for the folder lock of another process, and the length of a value text. Immutable static
+/// data;
 /// thread-safe.
 /// </summary>
 /// <remarks>
-/// Every limit is a <see cref="LimitDefinition"/>. A front end chooses a <see cref="LimitValue"/> for each and hands them to
-/// <see cref="SettingsManager"/> as <see cref="SettingsLimitValues"/>; that value applies to the first file that is read. A
-/// manager on which the application calls <see cref="SettingsManager.RegisterOwnLimits"/> also offers each limit as a setting
-/// of the group <see cref="Group"/> (file <c>settings.json</c>): the manager reads that file first, so a stored value bounds every
-/// other file and can be changed and stored like any other setting. Every default is one fixed number inside its range: the
-/// library reads neither the memory nor the processors of the machine. <c>0</c> never means off; <see cref="LimitValue.Off"/> does.
+/// Every limit is a <see cref="LimitDefinition"/>. A front end chooses a <see cref="LimitValue"/> for each and hands
+/// them to
+/// <see cref="SettingsManager"/> as <see cref="SettingsLimitValues"/>; that value applies to the first file that is
+/// read. A
+/// manager on which the application calls <see cref="SettingsManager.RegisterOwnLimits"/> also offers each limit as a
+/// setting
+/// of the group <see cref="Group"/> (file <c>settings.json</c>): the manager reads that file first, so a stored value
+/// bounds every
+/// other file and can be changed and stored like any other setting. Every default is one fixed number inside its range:
+/// the
+/// library reads neither the memory nor the processors of the machine. <c>0</c> never means off;
+/// <see cref="LimitValue.Off"/> does.
 /// <para>Architecture: docs/architecture.md § Settings.</para>
-/// <para>Sync: NetworkInspector.Settings/README.md § What your application decides and docs/guides/settings.md § Choose the limits of
-/// the loader; <see cref="SettingsLimitValues"/> holds one value per
-/// definition here.</para>
+/// <para>
+/// Sync: NetworkInspector.Settings/README.md § What your application decides and docs/guides/settings.md § Choose the
+/// limits of the loader; <see cref="SettingsLimitValues"/> holds one value per definition here.
+/// </para>
 /// </remarks>
 /// <seealso cref="SettingsLimitValues"/>
 /// <seealso cref="SettingsManager"/>
@@ -27,8 +37,9 @@ public static class SettingsLimits
     #region Group of the own limits
 
     /// <summary>
-    /// The group of every limit of the library, which is also the stem of the file that holds their stored values. Sync: the key of
-    /// every definition below starts with this group, and <see cref="SettingsManager.Load"/> reads <c>settings.json</c> first.
+    /// The group of every limit of the library, which is also the stem of the file that holds their stored values.
+    /// Sync: the key of every definition below starts with this group, and <see cref="SettingsManager.Load"/> reads
+    /// <c>settings.json</c> first.
     /// </summary>
     public const string Group = "settings";
 
@@ -40,9 +51,12 @@ public static class SettingsLimits
     /// The largest settings file, manifest, or referenced configuration file that is read.
     /// </summary>
     /// <remarks>
-    /// Threat: a hostile or runaway file is parsed into a complete in-memory document and exhausts memory. Configurable: by every
-    /// front end, through <see cref="SettingsLimitValues.MaxFileSize"/>. Posture: secure by default, because the files are edited
-    /// by users and other programs. Value: 64 MiB, 64 times an ordinary settings file; range 1 KiB to 1 TiB; <c>off</c> is
+    /// Threat: a hostile or runaway file is parsed into a complete in-memory document and exhausts memory.
+    /// Configurable: by every
+    /// front end, through <see cref="SettingsLimitValues.MaxFileSize"/>. Posture: secure by default, because the files
+    /// are edited
+    /// by users and other programs. Value: 64 MiB, 64 times an ordinary settings file; range 1 KiB to 1 TiB; <c>off</c>
+    /// is
     /// allowed (the user decides). A hit skips the file and is reported, never truncated.
     /// </remarks>
     public static LimitDefinition MaxFileSize { get; } = new(
@@ -62,8 +76,10 @@ public static class SettingsLimits
 
     /// <summary>The deepest JSON nesting that is read in a settings file or a referenced configuration file.</summary>
     /// <remarks>
-    /// Threat: deeply nested JSON costs the parser time and stack, and recursive walks over the parsed tree could run out of stack.
-    /// Configurable and posture as <see cref="MaxFileSize"/>. Value: 64, the default of System.Text.Json and far above any settings
+    /// Threat: deeply nested JSON costs the parser time and stack, and recursive walks over the parsed tree could run
+    /// out of stack.
+    /// Configurable and posture as <see cref="MaxFileSize"/>. Value: 64, the default of System.Text.Json and far above
+    /// any settings
     /// file; range 4 to 1024; <c>off</c> is allowed. A hit skips the file and is reported.
     /// </remarks>
     public static LimitDefinition MaxJsonDepth { get; } = new(
@@ -83,10 +99,14 @@ public static class SettingsLimits
 
     /// <summary>The longest time a save waits for the lock of the settings folder that another process holds.</summary>
     /// <remarks>
-    /// Threat: another process that holds the lock for a long time (a hung or very slow writer) would block this caller without
-    /// end. Configurable: by every front end, through <see cref="SettingsLimitValues.FolderLockTimeout"/>. Posture: secure by
-    /// default. Value: 2 s, 20 times the usual hold of a save of a few small files; range 100 ms to 1 h; <c>off</c> waits without
-    /// end. A hit fails closed: nothing is written and the exception names the limit. The operating system releases the lock when
+    /// Threat: another process that holds the lock for a long time (a hung or very slow writer) would block this caller
+    /// without
+    /// end. Configurable: by every front end, through <see cref="SettingsLimitValues.FolderLockTimeout"/>. Posture:
+    /// secure by
+    /// default. Value: 2 s, 20 times the usual hold of a save of a few small files; range 100 ms to 1 h; <c>off</c>
+    /// waits without
+    /// end. A hit fails closed: nothing is written and the exception names the limit. The operating system releases the
+    /// lock when
     /// the holding process ends, so a crashed holder never blocks for good.
     /// </remarks>
     public static LimitDefinition FolderLockTimeout { get; } = new(
@@ -106,9 +126,12 @@ public static class SettingsLimits
 
     /// <summary>The most group files that one <see cref="SettingsManager.Load"/> reads.</summary>
     /// <remarks>
-    /// Threat: many files, each below <see cref="MaxFileSize"/>, exhaust memory together, because unknown keys also stay in memory
-    /// as orphans. Configurable and posture as <see cref="MaxFileSize"/>. Value: 1,024, more than 10 times the number of groups of
-    /// an ordinary folder; range 1 to 1,000,000; <c>off</c> is allowed. A hit stops the load of further files and is reported.
+    /// Threat: many files, each below <see cref="MaxFileSize"/>, exhaust memory together, because unknown keys also
+    /// stay in memory
+    /// as orphans. Configurable and posture as <see cref="MaxFileSize"/>. Value: 1,024, more than 10 times the number
+    /// of groups of
+    /// an ordinary folder; range 1 to 1,000,000; <c>off</c> is allowed. A hit stops the load of further files and is
+    /// reported.
     /// </remarks>
     public static LimitDefinition MaxGroupFiles { get; } = new(
         "settings.maxGroupFiles",
@@ -130,15 +153,20 @@ public static class SettingsLimits
     #region Text limit
 
     /// <summary>
-    /// The longest value text that <see cref="SettingValueText.TryParse(IReadOnlySetting, string, out SettingValue, out SettingProblem?)"/>
+    /// The longest value text that
+    /// <see cref="SettingValueText.TryParse(IReadOnlySetting, string, out SettingValue, out SettingProblem?)"/>
     /// accepts.
     /// </summary>
     /// <remarks>
-    /// Threat: a text of hundreds of megabytes makes an array or bytes setting allocate memory in proportion (one string per
+    /// Threat: a text of hundreds of megabytes makes an array or bytes setting allocate memory in proportion (one
+    /// string per
     /// comma element, half the text length for hex bytes). Configurable: by every front end, through
-    /// <see cref="SettingsLimitValues.MaxTextLength"/> and the overload of <c>TryParse</c> that takes it. Posture: secure by
-    /// default, because the text comes from the command line, remote clients, and text boxes. Value: 1,048,576 characters, 16
-    /// times the longest ordinary value (a list of paths); range 1 to 2^30; <c>off</c> is allowed. A hit refuses the text with
+    /// <see cref="SettingsLimitValues.MaxTextLength"/> and the overload of <c>TryParse</c> that takes it. Posture:
+    /// secure by
+    /// default, because the text comes from the command line, remote clients, and text boxes. Value: 1,048,576
+    /// characters, 16
+    /// times the longest ordinary value (a list of paths); range 1 to 2^30; <c>off</c> is allowed. A hit refuses the
+    /// text with
     /// <see cref="SettingProblemKind.TextTooLong"/>.
     /// </remarks>
     public static LimitDefinition MaxTextLength { get; } = new(
@@ -160,16 +188,20 @@ public static class SettingsLimits
 
     #region Catalog
 
-    /// <summary>Every limit of the library, for <see cref="LimitCatalog.Check"/> and for a front end that lists them.</summary>
-    public static IReadOnlyList<LimitDefinition> All { get; } = [MaxFileSize, MaxJsonDepth, FolderLockTimeout, MaxGroupFiles, MaxTextLength];
+    /// <summary>Every limit of the library, for <see cref="LimitCatalog.Check"/> and for a front end that lists
+    /// them.</summary>
+    public static IReadOnlyList<LimitDefinition> All { get; } = [MaxFileSize, MaxJsonDepth, FolderLockTimeout,
+        MaxGroupFiles, MaxTextLength];
 
     #endregion
 
     #region Hit sentence
 
     /// <summary>
-    /// The change hint of a hit that the library reports itself. The library does not know the front end, so the sentence only
-    /// says who decides; a front end that wants a more specific text catches the hit (a warning kind or a problem kind) and
+    /// The change hint of a hit that the library reports itself. The library does not know the front end, so the
+    /// sentence only
+    /// says who decides; a front end that wants a more specific text catches the hit (a warning kind or a problem kind)
+    /// and
     /// words it itself.
     /// </summary>
     /// <param name="definition">The limit that was hit.</param>

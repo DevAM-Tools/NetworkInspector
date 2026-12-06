@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Columnar;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.Exporters.Tests.Columnar;
 /// description and a field without one, plus packets parsed through it. The standard protocols carry no field
 /// descriptions, so this is the only way to prove a non-null <c>description</c> reaches the catalog.
 /// <para>
-/// The stack stays alive until <see cref="Dispose"/>, because exporters read <see cref="Packet.Stack"/> while exporting.
+/// The stack stays alive until <see cref="Dispose"/>, because exporters read <see cref="Packet.Stack"/> while
+/// exporting.
 /// </para>
 /// <para><b>Thread safety:</b> not shared between tests; each test creates and disposes its own capture.</para>
 /// </summary>
@@ -133,7 +135,8 @@ internal sealed class DescribedFieldCapture : IDisposable
 
     /// <summary>
     /// Appends one <see cref="DescribedFieldName"/> and one <see cref="PlainFieldName"/> U64 value per packet.
-    /// <para><b>Thread safety:</b> immutable after <see cref="OnStart"/>; <see cref="Parse"/> may run concurrently.</para>
+    /// <para><b>Thread safety:</b> immutable after <see cref="OnStart"/>; <see cref="Parse"/> may run
+    /// concurrently.</para>
     /// </summary>
     private sealed class CatalogTestProtocol : IProtocol
     {

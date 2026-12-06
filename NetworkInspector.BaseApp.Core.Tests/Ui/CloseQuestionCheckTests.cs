@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
-/// <summary>The parameters check of the close question (<see cref="BasePopups.CheckCloseQuestion"/>): what the view can show passes,
-/// a missing title, list, or entry and a count below 1 are refused naming the member; the close question asked with such parameters
+/// <summary>The parameters check of the close question (<see cref="BasePopups.CheckCloseQuestion"/>): what the view can
+/// show passes,
+/// a missing title, list, or entry and a count below 1 are refused naming the member; the close question asked with
+/// such parameters
 /// is refused before it reaches the stack.</summary>
 public sealed class CloseQuestionCheckTests
 {
@@ -46,8 +49,10 @@ public sealed class CloseQuestionCheckTests
         CloseQuestionSection noItem = _Jobs with { Items = ["a", null!] }; // Null: the case under test.
         CommandError? zero = BasePopups.CheckCloseQuestion(_Valid with { Sections = [_Jobs with { Count = 0 }] });
         CommandError? missingItem = BasePopups.CheckCloseQuestion(_Valid with { Sections = [_Jobs, noItem] });
-        CommandError? missingEntry = BasePopups.CheckCloseQuestion(_Valid with { Sections = [null!] }); // Null: the case under test.
-        CommandError? missingList = BasePopups.CheckCloseQuestion(_Valid with { Sections = null! }); // Null: the case under test.
+        CommandError? missingEntry = BasePopups.CheckCloseQuestion(_Valid with { Sections = [
+            null!] }); // Null: the case under test.
+        CommandError? missingList = BasePopups.CheckCloseQuestion(_Valid with { Sections =
+            null! }); // Null: the case under test.
 
         await Assert.That(zero?.Parameter).IsEqualTo("sections");
         await Assert.That(zero?.Message)
@@ -61,8 +66,10 @@ public sealed class CloseQuestionCheckTests
     public async Task LostEntryWithoutWhatTheViewNeedsIsRefused()
     {
         CommandError? zero = BasePopups.CheckCloseQuestion(_Valid with { Lost = [_Profile with { Count = 0 }] });
-        CommandError? noTab = BasePopups.CheckCloseQuestion(_Valid with { Lost = [_Profile, _Profile with { Tab = string.Empty }] });
-        CommandError? missingList = BasePopups.CheckCloseQuestion(_Valid with { Lost = null! }); // Null: the case under test.
+        CommandError? noTab = BasePopups.CheckCloseQuestion(_Valid with { Lost = [_Profile, _Profile with { Tab = string
+            .Empty }] });
+        CommandError? missingList = BasePopups.CheckCloseQuestion(_Valid with { Lost =
+            null! }); // Null: the case under test.
         CommandError? one = BasePopups.CheckCloseQuestion(_Valid with { Lost = [_Profile with { Count = 1 }] });
 
         await Assert.That(zero?.Parameter).IsEqualTo("lost");
@@ -76,8 +83,10 @@ public sealed class CloseQuestionCheckTests
     [Test]
     public async Task SavedListWithoutItsEntriesIsRefused()
     {
-        CommandError? missingEntry = BasePopups.CheckCloseQuestion(_Valid with { Saved = ["The open page", null!] }); // Null: the case under test.
-        CommandError? missingList = BasePopups.CheckCloseQuestion(_Valid with { Saved = null! }); // Null: the case under test.
+        CommandError? missingEntry = BasePopups.CheckCloseQuestion(_Valid with { Saved = ["The open page",
+            null!] }); // Null: the case under test.
+        CommandError? missingList = BasePopups.CheckCloseQuestion(_Valid with { Saved =
+            null! }); // Null: the case under test.
 
         await Assert.That(missingEntry?.Parameter).IsEqualTo("saved");
         await Assert.That(missingEntry?.Message).IsEqualTo("The saved list of the close question needs its entries.");
@@ -87,7 +96,8 @@ public sealed class CloseQuestionCheckTests
     [Test]
     public async Task NullParametersThrow()
     {
-        await Assert.That(() => BasePopups.CheckCloseQuestion(null!)).Throws<ArgumentNullException>(); // Null: the case under test.
+        await Assert.That(() => BasePopups.CheckCloseQuestion(null!))
+            .Throws<ArgumentNullException>(); // Null: the case under test.
     }
 
     [Test]
@@ -97,7 +107,8 @@ public sealed class CloseQuestionCheckTests
         using TempFolder folder = new();
         await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path);
 
-        bool asked = core.Popups.TryAskToClose(_Valid with { Sections = [_Jobs with { Count = 0 }] }, out PopupHandle<CloseQuestionResult>? question,
+        bool asked = core.Popups.TryAskToClose(_Valid with { Sections = [_Jobs with { Count = 0 }] },
+            out PopupHandle<CloseQuestionResult>? question,
             out CommandError? refused);
 
         await Assert.That(asked).IsFalse();

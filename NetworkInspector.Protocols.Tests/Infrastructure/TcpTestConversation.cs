@@ -1,15 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Builds the frames of one TCP connection for tests that need to control the segmentation: sequence and acknowledgement
-/// numbers are tracked, the payload is cut into segments of a chosen size, and single segments can be built explicitly to
+/// Builds the frames of one TCP connection for tests that need to control the segmentation: sequence and
+/// acknowledgement
+/// numbers are tracked, the payload is cut into segments of a chosen size, and single segments can be built explicitly
+/// to
 /// express a retransmission, a reordering or a gap.
 /// </summary>
 /// <remarks>
-/// Why a helper of its own: the frame builder offers a ready-made connection, but the reassembly and analysis tests need to
-/// say exactly which segment comes when (a late segment, a repeated segment, a FIN with data). This type only produces the
+/// Why a helper of its own: the frame builder offers a ready-made connection, but the reassembly and analysis tests
+/// need to
+/// say exactly which segment comes when (a late segment, a repeated segment, a FIN with data). This type only produces
+/// the
 /// frames; the test parses them in the order it wants. Thread safety: not thread-safe, one instance per test.
 /// </remarks>
 internal sealed class TcpTestConversation
@@ -29,7 +34,8 @@ internal sealed class TcpTestConversation
     /// <param name="clientIsn">Initial sequence number of the client.</param>
     /// <param name="serverIsn">Initial sequence number of the server.</param>
     /// <param name="window">Window advertised in every segment.</param>
-    internal TcpTestConversation(ushort serverPort, ushort clientPort = 50000, uint clientIsn = 1000, uint serverIsn = 9000, ushort window = 65535)
+    internal TcpTestConversation(ushort serverPort, ushort clientPort = 50000, uint clientIsn = 1000, uint serverIsn =
+        9000, ushort window = 65535)
     {
         _ServerPort = serverPort;
         _ClientPort = clientPort;
@@ -57,18 +63,21 @@ internal sealed class TcpTestConversation
         Frames.Add(_Build(fromClient: true, ClientSeq, ServerSeq, TcpFlags.Ack, default));
     }
 
-    /// <summary>Sends <paramref name="payload"/> from the client in segments of at most <paramref name="mss"/> bytes.</summary>
+    /// <summary>Sends <paramref name="payload"/> from the client in segments of at most <paramref name="mss"/>
+    /// bytes.</summary>
     /// <param name="payload">Bytes to send.</param>
     /// <param name="mss">Largest payload of one segment.</param>
     internal void ClientSend(ReadOnlySpan<byte> payload, int mss = 1460) => _Send(fromClient: true, payload, mss);
 
-    /// <summary>Sends <paramref name="payload"/> from the server in segments of at most <paramref name="mss"/> bytes.</summary>
+    /// <summary>Sends <paramref name="payload"/> from the server in segments of at most <paramref name="mss"/>
+    /// bytes.</summary>
     /// <param name="payload">Bytes to send.</param>
     /// <param name="mss">Largest payload of one segment.</param>
     internal void ServerSend(ReadOnlySpan<byte> payload, int mss = 1460) => _Send(fromClient: false, payload, mss);
 
     /// <summary>
-    /// Builds a client segment with explicit numbers and does not add it to <see cref="Frames"/> or advance the sequence
+    /// Builds a client segment with explicit numbers and does not add it to <see cref="Frames"/> or advance the
+    /// sequence
     /// numbers: the test places it itself (late, twice, out of order).
     /// </summary>
     /// <param name="seq">Wire sequence number.</param>
@@ -101,10 +110,12 @@ internal sealed class TcpTestConversation
     }
 
     /// <summary>Appends an RST-ACK from the client.</summary>
-    internal void ClientRst() => Frames.Add(_Build(fromClient: true, ClientSeq, ServerSeq, (byte)(TcpFlags.Rst | TcpFlags.Ack), default));
+    internal void ClientRst() => Frames.Add(_Build(fromClient: true, ClientSeq, ServerSeq, (byte)(TcpFlags.Rst
+        | TcpFlags.Ack), default));
 
     /// <summary>Appends an RST-ACK from the server.</summary>
-    internal void ServerRst() => Frames.Add(_Build(fromClient: false, ServerSeq, ClientSeq, (byte)(TcpFlags.Rst | TcpFlags.Ack), default));
+    internal void ServerRst() => Frames.Add(_Build(fromClient: false, ServerSeq, ClientSeq, (byte)(TcpFlags.Rst
+        | TcpFlags.Ack), default));
 
     /// <summary>Appends a pure ACK from the client for everything the server sent.</summary>
     internal void ClientAck() => Frames.Add(_Build(fromClient: true, ClientSeq, ServerSeq, TcpFlags.Ack, default));

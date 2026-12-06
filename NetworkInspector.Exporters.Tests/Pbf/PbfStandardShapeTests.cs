@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
 /// <summary>
-/// The three export shapes of the PBF standard layout, fed by a tree-free parse with the exporter's own observer. The hierarchy
-/// shape keeps nested packet records; the flat shapes write a flat list of field records per packet (field id, occurrence, value,
-/// texts), and the file header says which of the two a reader meets. The output is written uncompressed into memory and read with the shared
+/// The three export shapes of the PBF standard layout, fed by a tree-free parse with the exporter's own observer. The
+/// hierarchy
+/// shape keeps nested packet records; the flat shapes write a flat list of field records per packet (field id,
+/// occurrence, value,
+/// texts), and the file header says which of the two a reader meets. The output is written uncompressed into memory and
+/// read with the shared
 /// protobuf scanner.
 /// </summary>
 internal sealed class PbfStandardShapeTests
@@ -42,7 +46,8 @@ internal sealed class PbfStandardShapeTests
         {
             foreach (PbfField field in block)
             {
-                // Inside a block payload the packet records are length-delimited; the block header's max timestamp (the same
+                // Inside a block payload the packet records are length-delimited; the block header's max timestamp (the
+                // same
                 // number) is a varint.
                 if (field.Number == PbfFieldNumbers.PacketField && field.Payload is not null)
                 {
@@ -89,7 +94,8 @@ internal sealed class PbfStandardShapeTests
     {
         foreach (PbfField field in record)
         {
-            // An IPv4 address is a fixed32 field (wire type 5) holding the address as a number; the scanner decodes it little-endian.
+            // An IPv4 address is a fixed32 field (wire type 5) holding the address as a number; the scanner decodes it
+            // little-endian.
             if (field.Number == PbfFieldNumbers.FieldValue && field.WireType == 5)
             {
                 uint address = checked((uint)field.Varint);
@@ -101,13 +107,16 @@ internal sealed class PbfStandardShapeTests
     }
 
     /// <summary>
-    /// One warm export (2 000 packets), then the bytes allocated by 1 000 parses, each followed by the exporter's commit when an
-    /// exporter is given. The parse and the harness allocate a little per round; the caller judges the difference to a run
+    /// One warm export (2 000 packets), then the bytes allocated by 1 000 parses, each followed by the exporter's
+    /// commit when an
+    /// exporter is given. The parse and the harness allocate a little per round; the caller judges the difference to a
+    /// run
     /// without exporter.
     /// </summary>
     /// <param name="frame">The frame that is parsed in every round.</param>
     /// <param name="options">The parse options of the rounds.</param>
-    /// <param name="exporter">The exporter that receives every packet; <see langword="null"/> measures the parse alone.</param>
+    /// <param name="exporter">The exporter that receives every packet; <see langword="null"/> measures the parse
+    /// alone.</param>
     /// <returns>The bytes the current thread allocated during the 1 000 measured rounds.</returns>
     private static long _MeasureRounds(Frame frame, in ParseOptions options, PbfExporter? exporter)
     {
@@ -132,7 +141,8 @@ internal sealed class PbfStandardShapeTests
 
     #region File header
 
-    /// <summary>The file header carries format version 1 and the code of the export shape that a reader needs to decode the records.</summary>
+    /// <summary>The file header carries format version 1 and the code of the export shape that a reader needs to decode
+    /// the records.</summary>
     /// <param name="shape">The export shape.</param>
     /// <param name="expectedCode">The header's shape code for the shape.</param>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -163,7 +173,8 @@ internal sealed class PbfStandardShapeTests
 
     #region Flat records
 
-    /// <summary>The tunnel packet writes flat records for the chosen occurrences of <c>ip.src</c>, each with its occurrence number and no children.</summary>
+    /// <summary>The tunnel packet writes flat records for the chosen occurrences of <c>ip.src</c>, each with its
+    /// occurrence number and no children.</summary>
     /// <param name="choice">The occurrence choice of the field request.</param>
     /// <param name="expected">The expected records of the form <c>occurrence=address</c>.</param>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -184,14 +195,17 @@ internal sealed class PbfStandardShapeTests
         }
 
         List<List<PbfField>> records = _Records(_Packets(stream.ToArray()).Single());
-        List<string> actual = records.Select(static record => Invariant($"{_Occurrence(record)}={_Address(record)}")).ToList();
+        List<string> actual = records.Select(static record => Invariant($"{_Occurrence(record)}={_Address(record)}"))
+            .ToList();
 
         // A flat record carries no nested children: the shape code is what tells a reader to expect that.
         await Assert.That(actual).IsEquivalentTo(expected);
-        await Assert.That(records.TrueForAll(static record => !record.Exists(static field => field.Number == PbfFieldNumbers.FieldChild))).IsTrue();
+        await Assert.That(records.TrueForAll(static record => !record.Exists(static field => field.Number
+            == PbfFieldNumbers.FieldChild))).IsTrue();
     }
 
-    /// <summary>A packet that has the selected field writes one record; a packet without the field writes none.</summary>
+    /// <summary>A packet that has the selected field writes one record; a packet without the field writes
+    /// none.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task APlainPacketGivesOneRecordAndAPacketWithoutTheFieldGivesNone()
@@ -211,7 +225,8 @@ internal sealed class PbfStandardShapeTests
         await Assert.That(_Records(packets[1]).Count).IsEqualTo(0);
     }
 
-    /// <summary>A value equal to the previous packet's value is written as the same-value flag without the value and the field name.</summary>
+    /// <summary>A value equal to the previous packet's value is written as the same-value flag without the value and
+    /// the field name.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task ARepeatedValueIsFlaggedAsSameAsPreviousAndOmitted()
@@ -229,19 +244,22 @@ internal sealed class PbfStandardShapeTests
         List<PbfField> first = _Records(packets[0]).Single();
         List<PbfField> second = _Records(packets[1]).Single();
 
-        // The first record states the value and the field's name; the second repeats the value, so it carries the flag and no value.
+        // The first record states the value and the field's name; the second repeats the value, so it carries the flag
+        // and no value.
         await Assert.That(first.Exists(static field => field.Number == PbfFieldNumbers.FieldValue)).IsTrue();
         await Assert.That(first.Exists(static field => field.Number == PbfFieldNumbers.FieldName)).IsTrue();
         await Assert.That(second.Exists(static field => field.Number == PbfFieldNumbers.FieldValue)).IsFalse();
         await Assert.That(second.Exists(static field => field.Number == PbfFieldNumbers.FieldName)).IsFalse();
-        await Assert.That(PbfFileScanner.Value(second, PbfFieldNumbers.FieldSameFlags) & SameFlags.FieldSameValue).IsEqualTo(SameFlags.FieldSameValue);
+        await Assert.That(PbfFileScanner.Value(second, PbfFieldNumbers.FieldSameFlags) & SameFlags.FieldSameValue)
+            .IsEqualTo(SameFlags.FieldSameValue);
     }
 
     #endregion
 
     #region Feeds and the commit rule
 
-    /// <summary>A tree-free feed and a feed of ordinary tree packets write identical records for the same frames.</summary>
+    /// <summary>A tree-free feed and a feed of ordinary tree packets write identical records for the same
+    /// frames.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task TheTreeFreeFeedAndTheTreeFeedWriteIdenticalRecords()
@@ -261,7 +279,8 @@ internal sealed class PbfStandardShapeTests
             exporter.OnFinish();
         }
 
-        // The library user ignores the parse demand and passes tree packets: the exporter walks them with the same rules.
+        // The library user ignores the parse demand and passes tree packets: the exporter walks them with the same
+        // rules.
         using (PbfExporter exporter = _Build(treeStream, content))
         {
             foreach (Frame frame in frames)
@@ -272,11 +291,13 @@ internal sealed class PbfStandardShapeTests
             exporter.OnFinish();
         }
 
-        // Packet ids and timestamps differ between the runs; the records (field, occurrence, value, texts, flags) must not.
+        // Packet ids and timestamps differ between the runs; the records (field, occurrence, value, texts, flags) must
+        // not.
         static List<string> RecordsOf(MemoryStream stream) =>
             _Packets(stream.ToArray()).SelectMany(static packet => _Records(packet))
                 .Select(static record => string.Join(
-                    ';', record.Select(static field => Invariant($"{field.Number}:{field.Varint}:{Convert.ToHexString(field.Payload ?? [])}"))))
+                    ';', record.Select(static field => Invariant(
+                        $"{field.Number}:{field.Varint}:{Convert.ToHexString(field.Payload ?? [])}"))))
                 .ToList();
 
         List<string> free = RecordsOf(freeStream);
@@ -291,7 +312,8 @@ internal sealed class PbfStandardShapeTests
     public async Task APacketTheFilterRejectedLeavesNoRecord()
     {
         using MemoryStream stream = new();
-        List<Frame> frames = [ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1]];
+        List<Frame> frames = [ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[
+            1]];
 
         using (PbfExporter exporter = _Build(stream, _Selected(new FieldRequest("udp.dstport"))))
         {
@@ -309,7 +331,8 @@ internal sealed class PbfStandardShapeTests
 
     #region Hierarchy shape
 
-    /// <summary>The hierarchy shape writes nested records, so at least one record of a packet has child records.</summary>
+    /// <summary>The hierarchy shape writes nested records, so at least one record of a packet has child
+    /// records.</summary>
     /// <returns>The task that completes when the assertion is done.</returns>
     [Test]
     public async Task HierarchyKeepsNestedRecordsWithChildren()
@@ -324,7 +347,8 @@ internal sealed class PbfStandardShapeTests
 
         List<List<PbfField>> records = _Records(_Packets(stream.ToArray()).Single());
 
-        await Assert.That(records.Exists(static record => record.Exists(static field => field.Number == PbfFieldNumbers.FieldChild))).IsTrue();
+        await Assert.That(records.Exists(static record => record.Exists(static field => field.Number == PbfFieldNumbers
+            .FieldChild))).IsTrue();
     }
 
     #endregion
@@ -332,7 +356,8 @@ internal sealed class PbfStandardShapeTests
     #region Frame bytes
 
     /// <summary>
-    /// The standard layout takes frame bytes in either order of the builder calls (the layout and the content do not have to agree
+    /// The standard layout takes frame bytes in either order of the builder calls (the layout and the content do not
+    /// have to agree
     /// in order), and the builder builds with the content it was given.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -343,14 +368,16 @@ internal sealed class PbfStandardShapeTests
         ExportContent withFrames = new() { FrameBytes = true };
 
         PbfExporter.Builder contentFirst = PbfExporter.CreateBuilder().ToStream(stream).WithContent(withFrames);
-        PbfExporter.Builder formatFirst = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(PbfExportFormat.Standard);
+        PbfExporter.Builder formatFirst = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(PbfExportFormat
+            .Standard);
 
         await Assert.That(() => formatFirst.WithContent(withFrames)).ThrowsNothing();
         await Assert.That(() => contentFirst.WithFormat(PbfExportFormat.Standard)).ThrowsNothing();
         await Assert.That(() => formatFirst.Build().Dispose()).ThrowsNothing();
     }
 
-    /// <summary>A builder without <c>WithContent</c> writes the default content, which has packet info and no frame bytes.</summary>
+    /// <summary>A builder without <c>WithContent</c> writes the default content, which has packet info and no frame
+    /// bytes.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task TheStandardLayoutWithoutWithContentWritesNoFrameBytes()
@@ -358,7 +385,8 @@ internal sealed class PbfStandardShapeTests
         using MemoryStream stream = new();
 
         // A plain builder writes the default content, which has no frame bytes in either layout.
-        using (PbfExporter exporter = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(PbfExportFormat.Standard).WithCompressed(false).Build())
+        using (PbfExporter exporter = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(PbfExportFormat.Standard)
+            .WithCompressed(false).Build())
         {
             _ = TreeFreeFeed.Run(exporter, [ShapeFrames.TunnelUdpCan()[1]]);
             exporter.OnFinish();
@@ -371,7 +399,8 @@ internal sealed class PbfStandardShapeTests
     }
 
     /// <summary>
-    /// With frame bytes on, every packet record of the standard layout holds the packet field 6 with the exact frame, in the
+    /// With frame bytes on, every packet record of the standard layout holds the packet field 6 with the exact frame,
+    /// in the
     /// hierarchy shape and in both flat shapes (an empty frame is a zero-length field).
     /// </summary>
     /// <param name="shape">The export shape.</param>
@@ -402,7 +431,8 @@ internal sealed class PbfStandardShapeTests
             PbfField frameField = packets[i].Single(static field => field.Number == PbfFieldNumbers.PacketFrameBytes);
 
             await Assert.That(frameField.WireType).IsEqualTo(2);
-            await Assert.That(frameField.Payload!).IsEquivalentTo(frames[i].Data.ToArray(), CollectionOrdering.Matching);
+            await Assert.That(frameField.Payload!).IsEquivalentTo(frames[i].Data.ToArray(), CollectionOrdering
+                .Matching);
         }
     }
 
@@ -432,7 +462,8 @@ internal sealed class PbfStandardShapeTests
     #region Packets without a field tree
 
     /// <summary>
-    /// The hierarchy shape cannot write a packet parsed without a field tree: it is skipped and counted, with the error kind and
+    /// The hierarchy shape cannot write a packet parsed without a field tree: it is skipped and counted, with the error
+    /// kind and
     /// message that all columnar exporters use, no exception reaches the caller, and the file holds no packet.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -469,7 +500,8 @@ internal sealed class PbfStandardShapeTests
     #region Bytes fields
 
     /// <summary>
-    /// Exporting a bytes field in the selected-fields shape allocates no more per packet than parsing alone, apart from a small
+    /// Exporting a bytes field in the selected-fields shape allocates no more per packet than parsing alone, apart from
+    /// a small
     /// fixed slack, so no array is created for each bytes value.
     /// </summary>
     /// <returns>The task that completes when the assertion is done.</returns>
@@ -477,7 +509,8 @@ internal sealed class PbfStandardShapeTests
     public async Task AStandardSelectedFieldsExportOfABytesFieldAddsNoAllocationPerPacket()
     {
         Frame frame = PacketGenerators.CreateCanFrame(0);
-        ExportContent content = _Selected(new FieldRequest("can.data")) with { Info = false, CustomText = false, CustomRepresentation = false };
+        ExportContent content = _Selected(new FieldRequest("can.data")) with { Info = false, CustomText = false,
+            CustomRepresentation = false };
         using PbfExporter exporter = PbfExporter.CreateBuilder()
             .ToStream(Stream.Null)
             .WithFormat(PbfExportFormat.Standard)
@@ -488,18 +521,21 @@ internal sealed class PbfStandardShapeTests
         ParseOptions withExporter = TreeFreeFeed.CreateOptions(exporter.ParseDemand);
         ParseOptions without = new(FieldTreeMode.Skip);
 
-        // The parse and the test harness allocate a little per round (packet id, the recycled packet's bookkeeping); that share is
+        // The parse and the test harness allocate a little per round (packet id, the recycled packet's bookkeeping);
+        // that share is
         // measured on the same frames without an exporter, so only what the exporter adds is judged.
         long baseline = _MeasureRounds(frame, in without, exporter: null);
         long measured = _MeasureRounds(frame, in withExporter, exporter);
 
-        // A few KB of slack cover one-off lazy initialization and runtime noise; one array per bytes value would add at least
+        // A few KB of slack cover one-off lazy initialization and runtime noise; one array per bytes value would add at
+        // least
         // 1 000 arrays of 32 bytes (32 KB) over the measured rounds and fail.
         await Assert.That(measured).IsLessThanOrEqualTo(baseline + 8192);
     }
 
     /// <summary>
-    /// A bytes field of the flat shape is written with its eight data bytes, and a repeat of the same bytes is written as the
+    /// A bytes field of the flat shape is written with its eight data bytes, and a repeat of the same bytes is written
+    /// as the
     /// same-value flag without the value.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -523,7 +559,8 @@ internal sealed class PbfStandardShapeTests
         // The first record carries the eight data bytes; the second repeats them, so it carries the flag and no value.
         await Assert.That(value.Payload!.Length).IsEqualTo(8);
         await Assert.That(second.Exists(static field => field.Number == PbfFieldNumbers.FieldValue)).IsFalse();
-        await Assert.That(PbfFileScanner.Value(second, PbfFieldNumbers.FieldSameFlags) & SameFlags.FieldSameValue).IsEqualTo(SameFlags.FieldSameValue);
+        await Assert.That(PbfFileScanner.Value(second, PbfFieldNumbers.FieldSameFlags) & SameFlags.FieldSameValue)
+            .IsEqualTo(SameFlags.FieldSameValue);
     }
 
     #endregion

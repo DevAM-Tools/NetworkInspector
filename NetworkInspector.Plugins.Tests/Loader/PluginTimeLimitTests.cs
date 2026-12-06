@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// A plugin whose start, stop, and configure take a given time or wait on a gate (ignoring its token), and which adds one
-/// source kind when it configures. The waits are busy spins or gate waits, never sleeps. Single-threaded by the loader's
+/// A plugin whose start, stop, and configure take a given time or wait on a gate (ignoring its token), and which adds
+/// one
+/// source kind when it configures. The waits are busy spins or gate waits, never sleeps. Single-threaded by the
+/// loader's
 /// contract; the gate is released by the test.
 /// </summary>
 /// <param name="name">The plugin name.</param>
@@ -42,7 +45,8 @@ internal sealed class TimedPlugin(string name, Task gate) : INamedTestPlugin
         _Spin(ConfigureTime);
         if (HangConfigure)
         {
-            // A blocked thread, as a plugin that waits synchronously would leave it; SpinWait yields, the test releases the gate.
+            // A blocked thread, as a plugin that waits synchronously would leave it; SpinWait yields, the test releases
+            // the gate.
             _ = SpinWait.SpinUntil(() => gate.IsCompleted, Timeout.Infinite);
         }
     }
@@ -82,7 +86,8 @@ internal sealed class TimedPlugin(string name, Task gate) : INamedTestPlugin
     }
 }
 
-/// <summary>The start, stop, and call time limits on real waits: a slow call within the limit passes, a hang ends at the limit, off waits.</summary>
+/// <summary>The start, stop, and call time limits on real waits: a slow call within the limit passes, a hang ends at
+/// the limit, off waits.</summary>
 [NotInParallel(nameof(PluginTimeLimitTests))] // wall-clock waits
 [Category("Slow")] // Slow by design: every case waits about one second.
 internal sealed class PluginTimeLimitTests
@@ -96,7 +101,8 @@ internal sealed class PluginTimeLimitTests
     }
 
     [Test, Property("Card", "TEST-PLUGIN-LIMIT-START")]
-    [NotInParallel] // Measures elapsed time: tests beside it would stretch the measured time and the 0.5 s start past the limit.
+    // Measures elapsed time: tests beside it would stretch the measured time and the 0.5 s start past the limit.
+    [NotInParallel]
     public async Task AHungStartFailsAtTheStartLimitAndTheOthersStart()
     {
         using LoaderHarness harness = new("limit-start");
@@ -112,24 +118,30 @@ internal sealed class PluginTimeLimitTests
             TimeSpan limit = PluginLimits.TimeoutOf(_Limit(PluginLimits.StartTimeout, LimitValue.Of(1_000)));
             System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
 
-            PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, limit,
+            PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For,
+                limit,
                 LoaderHarness.Texts, CancellationToken.None);
             TimeSpan elapsed = watch.Elapsed;
 
-            await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Time.Fast").State).IsEqualTo(PluginState.Loaded);
+            await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Time.Fast").State).IsEqualTo(
+                PluginState.Loaded);
             PluginRecord hung = started.Plugins.Single(static record => record.Identity.Name == "Time.Hang");
             await Assert.That(hung.State).IsEqualTo(PluginState.Failed);
             await Assert.That(Expect.NotNull(hung.Reason)).Contains("plugins.startTimeout");
-            await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Time.After").State).IsEqualTo(PluginState.Loaded);
+            await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Time.After").State).IsEqualTo(
+                PluginState.Loaded);
             // The limit's timer may fire up to one clock tick before the stopwatch reaches 1 s: 50 ms of slack below.
             await Assert.That(elapsed).IsBetween(TimeSpan.FromMilliseconds(950), TimeSpan.FromMilliseconds(2_500));
 
             // Off: a start of 1.5 s is awaited.
             using LoaderHarness offHarness = new("limit-start-off");
             using LifecycleContexts offContexts = new();
-            PluginLoadReport slow = await offHarness.LoadAsync([], [new TimedPlugin("Time.Slow", gate.Task) { StartTime = TimeSpan.FromMilliseconds(1_500) }]);
-            PluginLoadReport slowStarted = await PluginLifecycle.StartAsync(slow, offHarness.Registry.Disable, offContexts.For,
-                PluginLimits.TimeoutOf(_Limit(PluginLimits.StartTimeout, LimitValue.Off)), LoaderHarness.Texts, CancellationToken.None);
+            PluginLoadReport slow = await offHarness.LoadAsync([], [new TimedPlugin("Time.Slow", gate.Task) { StartTime =
+                TimeSpan.FromMilliseconds(1_500) }]);
+            PluginLoadReport slowStarted = await PluginLifecycle.StartAsync(slow, offHarness.Registry.Disable,
+                offContexts.For,
+                PluginLimits.TimeoutOf(_Limit(PluginLimits.StartTimeout, LimitValue.Off)), LoaderHarness.Texts,
+                    CancellationToken.None);
             await Assert.That(slowStarted.Plugins.Single().State).IsEqualTo(PluginState.Loaded);
         }
         finally
@@ -139,7 +151,8 @@ internal sealed class PluginTimeLimitTests
     }
 
     [Test, Property("Card", "TEST-PLUGIN-LIMIT-STOP")]
-    [NotInParallel] // Measures elapsed time: tests beside it would stretch the measured time and the 0.5 s stop past the limit.
+    // Measures elapsed time: tests beside it would stretch the measured time and the 0.5 s stop past the limit.
+    [NotInParallel]
     public async Task AHungStopIsLeftAtTheStopLimitAndTheOthersStillStop()
     {
         using LoaderHarness harness = new("limit-stop");
@@ -152,11 +165,13 @@ internal sealed class PluginTimeLimitTests
                 new TimedPlugin("Stop.Fast", gate.Task) { StopTime = TimeSpan.FromMilliseconds(500) },
                 new TimedPlugin("Stop.Hang", gate.Task) { HangStop = true },
             ]);
-            PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
+            PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For,
+                TimeSpan.FromSeconds(5),
                 LoaderHarness.Texts, CancellationToken.None);
             System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
 
-            await PluginLifecycle.StopAsync(started, contexts.For, PluginLimits.TimeoutOf(_Limit(PluginLimits.StopTimeout, LimitValue.Of(1_000))),
+            await PluginLifecycle.StopAsync(started, contexts.For, PluginLimits.TimeoutOf(_Limit(PluginLimits
+                .StopTimeout, LimitValue.Of(1_000))),
                 LoaderHarness.Texts);
             TimeSpan elapsed = watch.Elapsed;
 
@@ -171,10 +186,13 @@ internal sealed class PluginTimeLimitTests
             // Off: a stop of 1.5 s is awaited.
             using LoaderHarness offHarness = new("limit-stop-off");
             using LifecycleContexts offContexts = new();
-            PluginLoadReport slow = await offHarness.LoadAsync([], [new TimedPlugin("Stop.Slow", gate.Task) { StopTime = TimeSpan.FromMilliseconds(1_500) }]);
-            PluginLoadReport slowStarted = await PluginLifecycle.StartAsync(slow, offHarness.Registry.Disable, offContexts.For, TimeSpan.FromSeconds(5),
+            PluginLoadReport slow = await offHarness.LoadAsync([], [new TimedPlugin("Stop.Slow", gate.Task) { StopTime = TimeSpan
+                .FromMilliseconds(1_500) }]);
+            PluginLoadReport slowStarted = await PluginLifecycle.StartAsync(slow, offHarness.Registry.Disable,
+                offContexts.For, TimeSpan.FromSeconds(5),
                 LoaderHarness.Texts, CancellationToken.None);
-            await PluginLifecycle.StopAsync(slowStarted, offContexts.For, PluginLimits.TimeoutOf(_Limit(PluginLimits.StopTimeout, LimitValue.Off)),
+            await PluginLifecycle.StopAsync(slowStarted, offContexts.For, PluginLimits.TimeoutOf(_Limit(PluginLimits
+                .StopTimeout, LimitValue.Off)),
                 LoaderHarness.Texts);
             await Assert.That(offContexts.LogOf("Stop.Slow").Select(static entry => entry.Text)).Contains("stop Stop.Slow");
         }
@@ -198,14 +216,17 @@ internal sealed class PluginTimeLimitTests
                 new("Call.Hang", gate.Task) { HangConfigure = true },
             ];
 
-            // The forwarding entry types are compiled with Roslyn once per name; compiling them before the watch starts keeps
+            // The forwarding entry types are compiled with Roslyn once per name; compiling them before the watch starts
+            // keeps
             // the measured time the load's own, whatever else the test run compiles in parallel.
             _ = InstanceBridge.Register(plugins);
             System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-            PluginLoadReport report = await harness.LoadAsync([], plugins, callTimeout: _Limit(PluginLimits.CallTimeout, LimitValue.Of(1_000)));
+            PluginLoadReport report = await harness.LoadAsync([], plugins, callTimeout: _Limit(PluginLimits.CallTimeout,
+                LimitValue.Of(1_000)));
             TimeSpan elapsed = watch.Elapsed;
 
-            await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Call.Fast").State).IsEqualTo(PluginState.Loaded);
+            await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Call.Fast").State).IsEqualTo(
+                PluginState.Loaded);
             PluginRecord hung = report.Plugins.Single(static record => record.Identity.Name == "Call.Hang");
             await Assert.That(hung.State).IsEqualTo(PluginState.Failed);
             await Assert.That(Expect.NotNull(hung.Reason)).Contains("plugins.callTimeout");
@@ -216,7 +237,8 @@ internal sealed class PluginTimeLimitTests
 
             // Off: a configure of 1.5 s ends Loaded.
             using LoaderHarness offHarness = new("limit-call-off");
-            PluginLoadReport slow = await offHarness.LoadAsync([], [new TimedPlugin("Call.Slow", gate.Task) { ConfigureTime = TimeSpan.FromMilliseconds(1_500) }],
+            PluginLoadReport slow = await offHarness.LoadAsync([], [new TimedPlugin("Call.Slow", gate.Task) { ConfigureTime =
+                TimeSpan.FromMilliseconds(1_500) }],
                 callTimeout: _Limit(PluginLimits.CallTimeout, LimitValue.Off));
             await Assert.That(slow.Plugins.Single().State).IsEqualTo(PluginState.Loaded);
         }

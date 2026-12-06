@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>A source that fails rows 100 to 109 shows the reason on exactly those rows, and Retry reads them after healing.</summary>
+/// <summary>A source that fails rows 100 to 109 shows the reason on exactly those rows, and Retry reads them after
+/// healing.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ListSourceJourneyTests : JourneyTest
 {
@@ -35,8 +37,10 @@ public sealed class ListSourceJourneyTests : JourneyTest
         string healedText = (await ListJourneys.Row(Page, 105).TextContentAsync())!;
 
         await Assert.That(failedText).Contains("Could not read rows: disk gone");
-        await Assert.That(failedStates.TrueForAll(static state => state == "failed")).IsTrue().Because(string.Join(',', failedStates));
-        await Assert.That(neighborStates.TrueForAll(static state => state == "ready")).IsTrue().Because(string.Join(',', neighborStates));
+        await Assert.That(failedStates.TrueForAll(static state => state == "failed")).IsTrue().Because(string.Join(',',
+            failedStates));
+        await Assert.That(neighborStates.TrueForAll(static state => state == "ready")).IsTrue().Because(string.Join(',',
+            neighborStates));
         await Assert.That(retryButtons).IsEqualTo(10);
         await Assert.That(healedText).Contains("Item 106");
     }

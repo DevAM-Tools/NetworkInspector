@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -22,7 +23,8 @@ namespace NetworkInspector.Protocols;
 /// invalid length byte, length beyond the options region) ends parsing: the options decoded before it stay, the rest
 /// is dropped without an error field. A multi-byte option is never read beyond its own declared length.
 /// </para>
-/// <para><b>Thread-safety:</b> stateless; safe for concurrent use. It appends fields only to the container it is given.</para>
+/// <para><b>Thread-safety:</b> stateless; safe for concurrent use. It appends fields only to the container it is
+/// given.</para>
 /// </summary>
 internal static class IPv4OptionsParser
 {
@@ -90,7 +92,8 @@ internal static class IPv4OptionsParser
                         fields.EolFieldId, FieldValue.None,
                         "End of Options List (EOL)");
 
-                    // The field stores memory, not a span, so the padding is copied (rare: only when bytes follow EOOL).
+                    // The field stores memory, not a span, so the padding is copied (rare: only when bytes follow
+                    // EOOL).
                     if (offset + 1 < len)
                     {
                         ReadOnlyMemory<byte> padding = data[(offset + 1)..len].ToArray();
@@ -109,7 +112,8 @@ internal static class IPv4OptionsParser
 
                 default:
                     // Multi-byte option: type(1) + length(1) + data(N). The length byte counts the type and length
-                    // bytes too (RFC 791), so values below 2 are invalid and a length past the region is truncated data.
+                    // bytes too (RFC 791), so values below 2 are invalid and a length past the region is truncated
+                    // data.
                     if (offset + 1 >= len)
                     {
                         return; // Malformed: no length byte
@@ -132,7 +136,8 @@ internal static class IPv4OptionsParser
     /// <summary>Dispatches a multi-byte option to the appropriate specific parser.</summary>
     /// <param name="optionsContainer">The parent field for all options.</param>
     /// <param name="optType">The option type byte.</param>
-    /// <param name="optData">The whole option (type, length, data); its length is the validated option length (at least 2).</param>
+    /// <param name="optData">The whole option (type, length, data); its length is the validated option length (at least
+    /// 2).</param>
     /// <param name="fields">The registered option sub-field ids used to append the decoded values.</param>
     private static void _ParseMultiByteOption(
         MutField optionsContainer,

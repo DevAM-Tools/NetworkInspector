@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.TestPlugins;
 
-/// <summary>Calls <see cref="BasePluginBuilder.Commit"/> inside its own configure call, which the builder refuses.</summary>
+/// <summary>Calls <see cref="BasePluginBuilder.Commit"/> inside its own configure call, which the builder
+/// refuses.</summary>
 [PluginEntry("Test.CommitInConfigure", "Commit In Configure Plugin", "Commits early.")]
 public sealed class CommitInConfigurePlugin : ITestPlugin
 {
@@ -82,7 +84,8 @@ public sealed class OriginProbePlugin : ITestPlugin
         CommandCallOptions options = new();
         ProbeTexts texts = new();
         builder.AddCommand(Run, async (parameters, _) =>
-            await runner.RunAsync(Target, parameters, CommandOrigin.Ui, options, CancellationToken.None).ConfigureAwait(false));
+            await runner.RunAsync(Target, parameters, CommandOrigin.Ui, options, CancellationToken.None).ConfigureAwait(
+                false));
         builder.AddTexts(texts);
     }
 }

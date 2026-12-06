@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Roundtrip;
 
@@ -188,7 +189,8 @@ internal sealed class BlfRoundtripTests
         Frame[] originals =
         [
             factory.Create(ifId, LinkType.CanSocketcan, _EpochBaseNs + _TickNs,
-                SocketCanGenerators.BuildCanXl(0x01, [0xAA, 0xBB, 0xCC, 0xDD], vcid: 0x1A, sdt: 0x05, acceptanceField: 0x11, sec: true)),
+                SocketCanGenerators.BuildCanXl(0x01, [0xAA, 0xBB, 0xCC, 0xDD], vcid: 0x1A, sdt: 0x05,
+                    acceptanceField: 0x11, sec: true)),
         ];
 
         _ExportAndClose(path, originals);
@@ -641,7 +643,8 @@ internal sealed class BlfRoundtripTests
     private static BlfExporter.Builder _CreateLocalTimeBuilder() =>
         BlfExporter.CreateBuilder().WithTimestampTimeZone(TimeZoneInfo.Local);
 
-    /// <summary>Reader options matching <see cref="_CreateLocalTimeBuilder"/>: the start date is read as local time.</summary>
+    /// <summary>Reader options matching <see cref="_CreateLocalTimeBuilder"/>: the start date is read as local
+    /// time.</summary>
     private static BlfSourceOptions _LocalTimeOptions(ScanMode scanMode) =>
         new() { ScanMode = scanMode, TimestampTimeZone = TimeZoneInfo.Local };
 

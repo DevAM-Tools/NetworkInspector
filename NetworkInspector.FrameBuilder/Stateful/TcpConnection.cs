@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -54,19 +55,25 @@ public static class TcpConnection
         TcpConnectionOptions effectiveOptions = options ?? new TcpConnectionOptions();
         ThrowIfMssOutOfRange(effectiveOptions.Mss, nameof(options));
 
-        TcpStreamLayer clientLayer = new(clientPort, serverPort, effectiveOptions.ClientIsn, initialAck: 0u, effectiveOptions.WindowSize);
-        TcpStreamLayer serverLayer = new(serverPort, clientPort, effectiveOptions.ServerIsn, initialAck: 0u, effectiveOptions.WindowSize);
+        TcpStreamLayer clientLayer = new(clientPort, serverPort, effectiveOptions.ClientIsn, initialAck: 0u,
+            effectiveOptions.WindowSize);
+        TcpStreamLayer serverLayer = new(serverPort, clientPort, effectiveOptions.ServerIsn, initialAck: 0u,
+            effectiveOptions.WindowSize);
 
         Stack<TcpStreamLayer, StatelessStack<TOld, TTail>> clientStack = clientCarrier.Then(clientLayer);
         Stack<TcpStreamLayer, StatelessStack<TOld, TTail>> serverStack = serverCarrier.Then(serverLayer);
 
-        StatefulCreatedStack<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> clientCreated =
+        StatefulCreatedStack<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer,
+            NoInterceptor> clientCreated =
             StatefulFrameStack.CreateForSession(in clientStack);
-        StatefulCreatedStack<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> serverCreated =
+        StatefulCreatedStack<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer,
+            NoInterceptor> serverCreated =
             StatefulFrameStack.CreateForSession(in serverStack);
 
-        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> clientSession = clientCreated.OpenSession();
-        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> serverSession = serverCreated.OpenSession();
+        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> clientSession =
+            clientCreated.OpenSession();
+        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> serverSession =
+            serverCreated.OpenSession();
 
         return new TcpConnection<TOld, TTail>(
             clientSession, serverSession, effectiveOptions, clientPort, serverPort, clientCarrier, serverCarrier);
@@ -193,7 +200,8 @@ public static class TcpConnection
     /// <param name="payloadLength">Payload size in bytes; must not be negative.</param>
     /// <param name="mss">Maximum segment size in bytes; must be greater than zero.</param>
     /// <returns>The segment count, 0 for an empty payload.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="payloadLength"/> is negative or <paramref name="mss"/> is 0.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="payloadLength"/> is negative or
+    /// <paramref name="mss"/> is 0.</exception>
     internal static int SegmentCount(int payloadLength, ushort mss)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(payloadLength);
@@ -265,7 +273,8 @@ public static class TcpConnection
 /// <see cref="TcpConnection{TOld,TTail}"/> models the happy path of a
 /// clean bidirectional stream.
 /// </para>
-/// <para>Thread safety: not thread-safe.  Each instance owns two pooled sessions; concurrent calls across instances are safe.</para>
+/// <para>Thread safety: not thread-safe.  Each instance owns two pooled sessions; concurrent calls across instances are
+/// safe.</para>
 /// </remarks>
 /// <typeparam name="TOld">
 /// Outer-most carrier layer (must carry an IP protocol field and publish a pseudo-header).
@@ -277,16 +286,21 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
 {
     #region Configuration and state
 
-    /// <summary>Session of the client→server direction; owns that direction's TcpStream slots; disposed with the connection.</summary>
-    private readonly Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> _ClientSession;
+    /// <summary>Session of the client→server direction; owns that direction's TcpStream slots; disposed with the
+    /// connection.</summary>
+    private readonly Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer,
+        NoInterceptor> _ClientSession;
 
-    /// <summary>Session of the server→client direction; owns that direction's TcpStream slots; disposed with the connection.</summary>
-    private readonly Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> _ServerSession;
+    /// <summary>Session of the server→client direction; owns that direction's TcpStream slots; disposed with the
+    /// connection.</summary>
+    private readonly Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer,
+        NoInterceptor> _ServerSession;
 
     /// <summary>Client carrier stack (without TCP); reused to serialise a client SYN that carries options.</summary>
     private readonly StatelessStack<TOld, TTail> _ClientCarrier;
 
-    /// <summary>Server carrier stack (without TCP); reused to serialise a server SYN-ACK that carries options.</summary>
+    /// <summary>Server carrier stack (without TCP); reused to serialise a server SYN-ACK that carries
+    /// options.</summary>
     private readonly StatelessStack<TOld, TTail> _ServerCarrier;
 
     /// <summary>Validated connection options (MSS within 1..<see cref="TcpConnection.MaxMss"/>).</summary>
@@ -300,7 +314,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
 
     /// <summary>
     /// Wire-layer header overhead per segment: carrier headers + TCP header (20 bytes; a SYN with options is longer).
-    /// An unfragmented segment frame is exactly <c>HeaderSize + payloadLength</c> bytes (the connection uses no trailer).
+    /// An unfragmented segment frame is exactly <c>HeaderSize + payloadLength</c> bytes (the connection uses no
+    /// trailer).
     /// </summary>
     public int HeaderSize { get; }
 
@@ -426,7 +441,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
         // but the same defaults, mutator and sequence bookkeeping as every other segment.
         if (_Options.ClientSynOptions.Data.Length > 0)
         {
-            _EmitSynWithOptions(isClient: true, TcpFlags.Syn, _Options.ClientSynOptions, segmentIndex: 0, sink, effective);
+            _EmitSynWithOptions(isClient: true, TcpFlags.Syn, _Options.ClientSynOptions, segmentIndex: 0, sink,
+                effective);
         }
         else
         {
@@ -443,7 +459,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
 
         if (_Options.ServerSynOptions.Data.Length > 0)
         {
-            _EmitSynWithOptions(isClient: false, TcpFlags.SynAck, _Options.ServerSynOptions, segmentIndex: 1, sink, effective);
+            _EmitSynWithOptions(isClient: false, TcpFlags.SynAck, _Options.ServerSynOptions, segmentIndex: 1, sink,
+                effective);
         }
         else
         {
@@ -511,7 +528,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// <summary>Emits a single RST+ACK segment from the client side.</summary>
     /// <param name="sink">Receives the frame; the span is valid only during the call.</param>
     /// <param name="mutator">Optional per-call mutator; overrides <see cref="OnSegment"/>.</param>
-    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the message).</exception>
+    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the
+    /// message).</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
     public void EmitRstFromClient(FrameSink sink, TcpSegmentMutator? mutator = null)
@@ -520,7 +538,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// <summary>Emits a single RST+ACK segment from the server side.</summary>
     /// <param name="sink">Receives the frame; the span is valid only during the call.</param>
     /// <param name="mutator">Optional per-call mutator; overrides <see cref="OnSegment"/>.</param>
-    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the message).</exception>
+    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the
+    /// message).</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
     public void EmitRstFromServer(FrameSink sink, TcpSegmentMutator? mutator = null)
@@ -548,7 +567,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// <summary>Emits a bare ACK segment from the client to the server (no payload, no flag changes).</summary>
     /// <param name="sink">Receives the frame; the span is valid only during the call.</param>
     /// <param name="mutator">Optional per-call mutator; overrides <see cref="OnSegment"/>.</param>
-    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the message).</exception>
+    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the
+    /// message).</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
     public void EmitAckFromClient(FrameSink sink, TcpSegmentMutator? mutator = null)
@@ -557,27 +577,32 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// <summary>Emits a bare ACK segment from the server to the client (no payload, no flag changes).</summary>
     /// <param name="sink">Receives the frame; the span is valid only during the call.</param>
     /// <param name="mutator">Optional per-call mutator; overrides <see cref="OnSegment"/>.</param>
-    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the message).</exception>
+    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the
+    /// message).</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
     public void EmitAckFromServer(FrameSink sink, TcpSegmentMutator? mutator = null)
         => _EmitBareAck(isClient: false, lifecycle: TcpLifecycle.Ack, window: null, sink, mutator);
 
     /// <summary>Emits a window-update segment from the client (bare ACK with a new advertised window).</summary>
-    /// <param name="newWindow">Window advertised in this one segment; later segments advertise the connection's window.</param>
+    /// <param name="newWindow">Window advertised in this one segment; later segments advertise the connection's
+    /// window.</param>
     /// <param name="sink">Receives the frame; the span is valid only during the call.</param>
     /// <param name="mutator">Optional per-call mutator; overrides <see cref="OnSegment"/>.</param>
-    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the message).</exception>
+    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the
+    /// message).</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
     public void EmitWindowUpdateFromClient(ushort newWindow, FrameSink sink, TcpSegmentMutator? mutator = null)
         => _EmitBareAck(isClient: true, lifecycle: TcpLifecycle.WindowUpdate, window: newWindow, sink, mutator);
 
     /// <summary>Emits a window-update segment from the server (bare ACK with a new advertised window).</summary>
-    /// <param name="newWindow">Window advertised in this one segment; later segments advertise the connection's window.</param>
+    /// <param name="newWindow">Window advertised in this one segment; later segments advertise the connection's
+    /// window.</param>
     /// <param name="sink">Receives the frame; the span is valid only during the call.</param>
     /// <param name="mutator">Optional per-call mutator; overrides <see cref="OnSegment"/>.</param>
-    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the message).</exception>
+    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the
+    /// message).</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
     public void EmitWindowUpdateFromServer(ushort newWindow, FrameSink sink, TcpSegmentMutator? mutator = null)
@@ -595,14 +620,17 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// <exception cref="InvalidOperationException">The carrier cannot build the segment.</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
-    private void _EmitBareAck(bool isClient, TcpLifecycle lifecycle, ushort? window, FrameSink sink, TcpSegmentMutator? mutator)
+    private void _EmitBareAck(bool isClient, TcpLifecycle lifecycle, ushort? window, FrameSink sink,
+        TcpSegmentMutator? mutator)
     {
         ObjectDisposedException.ThrowIf(_Disposed, this);
         ArgumentNullException.ThrowIfNull(sink);
 
         // The override is transient: restore the previous window in finally, so neither a
         // build failure nor a throwing sink leaves the direction advertising it.
-        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> session = isClient ? _ClientSession : _ServerSession;
+        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> session = isClient
+            ? _ClientSession
+            : _ServerSession;
         ushort previousWindow = session.PeekTcpStreamWindow();
         try
         {
@@ -649,7 +677,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// </exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
-    public void WriteFromClient(ReadOnlySpan<byte> payload, FrameSink sink, bool push = true, ushort? mss = null, TcpSegmentMutator? mutator = null)
+    public void WriteFromClient(ReadOnlySpan<byte> payload, FrameSink sink, bool push = true, ushort? mss = null,
+        TcpSegmentMutator? mutator = null)
         => _WriteStream(isClient: true, payload, sink, push, mss, mutator);
 
     /// <summary>Writes <paramref name="payload"/> as one or more server→client data segments.</summary>
@@ -674,7 +703,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// </exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
-    public void WriteFromServer(ReadOnlySpan<byte> payload, FrameSink sink, bool push = true, ushort? mss = null, TcpSegmentMutator? mutator = null)
+    public void WriteFromServer(ReadOnlySpan<byte> payload, FrameSink sink, bool push = true, ushort? mss = null,
+        TcpSegmentMutator? mutator = null)
         => _WriteStream(isClient: false, payload, sink, push, mss, mutator);
 
     /// <summary>
@@ -699,7 +729,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// </exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
-    public void WriteFromClient<TProducer>(in TProducer producer, FrameSink sink, bool push = true, ushort? mss = null, TcpSegmentMutator? mutator = null)
+    public void WriteFromClient<TProducer>(in TProducer producer, FrameSink sink, bool push = true, ushort? mss = null,
+        TcpSegmentMutator? mutator = null)
         where TProducer : struct, IStreamProducer
         => _WriteFromProducer(isClient: true, in producer, sink, push, mss, mutator);
 
@@ -725,7 +756,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// </exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
-    public void WriteFromServer<TProducer>(in TProducer producer, FrameSink sink, bool push = true, ushort? mss = null, TcpSegmentMutator? mutator = null)
+    public void WriteFromServer<TProducer>(in TProducer producer, FrameSink sink, bool push = true, ushort? mss = null,
+        TcpSegmentMutator? mutator = null)
         where TProducer : struct, IStreamProducer
         => _WriteFromProducer(isClient: false, in producer, sink, push, mss, mutator);
 
@@ -743,7 +775,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// <exception cref="InvalidOperationException">The carrier cannot build a segment.</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
-    private void _WriteFromProducer<TProducer>(bool isClient, in TProducer producer, FrameSink sink, bool push, ushort? mss, TcpSegmentMutator? mutator)
+    private void _WriteFromProducer<TProducer>(bool isClient, in TProducer producer, FrameSink sink, bool push,
+        ushort? mss, TcpSegmentMutator? mutator)
         where TProducer : struct, IStreamProducer
     {
         ObjectDisposedException.ThrowIf(_Disposed, this);
@@ -799,7 +832,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// <exception cref="InvalidOperationException">The carrier cannot build a segment.</exception>
     /// <exception cref="ObjectDisposedException">The connection has been disposed.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <c>null</c>.</exception>
-    private void _WriteStream(bool isClient, ReadOnlySpan<byte> payload, FrameSink sink, bool push, ushort? mss, TcpSegmentMutator? mutator)
+    private void _WriteStream(bool isClient, ReadOnlySpan<byte> payload, FrameSink sink, bool push, ushort? mss,
+        TcpSegmentMutator? mutator)
     {
         ObjectDisposedException.ThrowIf(_Disposed, this);
         ArgumentNullException.ThrowIfNull(sink);
@@ -819,8 +853,10 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
             return;
         }
 
-        // Determine number of segments produced by this call. The ceiling division is done in 64 bits (see SegmentCount):
-        // a span near int.MaxValue would wrap a 32-bit sum negative, the loop below would run zero times and the call would
+        // Determine number of segments produced by this call. The ceiling division is done in 64 bits (see
+        // SegmentCount):
+        // a span near int.MaxValue would wrap a 32-bit sum negative, the loop below would run zero times and the call
+        // would
         // return without a frame and without an error.
         int segmentCount = TcpConnection.SegmentCount(payload.Length, effectiveMss);
         int offset = 0;
@@ -864,7 +900,9 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
         TcpSegmentMutator? mutator,
         ushort? overrideMss)
     {
-        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> session = isClient ? _ClientSession : _ServerSession;
+        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> session = isClient
+            ? _ClientSession
+            : _ServerSession;
 
         // Defaults the layer uses unless the mutator overrides them.
         TcpSegmentDescriptor descriptor = default;
@@ -909,13 +947,18 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// <param name="segmentIndex">Index of this segment within the handshake (0 or 1).</param>
     /// <param name="sink">Receives every frame of the segment.</param>
     /// <param name="mutator">Effective mutator, or <c>null</c>.</param>
-    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the message).</exception>
+    /// <exception cref="InvalidOperationException">The carrier cannot build the segment (status in the
+    /// message).</exception>
     private void _EmitSynWithOptions(
-        bool isClient, byte defaultFlags, TcpOptions options, int segmentIndex, FrameSink sink, TcpSegmentMutator? mutator)
+        bool isClient, byte defaultFlags, TcpOptions options, int segmentIndex, FrameSink sink,
+            TcpSegmentMutator? mutator)
     {
-        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> session = isClient ? _ClientSession : _ServerSession;
+        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> session = isClient
+            ? _ClientSession
+            : _ServerSession;
         TcpSegmentDescriptor segment = _ResolveSegment(
-            isClient, TcpLifecycle.Handshake, defaultFlags, ReadOnlySpan<byte>.Empty, segmentIndex, segmentCount: 3, mutator, overrideMss: null);
+            isClient, TcpLifecycle.Handshake, defaultFlags, ReadOnlySpan<byte>.Empty, segmentIndex, segmentCount: 3,
+                mutator, overrideMss: null);
 
         // Build into the staging buffer; nothing reaches the sink or the session state on failure.
         TcpLayerWithOptions layer = new(
@@ -927,7 +970,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
             flags: segment.Flags,
             windowSize: segment.WindowSize,
             urgentPointer: segment.UrgentPointer);
-        CreatedStack<StatelessStack<TcpLayerWithOptions, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> created =
+        CreatedStack<StatelessStack<TcpLayerWithOptions, StatelessStack<TOld, TTail>>, NoTrailer,
+            NoInterceptor> created =
             (isClient ? _ClientCarrier : _ServerCarrier).Then(layer).CreateWithFixedValues();
         // Checked: a mutator may supply any payload span, and a wrapped length must not size the frame.
         // Every frame (the whole segment, or each fragment of a fragmenting carrier) fits this bound.
@@ -941,7 +985,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
             staging.Reset();
             BuildStatus status;
             {
-                using FrameSequence<StatelessStack<TcpLayerWithOptions, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor>
+                using FrameSequence<StatelessStack<TcpLayerWithOptions, StatelessStack<TOld, TTail>>, NoTrailer,
+                    NoInterceptor>
                     sequence = created.Build(segment.Payload);
                 while (sequence.MoveNext(staging.NextSlot(frameBytes), out int length))
                 {
@@ -1010,8 +1055,11 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
         TcpSegmentMutator? mutator,
         ushort? overrideMss = null)
     {
-        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> session = isClient ? _ClientSession : _ServerSession;
-        TcpSegmentDescriptor segment = _ResolveSegment(isClient, phase, defaultFlags, payload, segmentIndex, segmentCount, mutator, overrideMss);
+        Session<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor> session = isClient
+            ? _ClientSession
+            : _ServerSession;
+        TcpSegmentDescriptor segment = _ResolveSegment(isClient, phase, defaultFlags, payload, segmentIndex,
+            segmentCount, mutator, overrideMss);
 
         // Keep every slot the segment stages, so a failed segment restores them; the
         // window is the direction's baseline and comes back after every segment.
@@ -1039,7 +1087,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
             staging.Reset();
             BuildStatus status;
             {
-                using StatefulFrameSequence<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer, NoInterceptor>
+                using StatefulFrameSequence<Stack<TcpStreamLayer, StatelessStack<TOld, TTail>>, NoTrailer,
+                    NoInterceptor>
                     sequence = session.NextPacket(segment.Payload);
                 while (sequence.MoveNext(staging.NextSlot(frameBytes), out int length))
                 {
@@ -1090,7 +1139,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
         }
     }
 
-    /// <summary>Sequence space a segment consumes: its payload, plus one each for SYN and FIN (RFC 9293 §3.4).</summary>
+    /// <summary>Sequence space a segment consumes: its payload, plus one each for SYN and FIN (RFC 9293
+    /// §3.4).</summary>
     /// <param name="flags">TCP flag byte of the segment.</param>
     /// <param name="payloadLength">Payload length in bytes; not negative.</param>
     /// <returns>The number of sequence numbers the segment occupies; 0 for an empty ACK or RST.</returns>
@@ -1116,7 +1166,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// should that invariant ever break.
     /// </summary>
     /// <param name="status">The sequence's <c>Status</c> after the failed first <c>MoveNext</c>.</param>
-    /// <returns><paramref name="status"/>, or <see cref="BuildStatus.InvalidLayerState"/> when it reads success.</returns>
+    /// <returns><paramref name="status"/>, or <see cref="BuildStatus.InvalidLayerState"/> when it reads
+    /// success.</returns>
     private static BuildStatus _FailureStatus(BuildStatus status)
         => status == BuildStatus.Success
             ? BuildStatus.InvalidLayerState
@@ -1188,7 +1239,8 @@ public sealed class TcpConnection<TOld, TTail> : IDisposable
     /// by one emission at a time (<see cref="_RentStaging"/>).
     /// Memory: the arrays keep the largest size one emission needed for the lifetime of the connection, so a
     /// later segment of that size allocates nothing.  The size is bounded by the caller: header size plus the MSS
-    /// (at most <see cref="TcpConnection.MaxMss"/>) per frame times the frames of one segment, or a payload a mutator supplies.
+    /// (at most <see cref="TcpConnection.MaxMss"/>) per frame times the frames of one segment, or a payload a mutator
+    /// supplies.
     /// The connection has one owner, so the retained bytes are that caller's own; a cap would reallocate on every
     /// large write.
     /// </remarks>

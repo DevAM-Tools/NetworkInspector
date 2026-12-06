@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Runs a <c>RegisterOptions</c> action on a fresh manager and sets typed values, the way a request does before it calls
+/// Runs a <c>RegisterOptions</c> action on a fresh manager and sets typed values, the way a request does before it
+/// calls
 /// <c>Create</c>. Test helper; the real text path with the Core codec is added together with the codec.
 /// </summary>
 internal static class OptionManager

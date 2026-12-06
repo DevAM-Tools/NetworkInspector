@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.ValueCaches;
 
@@ -36,8 +37,10 @@ public sealed class ValueCacheInfo
     // Current writer. Swapped on Restart rebind; readers load via Volatile.
     private ValueCache? _Writer;
 
-    // Job view and unsubscribe callback: set by the session thread that registers the subscription, read by any thread that
-    // holds the info (Job, Unsubscribe). Plain fields would let a reader on another core see the info without them, so they
+    // Job view and unsubscribe callback: set by the session thread that registers the subscription, read by any thread
+    // that
+    // holds the info (Job, Unsubscribe). Plain fields would let a reader on another core see the info without them, so
+    // they
     // are published and read like Status and the writer: through Volatile.
     private JobInfo? _Job;
     private Action? _UnsubscribeCallback;
@@ -64,7 +67,8 @@ public sealed class ValueCacheInfo
         get; internal init;
     }
 
-    /// <summary>User-visible name as reported by the listener, or <c>ingest</c> for a construction-time cache without a listener.</summary>
+    /// <summary>User-visible name as reported by the listener, or <c>ingest</c> for a construction-time cache without a
+    /// listener.</summary>
     public string UiName { get; internal init; } = "";
 
     /// <summary>
@@ -86,7 +90,8 @@ public sealed class ValueCacheInfo
     /// Keep the compile-time type as <see cref="ReadOnlyValueCache"/>; assigning to
     /// <see cref="IReadOnlyValueCache"/> boxes.
     /// </summary>
-    /// <exception cref="InvalidOperationException">No writer was installed (not expected for infos the session hands out).</exception>
+    /// <exception cref="InvalidOperationException">No writer was installed (not expected for infos the session hands
+    /// out).</exception>
     public ReadOnlyValueCache Cache
     {
         get

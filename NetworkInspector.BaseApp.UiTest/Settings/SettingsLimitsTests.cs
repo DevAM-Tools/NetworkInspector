@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>Every limit of the application scope is a setting on the Settings page with its value, range, default, and an off
+/// <summary>Every limit of the application scope is a setting on the Settings page with its value, range, default, and
+/// an off
 /// switch, and switching one off and applying shows <c>off</c>.</summary>
 [Category("Slow")] // Slow by design: an in-process sample with a browser.
 public sealed class SettingsLimitsTests : JourneyTest
@@ -10,11 +12,13 @@ public sealed class SettingsLimitsTests : JourneyTest
     /// <summary>The base limits: 34 keys (the limit register); the settings library adds its own on top.</summary>
     private const int _BaseLimits = 34;
 
-    /// <summary>A value text without white space and commas: the page groups digits with narrow spaces and writes "or off" without the
+    /// <summary>A value text without white space and commas: the page groups digits with narrow spaces and writes "or
+    /// off" without the
     /// comma of the agent form.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The plain text.</returns>
-    private static string _Plain(string text) => string.Concat(text.Where(static c => !char.IsWhiteSpace(c) && c != ','));
+    private static string _Plain(string text) => string.Concat(text.Where(static c => !char.IsWhiteSpace(c) && c
+        != ','));
 
     [Test, Property("Card", "TEST-BASE-LIMITS")]
     public async Task EveryLimitIsListedOnceAndCanBeSwitchedOff()

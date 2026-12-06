@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Cached;
 
@@ -381,7 +382,8 @@ internal sealed class CachedFrameSourceTests
         public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry) { }
 
         /// <inheritdoc/>
-        public Frame? NextFrame(CancellationToken cancellationToken = default) => throw new InvalidOperationException("Simulated inner source failure.");
+        public Frame? NextFrame(CancellationToken cancellationToken = default) => throw new InvalidOperationException(
+            "Simulated inner source failure.");
 
         /// <inheritdoc/>
         public void Dispose() { }

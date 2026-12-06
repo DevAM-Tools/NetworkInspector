@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
@@ -19,7 +20,8 @@ namespace NetworkInspector.Core.ValueCaches;
 /// </para>
 /// <para>
 /// Thread safety: every member is a read and may be called from any thread while the single writer fills the cache;
-/// the cache can still grow under <see cref="RecordAllFields"/> and the sticky flags can change, so re-read rather than cache
+/// the cache can still grow under <see cref="RecordAllFields"/> and the sticky flags can change, so re-read rather than
+/// cache
 /// them. See <see cref="ValueCache"/> for the single-writer / multi-reader contract.
 /// </para>
 /// </summary>
@@ -27,8 +29,10 @@ public interface IReadOnlyValueCache
 {
     #region Cache state
 
-    /// <summary>Reads the owned bytes of a published row without copying. The memory remains valid after packet reuse or cache eviction.
-    /// Call <c>ToArray()</c> when a mutable copy is needed. Existing generic byte-array accessors expose shared backing storage.</summary>
+    /// <summary>Reads the owned bytes of a published row without copying. The memory remains valid after packet reuse
+    /// or cache eviction.
+    /// Call <c>ToArray()</c> when a mutable copy is needed. Existing generic byte-array accessors expose shared backing
+    /// storage.</summary>
     /// <param name="fieldId">Registered byte field.</param>
     /// <param name="row">Zero-based row in its series.</param>
     /// <param name="bytes">The cached bytes on success.</param>
@@ -70,7 +74,8 @@ public interface IReadOnlyValueCache
     }
 
     /// <summary>
-    /// Sticky strictly-increasing packet-id flag: true until a recorded packet has a lower id than the packet before it.
+    /// Sticky strictly-increasing packet-id flag: true until a recorded packet has a lower id than the packet before
+    /// it.
     /// Once false, it stays false.
     /// </summary>
     bool PacketIdsStrictlyIncreasing
@@ -79,7 +84,8 @@ public interface IReadOnlyValueCache
     }
 
     /// <summary>
-    /// Sticky strictly-increasing timestamp flag: true until a recorded packet has a timestamp that is not later than the
+    /// Sticky strictly-increasing timestamp flag: true until a recorded packet has a timestamp that is not later than
+    /// the
     /// previous packet's. Once false, it stays false.
     /// </summary>
     bool TimestampsStrictlyIncreasing
@@ -90,7 +96,8 @@ public interface IReadOnlyValueCache
     /// <summary>Whether the writer has ever refused a row at the configured budget.</summary>
     bool IsRecordingIncomplete => RecordingLimitMessage is not null;
 
-    /// <summary>The diagnostic captured at the first refusal. Null before a refusal or for a legacy reader that supplies
+    /// <summary>The diagnostic captured at the first refusal. Null before a refusal or for a legacy reader that
+    /// supplies
     /// no budget diagnostics. Adapters around a Core cache should forward its recorded status.</summary>
     string? RecordingLimitMessage => null;
 
@@ -121,29 +128,36 @@ public interface IReadOnlyValueCache
     /// Keep the compile-time type as <see cref="ReadOnlyValueCacheSeries{T}"/>.
     /// </summary>
     /// <typeparam name="T">
-    /// The CLR type the cache stores for the field's <see cref="FieldType"/> (for example <c>ulong</c> for U64, MAC, and EUI-64
+    /// The CLR type the cache stores for the field's <see cref="FieldType"/> (for example <c>ulong</c> for U64, MAC,
+    /// and EUI-64
     /// fields, <c>uint</c> for IPv4); a different <typeparamref name="T"/> finds no series.
     /// </typeparam>
     /// <param name="fieldId">The recorded field.</param>
     /// <returns>A view of the live series; it follows the writer, so its <c>Count</c> grows.</returns>
-    /// <exception cref="ArgumentException">No series, or <typeparamref name="T"/> does not match the stack field type.</exception>
+    /// <exception cref="ArgumentException">No series, or <typeparamref name="T"/> does not match the stack field
+    /// type.</exception>
     ReadOnlyValueCacheSeries<T> GetSeries<T>(FieldId fieldId);
 
     /// <summary>Try-get counterpart of <see cref="GetSeries{T}(FieldId)"/>.</summary>
     /// <typeparam name="T">See <see cref="GetSeries{T}(FieldId)"/>.</typeparam>
     /// <param name="fieldId">The recorded field.</param>
     /// <param name="series">The view when found; otherwise <c>default</c>.</param>
-    /// <returns><see langword="true"/> when the payload series exists and <typeparamref name="T"/> matches its type.</returns>
+    /// <returns><see langword="true"/> when the payload series exists and <typeparamref name="T"/> matches its
+    /// type.</returns>
     bool TryGetSeries<T>(FieldId fieldId, out ReadOnlyValueCacheSeries<T> series);
 
-    /// <summary>Looks up a field by ordinal name, then <see cref="TryGetSeries{T}(FieldId, out ReadOnlyValueCacheSeries{T})"/>.</summary>
+    /// <summary>Looks up a field by ordinal name, then
+    /// <see cref="TryGetSeries{T}(FieldId, out ReadOnlyValueCacheSeries{T})"/>.</summary>
     /// <typeparam name="T">See <see cref="GetSeries{T}(FieldId)"/>.</typeparam>
-    /// <param name="fieldName">The ordinal (case-sensitive) field name; <see langword="null"/> or unknown finds nothing.</param>
+    /// <param name="fieldName">The ordinal (case-sensitive) field name; <see langword="null"/> or unknown finds
+    /// nothing.</param>
     /// <param name="series">The view when found; otherwise <c>default</c>.</param>
-    /// <returns><see langword="true"/> when the name is known and its payload series exists with a matching <typeparamref name="T"/>.</returns>
+    /// <returns><see langword="true"/> when the name is known and its payload series exists with a matching
+    /// <typeparamref name="T"/>.</returns>
     bool TryGetSeries<T>(string fieldName, out ReadOnlyValueCacheSeries<T> series);
 
-    /// <summary>Returns the custom-text series (the display text of each recorded occurrence) of <paramref name="fieldId"/>.</summary>
+    /// <summary>Returns the custom-text series (the display text of each recorded occurrence) of
+    /// <paramref name="fieldId"/>.</summary>
     /// <param name="fieldId">The recorded field.</param>
     /// <returns>A view of the live string series.</returns>
     /// <exception cref="ArgumentException">The cache records no custom text for this field.</exception>
@@ -156,12 +170,15 @@ public interface IReadOnlyValueCache
     bool TryGetCustomTextSeries(FieldId fieldId, out ReadOnlyValueCacheSeries<string> series);
 
     /// <summary>Looks up the custom-text series by ordinal field name.</summary>
-    /// <param name="fieldName">The ordinal (case-sensitive) field name; <see langword="null"/> or unknown finds nothing.</param>
+    /// <param name="fieldName">The ordinal (case-sensitive) field name; <see langword="null"/> or unknown finds
+    /// nothing.</param>
     /// <param name="series">The view when found; otherwise <c>default</c>.</param>
-    /// <returns><see langword="true"/> when the name is known and the cache records custom text for the field.</returns>
+    /// <returns><see langword="true"/> when the name is known and the cache records custom text for the
+    /// field.</returns>
     bool TryGetCustomTextSeries(string fieldName, out ReadOnlyValueCacheSeries<string> series);
 
-    /// <summary>Returns the custom-representation series (the alternative text of each recorded value) of <paramref name="fieldId"/>.</summary>
+    /// <summary>Returns the custom-representation series (the alternative text of each recorded value) of
+    /// <paramref name="fieldId"/>.</summary>
     /// <param name="fieldId">The recorded field.</param>
     /// <returns>A view of the live string series.</returns>
     /// <exception cref="ArgumentException">The cache records no custom representation for this field.</exception>
@@ -174,9 +191,11 @@ public interface IReadOnlyValueCache
     bool TryGetCustomRepresentationSeries(FieldId fieldId, out ReadOnlyValueCacheSeries<string> series);
 
     /// <summary>Looks up the custom-representation series by ordinal field name.</summary>
-    /// <param name="fieldName">The ordinal (case-sensitive) field name; <see langword="null"/> or unknown finds nothing.</param>
+    /// <param name="fieldName">The ordinal (case-sensitive) field name; <see langword="null"/> or unknown finds
+    /// nothing.</param>
     /// <param name="series">The view when found; otherwise <c>default</c>.</param>
-    /// <returns><see langword="true"/> when the name is known and the cache records a custom representation for the field.</returns>
+    /// <returns><see langword="true"/> when the name is known and the cache records a custom representation for the
+    /// field.</returns>
     bool TryGetCustomRepresentationSeries(string fieldName, out ReadOnlyValueCacheSeries<string> series);
 
     #endregion

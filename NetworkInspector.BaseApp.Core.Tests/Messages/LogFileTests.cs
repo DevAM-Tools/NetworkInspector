@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Messages;
 
@@ -21,11 +22,13 @@ internal sealed class LogFileTests
     /// <param name="openFile">The stream factory, or null for a shared-read file stream.</param>
     /// <param name="alive">The process ids that run; every other id has ended. Null: only this process runs.</param>
     /// <returns>The log file.</returns>
-    private static LogFile _Open(string folder, string? fileSize = null, string? files = null, Func<string, Stream>? openFile = null,
+    private static LogFile _Open(string folder, string? fileSize = null, string? files = null, Func<string,
+        Stream>? openFile = null,
         IReadOnlySet<int>? alive = null)
     {
         HashSet<int> running = [Environment.ProcessId, .. alive ?? new HashSet<int>()];
-        if (!LogFile.TryOpen(folder, "app", TestLimits.Live(BaseAppLimits.LogFileSize, fileSize), TestLimits.Live(BaseAppLimits.LogFiles, files),
+        if (!LogFile.TryOpen(folder, "app", TestLimits.Live(BaseAppLimits.LogFileSize, fileSize), TestLimits.Live(
+            BaseAppLimits.LogFiles, files),
             new ManualTimeProvider(), openFile ?? _OpenShared, running.Contains, out LogFile? log, out string? problem))
         {
             throw new InvalidOperationException(problem);
@@ -37,7 +40,8 @@ internal sealed class LogFileTests
     /// <summary>A file stream that other readers may read while it is written.</summary>
     /// <param name="path">The path.</param>
     /// <returns>The stream.</returns>
-    private static FileStream _OpenShared(string path) => new(path, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+    private static FileStream _OpenShared(string path) => new(path, FileMode.CreateNew, FileAccess.Write, FileShare
+        .ReadWrite | FileShare.Delete);
 
     /// <summary>Reads a file that is still open for writing.</summary>
     /// <param name="path">The path.</param>
@@ -52,7 +56,8 @@ internal sealed class LogFileTests
     /// <summary>The log files of the stem in the folder, oldest name first.</summary>
     /// <param name="folder">The folder.</param>
     /// <returns>The file names.</returns>
-    private static string[] _Files(string folder) => [.. Directory.GetFiles(folder, "app-*.log").Select(Path.GetFileName).Order(StringComparer.Ordinal)!];
+    private static string[] _Files(string folder) => [.. Directory.GetFiles(folder, "app-*.log").Select(Path.GetFileName).Order(
+        StringComparer.Ordinal)!];
 
     /// <summary>Creates an empty file of an earlier run.</summary>
     /// <param name="folder">The folder.</param>
@@ -112,7 +117,8 @@ internal sealed class LogFileTests
         await Assert.That(drained).IsTrue();
         await Assert.That(dropped).IsEqualTo(50);
         await Assert.That(writing).IsLessThan(TimeSpan.FromSeconds(5));
-        await Assert.That(text.Split('\n').Count(static line => line.EndsWith("Warning log: 50 lines lost", StringComparison.Ordinal))).IsEqualTo(1);
+        await Assert.That(text.Split('\n').Count(static line => line.EndsWith("Warning log: 50 lines lost", StringComparison.Ordinal))).IsEqualTo(
+            1);
         await Assert.That(text).Contains("Info S: after");
     }
 
@@ -154,7 +160,8 @@ internal sealed class LogFileTests
         string blocked = folder.Combine("is-a-file");
         File.WriteAllText(blocked, "x");
 
-        bool opened = LogFile.TryOpen(blocked, "app", TestLimits.Live(BaseAppLimits.LogFileSize), TestLimits.Live(BaseAppLimits.LogFiles),
+        bool opened = LogFile.TryOpen(blocked, "app", TestLimits.Live(BaseAppLimits.LogFileSize), TestLimits.Live(
+            BaseAppLimits.LogFiles),
             new ManualTimeProvider(), out LogFile? log, out string? problem);
 
         await Assert.That(opened).IsFalse();
@@ -255,7 +262,8 @@ internal sealed class LogFileTests
         await Assert.That(whenFailed).IsFalse();
         await Assert.That(whenElapsed).IsFalse();
         await Assert.That(whenFull).IsFalse();
-        await Assert.That(() => full.TryWriteNow(_Time, "Info", "S", "x", TimeSpan.Zero)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => full.TryWriteNow(_Time, "Info", "S", "x", TimeSpan.Zero))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
@@ -271,7 +279,8 @@ internal sealed class LogFileTests
         string text = _ReadShared(Path.Combine(folder.Path, _Files(folder.Path).Single()));
         await log.DisposeAsync();
         await Assert.That(written).IsTrue();
-        await Assert.That(string.Concat(text.Split('\n').Where(static line => line.Length > 0).Select(static line => line[^1..]))).IsEqualTo("abc");
+        await Assert.That(string.Concat(text.Split('\n').Where(static line => line.Length > 0).Select(static line => line[
+            ^1..]))).IsEqualTo("abc");
     }
 
     #endregion
@@ -297,7 +306,8 @@ internal sealed class LogFileTests
         await Assert.That(continued[0]).Contains(" Info log: ");
         await Assert.That(continued[0]).Contains("log.fileSize");
         await Assert.That(continued.Length).IsEqualTo(2);
-        await Assert.That(File.ReadAllText(Path.Combine(folder.Combine("limited"), first)).Split('\n').SkipLast(1).All(static line => line.Length == 1_023)).IsTrue();
+        await Assert.That(File.ReadAllText(Path.Combine(folder.Combine("limited"), first)).Split('\n').SkipLast(1).All(
+            static line => line.Length == 1_023)).IsTrue();
 
         LogFile off = _Open(folder.Combine("off"), fileSize: "off");
         _WriteLines(off, 200, 1_024);
@@ -310,7 +320,8 @@ internal sealed class LogFileTests
     {
         using TempFolder folder = new();
 
-        // One running process: two files stay; the third rotation deletes its own oldest, and the next line names the limit.
+        // One running process: two files stay; the third rotation deletes its own oldest, and the next line names the
+        // limit.
         string own = folder.Combine("own");
         LogFile log = _Open(own, fileSize: "64 KiB", files: "2");
         List<string> hits = [];
@@ -396,7 +407,8 @@ internal sealed class LogFileTests
     [Test]
     public async Task TrimSkipsAFileThatCannotBeDeleted()
     {
-        // Only Windows refuses to delete a file that another handle holds open; elsewhere the deletion succeeds by design.
+        // Only Windows refuses to delete a file that another handle holds open; elsewhere the deletion succeeds by
+        // design.
         if (!OperatingSystem.IsWindows())
         {
             return;
@@ -465,12 +477,14 @@ internal sealed class LogFileTests
         _WriteLines(log, 64 * 6 - 10, 1_024);
         await log.DisposeAsync();
 
-        string text = string.Concat(_Files(folder.Path).Select(name => File.ReadAllText(Path.Combine(folder.Path, name))));
+        string text = string.Concat(_Files(folder.Path).Select(name => File.ReadAllText(Path.Combine(folder.Path,
+            name))));
         await Assert.That(hits.Count).IsEqualTo(1);
         await Assert.That(hits[0]).Contains("log.files");
 
         // Four deletions; the two files left hold the Info lines of the last deletions.
-        await Assert.That(text.Split('\n').Count(static line => line.Contains("deleted the oldest", StringComparison.Ordinal))).IsGreaterThanOrEqualTo(1);
+        await Assert.That(text.Split('\n').Count(static line => line.Contains("deleted the oldest", StringComparison.Ordinal)))
+            .IsGreaterThanOrEqualTo(1);
         await Assert.That(_Files(folder.Path).Length).IsEqualTo(2);
     }
 
@@ -588,7 +602,8 @@ internal sealed class LogFileTests
         public override void Write(byte[] buffer, int offset, int count) => throw _Failure();
 
         /// <inheritdoc/>
-        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken =
+            default) =>
             ValueTask.FromException(_Failure());
 
         /// <summary>The exception of one write.</summary>

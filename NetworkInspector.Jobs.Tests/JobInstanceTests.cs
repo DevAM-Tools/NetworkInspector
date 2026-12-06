@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs.Tests;
 
-/// <summary>The instance a job belongs to: the jobs library checks only its form <c>kind:instance</c>, never what the instance is.</summary>
+/// <summary>The instance a job belongs to: the jobs library checks only its form <c>kind:instance</c>, never what the
+/// instance is.</summary>
 internal sealed class JobInstanceTests
 {
     /// <summary>The sentence of a malformed instance.</summary>
@@ -28,7 +30,8 @@ internal sealed class JobInstanceTests
     {
         await using JobManager jobs = _Manager();
 
-        bool started = jobs.TryStart(_Request(instance), static _ => ValueTask.CompletedTask, out JobHandle? job, out JobFailure? failure);
+        bool started = jobs.TryStart(_Request(instance), static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out JobFailure? failure);
 
         await Assert.That(started).IsFalse();
         await Assert.That(job).IsNull();
@@ -43,7 +46,8 @@ internal sealed class JobInstanceTests
     {
         await using JobManager jobs = _Manager();
 
-        bool started = jobs.TryStart(_Request(instance), static _ => ValueTask.CompletedTask, out JobHandle? job, out JobFailure? failure);
+        bool started = jobs.TryStart(_Request(instance), static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out JobFailure? failure);
         await job!.Completion; // True above: the job started.
 
         await Assert.That(started).IsTrue().Because(failure?.Message ?? string.Empty);
@@ -73,7 +77,8 @@ internal sealed class JobInstanceTests
     {
         await using JobManager jobs = _Manager();
 
-        bool started = jobs.TryStart(_Request(instance), static _ => ValueTask.CompletedTask, out JobHandle? job, out JobFailure? failure);
+        bool started = jobs.TryStart(_Request(instance), static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out JobFailure? failure);
         if (job is not null)
         {
             await job.Completion;
@@ -85,7 +90,8 @@ internal sealed class JobInstanceTests
     [Test, Property("Card", "TEST-INSTANCE-ENTRIES-FORM")]
     public async Task TheJobsAssemblyStillReferencesOnlyTheRuntimeAndTheLimitsLibrary()
     {
-        string[] names = [.. typeof(JobManager).Assembly.GetReferencedAssemblies().Select(static reference => reference.Name ?? string.Empty)];
+        string[] names = [.. typeof(JobManager).Assembly.GetReferencedAssemblies().Select(static reference => reference
+            .Name ?? string.Empty)];
 
         string[] foreign = [.. names.Where(static name => name != "System" && !name.StartsWith("System.", StringComparison.Ordinal)
             && !name.StartsWith("Microsoft.", StringComparison.Ordinal) && name is not ("netstandard" or "mscorlib" or "NetworkInspector.Limits"))];

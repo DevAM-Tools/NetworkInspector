@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Access;
 
@@ -20,16 +21,22 @@ internal enum StartLinkOutcome : byte
 
 /// <summary>The outcome of a start key with the hit sentence of an expired one.</summary>
 /// <param name="Outcome">The outcome.</param>
-/// <param name="Sentence">The hit sentence of <c>access.startLinkLifetime</c> for <see cref="StartLinkOutcome.Expired"/>, else null.</param>
+/// <param name="Sentence">The hit sentence of <c>access.startLinkLifetime</c> for
+/// <see cref="StartLinkOutcome.Expired"/>, else null.</param>
 internal readonly record struct StartLinkResult(StartLinkOutcome Outcome, string? Sentence);
 
-/// <summary>Issues and consumes single-use start keys; a key works once and only within <c>access.startLinkLifetime</c>.</summary>
+/// <summary>Issues and consumes single-use start keys; a key works once and only within
+/// <c>access.startLinkLifetime</c>.</summary>
 /// <remarks>
-/// Thread safety: a <see cref="Lock"/> around a small dictionary (keys issued by the application only: one per window it opens); the
+/// Thread safety: a <see cref="Lock"/> around a small dictionary (keys issued by the application only: one per window
+/// it opens); the
 /// redactor is updated outside the lock.
-/// <para>Security: the key sits in the address line on standard output and in the address the window opens; it is memory only, never
-/// the token, redacted from logs, valid once and only for the lifetime, so a copy of the link after the window entered is worthless.
-/// Residual risk: a process that reads standard output or the browser history before the window uses the link can enter first.</para>
+/// <para>Security: the key sits in the address line on standard output and in the address the window opens; it is
+/// memory only, never
+/// the token, redacted from logs, valid once and only for the lifetime, so a copy of the link after the window entered
+/// is worthless.
+/// Residual risk: a process that reads standard output or the browser history before the window uses the link can enter
+/// first.</para>
 /// </remarks>
 /// <param name="time">The clock.</param>
 /// <param name="lifetime">Live <c>access.startLinkLifetime</c>.</param>
@@ -45,11 +52,16 @@ internal sealed class StartLinks(TimeProvider time, Limit lifetime, SecretRedact
     /// <summary>The keys with their issue time and whether they were used.</summary>
     private readonly Dictionary<string, (DateTimeOffset Issued, bool Used)> _Keys = new(StringComparer.Ordinal);
 
-    /// <summary>Keys that left <see cref="_Keys"/> (expired) and stay redacted, oldest first; bounded by <see cref="_MaxRetired"/>.</summary>
-    /// <remarks>Security: the framework writes the request line of <c>/start?key=…</c> again when the request finishes, after the
-    /// key was consumed or found expired; a key removed from the redactor at once would reach the log file in that line. Threat: a
-    /// start key on disk. Mitigation: a key stays redacted while it is in <see cref="_Keys"/> (a used key until its lifetime ends)
-    /// and then among the last retired keys. Rejected: never removing (the redactor would grow with every key). Residual risk: a
+    /// <summary>Keys that left <see cref="_Keys"/> (expired) and stay redacted, oldest first; bounded by
+    /// <see cref="_MaxRetired"/>.</summary>
+    /// <remarks>Security: the framework writes the request line of <c>/start?key=…</c> again when the request finishes,
+    /// after the
+    /// key was consumed or found expired; a key removed from the redactor at once would reach the log file in that
+    /// line. Threat: a
+    /// start key on disk. Mitigation: a key stays redacted while it is in <see cref="_Keys"/> (a used key until its
+    /// lifetime ends)
+    /// and then among the last retired keys. Rejected: never removing (the redactor would grow with every key).
+    /// Residual risk: a
     /// line about a key retired 16 keys ago is written in clear; such a key opens nothing.</remarks>
     private readonly Queue<string> _Retired = new(_MaxRetired + 1);
 
@@ -70,7 +82,8 @@ internal sealed class StartLinks(TimeProvider time, Limit lifetime, SecretRedact
         return key;
     }
 
-    /// <summary>Consumes <paramref name="key"/>: valid once, inside the lifetime; removes expired keys on the way.</summary>
+    /// <summary>Consumes <paramref name="key"/>: valid once, inside the lifetime; removes expired keys on the
+    /// way.</summary>
     /// <param name="key">The key from the start link.</param>
     /// <returns>The outcome; <see cref="StartLinkOutcome.Expired"/> carries the hit sentence.</returns>
     public StartLinkResult TryConsume(string? key)

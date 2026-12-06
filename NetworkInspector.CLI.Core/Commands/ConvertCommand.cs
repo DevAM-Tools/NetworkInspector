@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
 /// Frame-level format conversion command.
 /// Reads frames from one or more sources and writes them to a target format
-/// (PCAPNG, BLF, ASC, or a plugin's frame format) without protocol parsing. Sources and formats come from the plugin registry.
-/// A frame is parsed only when <c>--filter</c> is set; without a filter the frames are handed to the exporter as they were read.
+/// (PCAPNG, BLF, ASC, or a plugin's frame format) without protocol parsing. Sources and formats come from the plugin
+/// registry.
+/// A frame is parsed only when <c>--filter</c> is set; without a filter the frames are handed to the exporter as they
+/// were read.
 /// Stateless; each run owns its sources, listener, and plugin session, and its frame loop is single-threaded.
 /// </summary>
 internal static class ConvertCommand
@@ -14,8 +17,10 @@ internal static class ConvertCommand
     #region Types
 
     /// <summary>
-    /// The parsed arguments of one run. Units: <c>MaxFrames</c> and <c>SplitCount</c> count frames and <c>ProgressInterval</c> is
-    /// a frame interval (zero disables each); <c>SplitSizeBytes</c> and <c>BlfCacheBudgetBytes</c> are bytes, already converted
+    /// The parsed arguments of one run. Units: <c>MaxFrames</c> and <c>SplitCount</c> count frames and
+    /// <c>ProgressInterval</c> is
+    /// a frame interval (zero disables each); <c>SplitSizeBytes</c> and <c>BlfCacheBudgetBytes</c> are bytes, already
+    /// converted
     /// from the MiB the user typed (zero disables the split / leaves the BLF default).
     /// </summary>
     private sealed record ConvertArguments(
@@ -41,7 +46,8 @@ internal static class ConvertCommand
 
     #region Public API
 
-    /// <summary>Runs the convert command on the console (the real standard output and error, no cancellation from outside).</summary>
+    /// <summary>Runs the convert command on the console (the real standard output and error, no cancellation from
+    /// outside).</summary>
     /// <param name="args">The arguments after the command name.</param>
     /// <returns>The exit code.</returns>
     internal static Task<int> RunAsync(string[] args) => RunAsync(args, CliIo.FromConsole(), CancellationToken.None);
@@ -68,47 +74,64 @@ internal static class ConvertCommand
     /// empty file behind. When <paramref name="filter"/> is <see langword="null"/> the loop stays
     /// frame-level and never parses; <paramref name="stack"/> is then unused and may be
     /// <see langword="null"/>. A filter that cannot produce a verdict aborts the loop rather than
-    /// writing an output whose contents silently depend on where filtering stopped. When <paramref name="cancellationToken"/>
-    /// cancels on the first stop signal, input reading stops at the earliest frame boundary and any open output with at least one
-    /// frame is finalized and published; a forced second stop signal (<see cref="CliStop.AbortToken"/>) or runtime failure discards
-    /// the unfinished staging output. Thread safety: single-threaded; the sources, the filter, and the listeners are driven from
+    /// writing an output whose contents silently depend on where filtering stopped. When
+    /// <paramref name="cancellationToken"/>
+    /// cancels on the first stop signal, input reading stops at the earliest frame boundary and any open output with at
+    /// least one
+    /// frame is finalized and published; a forced second stop signal (<see cref="CliStop.AbortToken"/>) or runtime
+    /// failure discards
+    /// the unfinished staging output. Thread safety: single-threaded; the sources, the filter, and the listeners are
+    /// driven from
     /// the calling thread only (none of them is thread-safe).
     /// </remarks>
-    /// <param name="sources">Active, already-started frame sources; read round-robin, one frame per source per turn.</param>
-    /// <param name="createExporter">Opens the listener for an output path; called for the first output and for every split.</param>
+    /// <param name="sources">Active, already-started frame sources; read round-robin, one frame per source per
+    /// turn.</param>
+    /// <param name="createExporter">Opens the listener for an output path; called for the first output and for every
+    /// split.</param>
     /// <param name="splitManager">The split policy and the numbering of output paths.</param>
     /// <param name="stack">The stack for parsing; needed only when <paramref name="filter"/> is set.</param>
-    /// <param name="filter">Optional run filter (observer form, or tree form as a fallback); frames of rejected packets are not written.</param>
+    /// <param name="filter">Optional run filter (observer form, or tree form as a fallback); frames of rejected packets
+    /// are not written.</param>
     /// <param name="maxFrames">Stop after this many frames were written (0 = unlimited).</param>
     /// <param name="progressInterval">Print a progress line every N written frames (0 = silent).</param>
     /// <param name="tolerant">
-    /// When <see langword="true"/>, an exception from reading a frame is reported as a warning and the loop moves on to the next
-    /// source. A source that fails again before it delivered a frame is dropped with a warning that names it, so a source that
-    /// fails on every read cannot keep the loop running forever. It does not cover parse or filter errors, and a failing writer
+    /// When <see langword="true"/>, an exception from reading a frame is reported as a warning and the loop moves on to
+    /// the next
+    /// source. A source that fails again before it delivered a frame is dropped with a warning that names it, so a
+    /// source that
+    /// fails on every read cannot keep the loop running forever. It does not cover parse or filter errors, and a
+    /// failing writer
     /// always aborts.
     /// </param>
     /// <param name="error">Receives progress lines and warnings.</param>
-    /// <param name="planLog">Receives the one <c>parse: …</c> line (<c>--verbose</c>) before the first frame; <see langword="null"/> prints nothing.</param>
+    /// <param name="planLog">Receives the one <c>parse: …</c> line (<c>--verbose</c>) before the first frame;
+    /// <see langword="null"/> prints nothing.</param>
     /// <param name="cancellationToken">Stops input reading cleanly on the first stop signal.</param>
     /// <param name="filesWritten">Number of outputs that were finished (<c>OnFinish</c> called).</param>
     /// <param name="listenerStopped">
-    /// <see langword="true"/> when the loop ended early because a listener returned <see langword="false"/> from <c>OnFrame</c>
-    /// (it unsubscribed itself, for example after an error); the unpublished split is discarded when publishing to disk. The input was not
+    /// <see langword="true"/> when the loop ended early because a listener returned <see langword="false"/> from
+    /// <c>OnFrame</c>
+    /// (it unsubscribed itself, for example after an error); the unpublished split is discarded when publishing to
+    /// disk. The input was not
     /// converted completely. A listener that stops because of a cancellation is not reported here.
     /// </param>
     /// <param name="publication">Publishes completed splits from their staging paths.</param>
     /// <param name="stdoutTarget">Optional standard-output stream target when <c>-o -</c> is active.</param>
     /// <param name="stop">Optional two-stage stop coordinator tracking shutdown steps and forced abort.</param>
     /// <returns>
-    /// The number of frames handed to the listener. A <see langword="long"/>: several sources can together deliver more than
+    /// The number of frames handed to the listener. A <see langword="long"/>: several sources can together deliver more
+    /// than
     /// <see cref="int.MaxValue"/> frames when no frame limit is set.
     /// </returns>
     /// <exception cref="InvalidOperationException">
-    /// The filter or a parse failed, size splitting is requested for an exporter without byte progress, or an output could not be
+    /// The filter or a parse failed, size splitting is requested for an exporter without byte progress, or an output
+    /// could not be
     /// prepared; the unfinished output was discarded.
     /// </exception>
-    /// <exception cref="CliUsageException"><paramref name="createExporter"/> found an invalid option text; the unfinished output was discarded.</exception>
-    /// <exception cref="OperationCanceledException">A forced second stop signal aborted finalization; the unfinished output was discarded.</exception>
+    /// <exception cref="CliUsageException"><paramref name="createExporter"/> found an invalid option text; the
+    /// unfinished output was discarded.</exception>
+    /// <exception cref="OperationCanceledException">A forced second stop signal aborted finalization; the unfinished
+    /// output was discarded.</exception>
     internal static long RunConvertLoop(
         List<IFrameSource> sources,
         Func<string, IFrameListener> createExporter,
@@ -127,11 +150,14 @@ internal static class ConvertCommand
         CliStdoutTarget? stdoutTarget = null,
         CliStop? stop = null)
     {
-        // Loop state. exporter and currentPath describe the output that is open right now (and only that one): they are cleared
+        // Loop state. exporter and currentPath describe the output that is open right now (and only that one): they are
+        // cleared
         // as soon as an output is finished, so the cleanup in the catch block can never delete a finished output.
         // filterPacketId counts every parsed frame, not only the written ones: packet ids must be dense and in order.
-        // The frame counters are 64 bits wide: with no frame limit and several sources the total can pass int.MaxValue, and a
-        // wrapped 32-bit counter would turn negative, break the progress interval, and compare wrongly against the split count.
+        // The frame counters are 64 bits wide: with no frame limit and several sources the total can pass int.MaxValue,
+        // and a
+        // wrapped 32-bit counter would turn negative, break the progress interval, and compare wrongly against the
+        // split count.
         long totalFrames = 0;
         long fileFrames = 0;
         int filterPacketId = 0;
@@ -141,8 +167,10 @@ internal static class ConvertCommand
         string? currentPath = null;
         IExportByteProgress? byteProgress = null;
 
-        // The plan of the run: only the filter has a demand (frame exporters demand frames only). Without a filter the plan needs no
-        // parse, so the loop stays at frame level and never parses; with an observer filter the parse is tree-free. The plan is
+        // The plan of the run: only the filter has a demand (frame exporters demand frames only). Without a filter the
+        // plan needs no
+        // parse, so the loop stays at frame level and never parses; with an observer filter the parse is tree-free. The
+        // plan is
         // built once, before the first frame, because it does not depend on the output.
         ParsePlan? plan = null;
         Packet? recyclePacket = null;
@@ -209,7 +237,8 @@ internal static class ConvertCommand
                     idleLivePolls = 0;
                     if (tolerant)
                     {
-                        // A source that fails again before it delivered a frame cannot move past the problem: it is dropped, so
+                        // A source that fails again before it delivered a frame cannot move past the problem: it is
+                        // dropped, so
                         // that a source which throws on every read cannot keep the run alive forever.
                         bool dropped = iterator.RecordReadFailureAndAdvance();
                         error.WriteLine(dropped
@@ -232,11 +261,16 @@ internal static class ConvertCommand
 
                 iterator.RecordFrameRead();
 
-                // Judged before an output is opened, so a filter that matches nothing leaves no empty file behind. This is the only
-                // place where a frame is parsed during a conversion, and only when the plan needs a parse (a filter is set). The
-                // packet is parsed with the options of the plan: tree-free for an observer filter, with the shared index and a field
-                // tree for the fallback. The capacity check comes first so that a run over too many packets ends with an error that
-                // names the packets. One packet is recycled, because only the frame (not the packet) goes to the exporter.
+                // Judged before an output is opened, so a filter that matches nothing leaves no empty file behind. This
+                // is the only
+                // place where a frame is parsed during a conversion, and only when the plan needs a parse (a filter is
+                // set). The
+                // packet is parsed with the options of the plan: tree-free for an observer filter, with the shared
+                // index and a field
+                // tree for the fallback. The capacity check comes first so that a run over too many packets ends with
+                // an error that
+                // names the packets. One packet is recycled, because only the frame (not the packet) goes to the
+                // exporter.
                 if (filter is not null && stack is not null && plan is not null && plan.NeedsParse)
                 {
                     ArrayIndexIdRange.ThrowIfInvalidNextIndex(filterPacketId, "packet");
@@ -248,7 +282,8 @@ internal static class ConvertCommand
                     {
                         packet = recyclePacket;
                     }
-                    else if (!Packet.TryParse(pid, stack, frame.Value, in filterOptions, out Packet? created, out ParseFailure filterFailure))
+                    else if (!Packet.TryParse(pid, stack, frame.Value, in filterOptions, out Packet? created,
+                        out ParseFailure filterFailure))
                     {
                         throw new InvalidOperationException(filterFailure.ToString());
                     }
@@ -264,7 +299,8 @@ internal static class ConvertCommand
                             "Filter evaluation failed; the conversion was aborted to avoid writing a partially filtered output.");
                     }
 
-                    // A rejected frame still consumes the source's turn, so a selective filter does not let one source starve the
+                    // A rejected frame still consumes the source's turn, so a selective filter does not let one source
+                    // starve the
                     // others.
                     if (!matched)
                     {
@@ -273,8 +309,10 @@ internal static class ConvertCommand
                     }
                 }
 
-                // Open the first output, or rotate to the next one when the split policy asks for it. The size comes from an
-                // in-memory counter of the exporter (no file-system probe), which is cheap enough to read for every frame.
+                // Open the first output, or rotate to the next one when the split policy asks for it. The size comes
+                // from an
+                // in-memory counter of the exporter (no file-system probe), which is cheap enough to read for every
+                // frame.
                 long estimatedBytes = byteProgress?.EstimatedOutputBytes ?? 0;
                 if (exporter is null
                     || (splitManager.IsSplitting
@@ -292,7 +330,8 @@ internal static class ConvertCommand
                         publication?.Publish();
                         filesWritten++;
 
-                        // Finished: from here on nothing of it is cleaned up, even when the next output cannot be opened.
+                        // Finished: from here on nothing of it is cleaned up, even when the next output cannot be
+                        // opened.
                         exporter = null;
                         currentPath = null;
                         stop?.SetStep("reading frames");
@@ -312,7 +351,8 @@ internal static class ConvertCommand
                         ? null
                         : nextPath;
 
-                    // Size splitting reads the exporter's live byte counter; an exporter without one cannot be split by size, which
+                    // Size splitting reads the exporter's live byte counter; an exporter without one cannot be split by
+                    // size, which
                     // is refused here instead of silently never splitting.
                     byteProgress = exporter as IExportByteProgress;
                     if (splitManager.IsSizeSplitting && byteProgress is null)
@@ -325,8 +365,10 @@ internal static class ConvertCommand
                     fileFrames = 0;
                 }
 
-                // Write the frame, then count it. Counters change only after the write, so a failing write is not counted. false
-                // means the listener unsubscribed itself (for example an exporter in strict mode after its first recoverable
+                // Write the frame, then count it. Counters change only after the write, so a failing write is not
+                // counted. false
+                // means the listener unsubscribed itself (for example an exporter in strict mode after its first
+                // recoverable
                 // error): reading on would hand frames to a listener that no longer takes them and drop them silently.
                 stdoutTarget?.Activate();
                 bool continueConvert = exporter.OnFrame(frame.Value);
@@ -357,18 +399,21 @@ internal static class ConvertCommand
             stop?.AbortToken.ThrowIfCancellationRequested();
             if (listenerStopped && publication is not null)
             {
-                CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput, error);
+                CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput,
+                    error);
                 return totalFrames;
             }
 
-            // Finalize the open output whenever at least one frame was written (including after the first stop signal); discard
+            // Finalize the open output whenever at least one frame was written (including after the first stop signal);
+            // discard
             // when zero frames were written so empty runs create no file and emit zero bytes on standard output.
             if (exporter is not null)
             {
                 if (fileFrames == 0)
                 {
                     stdoutTarget?.Discard();
-                    CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput, error);
+                    CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput,
+                        error);
                 }
                 else
                 {
@@ -401,7 +446,8 @@ internal static class ConvertCommand
     }
 
     /// <summary>
-    /// The loop for callers that hold a compiled tree filter and want no plan line: the filter is wrapped in its tree form.
+    /// The loop for callers that hold a compiled tree filter and want no plan line: the filter is wrapped in its tree
+    /// form.
     /// </summary>
     /// <param name="sources">Active, already-started frame sources; read round-robin.</param>
     /// <param name="createExporter">Opens the listener for an output path.</param>
@@ -437,7 +483,8 @@ internal static class ConvertCommand
         }
 
         return RunConvertLoop(
-            sources, createExporter, splitManager, stack, runFilter, maxFrames, progressInterval, tolerant, error, planLog: null,
+            sources, createExporter, splitManager, stack, runFilter, maxFrames, progressInterval, tolerant, error,
+                planLog: null,
             cancellationToken, out filesWritten, out listenerStopped);
     }
 
@@ -446,7 +493,8 @@ internal static class ConvertCommand
     #region Private Helpers
 
     /// <summary>
-    /// Parses arguments and executes conversion; throws <see cref="ArgumentException"/> on bad args (the caller maps it to exit
+    /// Parses arguments and executes conversion; throws <see cref="ArgumentException"/> on bad args (the caller maps it
+    /// to exit
     /// code 1).
     /// </summary>
     /// <param name="args">The arguments after the command name.</param>
@@ -481,9 +529,12 @@ internal static class ConvertCommand
         bool overwrite = false;
         bool verbose = false;
 
-        // One pass over the arguments. Settings options are offered first so that they behave the same in every command; a
-        // value-taking option consumes the next argument (GetNextArg advances i). Everything that is not an option is a source
-        // spec, including a mistyped option such as "--outptu": it is then rejected by the source parsing with its own message.
+        // One pass over the arguments. Settings options are offered first so that they behave the same in every
+        // command; a
+        // value-taking option consumes the next argument (GetNextArg advances i). Everything that is not an option is a
+        // source
+        // spec, including a mistyped option such as "--outptu": it is then rejected by the source parsing with its own
+        // message.
         for (int i = 0; i < args.Length; i++)
         {
             if (CliArgumentParsing.ParseSettingsOption(args, ref i, settings))
@@ -540,7 +591,8 @@ internal static class ConvertCommand
             }
         }
 
-        // Required parts, checked before anything is opened. Omitting -o is refused so binary frames never flood an interactive
+        // Required parts, checked before anything is opened. Omitting -o is refused so binary frames never flood an
+        // interactive
         // terminal by mistake; "-o -" streams frames to standard output when file-only options are absent.
         if (sourceSpecs.Count == 0)
         {
@@ -560,7 +612,8 @@ internal static class ConvertCommand
             return (int)ExitCode.ArgumentError;
         }
 
-        // MiB to bytes with overflow checks, so a typo such as 99999999999 is a usage error here and not a wrapped negative size.
+        // MiB to bytes with overflow checks, so a typo such as 99999999999 is a usage error here and not a wrapped
+        // negative size.
         int blfCacheBudgetBytes = 0;
         if (blfCacheSize > 0)
         {
@@ -571,14 +624,16 @@ internal static class ConvertCommand
         long splitSizeBytes = CliArgumentParsing.MiBToSplitSizeBytes(splitSize, "--split-size");
 
         return await _ExecuteAsync(
-            new ConvertArguments(sourceSpecs, outputPath, outputFormatSpec, filterExpression, settings.Build(), maxFrames,
+            new ConvertArguments(sourceSpecs, outputPath, outputFormatSpec, filterExpression, settings.Build(),
+                maxFrames,
                 splitSizeBytes, splitCount, progressInterval, blfCacheBudgetBytes, tolerant, overwrite, verbose),
             io,
             cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Executes the conversion pipeline inside a plugin session under two-stage stop-signal handling (<see cref="CliStop"/>).
+    /// Executes the conversion pipeline inside a plugin session under two-stage stop-signal handling
+    /// (<see cref="CliStop"/>).
     /// </summary>
     /// <param name="arguments">The parsed arguments.</param>
     /// <param name="io">Output and error writers.</param>
@@ -668,7 +723,8 @@ internal static class ConvertCommand
                 arguments.SplitCount,
                 format.IsDirectoryOutput);
             string firstPath = firstPathManager.NextPath();
-            if (!ExportTargets.TryCheck(firstPath, format.IsDirectoryOutput, arguments.Overwrite, out _, out PluginError? targetError))
+            if (!ExportTargets.TryCheck(firstPath, format.IsDirectoryOutput, arguments.Overwrite, out _,
+                out PluginError? targetError))
             {
                 io.Error.WriteLine("Error: " + CliCommandSupport.TargetText(targetError, firstPath));
                 return (int)ExitCode.ArgumentError;
@@ -698,7 +754,8 @@ internal static class ConvertCommand
                 }
 
                 stop.SetStep("opening sources");
-                int sourceExit = CliCommandSupport.OpenSources(configs, stack, session.StoredLimit, frames, sources, io);
+                int sourceExit = CliCommandSupport.OpenSources(configs, stack, session.StoredLimit, frames, sources,
+                    io);
                 if (sourceExit != (int)ExitCode.Success)
                 {
                     return sourceExit;
@@ -717,7 +774,8 @@ internal static class ConvertCommand
     /// <summary>
     /// Runs the convert loop and prints the summary on the error writer.
     /// </summary>
-    private static int _RunLoop(ConvertArguments arguments, FrameFormatConfig format, List<IFrameSource> sources, Stack stack,
+    private static int _RunLoop(ConvertArguments arguments, FrameFormatConfig format, List<IFrameSource> sources,
+        Stack stack,
         Func<string, LimitValue?> storedLimit, CliRunFilter? filter, CliIo io, CliStop stop)
     {
         using CliOutputPublication? publication = arguments.IsStdout
@@ -820,7 +878,8 @@ internal static class ConvertCommand
     }
 
     /// <summary>Creates a stream frame listener writing to <paramref name="stdoutTarget"/>.</summary>
-    private static IFrameListener _CreateStdoutListener(FrameFormatConfig format, CliStdoutTarget stdoutTarget, Stack stack,
+    private static IFrameListener _CreateStdoutListener(FrameFormatConfig format, CliStdoutTarget stdoutTarget,
+        Stack stack,
         Func<string, LimitValue?> storedLimit, CliIo io, CancellationToken token)
     {
         if (!format.TryCreateToStdout(

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure;
 
@@ -69,7 +70,8 @@ internal static class AutomotivePduBench
     };
 
     /// <summary>
-    /// One signal per non-unsigned value encoding, on the same PDU binding: a scaled signed 16-bit little-endian torque,
+    /// One signal per non-unsigned value encoding, on the same PDU binding: a scaled signed 16-bit little-endian
+    /// torque,
     /// a little-endian float32 pressure, and a big-endian (Motorola) float64 angle across bytes 6–13.
     /// </summary>
     internal static SignalMessageLayout SignedAndFloatLayout

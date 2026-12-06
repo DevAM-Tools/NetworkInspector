@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Actions;
 
-/// <summary>One action read for a menu entry or a tool (<see cref="ActionRegistry.ForAction"/>), the sentence of a reference that does
-/// not hold, the subject as the call's target, the guard of a throwing application function, and the invariant of a state.</summary>
+/// <summary>One action read for a menu entry or a tool (<see cref="ActionRegistry.ForAction"/>), the sentence of a
+/// reference that does
+/// not hold, the subject as the call's target, the guard of a throwing application function, and the invariant of a
+/// state.</summary>
 internal sealed class ActionReferenceTests
 {
     #region Helpers
@@ -18,7 +21,8 @@ internal sealed class ActionReferenceTests
     /// <summary>Counter 1.</summary>
     private static readonly Subject _One = new("counter", "1");
 
-    /// <summary>A registry frozen with the given actions over the commands <c>test.run</c> and <c>test.counter</c>, attached to the
+    /// <summary>A registry frozen with the given actions over the commands <c>test.run</c> and <c>test.counter</c>,
+    /// attached to the
     /// harness.</summary>
     /// <param name="harness">The harness.</param>
     /// <param name="actions">The actions.</param>
@@ -47,7 +51,8 @@ internal sealed class ActionReferenceTests
     /// <param name="command">The command.</param>
     /// <returns>The action.</returns>
     private static ActionDefinition _Action(string id, string? kind = "counter", string command = "test.run") =>
-        new(id, LocalText.Fixed("Label"), null, LocalText.Fixed("Tooltip"), kind, command, static subject => "{\"v\":\"" + subject.Value + "\"}");
+        new(id, LocalText.Fixed("Label"), null, LocalText.Fixed("Tooltip"), kind, command, static subject => "{\"v\":\"" + subject.Value
+            + "\"}");
 
     #endregion
 
@@ -105,7 +110,8 @@ internal sealed class ActionReferenceTests
 
         IReadOnlyList<SubjectAction> first = registry.ForSubject(_One);
         IReadOnlyList<SubjectAction> second = registry.ForSubject(_One);
-        string[] errors = [.. harness.Messages.Read().Where(static entry => entry.Type == MessageType.Error).Select(static entry => entry.Text)];
+        string[] errors = [.. harness.Messages.Read().Where(static entry => entry.Type == MessageType.Error).Select(
+            static entry => entry.Text)];
 
         await Assert.That(first.Select(static action => action.Definition.Id)).IsEquivalentTo(["test.fine"]);
         await Assert.That(second.Count).IsEqualTo(1);

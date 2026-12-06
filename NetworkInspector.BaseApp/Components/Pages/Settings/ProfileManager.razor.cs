@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Pages.Settings;
 
-/// <summary>The profile management on the Profile tab: one line per profile (the name, cut with its full text as tooltip, the current
-/// chip, and the icon tools Switch, Rename, and Delete with a confirmation, whose tooltips name the action and the profile) and a
-/// create row (name, Copy from). Switch is disabled on the active profile with the reason. Rename shows a field holding the name in
-/// place of the name: Enter renames, Escape or leaving the field without a refusal closes it and keeps the name, and a refusal keeps
+/// <summary>The profile management on the Profile tab: one line per profile (the name, cut with its full text as
+/// tooltip, the current
+/// chip, and the icon tools Switch, Rename, and Delete with a confirmation, whose tooltips name the action and the
+/// profile) and a
+/// create row (name, Copy from). Switch is disabled on the active profile with the reason. Rename shows a field holding
+/// the name in
+/// place of the name: Enter renames, Escape or leaving the field without a refusal closes it and keeps the name, and a
+/// refusal keeps
 /// it open with the sentence below it.</summary>
-/// <remarks>Every action is a <c>profiles.*</c> command with origin Ui; a refusal shows its sentence below the row. Refreshes on
-/// <see cref="ProfileService.ProfilesChanged"/> and <see cref="ProfileService.ProfileChanged"/>. Renderer thread only: the rename
+/// <remarks>Every action is a <c>profiles.*</c> command with origin Ui; a refusal shows its sentence below the row.
+/// Refreshes on
+/// <see cref="ProfileService.ProfilesChanged"/> and <see cref="ProfileService.ProfileChanged"/>. Renderer thread only:
+/// the rename
 /// state (<see cref="_Renaming"/>) and the typed names change in event handlers of this window.</remarks>
 public partial class ProfileManager : IDisposable
 {
@@ -99,13 +106,16 @@ public partial class ProfileManager : IDisposable
             {
                 await _RenameField.FocusAsync().ConfigureAwait(true);
             }
-            catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+            catch (Exception exception) when (exception is JSDisconnectedException
+                or TaskCanceledException
+                or ObjectDisposedException)
             {
                 // The window closed after the render: there is nothing left to focus.
             }
             catch (JSException)
             {
-                // A profile event re-rendered the list between the render and the focus and the field is gone; the person's next
+                // A profile event re-rendered the list between the render and the focus and the field is gone; the
+                // person's next
                 // Rename opens it again.
             }
         }
@@ -141,10 +151,12 @@ public partial class ProfileManager : IDisposable
         ? name
         : profile;
 
-    /// <summary>Takes a typed new name on every input (a render between typing and a change event would otherwise drop it).</summary>
+    /// <summary>Takes a typed new name on every input (a render between typing and a change event would otherwise drop
+    /// it).</summary>
     /// <param name="profile">The profile.</param>
     /// <param name="args">The change.</param>
-    private void _OnNewName(string profile, ChangeEventArgs args) => _NewNames[profile] = args.Value as string ?? string.Empty;
+    private void _OnNewName(string profile, ChangeEventArgs args) => _NewNames[profile] = args.Value as string ?? string
+        .Empty;
 
     /// <summary>Runs one profile command and records its refusal for a row.</summary>
     /// <param name="row">The row key.</param>
@@ -172,9 +184,11 @@ public partial class ProfileManager : IDisposable
     /// <param name="profile">The profile.</param>
     /// <returns>A task.</returns>
     private async Task _SwitchAsync(string profile) =>
-        _ = await _RunAsync(profile, ProfileCommands.Switch.Name, new ProfileNameParameters(profile)).ConfigureAwait(true);
+        _ = await _RunAsync(profile, ProfileCommands.Switch.Name, new ProfileNameParameters(profile)).ConfigureAwait(
+            true);
 
-    /// <summary>Opens the rename field of a profile in place of its name, holding the name, and focuses it after the render; a rename
+    /// <summary>Opens the rename field of a profile in place of its name, holding the name, and focuses it after the
+    /// render; a rename
     /// field open on another profile closes first, keeping that profile's name.</summary>
     /// <param name="profile">The profile.</param>
     private void _StartRename(string profile)
@@ -189,7 +203,8 @@ public partial class ProfileManager : IDisposable
         _FocusRename = true;
     }
 
-    /// <summary>The keys of the rename field: Enter renames to the typed name, Escape closes the field and keeps the name; any other
+    /// <summary>The keys of the rename field: Enter renames to the typed name, Escape closes the field and keeps the
+    /// name; any other
     /// key types.</summary>
     /// <param name="profile">The profile of the field.</param>
     /// <param name="args">The key.</param>
@@ -208,7 +223,8 @@ public partial class ProfileManager : IDisposable
         }
     }
 
-    /// <summary>The rename field lost the focus without Enter: it closes and keeps the name, unless a refusal shows for the row; then
+    /// <summary>The rename field lost the focus without Enter: it closes and keeps the name, unless a refusal shows for
+    /// the row; then
     /// the field stays with its sentence until the person's next action.</summary>
     /// <param name="profile">The profile of the field.</param>
     private void _OnRenameBlur(string profile)
@@ -221,7 +237,8 @@ public partial class ProfileManager : IDisposable
         _EndRename(profile);
     }
 
-    /// <summary>Closes the rename field of a profile: drops the typed name and the row's refusal; the name stays.</summary>
+    /// <summary>Closes the rename field of a profile: drops the typed name and the row's refusal; the name
+    /// stays.</summary>
     /// <param name="profile">The profile.</param>
     private void _EndRename(string profile)
     {
@@ -234,13 +251,15 @@ public partial class ProfileManager : IDisposable
         _ = _Problems.Remove(profile);
     }
 
-    /// <summary>Renames a profile to the typed name; the field closes only when the command ran, and a refusal keeps it open with its
+    /// <summary>Renames a profile to the typed name; the field closes only when the command ran, and a refusal keeps it
+    /// open with its
     /// sentence.</summary>
     /// <param name="profile">The profile.</param>
     /// <returns>A task.</returns>
     private async Task _RenameAsync(string profile)
     {
-        if (await _RunAsync(profile, ProfileCommands.Rename.Name, new ProfileRenameParameters(profile, _NewNameOf(profile).Trim())).ConfigureAwait(true))
+        if (await _RunAsync(profile, ProfileCommands.Rename.Name, new ProfileRenameParameters(profile, _NewNameOf(
+            profile).Trim())).ConfigureAwait(true))
         {
             _ = _NewNames.Remove(profile);
             if (_Renaming == profile)
@@ -257,11 +276,13 @@ public partial class ProfileManager : IDisposable
     {
         BaseTexts t = _T;
         PopupOutcome<ConfirmResult> outcome = await _Popups.OpenAsync(BasePopups.Confirm,
-            new ConfirmParameters(t.DeleteProfileTitle(profile), t.DeleteProfileStatement, t.Delete, t.Cancel, Destructive: true),
+            new ConfirmParameters(t.DeleteProfileTitle(profile), t.DeleteProfileStatement, t.Delete, t.Cancel,
+                Destructive: true),
             CancellationToken.None).ConfigureAwait(true);
         if (outcome is { Answered: true, Value.Confirmed: true })
         {
-            _ = await _RunAsync(profile, ProfileCommands.Delete.Name, new ProfileNameParameters(profile)).ConfigureAwait(true);
+            _ = await _RunAsync(profile, ProfileCommands.Delete.Name, new ProfileNameParameters(profile))
+                .ConfigureAwait(true);
         }
     }
 
@@ -272,7 +293,8 @@ public partial class ProfileManager : IDisposable
         string? copyFrom = _CopyFrom.Length == 0
             ? null
             : _CopyFrom;
-        if (await _RunAsync(string.Empty, ProfileCommands.Create.Name, new ProfileCreateParameters(_CreateName.Trim(), copyFrom)).ConfigureAwait(true))
+        if (await _RunAsync(string.Empty, ProfileCommands.Create.Name, new ProfileCreateParameters(_CreateName.Trim(),
+            copyFrom)).ConfigureAwait(true))
         {
             _CreateName = string.Empty;
         }

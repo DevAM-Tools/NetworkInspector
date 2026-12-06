@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CompressionLevel = System.IO.Compression.CompressionLevel;
 using ParquetCompressionMethod = Parquet.CompressionMethod;
@@ -6,9 +7,12 @@ using ParquetCompressionMethod = Parquet.CompressionMethod;
 namespace NetworkInspector.Exporters.Tests.Parquet;
 
 /// <summary>
-/// The Parquet compression of the exporter: the Try mappings of the codec and the level, the default, the refusal of an undefined
-/// value, and the files a codec produces, read back the way a reader sees them (<c>parquet_metadata()</c> of DuckDB reports the codec
-/// of every column chunk of every file). Tests that write a dataset carry the slow marker; the mapping and builder tests are plain
+/// The Parquet compression of the exporter: the Try mappings of the codec and the level, the default, the refusal of an
+/// undefined
+/// value, and the files a codec produces, read back the way a reader sees them (<c>parquet_metadata()</c> of DuckDB
+/// reports the codec
+/// of every column chunk of every file). Tests that write a dataset carry the slow marker; the mapping and builder
+/// tests are plain
 /// unit tests.
 /// </summary>
 internal sealed class ParquetCompressionTests
@@ -32,12 +36,15 @@ internal sealed class ParquetCompressionTests
         };
 
     /// <summary>
-    /// Writes a dataset that has every file kind: packets with frames, buffers (a packet with two additional buffers), topology
+    /// Writes a dataset that has every file kind: packets with frames, buffers (a packet with two additional buffers),
+    /// topology
     /// (the hierarchy shape), catalog, protocols, export info, and at least one field file.
     /// </summary>
     /// <param name="directory">The dataset directory.</param>
-    /// <param name="configure">Applies the options under test to the builder; <see langword="null"/> keeps the defaults.</param>
-    private static void _WriteDataset(string directory, Func<ParquetExporter.Builder, ParquetExporter.Builder>? configure)
+    /// <param name="configure">Applies the options under test to the builder; <see langword="null"/> keeps the
+    /// defaults.</param>
+    private static void _WriteDataset(string directory, Func<ParquetExporter.Builder,
+        ParquetExporter.Builder>? configure)
     {
         using BufferProbePacketFactory factory = new();
         ParquetExporter.Builder builder = ParquetExporter.CreateBuilder()
@@ -66,7 +73,8 @@ internal sealed class ParquetCompressionTests
     private static Dictionary<string, SortedSet<string>> _Codecs(string directory)
     {
         string[] files = Directory.GetFiles(directory, "*.parquet", SearchOption.AllDirectories);
-        string list = string.Join(", ", files.Select(static file => "'" + file.Replace('\\', '/').Replace("'", "''", StringComparison.Ordinal) + "'"));
+        string list = string.Join(", ", files.Select(static file => "'" + file.Replace('\\', '/').Replace("'", "''",
+            StringComparison.Ordinal) + "'"));
         Dictionary<string, SortedSet<string>> codecs = new(StringComparer.Ordinal);
         using DuckDBConnection connection = new("Data Source=:memory:");
         connection.Open();
@@ -105,7 +113,8 @@ internal sealed class ParquetCompressionTests
     }
 
     /// <summary>
-    /// Asserts that the dataset has every file kind the test promises and that every column chunk of every file has the codec.
+    /// Asserts that the dataset has every file kind the test promises and that every column chunk of every file has the
+    /// codec.
     /// </summary>
     /// <param name="directory">The dataset directory.</param>
     /// <param name="expected">The codec DuckDB must report for every column chunk.</param>
@@ -114,7 +123,8 @@ internal sealed class ParquetCompressionTests
     {
         Dictionary<string, SortedSet<string>> codecs = _Codecs(directory);
 
-        // Every writer of the dataset is in the check: the table files, the buffer file, the three one-shot files, and a field file.
+        // Every writer of the dataset is in the check: the table files, the buffer file, the three one-shot files, and
+        // a field file.
         string[] requiredFiles =
         [
             "packets.parquet", "packet_buffers.parquet", "topology.parquet", "catalog.parquet", "protocols.parquet", "export_info.parquet",
@@ -127,7 +137,8 @@ internal sealed class ParquetCompressionTests
         await Assert.That(codecs.Keys.Any(static name => name.StartsWith("fields/field_", StringComparison.Ordinal))).IsTrue();
         foreach (KeyValuePair<string, SortedSet<string>> file in codecs)
         {
-            await Assert.That(string.Join(",", file.Value)).IsEqualTo(expected).Because(Invariant($"{file.Key} must have only the codec {expected}"));
+            await Assert.That(string.Join(",", file.Value)).IsEqualTo(expected).Because(Invariant(
+                $"{file.Key} must have only the codec {expected}"));
         }
     }
 
@@ -135,7 +146,8 @@ internal sealed class ParquetCompressionTests
 
     #region Choosing a codec and a level
 
-    /// <summary>Each codec is written to every file of the dataset and DuckDB reports it on every column chunk.</summary>
+    /// <summary>Each codec is written to every file of the dataset and DuckDB reports it on every column
+    /// chunk.</summary>
     /// <param name="compression">The codec the builder is set to.</param>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
@@ -187,7 +199,8 @@ internal sealed class ParquetCompressionTests
     [Arguments(ParquetCompression.Brotli, ParquetCompressionMethod.Brotli)]
     [Arguments(ParquetCompression.Lz4, ParquetCompressionMethod.Lz4Raw)]
     [Arguments(ParquetCompression.Zstd, ParquetCompressionMethod.Zstd)]
-    public async Task TheCodecMappingGivesTheParquetNetCodec(ParquetCompression compression, ParquetCompressionMethod expected)
+    public async Task TheCodecMappingGivesTheParquetNetCodec(ParquetCompression compression,
+        ParquetCompressionMethod expected)
     {
         bool mapped = compression.TryGetMethod(out ParquetCompressionMethod method);
 
@@ -215,7 +228,8 @@ internal sealed class ParquetCompressionTests
 
     #region Defaults
 
-    /// <summary>A builder without <c>WithCompression</c> writes zstd on every column chunk of every file (set, not the library default).</summary>
+    /// <summary>A builder without <c>WithCompression</c> writes zstd on every column chunk of every file (set, not the
+    /// library default).</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     [Category("Slow")]
@@ -284,21 +298,26 @@ internal sealed class ParquetCompressionTests
         await Assert.That(mapped).IsEqualTo(defined);
     }
 
-    /// <summary>The refusal texts name exactly the defined members, in enum order, in lower case as the plugin options spell them.</summary>
+    /// <summary>The refusal texts name exactly the defined members, in enum order, in lower case as the plugin options
+    /// spell them.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task TheAllowedTextsListTheDefinedMembers()
     {
-        string codecs = string.Join(", ", Enum.GetValues<ParquetCompression>().Select(static value => value.ToString().ToLowerInvariant()));
-        string levels = string.Join(", ", Enum.GetValues<ParquetCompressionLevel>().Select(static value => value.ToString().ToLowerInvariant()));
+        string codecs = string.Join(", ", Enum.GetValues<ParquetCompression>().Select(static value => value.ToString()
+            .ToLowerInvariant()));
+        string levels = string.Join(", ", Enum.GetValues<ParquetCompressionLevel>().Select(static value => value
+            .ToString().ToLowerInvariant()));
 
         await Assert.That(ParquetCompressions.AllowedCompressionText).IsEqualTo(codecs);
         await Assert.That(ParquetCompressions.AllowedLevelText).IsEqualTo(levels);
     }
 
     /// <summary>
-    /// An undefined codec or level is a bug of the caller of the public builder: it throws <see cref="ArgumentOutOfRangeException"/>
-    /// that names the parameter and lists the allowed values, and the refused call changes nothing (the dataset is not created).
+    /// An undefined codec or level is a bug of the caller of the public builder: it throws
+    /// <see cref="ArgumentOutOfRangeException"/>
+    /// that names the parameter and lists the allowed values, and the refused call changes nothing (the dataset is not
+    /// created).
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
@@ -324,7 +343,8 @@ internal sealed class ParquetCompressionTests
     }
 
     /// <summary>
-    /// A refused level does not leave the codec of the same call behind: the call is all or nothing, so an export after the
+    /// A refused level does not leave the codec of the same call behind: the call is all or nothing, so an export after
+    /// the
     /// refusal writes the default zstd.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -337,7 +357,8 @@ internal sealed class ParquetCompressionTests
 
         _WriteDataset(directory, builder =>
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithCompression(ParquetCompression.Gzip, (ParquetCompressionLevel)99));
+            Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithCompression(ParquetCompression.Gzip,
+                (ParquetCompressionLevel)99));
             return builder;
         });
 

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Builds stacks for the sample plugin tests: the standard protocols plus, optionally, the stack contribution of the sample
+/// Builds stacks for the sample plugin tests: the standard protocols plus, optionally, the stack contribution of the
+/// sample
 /// plugin exactly as a loader would run it. Stateless; every call creates a new stack.
 /// </summary>
 internal static class SampleStack

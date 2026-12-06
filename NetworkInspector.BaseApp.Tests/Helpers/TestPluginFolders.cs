@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
-/// <summary>The plugin folders the build copies next to the tests (<c>TestPlugins/&lt;name&gt;</c>) and the <c>--set</c> text that
+/// <summary>The plugin folders the build copies next to the tests (<c>TestPlugins/&lt;name&gt;</c>) and the
+/// <c>--set</c> text that
 /// points <c>plugins.paths</c> at them.</summary>
 /// <remarks>Stateless; thread-safe.</remarks>
 internal static class TestPluginFolders

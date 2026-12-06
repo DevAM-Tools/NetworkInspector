@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
@@ -18,7 +19,8 @@ internal static class FilterVerdictWriter
     /// <summary>Every seventh packet is queried twice, so the cached path is part of the oracle.</summary>
     private const int _RequeryStride = 7;
 
-    /// <summary>Packet ids of the out-of-order probe of stateful filters: a later id first, then an earlier one.</summary>
+    /// <summary>Packet ids of the out-of-order probe of stateful filters: a later id first, then an earlier
+    /// one.</summary>
     private const int _OrderProbeLate = 10;
 
     private const int _OrderProbeEarly = 5;
@@ -38,7 +40,8 @@ internal static class FilterVerdictWriter
         }
 
         Array.Sort(inputs, StringComparer.Ordinal);
-        using StreamWriter writer = new(outPath, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        using StreamWriter writer = new(outPath, append: false, new UTF8Encoding(
+            encoderShouldEmitUTF8Identifier: false));
         writer.NewLine = "\n";
         foreach (string input in inputs)
         {
@@ -72,7 +75,8 @@ internal static class FilterVerdictWriter
 
     #region Private helpers
 
-    /// <summary>First parse of every id in order, recording presence; later parses of the same ids are replays.</summary>
+    /// <summary>First parse of every id in order, recording presence; later parses of the same ids are
+    /// replays.</summary>
     private static bool _TryBuildIndex(Stack stack, Frame[] frames, [NotNullWhen(true)] out PacketIndex? index)
     {
         PacketIndex built = new(stack);
@@ -120,7 +124,8 @@ internal static class FilterVerdictWriter
         }
     }
 
-    private static bool _TryCompile(StreamWriter writer, string expression, Stack stack, [NotNullWhen(true)] out PacketFilter? filter)
+    private static bool _TryCompile(StreamWriter writer, string expression, Stack stack, [NotNullWhen(
+        true)] out PacketFilter? filter)
     {
         FilterResult<PacketFilter> compiled = PacketFilter.Compile(expression, stack);
         if (compiled.TryGetValue(out filter))
@@ -177,7 +182,8 @@ internal static class FilterVerdictWriter
         }
     }
 
-    private static char _Evaluate(PacketFilter filter, Packet packet, PacketIndex? index, string label, ref string? firstError)
+    private static char _Evaluate(PacketFilter filter, Packet packet, PacketIndex? index, string label,
+        ref string? firstError)
     {
         if (filter.TryIsMatch(packet, index, out bool matched, out FilterError? failure))
         {

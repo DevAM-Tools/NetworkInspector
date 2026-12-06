@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// <see cref="IRandomAccessFrameSource.FramesById"/> throughput over a fully scanned memory-mapped PCAPNG file (IMIX): the
+/// <see cref="IRandomAccessFrameSource.FramesById"/> throughput over a fully scanned memory-mapped PCAPNG file (IMIX):
+/// the
 /// same workload as <see cref="AccessScenario"/>, read as ranges of 64 consecutive ids instead of one call per id. The
 /// order decides the order of the ranges (random: a fixed-seed permutation of the range starts; sequential: ascending).
 /// Only the current build runs it (the frozen starting build has no range read); the comparison partner is the per-id
@@ -70,7 +72,8 @@ internal sealed class BatchAccessScenario : IProfilingScenario
             throw new InvalidOperationException(Invariant($"Scenario {Name}: workload has {read} frames, expected {_Count}."));
         }
 
-        // The range starts 0, 64, 128, … in the configured order (the permutation of AccessOrders over the range indexes).
+        // The range starts 0, 64, 128, … in the configured order (the permutation of AccessOrders over the range
+        // indexes).
         int ranges = (_Count + _RangeLength - 1) / _RangeLength;
         int[] order = AccessOrders.Build(_Order, ranges);
         _RangeStarts = new int[ranges];

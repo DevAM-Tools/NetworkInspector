@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces;
 
 /// <summary>
 /// A PCAPNG trace of the sample protocol's wire format (magic <c>NIS1</c>, counter, gear, speed) over UDP or TCP. Frame
-/// <c>i</c> carries counter <c>i</c>, gear <c>i % 5</c>, and the speed of <see cref="SpeedFor"/>: 254 when <c>i % 50 == 0</c>,
-/// 255 when <c>i % 100</c> is 70 to 76, otherwise <c>i % 200</c>. The kit writes the bytes from its own copy of the layout, so
+/// <c>i</c> carries counter <c>i</c>, gear <c>i % 5</c>, and the speed of <see cref="SpeedFor"/>: 254 when
+/// <c>i % 50 == 0</c>,
+/// 255 when <c>i % 100</c> is 70 to 76, otherwise <c>i % 200</c>. The kit writes the bytes from its own copy of the
+/// layout, so
 /// it does not reference the sample plugin; a test in a project that does reference it compares the two. Over TCP every
 /// frame is a PSH|ACK segment of one connection with sequence <c>1 + 14 * i</c>. Immutable; thread-safe.
 /// </summary>
@@ -19,8 +22,10 @@ public sealed class SampleProtocolRecipe : TraceRecipe
     /// <summary>Speed value that means "signal not available" in the generated pattern.</summary>
     public const byte SpeedNotAvailable = 255;
 
-    // Wire layout of the sample payload, a private copy of the layout of the sample plugin (the kit must not reference the
-    // plugin): magic "NIS1" at 0 to 3, counter as 8 bytes big endian at 4 to 11, gear at 12, speed at 13, 14 bytes in all.
+    // Wire layout of the sample payload, a private copy of the layout of the sample plugin (the kit must not reference
+    // the
+    // plugin): magic "NIS1" at 0 to 3, counter as 8 bytes big endian at 4 to 11, gear at 12, speed at 13, 14 bytes in
+    // all.
     // If the sample layout changes, this copy and the recipe version change together.
 
     /// <summary>Length of the sample payload in bytes.</summary>
@@ -56,9 +61,11 @@ public sealed class SampleProtocolRecipe : TraceRecipe
 
     /// <summary>Creates the recipe.</summary>
     /// <param name="frameCount">Number of frames, 1 to <see cref="TraceRecipe.MaxFrames"/>.</param>
-    /// <param name="port">Destination port (the sample protocol listens on 40000 over UDP; over TCP any port works).</param>
+    /// <param name="port">Destination port (the sample protocol listens on 40000 over UDP; over TCP any port
+    /// works).</param>
     /// <param name="tcp"><see langword="true"/> for TCP segments instead of UDP datagrams.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameCount"/> is out of range or <paramref name="port"/> is 0.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameCount"/> is out of range or
+    /// <paramref name="port"/> is 0.</exception>
     public SampleProtocolRecipe(int frameCount, ushort port, bool tcp = false)
     {
         CheckCount(frameCount, nameof(frameCount));
@@ -109,7 +116,8 @@ public sealed class SampleProtocolRecipe : TraceRecipe
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
 
-        // The error value is checked first; the "not available" window 70 to 76 of each hundred contains no multiple of 50,
+        // The error value is checked first; the "not available" window 70 to 76 of each hundred contains no multiple of
+        // 50,
         // so the two special values never compete. Ordinary speeds are below 200 and never equal 254 or 255.
         if (index % 50 == 0)
         {
@@ -138,7 +146,8 @@ public sealed class SampleProtocolRecipe : TraceRecipe
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            // Gear cycles through the five gears (0 to 4). Over TCP the sequence advances by the 14 payload bytes of the
+            // Gear cycles through the five gears (0 to 4). Over TCP the sequence advances by the 14 payload bytes of
+            // the
             // previous frame, so the frames form one coherent stream; the 64-bit product keeps 14 * i from overflowing.
             byte gear = (byte)(i % 5);
             byte[] frame = Tcp
@@ -158,8 +167,10 @@ public sealed class SampleProtocolRecipe : TraceRecipe
     /// <summary>A 56-byte Ethernet/IPv4/UDP frame with the sample payload.</summary>
     private static byte[] _UdpFrame(ulong counter, byte gear, byte speed, ushort port)
     {
-        byte[] frame = new byte[Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength + _UdpHeaderLength + _PayloadLength];
-        Ipv4Wire.WriteEthernetAndIpv4(frame, Ipv4Wire.Ipv4HeaderLength + _UdpHeaderLength + _PayloadLength, Ipv4Wire.ProtocolUdp);
+        byte[] frame = new byte[Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength + _UdpHeaderLength
+            + _PayloadLength];
+        Ipv4Wire.WriteEthernetAndIpv4(frame, Ipv4Wire.Ipv4HeaderLength + _UdpHeaderLength + _PayloadLength, Ipv4Wire
+            .ProtocolUdp);
 
         // UDP header: source port, destination port, length, checksum 0 (UDP over IPv4 may omit the checksum).
         Span<byte> udp = frame.AsSpan(Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength);
@@ -170,13 +181,18 @@ public sealed class SampleProtocolRecipe : TraceRecipe
         return frame;
     }
 
-    /// <summary>A 68-byte Ethernet/IPv4/TCP frame (one PSH|ACK segment, no handshake) with the sample payload.</summary>
+    /// <summary>
+    /// A 68-byte Ethernet/IPv4/TCP frame (one PSH|ACK segment, no handshake) with the sample payload.
+    /// </summary>
     private static byte[] _TcpFrame(ulong counter, byte gear, byte speed, ushort port, uint sequence)
     {
-        byte[] frame = new byte[Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength + _TcpHeaderLength + _PayloadLength];
-        Ipv4Wire.WriteEthernetAndIpv4(frame, Ipv4Wire.Ipv4HeaderLength + _TcpHeaderLength + _PayloadLength, Ipv4Wire.ProtocolTcp);
+        byte[] frame = new byte[Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength + _TcpHeaderLength
+            + _PayloadLength];
+        Ipv4Wire.WriteEthernetAndIpv4(frame, Ipv4Wire.Ipv4HeaderLength + _TcpHeaderLength + _PayloadLength, Ipv4Wire
+            .ProtocolTcp);
 
-        // TCP header: ports, sequence, acknowledgment 1, data offset 5 words, flags PSH|ACK, window 65535; the checksum last.
+        // TCP header: ports, sequence, acknowledgment 1, data offset 5 words, flags PSH|ACK, window 65535;
+        // the checksum last.
         Span<byte> tcp = frame.AsSpan(Ipv4Wire.EthernetHeaderLength + Ipv4Wire.Ipv4HeaderLength);
         BinaryPrimitives.WriteUInt16BigEndian(tcp, _SourcePort);
         BinaryPrimitives.WriteUInt16BigEndian(tcp[2..], port);
@@ -186,7 +202,8 @@ public sealed class SampleProtocolRecipe : TraceRecipe
         tcp[13] = 0x18;
         BinaryPrimitives.WriteUInt16BigEndian(tcp[14..], 65535);
         _WritePayload(tcp[_TcpHeaderLength..], counter, gear, speed);
-        BinaryPrimitives.WriteUInt16BigEndian(tcp[16..], Ipv4Wire.TcpChecksum(tcp[..(_TcpHeaderLength + _PayloadLength)]));
+        BinaryPrimitives.WriteUInt16BigEndian(tcp[16..], Ipv4Wire.TcpChecksum(tcp[..(_TcpHeaderLength
+            + _PayloadLength)]));
         return frame;
     }
 

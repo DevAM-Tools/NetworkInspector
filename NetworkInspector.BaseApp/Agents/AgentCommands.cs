@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents;
 
 /// <summary>The base command of the connected agent clients: <c>agents.list</c>. Stateless; thread-safe.</summary>
-/// <remarks>A base command, so the UI, REST, MCP, and the command line read the same list. Related: <see cref="AgentClients"/>.</remarks>
+/// <remarks>A base command, so the UI, REST, MCP, and the command line read the same list. Related:
+/// <see cref="AgentClients"/>.</remarks>
 internal static class AgentCommands
 {
     /// <summary><c>agents.list</c>: one page of the connected agent clients, oldest connection first.</summary>

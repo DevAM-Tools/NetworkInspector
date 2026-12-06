@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// The <c>CSV</c> packet exporter. The registration returns the Core <see cref="CsvExporter"/> itself. Columns are named
-/// by protocol field names, resolved against the stack that parsed the packets. Stateless; the factory may run concurrently.
+/// The <c>CSV</c> packet exporter. The registration returns the Core <see cref="CsvExporter"/> itself. Columns are
+/// named
+/// by protocol field names, resolved against the stack that parsed the packets. Stateless; the factory may run
+/// concurrently.
 /// </summary>
 internal static class CsvExporterRegistration
 {
@@ -29,8 +32,10 @@ internal static class CsvExporterRegistration
     private const string _SeparatorOption = "separator";
 
     /// <summary>
-    /// The content members of the CSV options: the packet rows shape and the <c>frames</c> and <c>buffers</c> switches. CSV keeps
-    /// packet-level data in columns, so the switches are not part of the content it passes on (see <see cref="_TryCreate"/>).
+    /// The content members of the CSV options: the packet rows shape and the <c>frames</c> and <c>buffers</c> switches.
+    /// CSV keeps
+    /// packet-level data in columns, so the switches are not part of the content it passes on (see
+    /// <see cref="_TryCreate"/>).
     /// </summary>
     private const ExportContentOptions.ContentMembers _Members =
         ExportContentOptions.ContentMembers.PacketRows
@@ -41,7 +46,8 @@ internal static class CsvExporterRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IPacketListener> Create() => new(
         Format: Format,
@@ -69,10 +75,14 @@ internal static class CsvExporterRegistration
             description: "Text between the occurrences of one field in a cell when a field occurs more than once in a packet (the "
                 + "selected-fields layout). Must not contain a line break. Default '|'.");
 
-        // Threat: CSV injection. Text in a capture (a DNS name, an HTTP line, the info column) is controlled by whoever sent the
-        // traffic, and a spreadsheet runs a cell that starts with =, +, -, @, tab, or CR as a formula when the file is opened.
-        // Posture: secure by default (on); the user may turn it off, because machine processing needs the exact text and the
-        // added apostrophe would corrupt it. The Core exporter owns the rule; this option only passes the choice through.
+        // Threat: CSV injection. Text in a capture (a DNS name, an HTTP line, the info column) is controlled by whoever
+        // sent the
+        // traffic, and a spreadsheet runs a cell that starts with =, +, -, @, tab, or CR as a formula when the file is
+        // opened.
+        // Posture: secure by default (on); the user may turn it off, because machine processing needs the exact text
+        // and the
+        // added apostrophe would corrupt it. The Core exporter owns the rule; this option only passes the choice
+        // through.
         // Rejected alternative: no option (a fixed behavior would break every consumer that reads the text back).
         // Residual risk when off: any text cell may run as a formula in a spreadsheet.
         options.RegisterBoolSetting(_NeutralizeFormulasOption, "Neutralize spreadsheet formulas", "", true,
@@ -88,7 +98,8 @@ internal static class CsvExporterRegistration
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // The delimiter, the separator, and the field list are the options that Core settings cannot check on their own.
+        // The delimiter, the separator, and the field list are the options that Core settings cannot check on their
+        // own.
         listener = null;
         ReadOnlySettingsManagerView values = request.Options;
         string separator = OptionValues.GetString(values, _SeparatorOption);
@@ -100,16 +111,21 @@ internal static class CsvExporterRegistration
             return false;
         }
 
-        // The frame bytes and the additional buffers are columns in CSV, not content members: the switches are read here (the
-        // packet-rows shape has no content to carry them), the content passed on keeps both off, and the builder gets the columns.
-        // The long layouts repeat the packet columns on every field row, so the combination is refused here with a PluginError, before
-        // a file is created (the builder refuses it with an ArgumentException for library callers). Sync: the message at
+        // The frame bytes and the additional buffers are columns in CSV, not content members: the switches are read
+        // here (the
+        // packet-rows shape has no content to carry them), the content passed on keeps both off, and the builder gets
+        // the columns.
+        // The long layouts repeat the packet columns on every field row, so the combination is refused here with a
+        // PluginError, before
+        // a file is created (the builder refuses it with an ArgumentException for library callers).
+        // Sync: the message at
         // CsvExporter.Builder.Build.
         bool frames = OptionValues.GetBool(values, ExportContentOptions.FramesOption);
         bool buffers = OptionValues.GetBool(values, ExportContentOptions.BuffersOption);
         if (content is { Shape: ExportShape.AllFields or ExportShape.Hierarchy } && (frames || buffers))
         {
-            // Sync: the wording of CsvExporter.Builder.Build (the same refusal for the library API) and the CSV README § Frame bytes
+            // Sync: the wording of CsvExporter.Builder.Build (the same refusal for the library API) and the CSV README
+            // § Frame bytes
             // and § Buffers; the message names the column kind and the shape.
             CsvColumnKind refusedKind = frames
                 ? CsvColumnKind.FrameBytes
@@ -144,15 +160,18 @@ internal static class CsvExporterRegistration
                     .WithOccurrenceSeparator(separator)
                     .WithCancellationToken(request.CancellationToken);
 
-                // No content means the packet rows with the default columns (the format default shape "packets"); a content
+                // No content means the packet rows with the default columns (the format default shape "packets"); a
+                // content
                 // writes the fields in the chosen layout after the packet number and the time.
                 if (content is not null)
                 {
                     builder.WithContent(content);
                 }
 
-                // A configured column replaces the default columns of the layout, so with frames or buffers on the layout's default
-                // prefix is added first: No., Time, Info, Length for packet rows; No. and Time for the wide layout. The frame column
+                // A configured column replaces the default columns of the layout, so with frames or buffers on the
+                // layout's default
+                // prefix is added first: No., Time, Info, Length for packet rows; No. and Time for the wide layout. The
+                // frame column
                 // comes next and the buffers column last.
                 if (frames || buffers)
                 {
@@ -181,7 +200,8 @@ internal static class CsvExporterRegistration
             out listener, out error);
     }
 
-    /// <summary>Checks the occurrence separator against the rule of the Core builder, so that the error names the option.</summary>
+    /// <summary>Checks the occurrence separator against the rule of the Core builder, so that the error names the
+    /// option.</summary>
     private static bool _TryGetSeparator(string text, [NotNullWhen(false)] out PluginError? error)
     {
         if (text.Length == 0 || text.AsSpan().IndexOfAny('\r', '\n') >= 0)
@@ -195,7 +215,8 @@ internal static class CsvExporterRegistration
         return true;
     }
 
-    /// <summary>Checks the delimiter against the rules of the Core builder, so that the error names the option.</summary>
+    /// <summary>Checks the delimiter against the rules of the Core builder, so that the error names the
+    /// option.</summary>
     private static bool _TryGetDelimiter(string text, out char delimiter, [NotNullWhen(false)] out PluginError? error)
     {
         // Exactly one ASCII character that cannot break the row structure or the quoting.
@@ -220,7 +241,8 @@ internal static class CsvExporterRegistration
             return false;
         }
 
-        // Sync: CsvExporter.Builder.WithDelimiter (the same set); such a delimiter occurs in the unquoted number, timestamp, and hex cells.
+        // Sync: CsvExporter.Builder.WithDelimiter (the same set); such a delimiter occurs in the unquoted number,
+        // timestamp, and hex cells.
         if (char.IsAsciiLetterOrDigit(candidate) || candidate is '-' or '+' or '.' or ':')
         {
             error = new PluginError(PluginErrorCode.InvalidOption,

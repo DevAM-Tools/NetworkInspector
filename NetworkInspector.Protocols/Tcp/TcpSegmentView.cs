@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -7,9 +8,12 @@ namespace NetworkInspector.Protocols.Tcp;
 /// </summary>
 /// <remarks>
 /// Motivation: the analysis consists of many small steps (sequence classification, window checks, round trip sampling,
-/// state machine) that all look at the same dozen header values. Passing them as separate parameters made one method with
-/// twelve parameters and seven locals that every region read; a view struct lets each step be a short method named after
-/// the question it answers. It is a <c>readonly struct</c> passed with <c>in</c>, so there is no copy and no allocation.
+/// state machine) that all look at the same dozen header values. Passing them as separate parameters made one method
+/// with
+/// twelve parameters and seven locals that every region read; a view struct lets each step be a short method named
+/// after
+/// the question it answers. It is a <c>readonly struct</c> passed with <c>in</c>, so there is no copy and no
+/// allocation.
 /// Thread safety: immutable value type.
 /// </remarks>
 /// <param name="Seq">Sequence number of the first payload byte (or of the SYN/FIN).</param>
@@ -21,7 +25,8 @@ namespace NetworkInspector.Protocols.Tcp;
 /// <param name="PacketId">Id of the packet that carries the segment.</param>
 /// <param name="SrcPort">Source port.</param>
 /// <param name="DstPort">Destination port.</param>
-/// <param name="WindowScaleOption">Shift count of a Window Scale option in this SYN, or -1 when the segment has none.</param>
+/// <param name="WindowScaleOption">Shift count of a Window Scale option in this SYN, or -1 when the segment has
+/// none.</param>
 internal readonly record struct TcpSegmentView(
     uint Seq,
     uint AckNumber,
@@ -55,6 +60,7 @@ internal readonly record struct TcpSegmentView(
     /// </summary>
     internal uint NextSeq => Seq + PayloadLength + (Syn ? 1u : 0u) + (Fin ? 1u : 0u);
 
-    /// <summary>No SYN, FIN or RST: the segment is an ordinary data or ACK segment (the checks below skip control segments).</summary>
+    /// <summary>No SYN, FIN or RST: the segment is an ordinary data or ACK segment (the checks below skip control
+    /// segments).</summary>
     internal bool IsPlain => (Flags & 0x07) == 0;
 }

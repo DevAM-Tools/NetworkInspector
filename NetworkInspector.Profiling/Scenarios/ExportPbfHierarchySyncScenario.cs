@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// The compressed PBF (Standard) hierarchy scenario in <see cref="ExportWriteMode.Synchronous"/>: the caller's thread serializes,
+/// The compressed PBF (Standard) hierarchy scenario in <see cref="ExportWriteMode.Synchronous"/>: the caller's thread
+/// serializes,
 /// compresses and writes each full block itself.
 /// <para>
 /// <b>Why:</b> control for the background default (<c>export-pbf-hierarchy</c>): the same workload, one open block, no

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Actions;
 
-/// <summary>The action registry: the rules of a kind and an action, the freeze with the target kinds, the all-or-nothing add of a
+/// <summary>The action registry: the rules of a kind and an action, the freeze with the target kinds, the
+/// all-or-nothing add of a
 /// plugin, the reads, and the evaluation of a subject's actions with the plugin containment.</summary>
 internal sealed class ActionRegistryTests
 {
@@ -23,7 +25,8 @@ internal sealed class ActionRegistryTests
     /// <summary>Counter 1.</summary>
     private static readonly Subject _One = new("counter", "1");
 
-    /// <summary>A frozen command registry with the target kind <c>counter</c> and the command <c>test.run</c>.</summary>
+    /// <summary>A frozen command registry with the target kind <c>counter</c> and the command
+    /// <c>test.run</c>.</summary>
     /// <returns>The registry.</returns>
     private static CommandRegistry _Commands()
     {
@@ -37,7 +40,8 @@ internal sealed class ActionRegistryTests
     /// <summary>The parameters <c>{"counter":"{value}"}</c> of a subject.</summary>
     /// <param name="subject">The subject.</param>
     /// <returns>The JSON text.</returns>
-    private static string _Parameters(Subject subject) => JsonSerializer.Serialize(new Dictionary<string, string> { ["counter"] = subject.Value });
+    private static string _Parameters(Subject subject) => JsonSerializer.Serialize(new Dictionary<string, string> { [
+        "counter"] = subject.Value });
 
     /// <summary>An action that keeps every rule.</summary>
     /// <param name="id">The id.</param>
@@ -75,7 +79,8 @@ internal sealed class ActionRegistryTests
     /// <summary>The ids of entries in order.</summary>
     /// <param name="entries">The entries.</param>
     /// <returns>The ids.</returns>
-    private static string[] _Ids(IEnumerable<ActionEntry> entries) => [.. entries.Select(static entry => entry.Definition.Id)];
+    private static string[] _Ids(IEnumerable<ActionEntry> entries) => [.. entries.Select(static entry => entry
+        .Definition.Id)];
 
     #endregion
 
@@ -114,7 +119,8 @@ internal sealed class ActionRegistryTests
     {
         ActionRegistry registry = new(_App);
 
-        ArgumentException refused = (await Assert.That(() => registry.AddSubjectKind(kind, LocalText.Fixed("X"))).Throws<ArgumentException>())!;
+        ArgumentException refused = (await Assert.That(() => registry.AddSubjectKind(kind, LocalText.Fixed("X")))
+            .Throws<ArgumentException>())!;
 
         await Assert.That(refused.Message).StartsWith(Invariant($"The subject kind '{kind}' is not a lower-case letter followed by lower-case letters and digits, at most 64 characters."));
     }
@@ -125,7 +131,8 @@ internal sealed class ActionRegistryTests
         ActionRegistry registry = new(_App);
         registry.AddSubjectKind("packet", LocalText.Fixed("Packet"));
 
-        ArgumentException refused = (await Assert.That(() => registry.AddSubjectKind("packet", LocalText.Fixed("Packet"))).Throws<ArgumentException>())!;
+        ArgumentException refused = (await Assert.That(() => registry.AddSubjectKind("packet", LocalText.Fixed("Packet")))
+            .Throws<ArgumentException>())!;
 
         await Assert.That(refused.Message).StartsWith("The subject kind packet of App is declared already by App.");
     }
@@ -204,7 +211,8 @@ internal sealed class ActionRegistryTests
         ActionRegistry registry = new(_App);
         registry.Add(_Action("test.act"), "Base", null);
 
-        ArgumentException refused = (await Assert.That(() => registry.AddAction(_Action("test.act"))).Throws<ArgumentException>())!;
+        ArgumentException refused = (await Assert.That(() => registry.AddAction(_Action("test.act")))
+            .Throws<ArgumentException>())!;
 
         await Assert.That(refused.Message).StartsWith("The action test.act of App is defined already by Base.");
     }
@@ -249,7 +257,8 @@ internal sealed class ActionRegistryTests
         await Assert.That(all).IsEquivalentTo(["test.second", "test.first", "test.none"], CollectionOrdering.Matching);
         await Assert.That(counters).IsEquivalentTo(["test.second", "test.first"], CollectionOrdering.Matching);
         await Assert.That(registry.Read("job")).IsEmpty();
-        await Assert.That(registry.Read(null).All(static entry => entry.Owner == _App && entry.PluginName is null)).IsTrue();
+        await Assert.That(registry.Read(null).All(static entry => entry.Owner == _App && entry.PluginName is null))
+            .IsTrue();
     }
 
     [Test]
@@ -300,7 +309,8 @@ internal sealed class ActionRegistryTests
         ActionRegistry registry = _Frozen(_Action("test.app"));
         SubjectKindEntry packet = new("packet", LocalText.Fixed("Packet"), "Plugin");
 
-        string? checkedProblem = registry.CheckLate([packet], [_PluginEntry(_Action("test.plugin")), _PluginEntry(_Action("test.packet", "packet"))], _OnlyRun);
+        string? checkedProblem = registry.CheckLate([packet], [_PluginEntry(_Action("test.plugin")), _PluginEntry(_Action("test.packet",
+            "packet"))], _OnlyRun);
         bool checkedOnly = registry.IsDeclared("packet");
         bool added = registry.TryAddLate([packet], [_PluginEntry(_Action("test.plugin")), _PluginEntry(_Action("test.packet", "packet"))], _OnlyRun,
             out string? problem);
@@ -331,7 +341,8 @@ internal sealed class ActionRegistryTests
 
     [Test]
     [MethodDataSource(nameof(LateRefusals))]
-    public async Task LateAddRefusesAndPublishesNothing(SubjectKindEntry[] kinds, ActionEntry[] actions, string sentence)
+    public async Task LateAddRefusesAndPublishesNothing(SubjectKindEntry[] kinds, ActionEntry[] actions,
+        string sentence)
     {
         ActionRegistry registry = _Frozen(_Action("test.app"));
 
@@ -354,7 +365,8 @@ internal sealed class ActionRegistryTests
         await Assert.That(() => registry.Attach(null!, harness.Messages)).Throws<ArgumentNullException>();
         await Assert.That(() => registry.Attach(harness.Containment, null!)).Throws<ArgumentNullException>();
         registry.Attach(harness.Containment, harness.Messages);
-        await Assert.That(() => registry.Attach(harness.Containment, harness.Messages)).Throws<InvalidOperationException>();
+        await Assert.That(() => registry.Attach(harness.Containment, harness.Messages))
+            .Throws<InvalidOperationException>();
     }
 
     #endregion
@@ -366,7 +378,8 @@ internal sealed class ActionRegistryTests
     /// <param name="application">The application's actions.</param>
     /// <param name="plugin">The plugin's actions.</param>
     /// <returns>The registry.</returns>
-    private static ActionRegistry _Attached(CoreHarness harness, ActionDefinition[] application, params ActionDefinition[] plugin)
+    private static ActionRegistry _Attached(CoreHarness harness, ActionDefinition[] application,
+        params ActionDefinition[] plugin)
     {
         ActionRegistry registry = _Frozen(application);
         registry.Attach(harness.Containment, harness.Messages);
@@ -399,12 +412,15 @@ internal sealed class ActionRegistryTests
         await Assert.That(actions.Select(static action => action.Definition.Id)).IsEquivalentTo(["test.checked", "test.always", "test.plugin"],
             CollectionOrdering.Matching);
         await Assert.That(actions.Select(static action => action.Parameters).Distinct()).IsEquivalentTo(["{\"counter\":\"1\"}"]);
-        await Assert.That(actions.Select(static action => action.State.Enabled)).IsEquivalentTo([false, true, false], CollectionOrdering.Matching);
+        await Assert.That(actions.Select(static action => action.State.Enabled)).IsEquivalentTo([false, true, false],
+            CollectionOrdering.Matching);
         await Assert.That(actions[0].State.Reason?.Resolve(harness.Texts, "en")).IsEqualTo("Counter 1 is 0");
         await Assert.That(actions[1].State.Reason).IsNull();
         await Assert.That(actions[2].State.Reason?.Resolve(harness.Texts, "en")).IsEqualTo("Plugin says no");
-        await Assert.That(actions.Select(static action => action.Owner)).IsEquivalentTo([_App, _App, "Plugin"], CollectionOrdering.Matching);
-        await Assert.That(actions.Select(static action => action.PluginUiName)).IsEquivalentTo([null, null, "Plugin"], CollectionOrdering.Matching);
+        await Assert.That(actions.Select(static action => action.Owner)).IsEquivalentTo([_App, _App, "Plugin"],
+            CollectionOrdering.Matching);
+        await Assert.That(actions.Select(static action => action.PluginUiName)).IsEquivalentTo([null, null, "Plugin"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -482,7 +498,8 @@ internal sealed class ActionRegistryTests
         IReadOnlyList<SubjectAction> first = registry.ForSubject(_One);
         IReadOnlyList<SubjectAction> second = registry.ForSubject(_One);
 
-        await Assert.That(first.Select(static action => action.Definition.Id)).IsEquivalentTo(["test.app", "test.fine"], CollectionOrdering.Matching);
+        await Assert.That(first.Select(static action => action.Definition.Id)).IsEquivalentTo(["test.app", "test.fine"],
+            CollectionOrdering.Matching);
         await Assert.That(second.Count).IsEqualTo(2);
         await Assert.That(_Texts(harness, MessageType.Error).Length).IsEqualTo(2);
     }

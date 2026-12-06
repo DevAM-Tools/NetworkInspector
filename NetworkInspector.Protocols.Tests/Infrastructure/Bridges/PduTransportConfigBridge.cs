@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure.Bridges;
 
 /// <summary>
-/// Converts a FrameBuilder-side <see cref="PduTransportConfigFb"/> registry into parser JSON (<see cref="PduTransportConfig"/>).
+/// Converts a FrameBuilder-side <see cref="PduTransportConfigFb"/> registry into parser JSON
+/// (<see cref="PduTransportConfig"/>).
 /// </summary>
 internal static class PduTransportConfigBridge
 {

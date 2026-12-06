@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -25,7 +26,8 @@ namespace NetworkInspector.Protocols;
 /// </code>
 /// </summary>
 /// <remarks>Ordered ingestion owns negotiation, message assembly and compression history. A replay reads recorded
-/// inputs for each state-dependent frame. The per-frame lazy fields share the unmasked and inflated bytes with dispatch.</remarks>
+/// inputs for each state-dependent frame. The per-frame lazy fields share the unmasked and inflated bytes with
+/// dispatch.</remarks>
 [Protocol("websocket", "WebSocket", Description = "WebSocket (RFC 6455)")]
 [RegisterAtStringTable(HttpProtocol.UpgradeTableName, UpgradeKey)]
 public sealed partial class WebSocketProtocol : IProtocol
@@ -49,7 +51,8 @@ public sealed partial class WebSocketProtocol : IProtocol
     public const string PortTableName = "ws.port";
 
     /// <summary>
-    /// Error text for an unmasked or inflated payload that cannot be handed on because the packet's table of bound buffers is full.
+    /// Error text for an unmasked or inflated payload that cannot be handed on because the packet's table of bound
+    /// buffers is full.
     /// Limit: 255 additional buffers per packet (a constant of the packet's effect keys, not configurable); secure by
     /// default. Exceeding it is an expected failure that is named, not a silent drop.
     /// </summary>
@@ -91,12 +94,14 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     #region Dispatch tables
 
-    /// <summary>Id of the string-keyed table <c>ws.protocol</c> ("WebSocket Sub-Protocol"); declared for extension, nothing looks up in it yet.</summary>
+    /// <summary>Id of the string-keyed table <c>ws.protocol</c> ("WebSocket Sub-Protocol"); declared for extension,
+    /// nothing looks up in it yet.</summary>
     [ProtocolTableString(ProtocolTableName, "WebSocket Sub-Protocol")]
     private ProtocolTableId _ProtocolTableId;
 
     /// <summary>
-    /// Id of the table <c>ws.port</c> ("WebSocket Server Port"), keyed by the fixed key 0: a protocol registered there receives
+    /// Id of the table <c>ws.port</c> ("WebSocket Server Port"), keyed by the fixed key 0: a protocol registered there
+    /// receives
     /// every text and binary payload before the <c>text</c> and <c>data</c> fallback.
     /// </summary>
     [ProtocolTableU64(PortTableName, "WebSocket Server Port")]
@@ -106,7 +111,8 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     #region Frame fields
 
-    /// <summary>Id of the <c>websocket.frame</c> field ("WebSocket Frame", a container without a value); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.frame</c> field ("WebSocket Frame", a container without a value); set by the
+    /// generated registration.</summary>
     [NoneField("websocket.frame", "WebSocket Frame", IndexGroup = _WsIndexGroup)]
     private FieldId _FrameFieldId;
 
@@ -114,11 +120,13 @@ public sealed partial class WebSocketProtocol : IProtocol
     [BoolField("websocket.fin", "FIN", IndexGroup = _WsIndexGroup)]
     private FieldId _FinFieldId;
 
-    /// <summary>Id of the <c>websocket.rsv</c> field ("RSV", an unsigned integer); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.rsv</c> field ("RSV", an unsigned integer); set by the generated
+    /// registration.</summary>
     [U64Field("websocket.rsv", "RSV", IndexGroup = _WsIndexGroup)]
     private FieldId _RsvFieldId;
 
-    /// <summary>Id of the <c>websocket.opcode</c> field ("Opcode", an unsigned integer); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.opcode</c> field ("Opcode", an unsigned integer); set by the generated
+    /// registration.</summary>
     [U64Field("websocket.opcode", "Opcode", IndexGroup = _WsIndexGroup)]
     private FieldId _OpcodeFieldId;
 
@@ -126,15 +134,18 @@ public sealed partial class WebSocketProtocol : IProtocol
     [BoolField("websocket.mask", "Mask", IndexGroup = _WsIndexGroup)]
     private FieldId _MaskFieldId;
 
-    /// <summary>Id of the <c>websocket.payload_length</c> field ("Payload Length", an unsigned integer); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.payload_length</c> field ("Payload Length", an unsigned integer); set by the
+    /// generated registration.</summary>
     [U64Field("websocket.payload_length", "Payload Length", IndexGroup = _WsIndexGroup)]
     private FieldId _PayloadLengthFieldId;
 
-    /// <summary>Id of the <c>websocket.masking_key</c> field ("Masking Key", an unsigned integer); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.masking_key</c> field ("Masking Key", an unsigned integer); set by the generated
+    /// registration.</summary>
     [U64Field("websocket.masking_key", "Masking Key", IndexGroup = _WsMaskKeyGroup)]
     private FieldId _MaskingKeyFieldId;
 
-    /// <summary>Id of the <c>websocket.payload</c> field ("Payload", bytes); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.payload</c> field ("Payload", bytes); set by the generated
+    /// registration.</summary>
     [BytesField("websocket.payload", "Payload", IndexGroup = _WsPayloadGroup)]
     private FieldId _PayloadFieldId;
 
@@ -142,7 +153,8 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     #region Per-message compressed flag (RSV1)
 
-    /// <summary>Id of the <c>websocket.pmc</c> field ("Per-Message Compressed", a boolean); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.pmc</c> field ("Per-Message Compressed", a boolean); set by the generated
+    /// registration.</summary>
     [BoolField("websocket.pmc", "Per-Message Compressed", IndexGroup = _WsPmcGroup)]
     private FieldId _PmcFieldId;
 
@@ -150,7 +162,8 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     #region Text payload (decoded UTF-8 for text frames)
 
-    /// <summary>Id of the <c>websocket.payload.text</c> field ("Text Payload", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.payload.text</c> field ("Text Payload", a string); set by the generated
+    /// registration.</summary>
     [StringField("websocket.payload.text", "Text Payload", IndexGroup = _WsTextGroup)]
     private FieldId _PayloadTextField;
 
@@ -158,11 +171,13 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     #region Ping/Pong payload
 
-    /// <summary>Id of the <c>websocket.payload.ping</c> field ("Ping Payload", bytes); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.payload.ping</c> field ("Ping Payload", bytes); set by the generated
+    /// registration.</summary>
     [BytesField("websocket.payload.ping", "Ping Payload", IndexGroup = _WsPingGroup)]
     private FieldId _PingPayloadFieldId;
 
-    /// <summary>Id of the <c>websocket.payload.pong</c> field ("Pong Payload", bytes); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.payload.pong</c> field ("Pong Payload", bytes); set by the generated
+    /// registration.</summary>
     [BytesField("websocket.payload.pong", "Pong Payload", IndexGroup = _WsPongGroup)]
     private FieldId _PongPayloadFieldId;
 
@@ -171,11 +186,13 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     // Close frame sub-fields (opcode 8): first 2 bytes = status code, rest = reason UTF-8 string
 
-    /// <summary>Id of the <c>websocket.close.code</c> field ("Status Code", an unsigned integer); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.close.code</c> field ("Status Code", an unsigned integer); set by the generated
+    /// registration.</summary>
     [U64Field("websocket.close.code", "Status Code", IndexGroup = _WsCloseGroup)]
     private FieldId _CloseCodeFieldId;
 
-    /// <summary>Id of the <c>websocket.close.reason</c> field ("Reason", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.close.reason</c> field ("Reason", a string); set by the generated
+    /// registration.</summary>
     [StringField("websocket.close.reason", "Reason", IndexGroup = _WsCloseGroup)]
     private FieldId _CloseReasonFieldId;
 
@@ -183,7 +200,8 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     #region Per-message decompressed payload (RFC 7692)
 
-    /// <summary>Id of the <c>websocket.payload.decompressed</c> field ("Decompressed Payload", bytes); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.payload.decompressed</c> field ("Decompressed Payload", bytes); set by the
+    /// generated registration.</summary>
     [BytesField("websocket.payload.decompressed", "Decompressed Payload", IndexGroup = "websocket.payload.decompressed")]
     private FieldId _DecompressedPayloadFieldId;
 
@@ -191,7 +209,8 @@ public sealed partial class WebSocketProtocol : IProtocol
     [StringField("websocket.payload.decompressed.error", "Decompression Error", IndexGroup = "websocket.payload.decompressed")]
     private FieldId _DecompressedPayloadErrorFieldId;
 
-    /// <summary>Reported when per-message DEFLATE decompression stopped at <c>ws.max_decompressed_bytes</c>; names the setting.</summary>
+    /// <summary>Reported when per-message DEFLATE decompression stopped at <c>ws.max_decompressed_bytes</c>; names the
+    /// setting.</summary>
     [StringField("websocket.payload.decompressed.limit", "Decompression Limit Reached", IndexGroup = "websocket.payload.decompressed")]
     private FieldId _DecompressedPayloadLimitFieldId;
 
@@ -199,7 +218,8 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     #region Continuation frame info
 
-    /// <summary>Id of the <c>websocket.continuation</c> field ("Continuation Frame", a boolean); set by the generated registration.</summary>
+    /// <summary>Id of the <c>websocket.continuation</c> field ("Continuation Frame", a boolean); set by the generated
+    /// registration.</summary>
     [BoolField("websocket.continuation", "Continuation Frame", IndexGroup = "websocket.continuation")]
     private FieldId _ContinuationFieldId;
 
@@ -212,8 +232,10 @@ public sealed partial class WebSocketProtocol : IProtocol
     private ProtocolId _DataProtocolId;
 
     /// <summary>
-    /// The WebSocket instance of each stack, so HTTP can hand a negotiated upgrade (stream, direction, extensions) to it
-    /// (<see cref="Negotiate"/>) without a field-tree or dispatch round trip. A channel between two protocols outside the
+    /// The WebSocket instance of each stack, so HTTP can hand a negotiated upgrade (stream, direction, extensions) to
+    /// it
+    /// (<see cref="Negotiate"/>) without a field-tree or dispatch round trip. A channel between two protocols outside
+    /// the
     /// field tree: written once per stack in OnStart, used only during the first parse of the 101 response (Parse only,
     /// never from a lazy populator). Weak keys let a disposed stack and its instance be collected.
     /// </summary>
@@ -245,10 +267,13 @@ public sealed partial class WebSocketProtocol : IProtocol
     /// <param name="data">TCP payload bytes starting at a frame header.</param>
     /// <param name="context">Parse context used to record index presence and to dispatch frame payloads.</param>
     /// <returns>
-    /// All of <paramref name="data"/> as consumed, or a <see cref="ParseError"/> when it is shorter than a frame header,
-    /// starts with a reserved opcode, a dispatched sub-protocol reports an error, or an unmasked or inflated payload cannot be
+    /// All of <paramref name="data"/> as consumed, or a <see cref="ParseError"/> when it is shorter than a frame
+    /// header,
+    /// starts with a reserved opcode, a dispatched sub-protocol reports an error, or an unmasked or inflated payload
+    /// cannot be
     /// bound: the packet already holds 255 additional buffers, or the bound payloads would pass
-    /// <c>ws.max_derived_bytes_per_packet</c> in total (the first frame that finds a limit reached reports it; the frames after it are not dispatched).
+    /// <c>ws.max_derived_bytes_per_packet</c> in total (the first frame that finds a limit reached reports it; the
+    /// frames after it are not dispatched).
     /// </returns>
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
@@ -260,8 +285,10 @@ public sealed partial class WebSocketProtocol : IProtocol
 
         ReadOnlySpan<byte> span = data.Span;
 
-        // Heuristic: validate first byte looks like a valid WebSocket frame. Rejecting reserved opcodes is a cheap plausibility
-        // check: data that is not a frame start (for example payload bytes of a frame split across segments) is often refused.
+        // Heuristic: validate first byte looks like a valid WebSocket frame. Rejecting reserved opcodes is a cheap
+        // plausibility
+        // check: data that is not a frame start (for example payload bytes of a frame split across segments) is often
+        // refused.
         // Valid opcodes (RFC 6455 Section 5.2): 0 (continuation), 1 (text), 2 (binary), 8 (close), 9 (ping), 10 (pong)
         byte opcode = (byte)(span[0] & 0x0F);
         if (opcode > 2 && opcode < 8)
@@ -279,7 +306,8 @@ public sealed partial class WebSocketProtocol : IProtocol
         context.RecordProtocolPresence(_ProtocolId);
         context.RecordGroupPresence(_WebsocketGroupId);
 
-        // Summary from the first frame: the opcode text comes from a precomputed 16-entry table (no allocation); the info
+        // Summary from the first frame: the opcode text comes from a precomputed 16-entry table (no allocation); the
+        // info
         // text is lazy.
         bool fin = (span[0] & 0x80) != 0;
         string opcodeText = WebSocketDisplayTables.GetOpcodeDisplayText(opcode);
@@ -293,7 +321,8 @@ public sealed partial class WebSocketProtocol : IProtocol
         // Walk every frame of the segment: the walk records the index groups of all frames (the masking key, payload,
         // compression and opcode-specific groups; exactly what the lazy populator will emit, no more and no less) and
         // dispatches text/binary frame payloads to sub-protocols with the real context so dispatched sub-protocols
-        // record their index groups during the index phase (the index must be complete when the packet is finalized, and
+        // record their index groups during the index phase (the index must be complete when the packet is finalized,
+        // and
         // must not depend on the lazy populator running). The lazy populator builds the descriptive frame tree but no
         // longer dispatches.
         ParseResult dispatchResult = _DispatchWebSocketPayloads(in container, data, in context);

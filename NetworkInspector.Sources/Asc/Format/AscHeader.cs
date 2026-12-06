@@ -1,11 +1,13 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
 
 /// <summary>
 /// Parsed representation of an ASC file header.
 /// Contains metadata extracted from the header lines before the first data event.
-/// Not thread-safe: one scan thread feeds it line by line through <see cref="TryParseLine"/> and only reads it afterwards.
+/// Not thread-safe: one scan thread feeds it line by line through <see cref="TryParseLine"/> and only reads it
+/// afterwards.
 /// </summary>
 internal sealed class AscHeader
 {
@@ -137,7 +139,8 @@ internal sealed class AscHeader
             ReadOnlySpan<byte> rest = AscTokenizerBytes.TrimStartAscii(line[18..]);
             if (!rest.IsEmpty)
             {
-                // Latin-1 like the date line: the German month "Mär" is the byte 0xE4, which ASCII decoding turns into '?' and the
+                // Latin-1 like the date line: the German month "Mär" is the byte 0xE4, which ASCII decoding turns into
+                // '?' and the
                 // date parser then rejects, so a trigger-block date written by a German tool was silently ignored.
                 string triggerDate = _Latin1ToString(rest);
                 long triggerNanos = AscDateParser.TryParseToUnixNanos(triggerDate, TimestampTimeZone);
@@ -260,7 +263,8 @@ internal sealed class AscHeader
     private static string _Latin1ToString(ReadOnlySpan<byte> span)
     {
         // The text comes from the file, so its length is not trusted: only up to 128 chars (256 bytes) use the stack;
-        // anything longer takes the heap path so a hostile header line cannot exhaust the stack. The short path builds the
+        // anything longer takes the heap path so a hostile header line cannot exhaust the stack. The short path builds
+        // the
         // string with one allocation (the result) and no intermediate array.
         if (span.Length > 128)
         {

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Index;
 
@@ -127,9 +128,11 @@ internal sealed class EagerDispatchIndexTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             using Stack stack = ProtocolTestHelper.BuildStack(sm =>
             {
@@ -176,7 +179,8 @@ internal sealed class EagerDispatchIndexTests
             // Header fields are eager (Ethernet / UDP pattern). Index presence for the
             // dispatched Signal Message must still be recorded without materializing that
             // message's lazy signal tree.
-            bool pduIdBeforeMaterialize = packet.TryGetFieldValue(pduTransportIdField!.Value, out FieldValue pduIdEager, materialize: false);
+            bool pduIdBeforeMaterialize = packet.TryGetFieldValue(pduTransportIdField!.Value, out FieldValue pduIdEager,
+                materialize: false);
             await Assert.That(pduIdBeforeMaterialize).IsTrue()
                 .Because("pdu_transport.id is appended eagerly during Parse, like eth.type / udp.srcport");
             bool isU64Eager = pduIdEager.Data.TryGetAsU64(out ulong pduIdNumericEager);

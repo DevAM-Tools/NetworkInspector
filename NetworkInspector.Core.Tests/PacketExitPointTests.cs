@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -32,15 +33,19 @@ internal sealed class PacketExitPointTests
     }
 
     /// <summary>
-    /// How long a gated test waits for the other side before it gives up; only a failing test ever waits this long. Generous on
-    /// purpose: a full parallel test run can starve a racer thread for tens of seconds, and a short limit would then fail a
+    /// How long a gated test waits for the other side before it gives up; only a failing test ever waits this long.
+    /// Generous on
+    /// purpose: a full parallel test run can starve a racer thread for tens of seconds, and a short limit would then
+    /// fail a
     /// correct test.
     /// </summary>
     private static readonly TimeSpan _GateTimeout = TimeSpan.FromSeconds(120);
 
     /// <summary>
-    /// Runs <paramref name="body"/> on a thread of its own. The gated tests park their threads (barrier, populator gate), so they
-    /// must not depend on the thread pool: when the pool is busy with other tests it injects a new thread only about once per
+    /// Runs <paramref name="body"/> on a thread of its own. The gated tests park their threads (barrier, populator
+    /// gate), so they
+    /// must not depend on the thread pool: when the pool is busy with other tests it injects a new thread only about
+    /// once per
     /// second, and a task queued behind a parked one would miss the wait that the test makes for it.
     /// </summary>
     private static Task<T> _RunOnOwnThread<T>(Func<T> body) =>
@@ -142,7 +147,8 @@ internal sealed class PacketExitPointTests
             packet = parsed;
         }
 
-        int countAfterParse = packet.FieldCount(materialize: false); // materialize: false — current materialized count only
+        int countAfterParse = packet.FieldCount(
+            materialize: false); // materialize: false — current materialized count only
         await Assert.That(countAfterParse).IsGreaterThan(0);
         await Assert.That(packet.IsFinalized).IsTrue();
     }
@@ -241,7 +247,8 @@ internal sealed class PacketExitPointTests
 
         bool materialized = packet.MaterializeLazyField(proto.LazyContainerIndex);
         await Assert.That(materialized).IsFalse();
-        await Assert.That(packet.FieldCount(materialize: true)).IsGreaterThan(7); // materialize: true — count after full materialization
+        await Assert.That(packet.FieldCount(materialize: true)).IsGreaterThan(
+            7); // materialize: true — count after full materialization
     }
 
     [Test]
@@ -274,7 +281,8 @@ internal sealed class PacketExitPointTests
 
         bool materialized = packet.MaterializeLazyField(proto.LazyContainerIndex);
         await Assert.That(materialized).IsFalse();
-        await Assert.That(packet.FieldCount(materialize: true)).IsGreaterThan(7); // materialize: true — count after full materialization
+        await Assert.That(packet.FieldCount(materialize: true)).IsGreaterThan(
+            7); // materialize: true — count after full materialization
     }
 
     [Test]
@@ -308,7 +316,8 @@ internal sealed class PacketExitPointTests
         packet.MaterializeAll();
 
         await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
-        await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(9); // materialize: false — current materialized count only
+        await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(
+            9); // materialize: false — current materialized count only
     }
 
     [Test]
@@ -447,7 +456,8 @@ internal sealed class PacketExitPointTests
         bool entered = populatorEntered.WaitHandle.WaitOne(_GateTimeout);
         if (!entered)
         {
-            // The owner never started: opening the gate lets it finish and the test fails below without calling the waiter,
+            // The owner never started: opening the gate lets it finish and the test fails below without calling the
+            // waiter,
             // which would claim the field itself and wait for a gate that nobody opens.
             releasePopulator.Set();
             await owner;
@@ -455,7 +465,8 @@ internal sealed class PacketExitPointTests
             return;
         }
 
-        // The waiter runs on a thread of its own: it must spin while the owner is parked in the populator, so it cannot be the
+        // The waiter runs on a thread of its own: it must spin while the owner is parked in the populator, so it cannot
+        // be the
         // thread that opens the gate afterwards (that was a deadlock that ended only at the 30 second gate timeout).
         using ManualResetEventSlim waiterStarted = new(false);
         Task<bool> waiter = _RunOnOwnThread(() =>
@@ -503,7 +514,8 @@ internal sealed class PacketExitPointTests
         }
 
         FieldId unknown = stack.GetFieldId("does.not.exist") ?? new FieldId(999_999);
-        bool found = packet.TryGetFieldValue(unknown, out FieldValue value, materialize: true); // materialize: true — need complete field tree for assertion
+        bool found = packet.TryGetFieldValue(unknown, out FieldValue value,
+            materialize: true); // materialize: true — need complete field tree for assertion
 
         await Assert.That(found).IsFalse();
         await Assert.That(value.Type).IsEqualTo(FieldType.None);
@@ -615,7 +627,8 @@ internal sealed class PacketExitPointTests
         }
 
         bool found = packet.TryGetFieldValue(
-            stack.PacketErrorFieldId, out FieldValue err, materialize: true); // materialize: true — walk complete tree including lazy fields
+            stack.PacketErrorFieldId, out FieldValue err,
+                materialize: true); // materialize: true — walk complete tree including lazy fields
         err.Data.TryGetAsString(out string msg);
 
         await Assert.That(found).IsTrue();
@@ -642,7 +655,8 @@ internal sealed class PacketExitPointTests
         InvalidOperationException neverThrown = new("quiet");
 
         await Assert.That(Packet.BuildCaughtExceptionText(thrown, includeStackTrace: false)).IsEqualTo("boom");
-        await Assert.That(Packet.BuildCaughtExceptionText(thrown, includeStackTrace: true)).IsEqualTo("boom\n" + thrown.StackTrace);
+        await Assert.That(Packet.BuildCaughtExceptionText(thrown, includeStackTrace: true)).IsEqualTo("boom\n" + thrown
+            .StackTrace);
         await Assert.That(Packet.BuildCaughtExceptionText(neverThrown, includeStackTrace: true)).IsEqualTo("quiet");
     }
 
@@ -1210,7 +1224,8 @@ internal sealed class PacketExitPointTests
             packet = parsed;
         }
 
-        await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(1); // materialize: false — current materialized count only
+        await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(
+            1); // materialize: false — current materialized count only
     }
 
     [Test]
@@ -1925,7 +1940,8 @@ internal sealed class PacketExitPointTests
         packet.MaterializeAll();
 
         await Assert.That(packet.IsFinalized).IsTrue();
-        await Assert.That(packet.TryGetFieldValue(stack.PacketErrorFieldId, out FieldValue error, materialize: false)).IsTrue();
+        await Assert.That(packet.TryGetFieldValue(stack.PacketErrorFieldId, out FieldValue error, materialize: false))
+            .IsTrue();
         await Assert.That(error.ToString(null, CultureInfo.InvariantCulture)).Contains("null");
         await Assert.That(packet.ErrorCount).IsEqualTo(1);
     }
@@ -1972,8 +1988,10 @@ internal sealed class PacketExitPointTests
                 if (packet.RootField().TryGetFirstChild(out Field child, materialize: false))
                 {
                     if (!child.IsValid || child.StorageIndex >= packet.FieldCount(false)
-                        || (child.TryGetNext(out Field next) && (!next.IsValid || next.StorageIndex >= packet.FieldCount(false)))
-                        || (child.TryGetFirstChild(out Field nested, false) && (!nested.IsValid || nested.StorageIndex >= packet.FieldCount(false))))
+                        || (child.TryGetNext(out Field next) && (!next.IsValid || next.StorageIndex >= packet
+                            .FieldCount(false)))
+                        || (child.TryGetFirstChild(out Field nested, false) && (!nested.IsValid || nested.StorageIndex
+                            >= packet.FieldCount(false))))
                     {
                         throw new InvalidOperationException("A published link reached an unfinished slot.");
                     }
@@ -2050,10 +2068,12 @@ internal sealed class PacketExitPointTests
         PacketIndex index = new(stack);
         ParseOptions options = new(FieldTreeMode.Build, index: index, firstProtocol: protoId);
 
-        bool parsed = Packet.TryParse(0, stack, _MakeFrame(stack, new byte[14]), in options, out Packet? _, out ParseFailure _);
+        bool parsed = Packet.TryParse(0, stack, _MakeFrame(stack, new byte[14]), in options, out Packet? _,
+            out ParseFailure _);
 
         // packet.id is in the index group that PacketProtocol records for every packet.
-        FieldId packetIdField = stack.GetFieldId("packet.id")!.Value; // Invariant: PacketProtocol registers packet.id for every stack.
+        FieldId packetIdField = stack.GetFieldId("packet.id")!
+            .Value; // Invariant: PacketProtocol registers packet.id for every stack.
         await Assert.That(parsed).IsTrue();
         await Assert.That(index.GetFieldBitmap(packetIdField).Contains(0u)).IsTrue();
     }
@@ -2067,7 +2087,8 @@ internal sealed class PacketExitPointTests
         using Stack stack = builder.Build();
         ParseOptions options = new(FieldTreeMode.Skip, firstProtocol: protoId);
 
-        bool parsed = Packet.TryParse(0, stack, _MakeFrame(stack, new byte[14]), in options, out Packet? packet, out ParseFailure _);
+        bool parsed = Packet.TryParse(0, stack, _MakeFrame(stack, new byte[14]), in options, out Packet? packet,
+            out ParseFailure _);
 
         await Assert.That(parsed).IsTrue();
         await Assert.That(packet?.ErrorCount).IsEqualTo(1);
@@ -2084,10 +2105,12 @@ internal sealed class PacketExitPointTests
         ParseOptions failing = new(FieldTreeMode.Build, firstProtocol: throwingId);
         ParseOptions passing = new(FieldTreeMode.Build, firstProtocol: cleanId);
 
-        bool first = Packet.TryParse(0, stack, _MakeFrame(stack, new byte[14]), in failing, out Packet? parsedPacket, out ParseFailure _);
+        bool first = Packet.TryParse(0, stack, _MakeFrame(stack, new byte[14]), in failing, out Packet? parsedPacket,
+            out ParseFailure _);
         Packet packet = parsedPacket ?? throw new InvalidOperationException("The first parse failed.");
         int afterFailure = packet.ErrorCount;
-        bool second = Packet.TryParse(packet, 1, stack, _MakeFrame(stack, new byte[14], 2), in passing, out ParseFailure _);
+        bool second = Packet.TryParse(packet, 1, stack, _MakeFrame(stack, new byte[14], 2), in passing,
+            out ParseFailure _);
 
         await Assert.That(first).IsTrue();
         await Assert.That(afterFailure).IsEqualTo(1);
@@ -2106,7 +2129,8 @@ internal sealed class PacketExitPointTests
         PacketIndex foreignIndex = new(second);
         ParseOptions options = new(FieldTreeMode.Build, index: foreignIndex);
 
-        bool parsed = Packet.TryParse(0, first, _MakeFrame(first, new byte[14]), in options, out Packet? packet, out ParseFailure failure);
+        bool parsed = Packet.TryParse(0, first, _MakeFrame(first, new byte[14]), in options, out Packet? packet,
+            out ParseFailure failure);
 
         await Assert.That(parsed).IsFalse();
         await Assert.That(packet).IsNull();
@@ -2289,7 +2313,8 @@ internal sealed class PacketExitPointTests
         {
             FieldId leafId = _LeafId;
             int childCount = childrenPerContainer;
-            MutField containerA = parentField.AppendLazy(_ContainerAId, FieldValue.None, (in LazyContext fieldContext) =>
+            MutField containerA = parentField.AppendLazy(_ContainerAId, FieldValue.None, (
+                in LazyContext fieldContext) =>
             {
                 MutField field = fieldContext.Container;
                 for (int i = 0; i < childCount; i++)
@@ -2298,7 +2323,8 @@ internal sealed class PacketExitPointTests
                 }
                 return 0;
             });
-            MutField containerB = parentField.AppendLazy(_ContainerBId, FieldValue.None, (in LazyContext fieldContext) =>
+            MutField containerB = parentField.AppendLazy(_ContainerBId, FieldValue.None, (
+                in LazyContext fieldContext) =>
             {
                 MutField field = fieldContext.Container;
                 for (int i = 0; i < childCount; i++)

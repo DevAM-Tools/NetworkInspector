@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// <c>ni settings list | get | set | reset | describe</c>: reads, describes, and changes the application settings and the settings of a profile,
+/// <c>ni settings list | get | set | reset | describe</c>: reads, describes, and changes the application settings and
+/// the settings of a profile,
 /// plugin settings included (plugins are loaded to register them). Values use the Core text form, errors use the Core
-/// problem messages, and every check happens before a file is touched, so a refused command changes nothing. A value is written
-/// with a merge save of its own key only, so other keys of the files (and other processes' changes) stay. Exit codes: a refused
+/// problem messages, and every check happens before a file is touched, so a refused command changes nothing. A value is
+/// written
+/// with a merge save of its own key only, so other keys of the files (and other processes' changes) stay. Exit codes: a
+/// refused
 /// command (unknown name, bad value, wrong arguments) is 1; a settings folder that cannot be written (locked by another
 /// process, I/O error) is 3. Results go to the output writer, errors to the error writer. Stateless; thread-safe.
 /// </summary>
@@ -46,14 +50,16 @@ internal static class SettingsCommand
     #region Private Helpers
 
     /// <summary>
-    /// Parses the arguments, opens the session, and runs the sub-command. The syntax (sub-command, number of arguments, scope
+    /// Parses the arguments, opens the session, and runs the sub-command. The syntax (sub-command, number of arguments,
+    /// scope
     /// text) is checked before the session opens, so a usage error never loads a plugin or touches a file.
     /// </summary>
     /// <param name="args">The arguments after the command name.</param>
     /// <param name="io">Output and error writers.</param>
     /// <param name="cancellationToken">Cancels the plugin load and start.</param>
     /// <returns>The exit code.</returns>
-    /// <exception cref="ArgumentException">An option has no value or an invalid value; the caller maps it to exit code 1.</exception>
+    /// <exception cref="ArgumentException">An option has no value or an invalid value; the caller maps it to exit code
+    /// 1.</exception>
     private static async Task<int> _RunCoreAsync(string[] args, CliIo io, CancellationToken cancellationToken)
     {
         if (args.Length == 0)
@@ -76,8 +82,10 @@ internal static class SettingsCommand
             return (int)ExitCode.ArgumentError;
         }
 
-        // Options are shared by all sub-commands except --json, which only "list" knows; for the others "--json" is not an
-        // option and ends up in the positional arguments, where the count check refuses it. For "list" a null scope means
+        // Options are shared by all sub-commands except --json, which only "list" knows; for the others "--json" is not
+        // an
+        // option and ends up in the positional arguments, where the count check refuses it. For "list" a null scope
+        // means
         // both scopes ("all").
         List<string> positional = [];
         SettingScope? scope = null;
@@ -134,7 +142,8 @@ internal static class SettingsCommand
             return (int)ExitCode.ArgumentError;
         }
 
-        // An override applies to one run. A command that stores or removes a value would persist it or contradict it, so the
+        // An override applies to one run. A command that stores or removes a value would persist it or contradict it,
+        // so the
         // two commands that write refuse the option before anything is opened.
         CliSettingsOptions built = settings.Build();
         if (command is "SET" or "RESET" && built.Overrides.Count > 0)
@@ -149,13 +158,15 @@ internal static class SettingsCommand
             return (int)ExitCode.ArgumentError;
         }
 
-        // Plugins are loaded on purpose: their settings only exist (with type, range, and description) while the plugin is
+        // Plugins are loaded on purpose: their settings only exist (with type, range, and description) while the plugin
+        // is
         // loaded. A stored value of a plugin that is not loaded is still reachable as an orphan.
         SettingsArguments arguments = new(command, positional, scope, group, json, limits, format, built);
         return await CliCommandSupport.RunWithStopAsync(io, async stop =>
         {
             stop.SetStep("starting plugins");
-            (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(arguments.Options, io, stop.InputStopToken)
+            (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(arguments.Options, io, stop
+                .InputStopToken)
                 .ConfigureAwait(false);
             if (session is null)
             {
@@ -165,8 +176,10 @@ internal static class SettingsCommand
             await using (session.ConfigureAwait(false))
             {
                 stop.SetStep("updating settings");
-                // Only the write paths can fail with a persistence error (locked folder, I/O); it is a runtime failure (3), not a
-                // usage error. All other failures were refused by the lookup and the Core codec before anything was written.
+                // Only the write paths can fail with a persistence error (locked folder, I/O); it is a runtime failure
+                // (3), not a
+                // usage error. All other failures were refused by the lookup and the Core codec before anything was
+                // written.
                 try
                 {
                     return arguments.Command switch
@@ -175,8 +188,10 @@ internal static class SettingsCommand
                         "GET" => _Get(session, arguments, io),
                         "SET" => _Set(session, arguments, io),
                         "DESCRIBE" => arguments.Limits
-                            ? SettingsDescribe.RunLimits(session, arguments.Scope, arguments.Group, arguments.Format, io)
-                            : SettingsDescribe.RunOne(session, arguments.Positional[0], arguments.Scope, arguments.Group, arguments.Format, io),
+                            ? SettingsDescribe.RunLimits(session, arguments.Scope, arguments.Group, arguments.Format,
+                                io)
+                            : SettingsDescribe.RunOne(session, arguments.Positional[0], arguments.Scope, arguments
+                                .Group, arguments.Format, io),
                         _ => _Reset(session, arguments, io),
                     };
                 }
@@ -237,7 +252,8 @@ internal static class SettingsCommand
     #region List
 
     /// <summary>
-    /// Lists the settings of the chosen scopes: per scope the registered settings and the stored values of plugins that are not
+    /// Lists the settings of the chosen scopes: per scope the registered settings and the stored values of plugins that
+    /// are not
     /// loaded together, sorted by name (ordinal, so the order does not depend on the culture); application scope first.
     /// </summary>
     /// <param name="session">The plugin session.</param>
@@ -247,14 +263,17 @@ internal static class SettingsCommand
     private static int _List(CliPluginSession session, SettingsArguments arguments, CliIo io)
     {
         // An unknown group is refused like in the lookup, with the list of groups.
-        if (arguments.Group is not null && !SettingsLookup.Groups(session, arguments.Scope).Contains(arguments.Group, StringComparer.Ordinal))
+        if (arguments.Group is not null && !SettingsLookup.Groups(session, arguments.Scope).Contains(arguments.Group,
+            StringComparer.Ordinal))
         {
-            string groups = string.Join(", ", SettingsLookup.Groups(session, arguments.Scope).Order(StringComparer.Ordinal));
+            string groups = string.Join(", ", SettingsLookup.Groups(session, arguments.Scope).Order(StringComparer
+                .Ordinal));
             io.Error.WriteLine(Invariant($"Error: Unknown group '{arguments.Group}'; groups: {groups}."));
             return (int)ExitCode.ArgumentError;
         }
 
-        // Collect per scope. "Stored" tells whether a value is present in a file (as opposed to the default applying); it is
+        // Collect per scope. "Stored" tells whether a value is present in a file (as opposed to the default applying);
+        // it is
         // taken from the bounded load of that group.
         List<Entry> entries = [];
         foreach ((SettingScope scope, SettingsManager manager) in SettingsLookup.Scopes(session, arguments.Scope))
@@ -262,15 +281,18 @@ internal static class SettingsCommand
             List<Entry> scopeEntries = [];
             foreach (Setting setting in manager.AllSettings)
             {
-                if (arguments.Group is null || string.Equals(setting.GroupName, arguments.Group, StringComparison.Ordinal))
+                if (arguments.Group is null || string.Equals(setting.GroupName, arguments.Group, StringComparison
+                    .Ordinal))
                 {
-                    scopeEntries.Add(new Entry(scope, setting.Name, setting, null, arguments.Json && manager.WasKeyLoaded(setting.GroupName, setting.Name)));
+                    scopeEntries.Add(new Entry(scope, setting.Name, setting, null, arguments.Json && manager
+                        .WasKeyLoaded(setting.GroupName, setting.Name)));
                 }
             }
 
             foreach (OrphanedSettingValue orphan in manager.Orphans)
             {
-                if (arguments.Group is null || string.Equals(orphan.GroupName, arguments.Group, StringComparison.Ordinal))
+                if (arguments.Group is null || string.Equals(orphan.GroupName, arguments.Group, StringComparison
+                    .Ordinal))
                 {
                     scopeEntries.Add(new Entry(scope, orphan.Name, null, orphan, true));
                 }
@@ -294,7 +316,8 @@ internal static class SettingsCommand
             string value = entry.Setting is null
                 ? entry.Orphan?.Value.GetRawText() ?? string.Empty
                 : SettingValueText.Format(entry.Setting, entry.Setting.Value);
-            // A string value can hold line breaks or terminal sequences (from a settings file or another process); the list is one
+            // A string value can hold line breaks or terminal sequences (from a settings file or another process); the
+            // list is one
             // line per setting, so the text is cleaned here. "get" prints the value as it is, for scripts.
             io.Out.WriteLine(Invariant($"{ScopeName(entry.Scope)}  {entry.Name}  {type}  {CliLogFile.SingleLine(value)}"));
         }
@@ -303,10 +326,12 @@ internal static class SettingsCommand
     }
 
     /// <summary>One line of the list.</summary>
-    private sealed record Entry(SettingScope Scope, string Name, Setting? Setting, OrphanedSettingValue? Orphan, bool Stored);
+    private sealed record Entry(SettingScope Scope, string Name, Setting? Setting, OrphanedSettingValue? Orphan,
+        bool Stored);
 
     /// <summary>
-    /// Writes the list as a JSON array of setting objects. Every object has the same keys: a stored value of a plugin that is not
+    /// Writes the list as a JSON array of setting objects. Every object has the same keys: a stored value of a plugin
+    /// that is not
     /// loaded (<c>orphan: true</c>) has no type information, so its <c>uiName</c>, <c>type</c>, <c>default</c>,
     /// <c>description</c>, and <c>activation</c> are <c>null</c>, and its value is the stored JSON as it is.
     /// </summary>
@@ -372,7 +397,8 @@ internal static class SettingsCommand
     #region Get, set, reset
 
     /// <summary>
-    /// Prints the current value of one setting in the Core text form, without any decoration, so a script can capture it. Unlike
+    /// Prints the current value of one setting in the Core text form, without any decoration, so a script can capture
+    /// it. Unlike
     /// the list, the value is printed as it is (no control-character cleaning).
     /// </summary>
     /// <param name="session">The plugin session.</param>
@@ -381,7 +407,8 @@ internal static class SettingsCommand
     /// <returns>The exit code.</returns>
     private static int _Get(CliPluginSession session, SettingsArguments arguments, CliIo io)
     {
-        if (!SettingsLookup.TryFind(session, arguments.Positional[0], arguments.Scope, arguments.Group, out SettingsLookup.Match? match,
+        if (!SettingsLookup.TryFind(session, arguments.Positional[0], arguments.Scope, arguments.Group,
+            out SettingsLookup.Match? match,
             out string? error))
         {
             io.Error.WriteLine("Error: " + error);
@@ -395,19 +422,22 @@ internal static class SettingsCommand
     }
 
     /// <summary>
-    /// Sets one setting: find, parse, validate, apply, and merge-save its key. Everything that can be refused is refused before
+    /// Sets one setting: find, parse, validate, apply, and merge-save its key. Everything that can be refused is
+    /// refused before
     /// the first write, so a refused command changes nothing.
     /// </summary>
     /// <param name="session">The plugin session.</param>
     /// <param name="arguments">The parsed arguments.</param>
     /// <param name="io">Output and error writers.</param>
     /// <returns>The exit code.</returns>
-    /// <exception cref="PersistenceSettingsException">The settings folder cannot be written (the caller maps it to exit code 3).</exception>
+    /// <exception cref="PersistenceSettingsException">The settings folder cannot be written (the caller maps it to exit
+    /// code 3).</exception>
     private static int _Set(CliPluginSession session, SettingsArguments arguments, CliIo io)
     {
         string name = arguments.Positional[0];
         string text = arguments.Positional[1];
-        if (!SettingsLookup.TryFind(session, name, arguments.Scope, arguments.Group, out SettingsLookup.Match? match, out string? error))
+        if (!SettingsLookup.TryFind(session, name, arguments.Scope, arguments.Group, out SettingsLookup.Match? match,
+            out string? error))
         {
             io.Error.WriteLine("Error: " + error);
             return (int)ExitCode.ArgumentError;
@@ -421,16 +451,20 @@ internal static class SettingsCommand
 
         Setting setting = match.Setting;
         // The text length limit of the manager of this scope applies: the text comes from the command line.
-        if (!SettingValueText.TryParse(setting, text, match.Manager.Limits.MaxTextLength, out SettingValue value, out SettingProblem? problem))
+        if (!SettingValueText.TryParse(setting, text, match.Manager.Limits.MaxTextLength, out SettingValue value,
+            out SettingProblem? problem))
         {
             io.Error.WriteLine("Error: " + problem);
             return (int)ExitCode.ArgumentError;
         }
 
-        // Relative paths are resolved against the base directory of the run (the current directory) before they are stored,
-        // because a stored path must mean one place: a relative path in a settings file would point somewhere else for every
+        // Relative paths are resolved against the base directory of the run (the current directory) before they are
+        // stored,
+        // because a stored path must mean one place: a relative path in a settings file would point somewhere else for
+        // every
         // later run from another directory. Empty entries are left as they are.
-        if (string.Equals(name, PluginPathsSetting.Name, StringComparison.Ordinal) && value.TryGetAsStringArray(out string[] paths))
+        if (string.Equals(name, PluginPathsSetting.Name, StringComparison.Ordinal) && value.TryGetAsStringArray(
+            out string[] paths))
         {
             string baseDirectory = io.BaseDirectory;
             value = SettingValue.StringArray([.. paths.Select(path => path.Length == 0
@@ -438,8 +472,10 @@ internal static class SettingsCommand
                 : Path.GetFullPath(path, baseDirectory))]);
         }
 
-        // The setting validates the value (range, shape) and keeps it as pending; a refusal comes back as a problem, not as an
-        // exception. Applying makes the pending value the current one, which is what SaveChanged writes; it then merges only this
+        // The setting validates the value (range, shape) and keeps it as pending; a refusal comes back as a problem,
+        // not as an
+        // exception. Applying makes the pending value the current one, which is what SaveChanged writes; it then merges
+        // only this
         // key into the group file under the folder lock, so other keys and other processes' changes survive.
         if (!setting.TrySetPendingValue(value, out SettingProblem? setProblem))
         {
@@ -454,8 +490,10 @@ internal static class SettingsCommand
     }
 
     /// <summary>
-    /// Sets the stored value of a setting whose plugin is not loaded; the text must be JSON, because without the plugin there is
-    /// no type to parse a plain text against. The text is one command-line argument (bounded by the operating system) and is
+    /// Sets the stored value of a setting whose plugin is not loaded; the text must be JSON, because without the plugin
+    /// there is
+    /// no type to parse a plain text against. The text is one command-line argument (bounded by the operating system)
+    /// and is
     /// parsed with the default depth limit of <see cref="JsonDocument"/>.
     /// </summary>
     /// <param name="match">The orphan found by the lookup.</param>
@@ -463,7 +501,8 @@ internal static class SettingsCommand
     /// <param name="text">The value as typed.</param>
     /// <param name="io">Output and error writers.</param>
     /// <returns>The exit code.</returns>
-    /// <exception cref="PersistenceSettingsException">The settings folder cannot be written (the caller maps it to exit code 3).</exception>
+    /// <exception cref="PersistenceSettingsException">The settings folder cannot be written (the caller maps it to exit
+    /// code 3).</exception>
     private static int _SetOrphan(SettingsLookup.Match match, string name, string text, CliIo io)
     {
         JsonDocument document;
@@ -494,24 +533,28 @@ internal static class SettingsCommand
     }
 
     /// <summary>
-    /// Removes the stored value of a setting; the default applies again. A stored value of a plugin that is not loaded is removed
+    /// Removes the stored value of a setting; the default applies again. A stored value of a plugin that is not loaded
+    /// is removed
     /// from the file. Only the one key is removed (merge write), other keys of the file stay.
     /// </summary>
     /// <param name="session">The plugin session.</param>
     /// <param name="arguments">The parsed arguments.</param>
     /// <param name="io">Output and error writers.</param>
     /// <returns>The exit code.</returns>
-    /// <exception cref="PersistenceSettingsException">The settings folder cannot be written (the caller maps it to exit code 3).</exception>
+    /// <exception cref="PersistenceSettingsException">The settings folder cannot be written (the caller maps it to exit
+    /// code 3).</exception>
     private static int _Reset(CliPluginSession session, SettingsArguments arguments, CliIo io)
     {
         string name = arguments.Positional[0];
-        if (!SettingsLookup.TryFind(session, name, arguments.Scope, arguments.Group, out SettingsLookup.Match? match, out string? error))
+        if (!SettingsLookup.TryFind(session, name, arguments.Scope, arguments.Group, out SettingsLookup.Match? match,
+            out string? error))
         {
             io.Error.WriteLine("Error: " + error);
             return (int)ExitCode.ArgumentError;
         }
 
-        // Unset changes the file first and the in-memory value second, and needs no separate save; false means the name is no
+        // Unset changes the file first and the in-memory value second, and needs no separate save; false means the name
+        // is no
         // longer known to the manager (the lookup just found it, so this only guards against a change in between).
         if (!match.Manager.Unset(name))
         {

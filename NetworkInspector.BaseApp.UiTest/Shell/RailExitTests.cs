@@ -1,16 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The Exit control at the foot of the page rail and of the drawer: drawn as a control below a line and a gap, never a page
-/// entry; it asks the close question before it ends the application, it is the only exit of the shell, the keyboard reaches it, it
+/// <summary>The Exit control at the foot of the page rail and of the drawer: drawn as a control below a line and a gap,
+/// never a page
+/// entry; it asks the close question before it ends the application, it is the only exit of the shell, the keyboard
+/// reaches it, it
 /// stays at the foot while the pages scroll, and the rail lists the pages above it and nothing else.</summary>
 /// <remarks>Contained: a headless browser and the in-process sample with its own settings folder; the run ends through
-/// <c>app.exit</c> after the close question (the stop seam of the in-process sample), no process and no window. Sync: the hooks of
+/// <c>app.exit</c> after the close question (the stop seam of the in-process sample), no process and no window.
+/// Sync: the hooks of
 /// NetworkInspector.BaseApp/Components/Shell/RailExit.razor (<c>data-test=rail-exit</c>), Shell.razor (<c>.ni-rail</c>,
 /// <c>data-test=drawer</c>, <c>data-test=menu-collapse</c>), PageRail.razor (<c>.ni-menu-entry</c>, <c>data-page</c>,
-/// <c>data-test=rail-base</c>), the close question popup (<c>data-popup-type=base.closeQuestion</c>, <c>close-section</c>,
-/// <c>close-nothing</c>, <c>confirm-ok</c>, <c>confirm-cancel</c>), and the tooltip element <c>#ni-tip</c> of shell.js.</remarks>
+/// <c>data-test=rail-base</c>), the close question popup (<c>data-popup-type=base.closeQuestion</c>,
+/// <c>close-section</c>,
+/// <c>close-nothing</c>, <c>confirm-ok</c>, <c>confirm-cancel</c>), and the tooltip element <c>#ni-tip</c> of
+/// shell.js.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample per test.
 public sealed class RailExitTests : JourneyTest
 {
@@ -19,7 +25,8 @@ public sealed class RailExitTests : JourneyTest
     /// <summary>The label of the Exit control of the sample: <c>Exit {display name}</c>.</summary>
     private const string _ExitLabel = "Exit Sample Application";
 
-    /// <summary>The working pages of the sample with its plugin in rail order: Welcome and the sample's pages (its ungrouped pages, then
+    /// <summary>The working pages of the sample with its plugin in rail order: Welcome and the sample's pages (its
+    /// ungrouped pages, then
     /// its Demo group), then the plugin's page.</summary>
     private static readonly string[] _Working = ["welcome", "dashboard", "counter", "demo", "lists", "ten-lists", "gallery", "developer",
         "sample-plugin"];
@@ -27,8 +34,10 @@ public sealed class RailExitTests : JourneyTest
     /// <summary>The base pages of the lower block in rail order: they end with Plugins, Settings, and About.</summary>
     private static readonly string[] _Base = ["messages", "jobs", "commands", "plugins", "settings", "about"];
 
-    /// <summary>The facts of the Exit control as drawn: its tag, its role attribute, its <c>aria-current</c>, whether its icon is the
-    /// power drawing, the width and style of the line above it, its distance to the element above against the rail's own gap, and
+    /// <summary>The facts of the Exit control as drawn: its tag, its role attribute, its <c>aria-current</c>, whether
+    /// its icon is the
+    /// power drawing, the width and style of the line above it, its distance to the element above against the rail's
+    /// own gap, and
     /// whether it is a page entry.</summary>
     private const string _ExitFacts = """
         (button) => {
@@ -43,7 +52,8 @@ public sealed class RailExitTests : JourneyTest
         }
         """;
 
-    /// <summary>The shown controls of the shell whose name or command is the exit: the accessible name or text says Exit, or the
+    /// <summary>The shown controls of the shell whose name or command is the exit: the accessible name or text says
+    /// Exit, or the
     /// app-menu node key is <c>exit</c>; each as its <c>data-test</c>, its node key, or its markup.</summary>
     private const string _ExitControls = """
         () => [...document.querySelectorAll('a[href], button, [role^=menuitem]')]
@@ -64,7 +74,8 @@ public sealed class RailExitTests : JourneyTest
     private Task<string?> _FocusedAsync() =>
         Page.EvaluateAsync<string?>("() => document.activeElement?.dataset?.page ?? document.activeElement?.dataset?.test ?? null");
 
-    /// <summary>Presses a key up to three times until the focused element is <paramref name="target"/> and records each stop.</summary>
+    /// <summary>Presses a key up to three times until the focused element is <paramref name="target"/> and records each
+    /// stop.</summary>
     /// <param name="key">The key, for example <c>Tab</c>.</param>
     /// <param name="target">The page id or <c>data-test</c> to reach.</param>
     /// <returns>The focused elements after each press.</returns>
@@ -96,12 +107,15 @@ public sealed class RailExitTests : JourneyTest
         await Assertions.Expect(exit).ToBeVisibleAsync();
         string? collapsed = await Page.Locator(".ni-shell").GetAttributeAsync("data-menu-collapsed");
 
-        // The last control of the rail: a button with the power icon below a line and a gap, no current mark, named for the
+        // The last control of the rail: a button with the power icon below a line and a gap, no current mark, named for
+        // the
         // assistive technology as a button and not a link; its tooltip is the label.
         IReadOnlyList<string> controls = await Shells.RailControlsAsync(Page);
         string[] facts = await exit.EvaluateAsync<string[]>(_ExitFacts);
-        int asButton = await Page.Locator(".ni-rail").GetByRole(AriaRole.Button, new() { Name = _ExitLabel, Exact = true }).CountAsync();
-        int asLink = await Page.Locator(".ni-rail").GetByRole(AriaRole.Link, new() { Name = _ExitLabel, Exact = true }).CountAsync();
+        int asButton = await Page.Locator(".ni-rail").GetByRole(AriaRole.Button, new() { Name = _ExitLabel, Exact = true })
+            .CountAsync();
+        int asLink = await Page.Locator(".ni-rail").GetByRole(AriaRole.Link, new() { Name = _ExitLabel, Exact = true })
+            .CountAsync();
         ILocator tip = Page.Locator("#ni-tip");
         await exit.HoverAsync();
         await Assertions.Expect(tip).ToHaveTextAsync(_ExitLabel);
@@ -142,7 +156,8 @@ public sealed class RailExitTests : JourneyTest
         await Assertions.Expect(drawer).ToHaveCountAsync(0);
         await Page.SetViewportSizeAsync(1920, 1080);
 
-        // With the job ended and nothing else affected (counter at 0, the harness's REST connection closed), a press still asks.
+        // With the job ended and nothing else affected (counter at 0, the harness's REST connection closed), a press
+        // still asks.
         _ = await Shells.RunAsync(sample, "jobs.cancel", Invariant($"{{\"id\":{job}}}"));
         await Shells.WaitSamplePluginStartedAsync(sample);
         _ = await Shells.RunAsync(sample, "sample.counter.reset", "{}");
@@ -180,7 +195,8 @@ public sealed class RailExitTests : JourneyTest
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         await Assertions.Expect(Shells.RailExit(Page)).ToBeVisibleAsync();
 
-        // 1920: every shown exit of the shell with the app menu open, and every node of its tree; Tab from the last page entry
+        // 1920: every shown exit of the shell with the app menu open, and every node of its tree; Tab from the last
+        // page entry
         // reaches the Exit control (past the collapse button, the one stop between them), Shift+Tab returns.
         await Shells.AppMenuButton(Page).ClickAsync();
         await Assertions.Expect(Shells.AppMenuNode(Page, "profiles")).ToBeVisibleAsync();
@@ -204,7 +220,8 @@ public sealed class RailExitTests : JourneyTest
         await Page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(drawer).ToHaveCountAsync(0);
 
-        // 1280 × 400 with a page added while running: the pages scroll in their box and the Exit control stays whole at the foot.
+        // 1280 × 400 with a page added while running: the pages scroll in their box and the Exit control stays whole at
+        // the foot.
         await Page.SetViewportSizeAsync(1280, 400);
         _ = await Shells.RunAsync(sample, "sample.page.add", "{\"id\":\"counter-2\",\"title\":\"Counter 2\"}");
         await Assertions.Expect(Shells.Entry(Page, "counter-2")).ToHaveCountAsync(1);
@@ -245,7 +262,8 @@ public sealed class RailExitTests : JourneyTest
         ILocator exit = Shells.RailExit(Page);
         await Assertions.Expect(exit).ToHaveAttributeAsync("data-tip", _ExitLabel);
 
-        // German: the name and the collapsed rail's tooltip follow at once; expanded, the label shows and the tooltip goes.
+        // German: the name and the collapsed rail's tooltip follow at once; expanded, the label shows and the tooltip
+        // goes.
         _ = await Shells.RunAsync(sample, "ui.language.set", "{\"value\":\"de\"}");
         await Assertions.Expect(exit).ToHaveAttributeAsync("aria-label", "Sample Application beenden");
         string? germanTip = await exit.GetAttributeAsync("data-tip");
@@ -269,7 +287,8 @@ public sealed class RailExitTests : JourneyTest
         await Shells.ExpandRailAsync(sample, Page);
         await Assertions.Expect(other.Locator(".ni-shell")).ToHaveAttributeAsync("data-menu-collapsed", "false");
 
-        // The rail's controls after the app menu: the pages in order, then, below the collapse button, the Exit control set apart (a
+        // The rail's controls after the app menu: the pages in order, then, below the collapse button, the Exit control
+        // set apart (a
         // line above it); the rail holds no other part.
         IReadOnlyList<string> controls = await Shells.RailControlsAsync(Page);
         string[] parts = await Page.Locator(".ni-rail").EvaluateAsync<string[]>("""
@@ -279,7 +298,8 @@ public sealed class RailExitTests : JourneyTest
         string? current = await Shells.Entry(Page, "counter").GetAttributeAsync("aria-current");
         string badge = await Shells.Entry(Page, "sample-plugin").Locator(".ni-badge-plugin").InnerTextAsync();
 
-        // A page added while running shows in both windows at its declared place, above the Exit control, without a reload.
+        // A page added while running shows in both windows at its declared place, above the Exit control, without a
+        // reload.
         await Page.EvaluateAsync("() => window.__niMarker = 1");
         _ = await Shells.RunAsync(sample, "sample.page.add", "{\"id\":\"counter-2\",\"title\":\"Counter 2\"}");
         await Assertions.Expect(Shells.Entry(Page, "counter-2")).ToBeVisibleAsync();

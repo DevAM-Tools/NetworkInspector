@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -20,7 +21,8 @@ public enum SettingProblemKind : byte
     /// <summary>The enumeration name or number is not one of the allowed values.</summary>
     UnknownEnum,
 
-    /// <summary>A limit that is read-only (its definition says it cannot change after creation) was given a value other than its default.</summary>
+    /// <summary>A limit that is read-only (its definition says it cannot change after creation) was given a value other
+    /// than its default.</summary>
     ReadOnly,
 
     /// <summary>A value text is longer than <see cref="SettingsLimits.MaxTextLength"/> allows.</summary>

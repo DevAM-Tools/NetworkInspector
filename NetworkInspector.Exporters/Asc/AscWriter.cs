@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Asc;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Exporters.Asc;
 /// Low-level ASCII text writer for the ASC (Vector CANalyzer) log format.
 /// Formats individual frame records as text lines and writes them directly to
 /// the target stream. Every line is built as raw ASCII bytes in reusable <see cref="PooledBuffer"/> instances
-/// (stack scratch for numbers, no <c>string</c> formatting) so that no heap allocation occurs on the per-frame hot path;
+/// (stack scratch for numbers, no <c>string</c> formatting) so that no heap allocation occurs on the per-frame hot
+/// path;
 /// only the one-time header allocates. Lines are collected in a 64 KiB output buffer and written to the stream in large
 /// blocks.
 /// <para>
@@ -15,7 +17,8 @@ namespace NetworkInspector.Exporters.Asc;
 /// <see cref="Finish"/>. Frame records are written via <c>Write*</c> methods.
 /// </para>
 /// <para>
-/// Identifiers, data bytes, and the CAN DLC (one digit, 0–F) are written in uppercase hexadecimal, as the <c>base hex</c> header
+/// Identifiers, data bytes, and the CAN DLC (one digit, 0–F) are written in uppercase hexadecimal, as the
+/// <c>base hex</c> header
 /// declares; timestamps, channel numbers, and data-length fields are written in decimal.
 /// Line endings are <c>\r\n</c> for compatibility with Vector tooling.
 /// </para>
@@ -70,7 +73,8 @@ internal sealed class AscWriter
     /// <summary>Bytes written to <see cref="_Stream"/> (committed output).</summary>
     private long _BytesWritten;
 
-    /// <summary>Whether every written line is flushed to <see cref="_Stream"/> immediately (for unbuffered streaming targets).</summary>
+    /// <summary>Whether every written line is flushed to <see cref="_Stream"/> immediately (for unbuffered streaming
+    /// targets).</summary>
     private readonly bool _FlushPerFrame;
 
     /// <summary>
@@ -94,10 +98,12 @@ internal sealed class AscWriter
     /// Fraction digits of the line timestamps, 6 (microseconds, the CANoe default) to 9 (nanoseconds). Values are
     /// rounded half up to that many digits; the ASC reader keeps up to nine.
     /// </param>
-    /// <param name="flushPerFrame">When <see langword="true"/>, flushes the header and every line immediately to <paramref name="stream"/>.</param>
+    /// <param name="flushPerFrame">When <see langword="true"/>, flushes the header and every line immediately to
+    /// <paramref name="stream"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timestampDecimals"/> is outside 6..9.</exception>
     /// <remarks>
-    /// <paramref name="stream"/> is not null-checked: this type is internal and its only caller passes a non-null stream.
+    /// <paramref name="stream"/> is not null-checked: this type is internal and its only caller passes a non-null
+    /// stream.
     /// </remarks>
     internal AscWriter(Stream stream, long anchorNs, int timestampDecimals = 6, bool flushPerFrame = false)
     {
@@ -147,7 +153,8 @@ internal sealed class AscWriter
     /// <item>Channel: decimal integer.</item>
     /// <item>CAN ID: 3-char uppercase hex for standard frames (11-bit);
     ///   8-char uppercase hex with trailing <c>x</c> for extended frames (29-bit).</item>
-    /// <item>DLC: one uppercase hex digit (<c>0</c>–<c>F</c>), because the header declares <c>base hex</c>; 0–9 read the
+    /// <item>
+    /// DLC: one uppercase hex digit (<c>0</c>–<c>F</c>), because the header declares <c>base hex</c>; 0–9 read the
     ///   same in both bases, a bus DLC of 10–15 must be <c>A</c>–<c>F</c>.</item>
     /// <item>Data bytes: 2-char uppercase hex each, space-separated.</item>
     /// </list>
@@ -259,8 +266,10 @@ internal sealed class AscWriter
             : (byte)'0';
         _LineBuffer.WriteByte(esiDigit);
         _LineBuffer.WriteByte((byte)' ');
-        // DLC is hex under base hex. One digit keeps 10..15 distinct from the decimal data length. The caller passes a DLC
-        // code (0..15) from the FD length table; the mask is the same as on the classic path and keeps a stray value from
+        // DLC is hex under base hex. One digit keeps 10..15 distinct from the decimal data length. The caller passes a
+        // DLC
+        // code (0..15) from the FD length table; the mask is the same as on the classic path and keeps a stray value
+        // from
         // indexing past the 16 digits (an exception here would abort the frame's line half-built).
         _LineBuffer.WriteByte(_HexDigits[dlc & 0x0F]);
         _LineBuffer.WriteByte((byte)' ');
@@ -288,7 +297,8 @@ internal sealed class AscWriter
     /// <item>DLC: decimal integer (data byte count).</item>
     /// <item>Data bytes: 2-char uppercase hex each, space-separated.</item>
     /// <item>Checksum: 2-char uppercase hex.</item>
-    /// <item>Checksum model: <c>classic</c> or <c>enhanced</c> from DLT_LIN byte 4 bits 1-0 (1 = classic, 2 = enhanced);
+    /// <item>
+    /// Checksum model: <c>classic</c> or <c>enhanced</c> from DLT_LIN byte 4 bits 1-0 (1 = classic, 2 = enhanced);
     ///   <c>enhanced</c> (the LIN 2.x default) when the frame does not state it.</item>
     /// </list>
     /// Direction is always Rx. SocketCAN, DLT_LIN, and LINKTYPE_FLEXRAY payloads
@@ -435,9 +445,12 @@ internal sealed class AscWriter
     /// <param name="frame">Compact 12-byte CAN XL header plus payload.</param>
     internal void WriteCanXlFrame(long timestampNs, int channel, ReadOnlySpan<byte> frame)
     {
-        // Decode the compact CAN XL buffer (the layout the ASC reader builds): word 0 = priority in bits 10-0 and VCID in bits
-        // 23-16 (big-endian), byte 4 = flags (bit 0 SEC, bit 1 RRS), byte 5 = SDT, bytes 6-7 = payload length, bytes 8-11 =
-        // acceptance field (little-endian). The caller has already validated the lengths, so no bounds checks are repeated.
+        // Decode the compact CAN XL buffer (the layout the ASC reader builds): word 0 = priority in bits 10-0 and VCID
+        // in bits
+        // 23-16 (big-endian), byte 4 = flags (bit 0 SEC, bit 1 RRS), byte 5 = SDT, bytes 6-7 = payload length, bytes
+        // 8-11 =
+        // acceptance field (little-endian). The caller has already validated the lengths, so no bounds checks are
+        // repeated.
         uint word = BinaryPrimitives.ReadUInt32BigEndian(frame);
         uint priority = word & 0x7FFu;
         byte vcid = (byte)((word >> 16) & 0xFF);
@@ -446,7 +459,8 @@ internal sealed class AscWriter
         int length = BinaryPrimitives.ReadUInt16LittleEndian(frame.Slice(6, 2));
         uint acceptanceField = BinaryPrimitives.ReadUInt32LittleEndian(frame.Slice(8, 4));
 
-        // Trailing ASC flag word: the XLF bit (0x00400000) is always set for an XLFF line; SEC and RRS are mapped from the
+        // Trailing ASC flag word: the XLF bit (0x00400000) is always set for an XLFF line; SEC and RRS are mapped from
+        // the
         // compact flag byte to their ASC positions (0x01000000 and 0x00800000, the same constants the reader decodes).
         uint ascFlags = 0x00400000u;
         if ((flags & 0x01) != 0)
@@ -459,8 +473,10 @@ internal sealed class AscWriter
             ascFlags |= 0x00800000u;
         }
 
-        // Write the columns in the order the CANXL line defines; the constant "0" columns are ones the ASC reader skips.
-        // The data length appears twice: as hex "length - 1" (the DLC column; length is 1..2048, so it never underflows) and
+        // Write the columns in the order the CANXL line defines; the constant "0" columns are ones the ASC reader
+        // skips.
+        // The data length appears twice: as hex "length - 1" (the DLC column; length is 1..2048, so it never
+        // underflows) and
         // as the decimal byte count; the reader requires the two to agree.
         _AppendTimestamp(timestampNs);
         _LineBuffer.Write(" CANXL "u8);
@@ -536,7 +552,8 @@ internal sealed class AscWriter
     /// <param name="anchorNs">Capture start time in nanoseconds since Unix epoch (non-negative).</param>
     private void _WriteHeader(long anchorNs)
     {
-        // Convert to UTC DateTimeOffset for the date string. The header date has millisecond resolution (the ctime-style
+        // Convert to UTC DateTimeOffset for the date string. The header date has millisecond resolution (the
+        // ctime-style
         // ASC date has no finer field), and the line timestamps carry the part below that anchor's precision. A
         // non-negative nanosecond value divided by
         // 10^6 stays far inside the DateTimeOffset range, so FromUnixTimeMilliseconds cannot throw.
@@ -544,8 +561,10 @@ internal sealed class AscWriter
         string dateStr = _FormatAscDate(dto);
         byte[] dateBytes = Encoding.ASCII.GetBytes(dateStr);
 
-        // Each header line goes through the normal line path (_FlushLine) so the byte accounting and batching are identical
-        // to frame lines. The header is therefore only buffered here; it reaches the stream with the first output-buffer
+        // Each header line goes through the normal line path (_FlushLine) so the byte accounting and batching are
+        // identical
+        // to frame lines. The header is therefore only buffered here; it reaches the stream with the first
+        // output-buffer
         // flush, so a stream failure surfaces on a later frame write or in Finish, not in the constructor.
         // date <dateStr>
         _LineBuffer.Write("date "u8);
@@ -596,7 +615,8 @@ internal sealed class AscWriter
 
     /// <summary>
     /// Appends the relative timestamp <c>max(0, timestampNs - anchorNs)</c> in seconds with
-    /// <see cref="_TimestampDecimals"/> fraction digits to <see cref="_LineBuffer"/>. Integer arithmetic, rounded half up:
+    /// <see cref="_TimestampDecimals"/> fraction digits to <see cref="_LineBuffer"/>. Integer arithmetic, rounded half
+    /// up:
     /// exact at nanosecond resolution for any capture length (a double loses nanoseconds after about 100 days).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -621,12 +641,15 @@ internal sealed class AscWriter
             rounded -= unit;
         }
 
-        // Format "seconds.fraction" into 32 stack bytes (a long needs at most 19 digits plus '.' plus 9 fraction digits, so
-        // the TryFormat calls cannot fail). The 'D' format with a precision zero-pads the fraction to the configured width.
+        // Format "seconds.fraction" into 32 stack bytes (a long needs at most 19 digits plus '.' plus 9 fraction
+        // digits, so
+        // the TryFormat calls cannot fail). The 'D' format with a precision zero-pads the fraction to the configured
+        // width.
         Span<byte> scratch = stackalloc byte[32];
         Utf8Formatter.TryFormat(seconds, scratch, out int written);
         scratch[written++] = (byte)'.';
-        Utf8Formatter.TryFormat(rounded, scratch[written..], out int fractionWritten, new StandardFormat('D', (byte)_TimestampDecimals));
+        Utf8Formatter.TryFormat(rounded, scratch[written..], out int fractionWritten, new StandardFormat('D',
+            (byte)_TimestampDecimals));
         _LineBuffer.Write(scratch[..(written + fractionWritten)]);
     }
 
@@ -655,7 +678,8 @@ internal sealed class AscWriter
     /// <param name="minWidth">Minimum output width (1–4). Used for FlexRay slot IDs and CRCs.</param>
     private void _AppendHexUInt16(ushort value, int minWidth)
     {
-        // Fixed-size nibble expansion on the stack instead of ToString("X"): no string allocation per value. All digits are
+        // Fixed-size nibble expansion on the stack instead of ToString("X"): no string allocation per value. All digits
+        // are
         // produced, then leading zeros are skipped down to minWidth (minWidth 4 keeps all four digits).
         ReadOnlySpan<byte> hex = _HexDigits;
         Span<byte> buf = stackalloc byte[4];
@@ -737,8 +761,10 @@ internal sealed class AscWriter
 
             _OutputBuffer.Write(line);
 
-            // Flush once the buffer holds a full 64 KiB block (the initial capacity of _OutputBuffer), so the stream sees a
-            // few large writes instead of one write per line. Lines are far shorter than the buffer (the longest, a CAN XL
+            // Flush once the buffer holds a full 64 KiB block (the initial capacity of _OutputBuffer), so the stream
+            // sees a
+            // few large writes instead of one write per line. Lines are far shorter than the buffer (the longest, a CAN
+            // XL
             // line, is about 6 KB), so the buffer never needs to grow.
             if (_FlushPerFrame || _OutputBuffer.Length >= 65_536)
             {
@@ -768,8 +794,10 @@ internal sealed class AscWriter
         }
         finally
         {
-            // Reset even when the write throws: a stream that failed mid-write cannot be resumed, and keeping the bytes would
-            // make the next flush write them again after an unknown prefix. The exception still propagates to the caller.
+            // Reset even when the write throws: a stream that failed mid-write cannot be resumed, and keeping the bytes
+            // would
+            // make the next flush write them again after an unknown prefix. The exception still propagates to the
+            // caller.
             _OutputBuffer.Reset();
         }
     }

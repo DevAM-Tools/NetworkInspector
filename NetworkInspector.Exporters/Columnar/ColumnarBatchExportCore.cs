@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Columnar;
 
 /// <summary>
-/// The core of the exporters whose batch is a <see cref="ColumnarPacketBatch"/> (DuckDB, Parquet): packets enter the batch through
-/// <see cref="ColumnarFeed"/>, every full batch may be handed over, and the observer of the flat shapes stages straight into the
+/// The core of the exporters whose batch is a <see cref="ColumnarPacketBatch"/> (DuckDB, Parquet): packets enter the
+/// batch through
+/// <see cref="ColumnarFeed"/>, every full batch may be handed over, and the observer of the flat shapes stages straight
+/// into the
 /// open batch.
 /// </summary>
 /// <remarks>Thread safety: see <see cref="ColumnarExportCore{TBatch}"/>.</remarks>
@@ -19,7 +22,8 @@ internal sealed class ColumnarBatchExportCore : ColumnarExportCore<ColumnarPacke
     /// <param name="content">What the export contains.</param>
     /// <param name="targetPacketCount">Stop after this many packets; 0 means unlimited.</param>
     /// <param name="pipeline">The pipeline of the export.</param>
-    /// <param name="collector">The staging collector of the flat shapes, or <see langword="null"/> for the hierarchy shape.</param>
+    /// <param name="collector">The staging collector of the flat shapes, or <see langword="null"/> for the hierarchy
+    /// shape.</param>
     /// <param name="raiseItemSkipped">Raises the exporter's <c>ItemSkipped</c> event; create the delegate once.</param>
     /// <param name="start">Opens the exporter's sink for the first packet; create the delegate once.</param>
     /// <param name="cancellationToken">Cooperative cancellation.</param>
@@ -51,7 +55,8 @@ internal sealed class ColumnarBatchExportCore : ColumnarExportCore<ColumnarPacke
     #region Format hooks
 
     /// <inheritdoc/>
-    protected override bool TryAddPacket(Packet packet, out bool shouldFlush, out ExportErrorKind kind, out string? message)
+    protected override bool TryAddPacket(Packet packet, out bool shouldFlush, out ExportErrorKind kind,
+        out string? message)
     {
         ColumnarPacketBatch batch = Pipeline.Current;
         if (!ColumnarFeed.TryAdd(batch, Collector, packet, out kind, out message))

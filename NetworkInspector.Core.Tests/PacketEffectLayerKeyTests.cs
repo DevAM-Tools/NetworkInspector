@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -288,7 +289,8 @@ internal sealed class PacketEffectLayerKeyTests
         await Assert.That(key).IsEqualTo(0xFFFFFF);
     }
 
-    /// <summary>Parses a frame of <paramref name="length"/> zero bytes (EtherType 0) with the standard protocols and returns the packet.</summary>
+    /// <summary>Parses a frame of <paramref name="length"/> zero bytes (EtherType 0) with the standard protocols and
+    /// returns the packet.</summary>
     private static Packet _ParseFrameOfLength(Stack stack, int length)
     {
         Frame frame = Frame.Create(

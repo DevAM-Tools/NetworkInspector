@@ -1,13 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The parts of a declared submenu: the sample's Counters shows its icon before its label and its tooltip on hover and on
-/// focus in the menu, and the icon and the tooltip on focus in the phone drawer; a submenu without parts (Sample ▸ Demo) shows no
+/// <summary>The parts of a declared submenu: the sample's Counters shows its icon before its label and its tooltip on
+/// hover and on
+/// focus in the menu, and the icon and the tooltip on focus in the phone drawer; a submenu without parts (Sample ▸
+/// Demo) shows no
 /// icon and keeps no room for one.</summary>
-/// <remarks>Contained: a headless browser (a touch context of its own for the drawer) and the in-process sample with its own settings
-/// folder. Sync: the sample's declaration of Sample/Counters (samples/Sample.Application/SampleApplication.cs: its icon sample.flask and
-/// the tooltip One entry per counter), the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, and the branch markup of
+/// <remarks>Contained: a headless browser (a touch context of its own for the drawer) and the in-process sample with
+/// its own settings
+/// folder.
+/// Sync: the sample's declaration of Sample/Counters (samples/Sample.Application/SampleApplication.cs: its icon
+/// sample.flask and
+/// the tooltip One entry per counter), the node keys of NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, and
+/// the branch markup of
 /// AppMenu.razor (.ni-menu-icon with data-icon, data-tip).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample, two bands.
 public sealed class MenuBranchPartsTests : JourneyTest
@@ -23,7 +30,8 @@ public sealed class MenuBranchPartsTests : JourneyTest
     /// <summary>The tooltip the sample declares for Counters.</summary>
     private const string _Tip = "One entry per counter";
 
-    /// <summary>For a shown branch: <c>[icon names, icon right edge, label left edge, button left edge]</c>; the icon names are
+    /// <summary>For a shown branch: <c>[icon names, icon right edge, label left edge, button left edge]</c>; the icon
+    /// names are
     /// joined with commas (empty when the branch shows no icon) and the icon edge is NaN without one.</summary>
     private const string _PartsScript = """
         (button) => {
@@ -66,7 +74,8 @@ public sealed class MenuBranchPartsTests : JourneyTest
         string[] wideCounters = await counters.EvaluateAsync<string[]>(_PartsScript);
         string[] wideDemo = await Shells.AppMenuNode(Page, _Demo).EvaluateAsync<string[]>(_PartsScript);
 
-        // The tooltip on hover, then (after it hid on a branch without one) on keyboard focus: a key press comes first, because
+        // The tooltip on hover, then (after it hid on a branch without one) on keyboard focus: a key press comes first,
+        // because
         // focus that follows a pointer action without a key shows no tooltip (initTooltips of shell.js, focusin).
         await counters.HoverAsync();
         string hovered = await TooltipTests.ShownAsync(Page, _Tip);
@@ -78,7 +87,8 @@ public sealed class MenuBranchPartsTests : JourneyTest
         string focused = await TooltipTests.ShownAsync(Page, _Tip);
 
         // The drawer at 390 with touch: the same icon, and the tooltip on focus.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 390, Height = 844 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 390, Height = 844 } });
         IPage phone = await touch.NewPageAsync();
         await OpenInteractiveAsync(phone, sample.Root.AbsoluteUri);
         _ = await Shells.OpenDrawerMenuAsync(phone, tap: true);

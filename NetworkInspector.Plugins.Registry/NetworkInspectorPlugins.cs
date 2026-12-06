@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Registry;
 
 /// <summary>
-/// Network Inspector's plugin kind: plugins implementing <see cref="IPlugin"/>, configured into a <see cref="PluginRegistry"/>.
+/// Network Inspector's plugin kind: plugins implementing <see cref="IPlugin"/>, configured into a
+/// <see cref="PluginRegistry"/>.
 /// Stateless; thread-safe.
 /// </summary>
 public static class NetworkInspectorPlugins

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop.Tests.Helpers;
 
-/// <summary>The entry type of the headless session: the desktop package's application object on Avalonia's headless platform.</summary>
+/// <summary>The entry type of the headless session: the desktop package's application object on Avalonia's headless
+/// platform.</summary>
 public static class HeadlessApp
 {
     /// <summary>The app builder the session starts (the name Avalonia's headless session looks for).</summary>
@@ -11,22 +13,28 @@ public static class HeadlessApp
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true });
 }
 
-/// <summary>The desktop shell's window system in tests: Avalonia's headless platform (no native window, an in-memory clipboard) and a
+/// <summary>The desktop shell's window system in tests: Avalonia's headless platform (no native window, an in-memory
+/// clipboard) and a
 /// <see cref="FakeShellWebView"/> per window.</summary>
-/// <remarks>One headless session per test process, shared by every shell run (Avalonia sets a platform up once per process). Thread
-/// safety: <see cref="Run"/> blocks its caller on a <see cref="ManualResetEventSlim"/> that <see cref="Shutdown"/> sets (waiting is the
-/// contract of <c>Run</c>); the web views go through a <see cref="System.Threading.Channels.Channel{T}"/> from the UI thread to the
+/// <remarks>One headless session per test process, shared by every shell run (Avalonia sets a platform up once per
+/// process). Thread
+/// safety: <see cref="Run"/> blocks its caller on a <see cref="ManualResetEventSlim"/> that <see cref="Shutdown"/> sets
+/// (waiting is the
+/// contract of <c>Run</c>); the web views go through a <see cref="System.Threading.Channels.Channel{T}"/> from the UI
+/// thread to the
 /// test. One run per instance.</remarks>
 internal sealed class HeadlessDesktopPlatform : IDesktopPlatform, IDisposable
 {
     /// <summary>The headless session of this test process.</summary>
-    private static readonly Lazy<HeadlessUnitTestSession> _Session = new(static () => HeadlessUnitTestSession.StartNew(typeof(HeadlessApp)));
+    private static readonly Lazy<HeadlessUnitTestSession> _Session = new(static () => HeadlessUnitTestSession.StartNew(
+        typeof(HeadlessApp)));
 
     /// <summary>Set once the loop ends.</summary>
     private readonly ManualResetEventSlim _Ended = new();
 
     /// <summary>The web views in the order the windows were created.</summary>
-    private readonly System.Threading.Channels.Channel<FakeShellWebView> _WebViews = System.Threading.Channels.Channel.CreateUnbounded<FakeShellWebView>();
+    private readonly System.Threading.Channels.Channel<FakeShellWebView> _WebViews = System.Threading.Channels.Channel
+        .CreateUnbounded<FakeShellWebView>();
 
     /// <summary>The exit code passed to <see cref="Shutdown"/>; written before <see cref="_Ended"/> is set.</summary>
     private int _ExitCode;
@@ -44,7 +52,8 @@ internal sealed class HeadlessDesktopPlatform : IDesktopPlatform, IDisposable
     /// <typeparam name="T">The result type.</typeparam>
     /// <param name="function">The function.</param>
     /// <returns>The result.</returns>
-    public static Task<T> OnUiAsync<T>(Func<Task<T>> function) => _Session.Value.Dispatch(function, CancellationToken.None);
+    public static Task<T> OnUiAsync<T>(Func<Task<T>> function) => _Session.Value.Dispatch(function, CancellationToken
+        .None);
 
     /// <summary>Waits for the web view of the next window the shell creates; bounded, 10 s.</summary>
     /// <returns>The web view.</returns>
@@ -68,7 +77,8 @@ internal sealed class HeadlessDesktopPlatform : IDesktopPlatform, IDisposable
             }
         }, CancellationToken.None);
 
-        // The contract of Run: block until the loop ends. Bounded here, so a broken test never leaves a test process that cannot end
+        // The contract of Run: block until the loop ends. Bounded here, so a broken test never leaves a test process
+        // that cannot end
         // (the shell's loop thread is a foreground thread, as in a real run).
         if (!_Ended.Wait(TimeSpan.FromMinutes(2)))
         {
@@ -81,7 +91,8 @@ internal sealed class HeadlessDesktopPlatform : IDesktopPlatform, IDisposable
     }
 
     /// <inheritdoc/>
-    /// <remarks>Through the session: the headless session runs the UI thread's jobs only while it dispatches work of its own, so a
+    /// <remarks>Through the session: the headless session runs the UI thread's jobs only while it dispatches work of
+    /// its own, so a
     /// plain <c>Dispatcher.UIThread.Post</c> from another thread would wait for the next dispatch.</remarks>
     public void Post(Action action) => _ = _Session.Value.Dispatch(action, CancellationToken.None);
 
@@ -101,7 +112,8 @@ internal sealed class HeadlessDesktopPlatform : IDesktopPlatform, IDisposable
         return webView;
     }
 
-    /// <summary>The one in-memory clipboard of this platform's windows (the person's clipboard is never touched).</summary>
+    /// <summary>The one in-memory clipboard of this platform's windows (the person's clipboard is never
+    /// touched).</summary>
     public MemoryClipboard Clipboard { get; } = new();
 
     /// <inheritdoc/>
@@ -135,8 +147,10 @@ internal sealed class MemoryClipboard : IShellClipboard
     public Task<string?> TryGetTextAsync() => Task.FromResult(_Text);
 }
 
-/// <summary>A stand-in web view: records navigations and scripts, raises the engine's events on request, and knows its window.</summary>
-/// <remarks>UI thread only, like the real one; the recorded lists are read through <see cref="HeadlessDesktopPlatform.OnUiAsync"/>.</remarks>
+/// <summary>A stand-in web view: records navigations and scripts, raises the engine's events on request, and knows its
+/// window.</summary>
+/// <remarks>UI thread only, like the real one; the recorded lists are read through
+/// <see cref="HeadlessDesktopPlatform.OnUiAsync"/>.</remarks>
 internal sealed class FakeShellWebView : IShellWebView
 {
     /// <summary>The navigation handler (the window's).</summary>
@@ -227,7 +241,8 @@ internal sealed class RecordingLogger : ILogger
     public bool IsEnabled(LogLevel logLevel) => true;
 
     /// <inheritdoc/>
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState,
+        Exception?, string> formatter)
     {
         ArgumentNullException.ThrowIfNull(formatter);
         string line = formatter(state, exception);

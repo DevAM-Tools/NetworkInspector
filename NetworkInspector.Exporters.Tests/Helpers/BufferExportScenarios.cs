@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
-/// <summary>One exporter configuration of the buffer matrix: a format with a shape (and a JSON style or a CSV layout).</summary>
+/// <summary>One exporter configuration of the buffer matrix: a format with a shape (and a JSON style or a CSV
+/// layout).</summary>
 internal enum BufferScenario
 {
     /// <summary>DuckDB, hierarchy shape (field tree).</summary>
@@ -58,7 +60,8 @@ internal enum BufferMembers
 }
 
 /// <summary>
-/// An export of one scenario that is open for packets: the exporter, its parse demand, and the way to finish it and get what it
+/// An export of one scenario that is open for packets: the exporter, its parse demand, and the way to finish it and get
+/// what it
 /// wrote. Two of them can be fed the very same parsed packets, which the tests of "the field tree leads" need.
 /// </summary>
 /// <remarks>Thread safety: not thread-safe; one test owns it.</remarks>
@@ -76,7 +79,8 @@ internal sealed class OpenBufferExport
     /// <summary>Wraps an exporter.</summary>
     /// <param name="listener">The exporter.</param>
     /// <param name="demand">The parse demand of the exporter.</param>
-    /// <param name="finish">Finishes the exporter and returns what it wrote: a path (file or directory) or a text.</param>
+    /// <param name="finish">Finishes the exporter and returns what it wrote: a path (file or directory) or a
+    /// text.</param>
     /// <param name="stream">The stream a PBF export writes to; its bytes are kept at the finish.</param>
     /// <param name="target">The in-memory target a Parquet export writes to.</param>
     internal OpenBufferExport(
@@ -101,14 +105,16 @@ internal sealed class OpenBufferExport
     /// <returns>What <see cref="IPacketListener.OnPacket"/> returned.</returns>
     internal bool Offer(Packet packet) => _Listener.OnPacket(packet);
 
-    /// <summary>The bytes a PBF export wrote; <see langword="null"/> before <see cref="Finish"/> and for the other outputs.</summary>
+    /// <summary>The bytes a PBF export wrote; <see langword="null"/> before <see cref="Finish"/> and for the other
+    /// outputs.</summary>
     internal byte[]? Bytes { get; private set; }
 
     /// <summary>The in-memory target a Parquet export wrote to; <see langword="null"/> for the other outputs.</summary>
     internal MemoryExportTarget? Target { get; }
 
     /// <summary>Finishes the exporter.</summary>
-    /// <returns>The path of the file or directory a file format wrote, or the text a stream format wrote (the other is empty).</returns>
+    /// <returns>The path of the file or directory a file format wrote, or the text a stream format wrote (the other is
+    /// empty).</returns>
     internal (string Path, string Text) Finish()
     {
         (string Path, string Text) written = _Finish();
@@ -123,17 +129,21 @@ internal sealed class OpenBufferExport
 }
 
 /// <summary>
-/// What a run of the matrix produced: the output of the exporter and what the packets themselves reported as their additional
+/// What a run of the matrix produced: the output of the exporter and what the packets themselves reported as their
+/// additional
 /// buffers, so a reader's result is compared with the source of truth and not with a constant.
 /// </summary>
 /// <param name="Path">The file or directory a file format wrote; empty for a stream format.</param>
 /// <param name="Text">The text a stream format wrote; empty for a file format.</param>
 /// <param name="FirstPacketId">The id of the first packet that was offered.</param>
 /// <param name="Expected">The additional buffers of every offered packet, in packet and index order.</param>
-/// <param name="PacketCount">The number of packets that were offered; 0 for a run that was not fed by <see cref="BufferExportScenarios.Feed"/>.</param>
-/// <param name="PacketsWithFieldTree">How many of the offered packets carried a field tree (<see cref="Packet.HasFieldTree"/>).</param>
+/// <param name="PacketCount">The number of packets that were offered; 0 for a run that was not fed by
+/// <see cref="BufferExportScenarios.Feed"/>.</param>
+/// <param name="PacketsWithFieldTree">How many of the offered packets carried a field tree
+/// (<see cref="Packet.HasFieldTree"/>).</param>
 /// <param name="Bytes">The bytes a PBF export wrote; <see langword="null"/> for the other outputs.</param>
-/// <param name="Target">The in-memory target a Parquet export wrote to; <see langword="null"/> for the other outputs.</param>
+/// <param name="Target">The in-memory target a Parquet export wrote to; <see langword="null"/> for the other
+/// outputs.</param>
 internal sealed record BufferRun(
     string Path,
     string Text,
@@ -148,12 +158,16 @@ internal sealed record BufferRun(
 /// <param name="FirstPacketId">The id of the first packet that was offered.</param>
 /// <param name="Expected">The additional buffers of every offered packet, in packet and index order.</param>
 /// <param name="PacketCount">The number of packets that were offered.</param>
-/// <param name="PacketsWithFieldTree">How many of the offered packets carried a field tree (<see cref="Packet.HasFieldTree"/>).</param>
-internal sealed record FeedResult(int FirstPacketId, List<BufferRow> Expected, int PacketCount, int PacketsWithFieldTree);
+/// <param name="PacketsWithFieldTree">How many of the offered packets carried a field tree
+/// (<see cref="Packet.HasFieldTree"/>).</param>
+internal sealed record FeedResult(int FirstPacketId, List<BufferRow> Expected, int PacketCount,
+    int PacketsWithFieldTree);
 
 /// <summary>
-/// Creates the exporters of the buffer matrix and feeds them a capture: one parse per frame with the parse options that the exporter
-/// demands (the field tree for the hierarchy shape, a tree-free parse for the flat shapes), and the packets handed to every open
+/// Creates the exporters of the buffer matrix and feeds them a capture: one parse per frame with the parse options that
+/// the exporter
+/// demands (the field tree for the hierarchy shape, a tree-free parse for the flat shapes), and the packets handed to
+/// every open
 /// export. The readers of <see cref="BufferReaders"/> read the result back.
 /// </summary>
 /// <remarks>Thread safety: stateless; each call uses its own exporters.</remarks>
@@ -161,20 +175,24 @@ internal static class BufferExportScenarios
 {
     #region Shapes
 
-    /// <summary>The shape of a scenario (the CSV packet rows have no content; they report the hierarchy shape).</summary>
+    /// <summary>The shape of a scenario (the CSV packet rows have no content; they report the hierarchy
+    /// shape).</summary>
     /// <param name="scenario">The exporter configuration.</param>
     /// <returns>The shape the scenario's export is configured with.</returns>
     internal static ExportShape ShapeOf(BufferScenario scenario) =>
         scenario switch
         {
             BufferScenario.JsonAllFields or BufferScenario.TextAllFields => ExportShape.AllFields,
-            BufferScenario.DuckDbSelectedFields or BufferScenario.ParquetSelectedFields or BufferScenario.PbfStandardSelectedFields
-                or BufferScenario.PbfColumnarSelectedFields or BufferScenario.JsonSelectedFields or BufferScenario.CsvWide
+            BufferScenario.DuckDbSelectedFields or BufferScenario.ParquetSelectedFields or BufferScenario
+                .PbfStandardSelectedFields
+                or BufferScenario.PbfColumnarSelectedFields or BufferScenario.JsonSelectedFields or BufferScenario
+                    .CsvWide
                 or BufferScenario.TextSelectedFields => ExportShape.SelectedFields,
             _ => ExportShape.Hierarchy,
         };
 
-    /// <summary>The content of a scenario with a field selection where the shape needs one, and the given packet bytes members.</summary>
+    /// <summary>The content of a scenario with a field selection where the shape needs one, and the given packet bytes
+    /// members.</summary>
     /// <param name="scenario">The exporter configuration.</param>
     /// <param name="members">Which packet bytes the export writes.</param>
     /// <returns>The content to give the exporter's builder.</returns>
@@ -198,7 +216,8 @@ internal static class BufferExportScenarios
     /// <summary>Opens the exporter of a scenario.</summary>
     /// <param name="scenario">The exporter configuration.</param>
     /// <param name="members">Which packet bytes the export writes (CSV: which columns it gets).</param>
-    /// <param name="dir">The directory for file outputs; DuckDB needs it. Parquet writes there when it is given and to memory when it
+    /// <param name="dir">The directory for file outputs; DuckDB needs it. Parquet writes there when it is given and to
+    /// memory when it
     /// is <see langword="null"/>; PBF writes to memory.</param>
     /// <param name="name">Distinguishes two exports of one test in the same directory.</param>
     /// <param name="maxPacketsPerBatch">Packets per batch for the batching formats; 0 keeps the default.</param>
@@ -215,7 +234,8 @@ internal static class BufferExportScenarios
             case BufferScenario.DuckDbSelectedFields:
             {
                 string path = _Require(dir).FilePath(baseName + ".duckdb");
-                DuckDbExporter.Builder builder = DuckDbExporter.CreateBuilder().ToFile(path).WithWriteMode(ExportWriteMode.Synchronous);
+                DuckDbExporter.Builder builder = DuckDbExporter.CreateBuilder().ToFile(path).WithWriteMode(
+                    ExportWriteMode.Synchronous);
                 if (maxPacketsPerBatch > 0)
                 {
                     builder.WithMaxPacketsPerBlock(maxPacketsPerBatch);
@@ -224,7 +244,8 @@ internal static class BufferExportScenarios
                 DuckDbExporter exporter = (plain
                     ? builder
                     : builder.WithContent(content)).Build();
-                return new OpenBufferExport(exporter, exporter.ParseDemand, () => _Finish(exporter, path, string.Empty));
+                return new OpenBufferExport(exporter, exporter.ParseDemand, () => _Finish(exporter, path, string
+                    .Empty));
             }
 
             case BufferScenario.ParquetHierarchy:
@@ -235,7 +256,8 @@ internal static class BufferExportScenarios
                 MemoryExportTarget? target = dir is null
                     ? new MemoryExportTarget(seekable: true)
                     : null;
-                ParquetExporter.Builder builder = ParquetExporter.CreateBuilder().WithWriteMode(ExportWriteMode.Synchronous);
+                ParquetExporter.Builder builder = ParquetExporter.CreateBuilder().WithWriteMode(ExportWriteMode
+                    .Synchronous);
                 builder = target is null
                     ? builder.ToDirectory(path)
                     : builder.ToTarget(target);
@@ -247,7 +269,8 @@ internal static class BufferExportScenarios
                 ParquetExporter exporter = (plain
                     ? builder
                     : builder.WithContent(content)).Build();
-                return new OpenBufferExport(exporter, exporter.ParseDemand, () => _Finish(exporter, path, string.Empty), target: target);
+                return new OpenBufferExport(exporter, exporter.ParseDemand, () => _Finish(exporter, path, string.Empty),
+                    target: target);
             }
 
             case BufferScenario.PbfStandardHierarchy:
@@ -256,10 +279,12 @@ internal static class BufferExportScenarios
             case BufferScenario.PbfColumnarSelectedFields:
             {
                 MemoryStream stream = new();
-                PbfExportFormat format = scenario is BufferScenario.PbfStandardHierarchy or BufferScenario.PbfStandardSelectedFields
+                PbfExportFormat format = scenario is BufferScenario.PbfStandardHierarchy or BufferScenario
+                    .PbfStandardSelectedFields
                     ? PbfExportFormat.Standard
                     : PbfExportFormat.Columnar;
-                PbfExporter.Builder builder = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(format).WithCompressed(false)
+                PbfExporter.Builder builder = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(format)
+                    .WithCompressed(false)
                     .WithWriteMode(ExportWriteMode.Synchronous);
                 if (maxPacketsPerBatch > 0)
                 {
@@ -269,7 +294,8 @@ internal static class BufferExportScenarios
                 PbfExporter exporter = (plain
                     ? builder
                     : builder.WithContent(content)).Build();
-                return new OpenBufferExport(exporter, exporter.ParseDemand, () => _Finish(exporter, string.Empty, string.Empty), stream);
+                return new OpenBufferExport(exporter, exporter.ParseDemand, () => _Finish(exporter, string.Empty, string
+                    .Empty), stream);
             }
 
             case BufferScenario.CsvPacketRows:
@@ -306,8 +332,10 @@ internal static class BufferExportScenarios
         }
     }
 
-    /// <summary>Opens a CSV export: packet rows or the wide layout, with the packet number first and the requested byte columns last.</summary>
-    /// <param name="scenario">The CSV configuration: <see cref="BufferScenario.CsvPacketRows"/> or <see cref="BufferScenario.CsvWide"/>.</param>
+    /// <summary>Opens a CSV export: packet rows or the wide layout, with the packet number first and the requested byte
+    /// columns last.</summary>
+    /// <param name="scenario">The CSV configuration: <see cref="BufferScenario.CsvPacketRows"/> or
+    /// <see cref="BufferScenario.CsvWide"/>.</param>
     /// <param name="members">Which byte columns (frame bytes, buffers) the export gets.</param>
     /// <param name="content">The content of a scenario; the wide layout uses it for its field selection.</param>
     /// <returns>The open export, which writes to a memory stream.</returns>
@@ -317,7 +345,8 @@ internal static class BufferExportScenarios
         CsvExporter.Builder builder = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false);
         if (scenario == BufferScenario.CsvWide)
         {
-            // CSV keeps packet-level data in columns: its content has neither info nor frame bytes nor buffers; they are the
+            // CSV keeps packet-level data in columns: its content has neither info nor frame bytes nor buffers; they
+            // are the
             // columns added below.
             builder.WithContent(content with { Info = false, FrameBytes = false, Buffers = false })
                 .WithColumn(CsvColumnKind.PacketNumber).WithColumn(CsvColumnKind.Timestamp);
@@ -389,8 +418,10 @@ internal static class BufferExportScenarios
     #region Run
 
     /// <summary>
-    /// Feeds frames to one or more open exports: every frame is parsed once with the parse options of the first export, and the
-    /// parsed packet is offered to all of them in order (so two exports see exactly the same packets and packet ids). The additional
+    /// Feeds frames to one or more open exports: every frame is parsed once with the parse options of the first export,
+    /// and the
+    /// parsed packet is offered to all of them in order (so two exports see exactly the same packets and packet ids).
+    /// The additional
     /// buffers of every packet are recorded as the expectation before the first export sees the packet.
     /// </summary>
     /// <param name="frames">The frames, in capture order.</param>
@@ -437,18 +468,22 @@ internal static class BufferExportScenarios
         return new FeedResult(firstPacketId, expected, packetCount, withFieldTree);
     }
 
-    /// <summary>Opens the exporter of a scenario, feeds it the frames, finishes it, and returns the output with the expectation.</summary>
+    /// <summary>Opens the exporter of a scenario, feeds it the frames, finishes it, and returns the output with the
+    /// expectation.</summary>
     /// <param name="scenario">The exporter configuration.</param>
     /// <param name="frames">The frames, in capture order.</param>
     /// <param name="members">Which packet bytes the export writes.</param>
-    /// <param name="dir">The directory for file outputs; DuckDB needs it, PBF writes to memory, Parquet writes to memory when it is null.</param>
+    /// <param name="dir">The directory for file outputs; DuckDB needs it, PBF writes to memory, Parquet writes to
+    /// memory when it is null.</param>
     /// <returns>What the exporter wrote and what the packets reported.</returns>
-    internal static BufferRun Run(BufferScenario scenario, IReadOnlyList<Frame> frames, BufferMembers members, TestDir? dir)
+    internal static BufferRun Run(BufferScenario scenario, IReadOnlyList<Frame> frames, BufferMembers members,
+        TestDir? dir)
     {
         OpenBufferExport export = Open(scenario, members, dir);
         FeedResult fed = Feed(frames, export);
         (string path, string text) = export.Finish();
-        return new BufferRun(path, text, fed.FirstPacketId, fed.Expected, fed.PacketCount, fed.PacketsWithFieldTree, export.Bytes, export.Target);
+        return new BufferRun(path, text, fed.FirstPacketId, fed.Expected, fed.PacketCount, fed.PacketsWithFieldTree,
+            export.Bytes, export.Target);
     }
 
     #endregion
@@ -458,7 +493,8 @@ internal static class BufferExportScenarios
     /// <summary>Reads the buffers back with the reader of the scenario's format.</summary>
     /// <param name="scenario">The exporter configuration that wrote the output.</param>
     /// <param name="run">What the run wrote.</param>
-    /// <returns>The rows in stored order; <see langword="null"/> when the output has no buffer content at all.</returns>
+    /// <returns>The rows in stored order; <see langword="null"/> when the output has no buffer content at
+    /// all.</returns>
     internal static async Task<List<BufferRow>?> ReadAsync(BufferScenario scenario, BufferRun run)
     {
         switch (scenario)

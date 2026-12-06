@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Checks the schemas and examples that the package ships: the schema files are well-formed, every example loads through its
+/// Checks the schemas and examples that the package ships: the schema files are well-formed, every example loads
+/// through its
 /// protocol's registration without a warning, a frame for a configured item decodes to a named field, and the examples
 /// together show every mechanism of the configuration they belong to (a new mechanism without an example fails).
 /// </summary>
@@ -12,7 +14,8 @@ internal sealed class ShippedConfigTests
     private const ushort _PduDispatchPort = 47290;
     private const ushort _MultiplexedPort = 47300;
 
-    // Engine status payload: rpm 1000 (raw 4000 = 0x0FA0, little endian), coolant 90 degC (raw 130), state Running in the
+    // Engine status payload: rpm 1000 (raw 4000 = 0x0FA0, little endian), coolant 90 degC (raw 130), state Running in
+    // the
     // low nibble of byte 3, torque 100.0 Nm (raw 1000 = 0x03E8, big endian at byte 4).
     private static readonly byte[] _EngineStatusPayload = [0xA0, 0x0F, 0x82, 0x02, 0x03, 0xE8, 0x00, 0x00];
 
@@ -77,7 +80,8 @@ internal sealed class ShippedConfigTests
         foreach (JsonElement variant in variants.EnumerateArray())
         {
             string reference = variant.GetProperty("$ref").GetString()!;
-            JsonElement definition = document.RootElement.GetProperty("$defs").GetProperty(reference[(reference.LastIndexOf('/') + 1)..]);
+            JsonElement definition = document.RootElement.GetProperty("$defs").GetProperty(reference[(reference.LastIndexOf(
+                '/') + 1)..]);
             categories.Add(definition.GetProperty("properties").GetProperty("category").GetProperty("const").GetString()!);
         }
 
@@ -94,7 +98,8 @@ internal sealed class ShippedConfigTests
         foreach (string name in new[] { "unknown_primitive.json", "unknown_category.json", "unknown_property.json" })
         {
             await Assert.That(File.Exists(Path.Combine(ShippedConfigFixture.FixturesRoot, "someip", "negative", name))).IsTrue();
-            await Assert.That(ShippedConfigFixture.AllExamplePaths().Any(path => Path.GetFileName(path) == name)).IsFalse();
+            await Assert.That(ShippedConfigFixture.AllExamplePaths().Any(path => Path.GetFileName(path) == name))
+                .IsFalse();
         }
     }
 
@@ -120,7 +125,8 @@ internal sealed class ShippedConfigTests
     {
         using FileStream stream = ShippedConfigFixture.ReadExample("pdu-transport", "pdu_names.json");
 
-        bool loaded = PduTransportRegistration.TryLoadConfig(stream, out PduTransportConfig? config, out SettingsLoadWarning? warning);
+        bool loaded = PduTransportRegistration.TryLoadConfig(stream, out PduTransportConfig? config,
+            out SettingsLoadWarning? warning);
 
         await Assert.That(loaded).IsTrue();
         await Assert.That(warning).IsNull();
@@ -242,7 +248,8 @@ internal sealed class ShippedConfigTests
 
             await Assert.That(loadWarnings.Count).IsEqualTo(0);
 
-            // The profile copies the full example, which lists tls_ports and dtls_ports; the shipped stack cannot decrypt and says
+            // The profile copies the full example, which lists tls_ports and dtls_ports; the shipped stack cannot
+            // decrypt and says
             // so once per list. Nothing else may be reported.
             await Assert.That(warnings.Count).IsEqualTo(2);
             await Assert.That(warnings.All(static w => w.Message.Contains("do not decrypt", StringComparison.Ordinal))).IsTrue();
@@ -265,7 +272,8 @@ internal sealed class ShippedConfigTests
         _ = builder.RegisterFairProfilingProtocols();
 
         using FileStream definition = ShippedConfigFixture.ReadExample("someip", fileName);
-        _ = SomeIpRegistration.TryLoadConfig(definition, out SomeIpConfig? config, out SettingsLoadWarning? loadWarning);
+        _ = SomeIpRegistration.TryLoadConfig(definition, out SomeIpConfig? config,
+            out SettingsLoadWarning? loadWarning);
         await Assert.That(loadWarning).IsNull();
         SomeIpServiceConfig first = config!.Services[0];
 
@@ -273,10 +281,12 @@ internal sealed class ShippedConfigTests
         IReadOnlyList<SettingsLoadWarning> warnings = SomeIpRegistration.Register(builder, stream);
         using Stack stack = builder.Build();
 
-        byte[] message = SomeIpBytes.Message((ushort)first.ServiceId, 0x0001, interfaceVersion: (byte)first.MajorVersion);
+        byte[] message = SomeIpBytes.Message((ushort)first.ServiceId, 0x0001, interfaceVersion: (byte)first
+            .MajorVersion);
         Packet packet = _Parse(stack, _UdpFrame(40000, 30490, message));
 
-        // The shipped TLS and DTLS parsers do not decrypt, so an example that lists tls_ports or dtls_ports is told so, once per
+        // The shipped TLS and DTLS parsers do not decrypt, so an example that lists tls_ports or dtls_ports is told so,
+        // once per
         // list; any other warning is a defect of the example.
         int expectedWarnings = 0;
         if (config.TlsPorts.Length > 0)

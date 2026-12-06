@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// <see cref="FieldVisit.Value"/> and <see cref="FieldVisit.CustomText"/> refer to the storage of the field in a parse with tree,
-/// and a deferred text that an observer keeps as a copy and builds at the end of the packet is the string the tree reads later
+/// <see cref="FieldVisit.Value"/> and <see cref="FieldVisit.CustomText"/> refer to the storage of the field in a parse
+/// with tree,
+/// and a deferred text that an observer keeps as a copy and builds at the end of the packet is the string the tree
+/// reads later
 /// (the deferred object builds it once for every copy).
 /// </summary>
 internal sealed class FieldVisitCustomTextTests
@@ -30,7 +33,8 @@ internal sealed class FieldVisitCustomTextTests
     {
         FieldId id = stack.GetFieldId(fieldName)!.Value;
         Recorder recorder = new();
-        ParseObserver[] entries = [new() { Observer = recorder, Watch = FieldWatch.Only(stack, id), DisplayText = FieldWatch.Only(stack, id) }];
+        ParseObserver[] entries = [new() { Observer = recorder, Watch = FieldWatch.Only(stack, id), DisplayText =
+            FieldWatch.Only(stack, id) }];
         ParseOptions options = new(mode, observers: entries);
         Frame frame = Frame.Create(
             0,
@@ -104,7 +108,8 @@ internal sealed class FieldVisitCustomTextTests
 
     #region Recorder
 
-    /// <summary>Keeps the custom text in <see cref="OnField"/> and evaluates it in <see cref="EndPacket"/>, as the contract says.</summary>
+    /// <summary>Keeps the custom text in <see cref="OnField"/> and evaluates it in <see cref="EndPacket"/>, as the
+    /// contract says.</summary>
     private sealed class Recorder : IFieldObserver
     {
         private LazyString _Kept;
@@ -112,16 +117,19 @@ internal sealed class FieldVisitCustomTextTests
         /// <summary>Whether the text was still deferred when the visit was delivered.</summary>
         public bool WasDeferred { get; private set; }
 
-        /// <summary>The string built at the end of the packet from the kept copy; null when the field was never visited.</summary>
+        /// <summary>The string built at the end of the packet from the kept copy; null when the field was never
+        /// visited.</summary>
         public string? Evaluated { get; private set; }
 
         /// <summary>Whether the visit carried a tree cursor.</summary>
         public bool HasField { get; private set; }
 
-        /// <summary>Whether the visit's text reference is the very location <see cref="Field.CustomText"/> returns.</summary>
+        /// <summary>Whether the visit's text reference is the very location <see cref="Field.CustomText"/>
+        /// returns.</summary>
         public bool TextIsFieldStorage { get; private set; }
 
-        /// <summary>Whether the visit's value reference is the very location <see cref="Field.Value"/> returns.</summary>
+        /// <summary>Whether the visit's value reference is the very location <see cref="Field.Value"/>
+        /// returns.</summary>
         public bool ValueIsFieldStorage { get; private set; }
 
         /// <inheritdoc/>

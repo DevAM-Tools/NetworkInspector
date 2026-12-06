@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Analysis;
 
@@ -19,11 +20,13 @@ internal static class FilterBinder
     // Threat: a user-written pattern with catastrophic backtracking stalls the per-packet path (denial of service).
     // Mitigation: the linear-time engine is preferred (see TryBuildRegex); this timeout only bounds the remaining
     // backtracking-only patterns, and a timeout is reported as a runtime filter error instead of hanging.
-    // Constant default of one second; a caller changes it per compilation through FilterCompileOptions.RegexTimeout, which
+    // Constant default of one second; a caller changes it per compilation through FilterCompileOptions.RegexTimeout,
+    // which
     // is range-checked once per compilation by TryValidateRegexTimeout. Residual risk: a backtracking-only pattern can
     // still burn up to this time per packet.
     //
-    // Range: greater than zero and at most MaxRegexTimeout (the largest value the .NET Regex type accepts, a fact of that
+    // Range: greater than zero and at most MaxRegexTimeout (the largest value the .NET Regex type accepts, a fact of
+    // that
     // type), or Regex.InfiniteMatchTimeout. Threat: a zero, negative or huge value is rejected by the Regex constructor
     // with an exception that would otherwise be misreported as a bad pattern. Configurable by the host code per
     // compilation, secure by default (one second); the infinite value is an explicit opt-out of the bound that was
@@ -32,16 +35,19 @@ internal static class FilterBinder
     /// <summary>Default bound on <c>matches</c> evaluation for patterns that need the backtracking engine.</summary>
     public static TimeSpan DefaultRegexTimeout => FilterLimits.MatchTimeout(null);
 
-    /// <summary>Largest finite match timeout the <see cref="Regex"/> type accepts: <c>int.MaxValue - 1</c> milliseconds.</summary>
+    /// <summary>Largest finite match timeout the <see cref="Regex"/> type accepts: <c>int.MaxValue - 1</c>
+    /// milliseconds.</summary>
     public static readonly TimeSpan MaxRegexTimeout = TimeSpan.FromMilliseconds(int.MaxValue - 1);
 
     /// <summary>
-    /// Checks a <c>matches</c> timeout against the range <see cref="Regex"/> accepts, so a bad option is reported as such
+    /// Checks a <c>matches</c> timeout against the range <see cref="Regex"/> accepts, so a bad option is reported as
+    /// such
     /// instead of surfacing later as an exception from the regular-expression constructor.
     /// </summary>
     /// <param name="timeout">The timeout to check.</param>
     /// <param name="failure">Receives an error naming the allowed range when the timeout is out of range.</param>
-    /// <returns><see langword="true"/> for <see cref="Regex.InfiniteMatchTimeout"/> or a value in (0, <see cref="MaxRegexTimeout"/>].</returns>
+    /// <returns><see langword="true"/> for <see cref="Regex.InfiniteMatchTimeout"/> or a value in (0,
+    /// <see cref="MaxRegexTimeout"/>].</returns>
     public static bool TryValidateRegexTimeout(TimeSpan timeout, [NotNullWhen(false)] out FilterError? failure)
     {
         if (timeout == Regex.InfiniteMatchTimeout || (timeout > TimeSpan.Zero && timeout <= MaxRegexTimeout))
@@ -83,7 +89,8 @@ internal static class FilterBinder
     {
         ArgumentNullException.ThrowIfNull(pattern);
 
-        // An out-of-range timeout is a caller bug: the compile entry points reject it as an option error before parsing.
+        // An out-of-range timeout is a caller bug: the compile entry points reject it as an option error before
+        // parsing.
         // Failing here, before any engine runs, keeps the Regex constructor's ArgumentOutOfRangeException from being
         // swallowed by the invalid-pattern handlers below, which would blame the user's pattern for a bad option.
         if (!TryValidateRegexTimeout(timeout, out FilterError? timeoutFailure))
@@ -132,7 +139,8 @@ internal static class FilterBinder
     /// the raw value, a byte slice, or the length.
     /// </summary>
     /// <remarks>
-    /// Bind errors point at the name itself, not at the whole <c>len(…)</c> or <c>name[a:b]</c> operand, so an editor can
+    /// Bind errors point at the name itself, not at the whole <c>len(…)</c> or <c>name[a:b]</c> operand, so an editor
+    /// can
     /// underline exactly the misspelled name and replace it with <see cref="FilterError.Suggestion"/>.
     /// </remarks>
     public static FilterResult<ValueAccessor> BuildAccessor(SymbolResolver resolver, OperandNode operand)
@@ -166,10 +174,12 @@ internal static class FilterBinder
     /// <param name="resolver">Resolver of the current compilation.</param>
     /// <param name="node">The parsed flank expression.</param>
     /// <param name="symbol">Receives the bound field so the caller can register the watched ids.</param>
-    public static FilterResult<FlankRuntime> BuildFlank(SymbolResolver resolver, FlankNode node, out FilterSymbol? symbol)
+    public static FilterResult<FlankRuntime> BuildFlank(SymbolResolver resolver, FlankNode node,
+        out FilterSymbol? symbol)
     {
         // Errors about the tracked field point at its name (see BuildAccessor).
-        FilterResult<FilterSymbol> resolved = resolver.ResolveValue(node.FieldName, node.FieldPosition, node.FieldName.Length);
+        FilterResult<FilterSymbol> resolved = resolver.ResolveValue(node.FieldName, node.FieldPosition, node.FieldName
+            .Length);
         if (!resolved.TryGetValue(out symbol))
         {
             return FilterResult.Fail<FlankRuntime>(resolved.Error);
@@ -177,7 +187,8 @@ internal static class FilterBinder
 
         if (node.By is not null)
         {
-            FilterError? typeError = resolver.CheckIntegerFields(symbol, node.FieldName, node.FieldPosition, node.FieldName.Length);
+            FilterError? typeError = resolver.CheckIntegerFields(symbol, node.FieldName, node.FieldPosition, node
+                .FieldName.Length);
             if (typeError is not null)
             {
                 symbol = null;

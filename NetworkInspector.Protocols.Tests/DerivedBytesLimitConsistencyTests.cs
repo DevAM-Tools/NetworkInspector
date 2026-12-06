@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using SomeIpTpDerivedBytesTests = NetworkInspector.Protocols.Tests.SomeIp.SomeIpTpDerivedBytesTests;
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests that HTTP, WebSocket, and SOME/IP-TP apply the same kind of limit to the bytes they derive and bind to one packet: a
-/// relaxed default that is a multiple of the per-item limit, one validated range, one error wording, accounting that starts at
-/// zero for every packet, and a refusal that leaves the packet unchanged. The behavior of each protocol in detail is tested next
-/// to it (<c>HttpBodyBufferTests</c>, <c>WebSocketPayloadBufferTests</c>, <c>SomeIpTpDerivedBytesTests</c>); this class pins
+/// Tests that HTTP, WebSocket, and SOME/IP-TP apply the same kind of limit to the bytes they derive and bind to one
+/// packet: a
+/// relaxed default that is a multiple of the per-item limit, one validated range, one error wording, accounting that
+/// starts at
+/// zero for every packet, and a refusal that leaves the packet unchanged. The behavior of each protocol in detail is
+/// tested next
+/// to it (<c>HttpBodyBufferTests</c>, <c>WebSocketPayloadBufferTests</c>, <c>SomeIpTpDerivedBytesTests</c>); this class
+/// pins
 /// that the three agree, by running the same checks over the three of them.
 /// </summary>
 internal sealed class DerivedBytesLimitConsistencyTests
@@ -30,7 +35,8 @@ internal sealed class DerivedBytesLimitConsistencyTests
     /// <param name="DefaultTotal">The default of the total.</param>
     /// <param name="Maximum">The largest value the total accepts.</param>
     /// <param name="Frame">Builds one frame that makes the protocol bind one derived buffer per given size.</param>
-    private sealed record _Case(string TotalSetting, string PerItemSetting, ulong DefaultTotal, ulong Maximum, Func<int[], byte[][]> Frame);
+    private sealed record _Case(string TotalSetting, string PerItemSetting, ulong DefaultTotal, ulong Maximum,
+        Func<int[], byte[][]> Frame);
 
     private static _Case _CaseOf(string protocol) => protocol switch
     {
@@ -69,7 +75,8 @@ internal sealed class DerivedBytesLimitConsistencyTests
         ? SettingValue.U64(value)
         : SettingValue.Limit(LimitValue.Of(checked((long)value)));
 
-    /// <summary>Parses the frames in order as packets 0, 1, ... and returns the packet of the last frame (the one that binds).</summary>
+    /// <summary>Parses the frames in order as packets 0, 1, ... and returns the packet of the last frame (the one that
+    /// binds).</summary>
     private static Packet _ParseFrames(Stack stack, byte[][] frames)
     {
         Packet last = null!; // not null: every case returns at least one frame
@@ -81,14 +88,18 @@ internal sealed class DerivedBytesLimitConsistencyTests
         return last;
     }
 
-    /// <summary>Parses the last frame again under the id of its first parse (a reparse of the packet that binds).</summary>
+    /// <summary>Parses the last frame again under the id of its first parse (a reparse of the packet that
+    /// binds).</summary>
     private static Packet _ReparseLast(Stack stack, byte[][] frames) =>
         ProtocolTestHelper.ParseFrame(stack, frames[^1], frames.Length - 1, Timestamp.FromMillis(frames.Length - 1));
 
     /// <summary>
-    /// The bytes of <paramref name="frame"/> that the transport binds as buffers before the protocol under test parses them: the TCP
-    /// payload for HTTP and WebSocket (Ethernet, IPv4, and TCP headers of 14, 20, and 20 bytes in front), nothing for SOME/IP-TP (one
-    /// UDP datagram is not bound). The packet's sum counts them too, whichever protocol bound them, so a test adds them to the
+    /// The bytes of <paramref name="frame"/> that the transport binds as buffers before the protocol under test parses
+    /// them: the TCP
+    /// payload for HTTP and WebSocket (Ethernet, IPv4, and TCP headers of 14, 20, and 20 bytes in front), nothing for
+    /// SOME/IP-TP (one
+    /// UDP datagram is not bound). The packet's sum counts them too, whichever protocol bound them, so a test adds them
+    /// to the
     /// total it means to leave for the derived buffers.
     /// </summary>
     private static ulong _TransportBytes(string protocol, byte[][] frames) => protocol == "someip"
@@ -112,7 +123,8 @@ internal sealed class DerivedBytesLimitConsistencyTests
     #region Setting
 
     /// <summary>
-    /// Every total is registered with a relaxed default: at least four times the per-item default (the per-item limit alone
+    /// Every total is registered with a relaxed default: at least four times the per-item default (the per-item limit
+    /// alone
     /// would let one packet hold 255 items), and the range starts at 2 KiB.
     /// </summary>
     /// <param name="protocol">The protocol under test.</param>
@@ -153,8 +165,10 @@ internal sealed class DerivedBytesLimitConsistencyTests
         {
             Setting total = _Setting(captured, key);
 
-            await Assert.That(total.MinValue!.Value.TryGetAsU64(out ulong min) && min == DerivedBytesLimit.MinimumBytes).IsTrue();
-            await Assert.That(total.MaxValue!.Value.TryGetAsU64(out ulong max) && max == DerivedBytesLimit.MaximumBytes).IsTrue();
+            await Assert.That(total.MinValue!.Value.TryGetAsU64(out ulong min) && min == DerivedBytesLimit.MinimumBytes)
+                .IsTrue();
+            await Assert.That(total.MaxValue!.Value.TryGetAsU64(out ulong max) && max == DerivedBytesLimit.MaximumBytes)
+                .IsTrue();
         }
     }
 
@@ -216,7 +230,8 @@ internal sealed class DerivedBytesLimitConsistencyTests
     }
 
     /// <summary>
-    /// A preloaded value outside the range is refused when the protocols register, and the default stays in force (the value is
+    /// A preloaded value outside the range is refused when the protocols register, and the default stays in force (the
+    /// value is
     /// external input and is validated like any other setting).
     /// </summary>
     /// <param name="protocol">The protocol under test.</param>
@@ -228,9 +243,11 @@ internal sealed class DerivedBytesLimitConsistencyTests
     {
         _Case scenario = _CaseOf(protocol);
 
-        using Stack stack = ProtocolTestHelper.BuildStackWithSettings((scenario.TotalSetting, SettingValue.U64(_Minimum - 1)));
+        using Stack stack = ProtocolTestHelper.BuildStackWithSettings((scenario.TotalSetting, SettingValue.U64(_Minimum
+            - 1)));
 
-        await Assert.That(_Bytes(stack.Settings.GetSetting(scenario.TotalSetting)!.Value.Value)).IsEqualTo(scenario.DefaultTotal);
+        await Assert.That(_Bytes(stack.Settings.GetSetting(scenario.TotalSetting)!.Value.Value)).IsEqualTo(scenario
+            .DefaultTotal);
     }
 
     #endregion
@@ -238,8 +255,10 @@ internal sealed class DerivedBytesLimitConsistencyTests
     #region Behavior
 
     /// <summary>
-    /// The same scenario for every protocol: two derived buffers of 1400 bytes in one packet and a total of 2048. The first is
-    /// bound and dispatched, the second is refused with an error that names the setting, the limit, and that it is the total per
+    /// The same scenario for every protocol: two derived buffers of 1400 bytes in one packet and a total of 2048. The
+    /// first is
+    /// bound and dispatched, the second is refused with an error that names the setting, the limit, and that it is the
+    /// total per
     /// packet, in the same words; the packet holds exactly one 1400-byte buffer, so the refusal left no partial state.
     /// </summary>
     /// <param name="protocol">The protocol under test.</param>
@@ -267,7 +286,8 @@ internal sealed class DerivedBytesLimitConsistencyTests
             .ConfigureAwait(false);
     }
 
-    /// <summary>With the total at its relaxed default the same two buffers are both bound: the total alone stopped them.</summary>
+    /// <summary>With the total at its relaxed default the same two buffers are both bound: the total alone stopped
+    /// them.</summary>
     /// <param name="protocol">The protocol under test.</param>
     [Test]
     [Arguments("http")]
@@ -285,10 +305,14 @@ internal sealed class DerivedBytesLimitConsistencyTests
     }
 
     /// <summary>
-    /// The accounting starts at zero for every packet: a packet that fits (two buffers of 800 bytes (400 for SOME/IP-TP) at the minimum total) binds the
-    /// same buffers again when it is reparsed, because the reparse starts at zero and not at the 1600 bytes of the first parse; and
-    /// a packet that used up its total on another stack leaves nothing behind that could be inherited. (The refused packet is
-    /// parsed on a second stack: the two TCP-based protocols track the connection, and the same sequence numbers on one stack
+    /// The accounting starts at zero for every packet: a packet that fits (two buffers of 800 bytes (400 for
+    /// SOME/IP-TP) at the minimum total) binds the
+    /// same buffers again when it is reparsed, because the reparse starts at zero and not at the 1600 bytes of the
+    /// first parse; and
+    /// a packet that used up its total on another stack leaves nothing behind that could be inherited. (The refused
+    /// packet is
+    /// parsed on a second stack: the two TCP-based protocols track the connection, and the same sequence numbers on one
+    /// stack
     /// would be taken for a retransmission, not for a new packet.)
     /// </summary>
     /// <param name="protocol">The protocol under test.</param>
@@ -318,7 +342,8 @@ internal sealed class DerivedBytesLimitConsistencyTests
     }
 
     /// <summary>
-    /// A buffer of exactly the total is bound (the limit is inclusive) and one byte more is refused, for every protocol. Each
+    /// A buffer of exactly the total is bound (the limit is inclusive) and one byte more is refused, for every
+    /// protocol. Each
     /// frame is parsed on its own stack for the reason given at <see cref="EveryPacketStartsAtZero"/>.
     /// </summary>
     /// <param name="protocol">The protocol under test.</param>

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest;
 
 /// <summary>The sample, hosted in the test process, shows one item per extension point of the base.</summary>
-/// <remarks>Sync: docs/guides/base-app.md § Extension points and <c>SampleApplication.Configure</c> (one assert per extension point in
+/// <remarks>
+/// Sync: docs/guides/base-app.md § Extension points and <c>SampleApplication.Configure</c> (one assert per extension
+/// point in
 /// <see cref="SampleExtensionPointsShowUp"/>).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with a plugin.
 public sealed class SampleExtensionPointsTests : JourneyTest
@@ -68,7 +71,8 @@ public sealed class SampleExtensionPointsTests : JourneyTest
         _ = await Shells.RunAsync(sample, "ui.navigate", "{\"page\":\"counter\"}");
         await Assertions.Expect(Shells.Entry(Page, "counter")).ToContainTextAsync("Zähler");
 
-        // The target kind counter: its instance counter:2 exists, so ending it answers ok (an unknown one answers NotFound).
+        // The target kind counter: its instance counter:2 exists, so ending it answers ok (an unknown one answers
+        // NotFound).
         string ended = await Shells.RunAsync(sample, "sample.instance.end", "{\"instance\":\"2\"}");
 
         await Assert.That(counterEntry).IsEqualTo(1);

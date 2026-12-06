@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
-/// <summary>The composed texts of the Settings page in English and German: the activation mark that names a reset action, and the
+/// <summary>The composed texts of the Settings page in English and German: the activation mark that names a reset
+/// action, and the
 /// tooltips of the profile tools that name the profile.</summary>
 public sealed class BaseTextsSettingsMarksTests
 {

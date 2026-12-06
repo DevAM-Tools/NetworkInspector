@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Messages;
 
-/// <summary>The message hub: keys, repeats, limits, deletes, the seen mark, the change notice, stack traces, and the memory of
+/// <summary>The message hub: keys, repeats, limits, deletes, the seen mark, the change notice, stack traces, and the
+/// memory of
 /// deleted entries.</summary>
 internal sealed class MessageHubTests
 {
@@ -15,8 +17,10 @@ internal sealed class MessageHubTests
     /// <param name="log">The log file, or null.</param>
     /// <param name="stackTraces">Whether <c>messages.stackTraces</c> is on; off like its default.</param>
     /// <returns>The hub.</returns>
-    private static MessageHub _Hub(TimeProvider time, string? entries = null, string? textSize = null, LogFile? log = null, bool stackTraces = false) =>
-        new(time, TestLimits.Live(BaseAppLimits.MessagesEntries, entries), TestLimits.Live(BaseAppLimits.MessagesTextSize, textSize), log,
+    private static MessageHub _Hub(TimeProvider time, string? entries = null, string? textSize = null, LogFile? log =
+        null, bool stackTraces = false) =>
+        new(time, TestLimits.Live(BaseAppLimits.MessagesEntries, entries), TestLimits.Live(BaseAppLimits
+            .MessagesTextSize, textSize), log,
             stackTraces
                 ? static () => true
                 : static () => false);
@@ -27,7 +31,8 @@ internal sealed class MessageHubTests
     /// <returns>The log file.</returns>
     private static LogFile _Log(TempFolder folder, TimeProvider time)
     {
-        if (!LogFile.TryOpen(folder.Combine("logs"), "app", TestLimits.Live(BaseAppLimits.LogFileSize), TestLimits.Live(BaseAppLimits.LogFiles),
+        if (!LogFile.TryOpen(folder.Combine("logs"), "app", TestLimits.Live(BaseAppLimits.LogFileSize), TestLimits.Live(
+            BaseAppLimits.LogFiles),
             time, out LogFile? log, out string? problem))
         {
             throw new InvalidOperationException(problem);
@@ -47,7 +52,8 @@ internal sealed class MessageHubTests
     /// <param name="key">The key.</param>
     /// <returns>The warnings.</returns>
     private static MessageEntry[] _WarningsNaming(MessageHub hub, string key) =>
-        [.. hub.Read().Where(entry => entry.Type == MessageType.Warning && entry.Text.Contains(key, StringComparison.Ordinal))];
+        [.. hub.Read().Where(entry => entry.Type == MessageType.Warning && entry.Text.Contains(key, StringComparison
+            .Ordinal))];
 
     #endregion
 
@@ -61,7 +67,8 @@ internal sealed class MessageHubTests
         MessageHub hub = _Hub(clock);
         using Barrier barrier = new(8);
 
-        // Each thread alternates the two keys, so its clock reads at even positions belong to the Warning, odd to the Error.
+        // Each thread alternates the two keys, so its clock reads at even positions belong to the Warning, odd to the
+        // Error.
         Thread[] threads = [.. Enumerable.Range(0, 8).Select(_ => new Thread(() =>
         {
             barrier.SignalAndWait();
@@ -159,7 +166,8 @@ internal sealed class MessageHubTests
         string[] expected = [.. Enumerable.Range(0, 17).Select(static power => power == 0
             ? "Info Loop: Same message"
             : Invariant($"Info Loop: Same message (count {1L << power})"))];
-        await Assert.That(lines.Select(static line => line[(line.IndexOf(' ', StringComparison.Ordinal) + 1)..]).ToArray())
+        await Assert.That(lines.Select(static line => line[(line.IndexOf(' ', StringComparison.Ordinal) + 1)..])
+            .ToArray())
             .IsEquivalentTo(expected, CollectionOrdering.Matching);
         await Assert.That(hub.Read().Single().Count).IsEqualTo(100_000);
     }
@@ -409,7 +417,8 @@ internal sealed class MessageHubTests
 
         IReadOnlyList<MessageEntry> entries = hub.Read();
         await Assert.That(entries.Count).IsEqualTo(2);
-        await Assert.That(entries.Select(static entry => entry.Count).Order().ToArray()).IsEquivalentTo([1L, 2L], CollectionOrdering.Matching);
+        await Assert.That(entries.Select(static entry => entry.Count).Order().ToArray()).IsEquivalentTo([1L, 2L],
+            CollectionOrdering.Matching);
     }
 
     #endregion
@@ -503,7 +512,8 @@ internal sealed class MessageHubTests
         // The outer frames, the inner level's text, the inner frames; the outer text is not repeated.
         await Assert.That(chain.StackTrace).IsEqualTo((outer.StackTrace + " ---> System.IO.IOException: disk\n" + inner.StackTrace).TrimEnd());
 
-        // An outer level that was never thrown has no frames: its text and the inner text are the exception text already.
+        // An outer level that was never thrown has no frames: its text and the inner text are the exception text
+        // already.
         await Assert.That(wrapped.ExceptionText).IsEqualTo("System.InvalidOperationException: wrap ---> System.IO.IOException: disk");
         await Assert.That(wrapped.StackTrace).IsEqualTo(inner.StackTrace!.TrimEnd());
     }
@@ -522,8 +532,10 @@ internal sealed class MessageHubTests
 
         IReadOnlyList<MessageEntry> entries = hub.Read();
         await Assert.That(entries.Single(static entry => entry.Text == "at").StackTrace).IsEqualTo(at);
-        await Assert.That(entries.Single(static entry => entry.Text == "over").StackTrace).IsEqualTo(new string('b', 256) + "… (shortened)");
-        await Assert.That(entries.Single(static entry => entry.Text == "emoji").StackTrace).IsEqualTo(new string('c', 255) + "… (shortened)");
+        await Assert.That(entries.Single(static entry => entry.Text == "over").StackTrace).IsEqualTo(new string('b', 256)
+            + "… (shortened)");
+        await Assert.That(entries.Single(static entry => entry.Text == "emoji").StackTrace).IsEqualTo(new string('c', 255)
+            + "… (shortened)");
 
         MessageHub off = _Hub(new ManualTimeProvider(), textSize: "off", stackTraces: true);
         string huge = new('d', 1024 * 1024);
@@ -582,7 +594,8 @@ internal sealed class MessageHubTests
     [Test]
     public async Task WithoutTheSwitchTheHubKeepsNoStackTrace()
     {
-        MessageHub hub = new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        MessageHub hub = new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(
+            BaseAppLimits.MessagesTextSize), null);
 
         hub.Emit(MessageType.Error, "S", "x", _Thrown(new IOException("disk")));
 
@@ -594,7 +607,8 @@ internal sealed class MessageHubTests
     {
         int reads = 0;
         bool on = false;
-        MessageHub hub = new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null,
+        MessageHub hub = new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(
+            BaseAppLimits.MessagesTextSize), null,
             () =>
             {
                 reads++;
@@ -616,7 +630,8 @@ internal sealed class MessageHubTests
         await Assert.That(reads).IsEqualTo(2);
         await Assert.That(entries.Single(static entry => entry.Text == "off").Count).IsEqualTo(2);
         await Assert.That(entries.Single(static entry => entry.Text == "off").StackTrace).IsNull();
-        await Assert.That(entries.Single(static entry => entry.Text == "on").StackTrace).IsEqualTo(thrown.StackTrace!.TrimEnd());
+        await Assert.That(entries.Single(static entry => entry.Text == "on").StackTrace).IsEqualTo(thrown.StackTrace!
+            .TrimEnd());
     }
 
     [Test]
@@ -685,7 +700,8 @@ internal sealed class MessageHubTests
     public async Task ALoweredEntriesLimitShrinksTheMemoryAtTheNextDelete()
     {
         LimitWriter entries = TestLimits.Writer(BaseAppLimits.MessagesEntries, "20");
-        MessageHub hub = new(new ManualTimeProvider(), entries.Limit, TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        MessageHub hub = new(new ManualTimeProvider(), entries.Limit, TestLimits.Live(BaseAppLimits.MessagesTextSize),
+            null);
         for (int index = 0; index < 15; index++)
         {
             hub.Emit(MessageType.Info, "S", Invariant($"m {index}"));
@@ -765,7 +781,8 @@ internal sealed class MessageHubTests
         int remembered = hub.DeletedRemembered;
         hub.Emit(MessageType.Info, "S", "m 1");
 
-        // The ring removed m 1 for m 11, m 2 for its trim Warning, and m 3 for m 12: a removal is no delete by a person.
+        // The ring removed m 1 for m 11, m 2 for its trim Warning, and m 3 for m 12: a removal is no delete by a
+        // person.
         await Assert.That(unknownDeleted).IsFalse();
         await Assert.That(remembered).IsEqualTo(0);
         await Assert.That(hub.Read().Single(static entry => entry.Text == "m 1").Returned).IsFalse();
@@ -797,11 +814,13 @@ internal sealed class MessageHubTests
         await Assert.That(entries[2].Instance).IsEqualTo("counter:2");
     }
 
-    /// <summary>Emits <paramref name="count"/> distinct messages, deleting each at once, then emits them again in the same
+    /// <summary>Emits <paramref name="count"/> distinct messages, deleting each at once, then emits them again in the
+    /// same
     /// order and reads each mark right after its arrival.</summary>
     /// <param name="entries">The value of messages.entries.</param>
     /// <param name="count">How many messages are deleted.</param>
-    /// <returns>The mark of each message in deletion order, and the most deletions the hub remembered at once.</returns>
+    /// <returns>The mark of each message in deletion order, and the most deletions the hub remembered at
+    /// once.</returns>
     private static (bool[] Returned, int MaxRemembered) _DeleteAndReturn(string entries, int count)
     {
         MessageHub hub = _Hub(new ManualTimeProvider(), entries: entries);
@@ -827,7 +846,8 @@ internal sealed class MessageHubTests
         return (returned, maxRemembered);
     }
 
-    /// <summary>Throws <paramref name="exception"/> and returns it caught, so it carries the frames of this method.</summary>
+    /// <summary>Throws <paramref name="exception"/> and returns it caught, so it carries the frames of this
+    /// method.</summary>
     /// <typeparam name="T">The exception type.</typeparam>
     /// <param name="exception">A new exception.</param>
     /// <returns>The same exception with a stack trace.</returns>
@@ -848,7 +868,8 @@ internal sealed class MessageHubTests
 
     #region Test doubles
 
-    /// <summary>An exception with the message <c>frames</c> whose stack trace is a given text, as a plugin's exception type may
+    /// <summary>An exception with the message <c>frames</c> whose stack trace is a given text, as a plugin's exception
+    /// type may
     /// override it.</summary>
     /// <param name="frames">The stack trace text.</param>
     private sealed class FramesException(string frames) : Exception("frames")
@@ -888,10 +909,12 @@ internal sealed class MessageHubTests
         public override string Message => throw new InvalidOperationException("no message");
     }
 
-    /// <summary>A clock whose every read returns a new, larger time, recording the reads per thread in call order.</summary>
+    /// <summary>A clock whose every read returns a new, larger time, recording the reads per thread in call
+    /// order.</summary>
     private sealed class RecordingClock : TimeProvider
     {
-        /// <summary>The reads of each thread by managed thread id; each list is written by its own thread only.</summary>
+        /// <summary>The reads of each thread by managed thread id; each list is written by its own thread
+        /// only.</summary>
         private readonly System.Collections.Concurrent.ConcurrentDictionary<int, List<long>> _ByThread = new();
 
         /// <summary>The last time handed out, in ticks above the base.</summary>

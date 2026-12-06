@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -37,7 +38,8 @@ internal sealed class BlfDecompressionConcurrencyTests
 {
     #region Helpers
 
-    private static readonly byte[] _CanFrame = TestFrames.BuildSocketCanClassic(0x123, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
+    private static readonly byte[] _CanFrame = TestFrames.BuildSocketCanClassic(0x123, [0x01, 0x02, 0x03, 0x04, 0x05,
+        0x06, 0x07, 0x08]);
 
     /// <summary>
     /// Builds a BLF file containing <paramref name="containerCount"/> compressed containers,
@@ -65,7 +67,8 @@ internal sealed class BlfDecompressionConcurrencyTests
         return outer.Build();
     }
 
-    /// <summary>Creates a <see cref="BlfSource"/> with full scan from raw BLF data, using optional custom <paramref name="options"/>.</summary>
+    /// <summary>Creates a <see cref="BlfSource"/> with full scan from raw BLF data, using optional custom
+    /// <paramref name="options"/>.</summary>
     private static BlfSource _CreateSource(byte[] data, BlfSourceOptions? options = null) =>
         BlfSource.FromData(data, "concurrency-test.blf", options ?? new BlfSourceOptions { ScanMode = ScanMode.Full });
 

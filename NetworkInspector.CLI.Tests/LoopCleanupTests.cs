@@ -1,17 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// The export and convert loops delete the output that was still open when they end without finishing (cancel or error), keep
+/// The export and convert loops delete the output that was still open when they end without finishing (cancel or
+/// error), keep
 /// the outputs that were finished, and never delete a file they refused to overwrite.
 /// </summary>
 internal sealed class LoopCleanupTests
 {
     #region Helpers
 
-    /// <summary>A source that delegates to a random source and cancels a token, or throws, after a number of frames.</summary>
-    private sealed class ScriptedSource(IFrameSource inner, int framesBeforeAction, CancellationTokenSource? cancel, bool throwInstead)
+    /// <summary>A source that delegates to a random source and cancels a token, or throws, after a number of
+    /// frames.</summary>
+    private sealed class ScriptedSource(IFrameSource inner, int framesBeforeAction, CancellationTokenSource? cancel,
+        bool throwInstead)
         : IFrameSource
     {
         private int _Delivered;
@@ -45,10 +49,12 @@ internal sealed class LoopCleanupTests
         public void Dispose() => inner.Dispose();
     }
 
-    // The way the export command opens an output: prepare the target (an existing file is refused), then create the exporter.
+    // The way the export command opens an output: prepare the target (an existing file is refused), then create the
+    // exporter.
     private static IPacketListener _CreatePrepared(string path)
     {
-        if (!ExportTargets.TryPrepare(path, isDirectory: false, overwrite: false, out string? full, out _, out PluginError? error))
+        if (!ExportTargets.TryPrepare(path, isDirectory: false, overwrite: false, out string? full, out _,
+            out PluginError? error))
         {
             throw new InvalidOperationException(error.Value.Message);
         }
@@ -65,7 +71,8 @@ internal sealed class LoopCleanupTests
         return (builder.Build(), registry);
     }
 
-    private static ScriptedSource _Source(FrameInterfaceRegistry registry, int framesBeforeAction, CancellationTokenSource? cancel, bool throwInstead)
+    private static ScriptedSource _Source(FrameInterfaceRegistry registry, int framesBeforeAction,
+        CancellationTokenSource? cancel, bool throwInstead)
     {
         RandomFrameSource random = new(count: 20, seed: 3, mode: RandomFrameMode.UdpIPv4);
         ScriptedSource source = new(random, framesBeforeAction, cancel, throwInstead);
@@ -137,7 +144,8 @@ internal sealed class LoopCleanupTests
             await Assert.That(doc.RootElement.GetArrayLength()).IsEqualTo(3);
         }
 
-        // Forced second-signal abort (CliStop.AbortToken) throws OperationCanceledException and deletes the unfinished file.
+        // Forced second-signal abort (CliStop.AbortToken) throws OperationCanceledException and deletes the unfinished
+        // file.
         string abortedPath = sandbox.Combine("aborted.json");
         (Stack stack2, FrameInterfaceRegistry registry2) = _Stack();
         using (stack2)
@@ -193,8 +201,10 @@ internal sealed class LoopCleanupTests
         using (ScriptedSource source = _Source(registry, 5, null, throwInstead: true))
         {
             int counter = 0;
-            await Assert.That(() => ExportCommand.RunExportLoop([source], p => JsonExporter.CreateBuilder().ToFile(p).Build(),
-                new SplitOutputManager(sandbox.Combine("out.json"), 0, 2), stack, null, 0, 0, false, TextWriter.Null, ref counter, CancellationToken.None,
+            await Assert.That(() => ExportCommand.RunExportLoop([source], p => JsonExporter.CreateBuilder().ToFile(p)
+                .Build(),
+                new SplitOutputManager(sandbox.Combine("out.json"), 0, 2), stack, null, 0, 0, false, TextWriter.Null,
+                    ref counter, CancellationToken.None,
                 out _, out _))
                 .Throws<InvalidOperationException>();
         }
@@ -217,7 +227,8 @@ internal sealed class LoopCleanupTests
         {
             int counter = 0;
             await Assert.That(() => ExportCommand.RunExportLoop([source], _CreatePrepared,
-                new SplitOutputManager(sandbox.Combine("out.json"), 0, 2), stack, null, 0, 0, false, TextWriter.Null, ref counter, CancellationToken.None,
+                new SplitOutputManager(sandbox.Combine("out.json"), 0, 2), stack, null, 0, 0, false, TextWriter.Null,
+                    ref counter, CancellationToken.None,
                 out _, out _))
                 .Throws<InvalidOperationException>();
         }
@@ -324,7 +335,8 @@ internal sealed class LoopCleanupTests
         public void Dispose() => inner.Dispose();
     }
 
-    /// <summary>Makes <c>NextFrame</c> observe the token the way real file sources do: a cancelled token throws.</summary>
+    /// <summary>Makes <c>NextFrame</c> observe the token the way real file sources do: a cancelled token
+    /// throws.</summary>
     private sealed class CancellingNextSource(IFrameSource inner, CancellationToken token) : IFrameSource
     {
         public string UiName => inner.UiName;

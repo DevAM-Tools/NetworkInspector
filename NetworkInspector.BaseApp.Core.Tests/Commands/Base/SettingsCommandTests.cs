@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands.Base;
 
@@ -28,11 +29,13 @@ public sealed class SettingsCommandTests
         await Assert.That(core.Licenses.IsOpen).IsFalse();
         string paths = JsonSerializer.Serialize(new[] { folder.Combine("plugins") });
 
-        JsonCommandAnswer set = await core.Commands.Run("settings.set", SetJson("application", PluginPathsSetting.Name, paths), CommandOrigin.Rest);
+        JsonCommandAnswer set = await core.Commands.Run("settings.set", SetJson("application", PluginPathsSetting.Name, paths), CommandOrigin
+            .Rest);
         await Assert.That(set.Ok).IsTrue();
         JsonCommandAnswer apply = await core.Commands.Run("settings.apply", "{\"scope\":\"application\"}", CommandOrigin.Rest);
         await Assert.That(apply.Ok).IsTrue();
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, PluginPathsSetting.Name).ValueText).IsEqualTo(paths);
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, PluginPathsSetting.Name).ValueText)
+            .IsEqualTo(paths);
 
         JsonCommandAnswer other = await core.Commands.Run("settings.set", SetJson("application", "log.level", "debug"), CommandOrigin.Rest);
         await Assert.That(Expect.Error(other).Code).IsEqualTo(CommandErrorCode.LicenseNotAccepted);
@@ -59,18 +62,22 @@ public sealed class SettingsCommandTests
         ];
         foreach ((string value, string entry) in refused)
         {
-            JsonCommandAnswer answer = await core.Commands.Run("settings.set", SetJson("application", PluginPathsSetting.Name, value), CommandOrigin.Rest);
+            JsonCommandAnswer answer = await core.Commands.Run("settings.set", SetJson("application", PluginPathsSetting.Name, value),
+                CommandOrigin.Rest);
             CommandError error = Expect.Error(answer);
             await Assert.That(error.Code).IsEqualTo(CommandErrorCode.InvalidParameters);
             await Assert.That(error.Parameter).IsEqualTo("value");
             await Assert.That(error.Message).IsEqualTo(Invariant($"plugins.paths: '{StrictParameters.Clip(entry)}' is refused: absolute paths only, no duplicates."));
-            await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, PluginPathsSetting.Name).PendingText).IsNull();
+            await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, PluginPathsSetting.Name).PendingText)
+                .IsNull();
         }
 
         string accepted = JsonSerializer.Serialize(new[] { b, a });
-        JsonCommandAnswer ok = await core.Commands.Run("settings.set", SetJson("application", PluginPathsSetting.Name, accepted), CommandOrigin.Rest);
+        JsonCommandAnswer ok = await core.Commands.Run("settings.set", SetJson("application", PluginPathsSetting.Name, accepted), CommandOrigin
+            .Rest);
         await Assert.That(ok.Ok).IsTrue();
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, PluginPathsSetting.Name).PendingText).IsEqualTo(accepted);
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, PluginPathsSetting.Name).PendingText)
+            .IsEqualTo(accepted);
     }
 
     [Test]
@@ -87,7 +94,8 @@ public sealed class SettingsCommandTests
             await Assert.That(error.Message).Contains("it can only be done in the application window or on the command line");
         }
 
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, BaseSettings.AccessRestrictAgentFiles).PendingText).IsNull();
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, BaseSettings.AccessRestrictAgentFiles)
+            .PendingText).IsNull();
         await Assert.That((await core.Commands.Run("settings.set", json, CommandOrigin.Cli)).Ok).IsTrue();
     }
 
@@ -110,7 +118,8 @@ public sealed class SettingsCommandTests
             await Assert.That(error.Message).StartsWith("settings.restoreDefault of access.restrictAgentFiles is not allowed from origin");
         }
 
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, BaseSettings.AccessRestrictAgentFiles).ValueText).IsEqualTo("true");
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Application, BaseSettings.AccessRestrictAgentFiles)
+            .ValueText).IsEqualTo("true");
         await Assert.That((await core.Commands.Run("settings.restoreDefault", restore, CommandOrigin.Ui)).Ok).IsTrue();
     }
 
@@ -126,8 +135,10 @@ public sealed class SettingsCommandTests
 
         await Assert.That(theme.Ok).IsTrue();
         await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, "ui.theme").ValueText).IsEqualTo("light");
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.MenuCollapsed).PendingText).IsEqualTo("false");
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.MenuCollapsed).ValueText).IsEqualTo("true");
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.MenuCollapsed).PendingText)
+            .IsEqualTo("false");
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.MenuCollapsed).ValueText)
+            .IsEqualTo("true");
     }
 
     [Test]
@@ -206,9 +217,11 @@ public sealed class ProfileCommandTests
         using TempFolder folder = new();
         await using CoreComposition core = await _OpenAsync(folder.Path);
         _ = await core.Commands.Run("profiles.create", "{\"name\":\"work\"}");
-        JsonCommandAnswer dry = await core.Commands.Run("profiles.delete", "{\"name\":\"work\"}", CommandOrigin.Rest, new CommandCallOptions(DryRun: true));
+        JsonCommandAnswer dry = await core.Commands.Run("profiles.delete", "{\"name\":\"work\"}", CommandOrigin.Rest, new CommandCallOptions(
+            DryRun: true));
         await Assert.That(dry.Ok).IsTrue();
-        ProfileList after = Expect.NotNull(JsonSerializer.Deserialize<ProfileList>(Expect.NotNull(dry.ResultJson), BaseJson.Options));
+        ProfileList after = Expect.NotNull(JsonSerializer.Deserialize<ProfileList>(Expect.NotNull(dry.ResultJson),
+            BaseJson.Options));
         await Assert.That(after.Names).IsEquivalentTo(["default"]);
         await Assert.That(core.Profiles.List()).IsEquivalentTo(["default", "work"]);
     }
@@ -245,7 +258,8 @@ public sealed class ProfileCommandTests
         using TempFolder folder = new();
         await using CoreComposition core = await _OpenAsync(folder.Path);
         bool? fresh = core.Settings.View(SettingScopeId.Profile).GetBoolSetting(BaseSettings.WidgetsConfirmClose);
-        await Assert.That((await core.Commands.Run("settings.set", SettingsCommandTests.SetJson("profile", BaseSettings.WidgetsConfirmClose, "false"))).Ok).IsTrue();
+        await Assert.That((await core.Commands.Run("settings.set", SettingsCommandTests.SetJson("profile", BaseSettings
+            .WidgetsConfirmClose, "false"))).Ok).IsTrue();
         await Assert.That((await core.Commands.Run("settings.apply", "{\"scope\":\"profile\"}")).Ok).IsTrue();
         bool? off = core.Settings.View(SettingScopeId.Profile).GetBoolSetting(BaseSettings.WidgetsConfirmClose);
 

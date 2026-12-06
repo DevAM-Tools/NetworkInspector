@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -23,7 +24,8 @@ internal sealed class CanXlTsharkTests
 {
     #region Frame builders
 
-    private static byte[] _BuildXlFrame(uint priority, ReadOnlyMemory<byte> data, byte sdt = 0, uint af = 0, bool sec = false)
+    private static byte[] _BuildXlFrame(uint priority, ReadOnlyMemory<byte> data, byte sdt = 0, uint af = 0, bool sec =
+        false)
     {
         SocketCanXlLayer xl = new(priority, data, sdt: sdt, af: af, sec: sec);
         return FrameStack.Start(xl).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);

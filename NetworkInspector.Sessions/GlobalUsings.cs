@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 #region Formatting
 global using static InvariantStringHelper.InvariantText;
@@ -38,7 +39,8 @@ global using PacketFilter = NetworkInspector.Filter.Filter;
 #endregion
 
 #region NetworkInspector.Jobs
-// The session keeps its own job type names (JobContext, JobEndReason, JobId, JobInfo, JobStatus); the library's types that
+// The session keeps its own job type names (JobContext, JobEndReason, JobId, JobInfo, JobStatus); the library's types
+// that
 // share a name are reached through these aliases only.
 global using GenericJobContext = NetworkInspector.Jobs.JobContext;
 global using GenericJobEndReason = NetworkInspector.Jobs.JobEndReason;

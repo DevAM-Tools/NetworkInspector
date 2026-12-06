@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -205,7 +206,8 @@ internal sealed class CanProtocolTests
             // CAN ID field should not be present with too-short data
             FieldId? canIdField = stack.GetFieldId("can.id");
             await Assert.That(canIdField).IsNotNull();
-            bool has = packet.TryGetFieldValue(canIdField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool has = packet.TryGetFieldValue(canIdField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(has).IsFalse();
         }
     }
@@ -541,7 +543,8 @@ internal sealed class CanProtocolTests
             return field.CustomText.ToString();
         }
 
-        foreach (Field child in field.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+        foreach (Field child in field.Children(
+            materialize: true)) // materialize: true — navigate/populate children including lazy
         {
             string? result = _FindCustomText(child, fieldId);
             if (result is not null)

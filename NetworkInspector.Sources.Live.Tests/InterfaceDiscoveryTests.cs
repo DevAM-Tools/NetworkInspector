@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
-/// <summary>Tests cross-platform interface discovery, correlation, sanitization, and <c>live.maxInterfaces</c> enforcement.</summary>
+/// <summary>Tests cross-platform interface discovery, correlation, sanitization, and <c>live.maxInterfaces</c>
+/// enforcement.</summary>
 public sealed class InterfaceDiscoveryTests
 {
     #region Helpers
@@ -25,7 +27,8 @@ public sealed class InterfaceDiscoveryTests
         using FakePcapNative emptyNative = new();
         FakeOsProvider emptyOs = new([]);
         bool emptyOk = InterfaceDiscovery.TryList(
-            emptyNative, emptyOs, new(), out IReadOnlyList<LiveInterfaceInfo>? emptyList, out LiveCaptureError? emptyErr);
+            emptyNative, emptyOs, new(), out IReadOnlyList<LiveInterfaceInfo>? emptyList,
+                out LiveCaptureError? emptyErr);
         await Assert.That(emptyOk).IsTrue();
         await Assert.That(emptyErr).IsNull();
         await Assert.That(emptyList!.Count).IsEqualTo(0);
@@ -38,7 +41,8 @@ public sealed class InterfaceDiscoveryTests
             InterfaceDiscovery.PcapIfLoopback | InterfaceDiscovery.PcapIfUp,
             [new NativePcapAddress("127.0.0.1", null)]));
         bool singleOk = InterfaceDiscovery.TryList(
-            singleNative, emptyOs, new(), out IReadOnlyList<LiveInterfaceInfo>? singleList, out LiveCaptureError? singleErr);
+            singleNative, emptyOs, new(), out IReadOnlyList<LiveInterfaceInfo>? singleList,
+                out LiveCaptureError? singleErr);
         await Assert.That(singleOk).IsTrue();
         await Assert.That(singleErr).IsNull();
         await Assert.That(singleList!.Count).IsEqualTo(1);
@@ -46,7 +50,8 @@ public sealed class InterfaceDiscoveryTests
         await Assert.That(singleList[0].IsUp).IsTrue();
         await Assert.That(singleList[0].Selector).IsEqualTo("lo");
 
-        // 2 interfaces: Windows NPF GUID correlated with OS friendly name containing CRLF + Linux eth0 without OS match.
+        // 2 interfaces: Windows NPF GUID correlated with OS friendly name containing CRLF + Linux eth0 without OS
+        // match.
         MacAddress expectedMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
         using FakePcapNative multiNative = new();
         multiNative.Devices.Add(new NativePcapDevice(
@@ -73,7 +78,8 @@ public sealed class InterfaceDiscoveryTests
         ]);
 
         bool multiOk = InterfaceDiscovery.TryList(
-            multiNative, osProvider, new(), out IReadOnlyList<LiveInterfaceInfo>? multiList, out LiveCaptureError? multiErr);
+            multiNative, osProvider, new(), out IReadOnlyList<LiveInterfaceInfo>? multiList,
+                out LiveCaptureError? multiErr);
         await Assert.That(multiOk).IsTrue();
         await Assert.That(multiErr).IsNull();
         await Assert.That(multiList!.Count).IsEqualTo(2);
@@ -166,13 +172,15 @@ public sealed class InterfaceDiscoveryTests
 
         LiveSourceOptions offOpts = new() { MaxInterfaces = LimitValue.Off };
         bool offOk = InterfaceDiscovery.TryList(
-            hugeNative, osProvider, offOpts, out IReadOnlyList<LiveInterfaceInfo>? offList, out LiveCaptureError? offErr);
+            hugeNative, osProvider, offOpts, out IReadOnlyList<LiveInterfaceInfo>? offList,
+                out LiveCaptureError? offErr);
         await Assert.That(offOk).IsTrue();
         await Assert.That(offErr).IsNull();
         await Assert.That(offList!.Count).IsEqualTo(4_100);
     }
 
-    /// <summary>Verifies bounded BSD/macOS <c>sockaddr_dl</c> MAC extraction accepts valid layouts and rejects truncated <c>sdl_len</c> buffers.</summary>
+    /// <summary>Verifies bounded BSD/macOS <c>sockaddr_dl</c> MAC extraction accepts valid layouts and rejects
+    /// truncated <c>sdl_len</c> buffers.</summary>
     [Test]
     public async Task TryExtractMacOsLinkMacValidatesSockaddrDlLengthBounds()
     {

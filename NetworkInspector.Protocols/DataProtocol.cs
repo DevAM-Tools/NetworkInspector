@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -44,7 +45,8 @@ public sealed partial class DataProtocol : IProtocol
     /// Parses raw data — trivially stores the entire input as a byte field.
     /// </summary>
     /// <param name="parentField">Parent field that receives the <c>data</c> container.</param>
-    /// <param name="data">The unrecognized payload; every byte is consumed. Not copied: the fields reference this memory.</param>
+    /// <param name="data">The unrecognized payload; every byte is consumed. Not copied: the fields reference this
+    /// memory.</param>
     /// <param name="context">Parse context; used only to record index presence.</param>
     /// <returns>The payload length, or 0 (consumed nothing, no error) when <paramref name="data"/> is empty.</returns>
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)

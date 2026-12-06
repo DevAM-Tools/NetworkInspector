@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Parquet;
 
 /// <summary>
-/// The target of <see cref="ParquetExporter.Builder.ToDirectory"/>: on the first open it creates the folder and removes the
+/// The target of <see cref="ParquetExporter.Builder.ToDirectory"/>: on the first open it creates the folder and removes
+/// the
 /// files of an earlier dataset (the six fixed table files and <c>fields/*.parquet</c>), then every open goes to a
 /// <see cref="DirectoryExportTarget"/> on the same folder. An export that opens nothing leaves no folder.
 /// <para>
@@ -33,7 +35,8 @@ internal sealed class ParquetDirectoryTarget : IExportTarget
     /// <summary>Prepares the folder on the first call, then opens the entry in it.</summary>
     /// <param name="name">The entry; a named entry of the dataset.</param>
     /// <param name="stream">The write-only entry stream on success.</param>
-    /// <param name="failure">The reason on failure: the folder cannot be prepared or the inner target refused the entry.</param>
+    /// <param name="failure">The reason on failure: the folder cannot be prepared or the inner target refused the
+    /// entry.</param>
     /// <returns><see langword="true"/> when <paramref name="stream"/> is set.</returns>
     public bool TryOpenWrite(ExportEntryName name, [NotNullWhen(true)] out Stream? stream, out string failure)
     {

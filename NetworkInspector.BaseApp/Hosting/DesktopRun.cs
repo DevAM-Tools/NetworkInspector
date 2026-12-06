@@ -1,20 +1,27 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>Desktop mode of one run: the web run goes to the pool, the calling thread runs the windows, and two one-shot signals
+/// <summary>Desktop mode of one run: the web run goes to the pool, the calling thread runs the windows, and two
+/// one-shot signals
 /// connect them.</summary>
-/// <remarks>Thread safety: <see cref="_Running"/>, <see cref="_Shell"/>, and <see cref="_ExitCode"/> are written by the pool thread before
-/// the matching signal is set and read by the calling thread after it waited (the signal orders the accesses; <see cref="_Shell"/> is
-/// written before the <see cref="Volatile.Write{T}(ref T, T)"/> of <see cref="_Running"/>). Primitive: <see cref="ManualResetEventSlim"/>,
-/// because the calling thread must block by design (it is the window thread); waiting on the task would be sync-over-async.</remarks>
+/// <remarks>Thread safety: <see cref="_Running"/>, <see cref="_Shell"/>, and <see cref="_ExitCode"/> are written by the
+/// pool thread before
+/// the matching signal is set and read by the calling thread after it waited (the signal orders the accesses;
+/// <see cref="_Shell"/> is
+/// written before the <see cref="Volatile.Write{T}(ref T, T)"/> of <see cref="_Running"/>). Primitive:
+/// <see cref="ManualResetEventSlim"/>,
+/// because the calling thread must block by design (it is the window thread); waiting on the task would be
+/// sync-over-async.</remarks>
 /// <param name="seams">The seams of the run.</param>
 /// <seealso cref="IDesktopShell"/>
 /// <seealso cref="DesktopCloseFlow"/>
 internal sealed class DesktopRun(HostSeams seams) : IDisposable
 {
     /// <inheritdoc/>
-    /// <remarks>Call after <see cref="RunOnCallingThread"/> returned: the web run has set both signals by then.</remarks>
+    /// <remarks>Call after <see cref="RunOnCallingThread"/> returned: the web run has set both signals by
+    /// then.</remarks>
     public void Dispose()
     {
         _Ready.Dispose();
@@ -37,13 +44,15 @@ internal sealed class DesktopRun(HostSeams seams) : IDisposable
     private int _ExitCode;
 
     /// <summary>Runs the whole application; returns its exit code after the windows and the web run ended.</summary>
-    /// <param name="runWeb">Steps 2–7 of the run with the seams it must use (the start notification goes through here).</param>
+    /// <param name="runWeb">Steps 2–7 of the run with the seams it must use (the start notification goes through
+    /// here).</param>
     /// <returns>The exit code.</returns>
     public int RunOnCallingThread(Func<HostSeams, Task<int>> runWeb)
     {
         ArgumentNullException.ThrowIfNull(runWeb);
 
-        // 1. The web run on the pool; its end releases both signals, so an early failure (settings folder, port) never hangs.
+        // 1. The web run on the pool; its end releases both signals, so an early failure (settings folder, port) never
+        // hangs.
         HostSeams desktopSeams = seams with
         {
             Started = running =>
@@ -91,7 +100,8 @@ internal sealed class DesktopRun(HostSeams seams) : IDisposable
         if (!shell.TryCheckWebView(out string? missing))
         {
             // One Warning naming the runtime; the run goes on exactly as web mode, through the browser seam.
-            running.Composition.Messages.Emit(MessageType.Warning, "Desktop", WebViewMissingText(missing, running.Composition.Identity.DisplayName));
+            running.Composition.Messages.Emit(MessageType.Warning, "Desktop", WebViewMissingText(missing, running.Composition
+                .Identity.DisplayName));
             Uri entry = running.IssueEntryAddress();
             if (!seams.Browser.TryOpen(entry, out string? problem))
             {
@@ -134,31 +144,38 @@ internal static class DesktopAddresses
     public static Uri Start(Uri startAddress)
     {
         ArgumentNullException.ThrowIfNull(startAddress);
-        return new Uri(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(startAddress.AbsoluteUri, HostParameter, HostValue));
+        return new Uri(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(startAddress.AbsoluteUri,
+            HostParameter, HostValue));
     }
 
     /// <summary>A page of the application with the marker.</summary>
     /// <param name="root">The application's root address.</param>
     /// <param name="localPath">The path, starting with exactly one <c>/</c>.</param>
     /// <returns>The address.</returns>
-    /// <exception cref="ArgumentException">The path does not start with exactly one <c>/</c> (it could name a foreign address).</exception>
+    /// <exception cref="ArgumentException">The path does not start with exactly one <c>/</c> (it could name a foreign
+    /// address).</exception>
     public static Uri Page(Uri root, string localPath)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(localPath);
-        bool rooted = localPath.Length >= 1 && localPath[0] == '/' && (localPath.Length == 1 || localPath[1] is not ('/' or '\\'));
+        bool rooted = localPath.Length >= 1 && localPath[0] == '/' && (localPath.Length == 1 || localPath[
+            1] is not ('/' or '\\'));
         if (!rooted || localPath.Contains(':', StringComparison.Ordinal))
         {
             throw new ArgumentException("A desktop page path starts with exactly one / and names no scheme.", nameof(localPath));
         }
 
-        return new Uri(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(new Uri(root, localPath).AbsoluteUri, HostParameter, HostValue));
+        return new Uri(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(new Uri(root, localPath)
+            .AbsoluteUri, HostParameter, HostValue));
     }
 }
 
-/// <summary>Whether this run shows its UI in desktop windows, and the shell and address to open further windows with.</summary>
-/// <remarks>Written once by the desktop run after the WebView check passed; read by circuits on any thread. Thread safety: one
-/// immutable snapshot published with <see cref="Volatile"/> (no shared mutation after the publish). In web mode and in the browser
+/// <summary>Whether this run shows its UI in desktop windows, and the shell and address to open further windows
+/// with.</summary>
+/// <remarks>Written once by the desktop run after the WebView check passed; read by circuits on any thread. Thread
+/// safety: one
+/// immutable snapshot published with <see cref="Volatile"/> (no shared mutation after the publish). In web mode and in
+/// the browser
 /// fallback it stays empty.</remarks>
 internal sealed class DesktopHostState
 {

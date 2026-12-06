@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -12,10 +13,12 @@ internal sealed class Http2PrefaceTests
 {
     private static readonly byte[] _Preface = Encoding.ASCII.GetBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
 
-    private static byte[] _SegmentWithPrefaceAnd(byte[] frames) => Http2PayloadBuilder.WrapTcp([.. _Preface, .. frames]);
+    private static byte[] _SegmentWithPrefaceAnd(byte[] frames) => Http2PayloadBuilder.WrapTcp([.. _Preface,
+        .. frames]);
 
     private static byte[] _SettingsFrame() =>
-        Http2PayloadBuilder.BuildFrame(Http2PayloadBuilder.FrameType.Settings, 0, 0, Http2PayloadBuilder.BuildSettingsBody((3, 100)));
+        Http2PayloadBuilder.BuildFrame(Http2PayloadBuilder.FrameType.Settings, 0, 0, Http2PayloadBuilder
+            .BuildSettingsBody((3, 100)));
 
     [Test]
     public async Task PrefaceFollowedBySettingsDecodesTheSettingsFrame()
@@ -36,7 +39,8 @@ internal sealed class Http2PrefaceTests
     [Test]
     public async Task PrefaceFollowedBySettingsIsIndexedExactly()
     {
-        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(_SegmentWithPrefaceAnd(_SettingsFrame())).ConfigureAwait(false);
+        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(_SegmentWithPrefaceAnd(_SettingsFrame()))
+            .ConfigureAwait(false);
     }
 
     [Test]

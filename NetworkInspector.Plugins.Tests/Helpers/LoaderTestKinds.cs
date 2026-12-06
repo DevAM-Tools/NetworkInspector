@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Builder of the test kinds: records whether it was committed or discarded, and throws on demand. Single-threaded by the
+/// Builder of the test kinds: records whether it was committed or discarded, and throws on demand. Single-threaded by
+/// the
 /// loader's contract; the flags are read by the test after the load.
 /// </summary>
 public abstract class TestStageBuilder : IPluginBuilderStage
@@ -77,7 +79,8 @@ public sealed class AlphaThrowsPlugin : IAlphaPlugin
     public void Configure(AlphaBuilder builder) => throw new InvalidOperationException("configure boom");
 }
 
-/// <summary>A built-in of the kind <c>networkinspector</c> whose constructor busy-waits one second (no sleep, no clock fake).</summary>
+/// <summary>A built-in of the kind <c>networkinspector</c> whose constructor busy-waits one second (no sleep, no clock
+/// fake).</summary>
 [PluginEntry("Test.SlowConstructor", "Slow constructor", "")]
 public sealed class SlowConstructorPlugin : IPlugin
 {
@@ -122,7 +125,8 @@ public sealed class NoConstructorBuiltIn : IPlugin
     }
 }
 
-/// <summary>Creates the test kinds and keeps the builders they made, in creation order. Not thread-safe; one per test.</summary>
+/// <summary>Creates the test kinds and keeps the builders they made, in creation order. Not thread-safe; one per
+/// test.</summary>
 internal sealed class LoaderTestKinds
 {
     /// <summary>The builders created so far.</summary>

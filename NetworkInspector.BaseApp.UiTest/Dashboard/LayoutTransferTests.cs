@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CallToolResult = ModelContextProtocol.Protocol.CallToolResult;
 using HostSeams = NetworkInspector.BaseApp.Hosting.HostSeams;
@@ -16,10 +17,13 @@ using SampleApplication = Sample.Application.SampleApplication;
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>The layout transfer in the dashboard's menu: Export to file, Copy layout, Import from file, Paste layout, and Undo import,
+/// <summary>The layout transfer in the dashboard's menu: Export to file, Copy layout, Import from file, Paste layout,
+/// and Undo import,
 /// and the same document on REST, MCP, and the command line.</summary>
-/// <remarks>Effect on the host: contained (in-process samples on loopback ports, a headless browser, temporary folders, and the
-/// browser's in-page clipboard stand-in <see cref="PageClipboard"/>, so the person's clipboard stays untouched). The file browser
+/// <remarks>Effect on the host: contained (in-process samples on loopback ports, a headless browser, temporary folders,
+/// and the
+/// browser's in-page clipboard stand-in <see cref="PageClipboard"/>, so the person's clipboard stays untouched). The
+/// file browser
 /// starts in the person's documents folder and only lists it; the tests type their temporary folder.</remarks>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class LayoutTransferTests : JourneyTest
@@ -31,7 +35,8 @@ public sealed class LayoutTransferTests : JourneyTest
     [Before(Test)]
     public Task UseThePageClipboardAsync() => PageClipboard.InstallAsync(Context);
 
-    /// <summary>Arranges three widgets with colours and width shares: closes D, sets counter A to 7 with colour 3 and clock B to colour 5,
+    /// <summary>Arranges three widgets with colours and width shares: closes D, sets counter A to 7 with colour 3 and
+    /// clock B to colour 5,
     /// gives A 60 % of the pair A and B, and detaches counter C (100) without a window.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>A task.</returns>
@@ -58,7 +63,8 @@ public sealed class LayoutTransferTests : JourneyTest
         return result.RootElement.GetProperty("document").GetString()!; // An export without a path always answers the document.
     }
 
-    /// <summary>A document of the sample with the given widget entries, built from its own export (so the application matches).</summary>
+    /// <summary>A document of the sample with the given widget entries, built from its own export (so the application
+    /// matches).</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="widgets">The entries as a JSON array text.</param>
     /// <returns>The document text.</returns>
@@ -69,7 +75,8 @@ public sealed class LayoutTransferTests : JourneyTest
         return document.ToJsonString();
     }
 
-    /// <summary>The widgets of <c>dashboard.read</c>: id, type, share, colour, placement, and state, in column order.</summary>
+    /// <summary>The widgets of <c>dashboard.read</c>: id, type, share, colour, placement, and state, in column
+    /// order.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>One line per widget, comparable as text.</returns>
     private static async Task<string[]> _ReadAsync(UiSample sample)
@@ -78,7 +85,8 @@ public sealed class LayoutTransferTests : JourneyTest
         return [.. read.RootElement.GetProperty("widgets").EnumerateArray().Select(static item => _Line(item))];
     }
 
-    /// <summary>One widget of <c>dashboard.read</c> as one line: id, type, share, colour, placement, and state.</summary>
+    /// <summary>One widget of <c>dashboard.read</c> as one line: id, type, share, colour, placement, and
+    /// state.</summary>
     /// <param name="item">The widget.</param>
     /// <returns>The line.</returns>
     private static string _Line(JsonElement item)
@@ -92,11 +100,13 @@ public sealed class LayoutTransferTests : JourneyTest
         return Invariant($"{id} {type} {share:R} {color} {placement} {state}");
     }
 
-    /// <summary>The widgets of a layout without their ids: type, share, colour, and state, as an import keeps them.</summary>
+    /// <summary>The widgets of a layout without their ids: type, share, colour, and state, as an import keeps
+    /// them.</summary>
     /// <param name="lines">The lines of <see cref="_ReadAsync"/>.</param>
     /// <returns>The lines without the id and the placement.</returns>
     private static string[] _WithoutIds(string[] lines) =>
-        [.. lines.Select(static line => line.Split(' ', 6)).Select(static parts => string.Join(' ', parts[1], parts[2], parts[3], parts[5]))];
+        [.. lines.Select(static line => line.Split(' ', 6)).Select(static parts => string.Join(' ', parts[1], parts[2],
+            parts[3], parts[5]))];
 
     /// <summary>Opens the dashboard menu and clicks one of its entries.</summary>
     /// <param name="page">The page.</param>
@@ -117,7 +127,8 @@ public sealed class LayoutTransferTests : JourneyTest
         await page.Locator("[data-test=dash-paste-layout] [data-test=paste][data-paste-ready=true]").ClickAsync();
     }
 
-    /// <summary>Opens the dashboard menu and waits until its entries render, so a check of an entry that may be missing reads the
+    /// <summary>Opens the dashboard menu and waits until its entries render, so a check of an entry that may be missing
+    /// reads the
     /// open menu, not one that is still opening.</summary>
     /// <param name="page">The page.</param>
     /// <returns>A task.</returns>
@@ -127,7 +138,8 @@ public sealed class LayoutTransferTests : JourneyTest
         await Assertions.Expect(page.Locator("[data-test=dash-export-file]")).ToBeVisibleAsync();
     }
 
-    /// <summary>Closes the dashboard menu when it is open (its tool toggles it) and waits until the tool shows it closed.</summary>
+    /// <summary>Closes the dashboard menu when it is open (its tool toggles it) and waits until the tool shows it
+    /// closed.</summary>
     /// <param name="page">The page.</param>
     /// <returns>A task.</returns>
     private static async Task _CloseMenuAsync(IPage page)
@@ -198,7 +210,8 @@ public sealed class LayoutTransferTests : JourneyTest
             Name = "layout-test",
             AdditionalHeaders = headers,
         });
-        return await McpClient.CreateAsync(transport, new McpClientOptions { ClientInfo = new Implementation { Name = "layout-test", Version = "1.0" } });
+        return await McpClient.CreateAsync(transport, new McpClientOptions { ClientInfo = new Implementation { Name =
+            "layout-test", Version = "1.0" } });
     }
 
     /// <summary>The document of <c>dashboard.export</c> over MCP (<c>run_command</c>).</summary>
@@ -221,7 +234,8 @@ public sealed class LayoutTransferTests : JourneyTest
         return document.GetString()!; // An export without a path always answers the document.
     }
 
-    /// <summary>The document of <c>dashboard.export</c> from the command line (<c>sample run dashboard.export --json</c>), run in this
+    /// <summary>The document of <c>dashboard.export</c> from the command line
+    /// (<c>sample run dashboard.export --json</c>), run in this
     /// process on the sample's settings folder, so it attaches to the in-process sample like a verb process.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>The document text.</returns>
@@ -231,11 +245,13 @@ public sealed class LayoutTransferTests : JourneyTest
         BaseApplicationBuilder builder = BaseApplication.CreateBuilder(["run", "dashboard.export", "--json", "--settings-path", sample.SettingsPath],
             SampleApplication.CreateIdentity());
         SampleApplication.Configure(builder);
-        builder.Core.ApplicationInventory = static () => typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+        builder.Core.ApplicationInventory = static () => typeof(SampleApplication).Assembly.GetManifestResourceStream(
+            LicenseInventory.ResourceName);
         BaseApp app = builder.Build();
         StringWriter output = new();
         StringWriter error = new();
-        HostSeams seams = new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false, PortOverride: 0,
+        HostSeams seams = new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false,
+            PortOverride: 0,
             IPAddress.Loopback, Started: null);
         int exit = await app.RunAsync(seams, CancellationToken.None);
         if (exit != 0)
@@ -300,7 +316,8 @@ public sealed class LayoutTransferTests : JourneyTest
             string[] leftovers = Directory.GetFiles(folder, "*.tmp");
 
             // An agent's path outside its write folders is refused.
-            using JsonDocument refused = await sample.PostCommandAsync("dashboard.export", JsonSerializer.Serialize(new { path = Path.Combine(outside, "x.json") }));
+            using JsonDocument refused = await sample.PostCommandAsync("dashboard.export", JsonSerializer.Serialize(new { path = Path
+                .Combine(outside, "x.json") }));
 
             // An export above the import limit says so in the toast and in the answer.
             _ = await Shells.RunAsync(sample, "widget.setState", "{\"widget\":1,\"state\":{\"value\":7,\"name\":\"" + new string('n', 17_000) + "\"}}");
@@ -317,11 +334,14 @@ public sealed class LayoutTransferTests : JourneyTest
             await Assert.That(mcp).IsEqualTo(file);
             await Assert.That(cli).IsEqualTo(file);
             await Assert.That(root.GetProperty("formatVersion").GetInt32()).IsEqualTo(1);
-            await Assert.That(root.GetProperty("application").GetProperty("name").GetString()).IsEqualTo(SampleApplication.CreateIdentity().Name);
-            await Assert.That(root.GetProperty("application").GetProperty("version").GetString()).IsEqualTo(SampleApplication.CreateIdentity().Version);
+            await Assert.That(root.GetProperty("application").GetProperty("name").GetString()).IsEqualTo(SampleApplication
+                .CreateIdentity().Name);
+            await Assert.That(root.GetProperty("application").GetProperty("version").GetString()).IsEqualTo(SampleApplication
+                .CreateIdentity().Version);
             await Assert.That(widgets.Select(static widget => widget.GetProperty("type").GetString() ?? string.Empty))
                 .IsEquivalentTo(["sample.counter", "sample.clock", "sample.counter"], CollectionOrdering.Matching);
-            await Assert.That(widgets.All(static widget => widget.GetProperty("plugin").ValueKind == JsonValueKind.Null)).IsTrue();
+            await Assert.That(widgets.All(static widget => widget.GetProperty("plugin").ValueKind == JsonValueKind.Null))
+                .IsTrue();
             await Assert.That(Math.Abs(widgets[0].GetProperty("share").GetDouble() - 1.32)).IsLessThan(1e-9);
             await Assert.That(widgets[0].GetProperty("color").GetInt32()).IsEqualTo(3);
             await Assert.That(widgets[1].GetProperty("color").GetInt32()).IsEqualTo(5);
@@ -362,7 +382,8 @@ public sealed class LayoutTransferTests : JourneyTest
             string[] before = await _ReadAsync(second);
 
             // Without confirm an agent previews: the dry run answers what would change and changes nothing.
-            using JsonDocument preview = await second.PostCommandAsync("dashboard.import", JsonSerializer.Serialize(new { path = file }), "dryRun=true");
+            using JsonDocument preview = await second.PostCommandAsync("dashboard.import", JsonSerializer.Serialize(new { path =
+                file }), "dryRun=true");
             string[] afterPreview = await _ReadAsync(second);
 
             // From the file in one window; a second window follows.
@@ -376,7 +397,8 @@ public sealed class LayoutTransferTests : JourneyTest
             string fromFile = await _ConfirmImportAsync(Page);
             await Assertions.Expect(Page.Locator("#ni-toast")).ToContainTextAsync("Layout imported");
             string[] afterFile = await _ReadAsync(second);
-            long[] ids = [.. afterFile.Select(static line => long.Parse(line.Split(' ')[0], CultureInfo.InvariantCulture))];
+            long[] ids = [.. afterFile.Select(static line => long.Parse(line.Split(' ')[0], CultureInfo
+                .InvariantCulture))];
             await DashboardJourneys.ExpectColumnsAsync(Page, ids);
             await DashboardJourneys.ExpectColumnsAsync(other, ids);
 
@@ -392,7 +414,8 @@ public sealed class LayoutTransferTests : JourneyTest
             string[] afterClipboard = await _ReadAsync(second);
 
             // An agent with confirm: the same, and the Warnings in the answer.
-            using JsonDocument byAgent = await second.PostCommandAsync("dashboard.import", JsonSerializer.Serialize(new { text = document }), "confirm=true");
+            using JsonDocument byAgent = await second.PostCommandAsync("dashboard.import", JsonSerializer.Serialize(new { text =
+                document }), "confirm=true");
             string[] afterAgent = await _ReadAsync(second);
 
             // After a restart the imported layout is still there.
@@ -443,7 +466,8 @@ public sealed class LayoutTransferTests : JourneyTest
 
         // Undo brings back the four widgets with their order, shares, colours, and states in every window.
         await Page.Locator("[data-test=dash-import-undo]").ClickAsync();
-        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C,
+            DashboardJourneys.D);
         await Assertions.Expect(detached).ToHaveAttributeAsync("data-mode", "shown");
         string[] undone = await _ReadAsync(sample);
 

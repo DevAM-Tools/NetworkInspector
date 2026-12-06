@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>What a plugin's details render: one group per kind in the kind order with its head button first and its count, every item
-/// as its name over its full description as text, a closed kind without its items, the remaining fields after the groups, the group
+/// <summary>What a plugin's details render: one group per kind in the kind order with its head button first and its
+/// count, every item
+/// as its name over its full description as text, a closed kind without its items, the remaining fields after the
+/// groups, the group
 /// state, and the required parameters.</summary>
-/// <remarks>Renders with the static HTML renderer in the test process (Contained): a static render dispatches no click, so the group
+/// <remarks>Renders with the static HTML renderer in the test process (Contained): a static render dispatches no click,
+/// so the group
 /// state is checked on the component's own members.</remarks>
 public sealed class PluginDetailsRenderTests
 {
@@ -109,7 +113,8 @@ public sealed class PluginDetailsRenderTests
         _ = services.AddSingleton(new ToastService(script));
         _ = services.AddSingleton<ITexts<BaseTexts>>(new EnglishTexts());
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
         Dictionary<string, object?> parameters = [];
         if (row is not null)
         {
@@ -144,7 +149,8 @@ public sealed class PluginDetailsRenderTests
             throw new InvalidOperationException("No interop expected.");
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             throw new InvalidOperationException("No interop expected.");
     }
 }

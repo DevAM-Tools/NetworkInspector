@@ -1,20 +1,27 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>The parts of a context menu on the sample's lists and Gallery: the header line, icons, the Copy submenu with its detail
-/// and tooltip, the text block, the fly-out that flips at the window edges, the inline submenu on a phone, and the More button of a
+/// <summary>The parts of a context menu on the sample's lists and Gallery: the header line, icons, the Copy submenu
+/// with its detail
+/// and tooltip, the text block, the fly-out that flips at the window edges, the inline submenu on a phone, and the More
+/// button of a
 /// card.</summary>
-/// <remarks>Contained: an in-process sample and headless Edge. The clipboard is a stand-in in the page (an init script replaces
-/// <c>navigator.clipboard</c>), so no clipboard of the machine is written. Sync: the classes of ContextMenu.razor (ni-context-header,
-/// ni-context-text, ni-context-detail, ni-context-icon, ni-context-submenu, ni-context-flip), data-test=list-more of VirtualList.razor
+/// <remarks>Contained: an in-process sample and headless Edge. The clipboard is a stand-in in the page (an init script
+/// replaces
+/// <c>navigator.clipboard</c>), so no clipboard of the machine is written.
+/// Sync: the classes of ContextMenu.razor (ni-context-header,
+/// ni-context-text, ni-context-detail, ni-context-icon, ni-context-submenu, ni-context-flip), data-test=list-more of
+/// VirtualList.razor
 /// and EntryList.razor, and data-test=gallery-target of the sample's GalleryPage.razor.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample per test.
 public sealed class ContextMenuPartsTests : JourneyTest
 {
     #region Helpers
 
-    /// <summary>Replaces the page's clipboard with a recorder: the last written text lands in <c>window.__niCopied</c>.</summary>
+    /// <summary>Replaces the page's clipboard with a recorder: the last written text lands in
+    /// <c>window.__niCopied</c>.</summary>
     private const string _ClipboardStandIn = """
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
           writeText: async (text) => { window.__niCopied = String(text); },
@@ -82,7 +89,8 @@ public sealed class ContextMenuPartsTests : JourneyTest
         await Assertions.Expect(_CopyEntry).ToBeFocusedAsync();
         await Assertions.Expect(_CopyEntry.Locator(".ni-context-icon svg")).ToHaveCountAsync(1);
 
-        // The submenu opens to the side on hover, closes and opens on a click, and opens on ArrowRight with its first entry focused.
+        // The submenu opens to the side on hover, closes and opens on a click, and opens on ArrowRight with its first
+        // entry focused.
         await _CopyEntry.HoverAsync();
         await Assertions.Expect(_CopySubmenu).ToBeVisibleAsync();
         double[] copyBox = await _BoxAsync(_CopyEntry);
@@ -98,7 +106,8 @@ public sealed class ContextMenuPartsTests : JourneyTest
         ILocator textEntry = _CopySubmenu.Locator("[role=menuitem]", new() { HasText = "Text" });
         await Assertions.Expect(textEntry).ToBeFocusedAsync();
 
-        // Text: its detail is the character count, its tooltip the row's text; Enter copies the text and a toast names it.
+        // Text: its detail is the character count, its tooltip the row's text; Enter copies the text and a toast names
+        // it.
         await Assertions.Expect(textEntry.Locator(".ni-context-detail")).ToHaveTextAsync(Invariant($"{text.Length} ch"));
         await Assertions.Expect(Page.Locator("#ni-tip")).ToHaveTextAsync(text);
         await Page.Keyboard.PressAsync("Enter");
@@ -248,7 +257,8 @@ public sealed class ContextMenuPartsTests : JourneyTest
         await Assert.That(flipped).DoesNotContain("ni-context-flip");
     }
 
-    /// <summary>An entry list offers More in its one-line form and in its card form; More opens the row menu, which names no row
+    /// <summary>An entry list offers More in its one-line form and in its card form; More opens the row menu, which
+    /// names no row
     /// number for an entry (the list passes <c>NumberRowsInMenu</c> false).</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-UI-CONTEXT-MENU-FLIP")]

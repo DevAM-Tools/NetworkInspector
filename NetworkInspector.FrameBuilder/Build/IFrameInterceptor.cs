@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -52,7 +53,8 @@ public interface IFrameInterceptor
     /// </remarks>
     /// <typeparam name="TLayer">Concrete layer type whose header was written.</typeparam>
     /// <param name="layer">The layer value that wrote the header.</param>
-    /// <param name="headerSlice">The header bytes in the destination buffer; exactly <c>layer.HeaderSize</c> bytes long.</param>
+    /// <param name="headerSlice">The header bytes in the destination buffer; exactly <c>layer.HeaderSize</c> bytes
+    /// long.</param>
     void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice)
         where TLayer : struct, IProtocolLayer;
 

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>The widget frame contains a failing widget, a widget with a failing tool, and a blocked widget; the rest keeps working.</summary>
+/// <summary>The widget frame contains a failing widget, a widget with a failing tool, and a blocked widget; the rest
+/// keeps working.</summary>
 /// <remarks>Sync: the tools of samples/Sample.Application.TestPlugins/FailingHeaderWidget.razor (ids faulty-tool-ok and
-/// faulty-tool-throwing) and the Error text of NetworkInspector.BaseApp/Components/Shared/ToolRow.razor.cs (Check).</remarks>
+/// faulty-tool-throwing) and the Error text of NetworkInspector.BaseApp/Components/Shared/ToolRow.razor.cs
+/// (Check).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with test plugins.
 public sealed class WidgetFrameJourneyTests : JourneyTest
 {
@@ -70,7 +73,8 @@ public sealed class WidgetFrameJourneyTests : JourneyTest
         await blocked.Locator("[data-test=widget-block-close]").ClickAsync();
         await Assertions.Expect(blocked).ToHaveCountAsync(0);
         IReadOnlyList<ListedMessage> messages = await Shells.MessagesAsync(sample);
-        int failingErrors = messages.Count(static message => message.Type == "error" && message.Text.StartsWith("Widget Failing widget failed", StringComparison.Ordinal));
+        int failingErrors = messages.Count(static message => message.Type == "error" && message.Text.StartsWith("Widget Failing widget failed",
+            StringComparison.Ordinal));
         int toolErrors = messages.Count(static message => message.Type == "error"
             && message.Text.StartsWith("Tool faulty-tool-throwing of Faulty Parts Plugin failed", StringComparison.Ordinal));
         using JsonDocument list = await sample.PostCommandAsync("messages.list", "{\"pageSize\":1000}");

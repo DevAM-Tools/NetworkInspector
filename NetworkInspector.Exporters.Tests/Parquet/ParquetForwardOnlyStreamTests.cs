@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Parquet;
 
 /// <summary>
-/// Evidence for the decision to write Parquet datasets onto host streams: Parquet.Net documents its output as a "writeable,
-/// seekable stream", and this class proves that a forward-only stream is enough. A red result here means the Parquet exporter
+/// Evidence for the decision to write Parquet datasets onto host streams: Parquet.Net documents its output as a
+/// "writeable,
+/// seekable stream", and this class proves that a forward-only stream is enough. A red result here means the Parquet
+/// exporter
 /// cannot write to a stream that cannot seek or report its position.
 /// </summary>
 /// <seealso cref="ForwardOnlyStream"/>
@@ -18,7 +21,8 @@ internal sealed class ParquetForwardOnlyStreamTests
     private static readonly string[] _Texts = ["a", "b", "c"];
 
     /// <summary>
-    /// Writes a two-column file with two row groups through <see cref="ParquetWriter"/> onto a <see cref="ForwardOnlyStream"/>,
+    /// Writes a two-column file with two row groups through <see cref="ParquetWriter"/> onto a
+    /// <see cref="ForwardOnlyStream"/>,
     /// the way the exporter's file writer does (zstd, optimal level), and reads it back.
     /// </summary>
     /// <returns>The task of the test.</returns>

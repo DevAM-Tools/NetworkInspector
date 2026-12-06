@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -20,7 +21,9 @@ internal sealed class LazyPopulatorRegistryTests
             ushort index = registry.Add(callback, in value, useContainer ? null : shared, useContainer);
             FieldValue container = useContainer ? value : FieldValue.None;
             LazyEntry entry = registry.Take(index, in container);
-            matched &= ReferenceEquals(entry.Populator, callback) && ReferenceEquals(entry.Shared, useContainer ? null : shared)
+            matched &= ReferenceEquals(entry.Populator, callback) && ReferenceEquals(entry.Shared, useContainer
+                ? null
+                : shared)
                 && entry.Input.Data.TryGetAsU64(out ulong input) && input == (ulong)i;
             matched &= registry.Take(index, in container).Populator is null;
         }

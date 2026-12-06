@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Tests for the single bind of the packet (<see cref="MutField.TryBindBuffer"/>) and the byte counter a protocol reads to apply its
-/// own total (<see cref="MutField.BoundBytes"/>): the table of 255 buffers, the sealed packet, the sum and its reset on recycle, an
+/// Tests for the single bind of the packet (<see cref="MutField.TryBindBuffer"/>) and the byte counter a protocol reads
+/// to apply its
+/// own total (<see cref="MutField.BoundBytes"/>): the table of 255 buffers, the sealed packet, the sum and its reset on
+/// recycle, an
 /// empty buffer, and the effect-layer key of a bound slice.
 /// </summary>
 internal sealed class PacketBindBufferTests
@@ -26,9 +29,11 @@ internal sealed class PacketBindBufferTests
             FrameInterfaceId.Invalid,
             stack.FrameInterfaceRegistry).Value;
 
-    private static Packet _NewPacket(Stack stack, int frameId = 1) => new(0, stack, _MakeFrame(stack, frameId), FieldTreeMode.Build);
+    private static Packet _NewPacket(Stack stack, int frameId = 1) => new(0, stack, _MakeFrame(stack, frameId),
+        FieldTreeMode.Build);
 
-    /// <summary>255 buffers are bound, the 256th is refused with the table failure, and the refusal changes neither the count nor the bytes.</summary>
+    /// <summary>255 buffers are bound, the 256th is refused with the table failure, and the refusal changes neither the
+    /// count nor the bytes.</summary>
     [Test]
     public async Task TheTableTakes255BuffersAndRefusesTheNext()
     {
@@ -63,7 +68,8 @@ internal sealed class PacketBindBufferTests
         Packet packet = _NewPacket(stack);
         packet.Seal();
 
-        bool ok = packet.RootFieldMut().TryBindBuffer(new byte[4], out ReadOnlyMemory<byte> bound, out BufferBindFailure failure);
+        bool ok = packet.RootFieldMut().TryBindBuffer(new byte[4], out ReadOnlyMemory<byte> bound,
+            out BufferBindFailure failure);
 
         await Assert.That(ok).IsFalse();
         await Assert.That(failure).IsEqualTo(BufferBindFailure.Sealed);
@@ -72,7 +78,8 @@ internal sealed class PacketBindBufferTests
         await Assert.That(packet.AdditionalBufferBytes).IsEqualTo(0UL);
     }
 
-    /// <summary>The counter sums the lengths of what was bound, whoever bound it, and starts at 0 again for a recycled packet.</summary>
+    /// <summary>The counter sums the lengths of what was bound, whoever bound it, and starts at 0 again for a recycled
+    /// packet.</summary>
     [Test]
     public async Task BoundBytesSumsTheBuffersAndRestartsAfterRecycle()
     {
@@ -93,7 +100,8 @@ internal sealed class PacketBindBufferTests
         await Assert.That(packet.RootFieldMut().BoundBytes).IsEqualTo(0UL);
     }
 
-    /// <summary>An empty buffer is stored like any other: it takes a slot, adds no bytes, and later buffers keep their index.</summary>
+    /// <summary>An empty buffer is stored like any other: it takes a slot, adds no bytes, and later buffers keep their
+    /// index.</summary>
     [Test]
     public async Task AnEmptyBufferTakesASlotAndAddsNoBytes()
     {
@@ -101,7 +109,8 @@ internal sealed class PacketBindBufferTests
         Packet packet = _NewPacket(stack);
         MutField root = packet.RootFieldMut();
 
-        bool emptyOk = root.TryBindBuffer(ReadOnlyMemory<byte>.Empty, out ReadOnlyMemory<byte> emptyBound, out BufferBindFailure emptyFailure);
+        bool emptyOk = root.TryBindBuffer(ReadOnlyMemory<byte>.Empty, out ReadOnlyMemory<byte> emptyBound,
+            out BufferBindFailure emptyFailure);
         bool nextOk = root.TryBindBuffer(new byte[] { 1, 2, 3 }, out ReadOnlyMemory<byte> nextBound, out _);
         bool keyOk = root.TryGetEffectLayerKey(nextBound, out int key);
         ulong bytes = root.BoundBytes; // read before the first await: a MutField cannot live across it

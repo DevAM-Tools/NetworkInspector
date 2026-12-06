@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>A job that floods its status with 1,000,000 characters while the Jobs page is open: the page refreshes at most ten
-/// times a second and keeps answering clicks, the entry shows the start of the text on one line, the details show 2,000 characters
+/// <summary>A job that floods its status with 1,000,000 characters while the Jobs page is open: the page refreshes at
+/// most ten
+/// times a second and keeps answering clicks, the entry shows the start of the text on one line, the details show 2,000
+/// characters
 /// and the mark, and the job finishes its reports in time.</summary>
-/// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it; the flood job keeps one thread
-/// of the test process busy for two seconds (Slow by design). Not in parallel: the test measures the input time. Sync: the hooks of
-/// Lists/EntryList.razor (ni-entry-title, ni-entry-detail), of Components/Shared/DetailsPanel.razor (dd[data-field]), the agent test
+/// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it; the flood job keeps
+/// one thread
+/// of the test process busy for two seconds (Slow by design). Not in parallel: the test measures the input time.
+/// Sync: the hooks of
+/// Lists/EntryList.razor (ni-entry-title, ni-entry-detail), of Components/Shared/DetailsPanel.razor (dd[data-field]),
+/// the agent test
 /// plugin's <c>test.job.flood</c> and <c>test.job.make</c>, and <c>BaseTexts.JobTextShortened</c>.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and two seconds of load on one thread.
 [NotInParallel]
@@ -15,16 +21,20 @@ public sealed class JobsTextBoundTests : JourneyTest
 {
     #region Hooks and shared steps
 
-    /// <summary>The longest time a click may take to select an entry: the input time of REQ-LIST-FLUID, in milliseconds.</summary>
+    /// <summary>The longest time a click may take to select an entry: the input time of REQ-LIST-FLUID, in
+    /// milliseconds.</summary>
     private const double _InputMs = 200;
 
     /// <summary>The mark of a status of 1,000,000 characters at the default <c>jobs.textLength</c>, in English. Sync:
     /// <c>BaseTexts.JobTextShortened</c>.</summary>
     private static readonly string _Mark = Invariant(
-        $"shortened · {NetworkInspector.BaseApp.Core.Texts.DisplayFormat.Count(2_000)} of {NetworkInspector.BaseApp.Core.Texts.DisplayFormat.Count(1_000_000)} characters kept · jobs.textLength");
+        $"shortened · {NetworkInspector.BaseApp.Core.Texts.DisplayFormat.Count(2_000)} of "
+        + $"{NetworkInspector.BaseApp.Core.Texts.DisplayFormat.Count(1_000_000)} characters kept · jobs.textLength");
 
-    /// <summary>Counts every change of the second line of the entry titled <c>test.job · Flood</c> and records when a press on the entry
-    /// titled <c>test.job · Other</c> began and when that entry's row became selected, on <c>window.__niFlood</c>.</summary>
+    /// <summary>Counts every change of the second line of the entry titled <c>test.job · Flood</c> and records when a
+    /// press on the entry
+    /// titled <c>test.job · Other</c> began and when that entry's row became selected, on
+    /// <c>window.__niFlood</c>.</summary>
     private const string _ProbeScript = """
         () => {
           const state = { changes: 0, started: performance.now(), down: 0, selected: 0 };
@@ -73,7 +83,8 @@ public sealed class JobsTextBoundTests : JourneyTest
     private static async Task<(string State, long Count)> _ReadAsync(UiSample sample, long id)
     {
         using JsonDocument job = JsonDocument.Parse(await Shells.RunAsync(sample, "jobs.read", Invariant($"{{\"id\":{id}}}")));
-        return (job.RootElement.GetProperty("state").GetString() ?? string.Empty, job.RootElement.GetProperty("count").GetInt64());
+        return (job.RootElement.GetProperty("state").GetString() ?? string.Empty, job.RootElement.GetProperty("count")
+            .GetInt64());
     }
 
     /// <summary>Waits until a job ended, at most <paramref name="budget"/>.</summary>
@@ -81,7 +92,8 @@ public sealed class JobsTextBoundTests : JourneyTest
     /// <param name="id">The job id.</param>
     /// <param name="budget">The longest wait.</param>
     /// <returns>The state and the count at the end, and how long the wait took.</returns>
-    private static async Task<(string State, long Count, TimeSpan Took)> _EndedAsync(UiSample sample, long id, TimeSpan budget)
+    private static async Task<(string State, long Count, TimeSpan Took)> _EndedAsync(UiSample sample, long id,
+        TimeSpan budget)
     {
         Stopwatch watch = Stopwatch.StartNew();
         while (true)
@@ -143,9 +155,11 @@ public sealed class JobsTextBoundTests : JourneyTest
         (string countedState, long countedReports, TimeSpan countedTook) =
             await _EndedAsync(sample, counted.RootElement.GetProperty("job").GetInt64(), TimeSpan.FromSeconds(10));
 
-        await Assert.That(probe[3] - probe[2]).IsLessThanOrEqualTo(_InputMs).Because(Invariant($"press at {probe[2]}, selected at {probe[3]}"));
+        await Assert.That(probe[3] - probe[2]).IsLessThanOrEqualTo(_InputMs).Because(Invariant(
+            $"press at {probe[2]}, selected at {probe[3]}"));
         await Assert.That(probe[2]).IsGreaterThan(0).Because("the press on the other entry was seen");
-        await Assert.That(probe[0]).IsLessThanOrEqualTo((probe[1] * 10) + 2).Because(Invariant($"{probe[0]} changes in {probe[1]:F1} s"));
+        await Assert.That(probe[0]).IsLessThanOrEqualTo((probe[1] * 10) + 2).Because(Invariant(
+            $"{probe[0]} changes in {probe[1]:F1} s"));
         await Assert.That(line.Length).IsLessThanOrEqualTo(2_000);
         await Assert.That(Regex.IsMatch(line, "^[AB]+$")).IsTrue().Because("the start of the flooded status: " + line[..Math.Min(40, line.Length)]);
         await Assert.That(oneLine).IsTrue();

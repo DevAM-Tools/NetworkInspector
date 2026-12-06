@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// The <c>PCAPNG</c> source kind. The registration returns the Core <see cref="PcapngSource"/> itself and maps its option
+/// The <c>PCAPNG</c> source kind. The registration returns the Core <see cref="PcapngSource"/> itself and maps its
+/// option
 /// settings onto <see cref="PcapngSourceOptions"/>. The legacy <c>PCAP</c> kind (<see cref="PcapSourceRegistration"/>)
-/// reuses the option list and the factory, because the same reader detects both file formats. Stateless; the factory may
+/// reuses the option list and the factory, because the same reader detects both file formats. Stateless; the factory
+/// may
 /// run concurrently.
 /// </summary>
 internal static class PcapngSourceRegistration
@@ -19,7 +22,8 @@ internal static class PcapngSourceRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the file sources plugin adds with <see cref="IPluginBuilder.AddSource"/>.</summary>
+    /// <summary>Creates the registration the file sources plugin adds with
+    /// <see cref="IPluginBuilder.AddSource"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static SourceRegistration Create() => new(
         Kind: Kind,
@@ -30,7 +34,8 @@ internal static class PcapngSourceRegistration
         RegisterOptions: RegisterOptions,
         Create: _TryCreate);
 
-    /// <summary>Registers the options shared by the PCAPNG and PCAP kinds with the defaults of <see cref="PcapngSourceOptions"/>.</summary>
+    /// <summary>Registers the options shared by the PCAPNG and PCAP kinds with the defaults of
+    /// <see cref="PcapngSourceOptions"/>.</summary>
     /// <param name="options">The registrar over the fresh option manager of one request.</param>
     internal static void RegisterOptions(SettingsRegistrar options)
     {

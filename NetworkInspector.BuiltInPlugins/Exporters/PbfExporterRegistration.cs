@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -22,18 +23,22 @@ internal static class PbfExporterRegistration
     /// <summary>Option name: write the block index at the end of the file.</summary>
     private const string _TrailerOption = "trailerIndex";
 
-    /// <summary>Option name: declares that the packets arrive in non-decreasing timestamp order (metadata only; nothing is sorted).</summary>
+    /// <summary>Option name: declares that the packets arrive in non-decreasing timestamp order (metadata only; nothing
+    /// is sorted).</summary>
     private const string _SortedOption = "timestampSorted";
 
-    /// <summary>The content members of the blocks in both layouts: the packet info, the frame bytes, and the additional buffers.</summary>
+    /// <summary>The content members of the blocks in both layouts: the packet info, the frame bytes, and the additional
+    /// buffers.</summary>
     private const ExportContentOptions.ContentMembers _Members =
-        ExportContentOptions.ContentMembers.Info | ExportContentOptions.ContentMembers.FrameBytes | ExportContentOptions.ContentMembers.Buffers;
+        ExportContentOptions.ContentMembers.Info | ExportContentOptions.ContentMembers.FrameBytes | ExportContentOptions
+            .ContentMembers.Buffers;
 
     #endregion
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IPacketListener> Create() => new(
         Format: Format,
@@ -81,10 +86,13 @@ internal static class PbfExporterRegistration
         // order; the current PBF writer emits the same bytes either way. It does not sort the packets.
         bool sorted = OptionValues.GetBool(values, _SortedOption);
 
-        // The content names fields of the stack that parses the packets, so a typo is reported here, before a file is created.
-        // Both layouts take the same members and the same defaults: the standard layout writes the frame bytes as a packet field,
+        // The content names fields of the stack that parses the packets, so a typo is reported here, before a file is
+        // created.
+        // Both layouts take the same members and the same defaults: the standard layout writes the frame bytes as a
+        // packet field,
         // the columnar layout as a column.
-        if (!ExportContentOptions.TryReadContent(values, request.Stack, PbfExporter.DefaultContent, _Members, out ExportContent? content, out error))
+        if (!ExportContentOptions.TryReadContent(values, request.Stack, PbfExporter.DefaultContent, _Members,
+            out ExportContent? content, out error))
         {
             listener = null;
             return false;

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -37,7 +38,8 @@ public readonly struct IPv4LayerWithOptions :
     private const int _DstAddrOffset = 16;
 
     /// <summary>Maximum total IPv4 header size (IHL=15).</summary>
-    /// <remarks>FACT: the 4-bit IHL counts 32-bit words, so 15 × 4 = 60 bytes is the largest header (RFC 791 §3.1).</remarks>
+    /// <remarks>FACT: the 4-bit IHL counts 32-bit words, so 15 × 4 = 60 bytes is the largest header (RFC 791
+    /// §3.1).</remarks>
     private const int _MaxHeaderSize = 60;
 
     /// <summary>Offset of the Flags+FragmentOffset combined 16-bit field.</summary>
@@ -52,7 +54,8 @@ public readonly struct IPv4LayerWithOptions :
     /// <summary>Source address written into the SrcAddr field and published to the transport pseudo-header.</summary>
     private readonly IPv4Address _SrcAddr;
 
-    /// <summary>Destination address written into the DstAddr field and published to the transport pseudo-header.</summary>
+    /// <summary>Destination address written into the DstAddr field and published to the transport
+    /// pseudo-header.</summary>
     private readonly IPv4Address _DstAddr;
 
     /// <summary>Time-to-live written verbatim.</summary>
@@ -61,7 +64,8 @@ public readonly struct IPv4LayerWithOptions :
     /// <summary>Identification field written verbatim into every frame and fragment of this layer.</summary>
     private readonly ushort _Identification;
 
-    /// <summary>Protocol number pinned by the caller; meaningful only when <see cref="_ProtocolIsExplicit"/> is <c>true</c>.</summary>
+    /// <summary>Protocol number pinned by the caller; meaningful only when <see cref="_ProtocolIsExplicit"/> is
+    /// <c>true</c>.</summary>
     private readonly byte _ExplicitProtocol;
 
     /// <summary><c>true</c> when the caller supplied an explicit Protocol via <see cref="Auto.Explicit"/>.</summary>
@@ -224,15 +228,18 @@ public readonly struct IPv4LayerWithOptions :
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
-    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader | FixPhaseMask.OuterChecksum;
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader
+        | FixPhaseMask.OuterChecksum;
 
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         int headerSize = IPv4Header.Size + _PaddedOptionsLength;
         switch (phase)
@@ -303,7 +310,8 @@ public readonly struct IPv4LayerWithOptions :
     /// fragmenting loop re-runs over each fragment; the checksum reads the IHL written here.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset, bool moreFragments)
+    public void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset,
+        bool moreFragments)
     {
         _ = myLength; // Only TotalLength uses it; that field is repatched by FixPhase.Length.
 

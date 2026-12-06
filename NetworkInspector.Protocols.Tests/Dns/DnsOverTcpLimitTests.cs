@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for the size limit of DNS-over-TCP reassembly: a DNS message can be 65535 bytes long, and together with its 2-byte
+/// Tests for the size limit of DNS-over-TCP reassembly: a DNS message can be 65535 bytes long, and together with its
+/// 2-byte
 /// length prefix the stream carries 65537 bytes for it.
 /// </summary>
 internal sealed class DnsOverTcpLimitTests
@@ -31,7 +33,8 @@ internal sealed class DnsOverTcpLimitTests
         return FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
     }
 
-    /// <summary>A DNS message of <paramref name="messageLength"/> bytes (header only, rest zero) behind its length prefix.</summary>
+    /// <summary>A DNS message of <paramref name="messageLength"/> bytes (header only, rest zero) behind its length
+    /// prefix.</summary>
     private static byte[] _PrefixedMessage(ushort transactionId, int messageLength)
     {
         byte[] pdu = new byte[2 + messageLength];
@@ -49,8 +52,10 @@ internal sealed class DnsOverTcpLimitTests
         const uint clientIsn = 1000;
         const uint serverIsn = 2000;
         _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(serverIsn, clientIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(1));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn + 1, serverIsn + 1, TcpFlags.Ack), 2, Timestamp.FromMillis(2));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(serverIsn, clientIsn + 1, TcpFlags.SynAck), 1, Timestamp
+            .FromMillis(1));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn + 1, serverIsn + 1, TcpFlags.Ack), 2, Timestamp
+            .FromMillis(2));
 
         // The frame builder emits one Ethernet frame per call, so the stream is sent in segments that fit one frame.
         const int segmentLength = 1400;
@@ -62,7 +67,8 @@ internal sealed class DnsOverTcpLimitTests
             int length = Math.Min(segmentLength, pdu.Length - sent);
             completing = ProtocolTestHelper.ParseFrame(
                 stack,
-                _ClientFrame(clientIsn + 1 + (uint)sent, serverIsn + 1, TcpFlags.Psh | TcpFlags.Ack, pdu.AsSpan(sent, length)),
+                _ClientFrame(clientIsn + 1 + (uint)sent, serverIsn + 1, TcpFlags.Psh | TcpFlags.Ack, pdu.AsSpan(sent,
+                    length)),
                 packetIndex,
                 Timestamp.FromMillis(packetIndex));
             packetIndex++;

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Columnar;
 
@@ -36,7 +37,8 @@ internal sealed class ColumnarPacketBatchTests
         }
     }
 
-    /// <summary>Proves that adding a packet asks for a flush exactly when the packet-count limit of the block is reached.</summary>
+    /// <summary>Proves that adding a packet asks for a flush exactly when the packet-count limit of the block is
+    /// reached.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AddPacketReturnsTrueWhenMaxPacketsPerBlockReached()
@@ -51,7 +53,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(batch.AddPacket(packets[2])).IsTrue();
     }
 
-    /// <summary>Proves that adding packets asks for a flush once the estimated byte size reaches the block size limit.</summary>
+    /// <summary>Proves that adding packets asks for a flush once the estimated byte size reaches the block size
+    /// limit.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AddPacketReturnsTrueWhenMaxBlockSizeReached()
@@ -78,7 +81,8 @@ internal sealed class ColumnarPacketBatchTests
 
     #region Field bags, catalog, and topology
 
-    /// <summary>Proves that adding packets creates field bags and that every bag has a catalog entry of the same type and at least one row.</summary>
+    /// <summary>Proves that adding packets creates field bags and that every bag has a catalog entry of the same type
+    /// and at least one row.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AddPacketPopulatesFieldBagsAndMatchingCatalogEntries()
@@ -97,7 +101,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(batch.FieldBags.Count).IsGreaterThan(0);
 
         // The parser stack (TestHarness.GetStack()) is kept per test thread, but a test may continue on another thread
-        // after an await, so an exact "row count is a multiple of the packet count" assertion would depend on scheduling.
+        // after an await, so an exact "row count is a multiple of the packet count" assertion would depend on
+        // scheduling.
         // Instead, verify the weaker but meaningful invariant that every observed bag has a matching, correctly-typed
         // catalog entry and at least one row.
         foreach (KeyValuePair<int, FieldColumnBag> entry in batch.FieldBags)
@@ -109,7 +114,8 @@ internal sealed class ColumnarPacketBatchTests
         }
     }
 
-    /// <summary>Proves that the hierarchy shape records topology nodes and that a top-level node of a packet has the parent id -1.</summary>
+    /// <summary>Proves that the hierarchy shape records topology nodes and that a top-level node of a packet has the
+    /// parent id -1.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AddPacketPopulatesTopologyInTheHierarchyShape()
@@ -156,7 +162,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(batch.Topology.Count).IsEqualTo(0);
     }
 
-    /// <summary>Proves that the batch collects the packet info and the frame bytes only when the content asks for them.</summary>
+    /// <summary>Proves that the batch collects the packet info and the frame bytes only when the content asks for
+    /// them.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AddPacketPopulatesInfoAndFrameBytesOnlyWhenFlagsSet()
@@ -182,7 +189,8 @@ internal sealed class ColumnarPacketBatchTests
 
     #region Resetting and disposing
 
-    /// <summary>Proves that resetting a batch clears its rows but keeps the field bags and the catalog, and that the batch is reusable.</summary>
+    /// <summary>Proves that resetting a batch clears its rows but keeps the field bags and the catalog, and that the
+    /// batch is reusable.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ResetClearsRowsButKeepsFieldBagsAndCatalog()
@@ -263,7 +271,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(bag.StringValues[2]).IsEqualTo("alpha");
     }
 
-    /// <summary>Proves that a bag stores a boolean, signed, unsigned, and floating-point value in the column of its own type.</summary>
+    /// <summary>Proves that a bag stores a boolean, signed, unsigned, and floating-point value in the column of its own
+    /// type.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagRoutesTypedValuesToMatchingColumn()
@@ -286,7 +295,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(f64Bag.F64Values[0]).IsEqualTo(3.5);
     }
 
-    /// <summary>Proves that a bag stores the custom representation and the custom text of a row as plain strings.</summary>
+    /// <summary>Proves that a bag stores the custom representation and the custom text of a row as plain
+    /// strings.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagStoresCustomRepresentationAndTextAsPlainStrings()
@@ -300,7 +310,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(bag.CustomTexts[0]).IsEqualTo("custom-text");
     }
 
-    /// <summary>Proves that IPv6 and UUID rows are kept inline with both 64-bit halves and have no byte-array form.</summary>
+    /// <summary>Proves that IPv6 and UUID rows are kept inline with both 64-bit halves and have no byte-array
+    /// form.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagKeepsIPv6AndUuidValuesInlineWithBothHalves()
@@ -328,7 +339,8 @@ internal sealed class ColumnarPacketBatchTests
     }
 
     /// <summary>
-    /// Reads the IPv6 address of row <paramref name="row"/> of an IPv6 bag through <see cref="FieldColumnBag.FixedValueSpan"/>; a
+    /// Reads the IPv6 address of row <paramref name="row"/> of an IPv6 bag through
+    /// <see cref="FieldColumnBag.FixedValueSpan"/>; a
     /// span cannot live in an async test, so the read sits in this method.
     /// </summary>
     /// <param name="bag">An IPv6 bag.</param>
@@ -341,7 +353,8 @@ internal sealed class ColumnarPacketBatchTests
             : throw new InvalidOperationException("The row does not hold an IPv6 address.");
     }
 
-    /// <summary>Reads the UUID of row <paramref name="row"/> of a UUID bag through <see cref="FieldColumnBag.FixedValueSpan"/>.</summary>
+    /// <summary>Reads the UUID of row <paramref name="row"/> of a UUID bag through
+    /// <see cref="FieldColumnBag.FixedValueSpan"/>.</summary>
     /// <param name="bag">A UUID bag.</param>
     /// <param name="row">Row index.</param>
     /// <returns>The UUID of the row.</returns>
@@ -352,7 +365,8 @@ internal sealed class ColumnarPacketBatchTests
             : throw new InvalidOperationException("The row does not hold a UUID.");
     }
 
-    /// <summary>Proves that adding a value of another type to a bag throws <see cref="InvalidOperationException"/> and adds no row.</summary>
+    /// <summary>Proves that adding a value of another type to a bag throws <see cref="InvalidOperationException"/> and
+    /// adds no row.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagThrowsOnTypeMismatch()
@@ -365,7 +379,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(bag.RowCount).IsEqualTo(0);
     }
 
-    /// <summary>Proves that a row without a custom representation or text keeps both as <see langword="null"/>.</summary>
+    /// <summary>Proves that a row without a custom representation or text keeps both as
+    /// <see langword="null"/>.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagPreservesNullCustomText()
@@ -386,7 +401,8 @@ internal sealed class ColumnarPacketBatchTests
     /// The incrementally maintained field-bag total must equal the sum over all bags after every packet, and the
     /// batch estimate must contain it (packet-level bytes come on top).
     /// </summary>
-    /// <param name="full">Whether every optional member is set; custom strings and info change the per-row byte counts.</param>
+    /// <param name="full">Whether every optional member is set; custom strings and info change the per-row byte
+    /// counts.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     [Arguments(false)]
@@ -414,7 +430,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(batch.FieldBagsEstimatedSizeBytes).IsGreaterThan(0);
     }
 
-    /// <summary><see cref="ColumnarPacketBatch.Reset"/> must zero the running totals, and they must track again afterwards.</summary>
+    /// <summary><see cref="ColumnarPacketBatch.Reset"/> must zero the running totals, and they must track again
+    /// afterwards.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ResetZeroesRunningTotalAndTrackingResumes()
@@ -470,7 +487,8 @@ internal sealed class ColumnarPacketBatchTests
     #region Structure nodes
 
     /// <summary>
-    /// With the topology, a protocol or group node (no value) has a catalog row without a table, so every field id of the
+    /// With the topology, a protocol or group node (no value) has a catalog row without a table, so every field id of
+    /// the
     /// topology can be named; value fields keep their <c>field_{id}</c> table name.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -512,7 +530,8 @@ internal sealed class ColumnarPacketBatchTests
         }
     }
 
-    /// <summary>Without the topology there is no structure node in the export, so the catalog holds value fields only.</summary>
+    /// <summary>Without the topology there is no structure node in the export, so the catalog holds value fields
+    /// only.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task StructureNodesHaveNoCatalogRowsWithoutTopology()
@@ -529,7 +548,8 @@ internal sealed class ColumnarPacketBatchTests
         }
     }
 
-    /// <summary>The display line of a node without a value is exported with the topology row; value nodes keep theirs in the field table.</summary>
+    /// <summary>The display line of a node without a value is exported with the topology row; value nodes keep theirs
+    /// in the field table.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task StructureNodeCustomTextIsInTopology()
@@ -584,7 +604,8 @@ internal sealed class ColumnarPacketBatchTests
 
     #region Byte payloads
 
-    /// <summary>A bytes value is copied into the batch: changing the source array afterwards does not change the stored row.</summary>
+    /// <summary>A bytes value is copied into the batch: changing the source array afterwards does not change the stored
+    /// row.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagCopiesBytesIntoTheSlab()
@@ -604,7 +625,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(_ReadBlob(bag, 1).Length).IsEqualTo(0);
     }
 
-    /// <summary>An IPv4 row is kept as the inline value, readable as the integer, and has no array or blob form.</summary>
+    /// <summary>An IPv4 row is kept as the inline value, readable as the integer, and has no array or blob
+    /// form.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task FieldColumnBagKeepsAnIPv4ValueAsItsInteger()
@@ -618,7 +640,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(bag.BytesValues.Count).IsEqualTo(0);
     }
 
-    /// <summary>Reads the IPv4 address of row <paramref name="row"/> of an IPv4 bag (a span cannot live in an async test).</summary>
+    /// <summary>Reads the IPv4 address of row <paramref name="row"/> of an IPv4 bag (a span cannot live in an async
+    /// test).</summary>
     /// <param name="bag">An IPv4 bag.</param>
     /// <param name="row">Row index.</param>
     /// <returns>The address of the row.</returns>
@@ -635,7 +658,8 @@ internal sealed class ColumnarPacketBatchTests
     public async Task FrameBytesAreReadableAsSpanAndAsArrays()
     {
         using ColumnarPacketBatch batch = new(
-            ExportContents.Hierarchy(frameBytes: true), maxPacketsPerBlock: 100, maxBlockSize: long.MaxValue, isTimestampSorted: true);
+            ExportContents.Hierarchy(frameBytes: true), maxPacketsPerBlock: 100, maxBlockSize: long.MaxValue,
+                isTimestampSorted: true);
         Packet[] packets = PacketGenerators.CreateEthernetUdpPackets(2);
 
         foreach (Packet packet in packets)
@@ -652,7 +676,8 @@ internal sealed class ColumnarPacketBatchTests
     }
 
     /// <summary>
-    /// Once warm (bags exist, lists and arena chunks are sized by an earlier batch), adding packets with frame bytes, byte
+    /// Once warm (bags exist, lists and arena chunks are sized by an earlier batch), adding packets with frame bytes,
+    /// byte
     /// values and topology allocates nothing.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -672,7 +697,8 @@ internal sealed class ColumnarPacketBatchTests
     }
 
     /// <summary>
-    /// Adds the packets once to warm the batch, then returns the smallest of up to five passes that each reset the batch and add the
+    /// Adds the packets once to warm the batch, then returns the smallest of up to five passes that each reset the
+    /// batch and add the
     /// packets again.
     /// </summary>
     /// <param name="batch">The batch to measure.</param>
@@ -680,14 +706,16 @@ internal sealed class ColumnarPacketBatchTests
     /// <returns>The fewest bytes allocated on the current thread by one measured pass.</returns>
     private static long _MeasureWarmAddPacketAllocation(ColumnarPacketBatch batch, Packet[] packets)
     {
-        // The first pass creates the bags, grows the lists, rents the arena chunks and materializes lazy fields; Reset keeps
+        // The first pass creates the bags, grows the lists, rents the arena chunks and materializes lazy fields; Reset
+        // keeps
         // all of that, so the measured passes only append.
         foreach (Packet packet in packets)
         {
             batch.AddPacket(packet);
         }
 
-        // A per-packet allocation shows in every pass, so the smallest pass keeps it; a pass that a one-off inflated is dropped.
+        // A per-packet allocation shows in every pass, so the smallest pass keeps it; a pass that a one-off inflated is
+        // dropped.
         long allocated = long.MaxValue;
         for (int round = 0; round < 5 && allocated > 0; round++)
         {
@@ -705,7 +733,8 @@ internal sealed class ColumnarPacketBatchTests
         return allocated;
     }
 
-    /// <summary>Returns a copy of the blob of row <paramref name="row"/> (a span cannot live in an async test).</summary>
+    /// <summary>Returns a copy of the blob of row <paramref name="row"/> (a span cannot live in an async
+    /// test).</summary>
     /// <param name="bag">A bytes bag.</param>
     /// <param name="row">Row index.</param>
     /// <returns>The row's bytes.</returns>
@@ -738,7 +767,8 @@ internal sealed class ColumnarPacketBatchTests
         await Assert.That(plain.Description).IsNull();
     }
 
-    /// <summary>Returns the catalog entry with the given field name; throws when absent so the test fails visibly.</summary>
+    /// <summary>Returns the catalog entry with the given field name; throws when absent so the test fails
+    /// visibly.</summary>
     /// <param name="batch">The batch to inspect.</param>
     /// <param name="name">Field name.</param>
     /// <returns>The matching entry.</returns>

@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix by plan and writes every value field of every packet as compressed PBF (Standard) in the all-fields shape.
+/// Parses the export mix by plan and writes every value field of every packet as compressed PBF (Standard) in the
+/// all-fields shape.
 /// <para>
-/// <b>Why:</b> the flat shape with no selection: a flat list of field records per packet instead of nested records. The parse is
+/// <b>Why:</b> the flat shape with no selection: a flat list of field records per packet instead of nested records. The
+/// parse is
 /// tree-free (an observer for all fields). The reference is <c>export-pbf-hierarchy</c>.
 /// </para>
 /// </summary>

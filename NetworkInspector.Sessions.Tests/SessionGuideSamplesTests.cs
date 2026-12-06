@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
 /// Compiles and runs the samples of <c>SESSION_GUIDE.md</c> (sections 2, 8.1, 8.2, 8.4, 8.5 and 9), so the guide
-/// cannot drift from the API. A test source replaces the capture file of the quick start. Each sample asserts one observable
+/// cannot drift from the API. A test source replaces the capture file of the quick start. Each sample asserts one
+/// observable
 /// from the guide text.
 /// </summary>
 internal sealed class SessionGuideSamplesTests
@@ -58,7 +60,8 @@ internal sealed class SessionGuideSamplesTests
 
         Stack newStack = TestHarness.CreateStack(session.Stack.FrameInterfaceRegistry);
         session.RestartOrThrow(_ => newStack);
-        WaitHelper.WaitUntil(() => listener.StackChanges >= 1 && listener.RowCount >= frameCount && listener.ViewGeneration == 1);
+        WaitHelper.WaitUntil(() => listener.StackChanges >= 1 && listener.RowCount >= frameCount && listener
+            .ViewGeneration == 1);
         int after = listener.RowCount;
         session.Shutdown();
 
@@ -84,7 +87,8 @@ internal sealed class SessionGuideSamplesTests
         PacketFilter myFilter = SessionFixture.CompileOrThrow(stack, "udp");
 
         bool byExpression = session.TryAddListener(
-            new CountingListener(), "tcp.port == 443", out ListenerInfo? info, out FilterError? filterFailure, out SessionFailure? failure);
+            new CountingListener(), "tcp.port == 443", out ListenerInfo? info, out FilterError? filterFailure,
+                out SessionFailure? failure);
         bool byFilter = session.TryAddListener(new CountingListener(), myFilter, out info, out failure);
         bool unfiltered = session.TryAddListener(new CountingListener(), out info, out failure);
 
@@ -120,7 +124,8 @@ internal sealed class SessionGuideSamplesTests
             new ParseObserver { Observer = myObserver, Watch = FieldWatch.Only(view.Stack, ipTtlFieldId) },
         ];
         ParseOptions options = new(FieldTreeMode.Skip, observers: observers);
-        bool parsed = session.TryGetPacket(id, in options, view, recycle: null, out Packet? packet, out SessionFailure? failure);
+        bool parsed = session.TryGetPacket(id, in options, view, recycle: null, out Packet? packet,
+            out SessionFailure? failure);
 
         // After a restart the same view is refused by code.
         session.RestartOrThrow(registry => TestHarness.CreateStack(registry));
@@ -324,7 +329,8 @@ internal sealed class SessionGuideSamplesTests
             }
 
             _View = current;
-            _ColumnIds = [.. _ColumnNames.Select(name => current.Stack.GetFieldId(name))];   // null: the new stack lacks it
+            _ColumnIds = [.. _ColumnNames.Select(name => current.Stack.GetFieldId(
+                name))];   // null: the new stack lacks it
             _ViewStack = current.Stack;
             _ViewGeneration = current.Generation;
         }

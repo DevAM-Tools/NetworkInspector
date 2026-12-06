@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The core-tier context: identity, data folder, settings views, stop signal, forwarded events, and the plugin settings helpers.</summary>
+/// <summary>The core-tier context: identity, data folder, settings views, stop signal, forwarded events, and the plugin
+/// settings helpers.</summary>
 internal sealed class PluginContextTests
 {
     #region Data
@@ -58,7 +60,8 @@ internal sealed class PluginContextTests
         CapturingPluginLog log = new();
         using PluginContext context = new("Sample.Protocol", log, folder.FilePath("data"), application, profile);
         bool secondCallbackRan = false;
-        using CancellationTokenRegistration first = context.Stopping.Register(static () => throw new InvalidOperationException("callback boom"));
+        using CancellationTokenRegistration first = context.Stopping.Register(static () =>
+            throw new InvalidOperationException("callback boom"));
         using CancellationTokenRegistration second = context.Stopping.Register(() => secondCallbackRan = true);
 
         context.SignalStopping();
@@ -77,7 +80,8 @@ internal sealed class PluginContextTests
         using SettingsManager profile = new();
         using PluginContext context = new("Sample.Protocol", new ThrowingPluginLog(), folder.FilePath("data"), application, profile);
         bool secondCallbackRan = false;
-        using CancellationTokenRegistration first = context.Stopping.Register(static () => throw new InvalidOperationException("callback boom"));
+        using CancellationTokenRegistration first = context.Stopping.Register(static () =>
+            throw new InvalidOperationException("callback boom"));
         using CancellationTokenRegistration second = context.Stopping.Register(() => secondCallbackRan = true);
 
         // The log is broken, so the failure of the callback cannot be reported; the signal must still end normally.
@@ -95,7 +99,8 @@ internal sealed class PluginContextTests
         using SettingsManager profile = new();
         CapturingPluginLog log = new();
         using PluginContext context = new("Sample.Protocol", log, folder.FilePath("data"), application, profile);
-        using CancellationTokenRegistration registration = context.Stopping.Register(static () => throw new HostileException());
+        using CancellationTokenRegistration registration = context.Stopping.Register(static () =>
+            throw new HostileException());
 
         context.SignalStopping();
 
@@ -111,11 +116,15 @@ internal sealed class PluginContextTests
         using SettingsManager profile = new();
         CapturingPluginLog log = new();
 
-        await Assert.That(() => new PluginContext(string.Empty, log, folder.Path, application, profile)).Throws<ArgumentException>();
+        await Assert.That(() => new PluginContext(string.Empty, log, folder.Path, application, profile))
+            .Throws<ArgumentException>();
         await Assert.That(() => new PluginContext("A.B", log, "relative/data", application, profile)).Throws<ArgumentException>();
-        await Assert.That(() => new PluginContext("A.B", null!, folder.Path, application, profile)).Throws<ArgumentNullException>(); // deliberate null
-        await Assert.That(() => new PluginContext("A.B", log, folder.Path, null!, profile)).Throws<ArgumentNullException>(); // deliberate null
-        await Assert.That(() => new PluginContext("A.B", log, folder.Path, application, null!)).Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => new PluginContext("A.B", null!, folder.Path, application, profile))
+            .Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => new PluginContext("A.B", log, folder.Path, null!, profile))
+            .Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => new PluginContext("A.B", log, folder.Path, application, null!))
+            .Throws<ArgumentNullException>(); // deliberate null
     }
 
     [Test]
@@ -136,8 +145,10 @@ internal sealed class PluginContextTests
         await Assert.That(start.Type).IsEqualTo(SettingType.Limit);
         await Assert.That(start.Value).IsEqualTo(SettingValue.Limit(LimitValue.Of(120_000)));
         await Assert.That(stop.Value).IsEqualTo(SettingValue.Limit(LimitValue.Of(60_000)));
-        await Assert.That(PluginLimits.TimeoutOf(Expect.NotNull(manager.GetLiveLimit("plugins.startTimeout")))).IsEqualTo(TimeSpan.FromSeconds(120));
-        await Assert.That(PluginLimits.TimeoutOf(Expect.NotNull(manager.GetLiveLimit("plugins.stopTimeout")))).IsEqualTo(TimeSpan.FromSeconds(60));
+        await Assert.That(PluginLimits.TimeoutOf(Expect.NotNull(manager.GetLiveLimit("plugins.startTimeout")))).IsEqualTo(TimeSpan
+            .FromSeconds(120));
+        await Assert.That(PluginLimits.TimeoutOf(Expect.NotNull(manager.GetLiveLimit("plugins.stopTimeout")))).IsEqualTo(TimeSpan
+            .FromSeconds(60));
         await Assert.That(PluginLimits.StartTimeout.TryValidateRange(LimitValue.Of(0), out string? problem)).IsFalse();
         await Assert.That(Expect.NotNull(problem)).Contains("allowed");
     }
@@ -183,7 +194,8 @@ internal sealed class PluginContextTests
         Expect.NotNull(profile.GetSetting("profile.level")).SetPendingValue(SettingValue.I64(7));
         profile.ApplyChanges();
 
-        // Both applies raised the event; the first handler's failure is one error entry per raise, the second handler still ran.
+        // Both applies raised the event; the first handler's failure is one error entry per raise, the second handler
+        // still ran.
         IReadOnlyList<LogEntry> errors = [.. log.Entries.Where(static entry => entry.Level == "Error")];
         await Assert.That(errors.Count).IsEqualTo(2);
         await Assert.That(errors[0].Text).IsEqualTo("SettingsApplied handler failed: InvalidOperationException: handler boom");

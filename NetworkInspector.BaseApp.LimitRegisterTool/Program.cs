@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.LimitRegisterTool;
 
 /// <summary>Writes <c>docs/limits/base-app.md</c>:
-/// <c>dotnet run --project NetworkInspector.BaseApp.LimitRegisterTool -c Release -- docs/limits/base-app.md</c>.</summary>
-/// <remarks>Sync: NetworkInspector.BaseApp.Core.Tests/Composition/LimitRegisterTests.cs (the same catalog and title).</remarks>
+/// <c>dotnet run --project NetworkInspector.BaseApp.LimitRegisterTool -c Release -- docs/limits/base-app.md</c>.
+/// </summary>
+/// <remarks>
+/// Sync: NetworkInspector.BaseApp.Core.Tests/Composition/LimitRegisterTests.cs (the same catalog and title).
+/// </remarks>
 public static class Program
 {
     /// <summary>The title of the base register.</summary>
@@ -31,7 +35,10 @@ public static class Program
             File.WriteAllText(args[0], text, new UTF8Encoding(false));
             return 0;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or NotSupportedException
+            or ArgumentException)
         {
             Console.Error.WriteLine(Invariant($"Cannot write {args[0]}: {exception.Message}"));
             return 1;

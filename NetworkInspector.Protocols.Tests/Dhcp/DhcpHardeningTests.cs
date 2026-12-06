@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for DHCPv4 parsing: the summary texts and the use of the hardware address length (hlen) for the client hardware
+/// Tests for DHCPv4 parsing: the summary texts and the use of the hardware address length (hlen) for the client
+/// hardware
 /// address.
 /// </summary>
 internal sealed class DhcpHardeningTests

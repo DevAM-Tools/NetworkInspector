@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Widgets;
 
-/// <summary>The clock widget: the time of its zone (<c>local</c> or <c>utc</c>), refreshed once a second while it shows; its status
+/// <summary>The clock widget: the time of its zone (<c>local</c> or <c>utc</c>), refreshed once a second while it
+/// shows; its status
 /// line reads <c>live</c> and the time, with the zone as the time's tooltip.</summary>
-/// <remarks>The timer starts only in an interactive rendering and ends with the component; each tick sets the status on the
+/// <remarks>The timer starts only in an interactive rendering and ends with the component; each tick sets the status on
+/// the
 /// component's dispatcher, so every window that shows the clock reads the newest time.</remarks>
 public partial class ClockWidget : IDisposable
 {

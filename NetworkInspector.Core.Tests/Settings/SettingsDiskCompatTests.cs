@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// A settings folder as the previous release left it must load and save with the layout of NetworkInspector without stranding
+/// A settings folder as the previous release left it must load and save with the layout of NetworkInspector without
+/// stranding
 /// or losing a file; the same folder under another layout must not delete what that layout does not own.
 /// </summary>
 /// <remarks>
-/// Sync: the fixture writes the two bookkeeping file names of <see cref="CoreSettingsLayout"/> (<c>.ni-settings-owned</c>,
+/// Sync: the fixture writes the two bookkeeping file names of <see cref="CoreSettingsLayout"/>
+/// (<c>.ni-settings-owned</c>,
 /// <c>.ni-settings.lock</c>); a change of that layout is made here too.
 /// </remarks>
 internal sealed class SettingsDiskCompatTests
@@ -20,7 +23,8 @@ internal sealed class SettingsDiskCompatTests
     /// <summary>The lock file name of the previous release.</summary>
     private const string _OldLock = ".ni-settings.lock";
 
-    /// <summary>Writes a folder like the previous release left it: two group files the manifest names, and one unrelated file.</summary>
+    /// <summary>Writes a folder like the previous release left it: two group files the manifest names, and one
+    /// unrelated file.</summary>
     /// <param name="folder">The folder to fill.</param>
     private static void _WritePreviousRelease(SettingsTempFolder folder)
     {
@@ -30,7 +34,8 @@ internal sealed class SettingsDiskCompatTests
         folder.Write("notes.json", "[1, 2, 3]");
     }
 
-    /// <summary>Loads the folder with <paramref name="layout"/>, changes the one registered setting, and saves.</summary>
+    /// <summary>Loads the folder with <paramref name="layout"/>, changes the one registered setting, and
+    /// saves.</summary>
     /// <param name="folder">The folder.</param>
     /// <param name="layout">The layout of the manager.</param>
     /// <returns>The value the manager read at load.</returns>
@@ -105,7 +110,8 @@ internal sealed class SettingsDiskCompatTests
 
         _LoadChangeAndSave(folder, other);
 
-        // The other layout has no manifest of its own, so it owns nothing: the group files of the previous release stay, and the
+        // The other layout has no manifest of its own, so it owns nothing: the group files of the previous release
+        // stay, and the
         // old manifest is neither read nor changed.
         await Assert.That(File.Exists(folder.Combine("empty.json"))).IsTrue();
         await Assert.That(File.ReadAllText(folder.Combine("notes.json"))).IsEqualTo("[1, 2, 3]");

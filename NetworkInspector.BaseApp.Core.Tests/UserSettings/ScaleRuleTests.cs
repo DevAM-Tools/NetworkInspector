@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.UserSettings;
 
-/// <summary>The UI scale rule: 90 to 200 in steps of 10, on the command, the pending value, and a damaged stored value.</summary>
+/// <summary>The UI scale rule: 90 to 200 in steps of 10, on the command, the pending value, and a damaged stored
+/// value.</summary>
 public sealed class ScaleRuleTests
 {
     #region Rule
@@ -95,7 +97,8 @@ public sealed class ScaleRuleTests
         JsonCommandAnswer answer = await core.Commands.Run("ui.scale.set", "{\"value\":120}", CommandOrigin.Ui);
 
         await Assert.That(answer.Ok).IsTrue();
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme).PendingText).IsEqualTo("light");
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme).PendingText).IsEqualTo(
+            "light");
         await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).PendingText).IsNull();
     }
 
@@ -123,7 +126,8 @@ public sealed class ScaleRuleTests
         using TempFolder folder = new();
         await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path);
 
-        await Assert.That(async () => await core.Commands.RunAsync(UiCommands.SetScale, new AppearanceScaleParameters(default),
+        await Assert.That(async () => await core.Commands.RunAsync(UiCommands.SetScale, new AppearanceScaleParameters(
+            default),
             CommandOrigin.Ui, new(), CancellationToken.None)).Throws<InvalidOperationException>();
         await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).PendingText).IsNull();
     }
@@ -142,11 +146,13 @@ public sealed class ScaleRuleTests
         ];
         foreach ((string key, string text, string rule) in cases)
         {
-            await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, key, text, out string? problem)).IsFalse();
+            await Assert.That(core.Settings.TrySetPending(SettingScopeId.Profile, key, text, out string? problem))
+                .IsFalse();
             await Assert.That(problem).Contains(key);
             await Assert.That(problem).Contains(text);
             await Assert.That(problem).Contains(rule);
-            await Assert.That(core.Settings.Read(new SettingsQuery(SettingScopeId.Profile)).Any(static row => row.PendingText is not null)).IsFalse();
+            await Assert.That(core.Settings.Read(new SettingsQuery(SettingScopeId.Profile)).Any(static row => row
+                .PendingText is not null)).IsFalse();
         }
     }
 
@@ -164,7 +170,8 @@ public sealed class ScaleRuleTests
             {
                 JsonCommandAnswer answer = await core.Commands.Run("ui.scale.set", "{\"value\":" + json + "}", CommandOrigin.Ui);
 
-                await Assert.That(answer.Ok).IsEqualTo(refused is null).Because(json + " → " + (answer.Error?.Message ?? answer.ResultJson));
+                await Assert.That(answer.Ok).IsEqualTo(refused is null).Because(json + " → " + (answer.Error?.Message
+                    ?? answer.ResultJson));
                 if (refused is not null)
                 {
                     CommandError error = Expect.Error(answer);
@@ -184,9 +191,11 @@ public sealed class ScaleRuleTests
             await File.WriteAllTextAsync(file, Regex.Replace(stored, @"(""ui\.scale""\s*:\s*)(\{[^}]*\}|""[^""]*""|[^,}\s]+)", "${1}" + damaged));
             await using CoreComposition reopened = await SampleSettings.BuildAsync(folder.Path);
             MessageEntry[] warnings = [.. reopened.Messages.Read()
-                .Where(static entry => entry.Type == MessageType.Warning && entry.Text.Contains("ui.scale", StringComparison.Ordinal))];
+                .Where(static entry => entry.Type == MessageType.Warning && entry.Text.Contains("ui.scale", StringComparison
+                    .Ordinal))];
 
-            await Assert.That(reopened.Settings.View(SettingScopeId.Profile).GetEnumSetting("ui.scale")?.Value).IsEqualTo(100UL).Because(damaged);
+            await Assert.That(reopened.Settings.View(SettingScopeId.Profile).GetEnumSetting("ui.scale")?.Value).IsEqualTo(100UL)
+                .Because(damaged);
             await Assert.That(warnings.Length).IsEqualTo(1).Because(damaged);
         }
     }

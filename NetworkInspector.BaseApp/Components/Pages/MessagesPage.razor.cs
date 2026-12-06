@@ -1,22 +1,37 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Pages;
 
-/// <summary>The base page Messages: the message list newest first by arrival as an entry list (a repeat raises count and latest
-/// arrival in place), one entry per message with its type as stripe and word, the text over its source, the instance badge, the mark
-/// <c>new</c> of a message that arrived again after a delete, the count and <c>first · latest</c>, and More with Copy and Delete; a hint
-/// line, Copy all, and Clear all in two presses in the head; every field of the selected message with its exception and stack trace in a
-/// panel at the bottom (<see cref="DetailsPanel{TItem}"/>: Enter, a double click, the Details tool, or Details in the row menu opens it);
-/// the note of entries the ring removed, and the seen mark that clears the menu badge; a narrow bar above the hint narrows the list by
-/// a literal text (text, source, exception) and by chips with counts (type, source, instance), shows how many entries it hides, and
-/// says so when it hides every entry. Each entry stands for the subject <c>message:{id}</c>: its menu holds the actions that the
+/// <summary>The base page Messages: the message list newest first by arrival as an entry list (a repeat raises count
+/// and latest
+/// arrival in place), one entry per message with its type as stripe and word, the text over its source, the instance
+/// badge, the mark
+/// <c>new</c> of a message that arrived again after a delete, the count and <c>first · latest</c>, and More with Copy
+/// and Delete; a hint
+/// line, Copy all, and Clear all in two presses in the head; every field of the selected message with its exception and
+/// stack trace in a
+/// panel at the bottom (<see cref="DetailsPanel{TItem}"/>: Enter, a double click, the Details tool, or Details in the
+/// row menu opens it);
+/// the note of entries the ring removed, and the seen mark that clears the menu badge; a narrow bar above the hint
+/// narrows the list by
+/// a literal text (text, source, exception) and by chips with counts (type, source, instance), shows how many entries
+/// it hides, and
+/// says so when it hides every entry. Each entry stands for the subject <c>message:{id}</c>: its menu holds the actions
+/// that the
 /// application and plugins define for messages.</summary>
-/// <remarks>Perf: the rows come from an O(1) view of the message ring (<see cref="MessageRowSource"/>), so a flood costs the shown
-/// rows; a narrowing costs one scan of the ring per change of the list or of the narrowing (<see cref="MessageRowSource.Refresh"/>);
-/// one coalescer turns any message rate into at most ten refreshes per second, a timer adds one refresh signal every half second
-/// while the window is visible (the hub notifies a repeat only at the powers of two, so a count would otherwise stay behind), and the
-/// seen mark runs at most once per second. Every action is a command with origin Ui (<c>messages.delete</c>, <c>messages.clear</c>,
-/// <c>messages.markSeen</c>). Render mode: its parent's (Interactive Server in the shell). Not thread-safe: the renderer calls it on the
+/// <remarks>Perf: the rows come from an O(1) view of the message ring (<see cref="MessageRowSource"/>), so a flood
+/// costs the shown
+/// rows; a narrowing costs one scan of the ring per change of the list or of the narrowing
+/// (<see cref="MessageRowSource.Refresh"/>);
+/// one coalescer turns any message rate into at most ten refreshes per second, a timer adds one refresh signal every
+/// half second
+/// while the window is visible (the hub notifies a repeat only at the powers of two, so a count would otherwise stay
+/// behind), and the
+/// seen mark runs at most once per second. Every action is a command with origin Ui (<c>messages.delete</c>,
+/// <c>messages.clear</c>,
+/// <c>messages.markSeen</c>). Render mode: its parent's (Interactive Server in the shell). Not thread-safe: the
+/// renderer calls it on the
 /// window's dispatcher; only the refresh timer runs on a pool thread and touches nothing but the coalescer.
 /// Architecture: docs/architecture.md § BaseApp (Base page flows). Sync: README § Base pages (Messages).</remarks>
 public partial class MessagesPage : IDisposable
@@ -51,7 +66,8 @@ public partial class MessagesPage : IDisposable
     [Inject]
     private ITexts<BaseTexts> _Texts { get; set; } = null!;
 
-    /// <summary>The window's appearance (re-render on a language change; the language of the instance names in the details).</summary>
+    /// <summary>The window's appearance (re-render on a language change; the language of the instance names in the
+    /// details).</summary>
     [CascadingParameter]
     private ShellView? _View { get; set; }
 
@@ -70,7 +86,8 @@ public partial class MessagesPage : IDisposable
     /// <summary>The entry list (Details in an entry's menu selects its row through it).</summary>
     private EntryList<MessageEntry>? _List;
 
-    /// <summary>Whether the selected entry left the list (deleted by anyone, removed by the ring) while it was selected; the open panel
+    /// <summary>Whether the selected entry left the list (deleted by anyone, removed by the ring) while it was
+    /// selected; the open panel
     /// then says so instead of showing another entry. Cleared by the next selection or open.</summary>
     private bool _SelectedGone;
 
@@ -87,9 +104,12 @@ public partial class MessagesPage : IDisposable
     private readonly CancellationTokenSource _Stop = new();
 
     /// <summary>The token of <see cref="_Stop"/>, taken once at construction.</summary>
-    /// <remarks>Why: a refresh can still arrive after <see cref="Dispose"/> (a coalescer timer callback already running when it is
-    /// disposed), and <see cref="CancellationTokenSource.Token"/> throws on a disposed source, which would fault an unawaited task.
-    /// The copy stays readable after the dispose, and Dispose cancels before it disposes, so every later wait ends as cancelled.</remarks>
+    /// <remarks>Why: a refresh can still arrive after <see cref="Dispose"/> (a coalescer timer callback already running
+    /// when it is
+    /// disposed), and <see cref="CancellationTokenSource.Token"/> throws on a disposed source, which would fault an
+    /// unawaited task.
+    /// The copy stays readable after the dispose, and Dispose cancels before it disposes, so every later wait ends as
+    /// cancelled.</remarks>
     private readonly CancellationToken _StopToken;
 
     /// <summary>Creates the page and takes the stop token.</summary>
@@ -103,10 +123,12 @@ public partial class MessagesPage : IDisposable
 
     /// <summary>The ceiling of <c>messages.entries</c> for the removed note.</summary>
     private long _Keep =>
-        _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.MessagesEntries.Key)!.Ceiling; // Non-null: core limit.
+        _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.MessagesEntries.Key)!
+            .Ceiling; // Non-null: core limit.
 
     /// <inheritdoc/>
-    /// <remarks>Disarms Clear all, so an armed clear never waits on a page shown again later, and stops the refresh timer, the
+    /// <remarks>Disarms Clear all, so an armed clear never waits on a page shown again later, and stops the refresh
+    /// timer, the
     /// trailing wait, and the hub subscription.</remarks>
     public void Dispose()
     {
@@ -121,7 +143,8 @@ public partial class MessagesPage : IDisposable
     /// <inheritdoc/>
     protected override void OnInitialized()
     {
-        // The first scan counts the chips before the first render, so the narrow bar's restore finds the values it may keep.
+        // The first scan counts the chips before the first render, so the narrow bar's restore finds the values it may
+        // keep.
         _Source = new MessageRowSource(_Composition.Messages);
         _Source.Refresh();
 
@@ -137,7 +160,8 @@ public partial class MessagesPage : IDisposable
             return;
         }
 
-        _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnRefreshAsync), 10, _Session, _Composition.Messages);
+        _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnRefreshAsync), 10, _Session,
+            _Composition.Messages);
         _Composition.Messages.Changed += _OnChanged;
         _ = _KeepCountsCurrentAsync(_StopToken);
         await _MarkSeenAsync().ConfigureAwait(true);
@@ -147,15 +171,21 @@ public partial class MessagesPage : IDisposable
 
     #region Top row
 
-    /// <summary>The top row's tools, built per render in the window language: Details opens or closes the details of the selected
-    /// entry; Copy all copies every message, one line each; Clear all clears every message in two presses (and Cancel while it is
-    /// armed). Copy all and Clear all are disabled with <c>No messages</c> while the list is empty. Both act on every message, also
-    /// while a narrowing hides some, so they count the rows before the narrowing (<see cref="MessageRowSource.Total"/>). Sync: the UI
+    /// <summary>The top row's tools, built per render in the window language: Details opens or closes the details of
+    /// the selected
+    /// entry; Copy all copies every message, one line each; Clear all clears every message in two presses (and Cancel
+    /// while it is
+    /// armed). Copy all and Clear all are disabled with <c>No messages</c> while the list is empty. Both act on every
+    /// message, also
+    /// while a narrowing hides some, so they count the rows before the narrowing
+    /// (<see cref="MessageRowSource.Total"/>).
+    /// Sync: the UI
     /// tests (data-tool=details, messages-copy-all, messages-clear, messages-clear-cancel).</summary>
     private IReadOnlyList<Tool> _Tools =>
     [
         DetailsPageRules.DetailsTool(_T, _DetailsOpen, _Selected is not null, _ToggleDetailsAsync),
-        new("messages-copy-all", _T.CopyAllMessages, Icons.Copy, _T.CopyAllMessagesTip, _CopyAllAsync, state: () => _Disabled(_EmptyReason)),
+        new("messages-copy-all", _T.CopyAllMessages, Icons.Copy, _T.CopyAllMessagesTip, _CopyAllAsync, state: () => _Disabled(
+            _EmptyReason)),
         .. _Clear.Tools(_Source.Total),
     ];
 
@@ -172,7 +202,8 @@ public partial class MessagesPage : IDisposable
     /// <summary>The two-press Clear all of the texts it was built with, or null before the first render.</summary>
     private (BaseTexts Texts, ArmedClear Clear)? _ClearState;
 
-    /// <summary>The two-press Clear all in the window language; a language change builds a new one, which starts disarmed (its texts
+    /// <summary>The two-press Clear all in the window language; a language change builds a new one, which starts
+    /// disarmed (its texts
     /// are taken at construction).</summary>
     private ArmedClear _Clear
     {
@@ -190,7 +221,8 @@ public partial class MessagesPage : IDisposable
         }
     }
 
-    /// <summary>The second press of Clear all: clears every entry with <c>messages.clear</c> (confirmed by the two presses, so no popup)
+    /// <summary>The second press of Clear all: clears every entry with <c>messages.clear</c> (confirmed by the two
+    /// presses, so no popup)
     /// and drops the selection.</summary>
     /// <returns>A task.</returns>
     private async Task _ClearNowAsync()
@@ -199,7 +231,8 @@ public partial class MessagesPage : IDisposable
         _Selected = null;
     }
 
-    /// <summary>Copy all: every message of the current view, newest first, one copy line each, in one clipboard write; a toast names
+    /// <summary>Copy all: every message of the current view, newest first, one copy line each, in one clipboard write;
+    /// a toast names
     /// how many lines were copied, or that the browser refused.</summary>
     /// <returns>A task.</returns>
     private async Task _CopyAllAsync()
@@ -211,22 +244,30 @@ public partial class MessagesPage : IDisposable
         }
 
         bool copied = await _Script.CopyTextAsync(text).ConfigureAwait(true);
-        _Toasts.Show(copied ? _T.CopiedLines(lines) : _T.ClipboardWriteFailed, copied ? ToastKind.Success : ToastKind.Warning);
+        _Toasts.Show(copied
+            ? _T.CopiedLines(lines)
+            : _T.ClipboardWriteFailed, copied
+            ? ToastKind.Success
+            : ToastKind.Warning);
     }
 
     /// <summary>The rows read per step of <see cref="CopyAllOf"/>.</summary>
     private const int _CopyChunk = 256;
 
-    /// <summary>The text of Copy all: the copy line of every row of <paramref name="view"/>, newest first, joined by <c>\n</c>.</summary>
+    /// <summary>The text of Copy all: the copy line of every row of <paramref name="view"/>, newest first, joined by
+    /// <c>\n</c>.</summary>
     /// <param name="view">The view to copy.</param>
     /// <param name="t">The texts of the window language (the type words).</param>
     /// <param name="zone">The display zone of the times.</param>
     /// <param name="lines">The number of lines in the text; 0 for an empty view.</param>
     /// <returns>The text; empty for an empty view.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="t"/> or <paramref name="zone"/> is null.</exception>
-    /// <remarks>Cost: one pass over the view in reads of <see cref="_CopyChunk"/> rows into one reused buffer, so the entries of one
-    /// step are the only ones alive besides the text. The read stops at the first row the ring overwrote since the view was taken, as
-    /// <see cref="MessageView.Read"/> does. The text grows with the list (at most <c>messages.entries</c> lines, each text at most
+    /// <remarks>Cost: one pass over the view in reads of <see cref="_CopyChunk"/> rows into one reused buffer, so the
+    /// entries of one
+    /// step are the only ones alive besides the text. The read stops at the first row the ring overwrote since the view
+    /// was taken, as
+    /// <see cref="MessageView.Read"/> does. The text grows with the list (at most <c>messages.entries</c> lines, each
+    /// text at most
     /// <c>messages.textSize</c>): the person asked for all of it.</remarks>
     internal static string CopyAllOf(MessageView view, BaseTexts t, TimeZoneInfo zone, out long lines)
     {
@@ -237,7 +278,8 @@ public partial class MessagesPage : IDisposable
         long row = 0;
         while (row < view.Count)
         {
-            // A read that returns nothing reached a row the ring replaced since the view was taken: the rest is gone too.
+            // A read that returns nothing reached a row the ring replaced since the view was taken: the rest is gone
+            // too.
             int read = view.Read(row, chunk);
             if (read == 0)
             {
@@ -265,15 +307,20 @@ public partial class MessagesPage : IDisposable
 
     #region Entries
 
-    /// <summary>The fact tooltips and names of the list in the language they were built in: no tooltip on the count (its name
-    /// <c>Count</c> is its tooltip), <c>First · latest arrival</c> on the arrivals; the names <c>Count</c> and <c>First · latest</c>;
+    /// <summary>The fact tooltips and names of the list in the language they were built in: no tooltip on the count
+    /// (its name
+    /// <c>Count</c> is its tooltip), <c>First · latest arrival</c> on the arrivals; the names <c>Count</c> and
+    /// <c>First · latest</c>;
     /// the table with the headings <c>Type</c> and <c>Message</c>.</summary>
-    private (BaseTexts Texts, IReadOnlyList<string?> Tips, IReadOnlyList<string> Names, EntryTable Table)? _FactTextsState;
+    private (BaseTexts Texts, IReadOnlyList<string?> Tips, IReadOnlyList<string> Names,
+        EntryTable Table)? _FactTextsState;
 
-    /// <summary>The fact tooltips, names, and table in the window language; the same instances until the language changes, so the list
+    /// <summary>The fact tooltips, names, and table in the window language; the same instances until the language
+    /// changes, so the list
     /// builds its root attribute and its column style once per language (<see cref="EntryList{TItem}.FactTips"/>,
     /// <see cref="EntryList{TItem}.FactNames"/>, <see cref="EntryList{TItem}.Table"/>).</summary>
-    /// <remarks>The state column is titled <c>Type</c>, because a message's state word is its type. The widths in rem: the count 5,
+    /// <remarks>The state column is titled <c>Type</c>, because a message's state word is its type. The widths in rem:
+    /// the count 5,
     /// the two arrival times 11. Sync: the fact order of <see cref="EntryOf"/> (count, arrivals).</remarks>
     private (BaseTexts Texts, IReadOnlyList<string?> Tips, IReadOnlyList<string> Names, EntryTable Table) _FactTexts
     {
@@ -282,7 +329,8 @@ public partial class MessagesPage : IDisposable
             BaseTexts t = _T;
             if (_FactTextsState is not { } state || !ReferenceEquals(state.Texts, t))
             {
-                state = (t, [null, t.ArrivalTip], [t.FactNameCount, t.FactNameArrivals], new EntryTable(t.Column("type"), t.Column("message"), [5, 11]));
+                state = (t, [null, t.ArrivalTip], [t.FactNameCount, t.FactNameArrivals], new EntryTable(t.Column("type"), t
+                    .Column("message"), [5, 11]));
                 _FactTextsState = state;
             }
 
@@ -290,7 +338,8 @@ public partial class MessagesPage : IDisposable
         }
     }
 
-    /// <summary>The table form of the list in the window language (<see cref="_FactTexts"/>): Type, Message, Count, First · latest.</summary>
+    /// <summary>The table form of the list in the window language (<see cref="_FactTexts"/>): Type, Message, Count,
+    /// First · latest.</summary>
     private EntryTable _Table => _FactTexts.Table;
 
     /// <summary>The fact tooltips in the window language (<see cref="_FactTexts"/>).</summary>
@@ -299,14 +348,17 @@ public partial class MessagesPage : IDisposable
     /// <summary>The fact names in the window language (<see cref="_FactTexts"/>).</summary>
     private IReadOnlyList<string> _FactNames => _FactTexts.Names;
 
-    /// <summary>What an entry shows, without tools: its actions (the list's Copy, Delete, Details) live in its row menu only, which its
+    /// <summary>What an entry shows, without tools: its actions (the list's Copy, Delete, Details) live in its row menu
+    /// only, which its
     /// More opens (<see cref="RowMenuOf"/>).</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The entry's view.</returns>
     /// <remarks>Perf: called by the list once per rendered row and render; no tool is built per row.</remarks>
-    private EntryView _EntryOf(MessageEntry entry) => EntryOf(entry, _T, _Zone.Zone, [], TimeProvider.System.GetUtcNow());
+    private EntryView _EntryOf(MessageEntry entry) => EntryOf(entry, _T, _Zone.Zone, [], TimeProvider.System
+        .GetUtcNow());
 
-    /// <summary>What an entry shows: its tone and type word, the text over the source, the instance badge, the mark <c>new</c> of an
+    /// <summary>What an entry shows: its tone and type word, the text over the source, the instance badge, the mark
+    /// <c>new</c> of an
     /// entry that returned after a delete, the count and the arrivals as facts, and the given tools.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="t">The texts of the window language.</param>
@@ -316,9 +368,12 @@ public partial class MessagesPage : IDisposable
     /// (<see cref="DisplayFormat.TimeOfDayOrFull"/>); null shows date and time.</param>
     /// <returns>The view.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <remarks>A text of only white space shows <see cref="DetailsField.Absent"/> as its main line, because an entry needs a
-    /// readable main line (the hub accepts any text). An instance text that is no <c>kind:instance</c> shows no badge.</remarks>
-    internal static EntryView EntryOf(MessageEntry entry, BaseTexts t, TimeZoneInfo zone, IReadOnlyList<Tool> tools, DateTimeOffset? now = null)
+    /// <remarks>A text of only white space shows <see cref="DetailsField.Absent"/> as its main line, because an entry
+    /// needs a
+    /// readable main line (the hub accepts any text). An instance text that is no <c>kind:instance</c> shows no
+    /// badge.</remarks>
+    internal static EntryView EntryOf(MessageEntry entry, BaseTexts t, TimeZoneInfo zone, IReadOnlyList<Tool> tools,
+        DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(t);
@@ -334,7 +389,8 @@ public partial class MessagesPage : IDisposable
             ? t.ReturnedMarkTip
             : null;
         return new EntryView(ToneOf(entry.Type), _TypeWordOf(t, entry.Type), title, entry.Source,
-            [DisplayFormat.Count(entry.Count), ArrivalOf(entry, zone, now)], tools, InstanceOf(entry.Instance), mark, markTip);
+            [DisplayFormat.Count(entry.Count), ArrivalOf(entry, zone, now)], tools, InstanceOf(entry.Instance), mark,
+                markTip);
     }
 
     /// <summary>The tone of a type: Error is failed, Warning is warning, Info is info.</summary>
@@ -347,14 +403,18 @@ public partial class MessagesPage : IDisposable
         _ => EntryTone.Info,
     };
 
-    /// <summary>The arrival fact of an entry: the first arrival alone when it is the latest too, else <c>first · latest</c>; each
-    /// time of the current local day as its time of day only (<c>19:10:58 · 19:10:59</c>), an older one with its date.</summary>
+    /// <summary>The arrival fact of an entry: the first arrival alone when it is the latest too, else
+    /// <c>first · latest</c>; each
+    /// time of the current local day as its time of day only (<c>19:10:58 · 19:10:59</c>), an older one with its
+    /// date.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="zone">The display zone.</param>
-    /// <param name="now">The current instant that decides the current local day; null shows every time with its date.</param>
+    /// <param name="now">The current instant that decides the current local day; null shows every time with its
+    /// date.</param>
     /// <returns>The text.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <remarks>The instants are compared, not their shown texts: two arrivals within the same second still show both times, so a
+    /// <remarks>The instants are compared, not their shown texts: two arrivals within the same second still show both
+    /// times, so a
     /// repeated message never looks like a single one. The details and the copy lines keep date and time.</remarks>
     internal static string ArrivalOf(MessageEntry entry, TimeZoneInfo zone, DateTimeOffset? now = null)
     {
@@ -394,7 +454,8 @@ public partial class MessagesPage : IDisposable
     /// <returns>The id as invariant text.</returns>
     internal static string KeyOf(MessageEntry entry) => entry.Id.Value.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The copy line of an entry in the window language (the list's Copy, which the entry's menu offers).</summary>
+    /// <summary>The copy line of an entry in the window language (the list's Copy, which the entry's menu
+    /// offers).</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The line.</returns>
     private string _CopyLine(MessageEntry entry) => CopyLineOf(entry, _T, _Zone.Zone);
@@ -410,17 +471,20 @@ public partial class MessagesPage : IDisposable
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(t);
         ArgumentNullException.ThrowIfNull(zone);
-        return string.Join('\t', _TypeWordOf(t, entry.Type), DisplayFormat.Count(entry.Count), DisplayFormat.Time(entry.First, zone),
+        return string.Join('\t', _TypeWordOf(t, entry.Type), DisplayFormat.Count(entry.Count), DisplayFormat.Time(entry
+            .First, zone),
             DisplayFormat.Time(entry.Last, zone), entry.Source, entry.Text);
     }
 
-    /// <summary>Delete in the entry's menu: <c>messages.delete</c>; a deleted entry is no longer the selected one, and a toast says that
+    /// <summary>Delete in the entry's menu: <c>messages.delete</c>; a deleted entry is no longer the selected one, and
+    /// a toast says that
     /// the next equal message starts a new entry (a refusal shows its own sentence instead).</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>A task.</returns>
     private async ValueTask _DeleteEntryAsync(MessageEntry entry)
     {
-        JsonCommandAnswer answer = await _Commands.RunAsync(MessageCommands.Delete.Name, JsonSerializer.Serialize(new { id = entry.Id.Value }))
+        JsonCommandAnswer answer = await _Commands.RunAsync(MessageCommands.Delete.Name, JsonSerializer.Serialize(
+            new { id = entry.Id.Value }))
             .ConfigureAwait(true);
         if (!answer.Ok)
         {
@@ -439,13 +503,19 @@ public partial class MessagesPage : IDisposable
 
     #region Narrowing
 
-    /// <summary>The facet id of the type chips. Sync: the UI tests (NarrowingTests, <c>data-facet='type'</c>).</summary>
+    /// <summary>
+    /// The facet id of the type chips. Sync: the UI tests (NarrowingTests, <c>data-facet='type'</c>).
+    /// </summary>
     internal const string TypeFacet = "type";
 
-    /// <summary>The facet id of the source chips. Sync: the UI tests (NarrowingTests, <c>data-facet='source'</c>).</summary>
+    /// <summary>
+    /// The facet id of the source chips. Sync: the UI tests (NarrowingTests, <c>data-facet='source'</c>).
+    /// </summary>
     internal const string SourceFacet = "source";
 
-    /// <summary>The facet id of the instance chips. Sync: the UI tests (NarrowingTests, <c>data-facet='instance'</c>).</summary>
+    /// <summary>
+    /// The facet id of the instance chips. Sync: the UI tests (NarrowingTests, <c>data-facet='instance'</c>).
+    /// </summary>
     internal const string InstanceFacet = "instance";
 
     /// <summary>The types in the order of their chips.</summary>
@@ -454,12 +524,15 @@ public partial class MessagesPage : IDisposable
     /// <summary>The narrowing of the bar now; empty until the bar restored the window's narrowing.</summary>
     private NarrowState _Narrow = NarrowState.Empty;
 
-    /// <summary>The chips of the last build and what they were built from: the texts, the source's scan, the narrowing, and the three
+    /// <summary>The chips of the last build and what they were built from: the texts, the source's scan, the narrowing,
+    /// and the three
     /// type counts (without a narrowing they follow the hub between scans).</summary>
-    private (BaseTexts Texts, long Scans, NarrowState Narrow, long Errors, long Warnings, long Infos, IReadOnlyList<NarrowFacet> Facets)?
+    private (BaseTexts Texts, long Scans, NarrowState Narrow, long Errors, long Warnings, long Infos,
+        IReadOnlyList<NarrowFacet> Facets)?
         _FacetsState;
 
-    /// <summary>The narrow bar's chip groups with their counts, in the window language; the same list until a scan, the narrowing, a
+    /// <summary>The narrow bar's chip groups with their counts, in the window language; the same list until a scan, the
+    /// narrowing, a
     /// type count, or the language changes, so the bar renders its chips again only then.</summary>
     private IReadOnlyList<NarrowFacet> _Facets
     {
@@ -470,7 +543,8 @@ public partial class MessagesPage : IDisposable
             long warnings = _Source.TypeCount(MessageType.Warning);
             long infos = _Source.TypeCount(MessageType.Info);
             if (_FacetsState is { } state && ReferenceEquals(state.Texts, t) && state.Scans == _Source.Scans
-                && ReferenceEquals(state.Narrow, _Narrow) && state.Errors == errors && state.Warnings == warnings && state.Infos == infos)
+                && ReferenceEquals(state.Narrow, _Narrow) && state.Errors == errors && state.Warnings == warnings
+                    && state.Infos == infos)
             {
                 return state.Facets;
             }
@@ -481,12 +555,14 @@ public partial class MessagesPage : IDisposable
         }
     }
 
-    /// <summary>The empty sentence of the list: how to clear the filter while it hides every entry, else what appears there.</summary>
+    /// <summary>The empty sentence of the list: how to clear the filter while it hides every entry, else what appears
+    /// there.</summary>
     private string _EmptyText => _Source.IsNarrowed && _Source.Total > 0
         ? _T.NoMatch(_T.MessagesWord)
         : _T.MessagesEmpty;
 
-    /// <summary>The narrow bar changed (or restored the window's narrowing): the rows narrow at once; the chips follow with the
+    /// <summary>The narrow bar changed (or restored the window's narrowing): the rows narrow at once; the chips follow
+    /// with the
     /// render the callback starts.</summary>
     /// <param name="state">The narrowing of the bar.</param>
     /// <returns>A completed task.</returns>
@@ -497,7 +573,8 @@ public partial class MessagesPage : IDisposable
         return Task.CompletedTask;
     }
 
-    /// <summary>The filter of the rows for a state of the bar: its matcher (built once by the bar), its pressed types, and its one pressed source and
+    /// <summary>The filter of the rows for a state of the bar: its matcher (built once by the bar), its pressed types,
+    /// and its one pressed source and
     /// instance.</summary>
     /// <param name="state">The bar's state.</param>
     /// <returns>The narrowing; <see cref="MessageNarrowing.IsEmpty"/> for an empty state.</returns>
@@ -515,7 +592,8 @@ public partial class MessagesPage : IDisposable
             }
         }
 
-        return new MessageNarrowing(state.Matcher, types, _PickedOf(state, SourceFacet), _PickedOf(state, InstanceFacet));
+        return new MessageNarrowing(state.Matcher, types, _PickedOf(state, SourceFacet), _PickedOf(state,
+            InstanceFacet));
     }
 
     /// <summary>The pressed value of a single-choice facet.</summary>
@@ -535,7 +613,8 @@ public partial class MessagesPage : IDisposable
         return null;
     }
 
-    /// <summary>The chip value of a type (<c>error</c>, <c>warning</c>, <c>info</c>), the lower-case name its word is looked up by.</summary>
+    /// <summary>The chip value of a type (<c>error</c>, <c>warning</c>, <c>info</c>), the lower-case name its word is
+    /// looked up by.</summary>
     /// <param name="type">The type.</param>
     /// <returns>The value.</returns>
     private static string _TypeValueOf(MessageType type) => type switch
@@ -545,18 +624,24 @@ public partial class MessagesPage : IDisposable
         _ => "info",
     };
 
-    /// <summary>The chip groups of the bar: type (Error, Warning, Info, several at once), source and instance (one at a time, each value
-    /// of the list in ordinal order), each chip with the count of its entries that pass every other narrowing.</summary>
+    /// <summary>The chip groups of the bar: type (Error, Warning, Info, several at once), source and instance (one at a
+    /// time, each value
+    /// of the list in ordinal order), each chip with the count of its entries that pass every other
+    /// narrowing.</summary>
     /// <param name="source">The rows after a refresh (their chip counts).</param>
-    /// <param name="narrow">The bar's narrowing: a pressed source or instance the list no longer holds stays as a chip with 0, so it can
+    /// <param name="narrow">The bar's narrowing: a pressed source or instance the list no longer holds stays as a chip
+    /// with 0, so it can
     /// be released.</param>
     /// <param name="t">The texts of the window language.</param>
     /// <param name="instanceLabel">The label of an instance text.</param>
     /// <returns>The groups; the source and instance groups only when they have a chip.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <remarks>An empty source or instance gets no chip (a chip's value is never empty); a label of only white space shows
-    /// <see cref="DetailsField.Absent"/>. Cost: O(v log v) for v distinct sources and instances, once per scan or change.</remarks>
-    internal static IReadOnlyList<NarrowFacet> FacetsOf(MessageRowSource source, NarrowState narrow, BaseTexts t, Func<string, string> instanceLabel)
+    /// <remarks>An empty source or instance gets no chip (a chip's value is never empty); a label of only white space
+    /// shows
+    /// <see cref="DetailsField.Absent"/>. Cost: O(v log v) for v distinct sources and instances, once per scan or
+    /// change.</remarks>
+    internal static IReadOnlyList<NarrowFacet> FacetsOf(MessageRowSource source, NarrowState narrow, BaseTexts t,
+        Func<string, string> instanceLabel)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(narrow);
@@ -585,13 +670,15 @@ public partial class MessagesPage : IDisposable
         return facets;
     }
 
-    /// <summary>The chips of a single-choice facet: every counted value and the pressed one, in ordinal order.</summary>
+    /// <summary>The chips of a single-choice facet: every counted value and the pressed one, in ordinal
+    /// order.</summary>
     /// <param name="counts">The counts per value of the last scan.</param>
     /// <param name="narrow">The bar's narrowing.</param>
     /// <param name="facet">The facet id.</param>
     /// <param name="label">The label of a value.</param>
     /// <returns>The chips; an empty value has none.</returns>
-    private static List<NarrowChoice> _ChoicesOf(IReadOnlyDictionary<string, long> counts, NarrowState narrow, string facet,
+    private static List<NarrowChoice> _ChoicesOf(IReadOnlyDictionary<string, long> counts, NarrowState narrow,
+        string facet,
         Func<string, string> label)
     {
         List<NarrowChoice> choices = new(counts.Count + 1);
@@ -619,7 +706,8 @@ public partial class MessagesPage : IDisposable
         ? DetailsField.Absent
         : label;
 
-    /// <summary>The label of an instance chip: the instance as its badge's tooltip names it in the window language, or the stored text
+    /// <summary>The label of an instance chip: the instance as its badge's tooltip names it in the window language, or
+    /// the stored text
     /// when it is no <c>kind:instance</c>.</summary>
     /// <param name="instance">The instance text.</param>
     /// <returns>The label.</returns>
@@ -640,17 +728,22 @@ public partial class MessagesPage : IDisposable
 
     #region Refresh and seen mark
 
-    /// <summary>The period of the refresh signal that keeps counts current: half a second, so a count shows within one second of its
+    /// <summary>The period of the refresh signal that keeps counts current: half a second, so a count shows within one
+    /// second of its
     /// last arrival even with the coalescer's interval and a render on top.</summary>
     private static readonly TimeSpan _CurrentPeriod = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Signals one refresh per period while the window is visible, until the page goes away.</summary>
     /// <param name="cancellationToken">Ends the loop (the page's dispose).</param>
     /// <returns>A task that never faults.</returns>
-    /// <remarks>Why: the hub notifies a repeat only at the powers of two (the repeat path stays free of events), so between two powers
-    /// a count would stay behind while the entry is shown. Perf: a signal costs nothing while nothing is shown (a hidden window sends
-    /// none) and a refresh reads only the shown rows; the coalescer still caps the page at ten refreshes per second. Thread safety: runs
-    /// on a pool thread and touches only <see cref="ShellSession.Visible"/> (volatile) and the thread-safe coalescer.</remarks>
+    /// <remarks>Why: the hub notifies a repeat only at the powers of two (the repeat path stays free of events), so
+    /// between two powers
+    /// a count would stay behind while the entry is shown. Perf: a signal costs nothing while nothing is shown (a
+    /// hidden window sends
+    /// none) and a refresh reads only the shown rows; the coalescer still caps the page at ten refreshes per second.
+    /// Thread safety: runs
+    /// on a pool thread and touches only <see cref="ShellSession.Visible"/> (volatile) and the thread-safe
+    /// coalescer.</remarks>
     private async Task _KeepCountsCurrentAsync(CancellationToken cancellationToken)
     {
         using PeriodicTimer timer = new(_CurrentPeriod, TimeProvider.System);
@@ -675,9 +768,11 @@ public partial class MessagesPage : IDisposable
     /// <param name="args">The event.</param>
     private void _OnChanged(object? sender, EventArgs args) => _Refresh?.Signal();
 
-    /// <summary>Takes a new view, follows the selected entry (an entry that left the list is gone), and marks the messages seen.</summary>
+    /// <summary>Takes a new view, follows the selected entry (an entry that left the list is gone), and marks the
+    /// messages seen.</summary>
     /// <returns>A task.</returns>
-    /// <remarks>A refresh that arrives after <see cref="Dispose"/> does nothing: the page is gone, and a seen mark then would mark
+    /// <remarks>A refresh that arrives after <see cref="Dispose"/> does nothing: the page is gone, and a seen mark then
+    /// would mark
     /// messages seen that no one looks at.</remarks>
     private async Task _OnRefreshAsync()
     {
@@ -701,9 +796,14 @@ public partial class MessagesPage : IDisposable
         }
     }
 
-    /// <summary>Runs <c>messages.markSeen</c> at most once per second while the page shows in a visible window; a throttled mark
-    /// schedules one trailing refresh at the end of the second, so the last Warning of a burst is marked seen too.</summary>
-    /// <remarks>Sync: UiParityTests (NetworkInspector.BaseApp.UiTest) leaves this mark out of the commands it attributes to a control.</remarks>
+    /// <summary>Runs <c>messages.markSeen</c> at most once per second while the page shows in a visible window; a
+    /// throttled mark
+    /// schedules one trailing refresh at the end of the second, so the last Warning of a burst is marked seen
+    /// too.</summary>
+    /// <remarks>
+    /// Sync: UiParityTests (NetworkInspector.BaseApp.UiTest) leaves this mark out of the commands it attributes to a
+    /// control.
+    /// </remarks>
     /// <returns>A task.</returns>
     private async Task _MarkSeenAsync()
     {
@@ -728,7 +828,8 @@ public partial class MessagesPage : IDisposable
         _ = await _Commands.RunAsync(MessageCommands.MarkSeen.Name, toastOnRefusal: false).ConfigureAwait(true);
     }
 
-    /// <summary>Waits out the rest of the second, then signals one refresh (which marks again while entries are unseen).</summary>
+    /// <summary>Waits out the rest of the second, then signals one refresh (which marks again while entries are
+    /// unseen).</summary>
     /// <param name="wait">The rest of the second.</param>
     /// <returns>A task that never faults.</returns>
     private async Task _TrailAsync(TimeSpan wait)
@@ -752,8 +853,10 @@ public partial class MessagesPage : IDisposable
     /// <summary>The entry of an id in the message list now, or null when it is gone.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The entry now.</returns>
-    /// <remarks>Finds and reads in one view of the hub, not in the page's rows: an entry the narrowing hides is still in the list, so
-    /// it is not gone (the list drops its selection; the panel then shows no entry rather than a gone sentence).</remarks>
+    /// <remarks>Finds and reads in one view of the hub, not in the page's rows: an entry the narrowing hides is still
+    /// in the list, so
+    /// it is not gone (the list drops its selection; the panel then shows no entry rather than a gone
+    /// sentence).</remarks>
     private MessageEntry? _Reread(MessageEntry entry)
     {
         MessageView view = _Composition.Messages.View();
@@ -768,8 +871,10 @@ public partial class MessagesPage : IDisposable
             : null;
     }
 
-    /// <summary>The selection changed: the active row becomes the selected entry; no active row keeps a gone mark (the list drops the
-    /// selection of an entry that left it, after the refresh marked it gone) and marks a selected entry gone that left the list.</summary>
+    /// <summary>The selection changed: the active row becomes the selected entry; no active row keeps a gone mark (the
+    /// list drops the
+    /// selection of an entry that left it, after the refresh marked it gone) and marks a selected entry gone that left
+    /// the list.</summary>
     /// <param name="selection">The selection.</param>
     /// <returns>A task.</returns>
     private async Task _OnSelectionAsync(ListSelection selection)
@@ -792,7 +897,8 @@ public partial class MessagesPage : IDisposable
     /// entry's row as a click does, the selection renders, then the open runs for it.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>A task.</returns>
-    /// <remarks>An entry the list no longer shows (deleted between the render and the press) keeps the list's selection as it was;
+    /// <remarks>An entry the list no longer shows (deleted between the render and the press) keeps the list's selection
+    /// as it was;
     /// the panel still opens for the pressed entry, as the press asked.</remarks>
     private async ValueTask _OpenDetailsOfAsync(MessageEntry entry)
     {
@@ -827,9 +933,11 @@ public partial class MessagesPage : IDisposable
     /// <param name="open">Whether the panel is open now.</param>
     private void _OnDetailsOpenChanged(bool open) => _DetailsOpen = open;
 
-    /// <summary>The instance of an entry for its details, as its badge's tooltip names it in the window language.</summary>
+    /// <summary>The instance of an entry for its details, as its badge's tooltip names it in the window
+    /// language.</summary>
     /// <param name="entry">The entry.</param>
-    /// <returns><c>{kind name} {id} · {name}</c> (<c>{kind name} {id}</c> once the instance ended), the stored text when it is no
+    /// <returns><c>{kind name} {id} · {name}</c> (<c>{kind name} {id}</c> once the instance ended), the stored text
+    /// when it is no
     /// <c>kind:instance</c>, or null without an instance.</returns>
     private string? _InstanceText(MessageEntry entry)
     {
@@ -844,16 +952,20 @@ public partial class MessagesPage : IDisposable
         return InstanceBadge.TipOf(_Composition, _View?.Language ?? "en", instance, face);
     }
 
-    /// <summary>Every field of an entry for its details: type, count, first, last, source, instance, text, exception, and stack trace
+    /// <summary>Every field of an entry for its details: type, count, first, last, source, instance, text, exception,
+    /// and stack trace
     /// (the text, the exception, and the stack trace as preformatted text, so their lines stay).</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="t">The texts of the window language.</param>
     /// <param name="zone">The display zone.</param>
     /// <param name="instance">The entry's instance as its badge names it, or null for none.</param>
     /// <returns>The fields in their shown order; an absent source, instance, exception, or stack trace shows
-    /// <see cref="DetailsField.Absent"/>. Every name but type and text carries its tooltip (<see cref="BaseTexts.FieldTip"/>).</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="entry"/>, <paramref name="t"/>, or <paramref name="zone"/> is null.</exception>
-    internal static IReadOnlyList<DetailsField> DetailsOf(MessageEntry entry, BaseTexts t, TimeZoneInfo zone, string? instance)
+    /// <see cref="DetailsField.Absent"/>. Every name but type and text carries its tooltip
+    /// (<see cref="BaseTexts.FieldTip"/>).</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="entry"/>, <paramref name="t"/>, or
+    /// <paramref name="zone"/> is null.</exception>
+    internal static IReadOnlyList<DetailsField> DetailsOf(MessageEntry entry, BaseTexts t, TimeZoneInfo zone,
+        string? instance)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(t);
@@ -871,7 +983,8 @@ public partial class MessagesPage : IDisposable
             Field("stack", t.Column("stack"), DetailsField.Text(entry.StackTrace), isLong: true),
         ];
 
-        // Every field takes its name's tooltip from the texts by page and id; a name that explains itself gets none (FieldTip null).
+        // Every field takes its name's tooltip from the texts by page and id; a name that explains itself gets none
+        // (FieldTip null).
         DetailsField Field(string id, string label, string value, bool isLong = false) =>
             new(id, label, value, isLong, t.FieldTip(BasePages.MessagesId, id));
     }
@@ -888,7 +1001,8 @@ public partial class MessagesPage : IDisposable
     [Inject]
     private ContextMenuService _Menus { get; set; } = null!;
 
-    /// <summary>The subject a message row stands for: <c>message:{id}</c>, the id as <see cref="KeyOf"/> writes it.</summary>
+    /// <summary>The subject a message row stands for: <c>message:{id}</c>, the id as <see cref="KeyOf"/> writes
+    /// it.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The subject.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="entry"/> is null.</exception>
@@ -898,31 +1012,43 @@ public partial class MessagesPage : IDisposable
         return new Subject(SubjectKind, KeyOf(entry));
     }
 
-    /// <summary>The row menu (after the list's own Copy): Delete, then the actions of the row's subject <c>message:{id}</c> as the base
-    /// builds them (the application's and the base's, then one submenu per plugin), then Details, which stays the last entry of every
+    /// <summary>The row menu (after the list's own Copy): Delete, then the actions of the row's subject
+    /// <c>message:{id}</c> as the base
+    /// builds them (the application's and the base's, then one submenu per plugin), then Details, which stays the last
+    /// entry of every
     /// base list row menu.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The entries.</returns>
-    /// <remarks>Called by the list only when the menu of a row that is read opens, so no row costs anything before that.</remarks>
+    /// <remarks>Called by the list only when the menu of a row that is read opens, so no row costs anything before
+    /// that.</remarks>
     private IReadOnlyList<ContextMenuEntry> _RowMenu(MessageEntry entry) =>
         RowMenuOf(entry, _Menus, () => _DeleteEntryAsync(entry), () => _OpenDetailsOfAsync(entry));
 
-    /// <summary>Builds the row menu of a message: Delete with its tooltip, the subject's actions, Details with its tooltip.</summary>
+    /// <summary>Builds the row menu of a message: Delete with its tooltip, the subject's actions, Details with its
+    /// tooltip.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="menus">The window's context menus, which build the subject's actions.</param>
-    /// <param name="delete">Deletes the entry: the page's own path, which runs <c>messages.delete</c> with origin ui and names the
+    /// <param name="delete">Deletes the entry: the page's own path, which runs <c>messages.delete</c> with origin ui
+    /// and names the
     /// result in a toast.</param>
     /// <param name="details">Opens the entry's details.</param>
     /// <returns>The entries.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <remarks>Delete is the page's local action rather than a bare command entry, because only the page knows the toast that says the
-    /// next equal message starts a new entry and the selection the delete ends. Security: the subject comes from the entry the list read
-    /// on the server for the row the browser named by its number; the browser never names a message id, so it cannot hand an action a
-    /// message it was not shown. The same rule as the keys of <see cref="ContextMenuService.RegisterSubject"/>, whose menu builder this
-    /// is: a list row has no <c>data-ctx</c> key, because the list opens computed entries for its rows (rejected: one registered key per
-    /// rendered row, work per row before any menu opens). Residual risk: none beyond the command pipeline's own checks of each action's
+    /// <remarks>Delete is the page's local action rather than a bare command entry, because only the page knows the
+    /// toast that says the
+    /// next equal message starts a new entry and the selection the delete ends. Security: the subject comes from the
+    /// entry the list read
+    /// on the server for the row the browser named by its number; the browser never names a message id, so it cannot
+    /// hand an action a
+    /// message it was not shown. The same rule as the keys of <see cref="ContextMenuService.RegisterSubject"/>, whose
+    /// menu builder this
+    /// is: a list row has no <c>data-ctx</c> key, because the list opens computed entries for its rows (rejected: one
+    /// registered key per
+    /// rendered row, work per row before any menu opens). Residual risk: none beyond the command pipeline's own checks
+    /// of each action's
     /// command. Sync: README § Actions (Base pages: the order of the entries).</remarks>
-    internal static IReadOnlyList<ContextMenuEntry> RowMenuOf(MessageEntry entry, ContextMenuService menus, Func<ValueTask> delete,
+    internal static IReadOnlyList<ContextMenuEntry> RowMenuOf(MessageEntry entry, ContextMenuService menus,
+        Func<ValueTask> delete,
         Func<ValueTask> details)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -930,7 +1056,8 @@ public partial class MessagesPage : IDisposable
         ArgumentNullException.ThrowIfNull(delete);
         ArgumentNullException.ThrowIfNull(details);
 
-        // The page's own entry first, with the tooltip that says what a delete keeps, then the subject's actions in the base's order.
+        // The page's own entry first, with the tooltip that says what a delete keeps, then the subject's actions in the
+        // base's order.
         ContextMenuEntry deleteEntry = new(LocalText.Of<BaseTexts>(static t => t.Delete), Local: delete)
         {
             Tooltip = LocalText.Of<BaseTexts>(static t => t.MessageDeleteTip),

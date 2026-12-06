@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Tests;
 
-/// <summary>Limit definitions: construction rules, default in range, range, the off switch, and the text form.</summary>
+/// <summary>Limit definitions: construction rules, default in range, range, the off switch, and the text
+/// form.</summary>
 internal sealed class LimitDefinitionTests
 {
     private const long _KiB = 1L << 10;
@@ -81,7 +83,8 @@ internal sealed class LimitDefinitionTests
     [Test]
     public async Task AMinimumAboveTheMaximumIsRefused()
     {
-        await Assert.That(() => LimitTestDefinitions.Bytes(defaultValue: 10, minimum: 10, maximum: 9)).Throws<ArgumentException>();
+        await Assert.That(() => LimitTestDefinitions.Bytes(defaultValue: 10, minimum: 10, maximum: 9))
+            .Throws<ArgumentException>();
     }
 
     [Test]
@@ -170,7 +173,8 @@ internal sealed class LimitDefinitionTests
         await Assert.That(migrated.Key).IsEqualTo("demo.stored_bytes");
         await Assert.That(migrated.Unit).IsSameReferenceAs(LimitUnits.Bytes);
         await Assert.That(() => LimitTestDefinitions.Bytes(key: migrated.Key)).Throws<ArgumentException>();
-        await Assert.That(() => LimitDefinition.FromLegacyKey("broken key", original.Unit, 1, 1, 10, original.Texts)).Throws<ArgumentException>();
+        await Assert.That(() => LimitDefinition.FromLegacyKey("broken key", original.Unit, 1, 1, 10, original.Texts))
+            .Throws<ArgumentException>();
     }
 
     [Test]
@@ -232,8 +236,10 @@ internal sealed class LimitDefinitionTests
         await Assert.That(exception.Message).Contains("demo.maxSize");
     }
 
-    /// <summary>A refused text names the constructor parameter <c>texts</c> as <see cref="ArgumentException.ParamName"/>: an empty
-    /// text, a sentence without its period, and a control character. Catches a type name in place of the parameter.</summary>
+    /// <summary>A refused text names the constructor parameter <c>texts</c> as
+    /// <see cref="ArgumentException.ParamName"/>: an empty
+    /// text, a sentence without its period, and a control character. Catches a type name in place of the
+    /// parameter.</summary>
     [Test]
     [Arguments("")]
     [Arguments("No period at the end")]
@@ -255,7 +261,8 @@ internal sealed class LimitDefinitionTests
         LimitDefinition accepted = LimitTestDefinitions.Bytes(texts: good with { Title = new string('t', 60) });
 
         await Assert.That(accepted.Texts.Title.Length).IsEqualTo(60);
-        await Assert.That(() => LimitTestDefinitions.Bytes(texts: good with { Title = new string('t', 61) })).Throws<ArgumentException>();
+        await Assert.That(() => LimitTestDefinitions.Bytes(texts: good with { Title = new string('t', 61) }))
+            .Throws<ArgumentException>();
     }
 
     #endregion
@@ -411,7 +418,8 @@ internal sealed class LimitDefinitionTests
 
         public IReadOnlyList<string> ForbiddenKeySuffixes { get; } = ["Seven"];
 
-        public bool TryParse(ReadOnlySpan<char> text, long maximum, out long value, [NotNullWhen(false)] out string? problem)
+        public bool TryParse(ReadOnlySpan<char> text, long maximum, out long value, [NotNullWhen(
+            false)] out string? problem)
         {
             LastText = text.ToString();
             LastMaximum = maximum;
@@ -455,7 +463,8 @@ internal sealed class LimitDefinitionTests
         LimitDefinition definition = new("fake.maxThings", unit, 7, 1, 100, LimitTestDefinitions.Texts());
 
         bool trimmed = definition.TryParseShape("\tseven\r\n", out LimitValue value, out _);
-        string trimmedText = unit.LastText!; // Invariant: the unit was asked, because the trimmed text is neither empty nor off.
+        string trimmedText = unit
+            .LastText!; // Invariant: the unit was asked, because the trimmed text is neither empty nor off.
         bool noBreakSpace = definition.TryParseShape("\u00A0seven", out _, out _);
 
         await Assert.That(trimmed).IsTrue();

@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands;
 
-/// <summary>Adds the "untrusted" member to every serialized object whose type has untrusted text, from one declaration per type.</summary>
+/// <summary>Adds the "untrusted" member to every serialized object whose type has untrusted text, from one declaration
+/// per type.</summary>
 /// <remarks>
-/// Security: an agent reads stored text (a plugin's message, a profile name another client chose) and may take it for an
-/// instruction. Mitigation: every such object carries "untrusted": ["text", …] naming those fields on every surface, because the
-/// base's one serializer setup (<see cref="BaseJson.Options"/>, which the pipeline serializes results with) adds it. Rejected:
+/// Security: an agent reads stored text (a plugin's message, a profile name another client chose) and may take it for
+/// an
+/// instruction. Mitigation: every such object carries "untrusted": ["text", …] naming those fields on every surface,
+/// because the
+/// base's one serializer setup (<see cref="BaseJson.Options"/>, which the pipeline serializes results with) adds it.
+/// Rejected:
 /// marking in each surface (three copies that drift). Residual risk: an agent may ignore the mark.
 /// Perf: the names array is computed once per type when its contract is built; serialization only writes it.
 /// Thread-safe: stateless; the arrays are never written after creation.
@@ -23,7 +28,8 @@ internal static class UntrustedMarks
     /// <summary>The marks of a descriptor of the base or the application: none.</summary>
     private static readonly string[] _NoMarks = [];
 
-    /// <summary>The JsonTypeInfo modifier: appends the read-only property "untrusted" to object contracts that have marks.</summary>
+    /// <summary>The JsonTypeInfo modifier: appends the read-only property "untrusted" to object contracts that have
+    /// marks.</summary>
     /// <param name="typeInfo">The contract being built.</param>
     public static void Apply(JsonTypeInfo typeInfo)
     {

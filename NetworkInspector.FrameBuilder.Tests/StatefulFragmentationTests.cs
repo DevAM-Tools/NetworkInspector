@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
@@ -236,12 +237,15 @@ internal sealed class StatefulFragmentationTests
         await Assert.That(secondId).IsEqualTo<ushort>(1001);
     }
 
-    /// <summary>Drains one packet from the session and returns the IPID of fragment 0 plus the fragment count.</summary>
+    /// <summary>Drains one packet from the session and returns the IPID of fragment 0 plus the fragment
+    /// count.</summary>
     private static (ushort firstFragmentId, int fragmentCount) _DrainPacket(
-        Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, NoInterceptor> session,
+        Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer,
+            NoInterceptor> session,
         ReadOnlySpan<byte> payload)
     {
-        using StatefulFrameSequence<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+        using StatefulFrameSequence<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> seq = session.NextPacket(payload);
         byte[] scratch = new byte[_MtuFrameBytes];
         int fragIdx = 0;
@@ -285,7 +289,8 @@ internal sealed class StatefulFragmentationTests
                 FrameStack.Start(eth).Then(ip).Then(tcp));
 
         byte[] payload = new byte[4000];
-        using Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+        using Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> session = stack.OpenSession();
 
         // Packet 1: drain in one synchronous block, capture seq from first fragment.
@@ -299,15 +304,18 @@ internal sealed class StatefulFragmentationTests
         await Assert.That(seqP2).IsEqualTo<uint>(5_000_000u + 4000u);
     }
 
-    /// <summary>Drains one stateful TCP packet from the session and returns the TCP sequence number of fragment 0.</summary>
+    /// <summary>Drains one stateful TCP packet from the session and returns the TCP sequence number of fragment
+    /// 0.</summary>
     /// <param name="session">Open session whose counters advance by this packet.</param>
     /// <param name="payload">TCP payload of the packet.</param>
     /// <returns>The sequence number in the first emitted fragment; 0 when no fragment was emitted.</returns>
     private static uint _DrainTcpPacketFirstSeq(
-        Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, NoInterceptor> session,
+        Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer, NoInterceptor> session,
         ReadOnlySpan<byte> payload)
     {
-        using StatefulFrameSequence<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+        using StatefulFrameSequence<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId,
+            StatelessStack<EthernetLayer, StackEnd>>>,
             NoTrailer, NoInterceptor> seq = session.NextPacket(payload);
         byte[] scratch = new byte[_MtuFrameBytes];
         uint firstSeq = 0;
@@ -348,11 +356,13 @@ internal sealed class StatefulFragmentationTests
 
         byte[] payload = [0x42];
         byte[] dst = new byte[stack.HeaderSize + payload.Length];
-        using Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+        using Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> session = stack.OpenSession();
 
         // Frame 1: ACK = 0 (initial).
-        StatefulFrameSequence<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+        StatefulFrameSequence<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> s1 = session.NextPacket(payload);
         s1.MoveNext(dst, out _);
         uint ack1 = _ReadTcpAck(dst);
@@ -361,14 +371,16 @@ internal sealed class StatefulFragmentationTests
         session.UpdateAck(0xCAFEBABE);
 
         // Frame 2: must carry the updated ACK.
-        StatefulFrameSequence<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+        StatefulFrameSequence<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> s2 = session.NextPacket(payload);
         s2.MoveNext(dst, out _);
         uint ack2 = _ReadTcpAck(dst);
 
         // Update again; frame 3 reflects the new value.
         session.UpdateAck(0x12345678);
-        StatefulFrameSequence<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+        StatefulFrameSequence<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> s3 = session.NextPacket(payload);
         s3.MoveNext(dst, out _);
         uint ack3 = _ReadTcpAck(dst);
@@ -417,7 +429,8 @@ internal sealed class StatefulFragmentationTests
         /// <summary><c>true</c> once the nested build ran; it runs at most once per interceptor copy.</summary>
         private bool _Triggered;
 
-        /// <summary>Receives a copy of every fragment of the nested build; shared by all copies of this struct.</summary>
+        /// <summary>Receives a copy of every fragment of the nested build; shared by all copies of this
+        /// struct.</summary>
         public List<byte[]> InnerFragments;
 
         /// <summary>Creates an interceptor that has not yet run its nested build.</summary>

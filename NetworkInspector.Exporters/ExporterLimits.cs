@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
@@ -28,13 +29,15 @@ public sealed class ExporterLimits
             "More subtrees may be omitted.", "More nested data can be exported.", "All available depths are exported."));
 
     /// <summary>All limit definitions owned by the exporters.</summary>
-    public static IReadOnlyList<LimitDefinition> All { get; } = Array.AsReadOnly([BatchPackets, BatchBytes, NestingDepth]);
+    public static IReadOnlyList<LimitDefinition> All { get; } = Array.AsReadOnly([BatchPackets, BatchBytes,
+        NestingDepth]);
 
     internal Limit? Packets { get; }
     internal Limit? Bytes { get; }
     internal Limit? Depth { get; }
 
-    /// <summary>Uses the supplied live settings. Omitted settings use the numeric builder options or their defaults.</summary>
+    /// <summary>Uses the supplied live settings. Omitted settings use the numeric builder options or their
+    /// defaults.</summary>
     /// <param name="packets">Live packet count limit.</param>
     /// <param name="bytes">Live batch size limit.</param>
     /// <param name="depth">Live standard block nesting limit.</param>

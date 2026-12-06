@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
 /// <summary>
 /// Regression tests for <see cref="SettingsManager"/> edge cases: refused stored values that coexist with a registered
-/// setting, the result of a refused preload, argument validation, invalid storage paths, and a reader that holds a group file
+/// setting, the result of a refused preload, argument validation, invalid storage paths, and a reader that holds a
+/// group file
 /// while it is saved.
 /// </summary>
 internal sealed class SettingsManagerHardeningTests
@@ -20,7 +22,8 @@ internal sealed class SettingsManagerHardeningTests
         manager.Load();
 
         // The stored 80 is below the minimum: the registration refuses it and the value stays in the orphan table.
-        SettingRegistrationResult result = manager.RegisterSetting(Setting.U64("g.port", "Port", "g", 8080UL, min: 1024UL, max: 65535UL));
+        SettingRegistrationResult result = manager.RegisterSetting(Setting.U64("g.port", "Port", "g", 8080UL, min: 1024UL,
+            max: 65535UL));
         Setting port = manager.GetSetting("g.port") ?? throw new InvalidOperationException("missing");
         port.SetPendingValue(SettingValue.U64(2000));
         manager.ApplyChanges();
@@ -71,13 +74,15 @@ internal sealed class SettingsManagerHardeningTests
     [Test]
     public async Task ThePathConstructorRejectsNull()
     {
-        await Assert.That(() => new SettingsManager(null!, TestLayout.Default)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => new SettingsManager(null!, TestLayout.Default))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     [Test]
     public async Task EnumWithMetadataRejectsNullMetadata()
     {
-        await Assert.That(() => Setting.EnumWithMetadata("g.e", "E", "g", 0, null!)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => Setting.EnumWithMetadata("g.e", "E", "g", 0, null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion
@@ -137,7 +142,8 @@ internal sealed class SettingsManagerHardeningTests
         setting.SetPendingValue(SettingValue.I64(5));
         manager.ApplyChanges();
 
-        // The current value is 5 and the pending value is back at the default: the reset changes only the current value.
+        // The current value is 5 and the pending value is back at the default: the reset changes only the current
+        // value.
         setting.SetPendingValue(SettingValue.I64(1));
         List<string> pending = [];
         List<string> applied = [];

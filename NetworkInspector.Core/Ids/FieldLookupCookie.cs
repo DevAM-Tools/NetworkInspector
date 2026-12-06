@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Ids;
 
@@ -11,15 +12,20 @@ namespace NetworkInspector.Core.Ids;
 /// to obtain an initial cookie, then pass it by reference to successive calls.
 /// </para>
 /// <para>
-/// <b>Design:</b> the cookie is only the index at which the next scan of the packet's flat field array resumes, so a lookup
-/// of repeated fields (for example the outer and inner IP header of a tunnel) costs no allocation and no per-call state on the
+/// <b>Design:</b> the cookie is only the index at which the next scan of the packet's flat field array resumes, so a
+/// lookup
+/// of repeated fields (for example the outer and inner IP header of a tunnel) costs no allocation and no per-call state
+/// on the
 /// packet. It is a mutable struct on purpose: the packet advances it in place through the <c>ref</c> argument. After a
-/// successful call it points just behind the found field; after an unsuccessful call it is parked at the end of the searched
+/// successful call it points just behind the found field; after an unsuccessful call it is parked at the end of the
+/// searched
 /// range, so another call with the same cookie finds nothing new unless lazy materialization appended fields.
 /// </para>
 /// <para>
-/// <b>Misuse:</b> a cookie belongs to one packet and one field id. Reusing it with another packet or another field id has no
-/// defined meaning (it would skip fields before its position). <c>default(FieldLookupCookie)</c> equals <see cref="Start"/>.
+/// <b>Misuse:</b> a cookie belongs to one packet and one field id. Reusing it with another packet or another field id
+/// has no
+/// defined meaning (it would skip fields before its position). <c>default(FieldLookupCookie)</c> equals
+/// <see cref="Start"/>.
 /// </para>
 /// <para><b>Thread-safety:</b> not thread-safe; use one cookie per lookup loop and thread.</para>
 /// </summary>

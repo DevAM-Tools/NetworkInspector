@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
-/// <summary>The list of connected agent clients: surfaces, names, counts, closing, hostile names, and UI traffic.</summary>
+/// <summary>The list of connected agent clients: surfaces, names, counts, closing, hostile names, and UI
+/// traffic.</summary>
 [Category("Slow")] // Slow by design: starts the web host in process and the apphost for the stdio part.
 [NotInParallel]
 public sealed class AgentClientTests
@@ -47,7 +49,8 @@ public sealed class AgentClientTests
         await Assert.That(mcp.GetProperty("name").GetString()).IsEqualTo("gamma/1.0");
         foreach (JsonElement row in rows)
         {
-            await Assert.That(row.GetProperty("connectedSince").GetDateTimeOffset()).IsLessThanOrEqualTo(row.GetProperty("lastRequest").GetDateTimeOffset());
+            await Assert.That(row.GetProperty("connectedSince").GetDateTimeOffset()).IsLessThanOrEqualTo(row.GetProperty("lastRequest")
+                .GetDateTimeOffset());
         }
 
         await Assert.That(await AgentHttp.FieldAsync(sample, "agentClients")).IsEqualTo(3);
@@ -77,7 +80,8 @@ public sealed class AgentClientTests
         string hostile = "a\tb\u0007c‮d" + new string('x', 10_000 - 7);
 
         // A hostile name, sent as UTF-8.
-        SocketsHttpHandler handler = new() { MaxConnectionsPerServer = 1, RequestHeaderEncodingSelector = static (_, _) => Encoding.UTF8 };
+        SocketsHttpHandler handler = new() { MaxConnectionsPerServer = 1, RequestHeaderEncodingSelector = static (_,
+            _) => Encoding.UTF8 };
         using HttpClient hostileClient = new(handler) { BaseAddress = sample.App.Address };
         _ = hostileClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", hostile);
         (int Status, string Body) hostileAnswer = await AgentHttp.GetAsync(hostileClient);
@@ -109,7 +113,8 @@ public sealed class AgentClientTests
 
         // 200 connections are all listed and all leave when they close.
         int baseline = AgentHttp.Agents(sample).Clients.Count;
-        HttpClient[] many = [.. Enumerable.Range(0, 200).Select(index => AgentHttp.Client(sample, Invariant($"many/{index}")))];
+        HttpClient[] many = [.. Enumerable.Range(0, 200).Select(index => AgentHttp.Client(sample, Invariant(
+            $"many/{index}")))];
         _ = await Task.WhenAll(many.Select(static client => AgentHttp.GetAsync(client)));
         await Assert.That(AgentHttp.Agents(sample).Clients.Count).IsEqualTo(baseline + 200);
         foreach (HttpClient client in many)
@@ -125,10 +130,12 @@ public sealed class AgentClientTests
 [Category("Slow")] // Slow by design: composes the core in process for the profile case.
 public sealed class StartUsageTests
 {
-    /// <summary>Runs the sample in process with arguments; returns exit code, output, error, and whether a host listened.</summary>
+    /// <summary>Runs the sample in process with arguments; returns exit code, output, error, and whether a host
+    /// listened.</summary>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The run.</returns>
-    private static async Task<(int Exit, string Output, string Error, bool Listened)> _RunAsync(params string[] arguments)
+    private static async Task<(int Exit, string Output, string Error, bool Listened)> _RunAsync(
+        params string[] arguments)
     {
         string folder = TestRunTemp.CreateFolder("ni-usage-").FullName;
         try
@@ -137,7 +144,8 @@ public sealed class StartUsageTests
             StringWriter output = new();
             StringWriter error = new();
             bool listened = false;
-            HostSeams seams = new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false, PortOverride: 0,
+            HostSeams seams = new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System,
+                OwnsProcess: false, PortOverride: 0,
                 IPAddress.Loopback, running =>
                 {
                     listened = true;

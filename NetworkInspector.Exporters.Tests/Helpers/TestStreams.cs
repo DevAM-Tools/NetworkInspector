@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
@@ -8,10 +9,13 @@ namespace NetworkInspector.Exporters.Tests.Helpers;
 internal static class TestStreams
 {
     /// <summary>
-    /// Write-only, non-seekable stream that simulates a broken underlying file or socket without touching the real filesystem.
+    /// Write-only, non-seekable stream that simulates a broken underlying file or socket without touching the real
+    /// filesystem.
     /// It fails in one or both of two ways, both with <see cref="IOException"/>: the write call with the number
-    /// <c>failOnWriteNumber</c> (counted from 1) throws once and stores nothing while every other call succeeds, and every
-    /// write that would push the cumulative byte count above <see cref="ThrowAfterByte"/> throws for good. Neither failure is
+    /// <c>failOnWriteNumber</c> (counted from 1) throws once and stores nothing while every other call succeeds, and
+    /// every
+    /// write that would push the cumulative byte count above <see cref="ThrowAfterByte"/> throws for good. Neither
+    /// failure is
     /// armed by default. Not thread-safe: the write counters are plain fields, so one writer thread at a time.
     /// </summary>
     internal sealed class FailingStream : Stream
@@ -25,8 +29,10 @@ internal static class TestStreams
         /// <summary>Number of write calls seen so far, successful or not.</summary>
         private int _WriteCalls;
 
-        /// <summary>Creates a stream that fails according to the given arguments and <see cref="ThrowAfterByte"/>.</summary>
-        /// <param name="failOnWriteNumber">Number of the write call (1-based) that throws once; 0 arms no call-number failure.</param>
+        /// <summary>Creates a stream that fails according to the given arguments and
+        /// <see cref="ThrowAfterByte"/>.</summary>
+        /// <param name="failOnWriteNumber">Number of the write call (1-based) that throws once; 0 arms no call-number
+        /// failure.</param>
         internal FailingStream(int failOnWriteNumber = 0)
         {
             _FailOnWriteNumber = failOnWriteNumber;
@@ -78,7 +84,8 @@ internal static class TestStreams
         /// <inheritdoc/>
         public override void Write(ReadOnlySpan<byte> buffer)
         {
-            // One call is counted once whichever overload carried it, so a failing call number means the same for every writer.
+            // One call is counted once whichever overload carried it, so a failing call number means the same for every
+            // writer.
             _WriteCalls++;
             if (_WriteCalls == _FailOnWriteNumber || _BytesWritten + buffer.Length > ThrowAfterByte)
             {
@@ -90,7 +97,8 @@ internal static class TestStreams
     }
 
     /// <summary>
-    /// Memory-backed stream whose chosen write call (counted from 1) throws <see cref="IOException"/> once, without storing
+    /// Memory-backed stream whose chosen write call (counted from 1) throws <see cref="IOException"/> once, without
+    /// storing
     /// anything; all other writes succeed. Models a transient failure after which the export continues.
     /// </summary>
     internal sealed class FailOnceStream : Stream

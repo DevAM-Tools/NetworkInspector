@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// <c>TryVisitPackets</c>: the pull read for consumers that parse with observers. Covers the order and the exactly-once parse of a
-/// range, the guards (empty range, range past the count, argument errors), the generation check before the first parse, the stop
+/// <c>TryVisitPackets</c>: the pull read for consumers that parse with observers. Covers the order and the exactly-once
+/// parse of a
+/// range, the guards (empty range, range past the count, argument errors), the generation check before the first parse,
+/// the stop
 /// by the visitor, and the one stack lease per call. No sleeps; no timing.
 /// </summary>
 internal sealed class SessionVisitPacketsTests
@@ -14,7 +17,8 @@ internal sealed class SessionVisitPacketsTests
     private static ParseOptions _TtlOptions(StackView view, RecordingFieldObserver observer)
     {
         FieldId ttl = view.Stack.GetFieldId("ip.ttl")!.Value; // Non-null: the standard stack defines it.
-        ParseObserver[] observers = [new ParseObserver { Observer = observer, Watch = FieldWatch.Only(view.Stack, ttl) }];
+        ParseObserver[] observers = [new ParseObserver { Observer = observer, Watch = FieldWatch.Only(view.Stack,
+            ttl) }];
         return new ParseOptions(FieldTreeMode.Skip, observers: observers);
     }
 
@@ -53,7 +57,8 @@ internal sealed class SessionVisitPacketsTests
         ParseOptions options = _TtlOptions(view, observer);
         CountingVisitor visitor = new();
 
-        bool ok = rig.Session.TryVisitPackets(10, 140, in options, view, visitor, out int visited, out SessionFailure? failure);
+        bool ok = rig.Session.TryVisitPackets(10, 140, in options, view, visitor, out int visited,
+            out SessionFailure? failure);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(failure).IsNull();
@@ -76,7 +81,8 @@ internal sealed class SessionVisitPacketsTests
         ParseOptions options = _TtlOptions(view, observer);
         CountingVisitor visitor = new();
 
-        bool ok = rig.Session.TryVisitPackets(3, 3, in options, view, visitor, out int visited, out SessionFailure? failure);
+        bool ok = rig.Session.TryVisitPackets(3, 3, in options, view, visitor, out int visited,
+            out SessionFailure? failure);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(failure).IsNull();
@@ -93,7 +99,8 @@ internal sealed class SessionVisitPacketsTests
         ParseOptions options = _TtlOptions(view, observer);
         CountingVisitor visitor = new();
 
-        bool ok = rig.Session.TryVisitPackets(2, 9, in options, view, visitor, out int visited, out SessionFailure? failure);
+        bool ok = rig.Session.TryVisitPackets(2, 9, in options, view, visitor, out int visited,
+            out SessionFailure? failure);
 
         await Assert.That(ok).IsFalse();
         await Assert.That(failure!.Value.Code).IsEqualTo(SessionErrorCode.PacketNotFound);
@@ -133,7 +140,8 @@ internal sealed class SessionVisitPacketsTests
         _ = rig.RestartOntoStandard();
         CountingVisitor visitor = new();
 
-        bool ok = rig.Session.TryVisitPackets(0, 6, in stale, view, visitor, out int visited, out SessionFailure? failure);
+        bool ok = rig.Session.TryVisitPackets(0, 6, in stale, view, visitor, out int visited,
+            out SessionFailure? failure);
 
         await Assert.That(ok).IsFalse();
         await Assert.That(failure!.Value.Code).IsEqualTo(SessionErrorCode.OptionsStackMismatch);
@@ -156,7 +164,8 @@ internal sealed class SessionVisitPacketsTests
         ParseOptions options = _TtlOptions(view, new());
         CountingVisitor visitor = new(stopAfter: 70);
 
-        bool ok = rig.Session.TryVisitPackets(0, 200, in options, view, visitor, out int visited, out SessionFailure? failure);
+        bool ok = rig.Session.TryVisitPackets(0, 200, in options, view, visitor, out int visited,
+            out SessionFailure? failure);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(failure).IsNull();

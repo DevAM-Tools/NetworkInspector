@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -15,8 +16,11 @@ public static class NameValidation
     /// Checks whether the given name is a valid protocol/field identifier.
     /// </summary>
     /// <param name="name">The name to validate.</param>
-    /// <returns><see langword="true"/> if the name is a non-empty ASCII C-style identifier, optionally dot-separated.</returns>
-    /// <remarks>Sync: <see cref="SettingNames.IsValidName"/> holds the same grammar for setting names; a change is made in both.</remarks>
+    /// <returns><see langword="true"/> if the name is a non-empty ASCII C-style identifier, optionally
+    /// dot-separated.</returns>
+    /// <remarks>
+    /// Sync: <see cref="SettingNames.IsValidName"/> holds the same grammar for setting names; a change is made in both.
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsValidName(ReadOnlySpan<char> name)
     {
@@ -57,19 +61,25 @@ public static class NameValidation
         return !expectIdentStart;
     }
 
-    /// <summary>Tests admission of a capture interface display name, including the registry's nonblank requirement.</summary>
+    /// <summary>Tests admission of a capture interface display name, including the registry's nonblank
+    /// requirement.</summary>
     /// <param name="name">The proposed interface name.</param>
     /// <returns>True for a nonblank UI name containing no control characters.</returns>
     public static bool IsValidInterfaceName(ReadOnlySpan<char> name) => !name.IsWhiteSpace() && IsValidUiName(name);
 
     /// <summary>
-    /// Checks whether the given UI name is valid: non-empty and free of control characters (<see cref="char.IsControl(char)"/>,
-    /// which includes line breaks and tabs). Unlike <see cref="IsValidName"/>, any other Unicode text is allowed because
+    /// Checks whether the given UI name is valid: non-empty and free of control characters
+    /// (<see cref="char.IsControl(char)"/>,
+    /// which includes line breaks and tabs). Unlike <see cref="IsValidName"/>, any other Unicode text is allowed
+    /// because
     /// a UI name is human-readable display text, not an identifier.
     /// </summary>
     /// <param name="name">The display name to validate.</param>
     /// <returns><see langword="true"/> when the name is non-empty and contains no control character.</returns>
-    /// <remarks>Sync: <see cref="SettingNames.IsValidUiName"/> holds the same rule for the UI names of settings; a change is made in both.</remarks>
+    /// <remarks>
+    /// Sync: <see cref="SettingNames.IsValidUiName"/> holds the same rule for the UI names of settings; a change is
+    /// made in both.
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsValidUiName(ReadOnlySpan<char> name)
     {

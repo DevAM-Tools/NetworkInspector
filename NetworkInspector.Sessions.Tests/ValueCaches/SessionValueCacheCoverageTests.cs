@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using FieldInfo = System.Reflection.FieldInfo;
 
@@ -161,13 +162,15 @@ internal sealed class SessionValueCacheCoverageTests
         using Session session = new(stack);
         _SetPrivateInt(_GetState(session), "_NextValueCacheId", ArrayIndexIdRange.MaxValue);
 
-        bool added = session.TryAddValueCache(new CoverListener(), new ValueCacheRequest { FieldNames = ["udp.srcport"] }, out ValueCacheInfo? info, out _);
+        bool added = session.TryAddValueCache(new CoverListener(), new ValueCacheRequest { FieldNames = ["udp.srcport"] },
+            out ValueCacheInfo? info, out _);
         await Assert.That(added).IsTrue();
         await Assert.That(info!.Id.Value).IsEqualTo(ArrayIndexIdRange.MaxValue);
 
         try
         {
-            _ = session.TryAddValueCache(new CoverListener(), new ValueCacheRequest { FieldNames = ["udp.srcport"] }, out _, out _);
+            _ = session.TryAddValueCache(new CoverListener(), new ValueCacheRequest { FieldNames = ["udp.srcport"] }, out _,
+                out _);
             throw new InvalidOperationException("Expected SessionException was not thrown.");
         }
         catch (SessionException ex)
@@ -184,7 +187,8 @@ internal sealed class SessionValueCacheCoverageTests
         _SetPrivateInt(_GetState(session), "_NextValueCacheId", int.MinValue);
         try
         {
-            _ = session.TryAddValueCache(new CoverListener(), new ValueCacheRequest { FieldNames = ["udp.srcport"] }, out _, out _);
+            _ = session.TryAddValueCache(new CoverListener(), new ValueCacheRequest { FieldNames = ["udp.srcport"] }, out _,
+                out _);
             throw new InvalidOperationException("Expected SessionException was not thrown.");
         }
         catch (SessionException ex)

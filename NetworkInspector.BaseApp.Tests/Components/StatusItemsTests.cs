@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The declared status items: the id and priority rules, the duplicate sentence that names both owners, hiding base items,
+/// <summary>The declared status items: the id and priority rules, the duplicate sentence that names both owners, hiding
+/// base items,
 /// the order of the bar, and a refresh that is thread-safe and allocation-free.</summary>
 public sealed class StatusItemsTests
 {
@@ -38,7 +40,8 @@ public sealed class StatusItemsTests
     [Test]
     [Arguments(0)]
     [Arguments(1000)]
-    public async Task PriorityAtTheEndsIsAccepted(int priority) => await Assert.That(_Item("a", priority).Priority).IsEqualTo(priority);
+    public async Task PriorityAtTheEndsIsAccepted(int priority) => await Assert.That(_Item("a", priority).Priority)
+        .IsEqualTo(priority);
 
     [Test]
     [Arguments(-1)]
@@ -49,15 +52,20 @@ public sealed class StatusItemsTests
     [Test]
     public async Task NullArgumentsAreRefused()
     {
-        await Assert.That(() => new StatusItem(null!, 1, static () => null, "o", "O", static () => { })).Throws<ArgumentNullException>();
+        await Assert.That(() => new StatusItem(null!, 1, static () => null, "o", "O", static () => { }))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => new StatusItem("a", 1, null!, "o", "O", static () => { })).Throws<ArgumentNullException>();
-        await Assert.That(() => new StatusItem("a", 1, static () => null, null!, "O", static () => { })).Throws<ArgumentNullException>();
-        await Assert.That(() => new StatusItem("a", 1, static () => null, "o", null!, static () => { })).Throws<ArgumentNullException>();
-        await Assert.That(() => new StatusItem("a", 1, static () => null, "o", "O", null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => new StatusItem("a", 1, static () => null, null!, "O", static () => { }))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => new StatusItem("a", 1, static () => null, "o", null!, static () => { }))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => new StatusItem("a", 1, static () => null, "o", "O", null!))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
-    public async Task ValueWithoutTextIsRefused() => await Assert.That(() => new StatusValue(null!)).Throws<ArgumentNullException>();
+    public async Task ValueWithoutTextIsRefused() => await Assert.That(() => new StatusValue(null!))
+        .Throws<ArgumentNullException>();
 
     [Test]
     public async Task ValueKeepsItsParts()
@@ -94,7 +102,8 @@ public sealed class StatusItemsTests
         ShellBuilder shell = new(new WebRegistrations(), "Sample Application");
         _ = shell.AddStatusItem("sample.counter", 400, static () => null);
 
-        ArgumentException? refused = await Assert.That(() => shell.AddStatusItem("sample.counter", 300, static () => null)).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => shell.AddStatusItem("sample.counter", 300, static () => null))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).StartsWith("The status item sample.counter of Sample Application is taken by Sample Application.");
     }
@@ -123,7 +132,8 @@ public sealed class StatusItemsTests
 
         await Assert.That(ids).IsEquivalentTo(["app.high", "base.activity", "base.jobs", "base.agents", "base.profile", "base.language", "app.low",
             "app.tie"], CollectionOrdering.Matching);
-        await Assert.That(builder.Web.Shell.Status.Where(static item => item.Id.StartsWith("base.", StringComparison.Ordinal))
+        await Assert.That(builder.Web.Shell.Status.Where(static item => item.Id.StartsWith("base.", StringComparison
+            .Ordinal))
             .All(static item => item.OwnerName == "NetworkInspector.BaseApp")).IsTrue();
     }
 
@@ -162,7 +172,8 @@ public sealed class StatusItemsTests
         BaseApplicationBuilder builder = BaseApplication.CreateBuilder(["--no-browser"], SampleApplication.CreateIdentity());
         _ = builder.Build();
 
-        await Assert.That(() => builder.Shell.AddStatusItem("late", 1, static () => null)).Throws<InvalidOperationException>();
+        await Assert.That(() => builder.Shell.AddStatusItem("late", 1, static () => null))
+            .Throws<InvalidOperationException>();
         await Assert.That(() => builder.Shell.HideStatusItem(BaseStatusItems.Jobs)).Throws<InvalidOperationException>();
     }
 
@@ -175,8 +186,10 @@ public sealed class StatusItemsTests
         StatusItem third = new("b", 1, static () => null, "test.plugin", "Test Plugin", contributions.SignalStatus);
         contributions.Add([first], [], [], raise: false);
 
-        ArgumentException? taken = await Assert.That(() => contributions.Add([third, second], [], [], raise: true)).Throws<ArgumentException>();
-        ArgumentException? twice = await Assert.That(() => ShellContributions.CheckStatusIds([], [third, third])).Throws<ArgumentException>();
+        ArgumentException? taken = await Assert.That(() => contributions.Add([third, second], [], [], raise: true))
+            .Throws<ArgumentException>();
+        ArgumentException? twice = await Assert.That(() => ShellContributions.CheckStatusIds([], [third, third]))
+            .Throws<ArgumentException>();
 
         await Assert.That(taken!.Message).StartsWith("The status item a of Test Plugin is taken by Sample Application.");
         await Assert.That(twice!.Message).StartsWith("The status item b of Test Plugin is taken by Test Plugin.");
@@ -232,7 +245,8 @@ public sealed class StatusItemsTests
         StatusItem item = new("a", 1, static () => null, "o", "O", contributions.SignalStatus);
         item.Refresh();
 
-        // Several rounds, the smallest counts: a real per-call allocation shows in every round, a stray one under load does not.
+        // Several rounds, the smallest counts: a real per-call allocation shows in every round, a stray one under load
+        // does not.
         long smallest = long.MaxValue;
         for (int round = 0; round < 5; round++)
         {
@@ -257,7 +271,8 @@ public sealed class StatusItemsTests
     /// <param name="id">The id.</param>
     /// <param name="priority">The priority.</param>
     /// <returns>The item.</returns>
-    private static StatusItem _Item(string id, int priority = 1) => new(id, priority, static () => null, "Sample", "Sample", static () => { });
+    private static StatusItem _Item(string id, int priority = 1) => new(id, priority, static () => null, "Sample", "Sample",
+        static () => { });
 
     /// <summary>Counts the signals it receives. Not thread-safe: one test thread.</summary>
     private sealed class Counter
@@ -272,7 +287,8 @@ public sealed class StatusItemsTests
     #endregion
 }
 
-/// <summary>How the bar reads its items: null hides, a throw leaves the item out with one Error, an unknown icon is removed with one
+/// <summary>How the bar reads its items: null hides, a throw leaves the item out with one Error, an unknown icon is
+/// removed with one
 /// Warning, and a read that changed nothing renders nothing.</summary>
 public sealed class StatusBarReadTests
 {
@@ -281,12 +297,14 @@ public sealed class StatusBarReadTests
     {
         ShellContributions contributions = new();
         RecordingSink messages = new();
-        ImmutableArray<StatusItem> items = [_Item(contributions, "a", static () => new StatusValue("A")), _Item(contributions, "b", static () => null),
+        ImmutableArray<StatusItem> items = [_Item(contributions, "a", static () => new StatusValue("A")), _Item(
+            contributions, "b", static () => null),
             _Item(contributions, "c", static () => new StatusValue("C", Icons.Jobs))];
 
         IReadOnlyList<StatusBar.ShownStatus> shown = StatusBar.Read(items, contributions, messages);
 
-        await Assert.That(shown.Select(static item => item.Item.Id)).IsEquivalentTo(["a", "c"], CollectionOrdering.Matching);
+        await Assert.That(shown.Select(static item => item.Item.Id)).IsEquivalentTo(["a", "c"], CollectionOrdering
+            .Matching);
         await Assert.That(shown[1].Value.Icon).IsEqualTo(Icons.Jobs);
         await Assert.That(messages.Entries).IsEmpty();
         await Assert.That(StatusBar.Read([], contributions, messages)).IsEmpty();
@@ -326,7 +344,8 @@ public sealed class StatusBarReadTests
         IReadOnlyList<StatusBar.ShownStatus> shown = StatusBar.Read(items, contributions, messages);
         _ = StatusBar.Read(items, contributions, messages);
 
-        await Assert.That(shown.Select(static item => item.Value.Icon)).IsEquivalentTo([(string?)Icons.File, Icons.File]);
+        await Assert.That(shown.Select(static item => item.Value.Icon)).IsEquivalentTo([(string?)Icons.File, Icons
+            .File]);
         await Assert.That(shown[0].Value.Text).IsEqualTo("A");
         await Assert.That(messages.Entries.Count).IsEqualTo(1);
         await Assert.That(messages.Entries.Single()).IsEqualTo((MessageType.Warning, "Sample",
@@ -387,7 +406,8 @@ public sealed class StatusBarReadTests
     [Arguments(StatusState.Warning, "warning")]
     [Arguments(StatusState.Error, "error")]
     [Arguments((StatusState)200, null)]
-    public async Task StateNameIsTheDataStateWord(StatusState state, string? word) => await Assert.That(StatusBar.StateName(state)).IsEqualTo(word);
+    public async Task StateNameIsTheDataStateWord(StatusState state, string? word) => await Assert.That(StatusBar
+        .StateName(state)).IsEqualTo(word);
 
     /// <summary>An item of the owner Sample.</summary>
     /// <param name="contributions">The holder whose signal it refreshes.</param>
@@ -423,7 +443,8 @@ public sealed class BaseStatusReadsTests
     }
 }
 
-/// <summary>The base items of a running sample follow jobs, agents, the profile, and the language, in English and German; a plugin
+/// <summary>The base items of a running sample follow jobs, agents, the profile, and the language, in English and
+/// German; a plugin
 /// whose status item id is taken fails to load and adds nothing.</summary>
 [Category("Slow")] // Slow by design: a whole application in process.
 public sealed class BaseStatusItemsRunTests
@@ -445,7 +466,8 @@ public sealed class BaseStatusItemsRunTests
         long second = await _StartDemoAsync(sample);
         StatusValue twoJobs = reads.Jobs()!;
 
-        // One REST client with a stated name: 1 agent, the tooltip lists it (the harness's own client counts too: closed first).
+        // One REST client with a stated name: 1 agent, the tooltip lists it (the harness's own client counts too:
+        // closed first).
         sample.Http.Dispose();
         using HttpClient client = new(new SocketsHttpHandler()) { BaseAddress = sample.App.Address };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("status-reads/1.0");
@@ -491,7 +513,8 @@ public sealed class BaseStatusItemsRunTests
         await sample.AcceptLicensesAsync();
         BaseStatusReads reads = new(sample.App.Services.GetRequiredService<WebRegistrations>());
 
-        // The harness's own connection closed first; then the first client is the listed one, and a second connection is served
+        // The harness's own connection closed first; then the first client is the listed one, and a second connection
+        // is served
         // but not listed.
         sample.Http.Dispose();
         _ = await _UntilAsync(() => reads.Agents() is null ? "none" : null);
@@ -531,7 +554,8 @@ public sealed class BaseStatusItemsRunTests
     /// <param name="sample">The sample.</param>
     /// <returns>A task.</returns>
     private static async Task _NoJobsAsync(InProcessSample sample) =>
-        _ = await _UntilAsync(() => sample.Composition.Plugins.AllSettled && BaseBadges.RunningJobs(sample.Composition) == 0
+        _ = await _UntilAsync(() => sample.Composition.Plugins.AllSettled && BaseBadges.RunningJobs(sample.Composition)
+            == 0
             ? "settled"
             : null);
 

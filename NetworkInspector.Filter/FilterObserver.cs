@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter;
 
@@ -69,7 +70,8 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         _FlankLeaf = -1;
     }
 
-    /// <summary>Creates a compiled observer; <paramref name="flankLeaf"/> is the flank's leaf index, or -1 without a flank.</summary>
+    /// <summary>Creates a compiled observer; <paramref name="flankLeaf"/> is the flank's leaf index, or -1 without a
+    /// flank.</summary>
     internal FilterObserver(
         string expression,
         IStack stack,
@@ -196,7 +198,8 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         }
 
         // Per observed value: a dense slot table maps the field id to the leaves that test it (no dictionary lookup, no
-        // allocation). A leaf latches on its first passing occurrence; later occurrences of that leaf are skipped. Leaves
+        // allocation). A leaf latches on its first passing occurrence; later occurrences of that leaf are skipped.
+        // Leaves
         // are a struct array accessed by ref so the large struct is not copied per value.
         int[] indexes = _LeafIndexes[slot];
         FieldValueData data = visit.Value.Data;
@@ -260,8 +263,10 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
     #region Public API
 
     /// <summary>
-    /// The watch a parse without field tree needs so that this observer sees every value the field-tree filter of the same
-    /// expression sees: <see cref="FieldWatch.ForExtraction"/> over the observed fields (the observed fields plus every field
+    /// The watch a parse without field tree needs so that this observer sees every value the field-tree filter of the
+    /// same
+    /// expression sees: <see cref="FieldWatch.ForExtraction"/> over the observed fields (the observed fields plus every
+    /// field
     /// of their owning protocols).
     /// <para>
     /// Tree lookups and extraction watches consider both the owning protocol and containers supplied by extensions
@@ -270,8 +275,10 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
     /// delivered by the watch are ignored by <see cref="OnField"/>.
     /// </para>
     /// <para>
-    /// Built once on first read and kept. The field is filled on the compiling or first-reading thread; a filter observer is
-    /// single-threaded per parse, and a race could only build two equal watches (accepted, no lock for a one-time value).
+    /// Built once on first read and kept. The field is filled on the compiling or first-reading thread; a filter
+    /// observer is
+    /// single-threaded per parse, and a race could only build two equal watches (accepted, no lock for a one-time
+    /// value).
     /// </para>
     /// </summary>
     /// <value><see cref="FieldWatch.None"/> for an observer that watches nothing.</value>
@@ -285,10 +292,12 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
     }
 
     /// <summary>
-    /// The parse need of this filter: a parse without field tree (depth Packet) that delivers the observed fields through
+    /// The parse need of this filter: a parse without field tree (depth Packet) that delivers the observed fields
+    /// through
     /// <see cref="ExtractionWatch"/>. An always-match filter watches nothing and demands nothing
     /// (<see cref="ParseDemand.FramesOnly"/>), so it adds no parse work. Place the demand first in a plan, so that this
-    /// observer's verdict exists when the exporter's packet is committed. Built once on first read (same single-thread rule as
+    /// observer's verdict exists when the exporter's packet is committed. Built once on first read (same single-thread
+    /// rule as
     /// <see cref="ExtractionWatch"/>).
     /// </summary>
     public ParseDemand ParseDemand
@@ -317,7 +326,8 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
             return FieldWatch.None;
         }
 
-        // The observed fields: every field id that owns a leaf slot. The bound by the stack's field count keeps a slot table
+        // The observed fields: every field id that owns a leaf slot. The bound by the stack's field count keeps a slot
+        // table
         // that is longer than the stack (never the case for a compiled filter) from reaching the field-table lookup.
         List<FieldId> observed = [];
         for (int raw = 0; raw < _SlotByFieldId.Length && raw < stack.FieldCount; raw++)
@@ -398,8 +408,10 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
             return false;
         }
 
-        // The same comparison and predicate code as the field-tree filter runs here (stack-allocated predicate structs, no
-        // allocation), so an observer and a Filter of one expression cannot disagree. The null-forgiving operators below
+        // The same comparison and predicate code as the field-tree filter runs here (stack-allocated predicate structs,
+        // no
+        // allocation), so an observer and a Filter of one expression cannot disagree. The null-forgiving operators
+        // below
         // rely on the observer compiler setting exactly the member that belongs to leaf.Kind.
         // A regex timeout is stored instead of thrown: OnField runs inside the parse, and the failure is delivered by
         // TryReadMatch; later occurrences of this leaf cannot supersede its first fault.
@@ -464,7 +476,8 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         };
     }
 
-    /// <summary>Commits state and surfaces occurrence faults only for leaves reached by the boolean expression.</summary>
+    /// <summary>Commits state and surfaces occurrence faults only for leaves reached by the boolean
+    /// expression.</summary>
     private bool _ReadLeaf(int index)
     {
         if (index == _FlankLeaf)
@@ -505,7 +518,8 @@ internal enum LeafKind : byte
     /// <summary>Slice or length, then a comparison.</summary>
     Transform = 6,
 
-    /// <summary>The flank tracker fired for this frame. Written at commit, never by <see cref="FilterObserver.OnField"/>.</summary>
+    /// <summary>The flank tracker fired for this frame. Written at commit, never by
+    /// <see cref="FilterObserver.OnField"/>.</summary>
     Flank = 7,
 }
 

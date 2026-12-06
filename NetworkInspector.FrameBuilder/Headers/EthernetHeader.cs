@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Headers;
@@ -33,7 +34,8 @@ internal readonly struct EthernetHeader
         get; init;
     }
 
-    /// <summary>Writes the 14 header bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
+    /// <summary>Writes the 14 header bytes in network order; <see langword="false"/> and 0 when the destination is
+    /// shorter.</summary>
     /// <remarks>
     /// Perf: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
     /// per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
@@ -50,7 +52,8 @@ internal readonly struct EthernetHeader
 
         // Exact-size slice: the fixed-offset stores below need no further bounds checks after JIT.
         Span<byte> d = destination[..Size];
-        _ = DstMac.ToBytes(d);                                      // 0..6 (the slice is exact, so the count is always 6)
+        _ = DstMac.ToBytes(
+            d);                                      // 0..6 (the slice is exact, so the count is always 6)
         _ = SrcMac.ToBytes(d[6..]);                                 // 6..12
         BinaryPrimitives.WriteUInt16BigEndian(d[12..], EtherType);  // 12..14
         bytesWritten = Size;

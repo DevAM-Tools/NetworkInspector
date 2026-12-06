@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BaseApplicationBuilder = NetworkInspector.BaseApp.BaseApplicationBuilder;
 using CommandDefinitionOfNone = NetworkInspector.BaseApp.Core.Commands.CommandDefinition<
@@ -10,16 +11,20 @@ using PaletteColors = NetworkInspector.BaseApp.Styling.PaletteColors;
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The instance badge: the Settings tab of an instance scope and the target cell of the Commands page show the id in the
-/// instance color, the display name beside it where room allows, and a tooltip naming kind, id, and name; a rename shows within one
+/// <summary>The instance badge: the Settings tab of an instance scope and the target cell of the Commands page show the
+/// id in the
+/// instance color, the display name beside it where room allows, and a tooltip naming kind, id, and name; a rename
+/// shows within one
 /// second.</summary>
-/// <remarks>Host effect: contained. The sample runs in this process on a loopback port; the browser is headless.</remarks>
+/// <remarks>Host effect: contained. The sample runs in this process on a loopback port; the browser is
+/// headless.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class InstanceBadgeTests : JourneyTest
 {
     #region Helpers
 
-    /// <summary>A command of the target kind counter that this test adds to the sample: the sample's own commands take no target.</summary>
+    /// <summary>A command of the target kind counter that this test adds to the sample: the sample's own commands take
+    /// no target.</summary>
     private static readonly CommandDefinitionOfNone _Touch = new("test.counter.touch", "Touches a counter (a test command: answers done).",
         CommandKind.Change, targetKind: "counter");
 
@@ -46,8 +51,10 @@ public sealed class InstanceBadgeTests : JourneyTest
     private static string _Rgb(string hex) => Invariant(
         $"rgb({Convert.ToInt32(hex[1..3], 16)}, {Convert.ToInt32(hex[3..5], 16)}, {Convert.ToInt32(hex[5..7], 16)})");
 
-    /// <summary>Moves the pointer away, closes a shown tooltip, and takes the focus off the focused element, so the next hover or
-    /// focus raises a fresh tooltip (focusing the element that holds the focus already raises no focus event).</summary>
+    /// <summary>Moves the pointer away, closes a shown tooltip, and takes the focus off the focused element, so the
+    /// next hover or
+    /// focus raises a fresh tooltip (focusing the element that holds the focus already raises no focus
+    /// event).</summary>
     /// <returns>A task.</returns>
     private async Task _ResetTipAsync()
     {
@@ -65,7 +72,8 @@ public sealed class InstanceBadgeTests : JourneyTest
         await Shells.WaitSamplePluginStartedAsync(sample);
         await Page.SetViewportSizeAsync(1280, 900);
 
-        // The user greets counter 1 from its context menu on the Counter page: the sample plugin's targeted command sampleplugin.greet.
+        // The user greets counter 1 from its context menu on the Counter page: the sample plugin's targeted command
+        // sampleplugin.greet.
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
         ILocator menu = Page.Locator("[data-test=context-menu]");
         await Page.Locator("[data-test=counter-row][data-counter='1']").ClickAsync(new() { Button = MouseButton.Right });
@@ -74,7 +82,8 @@ public sealed class InstanceBadgeTests : JourneyTest
             .ClickAsync();
         await Assertions.Expect(Page.Locator("#ni-toast")).ToHaveTextAsync("Hello, counter 1");
 
-        // Settings: counter 1, Front door, color 4: the id in the color's pill, the name beside it; the raw id counter:1 is not shown.
+        // Settings: counter 1, Front door, color 4: the id in the color's pill, the name beside it; the raw id
+        // counter:1 is not shown.
         await OpenInteractiveAsync(Page, new Uri(sample.Root, "settings").AbsoluteUri);
         ILocator tab = _Tab(Page);
         ILocator badge = tab.Locator("[data-test=instance-badge]");
@@ -95,8 +104,10 @@ public sealed class InstanceBadgeTests : JourneyTest
         await Assertions.Expect(tip).ToHaveTextAsync("Counter 1 · Front door");
         await _ResetTipAsync();
 
-        // Commands: the greeting's entry shows the same badge as its target, with the same tooltip; a rename shows within one second.
-        // One window visits both places in turn: a second window of the same browser context did not keep the Commands page while
+        // Commands: the greeting's entry shows the same badge as its target, with the same tooltip; a rename shows
+        // within one second.
+        // One window visits both places in turn: a second window of the same browser context did not keep the Commands
+        // page while
         // this one navigated.
         await Page.SetViewportSizeAsync(1920, 1080);
         await ListPageJourneys.OpenAsync(Page, sample, "commands");
@@ -128,7 +139,8 @@ public sealed class InstanceBadgeTests : JourneyTest
         await Assertions.Expect(tip).ToHaveTextAsync("Counter 1 · " + longName);
         await _ResetTipAsync();
 
-        // At 390 × 844 the tab shows the badge without the name; the tooltip still names the counter, and the page does not scroll
+        // At 390 × 844 the tab shows the badge without the name; the tooltip still names the counter, and the page does
+        // not scroll
         // sideways.
         await Page.SetViewportSizeAsync(390, 844);
         await Assertions.Expect(name).ToBeHiddenAsync();
@@ -141,8 +153,10 @@ public sealed class InstanceBadgeTests : JourneyTest
         await Assert.That(fits).IsTrue();
     }
 
-    /// <summary>Code test of the Commands page target cell: a targeted entry shows its target's badge with the tooltip and follows a
-    /// rename; an entry whose instance ended shows the id in the neutral pill with kind and id in the tooltip; an entry without a
+    /// <summary>Code test of the Commands page target cell: a targeted entry shows its target's badge with the tooltip
+    /// and follows a
+    /// rename; an entry whose instance ended shows the id in the neutral pill with kind and id in the tooltip; an entry
+    /// without a
     /// target stays text.</summary>
     [Test]
     public async Task CommandsPageShowsTheTargetAsItsBadge()

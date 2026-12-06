@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -12,8 +13,10 @@ namespace NetworkInspector.Core;
 /// FieldBody chunks are allocated from thread-local <see cref="SlabAllocator{T}"/> instances — a generic slab
 /// allocator. Multiple packets share the same backing array; when a slab is full, a new
 /// one is created and the old slab stays alive as long as any packet references its buffer.
-/// Sharing one array across many packets replaces one small heap array per packet and per chunk, which keeps the number of
-/// objects the GC must trace and reclaim low when a trace holds millions of packets. Lazy callback tables are owned directly
+/// Sharing one array across many packets replaces one small heap array per packet and per chunk, which keeps the number
+/// of
+/// objects the GC must trace and reclaim low when a trace holds millions of packets. Lazy callback tables are owned
+/// directly
 /// by each packet (<see cref="LazyPopulatorRegistry"/>) and allocated on first lazy registration.
 /// </para>
 /// <para>
@@ -21,7 +24,8 @@ namespace NetworkInspector.Core;
 /// scans, profiling, per-listener re-parsing), use the <c>TryParse(Packet recycle, …)</c>
 /// overloads to reuse an existing, sealed Packet object instead of allocating a new one. The
 /// internal slab storage is cleared and reused in place, eliminating the heap allocation and its
-/// associated GC pressure entirely. The <see cref="PrepareForReuse"/> method performs this reset. The recycle packet may
+/// associated GC pressure entirely. The <see cref="PrepareForReuse"/> method performs this reset. The recycle packet
+/// may
 /// belong to another stack of the same <see cref="FrameInterfaceRegistry"/> (a restart replaces the stack but keeps the
 /// registry): it is rebound to the stack of the new parse, which saves one allocation per buffer slot per restart.
 /// A recycle target belongs exclusively to the thread that passes it in — never recycle a packet
@@ -40,13 +44,15 @@ namespace NetworkInspector.Core;
 /// for concurrent reads from multiple threads. One writer at a time expands lazy fields within each packet.
 /// All cross-thread visibility is ensured via <see cref="Volatile"/> reads/writes — no locks.
 /// <see cref="FieldBody"/> tree links are published with <see cref="Volatile"/> load/store.
-/// Additional buffers freeze at <see cref="Seal"/>. Recycle is exclusive. The rules of the field tree (who writes which word
+/// Additional buffers freeze at <see cref="Seal"/>. Recycle is exclusive. The rules of the field tree (who writes which
+/// word
 /// before and after the seal, deferred texts) are in <c>docs/concepts.md</c> § Packet field model
 /// (<c>docs/architecture.md</c> § Core).
 /// </para>
 /// <para>
 /// <b>Handles across a recycle:</b> a <see cref="Field"/> belongs to one parse. After <c>TryParse(recycle, …)</c> every
-/// <see cref="Field"/> of the earlier parse is stale and refused (see <see cref="Field"/>); do not keep fields across a recycle.
+/// <see cref="Field"/> of the earlier parse is stale and refused (see <see cref="Field"/>); do not keep fields across a
+/// recycle.
 /// </para>
 /// <para>
 /// <b>Parse concurrency:</b> The single-threaded statements throughout this type are per packet
@@ -57,7 +63,8 @@ namespace NetworkInspector.Core;
 /// dense ids <c>0, 1, 2, …</c> (a jump returns <see cref="ParseFailure.ParseIdGap"/>). It then
 /// detects and replays any later parse of an already-parsed id lock-free (see
 /// <c>PROTOCOL_GUIDE.md</c>, "First parse vs. re-parse"). Consequently
-/// <see cref="TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/> called with an id that this stack has already
+/// <see cref="TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/> called with an id
+/// that this stack has already
 /// first-parsed is a re-parse and is safe from any thread, while calling it with a fresh id from an
 /// arbitrary thread is not.
 /// </para>
@@ -67,9 +74,12 @@ public sealed partial class Packet
     #region Shared state and construction
 
     /// <summary>
-    /// Limit of fields per packet. Format fact, so a constant and not a setting: field links are <see cref="ushort"/> storage
-    /// indices and 0xFFFF (<c>NullIndex</c>) and 0xFFFE (<c>SkipStorageIndex</c>) are reserved sentinels, so the count stops at
-    /// the first reserved value and the highest slot index is 0xFFFD. Exceeding it is an expected failure that is reported as a
+    /// Limit of fields per packet. Format fact, so a constant and not a setting: field links are <see cref="ushort"/>
+    /// storage
+    /// indices and 0xFFFF (<c>NullIndex</c>) and 0xFFFE (<c>SkipStorageIndex</c>) are reserved sentinels, so the count
+    /// stops at
+    /// the first reserved value and the highest slot index is 0xFFFD. Exceeding it is an expected failure that is
+    /// reported as a
     /// <c>packet.error</c> field, never silently dropped.
     /// </summary>
     /// <remarks>Derived from <see cref="FieldBody.SkipStorageIndex"/> so the two cannot drift apart.</remarks>
@@ -83,13 +93,15 @@ public sealed partial class Packet
     private const int _RegularFieldLimit = _MaxFieldCount - 1;
 
     /// <summary>
-    /// Field slots: an embedded struct, so a field access needs no extra object hop. Build mode only; a Skip-only packet
+    /// Field slots: an embedded struct, so a field access needs no extra object hop. Build mode only; a Skip-only
+    /// packet
     /// never initializes it.
     /// </summary>
     private FieldStorage _Fields;
 
     /// <summary>
-    /// <see langword="true"/> when the parse builds a field tree (<see cref="FieldTreeMode.Build"/>); <see langword="false"/>
+    /// <see langword="true"/> when the parse builds a field tree (<see cref="FieldTreeMode.Build"/>);
+    /// <see langword="false"/>
     /// in Skip mode, which omits the field slab. Not volatile: one thread parses a given instance, and a recycle needs
     /// exclusive access.
     /// </summary>
@@ -104,19 +116,24 @@ public sealed partial class Packet
     /// <summary>
     /// How many lazy populators have been published and not yet invoked (<see cref="int"/> for <see cref="Volatile"/>
     /// compatibility). Raised by <see cref="InsertLazy"/>, lowered by <see cref="MaterializeLazyField"/>. Enables O(1)
-    /// <see cref="HasUnpopulatedLazyFields"/> and the fast exit of every materialization path. The sole writer updates the count.
+    /// <see cref="HasUnpopulatedLazyFields"/> and the fast exit of every materialization path. The sole writer updates
+    /// the count.
     /// Readers use acquire loads for fast-path checks.
     /// </summary>
     /// <remarks>
-    /// Perf: declared next to <see cref="_FieldCount"/> on purpose. Every iterator step reads both, and the runtime lays the fields
-    /// of a class out in declaration order within a size group, so the two stay in the same cache line. Moving this counter into
-    /// the registry struct, or into another partial file, separates them and measurably slows the tree-walking exporters (3 to 4 %
+    /// Perf: declared next to <see cref="_FieldCount"/> on purpose. Every iterator step reads both, and the runtime
+    /// lays the fields
+    /// of a class out in declaration order within a size group, so the two stay in the same cache line. Moving this
+    /// counter into
+    /// the registry struct, or into another partial file, separates them and measurably slows the tree-walking
+    /// exporters (3 to 4 %
     /// of the JSON tree export). Sync: <see cref="LazyPopulatorRegistry"/> (it owns the table, not this counter).
     /// </remarks>
     private int _PendingLazyCount;
 
     /// <summary>
-    /// Thread id of the parse writer, recycler or reader expanding lazy fields. Released when parsing or expansion ends.
+    /// Thread id of the parse writer, recycler or reader expanding lazy fields. Released when parsing or expansion
+    /// ends.
     /// Materializing reads join the writer. Read-only navigation follows published links directly.
     /// </summary>
     private int _Writer;
@@ -124,26 +141,34 @@ public sealed partial class Packet
     /// <summary>The writer's current lazy container, or the null index outside a populator.</summary>
     private ushort _ClaimContainer = FieldBody.NullIndex;
 
-    /// <summary>First slot of this claim, complemented after nested expansion can interleave another subtree's slots.</summary>
+    /// <summary>First slot of this claim, complemented after nested expansion can interleave another subtree's
+    /// slots.</summary>
     private int _ClaimStart;
 
     /// <summary>
-    /// The published field count at <see cref="Seal"/>: slots below it are the sealed tree. After Seal an append is allowed
-    /// under such a parent only for the thread that claimed it (see <c>_InsertField</c>). Written by <see cref="Seal"/> before
-    /// the release store of the seal flag, so every reader that observes <c>_Finalized != 0</c> sees the current parse's count.
-    /// Kept non-zero across <see cref="PrepareForReuse"/> so a concurrent second recycler is distinguishable from a never-sealed packet.
+    /// The published field count at <see cref="Seal"/>: slots below it are the sealed tree. After Seal an append is
+    /// allowed
+    /// under such a parent only for the thread that claimed it (see <c>_InsertField</c>). Written by <see cref="Seal"/>
+    /// before
+    /// the release store of the seal flag, so every reader that observes <c>_Finalized != 0</c> sees the current
+    /// parse's count.
+    /// Kept non-zero across <see cref="PrepareForReuse"/> so a concurrent second recycler is distinguishable from a
+    /// never-sealed packet.
     /// </summary>
     private int _SealedFieldCount;
 
     /// <summary>
-    /// 0 = not sealed, 1 = sealed. Written with a release store by <see cref="Seal"/>; <see cref="PrepareForReuse"/> stores 0
+    /// 0 = not sealed, 1 = sealed. Written with a release store by <see cref="Seal"/>; <see cref="PrepareForReuse"/>
+    /// stores 0
     /// after it holds <see cref="_Writer"/>.
     /// </summary>
     private volatile int _Finalized;
 
     /// <summary>
-    /// Number of packet-level errors of this packet: dissector errors, exceptions caught at a parse, dispatch, observer, or
-    /// materialization boundary. Saturates at <see cref="int.MaxValue"/>. Raised with an interlocked increment because a lazy
+    /// Number of packet-level errors of this packet: dissector errors, exceptions caught at a parse, dispatch,
+    /// observer, or
+    /// materialization boundary. Saturates at <see cref="int.MaxValue"/>. Raised with an interlocked increment because
+    /// a lazy
     /// field that materializes after Seal records its error from a reader thread; reset only by an exclusive recycle.
     /// </summary>
     private int _ErrorCount;
@@ -156,11 +181,14 @@ public sealed partial class Packet
     /// (validated via reference equality for maximum efficiency on the hot path).
     /// </summary>
     /// <param name="id">The id under which the stack counts this parse (see <see cref="Id"/>).</param>
-    /// <param name="stack">The protocol stack that owns the packet; its frame-interface registry must be the frame's registry.</param>
+    /// <param name="stack">The protocol stack that owns the packet; its frame-interface registry must be the frame's
+    /// registry.</param>
     /// <param name="frame">The captured frame to parse.</param>
-    /// <param name="fieldTree">Whether the parse builds a field tree; any other value than the two defined modes throws.</param>
+    /// <param name="fieldTree">Whether the parse builds a field tree; any other value than the two defined modes
+    /// throws.</param>
     /// <exception cref="ArgumentException">The frame's registry is not the stack's registry.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldTree"/> is not a defined <see cref="FieldTreeMode"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldTree"/> is not a defined
+    /// <see cref="FieldTreeMode"/>.</exception>
     internal Packet(PacketId id, Stack stack, Frame frame, FieldTreeMode fieldTree = FieldTreeMode.Build)
     {
         // Validate registry consistency: reference equality — single pointer comparison
@@ -200,7 +228,8 @@ public sealed partial class Packet
     /// for an internal caller that bypassed it.
     /// </summary>
     /// <param name="fieldTree">The mode the caller passed.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldTree"/> is neither Build nor Skip.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldTree"/> is neither Build nor
+    /// Skip.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _ThrowIfInvalidFieldTree(FieldTreeMode fieldTree)
     {
@@ -216,7 +245,8 @@ public sealed partial class Packet
     /// </summary>
     /// <param name="interfaceId">The interface id of the frame; may be invalid.</param>
     /// <param name="registry">The registry that owns the interface ids of the frame.</param>
-    /// <returns>The source id of the interface; <see cref="FrameSourceId.Invalid"/> when the id is invalid or unregistered.</returns>
+    /// <returns>The source id of the interface; <see cref="FrameSourceId.Invalid"/> when the id is invalid or
+    /// unregistered.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static FrameSourceId _DeriveFrameSourceId(
         FrameInterfaceId interfaceId, FrameInterfaceRegistry registry)
@@ -267,26 +297,35 @@ public sealed partial class Packet
     /// must be in progress. Call from a single thread only.
     /// </para>
     /// <para>
-    /// <b>Rebinding to another stack:</b> the packet is bound to <paramref name="stack"/>, which may differ from its current
-    /// <see cref="Stack"/> when both share the same <see cref="FrameInterfaceRegistry"/>. A session restart replaces the stack
-    /// but keeps the registry, and a buffer of recycled packets would otherwise cost one allocation per slot per restart. This
+    /// <b>Rebinding to another stack:</b> the packet is bound to <paramref name="stack"/>, which may differ from its
+    /// current
+    /// <see cref="Stack"/> when both share the same <see cref="FrameInterfaceRegistry"/>. A session restart replaces
+    /// the stack
+    /// but keeps the registry, and a buffer of recycled packets would otherwise cost one allocation per slot per
+    /// restart. This
     /// is safe because everything in a packet that is specific to a stack is reset here anyway: the field slots (their
-    /// <see cref="FieldId"/>s name fields of the old stack), the root slot (re-seeded with the new stack's root id), the lazy
+    /// <see cref="FieldId"/>s name fields of the old stack), the root slot (re-seeded with the new stack's root id),
+    /// the lazy
     /// populator delegates and their explicit inputs, the additional buffers, the first-protocol override and the
-    /// active value cache. What stays is the field storage layout (chunks of <c>FieldBody</c>), which is stack-independent.
-    /// A stack of another registry is refused (<see cref="RecycleError.StackMismatch"/>): its interface and source ids would
+    /// active value cache. What stays is the field storage layout (chunks of <c>FieldBody</c>), which is
+    /// stack-independent.
+    /// A stack of another registry is refused (<see cref="RecycleError.StackMismatch"/>): its interface and source ids
+    /// would
     /// not match the frame. A refused call leaves the packet exactly as it was.
     /// </para>
     /// </summary>
     /// <param name="id">New packet identifier.</param>
     /// <param name="stack">
-    /// The stack of the next parse; must use the same <see cref="FrameInterfaceRegistry"/> as the packet's current stack.
+    /// The stack of the next parse; must use the same <see cref="FrameInterfaceRegistry"/> as the packet's current
+    /// stack.
     /// </param>
-    /// <param name="frame">New frame to parse. Must share the <see cref="FrameInterfaceRegistry"/> of <paramref name="stack"/>.</param>
+    /// <param name="frame">New frame to parse. Must share the <see cref="FrameInterfaceRegistry"/> of
+    /// <paramref name="stack"/>.</param>
     /// <param name="fieldTree">Whether the next parse writes FieldBodies. Skip leaves the slab unused.</param>
     /// <returns>
     /// <see langword="null"/> on success; a <see cref="RecycleError"/> value when a
-    /// precondition is violated (not finalized, materializer active, registry mismatch, or a stack of another registry).
+    /// precondition is violated (not finalized, materializer active, registry mismatch, or a stack of another
+    /// registry).
     /// </returns>
     internal RecycleError? PrepareForReuse(PacketId id, Stack stack, Frame frame, FieldTreeMode fieldTree)
     {
@@ -294,7 +333,8 @@ public sealed partial class Packet
         int owner = Interlocked.CompareExchange(ref _Writer, currentThread, 0);
         if (owner != 0)
         {
-            // Same-thread reentry during an unsealed parse (including a recycled parse) or a never-sealed packet is NotFinalized;
+            // Same-thread reentry during an unsealed parse (including a recycled parse) or a never-sealed packet is
+            // NotFinalized;
             // another thread holding _Writer (a post-seal materializer or a racing recycler) is MaterializerActive.
             return _Finalized == 0 && (owner == currentThread || _SealedFieldCount == 0)
                 ? RecycleError.NotFinalized
@@ -306,9 +346,12 @@ public sealed partial class Packet
             return RecycleError.NotFinalized;
         }
 
-        // Registry checks against the NEW stack, before anything is reset: a refused rebind leaves the packet exactly as it
-        // was (same id, same stack, same fields). The common case, the packet's own stack (every ingest and read loop of a
-        // session between two restarts), costs one reference compare and writes nothing: the registry comparison and the
+        // Registry checks against the NEW stack, before anything is reset: a refused rebind leaves the packet exactly
+        // as it
+        // was (same id, same stack, same fields). The common case, the packet's own stack (every ingest and read loop
+        // of a
+        // session between two restarts), costs one reference compare and writes nothing: the registry comparison and
+        // the
         // rebind below are only reached when the stack really changed.
         bool rebind = !ReferenceEquals(stack, Stack);
         if (rebind && !ReferenceEquals(stack.FrameInterfaceRegistry, Stack.FrameInterfaceRegistry))
@@ -325,12 +368,17 @@ public sealed partial class Packet
             return RecycleError.RegistryMismatch;
         }
 
-        // Rebind BEFORE the first use of Stack below (RootFieldId for slot 0, FrameInterfaceRegistry for the source id): slot 0
-        // must carry the new stack's root id, and every Stack read from here on is by inspection the new stack. An old stack
+        // Rebind BEFORE the first use of Stack below (RootFieldId for slot 0, FrameInterfaceRegistry for the source
+        // id): slot 0
+        // must carry the new stack's root id, and every Stack read from here on is by inspection the new stack. An old
+        // stack
         // read after this line would put the old root field id into slot 0 and show the old field names in the tree.
-        // Rejected: leaving Stack alone and allocating a fresh packet in the session (one allocation per slot per restart), and
-        // storing the stack unconditionally (a reference store costs a GC write barrier on every recycled parse for no change).
-        // Residual risk: a stack-specific cache added to Packet later must be reset above, or a rebound packet would carry the
+        // Rejected: leaving Stack alone and allocating a fresh packet in the session (one allocation per slot per
+        // restart), and
+        // storing the stack unconditionally (a reference store costs a GC write barrier on every recycled parse for no
+        // change).
+        // Residual risk: a stack-specific cache added to Packet later must be reset above, or a rebound packet would
+        // carry the
         // old stack's state; the field layout (chunks of FieldBody) is the only thing deliberately kept.
         if (rebind)
         {
@@ -355,15 +403,18 @@ public sealed partial class Packet
         _PendingLazyCount = 0;
 
         // Step 3, drop additional buffers and reset the field tree root.
-        // Additional buffers hold reassembled bytes of the previous parse. A reparse of the same packet binds them again.
+        // Additional buffers hold reassembled bytes of the previous parse. A reparse of the same packet binds them
+        // again.
         if (_AdditionalBufferCount > 0 && _AdditionalBuffers is not null)
         {
             Array.Clear(_AdditionalBuffers, 0, _AdditionalBufferCount);
             _AdditionalBufferCount = 0;
         }
 
-        // The byte counter describes the buffers just dropped, so a reparse of the same packet starts at 0 and a protocol that
-        // applies its own total reaches the same decisions as the first parse (they depend only on the bound bytes and their order).
+        // The byte counter describes the buffers just dropped, so a reparse of the same packet starts at 0 and a
+        // protocol that
+        // applies its own total reaches the same decisions as the first parse (they depend only on the bound bytes and
+        // their order).
         _AdditionalBufferBytes = 0;
 
         _HasFieldTree = fieldTree == FieldTreeMode.Build;
@@ -393,7 +444,8 @@ public sealed partial class Packet
         FirstProtocolOverride = ProtocolId.Invalid;
         Id = id;
 
-        // A new parse starts: every Field handle of the earlier parse stops matching (see ParseStamp). The tree mode is already
+        // A new parse starts: every Field handle of the earlier parse stops matching (see ParseStamp). The tree mode is
+        // already
         // set above, so the stamp carries the mode of the new parse.
         _ParseCount = unchecked((ushort)((_ParseCount + 1) & 0x7FFF));
         _UpdateParseStamp();
@@ -410,35 +462,47 @@ public sealed partial class Packet
     // Id, Timestamp, Frame and FrameSourceId have a private setter because PrepareForReuse replaces them.
     // Stack is rebound only by PrepareForReuse, and only onto a stack of the same frame registry (see there).
 
-    /// <summary>Bit 0 of <see cref="ParseStamp"/>: the parse builds a field tree (<see cref="FieldTreeMode.Build"/>).</summary>
+    /// <summary>Bit 0 of <see cref="ParseStamp"/>: the parse builds a field tree
+    /// (<see cref="FieldTreeMode.Build"/>).</summary>
     internal const ushort StampTreeBit = 1;
 
     /// <summary>
-    /// The stamp of the parse of this packet instance that is current: bit 0 is <see cref="StampTreeBit"/>, bits 1 to 15 count the
-    /// parses (starting at 0, incremented, wrapping, by every successful recycle). A <see cref="Field"/> handle copies the stamp at
-    /// its creation, so a handle kept across a recycle no longer matches and is refused instead of reading the slot of the new
+    /// The stamp of the parse of this packet instance that is current: bit 0 is <see cref="StampTreeBit"/>, bits 1 to
+    /// 15 count the
+    /// parses (starting at 0, incremented, wrapping, by every successful recycle). A <see cref="Field"/> handle copies
+    /// the stamp at
+    /// its creation, so a handle kept across a recycle no longer matches and is refused instead of reading the slot of
+    /// the new
     /// parse.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>Why the tree bit is in it:</b> the hot read of a handle must know two things, "the handle is of this parse" and "this
-    /// packet has a field tree". One stamp answers both with one load and one compare: a handle whose copy equals the packet's stamp
-    /// and has the tree bit set needs no further check. Rejected: two separate checks per access (a measured cost of 1 to 3 % on
+    /// <b>Why the tree bit is in it:</b> the hot read of a handle must know two things, "the handle is of this parse"
+    /// and "this
+    /// packet has a field tree". One stamp answers both with one load and one compare: a handle whose copy equals the
+    /// packet's stamp
+    /// and has the tree bit set needs no further check. Rejected: two separate checks per access (a measured cost of 1
+    /// to 3 % on
     /// the tree-walking exporters).
     /// </para>
     /// <para>
-    /// Written only by the constructor and by <see cref="PrepareForReuse"/> on the thread that recycles (the packet writer excludes
-    /// every reader that could still use an old handle); read by every <see cref="Field"/> member. A plain field is enough: a
-    /// handle that races with a recycle is a misuse of the recycle contract that no ordering can make safe. Residual risk: a handle
+    /// Written only by the constructor and by <see cref="PrepareForReuse"/> on the thread that recycles (the packet
+    /// writer excludes
+    /// every reader that could still use an old handle); read by every <see cref="Field"/> member. A plain field is
+    /// enough: a
+    /// handle that races with a recycle is a misuse of the recycle contract that no ordering can make safe. Residual
+    /// risk: a handle
     /// kept across exactly a multiple of 32 768 recycles matches again.
     /// </para>
     /// </remarks>
     internal ushort ParseStamp { get; private set; }
 
-    /// <summary>The number of recycles so far, modulo 32 768 (the part of <see cref="ParseStamp"/> above the tree bit).</summary>
+    /// <summary>The number of recycles so far, modulo 32 768 (the part of <see cref="ParseStamp"/> above the tree
+    /// bit).</summary>
     private ushort _ParseCount;
 
-    /// <summary>Recomputes <see cref="ParseStamp"/> from <see cref="_ParseCount"/> and the tree mode; call after either changed.</summary>
+    /// <summary>Recomputes <see cref="ParseStamp"/> from <see cref="_ParseCount"/> and the tree mode; call after either
+    /// changed.</summary>
     private void _UpdateParseStamp()
         => ParseStamp = unchecked((ushort)((_ParseCount << 1) | (_HasFieldTree ? StampTreeBit : 0)));
 
@@ -448,27 +512,33 @@ public sealed partial class Packet
     public PacketId Id { get; private set; }
 
     /// <summary>
-    /// The capture time of the frame, copied from <see cref="Frame"/> when the packet was parsed or recycled, so a reader
+    /// The capture time of the frame, copied from <see cref="Frame"/> when the packet was parsed or recycled, so a
+    /// reader
     /// does not need to touch the frame.
     /// </summary>
     public Timestamp Timestamp { get; private set; }
 
     /// <summary>
-    /// The protocol stack that owns this packet. Rebound by a recycling parse onto a stack of the same frame registry (a
-    /// restart of a session replaces the stack); never changes while the packet is read, because a recycle needs exclusive
+    /// The protocol stack that owns this packet. Rebound by a recycling parse onto a stack of the same frame registry
+    /// (a
+    /// restart of a session replaces the stack); never changes while the packet is read, because a recycle needs
+    /// exclusive
     /// access to the packet.
     /// </summary>
     public Stack Stack { get; private set; }
 
     /// <summary>
-    /// The captured frame this packet was parsed from. Its bytes are buffer 0 of the packet (see <see cref="Buffer(int)"/>).
+    /// The captured frame this packet was parsed from. Its bytes are buffer 0 of the packet (see
+    /// <see cref="Buffer(int)"/>).
     /// Replaced by a recycle.
     /// </summary>
     public Frame Frame { get; private set; }
 
     /// <summary>
-    /// The source of the frame's capture interface, derived through the stack's <see cref="FrameInterfaceRegistry"/> when
-    /// the packet was parsed or recycled. <see cref="FrameSourceId.Invalid"/> when the frame has no valid interface id or the
+    /// The source of the frame's capture interface, derived through the stack's <see cref="FrameInterfaceRegistry"/>
+    /// when
+    /// the packet was parsed or recycled. <see cref="FrameSourceId.Invalid"/> when the frame has no valid interface id
+    /// or the
     /// registry does not know it.
     /// </summary>
     public FrameSourceId FrameSourceId { get; private set; }
@@ -487,9 +557,12 @@ public sealed partial class Packet
     public bool HasFieldTree => _HasFieldTree;
 
     /// <summary>
-    /// How many packet-level errors the parse (and any later lazy materialization) of this packet recorded. Counts also when
-    /// the parse kept no field tree (<see cref="FieldTreeMode.Skip"/>) or the stack has no <c>packet.error</c> field, where the
-    /// error text itself is not stored. Zero means no dissector, observer, or populator failed. Thread-safe (one volatile read).
+    /// How many packet-level errors the parse (and any later lazy materialization) of this packet recorded. Counts also
+    /// when
+    /// the parse kept no field tree (<see cref="FieldTreeMode.Skip"/>) or the stack has no <c>packet.error</c> field,
+    /// where the
+    /// error text itself is not stored. Zero means no dissector, observer, or populator failed. Thread-safe (one
+    /// volatile read).
     /// </summary>
     public int ErrorCount => Volatile.Read(ref _ErrorCount);
 
@@ -519,7 +592,8 @@ public sealed partial class Packet
     /// <see cref="InfoLazy"/> LazyString directly.
     /// </para>
     /// <para>
-    /// Does not throw for a faulty formatter: a summary whose formatter threw reads as <see cref="LazyString.FormatFailedText"/>.
+    /// Does not throw for a faulty formatter: a summary whose formatter threw reads as
+    /// <see cref="LazyString.FormatFailedText"/>.
     /// </para>
     /// </summary>
     public string Info
@@ -542,15 +616,19 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Reads the packet info/summary like <see cref="Info"/>, and reports a fault of its formatter instead of hiding it behind
-    /// <see cref="LazyString.FormatFailedText"/>: the form for a reader (an exporter) that skips or refuses a packet whose text
+    /// Reads the packet info/summary like <see cref="Info"/>, and reports a fault of its formatter instead of hiding it
+    /// behind
+    /// <see cref="LazyString.FormatFailedText"/>: the form for a reader (an exporter) that skips or refuses a packet
+    /// whose text
     /// failed.
     /// </summary>
     /// <param name="info">
-    /// The summary; <see cref="LazyString.FormatFailedText"/> when the formatter threw; the empty string when the packet has none.
+    /// The summary; <see cref="LazyString.FormatFailedText"/> when the formatter threw; the empty string when the
+    /// packet has none.
     /// </param>
     /// <param name="error">The fault when the formatter threw, now or in an earlier read; default otherwise.</param>
-    /// <returns><see langword="true"/> when the summary was obtained; <see langword="false"/> when its formatter threw.</returns>
+    /// <returns><see langword="true"/> when the summary was obtained; <see langword="false"/> when its formatter
+    /// threw.</returns>
     /// <remarks>Thread safety and cost as <see cref="Info"/>.</remarks>
     public bool TryGetInfo(out string info, out LazyStringError error)
     {
@@ -562,7 +640,8 @@ public sealed partial class Packet
                 return true;
             }
 
-            // The field holds a deferred string that failed: report it. A field of another type is not the summary; fall back.
+            // The field holds a deferred string that failed: report it. A field of another type is not the summary;
+            // fall back.
             if (error.Code != LazyStringErrorCode.None)
             {
                 return false;
@@ -597,7 +676,8 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Sets the packet info/summary string. Once <c>packet.info</c> was appended, <see cref="Info"/> reads that field and
+    /// Sets the packet info/summary string. Once <c>packet.info</c> was appended, <see cref="Info"/> reads that field
+    /// and
     /// a later change of this string is not seen.
     /// </summary>
     /// <param name="info">The deferred summary text; evaluated on first read of <see cref="Info"/>.</param>
@@ -643,7 +723,8 @@ public sealed partial class Packet
     /// (<see cref="FieldStorage.ResetForReuse"/>).
     /// </para>
     /// </summary>
-    /// <remarks>Idempotent: a sealed packet is left as it is. Parse-thread only; the seal is the publication point for readers.</remarks>
+    /// <remarks>Idempotent: a sealed packet is left as it is. Parse-thread only; the seal is the publication point for
+    /// readers.</remarks>
     internal void Seal()
     {
         if (_Finalized != 0)
@@ -651,8 +732,10 @@ public sealed partial class Packet
             return;
         }
 
-        // The tree as sealed: after Seal, an append under one of these parents is allowed only for the thread that claimed it
-        // (see _InsertField). Written before the release store below, so every thread that sees the seal sees this count.
+        // The tree as sealed: after Seal, an append under one of these parents is allowed only for the thread that
+        // claimed it
+        // (see _InsertField). Written before the release store below, so every thread that sees the seal sees this
+        // count.
         _SealedFieldCount = _FieldCount;
 
         // Release fence via Volatile.Write: ensures all stores from parsing are
@@ -678,7 +761,8 @@ public sealed partial class Packet
     /// </summary>
     /// <param name="packet">The packet that receives the fields; not sealed yet.</param>
     /// <param name="frame">The frame whose bytes are parsed.</param>
-    /// <param name="context">The context prepared for this packet, including its stack, replay status and optional index.</param>
+    /// <param name="context">The context prepared for this packet, including its stack, replay status and optional
+    /// index.</param>
     private static void _ParseFrameInternal(Packet packet, in Frame frame, in ParseContext context)
     {
         ProtocolId packetProtocolId = packet.Stack.PacketProtocolId;
@@ -702,7 +786,8 @@ public sealed partial class Packet
     /// populator), so the same exception yields the same text wherever it is caught.
     /// </summary>
     /// <param name="ex">The caught exception.</param>
-    /// <param name="includeStackTrace">Whether to append the stack trace (a stack setting, see <c>Stack.IncludeExceptionStackTrace</c>).</param>
+    /// <param name="includeStackTrace">Whether to append the stack trace (a stack setting, see
+    /// <c>Stack.IncludeExceptionStackTrace</c>).</param>
     /// <returns>The text for the <c>packet.error</c> field.</returns>
     [MethodImpl(MethodImplOptions.NoInlining)]
     internal static string BuildCaughtExceptionText(Exception ex, bool includeStackTrace)
@@ -713,7 +798,8 @@ public sealed partial class Packet
         }
 
         // One concatenation, one result string. This is an error path (a protocol threw), not a hot path, so the plain
-        // string.Concat is the right trade-off: one allocation of exactly the result size. Rejected: formatting through a
+        // string.Concat is the right trade-off: one allocation of exactly the result size. Rejected: formatting through
+        // a
         // scratch buffer, which needs a multi-megabyte array for the largest value.
         return string.Concat(ex.Message, "\n", ex.StackTrace);
     }
@@ -728,12 +814,18 @@ public sealed partial class Packet
     /// </summary>
     /// <param name="packet">The packet to parse into; a fresh or recycled one, not sealed yet.</param>
     /// <param name="frame">The frame to parse.</param>
-    /// <param name="index">The packet index to write; <see langword="null"/> for no indexing. Never written by a replay.</param>
-    /// <param name="cache">The value cache to record into; <see langword="null"/> for no recording. Must belong to the packet's stack.</param>
-    /// <param name="recordOnReplay">Whether a replay (a later parse of an already parsed id) records into <paramref name="cache"/>.</param>
-    /// <param name="observers">The observers of this parse; cleared from the packet before the packet is sealed.</param>
-    /// <exception cref="ArgumentException"><paramref name="cache"/> belongs to another stack than the packet.</exception>
-    /// <exception cref="InvalidOperationException">The packet's stack refused the id (an id jump); the packet is sealed first.</exception>
+    /// <param name="index">The packet index to write; <see langword="null"/> for no indexing. Never written by a
+    /// replay.</param>
+    /// <param name="cache">The value cache to record into; <see langword="null"/> for no recording. Must belong to the
+    /// packet's stack.</param>
+    /// <param name="recordOnReplay">Whether a replay (a later parse of an already parsed id) records into
+    /// <paramref name="cache"/>.</param>
+    /// <param name="observers">The observers of this parse; cleared from the packet before the packet is
+    /// sealed.</param>
+    /// <exception cref="ArgumentException"><paramref name="cache"/> belongs to another stack than the
+    /// packet.</exception>
+    /// <exception cref="InvalidOperationException">The packet's stack refused the id (an id jump); the packet is sealed
+    /// first.</exception>
     private static void _ParseAndSeal(
         Packet packet,
         in Frame frame,
@@ -784,13 +876,16 @@ public sealed partial class Packet
             {
                 if (recording)
                 {
-                    cache!.NotePacket(packet.Id.Value, packet.Timestamp.AsNanos); // Invariant: recording is true only when cache is non-null.
+                    cache!.NotePacket(packet.Id.Value, packet.Timestamp
+                        .AsNanos); // Invariant: recording is true only when cache is non-null.
                     if (cache.RecordsRootPresence)
                     {
-                        // The synthetic root has no append hook. Record its presence before any children, in Build and Skip.
+                        // The synthetic root has no append hook. Record its presence before any children, in Build and
+                        // Skip.
                         FieldValue rootValue = default;
                         LazyString rootText = default;
-                        cache.Record(packet.Id.Value, packet.Timestamp.AsNanos, packet.Stack.RootFieldId, in rootValue, in rootText);
+                        cache.Record(packet.Id.Value, packet.Timestamp.AsNanos, packet.Stack.RootFieldId, in rootValue,
+                            in rootText);
                     }
                 }
 
@@ -820,12 +915,16 @@ public sealed partial class Packet
             {
                 try
                 {
-                    // End calls first: the cache is still attached, so a failing end call is recorded where an OnField failure
-                    // would be. _BeginObservers runs inside this try, so every begun observer passes through here; observers may
-                    // still read the packet (cursor) and evaluate deferred texts while it is private to the parse thread.
+                    // End calls first: the cache is still attached, so a failing end call is recorded where an OnField
+                    // failure
+                    // would be. _BeginObservers runs inside this try, so every begun observer passes through here;
+                    // observers may
+                    // still read the packet (cursor) and evaluate deferred texts while it is private to the parse
+                    // thread.
                     packet._EndObservers();
 
-                    // An end call that expanded lazy fields may have kept new texts for the cache; record them like the others.
+                    // An end call that expanded lazy fields may have kept new texts for the cache; record them like the
+                    // others.
                     // Only after a completed parse: a failed parse records no deferred texts (see the outer finally).
                     if (recordedTexts && packet._ActiveValueCache is { } remainingCache)
                     {
@@ -834,8 +933,10 @@ public sealed partial class Packet
                 }
                 finally
                 {
-                    // Invariant: the cache is detached, the index packet is ended, and the first parse is completed on every
-                    // path, also if an end call let an unexpected exception through; the next parse of the stack relies on it.
+                    // Invariant: the cache is detached, the index packet is ended, and the first parse is completed on
+                    // every
+                    // path, also if an end call let an unexpected exception through; the next parse of the stack relies
+                    // on it.
                     packet._ActiveValueCache = null;
                     if (indexing)
                     {
@@ -855,8 +956,10 @@ public sealed partial class Packet
             packet._ObserverFailed = false;
             packet._ObserversBegun = 0;
             packet._ObserversWantDisplayText = false;
-            // A parse that failed (its catch above ran) records none of the texts it kept for the cache: its packet is an error
-            // packet and the texts may be incomplete. Its values were recorded at append. Clearing also drops the kept copies, so
+            // A parse that failed (its catch above ran) records none of the texts it kept for the cache: its packet is
+            // an error
+            // packet and the texts may be incomplete. Its values were recorded at append. Clearing also drops the kept
+            // copies, so
             // a recycled packet does not retain their deferred objects.
             packet._DeferredCacheTexts?.Clear();
             packet._HasParseHooks = false;
@@ -869,7 +972,8 @@ public sealed partial class Packet
     /// <see cref="FieldWatch.None"/> is a legal watch and is not this check.
     /// </summary>
     /// <param name="options">The parse options whose observer entries are checked.</param>
-    /// <exception cref="ArgumentException">An entry of <see cref="ParseOptions.Observers"/> has a null observer.</exception>
+    /// <exception cref="ArgumentException">An entry of <see cref="ParseOptions.Observers"/> has a null
+    /// observer.</exception>
     private static void _ThrowIfNullObserver(in ParseOptions options)
     {
         ReadOnlySpan<ParseObserver> observers = options.Observers.Span;
@@ -890,7 +994,8 @@ public sealed partial class Packet
     /// <param name="stack">The stack of the parse.</param>
     /// <param name="frame">The frame to parse.</param>
     /// <param name="options">The parse options; the field tree mode, cache, and index are checked.</param>
-    /// <param name="failure">The first violation; <see cref="ParseFailure.None"/> when the method returns <see langword="true"/>.</param>
+    /// <param name="failure">The first violation; <see cref="ParseFailure.None"/> when the method returns
+    /// <see langword="true"/>.</param>
     /// <returns><see langword="true"/> when no precondition is violated.</returns>
     private static bool _TryValidateCommon(
         Stack stack,
@@ -952,7 +1057,8 @@ public sealed partial class Packet
     /// is a missing dependency, not a per-frame failure. The caller guarantees a stack instance.
     /// An invalid frame, an invalid packet id, a registry mismatch, a bad cache or index, and an
     /// id jump return false and do not throw. A dissector error or an observer exception is counted in
-    /// <see cref="ErrorCount"/> and, when the parse keeps a tree, stored as a <c>packet.error</c> field; this method still
+    /// <see cref="ErrorCount"/> and, when the parse keeps a tree, stored as a <c>packet.error</c> field; this method
+    /// still
     /// returns true, because the parse ran. <see cref="OutOfMemoryException"/> is never contained; it propagates to the
     /// caller after the packet was sealed.
     /// Thread-safety: see the parse concurrency remarks on <see cref="Packet"/>; a fresh id must be parsed in order.
@@ -963,9 +1069,11 @@ public sealed partial class Packet
     /// <param name="options">Field tree mode, cache, index, first protocol, and observers for this parse.</param>
     /// <param name="packet">The sealed packet on success; null when the method returns false.</param>
     /// <param name="failure">Why nothing was parsed; <see cref="ParseFailure.None"/> on success.</param>
-    /// <returns><see langword="true"/> when the frame was parsed; <see langword="false"/> with <paramref name="failure"/> set otherwise.</returns>
+    /// <returns><see langword="true"/> when the frame was parsed; <see langword="false"/> with
+    /// <paramref name="failure"/> set otherwise.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stack"/> is null.</exception>
-    /// <exception cref="ArgumentException">An entry of <see cref="ParseOptions.Observers"/> has a null observer.</exception>
+    /// <exception cref="ArgumentException">An entry of <see cref="ParseOptions.Observers"/> has a null
+    /// observer.</exception>
     public static bool TryParse(
         PacketId id,
         Stack stack,
@@ -1014,18 +1122,23 @@ public sealed partial class Packet
     /// <see cref="OutOfMemoryException"/> is never contained.
     /// </summary>
     /// <param name="recycle">
-    /// A sealed packet whose storage is reused for this parse. It may belong to another stack as long as that stack uses the
-    /// same <see cref="FrameInterfaceRegistry"/> as <paramref name="stack"/>; it is then rebound to <paramref name="stack"/>
-    /// (see <see cref="Stack"/>). A packet of a stack with another registry is refused with <see cref="ParseFailure.StackMismatch"/>.
+    /// A sealed packet whose storage is reused for this parse. It may belong to another stack as long as that stack
+    /// uses the
+    /// same <see cref="FrameInterfaceRegistry"/> as <paramref name="stack"/>; it is then rebound to
+    /// <paramref name="stack"/>
+    /// (see <see cref="Stack"/>). A packet of a stack with another registry is refused with
+    /// <see cref="ParseFailure.StackMismatch"/>.
     /// </param>
     /// <param name="id">Packet id. Must be valid and not jump past the stack's next first-parse id.</param>
     /// <param name="stack">The protocol stack of this parse; the packet belongs to it afterwards.</param>
     /// <param name="frame">The captured frame. Its registry must be the stack's frame-interface registry.</param>
     /// <param name="options">Field tree mode, cache, index, first protocol, and observers for this parse.</param>
     /// <param name="failure">Why nothing was parsed; <see cref="ParseFailure.None"/> on success.</param>
-    /// <returns><see langword="true"/> when the frame was parsed into <paramref name="recycle"/>; otherwise <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the frame was parsed into <paramref name="recycle"/>; otherwise
+    /// <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stack"/> is null.</exception>
-    /// <exception cref="ArgumentException">An entry of <see cref="ParseOptions.Observers"/> has a null observer.</exception>
+    /// <exception cref="ArgumentException">An entry of <see cref="ParseOptions.Observers"/> has a null
+    /// observer.</exception>
     public static bool TryParse(
         Packet recycle,
         PacketId id,
@@ -1042,10 +1155,13 @@ public sealed partial class Packet
             return false;
         }
 
-        // The recycle packet may belong to another stack as long as that stack uses the same frame registry (a session restart
-        // replaces the stack and keeps the registry): PrepareForReuse rebinds the packet then. A stack of another registry is
+        // The recycle packet may belong to another stack as long as that stack uses the same frame registry (a session
+        // restart
+        // replaces the stack and keeps the registry): PrepareForReuse rebinds the packet then. A stack of another
+        // registry is
         // refused here, first and cheaply, so the answer for a packet of a
-        // foreign registry does not depend on the id or the frame. Why by registry and not by instance: ids and the interface
+        // foreign registry does not depend on the id or the frame. Why by registry and not by instance: ids and the
+        // interface
         // ids inside a frame are registry-relative, so the registry is the real compatibility boundary.
         if (!ReferenceEquals(recycle.Stack, stack)
             && !ReferenceEquals(recycle.Stack.FrameInterfaceRegistry, stack.FrameInterfaceRegistry))
@@ -1081,7 +1197,8 @@ public sealed partial class Packet
                 RecycleError.RegistryMismatch => ParseFailure.RegistryMismatch,
                 RecycleError.StackMismatch => ParseFailure.StackMismatch,
 
-                // Invariant: PrepareForReuse returns only the four values above; a new value needs its own ParseFailure.
+                // Invariant: PrepareForReuse returns only the four values above; a new value needs its own
+                // ParseFailure.
                 _ => throw new UnreachableException(Invariant($"Unmapped recycle error {recycleError}.")),
             };
             return false;

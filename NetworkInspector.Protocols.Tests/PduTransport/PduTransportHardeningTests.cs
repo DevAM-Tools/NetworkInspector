@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.PduTransport;
 
 /// <summary>
-/// Tests for PDU Transport parsing of crafted datagrams: declared payload lengths that do not fit a signed 32-bit integer.
+/// Tests for PDU Transport parsing of crafted datagrams: declared payload lengths that do not fit a signed 32-bit
+/// integer.
 /// </summary>
 internal sealed class PduTransportHardeningTests
 {
@@ -24,7 +26,8 @@ internal sealed class PduTransportHardeningTests
         settings.PreloadValue(PduTransportRegistration.UdpDispatchPortsSetting, SettingValue.U64Array([_DispatchPort]));
     }
 
-    /// <summary>One PDU with the default 4-byte ID and 4-byte length fields followed by <paramref name="payloadByteCount"/> bytes.</summary>
+    /// <summary>One PDU with the default 4-byte ID and 4-byte length fields followed by
+    /// <paramref name="payloadByteCount"/> bytes.</summary>
     private static byte[] _Pdu(uint id, uint declaredLength, int payloadByteCount)
     {
         byte[] pdu = new byte[8 + payloadByteCount];

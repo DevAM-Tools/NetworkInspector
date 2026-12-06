@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -88,7 +89,8 @@ internal sealed class PacketRollingRetentionScenario : IProfilingScenario
         {
             long start = Stopwatch.GetTimestamp();
             Stack stack = _Stack!; // Invariant: Setup initializes _Stack before Run.
-            if (!Packet.TryParse(_Next, stack, _Frames[_Next % _Frames.Length], in options, out Packet? packet, out ParseFailure failure))
+            if (!Packet.TryParse(_Next, stack, _Frames[_Next % _Frames.Length], in options, out Packet? packet,
+                out ParseFailure failure))
             {
                 throw new InvalidOperationException(failure.ToString());
             }
@@ -104,7 +106,8 @@ internal sealed class PacketRollingRetentionScenario : IProfilingScenario
         }
     }
 
-    /// <summary>Reads pause durations only after a collection. Index gaps expose collections the runtime snapshot could not distinguish.</summary>
+    /// <summary>Reads pause durations only after a collection. Index gaps expose collections the runtime snapshot could
+    /// not distinguish.</summary>
     private void _RecordCollection()
     {
         _LastCollection = GC.CollectionCount(0);
@@ -117,7 +120,8 @@ internal sealed class PacketRollingRetentionScenario : IProfilingScenario
         }
     }
 
-    /// <summary>Measures what the live packet window retains after timing, while the stack and frames stay reachable.</summary>
+    /// <summary>Measures what the live packet window retains after timing, while the stack and frames stay
+    /// reachable.</summary>
     public double RetainedBytesPerUnit
     {
         get

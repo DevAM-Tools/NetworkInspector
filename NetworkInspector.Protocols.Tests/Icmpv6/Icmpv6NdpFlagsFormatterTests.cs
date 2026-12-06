@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -33,7 +34,8 @@ internal sealed class Icmpv6NdpFlagsFormatterTests
     [Test]
     public async Task FormatRaSharesOneStringPerFlagByte() =>
         // The table hands out the same reference every time, which is what makes the call allocation-free.
-        await Assert.That(ReferenceEquals(Icmpv6NdpFlagsFormatter.FormatRa(0xC0), Icmpv6NdpFlagsFormatter.FormatRa(0xC0))).IsTrue();
+        await Assert.That(ReferenceEquals(Icmpv6NdpFlagsFormatter.FormatRa(0xC0), Icmpv6NdpFlagsFormatter.FormatRa(
+            0xC0))).IsTrue();
 
     [Test]
     [Arguments((byte)0, "Medium (0)")]

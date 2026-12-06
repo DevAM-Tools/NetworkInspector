@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values;
 
@@ -25,7 +26,8 @@ public readonly record struct MacAddress :
 
     /// <summary>Creates a <see cref="MacAddress"/> from its 48-bit value.</summary>
     /// <param name="value">The address in the lower 48 bits; the upper 16 bits must be zero.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is above 0xFFFF_FFFF_FFFF: a wider value is not a MAC address.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is above 0xFFFF_FFFF_FFFF: a wider value
+    /// is not a MAC address.</exception>
     public MacAddress(ulong value)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(value, _Mask48);
@@ -86,7 +88,8 @@ public readonly record struct MacAddress :
 
     /// <summary>Creates a MAC address from a 6-byte big-endian span.</summary>
     /// <param name="bytes">At least 6 bytes; further bytes are ignored.</param>
-    /// <param name="address">The address when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="address">The address when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when fewer than 6 bytes are available.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryFromBytes(ReadOnlySpan<byte> bytes, out MacAddress address)
@@ -120,7 +123,8 @@ public readonly record struct MacAddress :
     }
 
     /// <summary>
-    /// Parses a MAC address from "XX:XX:XX:XX:XX:XX" notation (case-insensitive); space, tab, CR, and LF around the text are
+    /// Parses a MAC address from "XX:XX:XX:XX:XX:XX" notation (case-insensitive); space, tab, CR, and LF around the
+    /// text are
     /// ignored.
     /// </summary>
     /// <param name="text">Input to parse.</param>
@@ -238,7 +242,8 @@ public readonly record struct MacAddress :
     /// </summary>
     /// <param name="destination">Target buffer of at least 6 bytes.</param>
     /// <param name="bytesWritten">6 when the method returns <see langword="true"/>; 0 otherwise.</param>
-    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 6 bytes; nothing is written then.</returns>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 6 bytes; nothing is written
+    /// then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -329,7 +334,8 @@ public readonly record struct MacAddress :
     /// Character count of the default text (always 17, exact); lets a caller size a buffer once. Kept without an
     /// interface because every caller names the concrete type.
     /// </summary>
-    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks
+    /// it.</param>
     /// <param name="provider">Not read: the text does not depend on a culture.</param>
     /// <param name="size">The exact character count of the text.</param>
     /// <returns>Always <see langword="true"/>.</returns>
@@ -347,7 +353,8 @@ public readonly record struct MacAddress :
     /// <summary>Writes the formatted MAC address into the destination span.</summary>
     /// <param name="destination">Target buffer of at least <see cref="FormattedLength"/> characters.</param>
     /// <param name="hexCase">Letter case of the hex digits; <see cref="HexCase.Upper"/> by default.</param>
-    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written
+    /// then.</returns>
     public int FormatInto(Span<char> destination, HexCase hexCase = HexCase.Upper)
     {
         TryFormat(destination, out int written, _Specifier(hexCase), null);
@@ -357,10 +364,12 @@ public readonly record struct MacAddress :
     /// <summary>Returns the formatted MAC address as a new string.</summary>
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
-    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a
+    /// buffer.
     /// </remarks>
     /// <param name="hexCase">
-    /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of <c>ToString</c> and of
+    /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of
+    /// <c>ToString</c> and of
     /// interpolation selects <see cref="HexCase.Lower"/>.
     /// </param>
     /// <returns>The 17-character text, such as <c>00:1A:2B:3C:4D:5E</c>.</returns>
@@ -405,22 +414,26 @@ public readonly record struct MacAddress :
 
     #region Operators
 
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <(MacAddress left, MacAddress right) => left.RawValue < right.RawValue;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator >(MacAddress left, MacAddress right) => left.RawValue > right.RawValue;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <=(MacAddress left, MacAddress right) => left.RawValue <= right.RawValue;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>

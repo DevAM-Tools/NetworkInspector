@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Shared;
 
@@ -25,7 +26,8 @@ internal sealed class ShortcutsTests
 
         SingleFileTargetTests.Export(format, SingleFileTargetTests.Output.ToStream(stream), 2);
         bool existedBeforeTheFirstItem;
-        using (SingleFileTargetTests.Run run = SingleFileTargetTests.Create(format, SingleFileTargetTests.Output.ToFile(path)))
+        using (SingleFileTargetTests.Run run = SingleFileTargetTests.Create(format, SingleFileTargetTests.Output.ToFile(
+            path)))
         {
             existedBeforeTheFirstItem = File.Exists(path);
             run.Offer(0);
@@ -56,8 +58,10 @@ internal sealed class ShortcutsTests
         MemoryExportTarget replacedTarget = new();
 
         // ToFile then ToTarget: the target wins and the file is never created. ToTarget then ToFile: the reverse.
-        SingleFileTargetTests.Export(format, SingleFileTargetTests.Output.FileThenTarget(replacedFile, winningTarget), 2);
-        SingleFileTargetTests.Export(format, SingleFileTargetTests.Output.TargetThenFile(replacedTarget, winningFile), 2);
+        SingleFileTargetTests.Export(format, SingleFileTargetTests.Output.FileThenTarget(replacedFile, winningTarget),
+            2);
+        SingleFileTargetTests.Export(format, SingleFileTargetTests.Output.TargetThenFile(replacedTarget, winningFile),
+            2);
 
         await Assert.That(File.Exists(replacedFile)).IsFalse();
         await Assert.That(winningTarget.EntryNames.Count).IsEqualTo(1);

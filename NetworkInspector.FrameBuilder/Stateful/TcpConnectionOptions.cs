@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -17,13 +18,16 @@ namespace NetworkInspector.FrameBuilder;
 /// </para>
 /// <para>Thread safety: immutable; safe for concurrent use.</para>
 /// </remarks>
-/// <param name="ClientIsn">Initial Send Sequence number used by the client (SEQ of the SYN). Default <c>1000</c>.</param>
-/// <param name="ServerIsn">Initial Send Sequence number used by the server (SEQ of the SYN+ACK). Default <c>9000</c>.</param>
+/// <param name="ClientIsn">Initial Send Sequence number used by the client (SEQ of the SYN). Default
+/// <c>1000</c>.</param>
+/// <param name="ServerIsn">Initial Send Sequence number used by the server (SEQ of the SYN+ACK). Default
+/// <c>9000</c>.</param>
 /// <param name="Mss">
 /// Maximum Segment Size used to split application-data Writes into TCP segments; 1 to 65,515 (checked by
 /// <see cref="TcpConnection.Open{TOld,TTail}"/>). Default <c>1460</c> bytes.
 /// </param>
-/// <param name="WindowSize">Default window size advertised in every emitted segment. Default <c>65535</c>; 0 is allowed and emits a zero window.</param>
+/// <param name="WindowSize">Default window size advertised in every emitted segment. Default <c>65535</c>; 0 is allowed
+/// and emits a zero window.</param>
 /// <param name="ClientSynOptions">Options written only on the client SYN. Empty keeps a 20-byte header.</param>
 /// <param name="ServerSynOptions">Options written only on the server SYN-ACK. Empty keeps a 20-byte header.</param>
 public readonly record struct TcpConnectionOptions(

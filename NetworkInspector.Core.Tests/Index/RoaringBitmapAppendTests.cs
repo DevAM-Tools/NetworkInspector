@@ -1,17 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
 /// Tests for the append fast paths of <see cref="RoaringBitmap.Add"/> (last-container shortcut, array append without
 /// search) and for the release-store end of its seqlock. Every result is compared with a <see cref="SortedSet{T}"/>.
-/// <para><b>Thread safety:</b> each test owns its bitmap; the concurrency test shares it between its own threads.</para>
+/// <para><b>Thread safety:</b> each test owns its bitmap; the concurrency test shares it between its own
+/// threads.</para>
 /// </summary>
 internal sealed class RoaringBitmapAppendTests
 {
     #region Helpers
 
-    private static async Task _AssertEqualsReference(RoaringBitmap bitmap, SortedSet<uint> reference, IEnumerable<uint> probes)
+    private static async Task _AssertEqualsReference(RoaringBitmap bitmap, SortedSet<uint> reference,
+        IEnumerable<uint> probes)
     {
         await Assert.That(bitmap.Cardinality).IsEqualTo((long)reference.Count);
         await Assert.That(bitmap.Min).IsEqualTo(reference.Min);
@@ -65,7 +68,8 @@ internal sealed class RoaringBitmapAppendTests
         bitmap.Add(131_072);
         _ = reference.Add(131_072);
 
-        uint[] probes = [0, 1, 4_095, 4_096, 4_097, 10_000, 10_001, 65_529, 65_530, 65_535, 65_536, 65_545, 65_546, 131_071, 131_072, 131_073];
+        uint[] probes = [0, 1, 4_095, 4_096, 4_097, 10_000, 10_001, 65_529, 65_530, 65_535, 65_536, 65_545, 65_546,
+            131_071, 131_072, 131_073];
         await _AssertEqualsReference(bitmap, reference, probes);
     }
 

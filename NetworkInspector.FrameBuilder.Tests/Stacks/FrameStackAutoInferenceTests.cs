@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Stacks;
 
@@ -129,7 +130,8 @@ internal sealed class FrameStackAutoInferenceTests
 
     #region VLAN EtherType chaining
 
-    /// <summary>Ethernet/VLAN/IPv4 gets outer EtherType 0x8100 and inner VLAN EtherType 0x0800, both inferred.</summary>
+    /// <summary>Ethernet/VLAN/IPv4 gets outer EtherType 0x8100 and inner VLAN EtherType 0x0800, both
+    /// inferred.</summary>
     [Test]
     public async Task EthVlanIPv4SetsVlanEtherTypeAndInnerEtherType()
     {
@@ -163,7 +165,8 @@ internal sealed class FrameStackAutoInferenceTests
 
         int predicted = eth.HeaderSize + ip.HeaderSize + tcp.HeaderSize + payload.Length;
         byte[] buf = new byte[predicted];
-        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().Build(payload).MoveNext(buf, out int actual);
+        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().Build(payload).MoveNext(buf,
+            out int actual);
 
         await Assert.That(actual).IsEqualTo(predicted);
     }

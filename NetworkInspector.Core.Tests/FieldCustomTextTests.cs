@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// <see cref="Field.CustomText"/> refers to the field's own storage and never evaluates a deferred text by itself: looking at the
+/// <see cref="Field.CustomText"/> refers to the field's own storage and never evaluates a deferred text by itself:
+/// looking at the
 /// text costs nothing, and reading its string builds it once in the field, for every later reader.
 /// </summary>
 internal sealed class FieldCustomTextTests
@@ -83,7 +85,8 @@ internal sealed class FieldCustomTextTests
         using Stack stack = builder.Build();
         ParseOptions options = new(FieldTreeMode.Build, firstProtocol: id);
         Frame frame = Frame.Create(
-            0, Timestamp.FromSecs(0), new byte[4], LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), new byte[4], LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
         _ = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _);
         Field field = _Find(packet!, proto.ValueId);
         bool lazyBefore = field.Value.CustomRepresentation.IsLazy;
@@ -111,7 +114,8 @@ internal sealed class FieldCustomTextTests
         string[] seen = new string[readerCount];
         bool lazyBefore = field.CustomText.IsLazy;
 
-        // Dedicated threads, not pool tasks: all eight must be alive at the barrier at the same time, so the first reads race on
+        // Dedicated threads, not pool tasks: all eight must be alive at the barrier at the same time, so the first
+        // reads race on
         // the one slot of the sealed packet.
         using Barrier barrier = new(readerCount);
         Task[] readers = new Task[readerCount];

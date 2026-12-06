@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
@@ -28,11 +29,13 @@ public enum ListAlign : byte
 /// <seealso cref="VirtualList{TItem}"/>
 public sealed record ListSortRequest(string ColumnId, ListSortDirection Direction)
 {
-    /// <summary>The request a click on column <paramref name="id"/> makes: ascending unless it is sorted ascending now.</summary>
+    /// <summary>The request a click on column <paramref name="id"/> makes: ascending unless it is sorted ascending
+    /// now.</summary>
     /// <param name="id">The column id.</param>
     /// <param name="current">The column's sort now, or null.</param>
     /// <returns>The request.</returns>
-    internal static ListSortRequest Next(string id, ListSortDirection? current) => new(id, current == ListSortDirection.Ascending
+    internal static ListSortRequest Next(string id, ListSortDirection? current) => new(id, current == ListSortDirection
+        .Ascending
         ? ListSortDirection.Descending
         : ListSortDirection.Ascending);
 }

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs.Tests;
 
 /// <summary>
-/// The progress of a job: one writer, consistent reads, no allocation per report, and the fraction and rate rules. The progress
+/// The progress of a job: one writer, consistent reads, no allocation per report, and the fraction and rate rules. The
+/// progress
 /// has no public constructor, so every test reaches it through a job's context.
 /// </summary>
 internal sealed class JobProgressTests
@@ -19,7 +21,8 @@ internal sealed class JobProgressTests
         const int rounds = 10;
         long[] allocated = new long[rounds];
 
-        // The work reports a million rows in ten rounds and measures its own allocation per round; at the end it moves the
+        // The work reports a million rows in ten rounds and measures its own allocation per round; at the end it moves
+        // the
         // fake clock by 4 s, so the rate is exactly 250,000 rows per second.
         BlockingJobWork work = context =>
         {
@@ -38,7 +41,8 @@ internal sealed class JobProgressTests
             time.Advance(TimeSpan.FromSeconds(4));
         };
 
-        // A reader thread reads through the manager's list, as an application does, while the work writes; a count that goes
+        // A reader thread reads through the manager's list, as an application does, while the work writes; a count that
+        // goes
         // back would be a torn or stale snapshot.
         StrongBox<bool> stop = new(false);
         StrongBox<bool> wentBack = new(false);
@@ -196,7 +200,8 @@ internal sealed class JobProgressTests
         JobProgress progress = held.Context.Progress;
         const int PerWriter = 200_000;
 
-        // Two writers and a reader run at once; a sequence left odd would make a Read spin for ever, which the test timeout shows.
+        // Two writers and a reader run at once; a sequence left odd would make a Read spin for ever, which the test
+        // timeout shows.
         using CancellationTokenSource stop = new();
         Task reader = Task.Run(() =>
         {
@@ -248,7 +253,8 @@ internal sealed class JobProgressTests
                 }
             }
         };
-        _ = jobs.TryStart(new JobRequest("Never", "", "test.never", "Tests"), static _ => ValueTask.CompletedTask, out JobHandle? job, out _);
+        _ = jobs.TryStart(new JobRequest("Never", "", "test.never", "Tests"), static _ => ValueTask.CompletedTask, out JobHandle? job,
+            out _);
         await job!.Completion;
         JobSnapshot cancelled = job.Read();
 

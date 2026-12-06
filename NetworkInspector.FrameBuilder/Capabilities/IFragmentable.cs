@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -110,7 +111,8 @@ public interface IFragmentable : IProtocolLayer
     /// <c>true</c> when at least one further fragment will follow.  Maps to
     /// the IPv4 MF flag and the IPv6 fragment-ext "M" bit.
     /// </param>
-    void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset, bool moreFragments);
+    void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset,
+        bool moreFragments);
 
     #endregion
 }

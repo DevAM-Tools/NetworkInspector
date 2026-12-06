@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Json;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Exporters.Json;
 /// Zero-allocation JSON formatting helpers.
 /// All methods write directly to a <see cref="PooledBuffer"/> using stack-allocated
 /// scratch buffers for numeric formatting, avoiding heap allocations on the hot path
-/// (these helpers run once per exported field value). Only strings whose worst-case encoded size exceeds 512 bytes fall back to
+/// (these helpers run once per exported field value). Only strings whose worst-case encoded size exceeds 512 bytes fall
+/// back to
 /// <see cref="ArrayPool{T}.Shared"/>; base-64 payloads are encoded straight into the target buffer.
 /// <para>
 /// All formatting uses <see cref="CultureInfo.InvariantCulture"/> so the output never depends on the host culture.
@@ -20,11 +22,13 @@ internal static class JsonHelpers
     /// <summary>Writes a signed 64-bit integer as a decimal string.</summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="value">The value to format.</param>
-    /// <exception cref="InvalidOperationException">The number did not fit its stack buffer (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The number did not fit its stack buffer (a broken
+    /// invariant).</exception>
     internal static void WriteI64(ref PooledBuffer buffer, long value)
     {
         // Format into a stack buffer instead of value.ToString() to avoid a string allocation per number.
-        // "-9223372036854775808" is the longest i64 text: 19 digits plus the sign = 20 bytes, so the format cannot fail; a failure
+        // "-9223372036854775808" is the longest i64 text: 19 digits plus the sign = 20 bytes, so the format cannot
+        // fail; a failure
         // would be a broken invariant and is reported instead of writing a malformed or silently replaced token.
         Span<byte> scratch = stackalloc byte[20];
         if (!value.TryFormat(scratch, out int bytesWritten, default, CultureInfo.InvariantCulture))
@@ -38,7 +42,8 @@ internal static class JsonHelpers
     /// <summary>Writes an unsigned 64-bit integer as a decimal string.</summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="value">The value to format.</param>
-    /// <exception cref="InvalidOperationException">The number did not fit its stack buffer (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The number did not fit its stack buffer (a broken
+    /// invariant).</exception>
     internal static void WriteU64(ref PooledBuffer buffer, ulong value)
     {
         // Stack buffer instead of ToString() to avoid a per-number string allocation.
@@ -58,7 +63,8 @@ internal static class JsonHelpers
     /// </summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="value">The value to format.</param>
-    /// <exception cref="InvalidOperationException">The number did not fit its stack buffer (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The number did not fit its stack buffer (a broken
+    /// invariant).</exception>
     internal static void WriteF64(ref PooledBuffer buffer, double value)
     {
         // JSON (RFC 8259) has no token for NaN or Infinity; emitting "NaN" would make the whole document unparsable,
@@ -147,24 +153,31 @@ internal static class JsonHelpers
     }
 
     /// <summary>
-    /// The largest number of UTF-16 code units that <see cref="WriteJsonString"/> can encode: the worst-case UTF-8 size of the text
-    /// (three bytes per code unit, <see cref="Encoding.GetMaxByteCount"/>) must fit an <see cref="int"/>. A fact of the encoder, a
-    /// constant. Threat: a text near <see cref="int.MaxValue"/> characters would make the size computation throw a framework
-    /// exception that names no export limit; the packet that holds it is reported as skipped with a message that names the limit.
+    /// The largest number of UTF-16 code units that <see cref="WriteJsonString"/> can encode: the worst-case UTF-8 size
+    /// of the text
+    /// (three bytes per code unit, <see cref="Encoding.GetMaxByteCount"/>) must fit an <see cref="int"/>. A fact of the
+    /// encoder, a
+    /// constant. Threat: a text near <see cref="int.MaxValue"/> characters would make the size computation throw a
+    /// framework
+    /// exception that names no export limit; the packet that holds it is reported as skipped with a message that names
+    /// the limit.
     /// Posture: not configurable, the encoder cannot do more.
     /// </summary>
     private const int _MaxJsonStringChars = 715_827_881;
 
-    /// <summary>The largest byte count that <see cref="Base64.GetMaxEncodedToUtf8Length"/> accepts: a fact of the encoder, a constant.</summary>
+    /// <summary>The largest byte count that <see cref="Base64.GetMaxEncodedToUtf8Length"/> accepts: a fact of the
+    /// encoder, a constant.</summary>
     private const int _MaxBase64Input = 1_610_612_733;
 
     /// <summary>
-    /// Writes a base-64 encoded string with surrounding JSON quotes (the JSON form of a bytes value and of the frame bytes).
+    /// Writes a base-64 encoded string with surrounding JSON quotes (the JSON form of a bytes value and of the frame
+    /// bytes).
     /// </summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="data">Raw bytes to encode; empty gives the empty string <c>""</c>.</param>
     /// <exception cref="InvalidOperationException">
-    /// <paramref name="data"/> is longer than 1 610 612 733 bytes (the limit of the Base64 encoder), or the encoder did not finish
+    /// <paramref name="data"/> is longer than 1 610 612 733 bytes (the limit of the Base64 encoder), or the encoder did
+    /// not finish
     /// (a broken invariant, see <see cref="WriteBase64"/>).
     /// </exception>
     internal static void WriteBase64String(ref PooledBuffer buffer, ReadOnlySpan<byte> data)
@@ -175,19 +188,24 @@ internal static class JsonHelpers
     }
 
     /// <summary>
-    /// Writes the standard Base64 text (RFC 4648 §4 alphabet, with <c>=</c> padding) of <paramref name="data"/> without quotes. The
+    /// Writes the standard Base64 text (RFC 4648 §4 alphabet, with <c>=</c> padding) of <paramref name="data"/> without
+    /// quotes. The
     /// text contains no character that needs JSON escaping, so it bypasses the escaper.
     /// </summary>
     /// <param name="buffer">Target buffer; grows as for every write.</param>
     /// <param name="data">Raw bytes to encode; empty writes nothing.</param>
     /// <exception cref="InvalidOperationException">
-    /// <paramref name="data"/> is longer than 1 610 612 733 bytes (the limit of the Base64 encoder), or the encoder did not finish
+    /// <paramref name="data"/> is longer than 1 610 612 733 bytes (the limit of the Base64 encoder), or the encoder did
+    /// not finish
     /// (a broken invariant: the destination is sized exactly).
     /// </exception>
     /// <remarks>
-    /// Perf: the text is encoded straight into the pooled buffer (<see cref="PooledBuffer.Reserve"/>), so a frame of any size costs
-    /// no string, no scratch array, and no second copy; <c>Convert.ToBase64String</c> would allocate a string per value. The
-    /// reservation is the exact encoded size, so the status of the encoder is always <see cref="OperationStatus.Done"/>; any other
+    /// Perf: the text is encoded straight into the pooled buffer (<see cref="PooledBuffer.Reserve"/>), so a frame of
+    /// any size costs
+    /// no string, no scratch array, and no second copy; <c>Convert.ToBase64String</c> would allocate a string per
+    /// value. The
+    /// reservation is the exact encoded size, so the status of the encoder is always
+    /// <see cref="OperationStatus.Done"/>; any other
     /// status is a broken invariant and goes to a cold helper, never into a truncated value.
     /// </remarks>
     internal static void WriteBase64(ref PooledBuffer buffer, ReadOnlySpan<byte> data)
@@ -197,7 +215,8 @@ internal static class JsonHelpers
             return;
         }
 
-        // Limit: the encoder's own bound, checked first so the failure names the limit instead of an argument of the framework.
+        // Limit: the encoder's own bound, checked first so the failure names the limit instead of an argument of the
+        // framework.
         if (data.Length > _MaxBase64Input)
         {
             _ThrowBase64TooLarge(data.Length);
@@ -205,8 +224,10 @@ internal static class JsonHelpers
 
         int reserved = Base64.GetMaxEncodedToUtf8Length(data.Length);
         Span<byte> target = buffer.Reserve(reserved);
-        // Invariant: for padded Base64 the maximum is the exact encoded size, so a finished encode fills the reservation completely.
-        // Reserve already counted the reservation as written; a shorter result would leave unspecified bytes in the buffer, so it is
+        // Invariant: for padded Base64 the maximum is the exact encoded size, so a finished encode fills the
+        // reservation completely.
+        // Reserve already counted the reservation as written; a shorter result would leave unspecified bytes in the
+        // buffer, so it is
         // treated like any other unfinished status.
         OperationStatus status = Base64.EncodeToUtf8(data, target, out _, out int written);
         if (status != OperationStatus.Done || written != reserved)
@@ -216,7 +237,8 @@ internal static class JsonHelpers
     }
 
     /// <summary>
-    /// The Base64 encoder did not fill an exactly sized destination (any status but <see cref="OperationStatus.Done"/>, or a short
+    /// The Base64 encoder did not fill an exactly sized destination (any status but <see cref="OperationStatus.Done"/>,
+    /// or a short
     /// result): a broken invariant. A cold helper keeps the throw site out of <see cref="WriteBase64"/>.
     /// </summary>
     /// <param name="status">The status the encoder returned.</param>
@@ -228,7 +250,8 @@ internal static class JsonHelpers
             Invariant($"Base64 encoding did not finish (status {status}) although the destination was sized for the whole output."));
 
     /// <summary>
-    /// A byte sequence is longer than the Base64 encoder accepts. A cold helper that names the limit, so the packet that holds the
+    /// A byte sequence is longer than the Base64 encoder accepts. A cold helper that names the limit, so the packet
+    /// that holds the
     /// bytes is skipped with a message that says why.
     /// </summary>
     /// <param name="length">The length of the byte sequence.</param>
@@ -240,7 +263,8 @@ internal static class JsonHelpers
             Invariant($"A byte sequence of {length} bytes cannot be written as one Base64 string (limit {_MaxBase64Input})."));
 
     /// <summary>
-    /// A string is longer than <see cref="_MaxJsonStringChars"/> characters. A cold helper that names the limit, so the packet that
+    /// A string is longer than <see cref="_MaxJsonStringChars"/> characters. A cold helper that names the limit, so the
+    /// packet that
     /// holds the string is skipped with a message that says why.
     /// </summary>
     /// <param name="length">The length of the string in UTF-16 code units.</param>
@@ -252,8 +276,10 @@ internal static class JsonHelpers
             Invariant($"A string of {length} characters cannot be written as one JSON string (limit {_MaxJsonStringChars})."));
 
     /// <summary>
-    /// A value could not be read through the accessor of its own type or formatted into its scratch buffer: a broken invariant (the
-    /// type was just read from the same value, and every scratch is larger than the longest text of its type). Reported from a cold
+    /// A value could not be read through the accessor of its own type or formatted into its scratch buffer: a broken
+    /// invariant (the
+    /// type was just read from the same value, and every scratch is larger than the longest text of its type). Reported
+    /// from a cold
     /// helper so the writers have no throw site and never write a key without its value. The packet is skipped.
     /// </summary>
     /// <param name="type">The type of the value that could not be written.</param>
@@ -264,8 +290,10 @@ internal static class JsonHelpers
         throw new InvalidOperationException(Invariant($"A value of type {type} could not be read or formatted (a broken invariant)."));
 
     /// <summary>
-    /// A packet without a field tree reached a tree writer: the shape check of the exporter should have refused it. A cold helper
-    /// shared by the three tree writers. The message is the one every exporter with a hierarchy shape reports for a skip packet.
+    /// A packet without a field tree reached a tree writer: the shape check of the exporter should have refused it. A
+    /// cold helper
+    /// shared by the three tree writers. The message is the one every exporter with a hierarchy shape reports for a
+    /// skip packet.
     /// </summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
     [DoesNotReturn]
@@ -279,20 +307,26 @@ internal static class JsonHelpers
 
     /// <summary>
     /// Writes the additional buffers of <paramref name="packet"/> as a compact JSON array
-    /// <c>[{"index":1,"bytes":"&lt;Base64&gt;"},…]</c> in ascending index order (the form of the flat, array, and compact writers).
+    /// <c>[{"index":1,"bytes":"&lt;Base64&gt;"},…]</c> in ascending index order (the form of the flat, array, and
+    /// compact writers).
     /// The caller writes the <c>buffers</c> key only when the packet has an additional buffer
     /// (<see cref="Packet.BufferCount"/> above 1), so a packet without buffers has no key.
     /// </summary>
     /// <param name="buffer">Target buffer.</param>
-    /// <param name="packet">The packet whose buffers index 1 up to <see cref="Packet.BufferCount"/> - 1 are written.</param>
+    /// <param name="packet">The packet whose buffers index 1 up to <see cref="Packet.BufferCount"/> - 1 are
+    /// written.</param>
     /// <exception cref="InvalidOperationException">
     /// A buffer inside the packet's buffer count is missing, or the Base64 encoder did not finish (broken invariants).
     /// </exception>
     /// <remarks>
-    /// The bytes are encoded into <paramref name="buffer"/> here, inside the exporter's <c>OnPacket</c>, because the packet's buffers are
-    /// recycled afterwards. A bound empty buffer is <c>"bytes":""</c>, so the record stays and an empty buffer is not "absent".
-    /// Perf: Base64 goes straight into the pooled buffer like the frame bytes (<see cref="WriteBase64String"/>), no string per buffer.
-    /// Security: the Base64 text has no character that needs JSON escaping, so the capture bytes cannot break out of the string.
+    /// The bytes are encoded into <paramref name="buffer"/> here, inside the exporter's <c>OnPacket</c>, because the
+    /// packet's buffers are
+    /// recycled afterwards. A bound empty buffer is <c>"bytes":""</c>, so the record stays and an empty buffer is not
+    /// "absent".
+    /// Perf: Base64 goes straight into the pooled buffer like the frame bytes (<see cref="WriteBase64String"/>), no
+    /// string per buffer.
+    /// Security: the Base64 text has no character that needs JSON escaping, so the capture bytes cannot break out of
+    /// the string.
     /// </remarks>
     internal static void WriteBuffers(ref PooledBuffer buffer, Packet packet)
     {
@@ -324,7 +358,8 @@ internal static class JsonHelpers
     /// </summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="mac">The MAC address value.</param>
-    /// <exception cref="InvalidOperationException">The text did not fit its stack buffer (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The text did not fit its stack buffer (a broken
+    /// invariant).</exception>
     internal static void WriteMacAddress(ref PooledBuffer buffer, MacAddress mac)
     {
         // Fixed-size text (FormattedLength bytes), so the stack buffer always fits and needs no escaping.
@@ -344,7 +379,8 @@ internal static class JsonHelpers
     /// </summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="ip">The IPv4 address value.</param>
-    /// <exception cref="InvalidOperationException">The text did not fit its stack buffer (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The text did not fit its stack buffer (a broken
+    /// invariant).</exception>
     internal static void WriteIPv4(ref PooledBuffer buffer, IPv4Address ip)
     {
         buffer.WriteByte((byte)'"');
@@ -364,7 +400,8 @@ internal static class JsonHelpers
     /// </summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="ts">The timestamp value.</param>
-    /// <exception cref="InvalidOperationException">The text did not fit its stack buffer (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The text did not fit its stack buffer (a broken
+    /// invariant).</exception>
     internal static void WriteTimestamp(ref PooledBuffer buffer, Timestamp ts)
     {
         buffer.WriteByte((byte)'"');
@@ -398,7 +435,8 @@ internal static class JsonHelpers
     /// </summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="value">The field value to serialize.</param>
-    /// <exception cref="InvalidOperationException">The value could not be read or formatted (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The value could not be read or formatted (a broken
+    /// invariant).</exception>
     internal static void WriteFieldValue(ref PooledBuffer buffer, FieldValue value)
     {
         FieldValueData data = value.Data;
@@ -406,12 +444,14 @@ internal static class JsonHelpers
     }
 
     /// <summary>
-    /// Writes a field value payload in the JSON representation of <see cref="WriteFieldValue"/>. The body of the mapping: staged
+    /// Writes a field value payload in the JSON representation of <see cref="WriteFieldValue"/>. The body of the
+    /// mapping: staged
     /// values of the flat shapes (no <see cref="FieldValue"/> wrapper) use the same mapping as the tree writers.
     /// </summary>
     /// <param name="buffer">Target buffer.</param>
     /// <param name="data">The payload to serialize.</param>
-    /// <exception cref="InvalidOperationException">The value could not be read or formatted (a broken invariant).</exception>
+    /// <exception cref="InvalidOperationException">The value could not be read or formatted (a broken
+    /// invariant).</exception>
     internal static void WriteFieldValueData(ref PooledBuffer buffer, in FieldValueData data)
     {
         switch (data.Type)
@@ -441,7 +481,8 @@ internal static class JsonHelpers
                 WriteF64(ref buffer, f64);
                 break;
             case FieldType.String:
-                // A deferred string whose formatter threw fails the packet with the cause (the stand-in text of a failed text must
+                // A deferred string whose formatter threw fails the packet with the cause (the stand-in text of a
+                // failed text must
                 // not reach the file); any other mismatch is an unreadable value.
                 if (!ExportTextReader.TryReadString(in data, out string str))
                 {

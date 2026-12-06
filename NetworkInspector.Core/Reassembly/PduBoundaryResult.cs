@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Reassembly;
 
@@ -35,7 +36,8 @@ public readonly record struct PduBoundaryResult
     /// <summary>Whether the data is incomplete (need more data).</summary>
     public bool IsIncomplete => Length == _IncompleteSentinel || Length < _InvalidSentinel;
 
-    /// <summary>The completed length or an announced lower bound on the total message size. Zero when no length is known.</summary>
+    /// <summary>The completed length or an announced lower bound on the total message size. Zero when no length is
+    /// known.</summary>
     public int MinimumLength => Length < _InvalidSentinel
         ? ~Length
         : Math.Max(0, Length);
@@ -43,21 +45,26 @@ public readonly record struct PduBoundaryResult
     /// <summary>Whether the data is invalid (resync needed).</summary>
     public bool IsInvalid => Length == _InvalidSentinel;
 
-    /// <summary>Creates a result from a raw length or sentinel; only the factories call it, with a checked value.</summary>
+    /// <summary>Creates a result from a raw length or sentinel; only the factories call it, with a checked
+    /// value.</summary>
     /// <param name="length">A complete length, a sentinel or a complemented lower bound for incomplete data.</param>
     private PduBoundaryResult(int length) => Length = length;
 
     /// <summary>PDU boundary not yet determined — need more data.</summary>
     public static PduBoundaryResult Incomplete => new(_IncompleteSentinel);
 
-    /// <summary>More bytes are needed and the header already specifies a minimum total size, including framing.</summary>
-    /// <param name="minimumLength">The size required for this PDU, saturated at <see cref="int.MaxValue"/> for wider wire formats.</param>
-    /// <returns>An incomplete result. The assembler can enforce its effective policy before receiving or allocating the entire body.</returns>
+    /// <summary>More bytes are needed and the header already specifies a minimum total size, including
+    /// framing.</summary>
+    /// <param name="minimumLength">The size required for this PDU, saturated at <see cref="int.MaxValue"/> for wider
+    /// wire formats.</param>
+    /// <returns>An incomplete result. The assembler can enforce its effective policy before receiving or allocating the
+    /// entire body.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The size is negative.</exception>
     public static PduBoundaryResult AwaitingLength(int minimumLength)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(minimumLength);
-        // Zero and one cannot constrain a stream whose positive admission limit is at least one. Their encodings are reserved.
+        // Zero and one cannot constrain a stream whose positive admission limit is at least one. Their encodings are
+        // reserved.
         return minimumLength < 2
             ? Incomplete
             : new PduBoundaryResult(~minimumLength);
@@ -67,7 +74,8 @@ public readonly record struct PduBoundaryResult
     public static PduBoundaryResult Invalid => new(_InvalidSentinel);
 
     /// <summary>A complete PDU of the given length was found.</summary>
-    /// <param name="length">PDU length in bytes, including delimiters or headers the PDU contains; not negative.</param>
+    /// <param name="length">PDU length in bytes, including delimiters or headers the PDU contains; not
+    /// negative.</param>
     /// <returns>A complete result that carries <paramref name="length"/>.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="length"/> is negative.</exception>
     public static PduBoundaryResult Complete(int length)
@@ -87,8 +95,10 @@ public interface IPduBoundaryDetector
     /// <summary>Attempts to find a complete PDU in the provided data.</summary>
     /// <param name="data">The contiguous buffered bytes, starting at the first byte not yet consumed.</param>
     /// <returns>
-    /// Complete with the PDU length (which must be positive and at most the data length), Incomplete when more bytes are
-    /// needed (with the optional announced total from <see cref="PduBoundaryResult.AwaitingLength"/>), or Invalid for a lost boundary.
+    /// Complete with the PDU length (which must be positive and at most the data length), Incomplete when more bytes
+    /// are
+    /// needed (with the optional announced total from <see cref="PduBoundaryResult.AwaitingLength"/>), or Invalid for a
+    /// lost boundary.
     /// </returns>
     PduBoundaryResult Detect(ReadOnlySpan<byte> data);
 }

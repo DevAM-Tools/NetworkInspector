@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
-/// The <c>SampleGen</c> source kind: generated frames, no files. Stateless; <see cref="TryCreate"/> may run concurrently.
+/// The <c>SampleGen</c> source kind: generated frames, no files. Stateless; <see cref="TryCreate"/> may run
+/// concurrently.
 /// The registration shows the three parts of a source: metadata, option settings (Core settings with Core names, types,
 /// defaults, and bounds), and the factory that returns a Core <see cref="IFrameSource"/>.
 /// </summary>

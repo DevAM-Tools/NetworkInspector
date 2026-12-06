@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests.Helpers;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Licensing.Tests.Helpers;
 internal sealed record CollectorRun(int ExitCode, string Errors, LicenseInventory? Inventory);
 
 /// <summary>
-/// A synthetic build world in a temporary folder for <see cref="LicenseCollector.Run"/>: an assets file, package folders with
+/// A synthetic build world in a temporary folder for <see cref="LicenseCollector.Run"/>: an assets file, package
+/// folders with
 /// nuspecs, the facts files, assets, and overrides. Not thread-safe; one per test.
 /// </summary>
 internal sealed class CollectorWorld : IDisposable
@@ -77,7 +79,8 @@ internal sealed class CollectorWorld : IDisposable
     /// <param name="dependencies">The ids it depends on.</param>
     /// <param name="files">Its runtime files; default one dll; empty ships nothing.</param>
     /// <returns>This world.</returns>
-    internal CollectorWorld Package(string name, string version, string metadataXml, string[]? dependencies = null, string[]? files = null)
+    internal CollectorWorld Package(string name, string version, string metadataXml, string[]? dependencies = null,
+        string[]? files = null)
     {
         _Libraries.Add(new Library(name, version, false, dependencies ?? [], files ?? ["lib/net10.0/" + name + ".dll"]));
         string folder = PackageFolder(name, version);
@@ -92,12 +95,14 @@ internal sealed class CollectorWorld : IDisposable
     /// <param name="name">The id.</param>
     /// <param name="version">The version.</param>
     /// <returns>The folder.</returns>
-    internal string PackageFolder(string name, string version) => Path.Join(Packages, name.ToLowerInvariant(), version.ToLowerInvariant());
+    internal string PackageFolder(string name, string version) => Path.Join(Packages, name.ToLowerInvariant(), version
+        .ToLowerInvariant());
 
     /// <summary>Adds a project library and, optionally, its facts line.</summary>
     /// <param name="name">The name.</param>
     /// <param name="dependencies">The ids it depends on.</param>
-    /// <param name="factsLine">The facts columns after the path (Name, Version, License, LicenseFile, Holder, Link); <see langword="null"/>
+    /// <param name="factsLine">The facts columns after the path (Name, Version, License, LicenseFile, Holder, Link);
+    /// <see langword="null"/>
     /// for none.</param>
     /// <returns>This world.</returns>
     internal CollectorWorld Project(string name, string[]? dependencies = null, string? factsLine = "default")
@@ -169,7 +174,8 @@ internal sealed class CollectorWorld : IDisposable
     /// <param name="kind">The self kind.</param>
     /// <param name="frameworks">The runtime frameworks.</param>
     /// <returns>The exit code, the error text, and the inventory when written.</returns>
-    internal CollectorRun Run(LicenseEntryKind kind = LicenseEntryKind.Application, params RuntimeFramework[] frameworks)
+    internal CollectorRun Run(LicenseEntryKind kind = LicenseEntryKind.Application,
+        params RuntimeFramework[] frameworks)
     {
         string assets = Path.Join(Root, "app", "project.assets.json");
         File.WriteAllText(assets, _AssetsJson());
@@ -185,7 +191,8 @@ internal sealed class CollectorWorld : IDisposable
             File.WriteAllText(overrides, OverridesJson);
         }
 
-        CollectOptions options = new(assets, "net10.0", null, Packages, kind, self, projects, assetList, overrides, Texts, frameworks, Output);
+        CollectOptions options = new(assets, "net10.0", null, Packages, kind, self, projects, assetList, overrides, Texts,
+            frameworks, Output);
         using StringWriter errors = new();
         int exit = LicenseCollector.Run(options, errors);
         LicenseInventory? inventory = null;

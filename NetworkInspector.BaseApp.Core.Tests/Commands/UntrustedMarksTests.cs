@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -6,19 +7,24 @@ namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 /// <param name="First">Marked.</param>
 /// <param name="Second">Marked.</param>
 /// <param name="Plain">Not marked.</param>
-public sealed record TwoMarks([property: UntrustedText] string First, [property: UntrustedText] string? Second, string Plain);
+public sealed record TwoMarks([property: UntrustedText] string First, [property: UntrustedText] string? Second,
+    string Plain);
 
 /// <summary>A record without marks.</summary>
 /// <param name="Plain">Not marked.</param>
 public sealed record NoMarks(string Plain);
 
-/// <summary>The untrusted member: added once per marked type, never declared, and present on every read of the base.</summary>
+/// <summary>The untrusted member: added once per marked type, never declared, and present on every read of the
+/// base.</summary>
 public sealed class UntrustedMarksTests
 {
     /// <summary>String members of read results that hold no foreign text, each with the reason it is trusted.</summary>
-    /// <remarks>Every entry is a fact of the base or the application: a name the code declared, a fixed code word, a hash, or
-    /// a number written as text. A new string member of a read result must be marked or added here with its reason.</remarks>
-    private static readonly FrozenDictionary<string, string> _TrustedFields = new Dictionary<string, string>(StringComparer.Ordinal)
+    /// <remarks>Every entry is a fact of the base or the application: a name the code declared, a fixed code word, a
+    /// hash, or
+    /// a number written as text. A new string member of a read result must be marked or added here with its
+    /// reason.</remarks>
+    private static readonly FrozenDictionary<string, string> _TrustedFields = new Dictionary<string, string>(
+        StringComparer.Ordinal)
     {
         ["name"] = "command, setting, or entry names are declared by code and checked by the name rules",
         ["kind"] = "enum or kind words declared by code",
@@ -86,7 +92,8 @@ public sealed class UntrustedMarksTests
     public async Task NoRecordDeclaresAnUntrustedMember()
     {
         Type[] declaring = [.. typeof(CoreComposition).Assembly.GetTypes()
-            .Where(static type => type.GetProperty("Untrusted", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance) is not null)];
+            .Where(static type => type.GetProperty("Untrusted", System.Reflection.BindingFlags.Public | System.Reflection
+                .BindingFlags.Instance) is not null)];
 
         await Assert.That(declaring).IsEmpty();
     }
@@ -101,7 +108,8 @@ public sealed class UntrustedMarksTests
         using JsonDocument pluginJson = JsonDocument.Parse(JsonSerializer.Serialize(plugin, BaseJson.Options));
 
         await Assert.That(baseJson.RootElement.GetProperty("untrusted").GetArrayLength()).IsEqualTo(0);
-        await Assert.That(pluginJson.RootElement.GetProperty("untrusted").EnumerateArray().Select(static name => name.GetString()!).ToArray())
+        await Assert.That(pluginJson.RootElement.GetProperty("untrusted").EnumerateArray().Select(static name => name
+            .GetString()!).ToArray())
             .IsEquivalentTo(["description", "examples"], CollectionOrdering.Matching);
     }
 
@@ -115,7 +123,8 @@ public sealed class UntrustedMarksTests
         core.Messages.Emit(MessageType.Warning, "probe", "a probe message");
 
         List<string> problems = [];
-        foreach (CommandDescriptor descriptor in core.Commands.Catalog.All.Where(static descriptor => descriptor.Kind == CommandKind.Read))
+        foreach (CommandDescriptor descriptor in core.Commands.Catalog.All.Where(static descriptor => descriptor.Kind
+            == CommandKind.Read))
         {
             string parameters = descriptor.Examples.Count > 0 ? descriptor.Examples[0].ParametersJson : "{}";
             JsonCommandAnswer answer = await core.Commands.Run(descriptor.Name, parameters, CommandOrigin.Ui);
@@ -131,7 +140,8 @@ public sealed class UntrustedMarksTests
         await Assert.That(problems.Distinct(StringComparer.Ordinal).ToArray()).IsEmpty();
     }
 
-    /// <summary>Walks an answer: each string member of an object is marked by the object's untrusted list or a trusted field.</summary>
+    /// <summary>Walks an answer: each string member of an object is marked by the object's untrusted list or a trusted
+    /// field.</summary>
     /// <param name="node">The node.</param>
     /// <param name="where">The command and path, for problems.</param>
     /// <param name="problems">Receives unclassified members.</param>
@@ -163,7 +173,8 @@ public sealed class UntrustedMarksTests
             }
 
             bool text = member.Value.ValueKind == JsonValueKind.String
-                || (member.Value.ValueKind == JsonValueKind.Array && member.Value.EnumerateArray().Any(static item => item.ValueKind == JsonValueKind.String));
+                || (member.Value.ValueKind == JsonValueKind.Array && member.Value.EnumerateArray().Any(static item =>
+                    item.ValueKind == JsonValueKind.String));
             if (text && !_TrustedFields.ContainsKey(member.Name))
             {
                 problems.Add(Invariant($"{where}.{member.Name}"));

@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Shell;
 
-/// <summary>The sample's own icon: a flask, the mark of the counters. The sample adds it with <c>ShellBuilder.AddIcon</c> and names it
+/// <summary>The sample's own icon: a flask, the mark of the counters. The sample adds it with
+/// <c>ShellBuilder.AddIcon</c> and names it
 /// on its Counter page, the menu entry New counter, the submenu Counters, and the Gallery tool Count to 10.</summary>
-/// <remarks>Immutable. The drawing is the sample's own (a Lucide-style flask), stroked in currentColor through the shell's icon element,
-/// so it follows the theme like a bundled icon. Sync: the UI test ApplicationIconsTests (the name, the places, and the path data
+/// <remarks>Immutable. The drawing is the sample's own (a Lucide-style flask), stroked in currentColor through the
+/// shell's icon element,
+/// so it follows the theme like a bundled icon.
+/// Sync: the UI test ApplicationIconsTests (the name, the places, and the path data
 /// <c>M7 15h10</c>).</remarks>
 internal static class SampleIcons
 {

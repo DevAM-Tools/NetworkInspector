@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>A list of 10^10 rows scrolls first to last by keys, thumb, and wheel; empty and tiny lists behave.</summary>
-/// <remarks>Not in parallel: measures the wheel step against the native list in the page; other sample processes break the budget.</remarks>
+/// <summary>A list of 10^10 rows scrolls first to last by keys, thumb, and wheel; empty and tiny lists
+/// behave.</summary>
+/// <remarks>Not in parallel: measures the wheel step against the native list in the page; other sample processes break
+/// the budget.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 [NotInParallel]
 public sealed class ListScaleJourneyTests : JourneyTest
@@ -60,7 +63,8 @@ public sealed class ListScaleJourneyTests : JourneyTest
         await Assert.That(lastAfterThumb).IsEqualTo("9999999999");
         await Assert.That(overhangAfterThumb).IsLessThanOrEqualTo(0.5);
         await Assert.That(firstAfterThumb).IsEqualTo("0");
-        await Assert.That(Math.Abs(long.Parse(firstAfterWheel, CultureInfo.InvariantCulture) - nativeStep)).IsLessThanOrEqualTo(1);
+        await Assert.That(Math.Abs(long.Parse(firstAfterWheel, CultureInfo.InvariantCulture) - nativeStep))
+            .IsLessThanOrEqualTo(1);
         await Assert.That(tallest).IsLessThanOrEqualTo(10_000);
     }
 

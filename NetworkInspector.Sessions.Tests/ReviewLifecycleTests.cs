@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -197,7 +198,8 @@ internal sealed class ReviewLifecycleTests
         using RestartRig rig = new(1);
         using Session foreign = new(rig.InitialStack);
         ParseOptions options = new(FieldTreeMode.Build);
-        bool ok = rig.Session.TryGetPacket(0, in options, foreign.CurrentStack, null, out _, out SessionFailure? failure);
+        bool ok = rig.Session.TryGetPacket(0, in options, foreign.CurrentStack, null, out _,
+            out SessionFailure? failure);
         await Assert.That(ok).IsFalse();
         await Assert.That(failure!.Value.Code).IsEqualTo(SessionErrorCode.OptionsStackMismatch);
     }
@@ -209,11 +211,13 @@ internal sealed class ReviewLifecycleTests
         Stack firstOwned = rig.RestartOntoStandard();
         foreach (Stack alias in new[] { firstOwned, rig.InitialStack })
         {
-            await Assert.That(() => rig.Session.TryRestart(_ => alias, out _, out _)).ThrowsExactly<ArgumentException>();
+            await Assert.That(() => rig.Session.TryRestart(_ => alias, out _, out _))
+                .ThrowsExactly<ArgumentException>();
             await Assert.That(rig.Session.CurrentStack.Stack).IsSameReferenceAs(firstOwned);
         }
         rig.RestartOntoStandard();
-        await Assert.That(() => rig.Session.TryRestart(_ => firstOwned, out _, out _)).ThrowsExactly<ArgumentException>();
+        await Assert.That(() => rig.Session.TryRestart(_ => firstOwned, out _, out _))
+            .ThrowsExactly<ArgumentException>();
         await Assert.That(rig.Session.TryGetPacket(0, out _, out _)).IsTrue();
     }
 
@@ -221,15 +225,18 @@ internal sealed class ReviewLifecycleTests
     public async Task UndefinedReadModeFailsAtTheEntryPoint()
     {
         using RestartRig rig = new(1);
-        await Assert.That(() => rig.Session.TryReadPackets(default, 0, [], (PacketReadMode)99, out _, out _, out _, out _))
+        await Assert.That(() => rig.Session.TryReadPackets(default, 0, [], (PacketReadMode)99, out _, out _, out _,
+            out _))
             .ThrowsExactly<ArgumentOutOfRangeException>();
     }
 
     private sealed class FailingSubscription : ISessionListener, IValueCacheListener
     {
         public string UiName => "failing callback";
-        public void OnNewPackets(ISessionReader session, int fromIndex, int toIndexExclusive) => throw new FormatException();
-        public void OnNewRows(ISessionReader session, ReadOnlyValueCache cache, int fromIndex, int toIndexExclusive) => throw new FormatException();
+        public void OnNewPackets(ISessionReader session, int fromIndex, int toIndexExclusive) =>
+            throw new FormatException();
+        public void OnNewRows(ISessionReader session, ReadOnlyValueCache cache, int fromIndex, int toIndexExclusive) =>
+            throw new FormatException();
     }
 
     [Test]
@@ -240,7 +247,8 @@ internal sealed class ReviewLifecycleTests
         rig.Session.TryAddListener(listener, out ListenerInfo? info, out _);
         JobInfo job = rig.Session.GetJobs().Single(item => item.UiName == listener.UiName);
         job.Join();
-        rig.Session.TryAddValueCache(listener, new ValueCacheRequest { FieldNames = ["udp.srcport"] }, out ValueCacheInfo? cache, out _);
+        rig.Session.TryAddValueCache(listener, new ValueCacheRequest { FieldNames = ["udp.srcport"] }, out ValueCacheInfo? cache,
+            out _);
         cache!.Job!.Join();
         await Assert.That(info!.Status).IsEqualTo(SubscriptionStatus.Failed);
         await Assert.That(cache.Status).IsEqualTo(SubscriptionStatus.Failed);
@@ -259,7 +267,8 @@ internal sealed class ReviewLifecycleTests
         rig.Session.TryAddValueCache(new NullValueCacheListener(), request, out ValueCacheInfo? cache, out _);
         fields[0] = "absent.mutated";
         rig.RestartOntoStandard();
-        WaitHelper.WaitUntil(() => cache!.Cache.TryGetSeries<ulong>("udp.srcport", out ReadOnlyValueCacheSeries<ulong> series) && series.Handle.Count == 1);
+        WaitHelper.WaitUntil(() => cache!.Cache.TryGetSeries<ulong>("udp.srcport", out ReadOnlyValueCacheSeries<ulong> series)
+            && series.Handle.Count == 1);
         await Assert.That(cache!.Status).IsEqualTo(SubscriptionStatus.Active);
     }
 
@@ -422,7 +431,8 @@ internal sealed class ReviewLifecycleTests
             .ThrowsExactly<FormatException>();
         await Assert.That(exporter.Finishes).IsEqualTo(1);
         await Assert.That(exporter.Disposals).IsEqualTo(1);
-        await Assert.That(() => SessionExport.TryStart(rig.Session, " ", _ => throw new FormatException(), 0, 1, null, out _, out _, out _))
+        await Assert.That(() => SessionExport.TryStart(rig.Session, " ", _ => throw new FormatException(), 0, 1, null,
+            out _, out _, out _))
             .ThrowsExactly<SessionException>();
     }
 
@@ -538,7 +548,8 @@ internal sealed class ReviewLifecycleTests
         using Session session = new(stack);
         for (int i = 0; i < 2; i++)
         {
-            session.TryAddFrameSource(TestFrameSource.WithUdpFrames(2), new FrameSourceAddOptions { CacheRandomAccess = true }, out _, out _);
+            session.TryAddFrameSource(TestFrameSource.WithUdpFrames(2), new FrameSourceAddOptions { CacheRandomAccess =
+                true }, out _, out _);
         }
         session.TryStart(out _);
         session.WaitForCompletion();

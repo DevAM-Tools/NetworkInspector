@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// The service node and the method node of a SOME/IP message: both carry the names of the description as their filter names, exist
-/// for every message whose header resolves them (whatever happens to its payload), keep the decoded values lazy below the method
-/// node, and leave <c>someip.payload</c> as the raw bytes of every payload nobody took. Also the refusal of a name that another
+/// The service node and the method node of a SOME/IP message: both carry the names of the description as their filter
+/// names, exist
+/// for every message whose header resolves them (whatever happens to its payload), keep the decoded values lazy below
+/// the method
+/// node, and leave <c>someip.payload</c> as the raw bytes of every payload nobody took. Also the refusal of a name that
+/// another
 /// component holds, and the display texts that follow the UI names.
 /// </summary>
 internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
@@ -19,9 +23,11 @@ internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
     private static string _Config(string extraMethods = "") =>
         Json(Join(Method(1, "settemp", Sites(Site("zone", "uint8")), "[]"), Method(2, "other", "[]", "[]"), extraMethods).TrimEnd(','));
 
-    private static byte[] _Frame(ushort service, ushort method, byte[] payload, byte messageType = 0x00, byte interfaceVersion = 1) =>
+    private static byte[] _Frame(ushort service, ushort method, byte[] payload, byte messageType = 0x00,
+        byte interfaceVersion = 1) =>
         FrameBuilderTestExtensions.WrapRawUdp(
-            SomeIpBytes.Message(service, method, payload, messageType: messageType, interfaceVersion: interfaceVersion), 40000, 30490);
+            SomeIpBytes.Message(service, method, payload, messageType: messageType, interfaceVersion: interfaceVersion),
+                40000, 30490);
 
     private static Field _NodeOf(SomeIpTestStack s, Packet packet, string name)
     {
@@ -92,13 +98,17 @@ internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
         using SomeIpTestStack s = SomeIpTestStack.Create(_Config());
         using SomeIpTestStack switchedOff = SomeIpTestStack.Create(_Config(), ("someip.decode_payload", SettingValue.Bool(false)));
 
-        // (1) empty payload  (2) decoding off  (3) TP segment that delivers nothing  (4) TP segment that completes the message
+        // (1) empty payload  (2) decoding off  (3) TP segment that delivers nothing  (4) TP segment that completes the
+        // message
         // (5) payload taken by a parser of the message id (own test below)  (6) error message.
         Packet empty = s.Parse(UdpFrame([], methodId: 1));
         Packet off = switchedOff.Parse(UdpFrame([5], methodId: 1));
-        Packet tpGap = s.Parse(SomeIpFrames.TpFrame(16, _SixteenBytes(1), more: true, service: ServiceId, method: 1, messageType: 0x20, session: 7));
-        _ = s.Parse(SomeIpFrames.TpFrame(0, _SixteenBytes(5), more: true, service: ServiceId, method: 1, messageType: 0x20, session: 8));
-        Packet tpDone = s.Parse(SomeIpFrames.TpFrame(16, _SixteenBytes(6), more: false, service: ServiceId, method: 1, messageType: 0x20, session: 8));
+        Packet tpGap = s.Parse(SomeIpFrames.TpFrame(16, _SixteenBytes(1), more: true, service: ServiceId, method: 1,
+            messageType: 0x20, session: 7));
+        _ = s.Parse(SomeIpFrames.TpFrame(0, _SixteenBytes(5), more: true, service: ServiceId, method: 1,
+            messageType: 0x20, session: 8));
+        Packet tpDone = s.Parse(SomeIpFrames.TpFrame(16, _SixteenBytes(6), more: false, service: ServiceId, method: 1,
+            messageType: 0x20, session: 8));
         Packet error = s.Parse(UdpFrame([1, 2], methodId: 1, messageType: 0x81));
 
         await Assert.That(s.ByteLengths(empty, _Method)).IsEquivalentTo(One(0));
@@ -128,8 +138,10 @@ internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(_Config());
 
-        // Request with the TP flag (0x20) whose payload is shorter than the 4-byte TP header: malformed, never decoded as parameters.
-        Packet packet = s.ParseIndexed(UdpFrame(new byte[payloadLength], methodId: 1, messageType: 0x20), out PacketIndex index);
+        // Request with the TP flag (0x20) whose payload is shorter than the 4-byte TP header: malformed, never decoded
+        // as parameters.
+        Packet packet = s.ParseIndexed(UdpFrame(new byte[payloadLength], methodId: 1, messageType: 0x20),
+            out PacketIndex index);
 
         await Assert.That(s.Count(packet, _Service)).IsEqualTo(1);
         await Assert.That(s.ByteLengths(packet, _Method)).IsEquivalentTo(One(payloadLength));
@@ -148,7 +160,8 @@ internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
             _Config(),
             [],
             customize: static b => _ = b.RegisterProtocol<ConsumingProtocol>(new(), static (builder, id, _) =>
-                builder.RegisterParserInU64TableByName(SomeIpProtocol.MessageIdTableName, ((ulong)ServiceId << 16) | 1UL, id)));
+                builder.RegisterParserInU64TableByName(SomeIpProtocol.MessageIdTableName, ((ulong)ServiceId << 16)
+                    | 1UL, id)));
 
         Packet packet = s.Parse(UdpFrame([9, 9, 9], methodId: 1));
 
@@ -201,8 +214,10 @@ internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
         byte[][] frames =
         [
             UdpFrame([5, 6, 7], methodId: 1),
-            SomeIpFrames.TpFrame(0, _SixteenBytes(5), more: true, service: ServiceId, method: 1, messageType: 0x20, session: 8),
-            SomeIpFrames.TpFrame(16, _SixteenBytes(6), more: false, service: ServiceId, method: 1, messageType: 0x20, session: 8),
+            SomeIpFrames.TpFrame(0, _SixteenBytes(5), more: true, service: ServiceId, method: 1, messageType: 0x20,
+                session: 8),
+            SomeIpFrames.TpFrame(16, _SixteenBytes(6), more: false, service: ServiceId, method: 1, messageType: 0x20,
+                session: 8),
         ];
         Packet[] first = [.. frames.Select(s.Parse)];
         foreach (Packet packet in first)
@@ -293,7 +308,8 @@ internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
             _FullExample,
             [],
             customize: null,
-            prepare: static b => b.RegisterField(b.RegisterProtocol(new ConsumingProtocol("other")), "ClimateControl.v2.SetTemperature", "Held", FieldType.None));
+            prepare: static b => b.RegisterField(b.RegisterProtocol(new ConsumingProtocol("other")), "ClimateControl.v2.SetTemperature", "Held", FieldType
+                .None));
 
         Packet setTemperature = s.Parse(_Frame(62002, 1, [1, 2, 3], interfaceVersion: 2));
         Packet getStatus = s.Parse(_Frame(62002, 2, [], messageType: 0x80, interfaceVersion: 2));
@@ -321,7 +337,8 @@ internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
         Packet skipped = s.Parse(_Frame(62002, 1, [1, 2, 3], interfaceVersion: 2));
         Packet other = s.Parse(_Frame(62002, 1, [], interfaceVersion: 1));
 
-        await Assert.That(s.Warnings.Count(static w => w.Message.Contains("ClimateControl.v2", StringComparison.Ordinal) && w.Message.Contains("protocol", StringComparison.Ordinal)))
+        await Assert.That(s.Warnings.Count(static w => w.Message.Contains("ClimateControl.v2", StringComparison.Ordinal) && w.Message
+            .Contains("protocol", StringComparison.Ordinal)))
             .IsEqualTo(1);
         await Assert.That(s.Stack.GetFieldId("ClimateControl.v2.SetTemperature")).IsNull();
         await Assert.That(s.ByteLengths(skipped, "someip.payload")).IsEquivalentTo(One(3));
@@ -332,13 +349,15 @@ internal sealed class SomeIpIdentityTests : SomeIpPayloadKit
 
     #endregion
 
-    /// <summary>A protocol that takes whatever it is given; it holds a name, or consumes the payload of a message id.</summary>
+    /// <summary>A protocol that takes whatever it is given; it holds a name, or consumes the payload of a message
+    /// id.</summary>
     private sealed class ConsumingProtocol(string name = "test.consumer") : IProtocol
     {
         public string Name => name;
 
         public string UiName => "Consumer";
 
-        public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context) => data.Length;
+        public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context) => data
+            .Length;
     }
 }

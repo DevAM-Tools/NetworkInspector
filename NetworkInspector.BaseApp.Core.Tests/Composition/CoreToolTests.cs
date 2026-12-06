@@ -1,19 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
 /// <summary>A console tool without UI composes the core, accepts the licenses, and lists the messages.</summary>
 [Category("Slow")] // Slow by design: starts the tool as a process.
-[ParallelLimiter<NetworkInspector.Testing.TestRun.ProcessTestLimit>] // Process test: the subject is a tool process without UI.
+// Process test: the subject is a tool process without UI.
+[ParallelLimiter<NetworkInspector.Testing.TestRun.ProcessTestLimit>]
 internal sealed class CoreToolTests
 {
     [Test, Property("Card", "TEST-BASE-UI-FREE-CORE")]
     public async Task ToolComposesAcceptsAndListsMessages()
     {
         // The core references no UI or web assembly.
-        string[] references = [.. typeof(CoreBuilder).Assembly.GetReferencedAssemblies().Select(static name => name.Name ?? string.Empty)];
+        string[] references = [.. typeof(CoreBuilder).Assembly.GetReferencedAssemblies().Select(static name => name.Name
+            ?? string.Empty)];
         await Assert.That(references.Any(static name => name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal)
-            || name.StartsWith("Microsoft.JSInterop", StringComparison.Ordinal) || name.StartsWith("Avalonia", StringComparison.Ordinal))).IsFalse();
+            || name.StartsWith("Microsoft.JSInterop", StringComparison.Ordinal) || name.StartsWith("Avalonia", StringComparison.Ordinal)))
+                .IsFalse();
 
         // The tool process: compose with StartMode.Tool, accept with the read hash, list the messages.
         string configuration = typeof(CoreToolTests).Assembly

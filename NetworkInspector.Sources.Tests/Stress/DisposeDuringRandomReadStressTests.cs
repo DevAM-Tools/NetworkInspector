@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Stress;
 
 /// <summary>
 /// Random reads by id run through a reader gate, and <c>Dispose</c> waits for them before it unmaps the file. On the
 /// mapped backends a read after the unmap would be an access violation (a process crash, not an exception). These
-/// tests dispose a source from another thread while four threads read it by id; a reader may only see the correct frame,
+/// tests dispose a source from another thread while four threads read it by id; a reader may only see the correct
+/// frame,
 /// <c>null</c> (only once disposal started), or <see cref="ObjectDisposedException"/>.
 /// </summary>
 [Category("Slow")]
@@ -38,7 +40,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         List<Frame> expected = RandomAccessEquivalence.StartAndReadAll(PcapngSource.FromData(bytes));
         PcapngSourceOptions options = new() { PreloadBudget = null, ScanMode = scanMode };
 
-        List<string> problems = await _DisposeWhileReadingById(() => PcapngSource.Open(file.Path, options), expected, file.Path, batch: false);
+        List<string> problems = await _DisposeWhileReadingById(() => PcapngSource.Open(file.Path, options), expected,
+            file.Path, batch: false);
 
         await Assert.That(problems).IsEmpty();
     }
@@ -51,7 +54,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         List<Frame> expected = RandomAccessEquivalence.StartAndReadAll(BlfSource.FromData(bytes, "reference.blf"));
         BlfSourceOptions options = new() { PreloadBudget = null };
 
-        List<string> problems = await _DisposeWhileReadingById(() => BlfSource.Open(file.Path, options), expected, file.Path, batch: false);
+        List<string> problems = await _DisposeWhileReadingById(() => BlfSource.Open(file.Path, options), expected, file
+            .Path, batch: false);
 
         await Assert.That(problems).IsEmpty();
     }
@@ -64,7 +68,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         List<Frame> expected = RandomAccessEquivalence.StartAndReadAll(BlfSource.FromData(bytes, "reference.blf"));
         BlfSourceOptions options = new() { PreloadBudget = long.MaxValue };
 
-        List<string> problems = await _DisposeWhileReadingById(() => BlfSource.Open(file.Path, options), expected, file.Path, batch: false);
+        List<string> problems = await _DisposeWhileReadingById(() => BlfSource.Open(file.Path, options), expected, file
+            .Path, batch: false);
 
         await Assert.That(problems).IsEmpty();
     }
@@ -77,7 +82,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         List<Frame> expected = RandomAccessEquivalence.StartAndReadAll(AscSource.FromData(bytes, "reference.asc"));
         AscSourceOptions options = new() { PreloadBudget = null };
 
-        List<string> problems = await _DisposeWhileReadingById(() => AscSource.Open(file.Path, options), expected, file.Path, batch: false);
+        List<string> problems = await _DisposeWhileReadingById(() => AscSource.Open(file.Path, options), expected, file
+            .Path, batch: false);
 
         await Assert.That(problems).IsEmpty();
     }
@@ -90,7 +96,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         List<Frame> expected = RandomAccessEquivalence.StartAndReadAll(AscSource.FromData(bytes, "reference.asc"));
         AscSourceOptions options = new() { PreloadBudget = long.MaxValue };
 
-        List<string> problems = await _DisposeWhileReadingById(() => AscSource.Open(file.Path, options), expected, file.Path, batch: false);
+        List<string> problems = await _DisposeWhileReadingById(() => AscSource.Open(file.Path, options), expected, file
+            .Path, batch: false);
 
         await Assert.That(problems).IsEmpty();
     }
@@ -105,7 +112,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         List<Frame> expected = RandomAccessEquivalence.StartAndReadAll(PcapngSource.FromData(bytes));
         PcapngSourceOptions options = new() { PreloadBudget = null, ScanMode = scanMode };
 
-        List<string> problems = await _DisposeWhileReadingById(() => PcapngSource.Open(file.Path, options), expected, file.Path, batch: true);
+        List<string> problems = await _DisposeWhileReadingById(() => PcapngSource.Open(file.Path, options), expected,
+            file.Path, batch: true);
 
         await Assert.That(problems).IsEmpty();
     }
@@ -120,7 +128,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         List<Frame> expected = RandomAccessEquivalence.StartAndReadAll(BlfSource.FromData(bytes, "reference.blf"));
         BlfSourceOptions options = new() { PreloadBudget = preloadBudget };
 
-        List<string> problems = await _DisposeWhileReadingById(() => BlfSource.Open(file.Path, options), expected, file.Path, batch: true);
+        List<string> problems = await _DisposeWhileReadingById(() => BlfSource.Open(file.Path, options), expected, file
+            .Path, batch: true);
 
         await Assert.That(problems).IsEmpty();
     }
@@ -152,9 +161,12 @@ internal sealed class DisposeDuringRandomReadStressTests
     #region Helpers
 
     /// <summary>
-    /// Per round: opens a source, drains it (so every id is indexed), starts four readers that loop on random ids, waits
-    /// until each has read <see cref="_ReadsBeforeDispose"/> frames, and disposes the source. Returns the problems found:
-    /// a wrong frame, a null before disposal started, an exception other than <see cref="ObjectDisposedException"/>, and
+    /// Per round: opens a source, drains it (so every id is indexed), starts four readers that loop on random ids,
+    /// waits
+    /// until each has read <see cref="_ReadsBeforeDispose"/> frames, and disposes the source. Returns the problems
+    /// found:
+    /// a wrong frame, a null before disposal started, an exception other than <see cref="ObjectDisposedException"/>,
+    /// and
     /// (Windows) a file that cannot be opened for writing after <c>Dispose</c> returned.
     /// </summary>
     private static async Task<List<string>> _DisposeWhileReadingById(
@@ -200,11 +212,13 @@ internal sealed class DisposeDuringRandomReadStressTests
     }
 
     /// <summary>
-    /// Reads random ids until the source is disposed or the round stops; records anything unexpected. A batch reader asks
+    /// Reads random ids until the source is disposed or the round stops; records anything unexpected. A batch reader
+    /// asks
     /// for <see cref="_BatchLength"/> ids per call and counts every entry as one read.
     /// </summary>
     private static void _ReadLoop(
-        IRandomAccessFrameSource source, List<Frame> expected, int seed, RoundState state, CountdownEvent ready, bool batch)
+        IRandomAccessFrameSource source, List<Frame> expected, int seed, RoundState state, CountdownEvent ready,
+            bool batch)
     {
         System.Random random = new(seed);
         Frame?[] frames = new Frame?[batch ? _BatchLength : 1];
@@ -294,7 +308,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         _ = writer.AddInterface(LinkType.Ethernet, nanosecondResolution: true);
         for (int i = 0; i < _FrameCount; i++)
         {
-            writer.WriteFrame(0, (i + 1) * 1_000L, TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [(byte)i, (byte)(i >> 8)]));
+            writer.WriteFrame(0, (i + 1) * 1_000L, TestFrames.BuildEthernetFrame(_DstMac, _SrcMac, 0x0800, [(byte)i,
+                (byte)(i >> 8)]));
         }
 
         return writer.Build();
@@ -305,7 +320,8 @@ internal sealed class DisposeDuringRandomReadStressTests
         BlfCaptureBuilder inner = new();
         for (int i = 0; i < _FrameCount; i++)
         {
-            _ = inner.AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x100u + (uint)(i & 0xFF), [(byte)i]), (i + 1) * 1_000L);
+            _ = inner.AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x100u + (uint)(i & 0xFF), [(byte)i]), (i + 1)
+                * 1_000L);
         }
 
         // Raw objects on top level plus one compressed container: both random-access read paths touch the mapping.
@@ -313,25 +329,29 @@ internal sealed class DisposeDuringRandomReadStressTests
         _ = outer.AddLogContainer(BlfConstants.CompressionLz4, inner);
         for (int i = 0; i < _FrameCount; i++)
         {
-            _ = outer.AddCanFrame(2, TestFrames.BuildSocketCanClassic(0x200u + (uint)(i & 0xFF), [(byte)i]), (_FrameCount + i + 1) * 1_000L);
+            _ = outer.AddCanFrame(2, TestFrames.BuildSocketCanClassic(0x200u + (uint)(i & 0xFF), [(byte)i]),
+                (_FrameCount + i + 1) * 1_000L);
         }
 
         return outer.Build();
     }
 
-    /// <summary>Synthetic ASC capture of <see cref="_FrameCount"/> classic CAN frames with absolute timestamps.</summary>
+    /// <summary>Synthetic ASC capture of <see cref="_FrameCount"/> classic CAN frames with absolute
+    /// timestamps.</summary>
     private static byte[] _BuildAsc()
     {
         AscCaptureBuilder builder = new();
         for (int i = 0; i < _FrameCount; i++)
         {
-            _ = builder.Can(Invariant($"{(i + 1) * 0.001:F6}"), 1, 0x100u + (uint)(i & 0xFF), [(byte)i, (byte)(i >> 8)]);
+            _ = builder.Can(Invariant($"{(i + 1) * 0.001:F6}"), 1, 0x100u + (uint)(i & 0xFF), [(byte)i, (byte)(i
+                >> 8)]);
         }
 
         return Encoding.Latin1.GetBytes(builder.Build());
     }
 
-    /// <summary>Flags and problems shared by the readers of one round; the flags are fields so they can be passed by reference.</summary>
+    /// <summary>Flags and problems shared by the readers of one round; the flags are fields so they can be passed by
+    /// reference.</summary>
     private sealed class RoundState
     {
         public int DisposeStarted;

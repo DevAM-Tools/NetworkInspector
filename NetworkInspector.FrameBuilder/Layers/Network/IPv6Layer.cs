@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -50,7 +51,8 @@ public readonly struct IPv6Layer :
     /// <summary>Hop limit written verbatim.</summary>
     private readonly byte _HopLimit;
 
-    /// <summary>Explicit NextHeader value when caller pinned one; meaningful only when <see cref="_NextHeaderIsExplicit"/> is <c>true</c>.</summary>
+    /// <summary>Explicit NextHeader value when caller pinned one; meaningful only when
+    /// <see cref="_NextHeaderIsExplicit"/> is <c>true</c>.</summary>
     private readonly byte _ExplicitNextHeader;
 
     /// <summary>
@@ -149,7 +151,8 @@ public readonly struct IPv6Layer :
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader;
@@ -157,7 +160,8 @@ public readonly struct IPv6Layer :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         switch (phase)
         {
@@ -188,7 +192,8 @@ public readonly struct IPv6Layer :
     /// <param name="myLength">Bytes from this header to the end of the frame data; bounds the transport region.</param>
     /// <param name="ctx">Context that receives the pseudo-header fields and transport extents.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void _PublishPseudoHeader(scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    private static void _PublishPseudoHeader(scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         frame.Slice(myOffset + _SrcAddrOffset, 16).CopyTo(ctx.PseudoSrcIp);
         frame.Slice(myOffset + _DstAddrOffset, 16).CopyTo(ctx.PseudoDstIp);

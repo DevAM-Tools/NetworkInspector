@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
-/// <summary>Limits as settings: registration, validation, the text and JSON codecs, the file form, and sparse persistence.</summary>
+/// <summary>Limits as settings: registration, validation, the text and JSON codecs, the file form, and sparse
+/// persistence.</summary>
 internal sealed class LimitSettingTests
 {
     private const long _KiB = 1L << 10;
@@ -125,20 +127,24 @@ internal sealed class LimitSettingTests
     [Test]
     public async Task ARegistrationWithoutADefinitionIsRefused()
     {
-        await Assert.That(() => Setting.FromLimit(null!)).Throws<ArgumentNullException>(); // null! is the input under test
-        await Assert.That(() => Setting.FromLimitOption(null!)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => Setting.FromLimit(null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => Setting.FromLimitOption(null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     [Test]
     public async Task ALimitInTheGroupDefaultIsAValidDefinitionButNotAValidSetting()
     {
-        // The limits library keeps no reserved group; the settings reserve "default" because the file default.json holds the
+        // The limits library keeps no reserved group; the settings reserve "default" because the file default.json
+        // holds the
         // default group, so the refusal happens where the limit becomes a setting.
         LimitDefinition definition = LimitTestDefinitions.Count(key: "default.maxItems");
 
         await Assert.That(definition.Group).IsEqualTo("default");
 
-        InvalidNameSettingsException fromLimit = Assert.Throws<InvalidNameSettingsException>(() => Setting.FromLimit(definition));
+        InvalidNameSettingsException fromLimit = Assert.Throws<InvalidNameSettingsException>(() => Setting.FromLimit(
+            definition));
         using SettingsManager manager = new();
         InvalidNameSettingsException fromRegistrar = Assert.Throws<InvalidNameSettingsException>(() =>
         {
@@ -158,11 +164,13 @@ internal sealed class LimitSettingTests
     [Arguments(1_023L, SettingProblemKind.BelowMinimum)]
     [Arguments(0L, SettingProblemKind.BelowMinimum)]
     [Arguments(_TiB + 1, SettingProblemKind.AboveMaximum)]
-    public async Task AValueOutsideTheRangeIsRefusedWithTheRangeAndTheCurrentValueStays(long number, SettingProblemKind kind)
+    public async Task AValueOutsideTheRangeIsRefusedWithTheRangeAndTheCurrentValueStays(long number,
+        SettingProblemKind kind)
     {
         Setting setting = _Setting();
 
-        bool stored = setting.TrySetPendingValue(SettingValue.Limit(LimitValue.Of(number)), out SettingProblem? problem);
+        bool stored = setting.TrySetPendingValue(SettingValue.Limit(LimitValue.Of(number)),
+            out SettingProblem? problem);
 
         await Assert.That(stored).IsFalse();
         await Assert.That(problem!.Kind).IsEqualTo(kind);
@@ -178,7 +186,8 @@ internal sealed class LimitSettingTests
     {
         Setting setting = _Setting();
 
-        bool stored = setting.TrySetPendingValue(SettingValue.Limit(LimitValue.Of(number)), out SettingProblem? problem);
+        bool stored = setting.TrySetPendingValue(SettingValue.Limit(LimitValue.Of(number)),
+            out SettingProblem? problem);
 
         await Assert.That(stored).IsTrue();
         await Assert.That(problem).IsNull();
@@ -338,7 +347,8 @@ internal sealed class LimitSettingTests
     [Arguments("\"1TiB\"", _TiB)]
     public async Task TheJsonFormReadsANumberOfTheBaseUnitAndAUnitString(string json, long expected)
     {
-        bool read = SettingValueJson.TryRead(_Setting(), _Element(json), out SettingValue value, out SettingProblem? problem);
+        bool read = SettingValueJson.TryRead(_Setting(), _Element(json), out SettingValue value,
+            out SettingProblem? problem);
 
         await Assert.That(read).IsTrue();
         await Assert.That(problem).IsNull();
@@ -688,8 +698,10 @@ internal sealed class LimitSettingTests
     {
         Setting setting = _ReadOnlySetting();
 
-        bool other = setting.TrySetPendingValue(SettingValue.Limit(LimitValue.Of(256 * _MiB)), out SettingProblem? problem);
-        bool sameAsDefault = setting.TrySetPendingValue(SettingValue.Limit(LimitValue.Of(128 * _MiB)), out SettingProblem? defaultProblem);
+        bool other = setting.TrySetPendingValue(SettingValue.Limit(LimitValue.Of(256 * _MiB)),
+            out SettingProblem? problem);
+        bool sameAsDefault = setting.TrySetPendingValue(SettingValue.Limit(LimitValue.Of(128 * _MiB)),
+            out SettingProblem? defaultProblem);
         ValidationSettingsException thrown = Assert.Throws<ValidationSettingsException>(
             () => setting.SetPendingValue(SettingValue.Limit(LimitValue.Of(256 * _MiB))));
 
@@ -791,7 +803,8 @@ internal sealed class LimitSettingTests
     [Arguments(false, 0L, "0")]
     [Arguments(false, 268_435_456L, "268435456")]
     [Arguments(true, 0L, "off")]
-    public async Task TheDisplayFormOfALimitValueIsTheBaseNumberOrOffAndItsSizeIsExact(bool off, long number, string expected)
+    public async Task TheDisplayFormOfALimitValueIsTheBaseNumberOrOffAndItsSizeIsExact(bool off, long number,
+        string expected)
     {
         SettingValue value = SettingValue.Limit(off
             ? LimitValue.Off
@@ -804,7 +817,8 @@ internal sealed class LimitSettingTests
         await Assert.That(_Utf8Text(value)).IsEqualTo(expected);
     }
 
-    /// <summary>Formats into a buffer that is one character too small; a span cannot live in an async test method.</summary>
+    /// <summary>Formats into a buffer that is one character too small; a span cannot live in an async test
+    /// method.</summary>
     /// <param name="value">The value to format.</param>
     /// <param name="length">The exact formatted length.</param>
     /// <returns>Whether the too-small buffer was accepted (it must not be) with zero characters written.</returns>
@@ -847,7 +861,8 @@ internal sealed class LimitSettingTests
         await Assert.That(view.GetLiveLimit("unknown.key")).IsNull();
     }
 
-    /// <summary>Reads a live limit through the interface, as a generic consumer that only has read access does.</summary>
+    /// <summary>Reads a live limit through the interface, as a generic consumer that only has read access
+    /// does.</summary>
     /// <typeparam name="TSettings">The read-only manager type.</typeparam>
     /// <param name="settings">The manager or its view.</param>
     /// <param name="key">The key of the limit.</param>
@@ -859,11 +874,14 @@ internal sealed class LimitSettingTests
     [Test]
     public async Task NoMemberReachableThroughTheReadOnlySurfaceCanChangeALimit()
     {
-        MethodInfo[] limitMethods = typeof(Limit).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        MethodInfo[] limitMethods = typeof(Limit).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags
+            .DeclaredOnly);
 
         await Assert.That(limitMethods.Any(static method => !method.IsSpecialName)).IsFalse();
-        await Assert.That(typeof(IReadOnlySetting).GetProperty(nameof(IReadOnlySetting.LiveLimit))!.PropertyType).IsEqualTo(typeof(Limit));
-        await Assert.That(typeof(IReadOnlySettingsManager).GetMethod(nameof(IReadOnlySettingsManager.GetLiveLimit))!.ReturnType)
+        await Assert.That(typeof(IReadOnlySetting).GetProperty(nameof(IReadOnlySetting.LiveLimit))!.PropertyType)
+            .IsEqualTo(typeof(Limit));
+        await Assert.That(typeof(IReadOnlySettingsManager).GetMethod(nameof(IReadOnlySettingsManager.GetLiveLimit))!
+            .ReturnType)
             .IsEqualTo(typeof(Limit));
     }
 
@@ -924,7 +942,8 @@ internal sealed class LimitSettingTests
         using ManualResetEventSlim resume = new();
         PausedUnit unit = new(paused, resume);
         LimitDefinition definition = new("app.count", unit, 1, 0, 100, SettingsLimits.MaxGroupFiles.Texts);
-        Task<SettingRegistrationResult> registering = Task.Run(() => new SettingsRegistrar(manager).RegisterLimit(definition));
+        Task<SettingRegistrationResult> registering = Task.Run(() => new SettingsRegistrar(manager).RegisterLimit(
+            definition));
         try
         {
             await paused.Task.WaitAsync(TimeSpan.FromSeconds(10));

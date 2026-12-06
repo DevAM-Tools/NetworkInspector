@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
 using DtlsStack = FB.StatelessStack<
-    FB.DtlsRecordLayer, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
+    FB.DtlsRecordLayer, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer,
+        FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
 
 /// <summary>
 /// Proves the exact wire bytes of <see cref="DtlsRecordLayer"/> records against the RFC 6347 §4.1 record layout and
@@ -75,7 +77,8 @@ internal sealed class DtlsRecordLayerTests
     public async Task LargestEpochAndSequenceNumberFillTheirFields()
     {
         byte[] record = _Record(DtlsRecordLayer.BuildRecord(
-            TlsContentType.ApplicationData, DtlsRecordLayer.Dtls10, epoch: ushort.MaxValue, sequenceNumber48: 0xFFFF_FFFF_FFFFul, [0x01]));
+            TlsContentType.ApplicationData, DtlsRecordLayer.Dtls10, epoch: ushort.MaxValue,
+                sequenceNumber48: 0xFFFF_FFFF_FFFFul, [0x01]));
 
         await Assert.That(Convert.ToHexString(record)).IsEqualTo("17" + "FEFF" + "FFFF" + "FFFFFFFFFFFF" + "0001" + "01");
     }
@@ -87,7 +90,8 @@ internal sealed class DtlsRecordLayerTests
         byte[] body = new byte[ushort.MaxValue];
         body.AsSpan().Fill(0x5A);
 
-        byte[] record = _Record(DtlsRecordLayer.BuildRecord(TlsContentType.ApplicationData, DtlsRecordLayer.Dtls12, 1, 2, body));
+        byte[] record = _Record(DtlsRecordLayer.BuildRecord(TlsContentType.ApplicationData, DtlsRecordLayer.Dtls12, 1,
+            2, body));
 
         await Assert.That(record.Length).IsEqualTo(13 + ushort.MaxValue);
         await Assert.That(Convert.ToHexString(record.AsSpan(0, 13))).IsEqualTo("17" + "FEFD" + "0001" + "000000000002" + "FFFF");
@@ -106,7 +110,8 @@ internal sealed class DtlsRecordLayerTests
     public async Task ComposesUnderUdpWithLengthFields()
     {
         CreatedStack<DtlsStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(
-                MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]), MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB])))
+                MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]), MacAddress.FromBytes([0x66, 0x77, 0x88,
+                    0x99, 0xAA, 0xBB])))
             .Then(new IPv4Layer(IPv4Address.FromBytes([10, 0, 0, 1]), IPv4Address.FromBytes([10, 0, 0, 2])))
             .Then(new UdpLayer(50000, 4433))
             .Then(_HandshakeRecord())

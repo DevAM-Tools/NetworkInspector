@@ -1,20 +1,29 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core;
 
-/// <summary>Renders a limit register: one Markdown table row per limit with key, threat, default and range, and posture.</summary>
-/// <remarks>Pure function; thread-safe. Limits with the same key (a catalog that lists another catalog's limits) appear once. The
-/// output of the base catalogs is the file <c>docs/limits/base-app.md</c>; nobody edits that file by hand; an application renders
-/// its own limits with it too. Sync: NetworkInspector.BaseApp.LimitRegisterTool/Program.cs (the catalogs and the title).</remarks>
+/// <summary>Renders a limit register: one Markdown table row per limit with key, threat, default and range, and
+/// posture.</summary>
+/// <remarks>Pure function; thread-safe. Limits with the same key (a catalog that lists another catalog's limits) appear
+/// once. The
+/// output of the base catalogs is the file <c>docs/limits/base-app.md</c>; nobody edits that file by hand; an
+/// application renders
+/// its own limits with it too.
+/// Sync: NetworkInspector.BaseApp.LimitRegisterTool/Program.cs (the catalogs and the title).
+/// </remarks>
 /// <seealso cref="LimitDefinition"/>
 public static class LimitRegister
 {
-    /// <summary>Renders <paramref name="limits"/> under <paramref name="title"/>, sorted by key (ordinal), LF line ends.</summary>
+    /// <summary>Renders <paramref name="limits"/> under <paramref name="title"/>, sorted by key (ordinal), LF line
+    /// ends.</summary>
     /// <param name="title">The document title, one line.</param>
     /// <param name="limits">The declarations; duplicates by key are written once.</param>
     /// <returns>The register text.</returns>
-    /// <exception cref="ArgumentException"><paramref name="title"/> is empty, white space, or holds a line break.</exception>
-    /// <exception cref="ArgumentNullException"><paramref name="title"/> or <paramref name="limits"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="title"/> is empty, white space, or holds a line
+    /// break.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="title"/> or <paramref name="limits"/> is
+    /// <see langword="null"/>.</exception>
     public static string Render(string title, IReadOnlyList<LimitDefinition> limits)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -39,7 +48,8 @@ public static class LimitRegister
         {
             text.Append("| `").Append(limit.Key).Append("` | ")
                 .Append(_Cell(limit.Texts.Reason)).Append(" | ")
-                .Append(_Cell(limit.Format(limit.DefaultValue))).Append(" · ").Append(_Cell(limit.FormatRange())).Append(" | ")
+                .Append(_Cell(limit.Format(limit.DefaultValue))).Append(" · ").Append(_Cell(limit.FormatRange())).Append(
+                    " | ")
                 .Append(_Cell(Invariant($"Secure by default: {limit.Texts.Benefit} Off: {limit.Texts.OffEffect}"))).Append(" |\n");
         }
 
@@ -49,7 +59,8 @@ public static class LimitRegister
     /// <summary>One table cell: a pipe becomes <c>\|</c>, so the text cannot end the cell.</summary>
     /// <param name="value">The text.</param>
     /// <returns>The cell text.</returns>
-    /// <remarks>No line-break handling: <see cref="LimitDefinition"/> refuses control characters in its texts, and its formatted
+    /// <remarks>No line-break handling: <see cref="LimitDefinition"/> refuses control characters in its texts, and its
+    /// formatted
     /// values hold none, so nothing can end the row.</remarks>
     private static string _Cell(string value) => value.Replace("|", @"\|", StringComparison.Ordinal);
 }

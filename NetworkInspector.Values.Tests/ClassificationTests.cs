@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
@@ -15,7 +16,8 @@ internal sealed class ClassificationTests
     [Arguments("01:00:5E:00:00:01", false, true, false)]
     [Arguments("02:00:00:00:00:01", false, false, true)]
     [Arguments("00:1A:2B:3C:4D:5E", false, false, false)]
-    public async Task TheMacBitsOfTheFirstByteTellBroadcastGroupAndLocal(string text, bool broadcast, bool group, bool local)
+    public async Task TheMacBitsOfTheFirstByteTellBroadcastGroupAndLocal(string text, bool broadcast, bool group,
+        bool local)
     {
         bool parsed = MacAddress.TryParse(text, out MacAddress mac);
 

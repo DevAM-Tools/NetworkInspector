@@ -1,13 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Lists;
 
 /// <summary>
-/// The sample's growing list: one <see cref="GrowingStore{T}"/> of <see cref="int"/> (row i holds i + 1; 4 bytes per row keep
-/// 100,000,000 rows at 400 MB) and its one writer, a loop on a 10 ms timer that appends <c>rate × elapsed − written</c> rows.
+/// The sample's growing list: one <see cref="GrowingStore{T}"/> of <see cref="int"/> (row i holds i + 1; 4 bytes per
+/// row keep
+/// 100,000,000 rows at 400 MB) and its one writer, a loop on a 10 ms timer that appends <c>rate × elapsed − written</c>
+/// rows.
 /// </summary>
-/// <remarks>Thread safety: the store allows one writer only, so every append (the loop and <see cref="PrefillAsync"/>) runs under
-/// one <see cref="SemaphoreSlim"/>; the rate and the pause flag are single words read and written with <see cref="Volatile"/>.
+/// <remarks>Thread safety: the store allows one writer only, so every append (the loop and <see cref="PrefillAsync"/>)
+/// runs under
+/// one <see cref="SemaphoreSlim"/>; the rate and the pause flag are single words read and written with
+/// <see cref="Volatile"/>.
 /// The count never passes <see cref="int.MaxValue"/> (the value type).</remarks>
 public sealed class GrowingFeed : IDisposable
 {
@@ -72,7 +77,8 @@ public sealed class GrowingFeed : IDisposable
     /// <summary>Resumes the writer; the rows of the pause are not caught up.</summary>
     public void Resume() => Volatile.Write(ref _Paused, 0);
 
-    /// <summary>Appends rows until the store holds <paramref name="rows"/> (never past <see cref="int.MaxValue"/>).</summary>
+    /// <summary>Appends rows until the store holds <paramref name="rows"/> (never past
+    /// <see cref="int.MaxValue"/>).</summary>
     /// <param name="rows">The rows to hold.</param>
     /// <param name="cancellationToken">Cancels the prefill between batches.</param>
     /// <returns>A task.</returns>
@@ -102,7 +108,8 @@ public sealed class GrowingFeed : IDisposable
         _Stop.Dispose();
     }
 
-    /// <summary>The writer loop: every 10 ms the rows the rate asks for since the last change of rate or pause.</summary>
+    /// <summary>The writer loop: every 10 ms the rows the rate asks for since the last change of rate or
+    /// pause.</summary>
     /// <param name="cancellationToken">Ends the loop.</param>
     /// <returns>A task that never faults.</returns>
     private async Task _RunAsync(CancellationToken cancellationToken)

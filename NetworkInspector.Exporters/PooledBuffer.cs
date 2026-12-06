@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
@@ -120,7 +121,8 @@ internal sealed class PooledBuffer
     /// </summary>
     /// <param name="count">Number of bytes to reserve; must not be negative.</param>
     /// <returns>A writable span of exactly <paramref name="count"/> bytes.</returns>
-    /// <exception cref="InvalidOperationException">The buffer would exceed <see cref="Array.MaxLength"/> bytes.</exception>
+    /// <exception cref="InvalidOperationException">The buffer would exceed <see cref="Array.MaxLength"/>
+    /// bytes.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<byte> Reserve(int count)
     {
@@ -140,11 +142,13 @@ internal sealed class PooledBuffer
     #region Truncating and releasing
 
     /// <summary>
-    /// Discards the bytes after the first <paramref name="length"/> bytes, so the buffer holds exactly what it held when
+    /// Discards the bytes after the first <paramref name="length"/> bytes, so the buffer holds exactly what it held
+    /// when
     /// <see cref="Length"/> was <paramref name="length"/>. Used to undo a partly written item. The array is kept.
     /// </summary>
     /// <param name="length">New length; must be between 0 and the current <see cref="Length"/>.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative or larger than <see cref="Length"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative or larger than
+    /// <see cref="Length"/>.</exception>
     internal void TruncateTo(int length)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(length);
@@ -188,13 +192,16 @@ internal sealed class PooledBuffer
     /// bytes. Rents a new array from the pool, copies the existing content over,
     /// and returns the previous array to the pool.
     /// </summary>
-    /// <param name="required">The total number of bytes the buffer must hold; negative when the caller's sum wrapped.</param>
-    /// <exception cref="InvalidOperationException"><paramref name="required"/> is negative or beyond <see cref="Array.MaxLength"/>.</exception>
+    /// <param name="required">The total number of bytes the buffer must hold; negative when the caller's sum
+    /// wrapped.</param>
+    /// <exception cref="InvalidOperationException"><paramref name="required"/> is negative or beyond
+    /// <see cref="Array.MaxLength"/>.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _Grow(int required)
     {
         // Limit: Array.MaxLength bytes (the largest .NET array; a format and platform fact, so a constant). A negative
-        // "required" is a sum that wrapped past int.MaxValue. Threat: a hostile or corrupt input drives an owner past the
+        // "required" is a sum that wrapped past int.MaxValue. Threat: a hostile or corrupt input drives an owner past
+        // the
         // limit; exceeding it is an expected failure and is reported with the limit named, never as a silent wrap. The
         // owners (exporters) catch it per item.
         if (required < 0 || required > Array.MaxLength)

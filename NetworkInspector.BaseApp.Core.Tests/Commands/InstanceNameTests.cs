@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
-/// <summary>Code tests of the display name rule: length, edge space, the allowed characters, and the order of the checks.</summary>
+/// <summary>Code tests of the display name rule: length, edge space, the allowed characters, and the order of the
+/// checks.</summary>
 internal sealed class InstanceNameTests
 {
     /// <summary>The sentence of the length rule.</summary>

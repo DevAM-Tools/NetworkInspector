@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using Http1MessageDetector = NetworkInspector.Protocols.Http.Http1MessageDetector;
 
@@ -6,12 +7,15 @@ namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
 /// Tests for the life of a TCP stream: a reused address/port pair starts a new stream, FIN and RST reach the reassembly
-/// engine, protocols found by content are reassembled, segments that only fill a buffer are visible, and a reassembly limit
+/// engine, protocols found by content are reassembled, segments that only fill a buffer are visible, and a reassembly
+/// limit
 /// loses one message instead of the connection.
 /// </summary>
 /// <remarks>
-/// Every test builds its own stack, because the tracker and the reassembly engine accumulate state across the packets of one
-/// test. Frames come from <see cref="TcpTestConversation"/>, which tracks sequence numbers and cuts payloads into segments.
+/// Every test builds its own stack, because the tracker and the reassembly engine accumulate state across the packets
+/// of one
+/// test. Frames come from <see cref="TcpTestConversation"/>, which tracks sequence numbers and cuts payloads into
+/// segments.
 /// </remarks>
 internal sealed class TcpStreamLifecycleTests
 {
@@ -53,7 +57,8 @@ internal sealed class TcpStreamLifecycleTests
         second.Handshake();
         Packet[] packets = second.ParseAll(stack, firstPacketId: first.Frames.Count);
 
-        // The new SYN is flagged, belongs to stream 1, and the relative numbers restart at the new initial sequence number.
+        // The new SYN is flagged, belongs to stream 1, and the relative numbers restart at the new initial sequence
+        // number.
         await ProtocolTestHelper.AssertU64Field(stack, packets[0], "tcp.stream", 1).ConfigureAwait(false);
         await ProtocolTestHelper.AssertFieldExists(stack, packets[0], "tcp.analysis.reused_ports").ConfigureAwait(false);
         await ProtocolTestHelper.AssertU64Field(stack, packets[0], "tcp.seq", 0).ConfigureAwait(false);
@@ -188,7 +193,8 @@ internal sealed class TcpStreamLifecycleTests
     [Test]
     public async Task ConnectionWithoutDataDoesNotCreateAReassemblyStreamOnFin()
     {
-        // A port scan: SYN, SYN-ACK, RST on a reassembled port. The RST must not allocate a stream; it is observable as a
+        // A port scan: SYN, SYN-ACK, RST on a reassembled port. The RST must not allocate a stream; it is observable as
+        // a
         // clean packet and a following connection on the same tuple that still reassembles.
         using Stack stack = ProtocolTestHelper.BuildStack();
         TcpTestConversation scan = new(serverPort: 53);
@@ -261,7 +267,8 @@ internal sealed class TcpStreamLifecycleTests
         tracked.Handshake();
         _ = tracked.ParseAll(stack);
 
-        // The second connection is refused by the table (no stream index), but its HTTP request line needs no connection
+        // The second connection is refused by the table (no stream index), but its HTTP request line needs no
+        // connection
         // state and must stay visible: the limit protects memory, it must not hide the application layer.
         TcpTestConversation refused = new(serverPort: 80, clientPort: 50001);
         refused.Handshake();
@@ -288,7 +295,8 @@ internal sealed class TcpStreamLifecycleTests
 
         Packet[] packets = conversation.ParseAll(stack);
 
-        // The first segment only filled the buffer: its payload is shown as segment data, with the reason in the info text.
+        // The first segment only filled the buffer: its payload is shown as segment data, with the reason in the info
+        // text.
         await ProtocolTestHelper.AssertFieldExists(stack, packets[3], "tcp.segment_data").ConfigureAwait(false);
         await Assert.That(packets[3].Info).Contains("[TCP segment of a reassembled PDU]");
         await ProtocolTestHelper.AssertFieldNotPresent(stack, packets[3], "dns.id").ConfigureAwait(false);
@@ -341,7 +349,8 @@ internal sealed class TcpStreamLifecycleTests
     [Test]
     public async Task ExcessRebaseReportsItsOwnSettingAndClearsThePendingLoss()
     {
-        SegmentBuffer direction = new(new StreamReassemblyConfig { BoundaryDetector = new Http1MessageDetector(), MaxRebases = 1 });
+        SegmentBuffer direction = new(new StreamReassemblyConfig { BoundaryDetector = new Http1MessageDetector(),
+            MaxRebases = 1 });
         byte[] part = [1, 2];
         bool started = direction.TryAppend(104, part, 1, default);
         bool rebased = direction.TryAppend(102, part, 2, default);
@@ -377,9 +386,11 @@ internal sealed class TcpStreamLifecycleTests
     [Test]
     public async Task BufferOverflowDropsTheMessageAndRecovers()
     {
-        // A tiny limit pair makes the overflow reachable with small segments (the registration refuses a buffer smaller than the PDU,
+        // A tiny limit pair makes the overflow reachable with small segments (the registration refuses a buffer smaller
+        // than the PDU,
         // so both are 400): the first response announces more than the
-        // buffer can hold and is cut by the limit, the next response fits. The connection must survive the first one: the
+        // buffer can hold and is cut by the limit, the next response fits. The connection must survive the first one:
+        // the
         // loss is reported once, the framing resumes at the next start line, and the later response is delivered whole.
         StreamReassemblyConfig config = new()
         {
@@ -435,7 +446,8 @@ internal sealed class TcpStreamLifecycleTests
 
         await Parallel.ForAsync(0, readers, async (_, _) =>
         {
-            Packet reparse = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[lastId], lastId, Timestamp.FromMillis(lastId));
+            Packet reparse = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[lastId], lastId, Timestamp
+                .FromMillis(lastId));
             await PacketFieldComparer.AssertMatchesSnapshot(stack, reference, reparse);
         }).ConfigureAwait(false);
     }
@@ -451,7 +463,8 @@ internal sealed class TcpStreamLifecycleTests
         byte[] pdu = _DnsPdu(0x7777);
         TcpTestConversation conversation = new(serverPort: 53, clientIsn: 0xFFFFFF00u);
 
-        // The handshake takes one number; the data starts at 0xFFFFFF01 and the 23 bytes in segments of 10 cross the wrap.
+        // The handshake takes one number; the data starts at 0xFFFFFF01 and the 23 bytes in segments of 10 cross the
+        // wrap.
         conversation.Handshake();
         conversation.ClientSend(pdu.AsSpan(0, 10));
         conversation.ClientSend(pdu.AsSpan(10, 13));
@@ -470,7 +483,8 @@ internal sealed class TcpStreamLifecycleTests
     [Test]
     public async Task LargeChunkedBodyReassemblesInBoundedTime()
     {
-        // 4 MiB in 1460-byte segments is about 2900 segments. A detector that re-walked the whole message per segment would
+        // 4 MiB in 1460-byte segments is about 2900 segments. A detector that re-walked the whole message per segment
+        // would
         // scan gigabytes; with the incremental cursor the work per segment is proportional to the new bytes.
         const int bodyBytes = 4 * 1024 * 1024;
         byte[] chunk = new byte[64 * 1024];

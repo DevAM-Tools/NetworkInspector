@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Random;
 
 /// <summary>
-/// Ranges of the random source options (frame size, TCP payload size, timestamp interval), the CAN FD length byte, and the
+/// Ranges of the random source options (frame size, TCP payload size, timestamp interval), the CAN FD length byte, and
+/// the
 /// seed namespaces of the TCP stream generator.
 /// </summary>
 internal sealed class RandomOptionsRangeTests
@@ -66,7 +68,8 @@ internal sealed class RandomOptionsRangeTests
     [Arguments(RandomFrameMode.TcpStreamIPv6)]
     public async Task ModesThatIgnoreTheFrameSizeAcceptAnyMaxFrameSize(RandomFrameMode mode)
     {
-        using RandomFrameSource source = new(new RandomSourceOptions { Mode = mode, MaxFrameSize = int.MaxValue, FrameCount = 1 });
+        using RandomFrameSource source = new(new RandomSourceOptions { Mode = mode, MaxFrameSize = int.MaxValue,
+            FrameCount = 1 });
 
         await Assert.That(source.UiName).IsNotNull();
     }
@@ -260,7 +263,8 @@ internal sealed class RandomOptionsRangeTests
     [Test]
     public async Task CanFdStoresThePayloadByteCountNotTheDlcCode()
     {
-        using RandomFrameSource source = new(new RandomSourceOptions { Mode = RandomFrameMode.CanFd, FrameCount = 400, Seed = 11 });
+        using RandomFrameSource source = new(new RandomSourceOptions { Mode = RandomFrameMode.CanFd, FrameCount = 400,
+            Seed = 11 });
         SourceTestFixture.InitializeAndStartSource(source);
         HashSet<int> lengthsSeen = [];
 
@@ -273,7 +277,8 @@ internal sealed class RandomOptionsRangeTests
             _ = lengthsSeen.Add(count);
         }
 
-        // Every length of the FD table shows up in 400 draws (16 values), including the ones above 8 that differ from the code.
+        // Every length of the FD table shows up in 400 draws (16 values), including the ones above 8 that differ from
+        // the code.
         await Assert.That(lengthsSeen.Contains(12)).IsTrue();
         await Assert.That(lengthsSeen.Contains(64)).IsTrue();
     }
@@ -281,7 +286,8 @@ internal sealed class RandomOptionsRangeTests
     [Test]
     public async Task CanFdFrameByIdMatchesTheSequentialFrame()
     {
-        using RandomFrameSource source = new(new RandomSourceOptions { Mode = RandomFrameMode.CanFd, FrameCount = 50, Seed = 11 });
+        using RandomFrameSource source = new(new RandomSourceOptions { Mode = RandomFrameMode.CanFd, FrameCount = 50,
+            Seed = 11 });
         SourceTestFixture.InitializeAndStartSource(source);
 
         for (int i = 0; i < 50; i++)
@@ -328,20 +334,24 @@ internal sealed class RandomOptionsRangeTests
     [Test]
     public async Task SeedIdsOfLargeIndexesNeverCollide()
     {
-        // The pairs that collided in the historical layout: the stream bits overlap the segment bits from 65 536 on, and
+        // The pairs that collided in the historical layout: the stream bits overlap the segment bits from 65 536 on,
+        // and
         // the size namespace of stream s + 65 536 equals the bytes namespace of stream s.
         (int Stream, int Segment)[] pairs =
         [
             (0, 0), (0, 1), (1, 0), (0, 65535), (0, 65536), (1, 0), (1, 65536), (65535, 0), (65536, 0), (65536, 1),
-            (65537, 0), (0, 131072), (2, 0), (70000, 70000), (int.MaxValue, 0), (0, int.MaxValue), (int.MaxValue, int.MaxValue),
+            (65537, 0), (0, 131072), (2, 0), (70000, 70000), (int.MaxValue, 0), (0, int.MaxValue), (int.MaxValue, int
+                .MaxValue),
         ];
         HashSet<ulong> ids = [];
         int expected = 0;
 
         foreach ((int stream, int segment) in pairs.Distinct())
         {
-            _ = ids.Add(TcpStreamFrameBuilder.SegmentSeedId(TcpStreamFrameBuilder.PayloadSizeNamespace, stream, segment));
-            _ = ids.Add(TcpStreamFrameBuilder.SegmentSeedId(TcpStreamFrameBuilder.PayloadBytesNamespace, stream, segment));
+            _ = ids.Add(TcpStreamFrameBuilder.SegmentSeedId(TcpStreamFrameBuilder.PayloadSizeNamespace, stream,
+                segment));
+            _ = ids.Add(TcpStreamFrameBuilder.SegmentSeedId(TcpStreamFrameBuilder.PayloadBytesNamespace, stream,
+                segment));
             expected += 2;
         }
 
@@ -364,7 +374,8 @@ internal sealed class RandomOptionsRangeTests
     {
         await Assert.That(() => new RandomFrameSource(new RandomSourceOptions { Mode = (RandomFrameMode)255 }))
             .Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new RandomFrameSource(new RandomSourceOptions { Mode = RandomFrameMode.TcpStreamIPv6, TcpStreamOptions = null! }))
+        await Assert.That(() => new RandomFrameSource(new RandomSourceOptions { Mode = RandomFrameMode.TcpStreamIPv6,
+            TcpStreamOptions = null! }))
             .Throws<ArgumentNullException>();
     }
 
@@ -374,7 +385,8 @@ internal sealed class RandomOptionsRangeTests
     [Arguments(1518)]
     public async Task UdpV6ChecksumValidatesWithThePseudoHeader(int length)
     {
-        Frame frame = _FirstFrame(new RandomSourceOptions { Mode = RandomFrameMode.UdpIPv6, MinFrameSize = length, MaxFrameSize = length });
+        Frame frame = _FirstFrame(new RandomSourceOptions { Mode = RandomFrameMode.UdpIPv6, MinFrameSize = length,
+            MaxFrameSize = length });
         byte[] data = frame.Data.ToArray();
         uint sum = 17u + (uint)(length - 54);
         for (int i = 22; i < length; i++)

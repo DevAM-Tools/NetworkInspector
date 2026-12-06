@@ -1,17 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc;
 
 /// <summary>
 /// Configuration options for <see cref="AscStreamSource"/> and <see cref="AscSource"/>.
 /// <see cref="AscStreamSource"/> reads only <see cref="ErrorTolerance"/>, <see cref="TimestampTimeZone"/>,
-/// <see cref="FrameSlabSize"/>, <see cref="LineLengthLimitValue"/> and <see cref="MaxEthernetRecordSize"/>; the other options
+/// <see cref="FrameSlabSize"/>, <see cref="LineLengthLimitValue"/> and <see cref="MaxEthernetRecordSize"/>; the other
+/// options
 /// (preload size, UI name) apply to <see cref="AscSource"/> alone.
 /// Immutable after construction (init-only properties), so one instance can be shared by several sources.
 /// </summary>
 /// <remarks>
 /// Every trust-boundary bound is a <see cref="LimitValue"/> of a limit that <see cref="AscSource"/> declares (its
-/// <c>…Limit</c> properties); the default is the default of the declaration, an <c>init</c> accessor refuses a value outside its
+/// <c>…Limit</c> properties); the default is the default of the declaration, an <c>init</c> accessor refuses a value
+/// outside its
 /// range, and <c>0</c> never means off. Live holders are sampled by the reader at its decisions.
 /// </remarks>
 /// <seealso cref="AscSource"/>
@@ -40,8 +43,10 @@ public sealed class AscSourceOptions : IFileSourceOptions
 
     /// <summary>
     /// Buffer size used by the disk-based backend when reading ASC lines
-    /// for files that exceed <see cref="MaxPreloadSize"/>: 4 MiB. Also the read buffer of <see cref="AscStreamSource"/>.
-    /// One buffer per source, allocated once (large object heap); it only sets how many bytes each read call fetches, not
+    /// for files that exceed <see cref="MaxPreloadSize"/>: 4 MiB. Also the read buffer of
+    /// <see cref="AscStreamSource"/>.
+    /// One buffer per source, allocated once (large object heap); it only sets how many bytes each read call fetches,
+    /// not
     /// how much of the file is held, and no line bound depends on it (<see cref="LineLengthLimitValue"/> is the bound).
     /// </summary>
     /// <remarks>Tuning value, not a limit: results are identical for every buffer size.</remarks>
@@ -85,8 +90,10 @@ public sealed class AscSourceOptions : IFileSourceOptions
     /// The largest file in bytes that is read into memory as one array for zero-seek random access (limit
     /// <see cref="AscSource.MaxPreloadSizeLimit"/>, <c>asc.maxPreloadSize</c>, default 256 MiB). A larger file uses the
     /// disk backend: only line byte offsets are stored in the index, and each line is re-read from disk when a frame is
-    /// requested. A file larger than one .NET array can hold (<see cref="Array.MaxLength"/>) always uses the disk backend,
-    /// whatever the value. <c>0</c> preloads only empty files; <see cref="LimitValue.Off"/> preloads every file that fits one
+    /// requested. A file larger than one .NET array can hold (<see cref="Array.MaxLength"/>) always uses the disk
+    /// backend,
+    /// whatever the value. <c>0</c> preloads only empty files; <see cref="LimitValue.Off"/> preloads every file that
+    /// fits one
     /// array.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -134,7 +141,8 @@ public sealed class AscSourceOptions : IFileSourceOptions
     /// <summary>
     /// Slab size in bytes for the frame buffers of sequential reads (<c>NextFrame</c> of <see cref="AscSource"/> and
     /// <see cref="AscStreamSource"/>). 0 (default) allocates one array per frame. Values from 1 024 to 16 777 216 group
-    /// consecutive frames into shared slabs: fewer GC objects, but a consumer that keeps one frame alive keeps its whole
+    /// consecutive frames into shared slabs: fewer GC objects, but a consumer that keeps one frame alive keeps its
+    /// whole
     /// slab alive. Frames above a quarter of the slab get their own array. CAN XL and FlexRay frames, and
     /// <see cref="AscSource.FrameById"/>, always use one array per frame.
     /// </summary>
@@ -157,8 +165,10 @@ public sealed class AscSourceOptions : IFileSourceOptions
 
     /// <summary>
     /// The longest line in bytes, without its line end (limit <see cref="AscSource.MaxLineLengthLimit"/>,
-    /// <c>asc.maxLineLength</c>, default 64 KiB, range 8 KiB to 64 MiB). It applies to every line, header lines included,
-    /// wherever the line lies in the read chunks: a longer line is skipped and reported with the hit sentence (Strict stops the
+    /// <c>asc.maxLineLength</c>, default 64 KiB, range 8 KiB to 64 MiB). It applies to every line, header lines
+    /// included,
+    /// wherever the line lies in the read chunks: a longer line is skipped and reported with the hit sentence (Strict
+    /// stops the
     /// read), and the buffer that joins a line split across two chunks grows only up to it. Used by both readers.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
@@ -166,17 +176,22 @@ public sealed class AscSourceOptions : IFileSourceOptions
     {
         get => _LiveLineLengthLimitValue?.Value
             ?? _LineLengthLimitValue;
-        init => _LineLengthLimitValue = LimitOptionValue.Check(AscSource.MaxLineLengthLimit, value, nameof(LineLengthLimitValue));
+        init => _LineLengthLimitValue = LimitOptionValue.Check(AscSource.MaxLineLengthLimit, value, nameof(
+            LineLengthLimitValue));
     }
 
     /// <summary>Backing field of <see cref="MaxEthernetRecordSize"/>; validated by the <c>init</c> accessor.</summary>
     private readonly LimitValue _MaxEthernetRecordSize = AscSource.MaxEthernetRecordSizeLimit.DefaultValue;
 
     /// <summary>
-    /// The most bytes of text of one Ethernet packet: its line and its hex continuation lines, joined by one line feed each,
-    /// without carriage returns (limit <see cref="AscSource.MaxEthernetRecordSizeLimit"/>, <c>asc.maxEthernetRecordSize</c>,
-    /// default 32 KiB, range 8 KiB to 16 MiB). A larger packet is skipped and reported with the same hit sentence in every
-    /// reader; its continuation lines are still consumed. Used by both readers; the buffer of <see cref="AscStreamSource"/>
+    /// The most bytes of text of one Ethernet packet: its line and its hex continuation lines, joined by one line feed
+    /// each,
+    /// without carriage returns (limit <see cref="AscSource.MaxEthernetRecordSizeLimit"/>,
+    /// <c>asc.maxEthernetRecordSize</c>,
+    /// default 32 KiB, range 8 KiB to 16 MiB). A larger packet is skipped and reported with the same hit sentence in
+    /// every
+    /// reader; its continuation lines are still consumed. Used by both readers; the buffer of
+    /// <see cref="AscStreamSource"/>
     /// grows only up to it.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>

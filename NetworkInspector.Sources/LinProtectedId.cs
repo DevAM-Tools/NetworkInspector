@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources;
 
@@ -22,7 +23,8 @@ internal static class LinProtectedId
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static byte Compute(byte frameId)
     {
-        // Branch-free: shifts and XORs only (a few register operations, no lookup table, no allocation), and inlined into
+        // Branch-free: shifts and XORs only (a few register operations, no lookup table, no allocation), and inlined
+        // into
         // the per-frame LIN parse paths. Parity is taken over the 6 id bits only; P1 is the inverted XOR, and the final
         // "& 1" after the complement keeps a single bit.
         int id = frameId & FrameIdMask;

@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
 /// <summary>
-/// One column of a <see cref="VirtualList{TItem}"/>; declared inside its <c>Columns</c> fragment and renders nothing itself. The
+/// One column of a <see cref="VirtualList{TItem}"/>; declared inside its <c>Columns</c> fragment and renders nothing
+/// itself. The
 /// list renders the header and one cell per row from <see cref="Text"/> or <see cref="Cell"/>.
 /// </summary>
 /// <typeparam name="TItem">The row type.</typeparam>
-/// <remarks>Registers with the list through a cascading <see cref="ListColumnSet{TItem}"/> in <c>OnParametersSet</c> (an upsert
+/// <remarks>Registers with the list through a cascading <see cref="ListColumnSet{TItem}"/> in <c>OnParametersSet</c>
+/// (an upsert
 /// keyed by this component instance) and leaves it in <see cref="Dispose"/>; the list renders once more after the first
-/// collection (columns are known only after their own parameters are set), and again only when a column's scalars change: the
+/// collection (columns are known only after their own parameters are set), and again only when a column's scalars
+/// change: the
 /// delegates (<see cref="Text"/>, <see cref="Cell"/>) change on every parent render and are never compared.</remarks>
 /// <example><code>
 /// &lt;ListColumn TItem="SampleRow" Id="size" Title="Size" Text="row =&gt; Invariant($&quot;{row.Size}&quot;)"
@@ -55,7 +59,8 @@ public sealed partial class ListColumn<TItem> : IDisposable
     [Parameter]
     public bool Sortable { get; set; }
 
-    /// <summary>The owner's sort of this column, shown as <c>aria-sort</c>; null when the list is not sorted by it.</summary>
+    /// <summary>The owner's sort of this column, shown as <c>aria-sort</c>; null when the list is not sorted by
+    /// it.</summary>
     [Parameter]
     public ListSortDirection? Sort { get; set; }
 
@@ -78,7 +83,8 @@ public sealed partial class ListColumn<TItem> : IDisposable
 
         ArgumentException.ThrowIfNullOrWhiteSpace(Title, nameof(Title));
         ArgumentNullException.ThrowIfNull(Text, nameof(Text));
-        if (!double.IsFinite(WidthRem) || WidthRem > _MaxWidthRem || !double.IsFinite(MinWidthRem) || MinWidthRem < 1 || MinWidthRem > WidthRem)
+        if (!double.IsFinite(WidthRem) || WidthRem > _MaxWidthRem || !double.IsFinite(MinWidthRem) || MinWidthRem < 1
+            || MinWidthRem > WidthRem)
         {
             throw new ArgumentException(Invariant($"Column {Id}: MinWidthRem must be 1 to WidthRem, and WidthRem at most {_MaxWidthRem}."));
         }

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -19,7 +20,8 @@ namespace NetworkInspector.FrameBuilder;
 /// to construct the body bytes before passing them to <see cref="BuildRecord"/>.</para>
 /// <para>
 /// Each <c>Build…</c> helper has a <c>Write…</c> twin that appends the same bytes to an
-/// <see cref="IBufferWriter{T}"/> and allocates nothing; the <c>Build…</c> helper validates, sizes and fills exactly one
+/// <see cref="IBufferWriter{T}"/> and allocates nothing; the <c>Build…</c> helper validates, sizes and fills exactly
+/// one
 /// returned array. Compose a message without allocations by writing the inner parts into a reused writer and passing
 /// its written span to the next <c>Write…</c> call. Every helper validates all of its input before it reserves or
 /// advances writer space, so a rejected call leaves the writer unchanged.
@@ -87,7 +89,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// TlsRecordLayer.WriteRecord(output, TlsContentType.Handshake, TlsRecordLayer.Tls12, hello.WrittenSpan);
     /// </code>
     /// </example>
-    public static void WriteRecord(IBufferWriter<byte> writer, byte contentType, ushort version, ReadOnlySpan<byte> body)
+    public static void WriteRecord(IBufferWriter<byte> writer, byte contentType, ushort version,
+        ReadOnlySpan<byte> body)
     {
         ArgumentNullException.ThrowIfNull(writer);
         int length = _RecordLength(body);
@@ -144,7 +147,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
         return msg;
     }
 
-    /// <summary>Appends a handshake header (type + 3-byte length) and <paramref name="body"/> to <paramref name="writer"/>.</summary>
+    /// <summary>Appends a handshake header (type + 3-byte length) and <paramref name="body"/> to
+    /// <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination; advanced by 4 + the body length.</param>
     /// <param name="type">Handshake type (see <see cref="TlsHandshakeType"/>).</param>
     /// <param name="body">Handshake message body.</param>
@@ -194,7 +198,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <summary>
     /// Builds a minimal TLS ClientHello body (RFC 5246 §7.4.1.2 / RFC 8446 §4.1.2).
     /// </summary>
-    /// <param name="legacyVersion">Value of the RFC 8446 <c>legacy_version</c> field (typically TLS 1.2 = 0x0303).</param>
+    /// <param name="legacyVersion">Value of the RFC 8446 <c>legacy_version</c> field (typically TLS 1.2 =
+    /// 0x0303).</param>
     /// <param name="random32">32-byte random field.</param>
     /// <param name="sessionId">Session ID (0..32 bytes).</param>
     /// <param name="cipherSuites">Cipher suite values to advertise (1..32767 entries).</param>
@@ -202,7 +207,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <param name="extensionsConcatenated">Concatenated, pre-encoded extension bytes (at most 65535).</param>
     /// <returns>The body in one array.</returns>
     /// <exception cref="ArgumentException"><paramref name="random32"/> is not 32 bytes.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A length or count is outside the RFC 8446 §4.1.2 range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A length or count is outside the RFC 8446 §4.1.2
+    /// range.</exception>
     public static byte[] BuildClientHelloBody(
         ushort legacyVersion,
         ReadOnlySpan<byte> random32,
@@ -211,14 +217,17 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
         ReadOnlySpan<byte> compressionMethods,
         ReadOnlySpan<byte> extensionsConcatenated)
     {
-        byte[] body = new byte[_ClientHelloLength(random32, sessionId, cipherSuites, compressionMethods, extensionsConcatenated)];
-        _WriteClientHello(body, legacyVersion, random32, sessionId, cipherSuites, compressionMethods, extensionsConcatenated);
+        byte[] body = new byte[_ClientHelloLength(random32, sessionId, cipherSuites, compressionMethods,
+            extensionsConcatenated)];
+        _WriteClientHello(body, legacyVersion, random32, sessionId, cipherSuites, compressionMethods,
+            extensionsConcatenated);
         return body;
     }
 
     /// <summary>Appends a ClientHello body (RFC 8446 §4.1.2) to <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination; advanced by the body length.</param>
-    /// <param name="legacyVersion">Value of the RFC 8446 <c>legacy_version</c> field (typically TLS 1.2 = 0x0303).</param>
+    /// <param name="legacyVersion">Value of the RFC 8446 <c>legacy_version</c> field (typically TLS 1.2 =
+    /// 0x0303).</param>
     /// <param name="random32">32-byte random field.</param>
     /// <param name="sessionId">Session ID (0..32 bytes).</param>
     /// <param name="cipherSuites">Cipher suite values to advertise (1..32767 entries).</param>
@@ -226,7 +235,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <param name="extensionsConcatenated">Concatenated, pre-encoded extension bytes (at most 65535).</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="random32"/> is not 32 bytes.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A length or count is outside the RFC 8446 §4.1.2 range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A length or count is outside the RFC 8446 §4.1.2
+    /// range.</exception>
     public static void WriteClientHelloBody(
         IBufferWriter<byte> writer,
         ushort legacyVersion,
@@ -239,7 +249,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
         ArgumentNullException.ThrowIfNull(writer);
         int length = _ClientHelloLength(random32, sessionId, cipherSuites, compressionMethods, extensionsConcatenated);
         _WriteClientHello(
-            writer.GetSpan(length), legacyVersion, random32, sessionId, cipherSuites, compressionMethods, extensionsConcatenated);
+            writer.GetSpan(length), legacyVersion, random32, sessionId, cipherSuites, compressionMethods,
+                extensionsConcatenated);
         writer.Advance(length);
     }
 
@@ -349,7 +360,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
         ReadOnlySpan<byte> extensionsConcatenated)
     {
         byte[] body = new byte[_ServerHelloLength(random32, sessionId, extensionsConcatenated)];
-        _WriteServerHello(body, legacyVersion, random32, sessionId, cipherSuite, compressionMethod, extensionsConcatenated);
+        _WriteServerHello(body, legacyVersion, random32, sessionId, cipherSuite, compressionMethod,
+            extensionsConcatenated);
         return body;
     }
 
@@ -376,7 +388,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
         ArgumentNullException.ThrowIfNull(writer);
         int length = _ServerHelloLength(random32, sessionId, extensionsConcatenated);
         _WriteServerHello(
-            writer.GetSpan(length), legacyVersion, random32, sessionId, cipherSuite, compressionMethod, extensionsConcatenated);
+            writer.GetSpan(length), legacyVersion, random32, sessionId, cipherSuite, compressionMethod,
+                extensionsConcatenated);
         writer.Advance(length);
     }
 
@@ -486,7 +499,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <param name="type">Extension type (see <see cref="TlsExtensionType"/>).</param>
     /// <param name="data">Extension data.</param>
     /// <returns>The prefix and data in one array.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="data"/> length exceeds 65535 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="data"/> length exceeds 65535
+    /// bytes.</exception>
     public static byte[] BuildExtension(ushort type, ReadOnlySpan<byte> data)
     {
         byte[] ext = new byte[_ExtensionLength(data)];
@@ -552,7 +566,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <param name="hostName">Non-empty ASCII host name of at most 65530 characters.</param>
     /// <returns>The server_name_list in one array.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="hostName"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="hostName"/> is empty or contains a non-ASCII character.</exception>
+    /// <exception cref="ArgumentException"><paramref name="hostName"/> is empty or contains a non-ASCII
+    /// character.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="hostName"/> is longer than 65530 characters, so the extension data would exceed 65535 bytes.
     /// </exception>
@@ -566,9 +581,12 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <summary>Appends a complete server_name extension (type 0, RFC 6066 §3) for one host name.</summary>
     /// <param name="writer">Destination; advanced by 9 + the host name length.</param>
     /// <param name="hostName">Non-empty ASCII host name of at most 65530 characters.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="hostName"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="hostName"/> is empty or contains a non-ASCII character.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="hostName"/> is longer than 65530 characters.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="hostName"/> is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="hostName"/> is empty or contains a non-ASCII
+    /// character.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="hostName"/> is longer than 65530
+    /// characters.</exception>
     /// <remarks>Writes the same bytes as <see cref="BuildExtension"/> of <see cref="BuildSniExtensionBody"/>.</remarks>
     public static void WriteSniExtension(IBufferWriter<byte> writer, string hostName)
     {
@@ -620,8 +638,10 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <summary>Builds the body of an ALPN extension (RFC 7301 §3.1) for the given protocol list.</summary>
     /// <param name="protocols">One or more non-empty ASCII protocol names of at most 255 characters each.</param>
     /// <returns>The protocol_name_list in one array.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="protocols"/> or one of its names is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The list is empty, or a name is empty or contains a non-ASCII character.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="protocols"/> or one of its names is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The list is empty, or a name is empty or contains a non-ASCII
+    /// character.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any protocol name exceeds 255 bytes (ALPN 1-byte length prefix), or the list exceeds 65533 bytes.
     /// </exception>
@@ -636,10 +656,14 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <summary>Appends a complete application_layer_protocol_negotiation extension (type 16, RFC 7301 §3.1).</summary>
     /// <param name="writer">Destination; advanced by 6 + the encoded names.</param>
     /// <param name="protocols">One or more non-empty ASCII protocol names of at most 255 characters each.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or a name is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The list is empty, or a name is empty or contains a non-ASCII character.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A name exceeds 255 bytes, or the list exceeds 65533 bytes.</exception>
-    /// <remarks>Writes the same bytes as <see cref="BuildExtension"/> of <see cref="BuildAlpnExtensionBody"/>.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or a name is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The list is empty, or a name is empty or contains a non-ASCII
+    /// character.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A name exceeds 255 bytes, or the list exceeds 65533
+    /// bytes.</exception>
+    /// <remarks>Writes the same bytes as <see cref="BuildExtension"/> of
+    /// <see cref="BuildAlpnExtensionBody"/>.</remarks>
     public static void WriteAlpnExtension(IBufferWriter<byte> writer, params ReadOnlySpan<string> protocols)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -655,7 +679,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <returns>2 + the sum of (1 + name length).</returns>
     /// <exception cref="ArgumentNullException">A name is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The list is empty, or a name is empty or not ASCII.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A name exceeds 255 bytes, or the list exceeds 65533 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A name exceeds 255 bytes, or the list exceeds 65533
+    /// bytes.</exception>
     private static int _AlpnBodyLength(ReadOnlySpan<string> protocols)
     {
         // RFC 7301 §3.1: ProtocolName protocol_name_list<2..2^16-1> and opaque ProtocolName<1..2^8-1>.
@@ -732,7 +757,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <param name="versions">One to 127 version codes.</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The list is empty or holds more than 127 versions.</exception>
-    /// <remarks>Writes the same bytes as <see cref="BuildExtension"/> of <see cref="BuildSupportedVersionsExtensionBody"/>.</remarks>
+    /// <remarks>Writes the same bytes as <see cref="BuildExtension"/> of
+    /// <see cref="BuildSupportedVersionsExtensionBody"/>.</remarks>
     public static void WriteSupportedVersionsExtension(IBufferWriter<byte> writer, params ReadOnlySpan<ushort> versions)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -797,7 +823,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     public void WriteHeader(scoped Span<byte> dst)
         => _Record.Span.CopyTo(dst);
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -805,7 +832,8 @@ public readonly struct TlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, I
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed.
     }

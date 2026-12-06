@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.TestRun;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.Testing.TestRun;
 /// the setting.</summary>
 /// <remarks>
 /// <para>Why: some tests end a process on purpose (a plugin thread that throws in the sample), and a test host itself
-/// ends on an unhandled exception when the test platform rejects its command line (an invalid tree-node filter). Windows
+/// ends on an unhandled exception when the test platform rejects its command line (an invalid tree-node filter).
+/// Windows
 /// then shows a modal "application error" dialog unless the process that started the run switched it off: a run started
 /// from a Node.js-based tool inherits the switch, a run started from an agent sandbox or a plain console does not. The
 /// dialog waits for the person, and the run guard cannot see it, because a system process draws it, not a process of
@@ -34,7 +36,8 @@ public static partial class TestRunCrashDialogs
 {
     #region Dialog switches
 
-    /// <summary><c>SEM_FAILCRITICALERRORS</c>: no dialog for a critical error such as a drive that is not ready.</summary>
+    /// <summary><c>SEM_FAILCRITICALERRORS</c>: no dialog for a critical error such as a drive that is not
+    /// ready.</summary>
     private const uint _FailCriticalErrors = 0x0001;
 
     /// <summary><c>SEM_NOGPFAULTERRORBOX</c>: no application-error dialog when the process ends on an unhandled
@@ -66,7 +69,8 @@ public static partial class TestRunCrashDialogs
 
     /// <summary>An error mode with the dialogs switched off.</summary>
     /// <param name="mode">The current switches; any value.</param>
-    /// <returns><paramref name="mode"/> with every switch of <see cref="Silent"/> added; no switch is removed.</returns>
+    /// <returns><paramref name="mode"/> with every switch of <see cref="Silent"/> added; no switch is
+    /// removed.</returns>
     internal static uint Silenced(uint mode) => mode | Silent;
 
     /// <summary>The error mode of the current process.</summary>

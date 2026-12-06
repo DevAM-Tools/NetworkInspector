@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
@@ -7,21 +8,30 @@ namespace NetworkInspector.Exporters;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why names:</b> field ids are dense counters of one stack (a session restart builds another stack with other ids), so
-/// users, CLI options and session requests name fields, and the selection resolves the names once. The exporter then works
+/// <b>Why names:</b> field ids are dense counters of one stack (a session restart builds another stack with other ids),
+/// so
+/// users, CLI options and session requests name fields, and the selection resolves the names once. The exporter then
+/// works
 /// with ids only: one array lookup per value, no string comparison on the hot path.
 /// </para>
 /// <para>
-/// <b>Trust boundary:</b> names come from users (CLI options, dialogs, MCP requests). Every name is resolved against the stack;
-/// an unknown, value-less, duplicate or empty request fails the whole selection with an error that names the field, so a typo
-/// can never turn into a silent full export or an empty column. The number of fields is bounded by the stack's field count
-/// (a fact of the trusted stack), so no separate limit is needed. Rejected alternative: ignoring unknown names with a warning —
+/// <b>Trust boundary:</b> names come from users (CLI options, dialogs, MCP requests). Every name is resolved against
+/// the stack;
+/// an unknown, value-less, duplicate or empty request fails the whole selection with an error that names the field, so
+/// a typo
+/// can never turn into a silent full export or an empty column. The number of fields is bounded by the stack's field
+/// count
+/// (a fact of the trusted stack), so no separate limit is needed. Rejected alternative: ignoring unknown names with a
+/// warning —
 /// a misspelled field would then produce an export that silently lacks the column the user asked for.
 /// </para>
 /// <para>
-/// <b>Watch:</b> <see cref="Watch"/> is built with <see cref="FieldWatch.ForExtraction"/>, which also accepts the other fields of
-/// the owning protocols. That expands every deferred container that can hold a selected field during a tree-free parse; a plain
-/// <see cref="FieldWatch.Only(IStack, ReadOnlySpan{FieldId})"/> would miss a field inside a lazy container outside its index
+/// <b>Watch:</b> <see cref="Watch"/> is built with <see cref="FieldWatch.ForExtraction"/>, which also accepts the other
+/// fields of
+/// the owning protocols. That expands every deferred container that can hold a selected field during a tree-free parse;
+/// a plain
+/// <see cref="FieldWatch.Only(IStack, ReadOnlySpan{FieldId})"/> would miss a field inside a lazy container outside its
+/// index
 /// group. The extra fields reach the collector and are dropped there by one array lookup.
 /// </para>
 /// </remarks>
@@ -42,7 +52,8 @@ public sealed class FieldSelection
         DisplayWatch = displayWatch;
     }
 
-    /// <summary>The stack the names were resolved against; packets of another stack are refused by the exporters.</summary>
+    /// <summary>The stack the names were resolved against; packets of another stack are refused by the
+    /// exporters.</summary>
     public IStack Stack { get; }
 
     /// <summary>The resolved fields in request order.</summary>
@@ -52,9 +63,12 @@ public sealed class FieldSelection
     public FieldWatch Watch { get; }
 
     /// <summary>
-    /// The fields whose custom text and representation the dissectors build: exactly the selected ids. Not the extraction
-    /// watch: that one is widened to whole protocols so deferred containers expand, but texts are needed only for the fields
-    /// the export writes, and formatting them for every field of a protocol would undo the saving of a selected-fields export.
+    /// The fields whose custom text and representation the dissectors build: exactly the selected ids. Not the
+    /// extraction
+    /// watch: that one is widened to whole protocols so deferred containers expand, but texts are needed only for the
+    /// fields
+    /// the export writes, and formatting them for every field of a protocol would undo the saving of a selected-fields
+    /// export.
     /// </summary>
     public FieldWatch DisplayWatch { get; }
 
@@ -132,7 +146,8 @@ public sealed class FieldSelection
             fields[i] = new SelectedField(id, info.Name, info.FieldType, occurrences);
         }
 
-        selection = new FieldSelection(stack, fields, FieldWatch.ForExtraction(stack, ids), FieldWatch.Only(stack, ids));
+        selection = new FieldSelection(stack, fields, FieldWatch.ForExtraction(stack, ids), FieldWatch.Only(stack,
+            ids));
         error = default;
         return true;
     }

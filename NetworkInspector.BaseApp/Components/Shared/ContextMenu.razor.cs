@@ -1,13 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>The one context menu of a window: opened by right click, long press, the ContextMenu key, or Shift+F10 on an element
-/// with <c>data-ctx</c>, or by a view through <see cref="ContextMenuService.Open"/>. Not meant for direct use: the shell renders it.</summary>
-/// <remarks>The menu is a <c>role="menu"</c> placed at the pointer (flipped near the edges by the script), with the menu keys of
-/// the app menu; disabled entries carry their reason as tooltip, enabled ones their own tooltip; a header line and a text block are
-/// no menu items. Submenus open on hover (after <c>--tip-delay</c>), ArrowRight, and click; from the tablet band (744 layout px) they fly out to the side and
-/// flip to the left (and up) when they would leave the window, below the tablet band (744 layout px) they show inline. Focus returns to the element that
+/// <summary>The one context menu of a window: opened by right click, long press, the ContextMenu key, or Shift+F10 on
+/// an element
+/// with <c>data-ctx</c>, or by a view through <see cref="ContextMenuService.Open"/>. Not meant for direct use: the
+/// shell renders it.</summary>
+/// <remarks>The menu is a <c>role="menu"</c> placed at the pointer (flipped near the edges by the script), with the
+/// menu keys of
+/// the app menu; disabled entries carry their reason as tooltip, enabled ones their own tooltip; a header line and a
+/// text block are
+/// no menu items. Submenus open on hover (after <c>--tip-delay</c>), ArrowRight, and click; from the tablet band (744
+/// layout px) they fly out to the side and
+/// flip to the left (and up) when they would leave the window, below the tablet band (744 layout px) they show inline.
+/// Focus returns to the element that
 /// opened the menu. Sync: README.md § Context menus.</remarks>
 public partial class ContextMenu : IDisposable
 {
@@ -67,7 +74,8 @@ public partial class ContextMenu : IDisposable
         if (_Menu is { } menu && !ReferenceEquals(menu, _Placed))
         {
             _Placed = menu;
-            await _Script.OpenContextMenuAsync(_Element, menu.ClientX, menu.ClientY, menu.ReturnFocusId).ConfigureAwait(true);
+            await _Script.OpenContextMenuAsync(_Element, menu.ClientX, menu.ClientY, menu.ReturnFocusId).ConfigureAwait(
+                true);
         }
         else if (_Menu is null && _Placed is not null)
         {
@@ -84,7 +92,8 @@ public partial class ContextMenu : IDisposable
     /// <summary>The tooltip of an entry: the reason of a disabled entry, else its own tooltip, else none.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="reason">Why it is disabled, resolved, or null.</param>
-    /// <returns>The text for <c>data-tip</c>, or null. The tooltip layer bounds what shows (<c>TooltipBound</c>).</returns>
+    /// <returns>The text for <c>data-tip</c>, or null. The tooltip layer bounds what shows
+    /// (<c>TooltipBound</c>).</returns>
     private string? _Tip(ContextMenuEntry entry, string? reason)
     {
         if (reason is not null)
@@ -117,7 +126,8 @@ public partial class ContextMenu : IDisposable
 
         if (entry.CommandName is { } command)
         {
-            JsonCommandAnswer answer = await _Commands.RunAsync(command, entry.ParametersJson, entry.Target).ConfigureAwait(true);
+            JsonCommandAnswer answer = await _Commands.RunAsync(command, entry.ParametersJson, entry.Target)
+                .ConfigureAwait(true);
             if (entry.IsAction && answer.Ok)
             {
                 _Toasts.Show(ResultText(answer.ResultJson, _Resolve(entry.Label), _Texts.Current), ToastKind.Success);
@@ -125,12 +135,14 @@ public partial class ContextMenu : IDisposable
         }
     }
 
-    /// <summary>The toast of an action that ran: the result's first text member (a greeting, a summary), else <c>{label}: done</c>.</summary>
+    /// <summary>The toast of an action that ran: the result's first text member (a greeting, a summary), else
+    /// <c>{label}: done</c>.</summary>
     /// <param name="resultJson">The command's result as JSON, or null.</param>
     /// <param name="label">The action's label in the window language.</param>
     /// <param name="texts">The base texts of the window language.</param>
     /// <returns>The text; at most the first text member of a result object, never the raw JSON.</returns>
-    /// <remarks>Security: the result is shown as text (the toast writes <c>textContent</c>); a malformed result falls back to the label.</remarks>
+    /// <remarks>Security: the result is shown as text (the toast writes <c>textContent</c>); a malformed result falls
+    /// back to the label.</remarks>
     internal static string ResultText(string? resultJson, string label, BaseTexts texts)
     {
         ArgumentNullException.ThrowIfNull(label);
@@ -144,7 +156,8 @@ public partial class ContextMenu : IDisposable
                 {
                     foreach (JsonProperty property in result.RootElement.EnumerateObject())
                     {
-                        if (property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() is { Length: > 0 } text)
+                        if (property.Value.ValueKind == JsonValueKind.String && property.Value
+                            .GetString() is { Length: > 0 } text)
                         {
                             return text;
                         }

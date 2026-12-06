@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
@@ -10,14 +11,17 @@ namespace NetworkInspector.BaseApp.Lists;
 /// <param name="Align">The alignment.</param>
 /// <param name="Sortable">Whether the header asks for a sort.</param>
 /// <param name="Sort">The owner's sort of this column.</param>
-internal readonly record struct ListColumnFacts(string Id, string Title, double WidthRem, double MinWidthRem, ListAlign Align, bool Sortable,
+internal readonly record struct ListColumnFacts(string Id, string Title, double WidthRem, double MinWidthRem,
+    ListAlign Align, bool Sortable,
     ListSortDirection? Sort);
 
 /// <summary>The columns one list collected from its <c>Columns</c> fragment, in declaration order.</summary>
 /// <typeparam name="TItem">The row type.</typeparam>
-/// <remarks>Used on the circuit's dispatcher only (render and dispose); not thread-safe by design. Idempotent: the list re-renders
+/// <remarks>Used on the circuit's dispatcher only (render and dispose); not thread-safe by design. Idempotent: the list
+/// re-renders
 /// its <c>Columns</c> fragment on every render (up to 60 per second while scrolling), so every column component calls
-/// <see cref="Set"/> again with new delegates; that neither throws nor re-renders the list in a loop: <see cref="Changed"/> is
+/// <see cref="Set"/> again with new delegates; that neither throws nor re-renders the list in a loop:
+/// <see cref="Changed"/> is
 /// raised only when a scalar of a column changed or a column came or went.</remarks>
 /// <seealso cref="ListColumn{TItem}"/>
 internal sealed class ListColumnSet<TItem>
@@ -56,7 +60,8 @@ internal sealed class ListColumnSet<TItem>
     /// <returns>The facts.</returns>
     internal ListColumnFacts FactsAt(int index) => _Columns[index].Facts;
 
-    /// <summary>Adds the column or updates it: the entry is keyed by the component instance, which owns its id.</summary>
+    /// <summary>Adds the column or updates it: the entry is keyed by the component instance, which owns its
+    /// id.</summary>
     /// <param name="owner">The column component.</param>
     /// <param name="facts">Its scalars now.</param>
     /// <exception cref="InvalidOperationException">Another instance already uses the id.</exception>
@@ -92,7 +97,8 @@ internal sealed class ListColumnSet<TItem>
         Changed?.Invoke();
     }
 
-    /// <summary>Removes the entry of <paramref name="owner"/> and raises <see cref="Changed"/> when one was removed.</summary>
+    /// <summary>Removes the entry of <paramref name="owner"/> and raises <see cref="Changed"/> when one was
+    /// removed.</summary>
     /// <param name="owner">The column component.</param>
     internal void Remove(ListColumn<TItem> owner)
     {

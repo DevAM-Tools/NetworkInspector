@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -89,7 +90,8 @@ public sealed partial class IPv4Protocol : IProtocol
     #endregion
 
     /// <summary>
-    /// Error text for a reassembled datagram that cannot be handed on because the packet's table of bound buffers is full.
+    /// Error text for a reassembled datagram that cannot be handed on because the packet's table of bound buffers is
+    /// full.
     /// Limit: 255 additional buffers per packet (a constant of the packet's effect keys, not configurable); secure by
     /// default. Exceeding it is an expected failure that is named, not a silent drop.
     /// </summary>
@@ -102,7 +104,8 @@ public sealed partial class IPv4Protocol : IProtocol
     [BytesField("ip", "IPv4", IndexGroup = _IpIndexGroup)]
     private FieldId _ProtocolFieldId;
 
-    /// <summary>The effective policy and loss observed while admitting this packet's fragment, including on replay.</summary>
+    /// <summary>The effective policy and loss observed while admitting this packet's fragment, including on
+    /// replay.</summary>
     [StringField("ip.reassembly.limit", "Fragment reassembly limit", IndexGroup = _IpIndexGroup)]
     private FieldId _FragmentLimitFieldId;
 
@@ -275,7 +278,8 @@ public sealed partial class IPv4Protocol : IProtocol
 
     // IP fragment reassembly engine — datagram-based, keyed by (src, dst, id, protocol).
     // Mutated only by the ordered first parse of a packet (see _Gate); replays never touch it. The memory and
-    // fragment-count limits for hostile fragment streams are enforced inside the reassembler, not in this class; the IPv4
+    // fragment-count limits for hostile fragment streams are enforced inside the reassembler, not in this class; the
+    // IPv4
     // preset reproduces the limits and the largest-duplicate-wins rule this protocol always had.
     private readonly FragmentReassembler<DatagramFragmentKey> _Defragmenter = new(FragmentReassemblyOptions.IPv4);
 
@@ -323,7 +327,8 @@ public sealed partial class IPv4Protocol : IProtocol
         }
         if (headerBytes.Length < IPv4Header.MinHeaderSize)
         {
-            return ParseError.InsufficientDataWithInfo(ProtocolName, IPv4Header.MinHeaderSize, (ulong)headerBytes.Length);
+            return ParseError.InsufficientDataWithInfo(ProtocolName, IPv4Header.MinHeaderSize, (ulong)headerBytes
+                .Length);
         }
 
         ReadOnlySpan<byte> span = headerBytes.Span;
@@ -396,7 +401,8 @@ public sealed partial class IPv4Protocol : IProtocol
 
             MutField optionsContainer = container.AppendWithCustomText(
                 _OptionsFieldId, FieldValue.None,
-                // Eager text (one string): the field tree stores it right away; InvariantCulture per the repository rule.
+                // Eager text (one string): the field tree stores it right away; InvariantCulture per the repository
+                // rule.
                 string.Create(CultureInfo.InvariantCulture, $"Options ({optionsLen} bytes)"));
 
             IPv4OptionsParser.Parse(optionsContainer, optionsSpan, in _OptionFieldIds);
@@ -430,8 +436,10 @@ public sealed partial class IPv4Protocol : IProtocol
             return ParseError.Custom(ProtocolName, "Parse data is not a slice of this packet's buffers.");
         }
 
-        // First parse or replay: decided by the ingest gate alone. Only the outermost first parse of a packet raises the
-        // watermark. A nested IPv4 parse of the same packet (for example IP-in-IP) must still count as a first parse, so
+        // First parse or replay: decided by the ingest gate alone. Only the outermost first parse of a packet raises
+        // the
+        // watermark. A nested IPv4 parse of the same packet (for example IP-in-IP) must still count as a first parse,
+        // so
         // the watermark stays below the packet id until the outermost scope ends; raising it from the inner scope would
         // turn the packet's remaining layers into replays. A replay holds the inert default scope.
         bool isReplay = _Gate.IsReplay(in context, packet.Id);
@@ -439,8 +447,10 @@ public sealed partial class IPv4Protocol : IProtocol
             ? default
             : _Gate.Enter(in context, packet.Id);
 
-        // finally, not a plain epilogue: the scope must end and the watermark must advance even when the body returns an
-        // error, otherwise one failed packet would leave every later packet a "nested first parse" that never raises it.
+        // finally, not a plain epilogue: the scope must end and the watermark must advance even when the body returns
+        // an
+        // error, otherwise one failed packet would leave every later packet a "nested first parse" that never raises
+        // it.
         (Packet Owner, IPv4Address Src, IPv4Address Dst, int DeclaredPayload)? previousAddresses = _ThreadCache;
         bool previousFamily = ActiveIpLayer.IsIpv6;
         ActiveIpLayer.IsIpv6 = false;
@@ -467,7 +477,8 @@ public sealed partial class IPv4Protocol : IProtocol
     /// <param name="data">Raw bytes starting at the IPv4 header.</param>
     /// <param name="context">Parse context for index recording and next-protocol dispatch.</param>
     /// <param name="layerKey">Identifies this IPv4 layer within the packet, the key of the recorded effect.</param>
-    /// <param name="isReplay"><see langword="true"/> to replay the recorded outcome and leave the defragmenter untouched.</param>
+    /// <param name="isReplay"><see langword="true"/> to replay the recorded outcome and leave the defragmenter
+    /// untouched.</param>
     /// <returns>The bytes consumed (the IP total length, bounded by the data), or the parse error.</returns>
     private ParseResult _ParseBody(
         in MutField parentField,
@@ -532,7 +543,8 @@ public sealed partial class IPv4Protocol : IProtocol
         if (parentField.HasFieldConsumers)
         {
             // Store the full header bytes (up to headerLen) in the field value so that
-            // _PopulateIPv4 can re-parse all fields without any captured state: the lazy container keeps only a view of the
+            // _PopulateIPv4 can re-parse all fields without any captured state: the lazy container keeps only a view of
+            // the
             // header bytes (no copy) and the summary parts (source and destination address, two value types).
             // Use DisplayTables.GetHeaderLengthDisplayText() to avoid per-packet string allocation
             // for header length representation (table covers all valid IPv4 IHL values 20–60).
@@ -548,7 +560,8 @@ public sealed partial class IPv4Protocol : IProtocol
             // without materialising the lazy ip group.
             ipContainer.Append(_SrcFieldId, FieldValue.NewIPv4(src));
             ipContainer.Append(_DstFieldId, FieldValue.NewIPv4(dst));
-            ipContainer.AppendWithCustomText(_ProtoFieldId, FieldValue.NewU64(protocol), DisplayTables.GetIpProtocolDisplayText(protocol));
+            ipContainer.AppendWithCustomText(_ProtoFieldId, FieldValue.NewU64(protocol), DisplayTables
+                .GetIpProtocolDisplayText(protocol));
         }
 
         // Cache raw IPv4 addresses in the thread-local field directly on this protocol
@@ -599,9 +612,11 @@ public sealed partial class IPv4Protocol : IProtocol
                     int byteOffset = fragOffset * 8; // convert to byte offset
 
                     FragmentOutcome outcome = _Defragmenter.Add(
-                        in key, byteOffset, moreFragments, data.Span.Slice(payloadStart, payloadLen), parentField.Packet.Id.Value);
+                        in key, byteOffset, moreFragments, data.Span.Slice(payloadStart, payloadLen), parentField.Packet
+                            .Id.Value);
 
-                    // Only a completed datagram is dispatched; every other outcome (pending or refused) shows the fragment alone.
+                    // Only a completed datagram is dispatched; every other outcome (pending or refused) shows the
+                    // fragment alone.
                     reassembled = outcome.Kind == FragmentOutcomeKind.Complete
                         ? outcome.Payload
                         : null;
@@ -819,12 +834,15 @@ public sealed partial class IPv4Protocol : IProtocol
     /// <summary>
     /// Per-thread cache for the current packet's IPv4 src/dst addresses and declared payload length.
     /// Written by <see cref="IProtocol.Parse"/> before dispatching to the next protocol; read by the protocols above it
-    /// through <see cref="EnclosingIp"/> during their Parse only, never from a lazy populator or a deferred text (the slot
-    /// describes whatever this thread parses right now). Null means no data cached yet on this thread (correct default for
+    /// through <see cref="EnclosingIp"/> during their Parse only, never from a lazy populator or a deferred text (the
+    /// slot
+    /// describes whatever this thread parses right now). Null means no data cached yet on this thread (correct default
+    /// for
     /// <see langword="[ThreadStatic]"/>).
     /// <para>
     /// Thread-safety: <c>[ThreadStatic]</c> means each parsing thread has its own slot, so no synchronization is
-    /// needed and parses on different threads cannot see each other's addresses. The entry carries packet object identity and each parse restores its
+    /// needed and parses on different threads cannot see each other's addresses. The entry carries packet object
+    /// identity and each parse restores its
     /// enclosing slot when dispatch returns, including after errors. The slot is a
     /// nullable value tuple, so writing it allocates nothing.
     /// </para>
@@ -840,7 +858,8 @@ public sealed partial class IPv4Protocol : IProtocol
     /// <param name="src">Source address of the enclosing IPv4 header.</param>
     /// <param name="dst">Destination address of the enclosing IPv4 header.</param>
     /// <param name="declaredPayload">
-    /// Total length minus header length as the IPv4 header declares it (non-positive when total length does not exceed header
+    /// Total length minus header length as the IPv4 header declares it (non-positive when total length does not exceed
+    /// header
     /// length); the quantity <see cref="EnclosingIpLayer.IsCut"/> compares (Sync: <see cref="EnclosingIpLayer.IsCut"/>,
     /// <see cref="EnclosingIp.TryGetActive"/>).
     /// </param>
@@ -849,11 +868,13 @@ public sealed partial class IPv4Protocol : IProtocol
         => _ThreadCache = (packet, src, dst, declaredPayload);
 
     /// <summary>
-    /// Attempts to read the declared payload length of the IPv4 header this thread parses for <paramref name="packet"/>.
+    /// Attempts to read the declared payload length of the IPv4 header this thread parses for
+    /// <paramref name="packet"/>.
     /// </summary>
     /// <param name="packet">The packet whose active IPv4 header is queried.</param>
     /// <param name="declaredPayload">Total length minus header length when found; 0 otherwise.</param>
-    /// <returns><see langword="true"/> when this thread holds the active IPv4 cache entry for <paramref name="packet"/>.</returns>
+    /// <returns><see langword="true"/> when this thread holds the active IPv4 cache entry for
+    /// <paramref name="packet"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryGetCachedDeclaredPayload(Packet packet, out int declaredPayload)
     {
@@ -875,7 +896,8 @@ public sealed partial class IPv4Protocol : IProtocol
     /// <param name="packet">The packet whose active IPv4 header is queried.</param>
     /// <param name="src">Cached IPv4 source address when found; default otherwise.</param>
     /// <param name="dst">Cached IPv4 destination address when found; default otherwise.</param>
-    /// <returns><see langword="true"/> when this thread holds the active IPv4 cache entry for <paramref name="packet"/>.</returns>
+    /// <returns><see langword="true"/> when this thread holds the active IPv4 cache entry for
+    /// <paramref name="packet"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryGetCachedAddresses(Packet packet, out IPv4Address src, out IPv4Address dst)
     {

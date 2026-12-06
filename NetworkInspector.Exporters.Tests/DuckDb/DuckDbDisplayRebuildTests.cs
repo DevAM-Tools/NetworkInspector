@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.DuckDb;
 
 /// <summary>
-/// The reader rule of the exporter guide, executed: the display line of every field of a packet is rebuilt from the rows of a DuckDB
-/// export (catalog, topology, field tables) with the documented rule and the documented default texts, and every rebuilt line equals
-/// the line the Text export of the same packet shows at the same tree position. The rule used here is written out in the test, not
+/// The reader rule of the exporter guide, executed: the display line of every field of a packet is rebuilt from the
+/// rows of a DuckDB
+/// export (catalog, topology, field tables) with the documented rule and the documented default texts, and every
+/// rebuilt line equals
+/// the line the Text export of the same packet shows at the same tree position. The rule used here is written out in
+/// the test, not
 /// shared with the exporters, so a change of the rule or of a stored form fails the test.
 /// Slow: every test writes and reads a DuckDB file.
 /// </summary>
-/// <remarks>Sync: NetworkInspector.Exporters/EXPORTER_GUIDE.md § Rebuilding the display line (integer address forms).</remarks>
+/// <remarks>
+/// Sync: NetworkInspector.Exporters/EXPORTER_GUIDE.md § Rebuilding the display line (integer address forms).
+/// </remarks>
 [Category("Slow")]
 internal sealed class DuckDbDisplayRebuildTests
 {
@@ -17,18 +23,22 @@ internal sealed class DuckDbDisplayRebuildTests
 
     /// <summary>One field row of the export: what a reader finds for a node with a value.</summary>
     /// <param name="Value">The value as DuckDB returns it (BLOB as bytes).</param>
-    /// <param name="Representation">The custom representation, or <see langword="null"/> (NULL) when none was set.</param>
+    /// <param name="Representation">The custom representation, or <see langword="null"/> (NULL) when none was
+    /// set.</param>
     /// <param name="Text">The custom text, or <see langword="null"/> (NULL) when none was set.</param>
     private readonly record struct FieldRow(object Value, string? Representation, string? Text);
 
     /// <summary>
-    /// The default text of a stored value, written from the exporter guide's table of default texts (§ Rebuilding the display line):
+    /// The default text of a stored value, written from the exporter guide's table of default texts (§ Rebuilding the
+    /// display line):
     /// what a reader turns each stored form into when no custom representation was set.
     /// </summary>
     /// <param name="type">The field type from <c>catalog.field_type</c>.</param>
     /// <param name="value">The stored value.</param>
     /// <returns>The default text.</returns>
-    /// <remarks>Sync: NetworkInspector.Exporters/EXPORTER_GUIDE.md § Rebuilding the display line (the table of default texts).</remarks>
+    /// <remarks>
+    /// Sync: NetworkInspector.Exporters/EXPORTER_GUIDE.md § Rebuilding the display line (the table of default texts).
+    /// </remarks>
     /// <exception cref="NotSupportedException">The test packet holds a type the table here does not cover.</exception>
     private static string _DefaultText(FieldType type, object value)
     {
@@ -47,24 +57,29 @@ internal sealed class DuckDbDisplayRebuildTests
             case FieldType.String:
                 return (string)value;
             case FieldType.Bytes:
-                return string.Join(' ', ((byte[])value).Select(static b => b.ToString("X2", CultureInfo.InvariantCulture)));
+                return string.Join(' ', ((byte[])value).Select(static b => b.ToString("X2", CultureInfo
+                    .InvariantCulture)));
             case FieldType.Timestamp:
                 return _IsoNanos((long)value);
             case FieldType.MacAddress:
-                // Stored as UBIGINT: the 48-bit address, most significant byte first (the guide's integer form of a MAC address).
+                // Stored as UBIGINT: the 48-bit address, most significant byte first (the guide's integer form of a MAC
+                // address).
                 return _HexPairs((ulong)value, byteCount: 6);
             case FieldType.Eui64:
                 // Stored as UBIGINT: the 64-bit identifier, most significant byte first.
                 return _HexPairs((ulong)value, byteCount: 8);
             case FieldType.IPv6Address:
-                // Stored as UHUGEINT: the 128-bit number, read here from its decimal text. Eight groups of sixteen bits, upper-case hex,
+                // Stored as UHUGEINT: the 128-bit number, read here from its decimal text. Eight groups of sixteen
+                // bits, upper-case hex,
                 // the longest run of zero groups (two or more, the first when tied) written as ::.
                 return _Ipv6Text(UInt128.Parse((string)value, CultureInfo.InvariantCulture));
             case FieldType.Uuid:
-                // Stored as the native UUID; its text is the lower-case form with dashes, so upper-case it for the default text.
+                // Stored as the native UUID; its text is the lower-case form with dashes, so upper-case it for the
+                // default text.
                 return ((string)value).ToUpperInvariant();
             case FieldType.IPv4Address:
-                // Stored as UINTEGER: the address as a number; the dotted form is its four bytes, most significant first.
+                // Stored as UINTEGER: the address as a number; the dotted form is its four bytes, most significant
+                // first.
                 uint address = (uint)value;
                 return ReaderRules.IPv4Text(address);
             default:
@@ -73,7 +88,8 @@ internal sealed class DuckDbDisplayRebuildTests
     }
 
     /// <summary>
-    /// An IPv6 address as its default text: upper-case hex groups without leading zeros, the longest run of zero groups compressed to
+    /// An IPv6 address as its default text: upper-case hex groups without leading zeros, the longest run of zero groups
+    /// compressed to
     /// <c>::</c>.
     /// </summary>
     /// <param name="address">The stored 128-bit number.</param>
@@ -125,7 +141,8 @@ internal sealed class DuckDbDisplayRebuildTests
         return text.ToString();
     }
 
-    /// <summary>The low <paramref name="byteCount"/> bytes of a number as upper-case hex pairs joined with <c>:</c>, most significant byte first.</summary>
+    /// <summary>The low <paramref name="byteCount"/> bytes of a number as upper-case hex pairs joined with <c>:</c>,
+    /// most significant byte first.</summary>
     /// <param name="value">The stored integer.</param>
     /// <param name="byteCount">The number of bytes of the address (6 for a MAC address, 8 for an EUI-64).</param>
     /// <returns>The text, for example <c>00:1A:2B:3C:4D:5E</c>.</returns>
@@ -141,7 +158,8 @@ internal sealed class DuckDbDisplayRebuildTests
         return string.Join(':', pairs);
     }
 
-    /// <summary>A timestamp in nanoseconds since the Unix epoch as the default text writes it: ISO 8601 with nine digits and <c>Z</c>.</summary>
+    /// <summary>A timestamp in nanoseconds since the Unix epoch as the default text writes it: ISO 8601 with nine
+    /// digits and <c>Z</c>.</summary>
     /// <param name="nanos">The stored timestamp in nanoseconds since the Unix epoch.</param>
     /// <returns>The text, for example <c>1970-01-01T00:00:01.000000002Z</c>.</returns>
     private static string _IsoNanos(long nanos)
@@ -154,7 +172,8 @@ internal sealed class DuckDbDisplayRebuildTests
     }
 
     /// <summary>
-    /// The display line of a field by the documented rule: a custom text is the whole line; a node without a value shows its UI
+    /// The display line of a field by the documented rule: a custom text is the whole line; a node without a value
+    /// shows its UI
     /// name; otherwise UI name, <c>": "</c>, and the custom representation, or the default text of the stored value.
     /// </summary>
     /// <param name="uiName">The UI name from <c>catalog.ui_name</c>.</param>
@@ -185,7 +204,8 @@ internal sealed class DuckDbDisplayRebuildTests
 
     #region Reading the export
 
-    /// <summary>Reads the whole hierarchy export of one packet and rebuilds the indented line of every node in pre-order.</summary>
+    /// <summary>Reads the whole hierarchy export of one packet and rebuilds the indented line of every node in
+    /// pre-order.</summary>
     /// <param name="path">The finished <c>.duckdb</c> file.</param>
     /// <returns>One line per node: two spaces of indentation per level of depth, then the rebuilt line.</returns>
     private static List<string> _RebuildLines(string path)
@@ -214,7 +234,8 @@ internal sealed class DuckDbDisplayRebuildTests
             }
 
             using DuckDBCommand command = connection.CreateCommand();
-            // A 128-bit value (IPv6 as UHUGEINT, UUID as UUID) is read as its decimal or canonical text: the rule of the guide is
+            // A 128-bit value (IPv6 as UHUGEINT, UUID as UUID) is read as its decimal or canonical text: the rule of
+            // the guide is
             // stated on the stored number or the stored UUID, not on how a client library maps the type to a CLR type.
             string valueColumn = type is FieldType.IPv6Address or FieldType.Uuid
                 ? "CAST(value AS VARCHAR)"
@@ -275,7 +296,8 @@ internal sealed class DuckDbDisplayRebuildTests
     }
 
     /// <summary>
-    /// Exports a packet to Text at the Full level without a length limit and returns all of its tree lines: the lines between the header
+    /// Exports a packet to Text at the Full level without a length limit and returns all of its tree lines: the lines
+    /// between the header
     /// and the blank separator line, so a node that one side lost or added shows as a difference in the count.
     /// </summary>
     /// <param name="packet">The packet.</param>
@@ -284,7 +306,8 @@ internal sealed class DuckDbDisplayRebuildTests
     private static string[] _TextLines(Packet packet)
     {
         using MemoryStream stream = new();
-        using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(TextDetailLevel.Full).WithMaxTextLength(0).Build())
+        using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(TextDetailLevel
+            .Full).WithMaxTextLength(0).Build())
         {
             bool accepted = exporter.OnPacket(packet);
             exporter.OnFinish();
@@ -299,7 +322,8 @@ internal sealed class DuckDbDisplayRebuildTests
         return all[1..end];
     }
 
-    /// <summary>Exports the packet to DuckDB (hierarchy, texts on) and to Text and compares every rebuilt line with its Text line.</summary>
+    /// <summary>Exports the packet to DuckDB (hierarchy, texts on) and to Text and compares every rebuilt line with its
+    /// Text line.</summary>
     /// <param name="packet">A tree packet of its stack.</param>
     /// <param name="directoryPrefix">Prefix of the temporary directory.</param>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -323,7 +347,8 @@ internal sealed class DuckDbDisplayRebuildTests
         List<string> rebuilt = _RebuildLines(path);
         string[] text = _TextLines(packet);
 
-        // The complete lists are compared: a node that the export lost or added (a different count) fails, not only a different line.
+        // The complete lists are compared: a node that the export lost or added (a different count) fails, not only a
+        // different line.
         await Assert.That(rebuilt.Count).IsGreaterThan(5);
         await Assert.That(rebuilt).IsEquivalentTo(text, CollectionOrdering.Matching);
     }
@@ -332,17 +357,20 @@ internal sealed class DuckDbDisplayRebuildTests
 
     #region Rebuilt lines equal the Text export
 
-    /// <summary>The lines rebuilt from the DuckDB rows of a real Ethernet, IPv4 and UDP packet equal the lines of the Text export.</summary>
+    /// <summary>The lines rebuilt from the DuckDB rows of a real Ethernet, IPv4 and UDP packet equal the lines of the
+    /// Text export.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task EveryLineRebuiltFromTheDuckDbRowsOfARealPacketEqualsItsTextLine()
     {
-        // A real Ethernet, IPv4, UDP packet: layers with custom texts, a layer with a custom representation, values with and
+        // A real Ethernet, IPv4, UDP packet: layers with custom texts, a layer with a custom representation, values
+        // with and
         // without texts, addresses, a timestamp, and raw byte leaves.
         await _AssertRebuiltLinesEqualTheTextLines(PacketGenerators.CreateEthernetUdpPackets(1)[0], "duckdb_rebuild_udp");
     }
 
-    /// <summary>The lines rebuilt from the DuckDB rows of a TCP SYN packet equal the lines of the Text export.</summary>
+    /// <summary>The lines rebuilt from the DuckDB rows of a TCP SYN packet equal the lines of the Text
+    /// export.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task EveryLineRebuiltFromTheDuckDbRowsOfATcpSynEqualsItsTextLine()
@@ -352,14 +380,16 @@ internal sealed class DuckDbDisplayRebuildTests
     }
 
     /// <summary>
-    /// The lines rebuilt from the stored integer forms of every address type equal the lines of the Text export, so each documented
+    /// The lines rebuilt from the stored integer forms of every address type equal the lines of the Text export, so
+    /// each documented
     /// conversion of a stored form gives the text that the Text export writes.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task EveryLineRebuiltFromTheDuckDbRowsOfTheAddressProbeEqualsItsTextLine()
     {
-        // Every address type in its stored integer form (UINTEGER, UHUGEINT, UBIGINT, UUID), rebuilt into the default text of the
+        // Every address type in its stored integer form (UINTEGER, UHUGEINT, UBIGINT, UUID), rebuilt into the default
+        // text of the
         // guide: the documented conversion of each stored form gives the line the Text export writes.
         using AddressProbePacketFactory factory = new();
 
@@ -367,14 +397,16 @@ internal sealed class DuckDbDisplayRebuildTests
     }
 
     /// <summary>
-    /// The lines rebuilt from the DuckDB rows of the text probe packet (empty texts, empty representations, a representation without
+    /// The lines rebuilt from the DuckDB rows of the text probe packet (empty texts, empty representations, a
+    /// representation without
     /// a text, and both together) equal the lines of the Text export.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task EveryLineRebuiltFromTheDuckDbRowsOfTheProbePacketEqualsItsTextLine()
     {
-        // The probe covers what the real packets do not: an empty custom text (the line is empty), an empty custom representation,
+        // The probe covers what the real packets do not: an empty custom text (the line is empty), an empty custom
+        // representation,
         // a representation without a text, and a text next to a representation.
         using TextProbePacketFactory probe = new();
 

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// Cancellation and disposal of <see cref="ListenerSlot"/> and <see cref="ValueCacheSlot"/>: the thread drains the flags
+/// Cancellation and disposal of <see cref="ListenerSlot"/> and <see cref="ValueCacheSlot"/>: the thread drains the
+/// flags
 /// that were raised before the cancellation, and a late notifier or canceller never trips over a disposed slot.
 /// </summary>
 internal sealed class SlotLifecycleTests
@@ -13,7 +15,8 @@ internal sealed class SlotLifecycleTests
     /// <summary>How long a test waits for a background thread before it gives up instead of hanging.</summary>
     private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>Session listener that records the dispatch thread, counts shutdown callbacks and can hold a callback.</summary>
+    /// <summary>Session listener that records the dispatch thread, counts shutdown callbacks and can hold a
+    /// callback.</summary>
     private sealed class DrainListener : ISessionListener
     {
         private int _ShuttingDown;
@@ -24,7 +27,8 @@ internal sealed class SlotLifecycleTests
         /// <summary>Set inside <see cref="OnJobsChanged"/>, on the slot thread.</summary>
         internal ManualResetEventSlim JobsChanged { get; } = new(false);
 
-        /// <summary>When set, <see cref="OnJobsChanged"/> blocks on it after signalling <see cref="JobsChanged"/>.</summary>
+        /// <summary>When set, <see cref="OnJobsChanged"/> blocks on it after signalling
+        /// <see cref="JobsChanged"/>.</summary>
         internal ManualResetEventSlim? Hold { get; init; }
 
         internal Thread? SlotThread { get; private set; }
@@ -75,7 +79,8 @@ internal sealed class SlotLifecycleTests
         public void OnShuttingDown() => Interlocked.Increment(ref _ShuttingDown);
     }
 
-    /// <summary>Waits (spinning, no sleep) until the thread is blocked in a kernel wait, i.e. idle in the wake event.</summary>
+    /// <summary>Waits (spinning, no sleep) until the thread is blocked in a kernel wait, i.e. idle in the wake
+    /// event.</summary>
     private static void _WaitUntilBlocked(Thread thread) =>
         WaitHelper.WaitUntil(() => (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0);
 
@@ -89,7 +94,8 @@ internal sealed class SlotLifecycleTests
     [Test]
     public async Task ListenerSlotCancelledWhileIdleStillDeliversTheFlagsRaisedBeforeTheCancel()
     {
-        // Interleaving: the slot thread sleeps in the wake event; a producer raises ShuttingDown, then the session cancels.
+        // Interleaving: the slot thread sleeps in the wake event; a producer raises ShuttingDown, then the session
+        // cancels.
         // The wait is interrupted by the cancellation; the flag raised before it must still be dispatched.
         const int trials = 50;
         using Stack stack = TestHarness.CreateStack();

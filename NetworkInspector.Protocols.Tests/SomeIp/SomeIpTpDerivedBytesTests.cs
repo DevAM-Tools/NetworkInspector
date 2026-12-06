@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// The total of bytes that SOME/IP-TP may bind to one packet (<c>someip.tp_max_derived_bytes_per_packet</c>). The earlier segments
-/// of several segmented messages arrive in earlier frames; the last frame carries the last segment of every message, so one
-/// packet completes all of them and binds one reassembled payload per message. (One Ethernet frame holds less than the 2 KiB
-/// minimum of the total, so a single frame cannot reach it.) The setting's default and range are tested together with the other
+/// The total of bytes that SOME/IP-TP may bind to one packet (<c>someip.tp_max_derived_bytes_per_packet</c>). The
+/// earlier segments
+/// of several segmented messages arrive in earlier frames; the last frame carries the last segment of every message, so
+/// one
+/// packet completes all of them and binds one reassembled payload per message. (One Ethernet frame holds less than the
+/// 2 KiB
+/// minimum of the total, so a single frame cannot reach it.) The setting's default and range are tested together with
+/// the other
 /// two protocols in <c>DerivedBytesLimitConsistencyTests</c>.
 /// </summary>
 internal sealed class SomeIpTpDerivedBytesTests
@@ -16,12 +21,15 @@ internal sealed class SomeIpTpDerivedBytesTests
     /// <summary>The smallest value the setting accepts (2 KiB).</summary>
     private const ulong _SmallLimit = 2048;
 
-    /// <summary>Length of a non-final segment: a multiple of 16 (the TP offset unit) that fits one Ethernet frame.</summary>
+    /// <summary>Length of a non-final segment: a multiple of 16 (the TP offset unit) that fits one Ethernet
+    /// frame.</summary>
     private const int _SegmentLength = 1280;
 
     /// <summary>
-    /// The frames that make one packet complete one segmented message per given size: first the frames with the earlier segments
-    /// (each in its own frame, so the frame fits the Ethernet size), then one frame with the last segment of every message. The
+    /// The frames that make one packet complete one segmented message per given size: first the frames with the earlier
+    /// segments
+    /// (each in its own frame, so the frame fits the Ethernet size), then one frame with the last segment of every
+    /// message. The
     /// last element is the frame whose packet binds the reassembled payloads, in the order of the sizes.
     /// </summary>
     /// <param name="payloadSizes">The size of each message; every message gets its own session.</param>
@@ -50,11 +58,14 @@ internal sealed class SomeIpTpDerivedBytesTests
         return [.. prefixFrames, SomeIpFrames.Udp(SomeIpBytes.Concat([.. lastSegments]))];
     }
 
-    /// <summary>The frames of <see cref="FramesCompletingMessages"/>, for the tests that treat the three protocols alike.</summary>
+    /// <summary>The frames of <see cref="FramesCompletingMessages"/>, for the tests that treat the three protocols
+    /// alike.</summary>
     /// <param name="payloadSizes">The size of each message.</param>
-    internal static byte[][] FramesWithDerivedMessages(params int[] payloadSizes) => FramesCompletingMessages(payloadSizes);
+    internal static byte[][] FramesWithDerivedMessages(params int[] payloadSizes) => FramesCompletingMessages(
+        payloadSizes);
 
-    private static SomeIpTestStack _Stack(ulong total) => SomeIpTestStack.Create(null, (_TotalSetting, SettingValue.U64(total)));
+    private static SomeIpTestStack _Stack(ulong total) => SomeIpTestStack.Create(null, (_TotalSetting, SettingValue.U64(
+        total)));
 
     /// <summary>Parses every frame in order as the next packet and returns the packet of the last frame.</summary>
     private static Packet _ParseAll(SomeIpTestStack stack, byte[][] frames)
@@ -86,7 +97,8 @@ internal sealed class SomeIpTpDerivedBytesTests
     }
 
     /// <summary>
-    /// The message that would pass the total is not bound or parsed: the earlier message stays bound, the packet reports an error
+    /// The message that would pass the total is not bound or parsed: the earlier message stays bound, the packet
+    /// reports an error
     /// that names the setting and says it is the total per packet, and the TP fields of the refused message stay shown.
     /// </summary>
     [Test]
@@ -104,7 +116,8 @@ internal sealed class SomeIpTpDerivedBytesTests
         await ProtocolTestHelper.AssertStringFieldContains(s.Stack, packet, "packet.error", "2048").ConfigureAwait(false);
     }
 
-    /// <summary>One message of exactly the total is bound (the limit is inclusive); one byte more is refused with the same named error.</summary>
+    /// <summary>One message of exactly the total is bound (the limit is inclusive); one byte more is refused with the
+    /// same named error.</summary>
     [Test]
     public async Task ASingleMessageAtTheTotalIsBoundAndOneByteMoreIsRefused()
     {
@@ -117,11 +130,13 @@ internal sealed class SomeIpTpDerivedBytesTests
         await Assert.That(atLimit.BufferCount).IsEqualTo(2);
         await ProtocolTestHelper.AssertFieldNotPresent(atLimitStack.Stack, atLimit, "packet.error").ConfigureAwait(false);
         await Assert.That(over.BufferCount).IsEqualTo(1);
-        await ProtocolTestHelper.AssertStringFieldContains(overStack.Stack, over, "packet.error", _TotalSetting).ConfigureAwait(false);
+        await ProtocolTestHelper.AssertStringFieldContains(overStack.Stack, over, "packet.error", _TotalSetting).ConfigureAwait(
+            false);
     }
 
     /// <summary>
-    /// <see cref="SomeIpSettings"/> is a public record, so a caller can hand the protocol any number. A negative total must not
+    /// <see cref="SomeIpSettings"/> is a public record, so a caller can hand the protocol any number. A negative total
+    /// must not
     /// wrap to an unlimited one (a bare cast to <see cref="ulong"/> would): it counts as 0 and refuses every message.
     /// </summary>
     /// <param name="configured">The value the caller put into the record.</param>
@@ -142,8 +157,10 @@ internal sealed class SomeIpTpDerivedBytesTests
     }
 
     /// <summary>
-    /// The total is its own setting: a message above it is refused although the message size limit (10 MiB by default) allows
-    /// it, and a message above the message size limit is still refused by that limit, with that limit's field and no total error.
+    /// The total is its own setting: a message above it is refused although the message size limit (10 MiB by default)
+    /// allows
+    /// it, and a message above the message size limit is still refused by that limit, with that limit's field and no
+    /// total error.
     /// </summary>
     [Test]
     public async Task TheTotalAndTheMessageSizeLimitAreIndependent()
@@ -155,13 +172,15 @@ internal sealed class SomeIpTpDerivedBytesTests
         Packet byTotal = _ParseAll(totalStack, FramesCompletingMessages(2500));
         Packet bySize = _ParseAll(sizeStack, FramesCompletingMessages(2500));
 
-        await ProtocolTestHelper.AssertStringFieldContains(totalStack.Stack, byTotal, "packet.error", _TotalSetting).ConfigureAwait(false);
+        await ProtocolTestHelper.AssertStringFieldContains(totalStack.Stack, byTotal, "packet.error", _TotalSetting).ConfigureAwait(
+            false);
         await Assert.That(sizeStack.Count(bySize, "someip.tp.error.size_limit")).IsGreaterThanOrEqualTo(1);
         await ProtocolTestHelper.AssertFieldNotPresent(sizeStack.Stack, bySize, "packet.error").ConfigureAwait(false);
     }
 
     /// <summary>
-    /// The count belongs to the packet: a packet that used up its total does not affect the next one, and a reparse of the failing
+    /// The count belongs to the packet: a packet that used up its total does not affect the next one, and a reparse of
+    /// the failing
     /// packet fails the same way (the replay binds the recorded message in the same order).
     /// </summary>
     [Test]
@@ -182,8 +201,10 @@ internal sealed class SomeIpTpDerivedBytesTests
     }
 
     /// <summary>
-    /// Several threads reparse a packet whose messages (800 and 800 of 2048 bytes) fit the total at the same time. The count lives
-    /// on each packet; if it were shared between threads or parses, a later reparse would pass the total and be refused.
+    /// Several threads reparse a packet whose messages (800 and 800 of 2048 bytes) fit the total at the same time. The
+    /// count lives
+    /// on each packet; if it were shared between threads or parses, a later reparse would pass the total and be
+    /// refused.
     /// </summary>
     [Test]
     public async Task ConcurrentReparsesEachKeepTheirOwnTotal()

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -32,7 +33,8 @@ internal sealed class Http2TsharkTests
             MacAddress.FromBytes([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]));
         IPv4Layer ipLayer = new(new IPv4Address(0xC0A80101), new IPv4Address(0xC0A80102));
         TcpLayer tcpLayer = new(12345, 8443, seqNum: 1, ackNum: 0, flags: 0x18);
-        byte[] eth = FrameStack.Start(ethLayer).Then(ipLayer).Then(tcpLayer).Then(http2).CreateWithFixedValues().EmitFrame([]);
+        byte[] eth = FrameStack.Start(ethLayer).Then(ipLayer).Then(tcpLayer).Then(http2).CreateWithFixedValues()
+            .EmitFrame([]);
         string? value = TsharkVerifier.GetFieldValue(eth, "tcp.dstport");
         await Assert.That(TsharkEquivalence.AreEquivalent(value, "8443")).IsTrue()
             .Because(TsharkEquivalence.Describe("tcp.dstport", value, "8443"));
@@ -57,7 +59,8 @@ internal sealed class Http2TsharkTests
             MacAddress.FromBytes([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]));
         IPv4Layer ipLayer = new(new IPv4Address(0xC0A80101), new IPv4Address(0xC0A80102));
         TcpLayer tcpLayer = new(12345, 8443, seqNum: 1, ackNum: 0, flags: 0x18);
-        byte[] eth = FrameStack.Start(ethLayer).Then(ipLayer).Then(tcpLayer).Then(http2).CreateWithFixedValues().EmitFrame([]);
+        byte[] eth = FrameStack.Start(ethLayer).Then(ipLayer).Then(tcpLayer).Then(http2).CreateWithFixedValues()
+            .EmitFrame([]);
 
         string?[] values = TsharkVerifier.GetFieldValues(
             eth,
@@ -66,7 +69,8 @@ internal sealed class Http2TsharkTests
 
         await Assert.That(TsharkEquivalence.AreEquivalent(values[0], "4")).IsTrue()
             .Because(TsharkEquivalence.Describe("http2.type", values[0], "4"));
-        await Assert.That(TsharkEquivalence.AreEquivalent(values[1], body.Length.ToString(CultureInfo.InvariantCulture))).IsTrue()
+        await Assert.That(TsharkEquivalence.AreEquivalent(values[1], body.Length.ToString(CultureInfo
+            .InvariantCulture))).IsTrue()
             .Because(TsharkEquivalence.Describe("http2.length", values[1], body.Length.ToString(CultureInfo.InvariantCulture)));
         await Assert.That(TsharkEquivalence.AreEquivalent(values[2], "0x00")).IsTrue()
             .Because(TsharkEquivalence.Describe("http2.flags", values[2], "0x00"));
@@ -92,7 +96,8 @@ internal sealed class Http2TsharkTests
             MacAddress.FromBytes([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]));
         IPv4Layer ipLayer = new(new IPv4Address(0xC0A80101), new IPv4Address(0xC0A80102));
         TcpLayer tcpLayer = new(12345, 8443, seqNum: 1, ackNum: 0, flags: 0x18);
-        byte[] eth = FrameStack.Start(ethLayer).Then(ipLayer).Then(tcpLayer).Then(http2).CreateWithFixedValues().EmitFrame([]);
+        byte[] eth = FrameStack.Start(ethLayer).Then(ipLayer).Then(tcpLayer).Then(http2).CreateWithFixedValues()
+            .EmitFrame([]);
 
         string?[] values = TsharkVerifier.GetFieldValues(
             eth,

@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix with a field tree (build mode, no plan) and writes only <c>udp.srcport</c> and <c>udp.dstport</c> of every
+/// Parses the export mix with a field tree (build mode, no plan) and writes only <c>udp.srcport</c> and
+/// <c>udp.dstport</c> of every
 /// packet as JSON objects.
 /// <para>
-/// <b>Why:</b> a packet that carries a field tree reaches the exporter with the selection still in force: the collector reads the
-/// selected fields straight from the tree instead of walking all of it. The first final measurement of the rework showed that this
-/// path can cost five times more than intended when it walks the tree (the CSV columns), and only the CSV had a scenario for it.
+/// <b>Why:</b> a packet that carries a field tree reaches the exporter with the selection still in force: the collector
+/// reads the
+/// selected fields straight from the tree instead of walking all of it. The first final measurement of the rework
+/// showed that this
+/// path can cost five times more than intended when it walks the tree (the CSV columns), and only the CSV had a
+/// scenario for it.
 /// Compare with <c>export-json-selected</c> (no tree) and <c>export-json-hierarchy</c> (the whole tree is written).
 /// </para>
 /// </summary>

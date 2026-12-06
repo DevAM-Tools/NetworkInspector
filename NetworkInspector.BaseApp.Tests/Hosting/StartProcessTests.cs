@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>The start of the sample as a real process: unusable settings folders, run overrides, and a taken port.</summary>
+/// <summary>The start of the sample as a real process: unusable settings folders, run overrides, and a taken
+/// port.</summary>
 [Category("Slow")] // Slow by design: every test starts the sample as a process.
 public sealed class StartProcessTests
 {
@@ -12,7 +14,8 @@ public sealed class StartProcessTests
     /// <summary>The non-empty lines of a text.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The lines.</returns>
-    private static string[] _Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private static string[] _Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries
+        | StringSplitOptions.TrimEntries);
 
     [Test, Property("Card", "TEST-APP-START-FAILURE")]
     public async Task SettingsPathThatIsAFileExitsOne()
@@ -57,7 +60,8 @@ public sealed class StartProcessTests
         await Assert.That(blue.Error).Contains("--set ui.theme: blue is not one of dark, light");
         await Assert.That(html).Contains("data-theme=\"light\"");
         await Assert.That(TempFolder.Snapshot(profileFolder)).IsEquivalentTo(stored);
-        bool storedLight = stored.Values.Select(static value => Encoding.UTF8.GetString(Convert.FromBase64String(value)))
+        bool storedLight = stored.Values.Select(static value => Encoding.UTF8.GetString(Convert.FromBase64String(
+            value)))
             .Any(static text => text.Contains("light", StringComparison.Ordinal));
         await Assert.That(storedLight).IsFalse();
     }
@@ -85,7 +89,8 @@ public sealed class StartProcessTests
     [Test, Property("Card", "TEST-APP-PORT")]
     public async Task TakenPortFallsBackAndTwoProcessesShareSettings()
     {
-        // A port the system just gave out stands for the preferred port: a fixed number may be taken by another program.
+        // A port the system just gave out stands for the preferred port: a fixed number may be taken by another
+        // program.
         TcpListener held = new(IPAddress.Loopback, 0);
         held.Start();
         try
@@ -109,7 +114,8 @@ public sealed class StartProcessTests
             await first.SetSettingAsync("ui.theme", "dark");
             await second.SetSettingAsync("ui.theme", "light");
 
-            using JsonDocument appearance = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "default", "appearance.json")));
+            using JsonDocument appearance = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "default",
+                "appearance.json")));
             await Assert.That(appearance.RootElement.GetProperty("ui.theme").GetProperty("name").GetString()).IsEqualTo("light");
         }
         finally

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Http2;
 
@@ -70,7 +71,8 @@ internal static class Http2FlagsFormatter
 
         if (flags == 0)
         {
-            // No flag set: concatenate directly (the hex text comes from the preformatted table, the suffix is a literal).
+            // No flag set: concatenate directly (the hex text comes from the preformatted table, the suffix is a
+            // literal).
             return hexPart + " [None]";
         }
 
@@ -106,7 +108,8 @@ internal static class Http2FlagsFormatter
         // Second pass: fill the string. A span cannot be captured by the state tuple, hence the array copy of the
         // known flags (build-time only). The lambda is static and must write exactly totalLen characters, so its
         // separator and ordering logic mirrors the first pass above.
-        return string.Create(totalLen, (hexPart, flags, knownFlags: knownFlags.ToArray(), unknownNames), static (chars, state) =>
+        return string.Create(totalLen, (hexPart, flags, knownFlags: knownFlags.ToArray(), unknownNames), static (chars,
+            state) =>
         {
             state.hexPart.AsSpan().CopyTo(chars);
             int written = state.hexPart.Length;

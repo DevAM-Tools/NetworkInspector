@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Lexer;
 
@@ -141,7 +142,8 @@ internal sealed class FilterLexer
     /// <summary>
     /// Tokenizes as far as the source is lexically valid and stops silently at the first error. Used by
     /// completion, which must read the context of a half-typed expression such as <c>udp.port =</c>. Unlike
-    /// <see cref="Tokenize()"/> it appends no <see cref="TokenKind.Eof"/>, so the caller can tell where valid input ended.
+    /// <see cref="Tokenize()"/> it appends no <see cref="TokenKind.Eof"/>, so the caller can tell where valid input
+    /// ended.
     /// Call at most once per instance.
     /// </summary>
     /// <param name="unterminatedString">
@@ -447,7 +449,8 @@ internal sealed class FilterLexer
 
     /// <summary>
     /// Consumes the digits of a radix-prefixed integer. <paramref name="isDigit"/> also accepts <c>_</c> as a digit
-    /// separator; the callers pass non-capturing <c>static</c> lambdas, so no delegate or closure is allocated per call.
+    /// separator; the callers pass non-capturing <c>static</c> lambdas, so no delegate or closure is allocated per
+    /// call.
     /// The scan is permissive (it may produce <c>0x</c> or <c>0b_</c> with no real digit); the literal parser rejects
     /// those so the error is reported once, with the value's context.
     /// </summary>
@@ -501,7 +504,8 @@ internal sealed class FilterLexer
 
             // Continue only when a colon is followed by another hex digit; a trailing ':' ends the run and is
             // rejected below, so "00:11:" is not silently shortened.
-            if (probe < _Source.Length && _Source[probe] == ':' && _Peek2(probe + 1) is char n && char.IsAsciiHexDigit(n))
+            if (probe < _Source.Length && _Source[probe] == ':' && _Peek2(probe + 1) is char n && char.IsAsciiHexDigit(
+                n))
             {
                 probe++;
                 continue;
@@ -686,7 +690,8 @@ internal sealed class FilterLexer
         }
 
         // Extend over ".segment" parts to form a dotted field path. A dot that is not followed by an identifier start
-        // (for example the first dot of "name..") is left for the next token, so ".." still lexes as the range operator.
+        // (for example the first dot of "name..") is left for the next token, so ".." still lexes as the range
+        // operator.
         while (_Position < _Source.Length && _Source[_Position] == '.')
         {
             int dotPosition = _Position;
@@ -716,7 +721,8 @@ internal sealed class FilterLexer
 
     #region Helpers
 
-    /// <summary>Advances over Unicode whitespace; whitespace separates tokens but is otherwise not significant.</summary>
+    /// <summary>Advances over Unicode whitespace; whitespace separates tokens but is otherwise not
+    /// significant.</summary>
     private void _SkipWhitespace()
     {
         while (_Position < _Source.Length && char.IsWhiteSpace(_Source[_Position]))
@@ -794,7 +800,8 @@ internal sealed class FilterLexer
             ? _Source[absoluteIndex]
             : '\0';
 
-    /// <summary>Creates a fixed-length operator or punctuation token at the current position and advances past it.</summary>
+    /// <summary>Creates a fixed-length operator or punctuation token at the current position and advances past
+    /// it.</summary>
     private FilterResult<Token> _Make(TokenKind kind, int length)
     {
         Token token = new(kind, new FilterSpan(_Position, length), _Source.Substring(_Position, length));
@@ -806,7 +813,8 @@ internal sealed class FilterLexer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool _IsIdentStart(char c) => char.IsLetter(c) || c == '_';
 
-    /// <summary>Whether <paramref name="c"/> can continue an identifier: any Unicode letter or digit, or underscore.</summary>
+    /// <summary>Whether <paramref name="c"/> can continue an identifier: any Unicode letter or digit, or
+    /// underscore.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool _IsIdentChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 

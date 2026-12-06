@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
@@ -119,7 +120,8 @@ internal sealed class TimestampTests
         await Assert.That(beforeEpoch.AsNanos).IsEqualTo(-1_500_000_000L);
     }
 
-    /// <summary>Calls the <c>TryFrom</c> factory of the unit whose nanoseconds per unit are <paramref name="factor"/>.</summary>
+    /// <summary>Calls the <c>TryFrom</c> factory of the unit whose nanoseconds per unit are
+    /// <paramref name="factor"/>.</summary>
     private static bool _TryFrom(long factor, long count, out Timestamp timestamp) =>
         factor switch
         {

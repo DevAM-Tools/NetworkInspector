@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf;
 
@@ -8,7 +9,8 @@ namespace NetworkInspector.Sources.Blf;
 /// <param name="ContainerOffset">
 /// File offset of the LOG_CONTAINER whose decompressed bytes hold the object start, or of the raw (file-level) object.
 /// </param>
-/// <param name="ObjectOffset">Offset of the object inside the container's own decompressed bytes; −1 for a raw object.</param>
+/// <param name="ObjectOffset">Offset of the object inside the container's own decompressed bytes; −1 for a raw
+/// object.</param>
 /// <param name="ObjectLength">
 /// Object length for an object that continues into the next container (it cannot be read from a split header);
 /// −1 when the length is read from the object header.
@@ -16,7 +18,8 @@ namespace NetworkInspector.Sources.Blf;
 internal readonly record struct BlfFrameLocation(long ContainerOffset, int ObjectOffset, int ObjectLength);
 
 /// <summary>
-/// A reader's cache of the container row of its previous frame (<see cref="BlfFrameIndex.TryGetLocation(int, ref BlfRowCursor, out BlfFrameLocation)"/>).
+/// A reader's cache of the container row of its previous frame
+/// (<see cref="BlfFrameIndex.TryGetLocation(int, ref BlfRowCursor, out BlfFrameLocation)"/>).
 /// </summary>
 /// <remarks>Plain value owned by one reader; not shared between threads.</remarks>
 internal struct BlfRowCursor
@@ -27,7 +30,8 @@ internal struct BlfRowCursor
     /// <summary>Virtual start of the row.</summary>
     internal long Start;
 
-    /// <summary>Virtual start of the next row; <see cref="long.MaxValue"/> while the row was the last published one.</summary>
+    /// <summary>Virtual start of the next row; <see cref="long.MaxValue"/> while the row was the last published
+    /// one.</summary>
     internal long End;
 
     /// <summary>File offset of the row's container.</summary>
@@ -49,7 +53,8 @@ internal struct BlfRowCursor
 /// <para>
 /// Constant-size objects (classic CAN) give a constant position step, so the positions cost about 0.4 B per frame in a
 /// perfectly regular capture (<see cref="PackedLongSequence"/>: 0.375 B plus the residual width of a group of 64); the
-/// Sources README gives the measured total per file type. Rows and spanning entries grow with containers, not with frames.
+/// Sources README gives the measured total per file type. Rows and spanning entries grow with containers, not with
+/// frames.
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> single writer (the scanner); any number of readers. Rows and spanning entries are appended
@@ -90,8 +95,10 @@ internal sealed class BlfFrameIndex
 
     #region Public API — writer
 
-    /// <summary>Registers a decoded container (its own bytes, without a carry prefix) and returns its row. Single writer.</summary>
-    /// <exception cref="InvalidOperationException">The decompressed bytes of all containers reach 2^62 (the raw flag).</exception>
+    /// <summary>Registers a decoded container (its own bytes, without a carry prefix) and returns its row. Single
+    /// writer.</summary>
+    /// <exception cref="InvalidOperationException">The decompressed bytes of all containers reach 2^62 (the raw
+    /// flag).</exception>
     internal int AddContainer(long fileOffset, int decompressedLength)
     {
         // Virtual positions must stay below the raw flag; unreachable in practice (4 EiB of decoded containers).
@@ -109,8 +116,10 @@ internal sealed class BlfFrameIndex
         return row;
     }
 
-    /// <summary>Indexes an object that lies completely inside container <paramref name="row"/>. Single writer.</summary>
-    /// <exception cref="InvalidOperationException">The next frame index would exceed <see cref="ArrayIndexIdRange.MaxValue"/>.</exception>
+    /// <summary>Indexes an object that lies completely inside container <paramref name="row"/>. Single
+    /// writer.</summary>
+    /// <exception cref="InvalidOperationException">The next frame index would exceed
+    /// <see cref="ArrayIndexIdRange.MaxValue"/>.</exception>
     internal void PushContainerObject(int row, int innerOffset)
     {
         _ = _RowVirtualStarts.TryGet(row, out long start);
@@ -121,7 +130,8 @@ internal sealed class BlfFrameIndex
     /// Indexes an object that starts in container <paramref name="row"/> and continues in the next container. Single
     /// writer.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The next frame index would exceed <see cref="ArrayIndexIdRange.MaxValue"/>.</exception>
+    /// <exception cref="InvalidOperationException">The next frame index would exceed
+    /// <see cref="ArrayIndexIdRange.MaxValue"/>.</exception>
     internal void PushSpanningObject(int row, int innerOffset, int objectLength)
     {
         // The spanning entry is published before the position, so a reader that sees the frame also sees its length.
@@ -131,7 +141,8 @@ internal sealed class BlfFrameIndex
     }
 
     /// <summary>Indexes a raw (file-level) object at <paramref name="fileOffset"/>. Single writer.</summary>
-    /// <exception cref="InvalidOperationException">The next frame index would exceed <see cref="ArrayIndexIdRange.MaxValue"/>.</exception>
+    /// <exception cref="InvalidOperationException">The next frame index would exceed
+    /// <see cref="ArrayIndexIdRange.MaxValue"/>.</exception>
     internal void PushRawObject(long fileOffset) => _PushPosition(RawFlag | fileOffset);
 
     /// <summary>Seals all sequences once the scan ended. Idempotent. Single writer.</summary>
@@ -207,7 +218,8 @@ internal sealed class BlfFrameIndex
 
     #region Private helpers
 
-    /// <summary>Builds the location of a container object from its row; adds the stored length of a spanning object.</summary>
+    /// <summary>Builds the location of a container object from its row; adds the stored length of a spanning
+    /// object.</summary>
     private BlfFrameLocation _Locate(int frameIndex, long position, long fileOffset, long virtualStart)
     {
         // Only spanning objects have a stored length; the lookup is a binary search over a list that is empty or tiny
@@ -308,7 +320,8 @@ internal sealed class BlfFrameIndex
         return found >= 0 && _RowFileOffsets.TryGet(found, out fileOffset);
     }
 
-    /// <summary>Binary search of <paramref name="frameIndex"/> in the spanning frame list; most files have none.</summary>
+    /// <summary>Binary search of <paramref name="frameIndex"/> in the spanning frame list; most files have
+    /// none.</summary>
     private bool _TryFindSpanningLength(int frameIndex, out int length)
     {
         length = -1;

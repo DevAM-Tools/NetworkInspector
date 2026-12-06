@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -130,8 +131,10 @@ internal sealed class RegistrationOptionsTests
     {
         using SettingsManager options = RegistrationOptions.CreateDefaults(SampleSource.RegisterOptions);
 
-        await Assert.That(() => RegistrationOptions.TryApplyTexts(null!, [], out _)).Throws<ArgumentNullException>(); // null! is the input under test
-        await Assert.That(() => RegistrationOptions.TryApplyTexts(options, null!, out _)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => RegistrationOptions.TryApplyTexts(null!, [], out _))
+            .Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => RegistrationOptions.TryApplyTexts(options, null!, out _))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion
@@ -142,7 +145,8 @@ internal sealed class RegistrationOptionsTests
 
     private const long _MiB = 1L << 20;
 
-    /// <summary>A byte limit of 1 KiB to 8 GiB with the default 128 MiB, as a source registration would declare it.</summary>
+    /// <summary>A byte limit of 1 KiB to 8 GiB with the default 128 MiB, as a source registration would declare
+    /// it.</summary>
     private static readonly LimitDefinition _ContainerLimit = new(
         key: "demo.maxContainerSize",
         unit: LimitUnits.Bytes,
@@ -158,7 +162,8 @@ internal sealed class RegistrationOptionsTests
             LargerValues: "More memory may be used per container: 1 GiB lets a 900 MiB container through.",
             OffEffect: "Every container is accepted and a hostile file can use all memory."));
 
-    /// <summary>Registers the limit as an option next to a plain option, as a registration with one limit would.</summary>
+    /// <summary>Registers the limit as an option next to a plain option, as a registration with one limit
+    /// would.</summary>
     private static void _RegisterLimitAndCount(SettingsRegistrar registrar)
     {
         registrar.RegisterLimitOption(_ContainerLimit);
@@ -182,7 +187,8 @@ internal sealed class RegistrationOptionsTests
         await Assert.That(options.GetLimit("maxContainerSize")).IsEqualTo((LimitValue?)LimitValue.Of(256 * _MiB));
         await Assert.That(options.HasDirtySettings).IsFalse();
 
-        // Only limit options ask for a stored value, under the full key of the limit and not the local name of the option.
+        // Only limit options ask for a stored value, under the full key of the limit and not the local name of the
+        // option.
         await Assert.That(asked).IsEquivalentTo(["demo.maxContainerSize"]);
 
         bool applied = RegistrationOptions.TryApplyTexts(options, _Texts(("maxContainerSize", "64MiB")), out PluginError? error);
@@ -196,7 +202,8 @@ internal sealed class RegistrationOptionsTests
     [Test]
     public async Task AStoredOffIsTheDefaultOfTheOption()
     {
-        using SettingsManager options = RegistrationOptions.CreateDefaults(_RegisterLimitAndCount, static _ => LimitValue.Off,
+        using SettingsManager options = RegistrationOptions.CreateDefaults(_RegisterLimitAndCount, static _ =>
+            LimitValue.Off,
             out IReadOnlyList<PluginError> ignored);
 
         await Assert.That(ignored).IsEmpty();
@@ -220,7 +227,8 @@ internal sealed class RegistrationOptionsTests
     [Arguments(9L << 30)]
     public async Task AStoredValueOutsideTheRangeIsIgnoredAndReportedAndTheDefaultApplies(long stored)
     {
-        using SettingsManager options = RegistrationOptions.CreateDefaults(_RegisterLimitAndCount, _ => LimitValue.Of(stored),
+        using SettingsManager options = RegistrationOptions.CreateDefaults(_RegisterLimitAndCount, _ => LimitValue.Of(
+            stored),
             out IReadOnlyList<PluginError> ignored);
 
         await Assert.That(options.GetLimit("maxContainerSize")).IsEqualTo((LimitValue?)_ContainerLimit.DefaultValue);
@@ -251,10 +259,13 @@ internal sealed class RegistrationOptionsTests
     public async Task TheStoredLimitCreateDefaultsRefusesNullArgumentsAndPassesOnWhatTheRegistrationThrows()
     {
         // null! is the input under test in both calls below.
-        await Assert.That(() => RegistrationOptions.CreateDefaults(null!, static _ => null, out _)).Throws<ArgumentNullException>();
-        await Assert.That(() => RegistrationOptions.CreateDefaults(static _ => { }, null!, out _)).Throws<ArgumentNullException>();
+        await Assert.That(() => RegistrationOptions.CreateDefaults(null!, static _ => null, out _))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => RegistrationOptions.CreateDefaults(static _ => { }, null!, out _))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => RegistrationOptions.CreateDefaults(
-            static _ => throw new InvalidOperationException("plugin bug"), static _ => null, out _)).Throws<InvalidOperationException>();
+            static _ => throw new InvalidOperationException("plugin bug"), static _ => null, out _))
+                .Throws<InvalidOperationException>();
     }
 
     #endregion
@@ -264,7 +275,8 @@ internal sealed class RegistrationOptionsTests
     [Test]
     public async Task AnOptionTextLongerThanTheTextLimitOfTheManagerIsRefusedWithTheLimit()
     {
-        using SettingsManager options = new(null, CoreSettingsLayout.Instance, new SettingsLimitValues { MaxTextLength = LimitValue.Of(4) });
+        using SettingsManager options = new(null, CoreSettingsLayout.Instance, new SettingsLimitValues { MaxTextLength =
+            LimitValue.Of(4) });
         options.RegisterSetting(Setting.StringArray("tags", "Tags", string.Empty, []));
 
         PluginError refusal = _Refusal(options, ("tags", "a,b,c"));
@@ -277,7 +289,8 @@ internal sealed class RegistrationOptionsTests
     [Test]
     public async Task AnOptionTextAtTheTextLimitOfTheManagerIsAccepted()
     {
-        using SettingsManager options = new(null, CoreSettingsLayout.Instance, new SettingsLimitValues { MaxTextLength = LimitValue.Of(5) });
+        using SettingsManager options = new(null, CoreSettingsLayout.Instance, new SettingsLimitValues { MaxTextLength =
+            LimitValue.Of(5) });
         options.RegisterSetting(Setting.StringArray("tags", "Tags", string.Empty, []));
 
         bool applied = RegistrationOptions.TryApplyTexts(options, _Texts(("tags", "a,b,c")), out PluginError? error);

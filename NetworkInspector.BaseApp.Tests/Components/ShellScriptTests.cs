@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The tooltip note, scale note, and part scroll calls of <see cref="ShellScript"/>: the module function each names, their
+/// <summary>The tooltip note, scale note, and part scroll calls of <see cref="ShellScript"/>: the module function each
+/// names, their
 /// argument guards, and the quiet end on a gone circuit.</summary>
 public sealed class ShellScriptTests
 {
@@ -84,8 +86,10 @@ public sealed class ShellScriptTests
         await Assert.That(js.Calls).IsEmpty();
     }
 
-    /// <summary>A script runtime whose import answers itself as the module; it records every call as its identifier and its
-    /// arguments, each after a space, and fails module calls with <see cref="JSDisconnectedException"/> when asked to (a gone
+    /// <summary>A script runtime whose import answers itself as the module; it records every call as its identifier and
+    /// its
+    /// arguments, each after a space, and fails module calls with <see cref="JSDisconnectedException"/> when asked to
+    /// (a gone
     /// circuit).</summary>
     /// <param name="failCalls">Whether module calls fail as on a gone circuit.</param>
     /// <remarks>Not thread-safe: one test drives it.</remarks>
@@ -95,10 +99,12 @@ public sealed class ShellScriptTests
         public List<string> Calls { get; } = [];
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => _Answer<TValue>(identifier, args);
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => _Answer<TValue>(identifier,
+            args);
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             _Answer<TValue>(identifier, args);
 
         /// <inheritdoc/>
@@ -109,7 +115,8 @@ public sealed class ShellScriptTests
         /// <param name="identifier">The call.</param>
         /// <param name="args">Its arguments.</param>
         /// <returns>The answer.</returns>
-        /// <exception cref="JSDisconnectedException">A module call while <paramref name="failCalls"/> is set.</exception>
+        /// <exception cref="JSDisconnectedException">A module call while <paramref name="failCalls"/> is
+        /// set.</exception>
         private ValueTask<TValue> _Answer<TValue>(string identifier, object?[]? args)
         {
             Calls.Add(identifier + " " + string.Join(' ', args ?? []));

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Access;
 
-/// <summary>The token gate against hostile presentations, and no sink but standard output ever holding a token.</summary>
+/// <summary>The token gate against hostile presentations, and no sink but standard output ever holding a
+/// token.</summary>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class AccessGateTests
 {
@@ -28,8 +30,10 @@ public sealed class AccessGateTests
     }
 
     /// <summary>
-    /// Reads a file that a running application may be writing: a temporary file of an atomic write is opened exclusively and
-    /// then moved, so a locked file is tried again until it opens or is gone (at most 5 s); a file that is gone is skipped,
+    /// Reads a file that a running application may be writing: a temporary file of an atomic write is opened
+    /// exclusively and
+    /// then moved, so a locked file is tried again until it opens or is gone (at most 5 s); a file that is gone is
+    /// skipped,
     /// because its content lives on in the file it was moved to, which the scan reads too.
     /// </summary>
     /// <param name="file">The file.</param>
@@ -43,7 +47,8 @@ public sealed class AccessGateTests
         {
             try
             {
-                using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare
+                    .Delete);
                 byte[] content = new byte[stream.Length];
                 stream.ReadExactly(content);
                 return content;
@@ -64,7 +69,8 @@ public sealed class AccessGateTests
     /// <param name="path">The path and query.</param>
     /// <param name="authorization">The header value, or null.</param>
     /// <returns>The status and the body.</returns>
-    private static async Task<(int Status, string Body)> _GetAsync(HttpClient client, string path, string? authorization)
+    private static async Task<(int Status, string Body)> _GetAsync(HttpClient client, string path,
+        string? authorization)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, new Uri(path, UriKind.Relative));
         if (authorization is not null)
@@ -102,15 +108,20 @@ public sealed class AccessGateTests
         string showBody = show.RootElement.GetRawText();
         show.Dispose();
         AgentCommandRunner runner = sample.App.Services.GetRequiredService<AgentCommandRunner>();
-        JsonCommandAnswer mcp = await runner.RunAsync("access.token.show", "{\"reveal\":true}"u8.ToArray(), CommandOrigin.Mcp, new(), CancellationToken.None);
-        JsonCommandAnswer rotate = await runner.RunAsync("access.token.rotate", "{}"u8.ToArray(), CommandOrigin.Cli, new(), CancellationToken.None);
+        JsonCommandAnswer mcp = await runner.RunAsync("access.token.show", "{\"reveal\":true}"u8.ToArray(), CommandOrigin.Mcp, new(), CancellationToken
+            .None);
+        JsonCommandAnswer rotate = await runner.RunAsync("access.token.rotate", "{}"u8.ToArray(), CommandOrigin.Cli, new(), CancellationToken
+            .None);
         string output = sample.Output.ToString();
-        string second = output.Split('\n', StringSplitOptions.TrimEntries).Last(static line => line.StartsWith("Access token rotated: ", StringComparison.Ordinal))
+        string second = output.Split('\n', StringSplitOptions.TrimEntries).Last(static line => line.StartsWith("Access token rotated: ",
+            StringComparison.Ordinal))
             ["Access token rotated: ".Length..];
 
         // The sinks: messages, command log, log files, standard error, and every file the run left.
-        string messages = string.Join('\n', sample.Composition.Messages.Read().Select(static entry => entry.Text + entry.ExceptionText));
-        string commandLog = string.Join('\n', sample.Composition.Commands.Log.Read().Select(static entry => entry.Name + entry.ParametersJson));
+        string messages = string.Join('\n', sample.Composition.Messages.Read().Select(static entry => entry.Text + entry
+            .ExceptionText));
+        string commandLog = string.Join('\n', sample.Composition.Commands.Log.Read().Select(static entry => entry.Name
+            + entry.ParametersJson));
         string logLines = string.Join('\n', await sample.FlushedLogLinesAsync());
         _ = await sample.StopAsync();
 
@@ -154,8 +165,10 @@ public sealed class StartLinkTests
         sample.Token = sample.PrintedToken();
         await sample.AcceptLicensesAsync();
         StartLinks links = sample.App.Services.GetRequiredService<WebRegistrations>().StartLinks!;
-        using HttpClient client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { BaseAddress = sample.App.Address };
-        string printed = sample.Output.ToString().Split('\n', StringSplitOptions.TrimEntries).First(static line => line.StartsWith("http://", StringComparison.Ordinal));
+        using HttpClient client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies =
+            false }) { BaseAddress = sample.App.Address };
+        string printed = sample.Output.ToString().Split('\n', StringSplitOptions.TrimEntries).First(static line => line
+            .StartsWith("http://", StringComparison.Ordinal));
 
         // 59 s after the issue: the link enters.
         time.Advance(TimeSpan.FromSeconds(59));
@@ -193,13 +206,15 @@ public sealed class StartLinkTests
 
         // First load consumes the one-time key and issues the ni-session cookie.
         CookieContainer cookies = new();
-        using HttpClient desktopWindow = new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = cookies })
+        using HttpClient desktopWindow = new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer =
+            cookies })
         {
             BaseAddress = sample.App.Address,
         };
         using HttpResponseMessage first = await desktopWindow.GetAsync(desktopStart);
 
-        // Simulates ShellWindow.OnProcessEnded reloading its initial /start?key=…&host=desktop URL with the live session cookie.
+        // Simulates ShellWindow.OnProcessEnded reloading its initial /start?key=…&host=desktop URL with the live
+        // session cookie.
         using HttpResponseMessage reload = await desktopWindow.GetAsync(desktopStart);
 
         // A separate client without ni-session must still be rejected with HTTP 401.

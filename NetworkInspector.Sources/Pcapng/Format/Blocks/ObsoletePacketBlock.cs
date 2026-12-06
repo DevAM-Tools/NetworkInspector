@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 
@@ -9,8 +10,10 @@ namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 /// Fields are read as little-endian; byte-swapping applied externally.
 /// </summary>
 /// <remarks>
-/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of a
-/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value type.
+/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of
+/// a
+/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value
+/// type.
 /// </remarks>
 internal readonly struct ObsoletePacketBlock
 {
@@ -32,7 +35,8 @@ internal readonly struct ObsoletePacketBlock
         get; init;
     }
 
-    /// <summary>Number of packets dropped between this and the previous packet. Parsed but not used by the reader.</summary>
+    /// <summary>Number of packets dropped between this and the previous packet. Parsed but not used by the
+    /// reader.</summary>
     public ushort DropsCount
     {
         get; init;
@@ -65,7 +69,8 @@ internal readonly struct ObsoletePacketBlock
     /// <summary>Fixed part size in bytes.</summary>
     internal const int Size = 28;
 
-    /// <summary>Decodes the 28-byte fixed part; <see langword="false"/> with a default value when fewer bytes are present.</summary>
+    /// <summary>Decodes the 28-byte fixed part; <see langword="false"/> with a default value when fewer bytes are
+    /// present.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryParse(ReadOnlySpan<byte> source, out ObsoletePacketBlock value)
     {

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
-/// <summary>The structural check of an OpenAPI 3.1 document that stands in for an OpenAPI reader (no reader package is approved).</summary>
-/// <remarks>Checks what an agent's reader relies on: the version, the info, unique operation ids, a responses object per
+/// <summary>The structural check of an OpenAPI 3.1 document that stands in for an OpenAPI reader (no reader package is
+/// approved).</summary>
+/// <remarks>Checks what an agent's reader relies on: the version, the info, unique operation ids, a responses object
+/// per
 /// operation, every <c>$ref</c> resolving inside the document, and every schema being an object or a boolean.</remarks>
 internal static class OpenApiStructure
 {
@@ -21,7 +24,8 @@ internal static class OpenApiStructure
             problems.Add("openapi is not 3.1.0");
         }
 
-        if (!document.TryGetProperty("info", out JsonElement info) || !info.TryGetProperty("title", out _) || !info.TryGetProperty("version", out _))
+        if (!document.TryGetProperty("info", out JsonElement info) || !info.TryGetProperty("title", out _) || !info
+            .TryGetProperty("version", out _))
         {
             problems.Add("info.title or info.version is missing");
         }
@@ -43,7 +47,8 @@ internal static class OpenApiStructure
                     problems.Add(Invariant($"{method} {path.Name}: operationId missing or repeated ({id})"));
                 }
 
-                if (!operation.TryGetProperty("responses", out JsonElement responses) || responses.ValueKind != JsonValueKind.Object)
+                if (!operation.TryGetProperty("responses", out JsonElement responses) || responses.ValueKind != JsonValueKind
+                    .Object)
                 {
                     problems.Add(Invariant($"{method} {path.Name}: no responses object"));
                 }
@@ -80,12 +85,14 @@ internal static class OpenApiStructure
 
         foreach (JsonProperty member in node.EnumerateObject())
         {
-            if (member.Name == "$ref" && member.Value.ValueKind == JsonValueKind.String && !_Resolves(root, member.Value.GetString()!))
+            if (member.Name == "$ref" && member.Value.ValueKind == JsonValueKind.String && !_Resolves(root, member.Value
+                .GetString()!))
             {
                 problems.Add(Invariant($"{where}: $ref {member.Value.GetString()} does not resolve"));
             }
 
-            if (member.Name == "schema" && member.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.True or JsonValueKind.False))
+            if (member.Name == "schema" && member.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind
+                .True or JsonValueKind.False))
             {
                 problems.Add(Invariant($"{where}/schema is neither an object nor a boolean"));
             }

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Dashboard;
 
-/// <summary>The log lines of the dashboard (event ids 2201 to 2209 of the base range); never with values from the browser or a
+/// <summary>The log lines of the dashboard (event ids 2201 to 2209 of the base range); never with values from the
+/// browser or a
 /// widget's state: only a type id or an exception type.</summary>
 /// <remarks>Stateless; thread-safe.</remarks>
 internal static partial class DashboardLog
@@ -17,7 +19,8 @@ internal static partial class DashboardLog
     [LoggerMessage(EventId = 2201, Level = LogLevel.Warning, Message = "A widget of type {TypeId} failed: {ExceptionType}.")]
     internal static partial void WidgetFailed(ILogger logger, string typeId, string exceptionType);
 
-    /// <summary>The return of a widget whose last detached window closed was refused with an unexpected error.</summary>
+    /// <summary>The return of a widget whose last detached window closed was refused with an unexpected
+    /// error.</summary>
     /// <param name="logger">The logger.</param>
     /// <param name="widget">The widget id.</param>
     /// <param name="error">The error code.</param>

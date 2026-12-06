@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix with a field tree and hands each packet to an exporter that does nothing — the parse-cost reference.
+/// Parses the export mix with a field tree and hands each packet to an exporter that does nothing — the parse-cost
+/// reference.
 /// <para>
-/// <b>Why it exists:</b> every other scenario of this family is parse plus export. Subtracting this scenario from them shows
-/// what the exporter itself costs, and it is the number the tree-free parse of the exporter rework has to beat. Hot path:
+/// <b>Why it exists:</b> every other scenario of this family is parse plus export. Subtracting this scenario from them
+/// shows
+/// what the exporter itself costs, and it is the number the tree-free parse of the exporter rework has to beat. Hot
+/// path:
 /// <see cref="Packet.TryParse(Packet, PacketId, Stack, Frame, in ParseOptions, out ParseFailure)"/> in build mode.
 /// </para>
 /// </summary>

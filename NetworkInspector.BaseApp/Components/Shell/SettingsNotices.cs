@@ -1,19 +1,30 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The window notices of Apply on the Settings page: one notice for the values that take effect only after a restart
-/// (<c>settings.restart</c>, gathered over every scope this window applied) and one per scope for the values that take effect only
+/// <summary>The window notices of Apply on the Settings page: one notice for the values that take effect only after a
+/// restart
+/// (<c>settings.restart</c>, gathered over every scope this window applied) and one per scope for the values that take
+/// effect only
 /// after a reset (<c>settings.reset.{scope}</c>). The reset notice of an instance offers the reset its kind declares
-/// (<see cref="TargetRegistry.TryGetReset"/>) as its action; a kind without a reset gets no button. A notice goes when its person
-/// closes it, when its reset answered ok, or when none of its values waits any more (a reset by an agent or another window, a profile
+/// (<see cref="TargetRegistry.TryGetReset"/>) as its action; a kind without a reset gets no button. A notice goes when
+/// its person
+/// closes it, when its reset answered ok, or when none of its values waits any more (a reset by an agent or another
+/// window, a profile
 /// switch, an ended instance).</summary>
-/// <remarks>Scoped: one per window (circuit), so a notice stays while the person changes tabs and pages; another window never sees
-/// it. Thread safety: the tracked notices and the window's <see cref="ShellSession"/> are touched on the window's dispatcher only.
-/// <see cref="Show"/> (the Settings page after Apply), the reset action (a click in the notice strip), and <see cref="Attach"/> (the
-/// notice strip) run there. <see cref="SettingsService.Changed"/> arrives on any thread: its handler reads only volatile fields and
-/// hands the check to the dispatcher the notice strip attached. Rejected: a lock around the tracked notices, because the session is
-/// not thread-safe and must be touched on the dispatcher anyway. While no dispatcher is attached a change removes nothing; the next
+/// <remarks>Scoped: one per window (circuit), so a notice stays while the person changes tabs and pages; another window
+/// never sees
+/// it. Thread safety: the tracked notices and the window's <see cref="ShellSession"/> are touched on the window's
+/// dispatcher only.
+/// <see cref="Show"/> (the Settings page after Apply), the reset action (a click in the notice strip), and
+/// <see cref="Attach"/> (the
+/// notice strip) run there. <see cref="SettingsService.Changed"/> arrives on any thread: its handler reads only
+/// volatile fields and
+/// hands the check to the dispatcher the notice strip attached. Rejected: a lock around the tracked notices, because
+/// the session is
+/// not thread-safe and must be touched on the dispatcher anyway. While no dispatcher is attached a change removes
+/// nothing; the next
 /// change after the attach checks again. Architecture: docs/architecture.md § BaseApp (Base page flows).
 /// <para>Sync: the texts <c>TakeEffectAfterRestart</c>, <c>TakeEffectAfterReset</c>, <c>TakeEffectAtNextReset</c>, and
 /// <c>ResetInstance</c> of <see cref="BaseTexts"/>, the notice ids, and the hooks of NoticeStrip.razor that
@@ -27,7 +38,8 @@ internal sealed class SettingsNotices : IDisposable
     /// <summary>The id of the restart notice.</summary>
     internal const string RestartId = "settings.restart";
 
-    /// <summary>The start of the id of a reset notice; the scope's text form follows (<c>settings.reset.counter:1</c>).</summary>
+    /// <summary>The start of the id of a reset notice; the scope's text form follows
+    /// (<c>settings.reset.counter:1</c>).</summary>
     internal const string ResetIdPrefix = "settings.reset.";
 
     /// <summary>The composition: the settings rows and the kinds' resets.</summary>
@@ -42,16 +54,20 @@ internal sealed class SettingsNotices : IDisposable
     /// <summary>The base texts in the window language.</summary>
     private readonly ITexts<BaseTexts> _Texts;
 
-    /// <summary>The values each shown notice names, by notice id, in the order they were applied. Dispatcher only.</summary>
+    /// <summary>The values each shown notice names, by notice id, in the order they were applied. Dispatcher
+    /// only.</summary>
     private readonly Dictionary<string, List<WaitingValue>> _Tracked = new(StringComparer.Ordinal);
 
-    /// <summary>The check as one delegate. Perf: created once, so a settings change allocates no delegate per event.</summary>
+    /// <summary>The check as one delegate. Perf: created once, so a settings change allocates no delegate per
+    /// event.</summary>
     private readonly Action _CheckOnDispatcher;
 
-    /// <summary>Hands work to the window's dispatcher, or null while no notice strip is attached; read on any thread.</summary>
+    /// <summary>Hands work to the window's dispatcher, or null while no notice strip is attached; read on any
+    /// thread.</summary>
     private volatile Func<Action, Task>? _Dispatch;
 
-    /// <summary>Whether any notice is tracked; read on any thread so a settings change in a window without settings notices costs no
+    /// <summary>Whether any notice is tracked; read on any thread so a settings change in a window without settings
+    /// notices costs no
     /// dispatcher hop. Written on the dispatcher only.</summary>
     private volatile bool _Watching;
 
@@ -64,7 +80,8 @@ internal sealed class SettingsNotices : IDisposable
     /// <param name="commands">The window's command runner.</param>
     /// <param name="texts">The base texts.</param>
     /// <exception cref="ArgumentNullException">A parameter is null.</exception>
-    internal SettingsNotices(CoreComposition composition, ShellSession session, ShellCommands commands, ITexts<BaseTexts> texts)
+    internal SettingsNotices(CoreComposition composition, ShellSession session, ShellCommands commands,
+        ITexts<BaseTexts> texts)
     {
         ArgumentNullException.ThrowIfNull(composition);
         ArgumentNullException.ThrowIfNull(session);
@@ -78,9 +95,11 @@ internal sealed class SettingsNotices : IDisposable
         _Composition.Settings.Changed += _OnSettingsChanged;
     }
 
-    /// <summary>Attaches the window's dispatcher, or detaches it with <see langword="null"/>; the notice strip calls it on the
+    /// <summary>Attaches the window's dispatcher, or detaches it with <see langword="null"/>; the notice strip calls it
+    /// on the
     /// dispatcher when it starts and when it ends.</summary>
-    /// <param name="dispatch">Runs an action on the window's dispatcher (the strip's <c>InvokeAsync</c>), or null.</param>
+    /// <param name="dispatch">Runs an action on the window's dispatcher (the strip's <c>InvokeAsync</c>), or
+    /// null.</param>
     internal void Attach(Func<Action, Task>? dispatch) => _Dispatch = dispatch;
 
     /// <summary>Stops following the settings.</summary>
@@ -104,13 +123,16 @@ internal sealed class SettingsNotices : IDisposable
     /// <returns>For example <c>settings.reset.counter:1</c>.</returns>
     internal static string ResetIdOf(SettingScopeId scope) => ResetIdPrefix + scope.ToString();
 
-    /// <summary>Turns what an Apply did into window notices: the restart values join the restart notice, the reset values the reset
-    /// notice of <paramref name="scope"/>; values in effect at once make no notice. Call on the window's dispatcher.</summary>
+    /// <summary>Turns what an Apply did into window notices: the restart values join the restart notice, the reset
+    /// values the reset
+    /// notice of <paramref name="scope"/>; values in effect at once make no notice. Call on the window's
+    /// dispatcher.</summary>
     /// <param name="scope">The scope that was applied.</param>
     /// <param name="result">The answer of <c>settings.apply</c>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="result"/> is null.</exception>
     /// <exception cref="ObjectDisposedException">The window ended.</exception>
-    /// <remarks>A notice already shown keeps its values and gains the new ones (each named once); a notice its person closed starts
+    /// <remarks>A notice already shown keeps its values and gains the new ones (each named once); a notice its person
+    /// closed starts
     /// afresh, because its earlier values were read and dismissed.</remarks>
     internal void Show(SettingScopeId scope, ApplyResult result)
     {
@@ -153,13 +175,18 @@ internal sealed class SettingsNotices : IDisposable
         _Session.AddNotice(_NoticeOf(id, values));
     }
 
-    /// <summary>The notice for its values in the window language: the restart sentence; for an instance scope the reset sentence that
-    /// names the instance, with the kind's reset as the action when the kind declares one; for the application or the profile the
+    /// <summary>The notice for its values in the window language: the restart sentence; for an instance scope the reset
+    /// sentence that
+    /// names the instance, with the kind's reset as the action when the kind declares one; for the application or the
+    /// profile the
     /// reset sentence without an instance.</summary>
     /// <param name="id">The notice id.</param>
     /// <param name="values">Its values, at least one; a reset notice's values share one scope.</param>
     /// <returns>The notice.</returns>
-    /// <remarks>Sync: <c>SettingsPage._ResetActionOf</c> (the row's activation mark names the same reset action before any edit).</remarks>
+    /// <remarks>
+    /// Sync: <c>SettingsPage._ResetActionOf</c> (the row's activation mark names the same reset action before any
+    /// edit).
+    /// </remarks>
     private ShellNotice _NoticeOf(string id, List<WaitingValue> values)
     {
         BaseTexts t = _Texts.Current;
@@ -175,7 +202,8 @@ internal sealed class SettingsNotices : IDisposable
             return new ShellNotice(id, t.TakeEffectAtNextReset(keys), null, null);
         }
 
-        // Invariant: the scope kind of an instance scope is a target kind (checked when the settings declarations are built).
+        // Invariant: the scope kind of an instance scope is a target kind (checked when the settings declarations are
+        // built).
         TargetInstanceId instance = new(scope.Kind, number);
         string name = InstanceText(instance);
         string text = t.TakeEffectAfterReset(keys, name);
@@ -188,7 +216,8 @@ internal sealed class SettingsNotices : IDisposable
         return new ShellNotice(id, text, t.ResetInstance(name), () => _ResetAsync(id, command, instance));
     }
 
-    /// <summary>The instance as a notice names it: kind and instance with a space, for example <c>counter 1</c>.</summary>
+    /// <summary>The instance as a notice names it: kind and instance with a space, for example
+    /// <c>counter 1</c>.</summary>
     /// <param name="instance">The instance.</param>
     /// <returns>The text; the same in every language, like the keys the notice names beside it.</returns>
     internal static string InstanceText(TargetInstanceId instance) => instance.Kind + " " + instance.Instance;
@@ -198,7 +227,8 @@ internal sealed class SettingsNotices : IDisposable
     /// <returns>For example <c>plugins.paths, ui.theme</c>.</returns>
     private static string _KeysText(List<WaitingValue> values)
     {
-        // The same key may wait in two scopes (restart notice); the sentence names it once. List.Contains compares strings ordinally.
+        // The same key may wait in two scopes (restart notice); the sentence names it once. List.Contains compares
+        // strings ordinally.
         List<string> keys = new(values.Count);
         foreach (WaitingValue value in values)
         {
@@ -231,14 +261,17 @@ internal sealed class SettingsNotices : IDisposable
 
     #region Reset action
 
-    /// <summary>Runs the kind's reset for the instance with origin Ui; on ok the notice goes. A refusal keeps the notice: the window's
+    /// <summary>Runs the kind's reset for the instance with origin Ui; on ok the notice goes. A refusal keeps the
+    /// notice: the window's
     /// command runner shows its sentence as a toast, and the values still wait.</summary>
     /// <param name="id">The notice id.</param>
     /// <param name="command">The reset command of the instance's kind.</param>
     /// <param name="instance">The instance.</param>
     /// <returns>A task.</returns>
-    /// <remarks>The pipeline activates the waiting values after an ok answer of the reset; the settings change that raises also
-    /// reaches <see cref="_Check"/>, which then finds nothing left. Removing here as well spares the person the wait for that hop.</remarks>
+    /// <remarks>The pipeline activates the waiting values after an ok answer of the reset; the settings change that
+    /// raises also
+    /// reaches <see cref="_Check"/>, which then finds nothing left. Removing here as well spares the person the wait
+    /// for that hop.</remarks>
     private async Task _ResetAsync(string id, string command, TargetInstanceId instance)
     {
         JsonCommandAnswer answer = await _Commands.RunAsync(command, target: instance.ToString()).ConfigureAwait(true);
@@ -275,9 +308,11 @@ internal sealed class SettingsNotices : IDisposable
         _ = dispatch(_CheckOnDispatcher);
     }
 
-    /// <summary>On the dispatcher: forgets the notices the person closed, removes a notice none of whose values waits any more, and
+    /// <summary>On the dispatcher: forgets the notices the person closed, removes a notice none of whose values waits
+    /// any more, and
     /// renames a notice that lost some of its values.</summary>
-    /// <remarks>Cost: one settings read per scope that a notice names (settings lists are small; a cold path).</remarks>
+    /// <remarks>Cost: one settings read per scope that a notice names (settings lists are small; a cold
+    /// path).</remarks>
     private void _Check()
     {
         if (_Disposed)
@@ -327,10 +362,13 @@ internal sealed class SettingsNotices : IDisposable
     /// <param name="rows">The rows read in this check, by scope; filled on the first need of a scope.</param>
     /// <param name="value">The value.</param>
     /// <param name="wait">The wait its notice names.</param>
-    /// <returns><see langword="true"/> while its row shows that wait, or a pending or refused text that hides the wait (the mark stays
-    /// under an edit, so the notice keeps the value until the edit is applied or discarded); <see langword="false"/> when its scope or
+    /// <returns><see langword="true"/> while its row shows that wait, or a pending or refused text that hides the wait
+    /// (the mark stays
+    /// under an edit, so the notice keeps the value until the edit is applied or discarded); <see langword="false"/>
+    /// when its scope or
     /// row is gone or the wait ended.</returns>
-    private bool _StillWaits(Dictionary<SettingScopeId, IReadOnlyList<SettingRow>> rows, WaitingValue value, SettingRowState wait)
+    private bool _StillWaits(Dictionary<SettingScopeId, IReadOnlyList<SettingRow>> rows, WaitingValue value,
+        SettingRowState wait)
     {
         if (!rows.TryGetValue(value.Scope, out IReadOnlyList<SettingRow>? scopeRows))
         {

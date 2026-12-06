@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure.TsharkUat;
 
@@ -14,11 +15,13 @@ namespace NetworkInspector.Protocols.Tests.Infrastructure.TsharkUat;
 /// </remarks>
 internal static class TsharkPduTransportSignalMessageUatProfile
 {
-    /// <summary>Tshark sentinel for &quot;any&quot; UDP/TCP port in extended config (<c>packet-pdu-transport.c</c>).</summary>
+    /// <summary>Tshark sentinel for &quot;any&quot; UDP/TCP port in extended config
+    /// (<c>packet-pdu-transport.c</c>).</summary>
     internal const int TsharkUdpPortAny65536 = 65536;
 
     /// <summary>
-    /// Builds the per-run profile folder <c>profiles/&lt;runId&gt;/</c> below the configuration directory and returns that profile folder.
+    /// Builds the per-run profile folder <c>profiles/&lt;runId&gt;/</c> below the configuration directory and returns
+    /// that profile folder.
     /// </summary>
     internal static string CreateProfileDirectoryUnderEphemeralPersonalDir(string personalRoot, string runId)
     {
@@ -48,7 +51,8 @@ internal static class TsharkPduTransportSignalMessageUatProfile
     /// <param name="profileDirectory">Path to one profile (<c>.../profiles/&lt;runId&gt;/</c>).</param>
     /// <param name="udpDestinationPort">UDP destination port used for <c>PDU_Transport_extended_config</c>.</param>
     /// <param name="pduTransport">FrameBuilder single source of truth for field sizes and ID→name rows.</param>
-    /// <param name="pduTransportWireId">PDU identifier that appears in the on-the-wire header for the tested frame.</param>
+    /// <param name="pduTransportWireId">PDU identifier that appears in the on-the-wire header for the tested
+    /// frame.</param>
     /// <param name="signalLayout">Structured layout mirrored into <c>Signal_PDU_*</c> tables.</param>
     internal static void EmitPduTransportOverUdpWithSignalMessage(
         string profileDirectory,
@@ -92,7 +96,8 @@ internal static class TsharkPduTransportSignalMessageUatProfile
         int idFieldBits,
         int lengthFieldBits)
     {
-        string path = Path.Combine(profileDirectory, TsharkPduTransportFilenames.ExtendedConfig + TsharkCsvUat.Filesuffix);
+        string path = Path.Combine(profileDirectory, TsharkPduTransportFilenames.ExtendedConfig + TsharkCsvUat
+            .Filesuffix);
 
         /*
          Row order per Tshark <c>pdu_transport_ext_cfg_uat_fields</c>:
@@ -112,9 +117,12 @@ internal static class TsharkPduTransportSignalMessageUatProfile
 
     private static void _WriteSignalMessageIdentifiers(string profileDirectory, SignalMessageLayout layout)
     {
-        string path = Path.Combine(profileDirectory, TsharkSignalMessageFilenames.Identifiers + TsharkCsvUat.Filesuffix);
+        string path = Path.Combine(profileDirectory, TsharkSignalMessageFilenames.Identifiers + TsharkCsvUat
+            .Filesuffix);
         string line =
-            Invariant($"{TsharkCsvUat.UatQuoted(TsharkCsvUat.Hex32Upper(layout.PduId))},{TsharkCsvUat.UatQuoted(layout.Name)}");
+            Invariant(
+                $"{TsharkCsvUat.UatQuoted(TsharkCsvUat.Hex32Upper(layout.PduId))},"
+                + $"{TsharkCsvUat.UatQuoted(layout.Name)}");
         File.WriteAllText(path, line + Environment.NewLine, _TsharkUtf8NoBom());
     }
 
@@ -171,7 +179,8 @@ internal static class TsharkPduTransportSignalMessageUatProfile
                 .Append(',')
                 .Append(TsharkCsvUat.UatQuoted(bitLen))                                      //  8: bitlength_base_type
                 .Append(',')
-                .Append(TsharkCsvUat.UatQuoted(bitLen))                                      //  9: bitlength_encoded_type
+                .Append(TsharkCsvUat.UatQuoted(
+                    bitLen))                                      //  9: bitlength_encoded_type
                 .Append(',')
                 .Append(TsharkCsvUat.UatQuoted(TsharkCsvUat.CsvDouble(s.Factor)))         // 10: scaler
                 .Append(',')
@@ -200,7 +209,8 @@ internal static class TsharkPduTransportSignalMessageUatProfile
         uint pduTransportWireId,
         uint signalPduMessageId)
     {
-        string path = Path.Combine(profileDirectory, TsharkSignalMessageFilenames.BindingPduTransport + TsharkCsvUat.Filesuffix);
+        string path = Path.Combine(profileDirectory, TsharkSignalMessageFilenames.BindingPduTransport + TsharkCsvUat
+            .Filesuffix);
         string line = string.Join(
             ',',
             TsharkCsvUat.UatQuoted(TsharkCsvUat.Hex32Upper(pduTransportWireId)),

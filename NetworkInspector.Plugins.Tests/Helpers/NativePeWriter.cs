@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Writes a minimal native PE32 file without a CLI header: the shape of a native DLL that a plugin folder may contain next to
+/// Writes a minimal native PE32 file without a CLI header: the shape of a native DLL that a plugin folder may contain
+/// next to
 /// plugin assemblies. Stateless; thread-safe.
 /// </summary>
 internal static class NativePeWriter

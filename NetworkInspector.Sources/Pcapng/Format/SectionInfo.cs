@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -16,7 +17,8 @@ internal sealed class SectionInfo
 {
     #region Constants
 
-    /// <summary>Number of interfaces a section can address: frame entries store the index as <see cref="ushort"/>.</summary>
+    /// <summary>Number of interfaces a section can address: frame entries store the index as
+    /// <see cref="ushort"/>.</summary>
     internal const int MaxInterfaceCount = ushort.MaxValue + 1;
 
     #endregion
@@ -105,7 +107,8 @@ internal sealed class SectionInfo
         return index;
     }
 
-    /// <summary>Retrieves the interface at the given index, or null if out of range or not published yet. Any thread.</summary>
+    /// <summary>Retrieves the interface at the given index, or null if out of range or not published yet. Any
+    /// thread.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal InterfaceInfo? Interface(int id) => _Interfaces.Get(id);
 
@@ -114,10 +117,13 @@ internal sealed class SectionInfo
     /// </summary>
     /// <remarks>
     /// Must run before the section is published (see the type remarks): it writes the plain properties without
-    /// synchronization. Unknown options are skipped. A repeated option keeps the last value: the section keeps it for the
+    /// synchronization. Unknown options are skipped. A repeated option keeps the last value: the section keeps it for
+    /// the
     /// life of the source, and the registry properties of its interfaces keep it too
-    /// (<see cref="PcapInterfaceProperties.ForPcapng"/>). Each text is bounded by the u16 option length (at most 64 KiB, about
-    /// 128 KiB as UTF-16), one value per known option, so a section retains at most a few such strings; decoding the rest
+    /// (<see cref="PcapInterfaceProperties.ForPcapng"/>). Each text is bounded by the u16 option length (at most 64
+    /// KiB, about
+    /// 128 KiB as UTF-16), one value per known option, so a section retains at most a few such strings; decoding the
+    /// rest
     /// costs time linear in the option bytes, which <c>pcapng.maxBlockSize</c> bounds.
     /// </remarks>
     internal void ParseShbOptions(ReadOnlySpan<byte> optionData)

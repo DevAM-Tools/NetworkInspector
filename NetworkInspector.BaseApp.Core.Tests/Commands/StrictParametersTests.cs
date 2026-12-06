@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
-/// <summary>Strict reading of parameters: hostile bodies, unknown, duplicate, and missing members, and the parameters log.</summary>
+/// <summary>Strict reading of parameters: hostile bodies, unknown, duplicate, and missing members, and the parameters
+/// log.</summary>
 internal sealed class StrictParametersTests
 {
     #region Helpers
@@ -15,7 +17,8 @@ internal sealed class StrictParametersTests
     /// <returns>The outcome.</returns>
     private static (bool Read, CounterAddParameters? Value, CommandError Error) _Read(string json)
     {
-        bool read = StrictParameters.TryRead(Encoding.UTF8.GetBytes(json), _Shape, "sample.counter.add", out CounterAddParameters? value, out CommandError error);
+        bool read = StrictParameters.TryRead(Encoding.UTF8.GetBytes(json), _Shape, "sample.counter.add", out CounterAddParameters? value,
+            out CommandError error);
         return (read, value, error);
     }
 
@@ -239,12 +242,17 @@ internal sealed class StrictParametersTests
         ParameterShape<LoginParameters> shape = new();
 
         // {"user":"…","password":"***"} is 28 bytes around the user name.
-        ParameterLogText typedAt = ParameterLog.FromTyped(new LoginParameters(new string('a', 4_096 - 28), "x"), shape, size);
-        ParameterLogText typedAbove = ParameterLog.FromTyped(new LoginParameters(new string('a', 4_097 - 28), "x"), shape, size);
-        ParameterLogText rawAt = ParameterLog.FromRaw(Encoding.UTF8.GetBytes("[\"" + new string('b', 4_096 - 4) + "\"]"), _NoSecrets(), size);
-        ParameterLogText rawAbove = ParameterLog.FromRaw(Encoding.UTF8.GetBytes("[\"" + new string('b', 10_240 - 4) + "\"]"), _NoSecrets(), size);
+        ParameterLogText typedAt = ParameterLog.FromTyped(new LoginParameters(new string('a', 4_096 - 28), "x"), shape,
+            size);
+        ParameterLogText typedAbove = ParameterLog.FromTyped(new LoginParameters(new string('a', 4_097 - 28), "x"), shape,
+            size);
+        ParameterLogText rawAt = ParameterLog.FromRaw(Encoding.UTF8.GetBytes("[\"" + new string('b', 4_096 - 4) + "\"]"),
+            _NoSecrets(), size);
+        ParameterLogText rawAbove = ParameterLog.FromRaw(Encoding.UTF8.GetBytes("[\"" + new string('b', 10_240 - 4) + "\"]"),
+            _NoSecrets(), size);
 
-        await Assert.That((typedAt.Shortened, typedAt.Bytes, Encoding.UTF8.GetByteCount(typedAt.Json))).IsEqualTo((false, 4_096L, 4_096));
+        await Assert.That((typedAt.Shortened, typedAt.Bytes, Encoding.UTF8.GetByteCount(typedAt.Json))).IsEqualTo((
+            false, 4_096L, 4_096));
         await Assert.That((typedAbove.Shortened, typedAbove.Bytes)).IsEqualTo((true, 4_097L));
         await Assert.That(typedAbove.Json).Contains("… The parameters of ");
         await Assert.That((rawAt.Shortened, rawAt.Bytes)).IsEqualTo((false, 4_096L));
@@ -292,7 +300,8 @@ internal sealed class StrictParametersTests
             throw new InvalidOperationException("converter boom");
 
         /// <inheritdoc/>
-        public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+        public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer
+            .WriteStringValue(value);
     }
 
     #endregion

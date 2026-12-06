@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live;
 
@@ -9,11 +10,13 @@ public static class LiveLimits
 {
     #region Limit definitions
 
-    /// <summary>Maximum captured bytes copied per live packet (<c>live.snapLength</c>, default 256 KiB, range 64 B to 16 MiB).</summary>
+    /// <summary>Maximum captured bytes copied per live packet (<c>live.snapLength</c>, default 256 KiB, range 64 B to
+    /// 16 MiB).</summary>
     /// <remarks>
     /// Limit record: 262,144 bytes (256 KiB), range 64 B to 16 MiB, <c>off</c> allowed · threat: oversized offloaded
     /// segments or corrupted driver packet headers demanding multi-megabyte allocations per frame · RESOURCE,
-    /// configurable via settings file, <c>ni settings set</c>, <c>--set</c>, and <see cref="LiveSourceOptions.SnapLength"/> ·
+    /// configurable via settings file, <c>ni settings set</c>, <c>--set</c>, and
+    /// <see cref="LiveSourceOptions.SnapLength"/> ·
     /// secure by default: matches <c>PcapConstants.DefaultSnapLength</c> (256 KiB, covering TSO/GRO/USBPcap bursts).
     /// </remarks>
     public static LimitDefinition SnapLength { get; } = new(
@@ -32,10 +35,12 @@ public static class LiveLimits
             LargerValues: "Allows larger specialised captures at higher buffer cost: 4 MiB keeps huge USBPcap transfers whole.",
             OffEffect: "Requests a 262144-byte snapshot from libpcap and disables the user-space ceiling up to 2147483647 bytes."));
 
-    /// <summary>OS kernel ring-buffer size per open live capture (<c>live.kernelBufferSize</c>, default 64 MiB, range 1 MiB to 2 GiB - 1).</summary>
+    /// <summary>OS kernel ring-buffer size per open live capture (<c>live.kernelBufferSize</c>, default 64 MiB, range 1
+    /// MiB to 2 GiB - 1).</summary>
     /// <remarks>
     /// Limit record: 67,108,864 bytes (64 MiB), range 1 MiB to 2,147,483,647 B, <c>off</c> allowed · threat: unbounded
-    /// kernel capture ring buffers pinning excessive non-paged OS memory · RESOURCE, configurable via all settings front ends
+    /// kernel capture ring buffers pinning excessive non-paged OS memory · RESOURCE, configurable via all settings
+    /// front ends
     /// and <see cref="LiveSourceOptions.KernelBufferSize"/> · secure by default: absorbs ~540 ms of 1 Gbps bursts on an
     /// 8-core / 16 GB reference machine.
     /// </remarks>
@@ -54,10 +59,12 @@ public static class LiveLimits
             LargerValues: "Absorbs longer traffic spikes on 10 GbE links: 512 MiB pins half a gibibyte of kernel ring memory.",
             OffEffect: "Passes the largest 32-bit buffer size (2147483647 bytes) supported by libpcap's integer parameter."));
 
-    /// <summary>Maximum UTF-8 byte length of a BPF capture filter expression (<c>live.maxFilterLength</c>, default 8 KiB, range 64 B to 1 MiB).</summary>
+    /// <summary>Maximum UTF-8 byte length of a BPF capture filter expression (<c>live.maxFilterLength</c>, default 8
+    /// KiB, range 64 B to 1 MiB).</summary>
     /// <remarks>
     /// Limit record: 8,192 bytes (8 KiB), range 64 B to 1 MiB, <c>off</c> allowed · threat: arbitrarily huge BPF text
-    /// causing excessive unmanaged allocations and long optimizer passes in <c>pcap_compile</c> · RESOURCE, configurable via
+    /// causing excessive unmanaged allocations and long optimizer passes in <c>pcap_compile</c> · RESOURCE,
+    /// configurable via
     /// all settings front ends and <see cref="LiveSourceOptions.MaxFilterLength"/>.
     /// </remarks>
     public static LimitDefinition MaxFilterLength { get; } = new(
@@ -75,7 +82,8 @@ public static class LiveLimits
             LargerValues: "Permits large generated allow-lists: 64 KiB compiles thousands of port or subnet clauses.",
             OffEffect: "Removes the length check before native BPF compilation up to the managed string limit."));
 
-    /// <summary>Maximum number of interfaces enumerated from the OS capture driver (<c>live.maxInterfaces</c>, default 4,096, range 1 to 65,536).</summary>
+    /// <summary>Maximum number of interfaces enumerated from the OS capture driver (<c>live.maxInterfaces</c>, default
+    /// 4,096, range 1 to 65,536).</summary>
     /// <remarks>
     /// Limit record: 4,096 interfaces, range 1 to 65,536, <c>off</c> allowed · threat: misconfigured container hosts or
     /// virtual-device leaks exposing tens of thousands of adapters during discovery · RESOURCE, fails closed with

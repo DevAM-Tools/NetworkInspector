@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI;
 
 /// <summary>
-/// The log file <c>logs/ni.log</c> of the settings base: one line per entry (<c>&lt;UTC time in round-trip format&gt; &lt;level&gt;
-/// &lt;source&gt;: &lt;text&gt;</c>), rotated when it would grow past a size so that at most a given number of files exists.
-/// Appending never throws: an I/O error is reported once to the problem sink and switches the file logging off, so a full disk
+/// The log file <c>logs/ni.log</c> of the settings base: one line per entry
+/// (<c>&lt;UTC time in round-trip format&gt; &lt;level&gt;
+/// &lt;source&gt;: &lt;text&gt;</c>), rotated when it would grow past a size so that at most a given number of files
+/// exists.
+/// Appending never throws: an I/O error is reported once to the problem sink and switches the file logging off, so a
+/// full disk
 /// or a locked file cannot break a command (the log is best effort; the error writer still gets every line).
 /// Independent writers acquire the same path-specific mutex before opening, rotating, or appending to the current file.
 /// </summary>
@@ -57,8 +61,10 @@ internal sealed class CliLogFile : IDisposable
     #region Public API
 
     /// <summary>
-    /// Receives the one message that reports a failed append (the command's error writer); may stay <see langword="null"/>. It
-    /// is called after the log lock was released, so a sink that locks the error writer cannot deadlock with a thread that holds
+    /// Receives the one message that reports a failed append (the command's error writer); may stay
+    /// <see langword="null"/>. It
+    /// is called after the log lock was released, so a sink that locks the error writer cannot deadlock with a thread
+    /// that holds
     /// the writer and waits for the log.
     /// </summary>
     internal Action<string>? ProblemSink { get; set; }
@@ -71,7 +77,8 @@ internal sealed class CliLogFile : IDisposable
     /// <param name="file">The opened file; <see langword="null"/> on failure.</param>
     /// <param name="problem">Why the file could not be opened; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> when <paramref name="file"/> is set.</returns>
-    internal static bool TryOpen(string path, long maxBytes, int maxFiles, TimeProvider time, [NotNullWhen(true)] out CliLogFile? file,
+    internal static bool TryOpen(string path, long maxBytes, int maxFiles, TimeProvider time, [NotNullWhen(
+        true)] out CliLogFile? file,
         [NotNullWhen(false)] out string? problem)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -79,7 +86,8 @@ internal sealed class CliLogFile : IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(maxFiles, 1);
         ArgumentNullException.ThrowIfNull(time);
 
-        // Opening is the only place where the log reports a problem by return value: the caller turns it into one warning and
+        // Opening is the only place where the log reports a problem by return value: the caller turns it into one
+        // warning and
         // runs without a file. Only file-system failures are expected here; anything else is a bug and propagates.
         try
         {
@@ -111,7 +119,9 @@ internal sealed class CliLogFile : IDisposable
             problem = null;
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or NotSupportedException)
         {
             file = null;
             problem = string.Create(CultureInfo.InvariantCulture, $"The log file '{path}' cannot be used: {exception.Message}");
@@ -120,8 +130,10 @@ internal sealed class CliLogFile : IDisposable
     }
 
     /// <summary>
-    /// Makes a log text safe for a line-oriented sink: every control character (line breaks, tabs, and the escape character
-    /// that starts terminal sequences) becomes a space, so an entry stays one line and a text cannot forge a second entry or
+    /// Makes a log text safe for a line-oriented sink: every control character (line breaks, tabs, and the escape
+    /// character
+    /// that starts terminal sequences) becomes a space, so an entry stays one line and a text cannot forge a second
+    /// entry or
     /// drive the terminal. The text of a plugin may contain data from a capture or an exception message.
     /// </summary>
     /// <param name="text">The text to clean.</param>
@@ -130,7 +142,8 @@ internal sealed class CliLogFile : IDisposable
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        // Most texts are clean; the scan finds that out without allocating, so the common case returns the same instance. Every
+        // Most texts are clean; the scan finds that out without allocating, so the common case returns the same
+        // instance. Every
         // plugin log line and every list cell passes through here.
         bool clean = true;
         foreach (char character in text)
@@ -147,8 +160,10 @@ internal sealed class CliLogFile : IDisposable
             return text;
         }
 
-        // Dirty case: one allocation (the result), written in place; the static lambda captures nothing. The length is kept, one
-        // space per control character, so no character is dropped and no surrogate pair is split (a control character is a
+        // Dirty case: one allocation (the result), written in place; the static lambda captures nothing. The length is
+        // kept, one
+        // space per control character, so no character is dropped and no surrogate pair is split (a control character
+        // is a
         // single UTF-16 unit).
         return string.Create(text.Length, text, static (span, source) =>
         {
@@ -161,15 +176,18 @@ internal sealed class CliLogFile : IDisposable
         });
     }
 
-    /// <summary>Appends one line; control characters inside the text become spaces (see <see cref="SingleLine"/>).</summary>
+    /// <summary>Appends one line; control characters inside the text become spaces (see
+    /// <see cref="SingleLine"/>).</summary>
     /// <param name="level">Level word, for example <c>Info</c>, <c>Warning</c>, or <c>Error</c>.</param>
     /// <param name="source">Who wrote the line: a plugin name or a component.</param>
     /// <param name="text">The message.</param>
     internal void Append(string level, string source, string text)
     {
-        // Build and encode the line before the lock: the critical section then holds only the seek and the write. The time stamp
+        // Build and encode the line before the lock: the critical section then holds only the seek and the write. The
+        // time stamp
         // is UTC in the round-trip format ("O").
-        string line = _Time.GetUtcNow().UtcDateTime.ToString("O", CultureInfo.InvariantCulture) + " " + level + " " + source + ": "
+        string line = _Time.GetUtcNow().UtcDateTime.ToString("O", CultureInfo.InvariantCulture) + " " + level + " "
+            + source + ": "
             + SingleLine(text) + Environment.NewLine;
         byte[] bytes = Encoding.UTF8.GetBytes(line);
 
@@ -220,7 +238,8 @@ internal sealed class CliLogFile : IDisposable
     #region Private Helpers
 
     /// <summary>
-    /// Opens the file for appending with shared read, write, and delete access: other commands of the same user may log to the
+    /// Opens the file for appending with shared read, write, and delete access: other commands of the same user may log
+    /// to the
     /// same file at the same time, and a reader (or a rotation of another process) must not be locked out.
     /// </summary>
     /// <param name="path">The log file.</param>
@@ -230,7 +249,8 @@ internal sealed class CliLogFile : IDisposable
 
 
     /// <summary>
-    /// Moves <c>ni.log</c> to <c>ni.1.log</c> and shifts the older files up; the oldest beyond the kept number is deleted.
+    /// Moves <c>ni.log</c> to <c>ni.1.log</c> and shifts the older files up; the oldest beyond the kept number is
+    /// deleted.
     /// The caller owns the path mutex and has no open append handle.
     /// </summary>
     private void _Rotate()
@@ -238,7 +258,8 @@ internal sealed class CliLogFile : IDisposable
         string directory = Path.GetDirectoryName(_Path) ?? ".";
         string stem = Path.GetFileNameWithoutExtension(_Path);
         string extension = Path.GetExtension(_Path);
-        string Numbered(int n) => Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"{stem}.{n}{extension}"));
+        string Numbered(int n) => Path.Combine(directory, string.Create(CultureInfo.InvariantCulture,
+            $"{stem}.{n}{extension}"));
 
         if (_MaxFiles == 1)
         {

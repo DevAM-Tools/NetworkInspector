@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests;
 
@@ -102,11 +103,13 @@ internal sealed class FilterLazyMaterializeTests
     [Test]
     [Arguments("http.host == \"example.test\"", "http.host", "json.key")]
     [Arguments("json.key == \"rate\"", "json.key", "http.host")]
-    public async Task HttpAndJsonFiltersSelectOnlyTheirOwnDetails(string expression, string selectedName, string unrelatedName)
+    public async Task HttpAndJsonFiltersSelectOnlyTheirOwnDetails(string expression, string selectedName,
+        string unrelatedName)
     {
         using Stack stack = FilterTestHelper.BuildStack();
         byte[] data = "POST / HTTP/1.1\r\nHost: example.test\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"rate\":7}"u8.ToArray();
-        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+            .FrameInterfaceRegistry).Value;
         ProtocolId http = FilterTestHelper.ProtocolIdOf(stack, "http");
         FieldId selected = FilterTestHelper.FieldIdOf(stack, selectedName);
         FieldId unrelated = FilterTestHelper.FieldIdOf(stack, unrelatedName);
@@ -164,7 +167,8 @@ internal sealed class FilterLazyMaterializeTests
 
     /// <summary>
     /// The session's matching-read pre-check rules a packet out when the observer of
-    /// <see cref="Filter.CreatePrecheckObserver"/> reports no match after a parse without field tree. For a field inside
+    /// <see cref="Filter.CreatePrecheckObserver"/> reports no match after a parse without field tree. For a field
+    /// inside
     /// a lazy container that verdict must equal the field-tree filter's, on a first parse and on a replay.
     /// </summary>
     [Test]
@@ -174,7 +178,8 @@ internal sealed class FilterLazyMaterializeTests
     [Arguments("!(lazy.value == 53)", 54UL, true)]
     [Arguments("lazy.value != 53", 53UL, false)]
     [Arguments("lazy.value != 53", 54UL, true)]
-    public async Task PrecheckObserverLazyFieldAgreesWithTheFieldTreeFilter(string expression, ulong value, bool expected)
+    public async Task PrecheckObserverLazyFieldAgreesWithTheFieldTreeFilter(string expression, ulong value,
+        bool expected)
     {
         (Stack stack, LazyValueProtocol protocol, ProtocolId id) = _Build();
         using (stack)
@@ -219,7 +224,8 @@ internal sealed class FilterLazyMaterializeTests
     }
 
     private static bool _Observe(
-        Stack stack, ProtocolId firstProtocol, int packetId, FilterObserver observer, FieldWatch watch, out bool matched)
+        Stack stack, ProtocolId firstProtocol, int packetId, FilterObserver observer, FieldWatch watch,
+            out bool matched)
     {
         Frame frame = Frame.Create(
             packetId,

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Collections;
 
@@ -14,8 +15,10 @@ namespace NetworkInspector.Sources.Collections;
 /// mutable state, and one thread's walk never evicts another thread's group.
 /// </para>
 /// <para>
-/// <b>Correctness:</b> only sealed groups are cached. A sealed group never changes after the sequence published it, so a
-/// decoded copy stays exact for the lifetime of the sequence. Entries are keyed by a process-unique sequence id, never by
+/// <b>Correctness:</b> only sealed groups are cached. A sealed group never changes after the sequence published it, so
+/// a
+/// decoded copy stays exact for the lifetime of the sequence. Entries are keyed by a process-unique sequence id, never
+/// by
 /// reference: the cache keeps no sequence alive and a new sequence can never match an old entry.
 /// </para>
 /// <para>
@@ -30,12 +33,14 @@ internal sealed class DecodedGroupCache
     #region Constants
 
     /// <summary>
-    /// Groups cached per thread: room for two sequences per source of two interleaved sources. Must be a power of two: the
+    /// Groups cached per thread: room for two sequences per source of two interleaved sources. Must be a power of two:
+    /// the
     /// victim way wraps with <c>(way + 1) &amp; (Ways − 1)</c>. Constant (tuning value, not configurable).
     /// </summary>
     internal const int Ways = 4;
 
-    /// <summary>Values per group (the group size of <c>PackedLongSequence</c> and the session's packet → frame map).</summary>
+    /// <summary>Values per group (the group size of <c>PackedLongSequence</c> and the session's packet → frame
+    /// map).</summary>
     internal const int GroupSize = 64;
 
     #endregion
@@ -43,7 +48,8 @@ internal sealed class DecodedGroupCache
     #region Fields
 
     /// <summary>
-    /// The calling thread's instance. <see cref="ThreadStaticAttribute"/> gives the lock-free per-thread isolation described
+    /// The calling thread's instance. <see cref="ThreadStaticAttribute"/> gives the lock-free per-thread isolation
+    /// described
     /// in the type remarks; the price is one thread-static read per lookup, which <see cref="Current"/> inlines.
     /// </summary>
     [ThreadStatic]
@@ -52,7 +58,8 @@ internal sealed class DecodedGroupCache
     /// <summary>Key and state of each way; an entry with owner 0 is empty (the array starts zeroed).</summary>
     private readonly Entry[] _Entries = new Entry[Ways];
 
-    /// <summary>Decoded values, <see cref="GroupSize"/> slots per way (way <c>w</c> starts at <c>w · GroupSize</c>).</summary>
+    /// <summary>Decoded values, <see cref="GroupSize"/> slots per way (way <c>w</c> starts at
+    /// <c>w · GroupSize</c>).</summary>
     private readonly long[] _Values = new long[Ways * GroupSize];
 
     /// <summary>
@@ -86,7 +93,8 @@ internal sealed class DecodedGroupCache
     /// <summary>The way that holds <paramref name="group"/> of sequence <paramref name="owner"/>, or −1.</summary>
     /// <param name="owner">Process-unique sequence id (never 0).</param>
     /// <param name="group">Sealed group index.</param>
-    /// <param name="decoded">True when the way holds the decoded values; false when the group was only touched once.</param>
+    /// <param name="decoded">True when the way holds the decoded values; false when the group was only touched
+    /// once.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int Find(long owner, int group, out bool decoded)
     {
@@ -115,12 +123,15 @@ internal sealed class DecodedGroupCache
     }
 
     /// <summary>
-    /// Records a first touch of <paramref name="group"/>. A way of the same sequence is reused first, so random access on
+    /// Records a first touch of <paramref name="group"/>. A way of the same sequence is reused first, so random access
+    /// on
     /// one sequence never evicts the groups of other sequences read on this thread.
     /// </summary>
     /// <remarks>
-    /// Protocol with the sequence: <see cref="Find"/> misses, the sequence calls <see cref="Touch"/> and decodes just the
-    /// one lane; a second <see cref="Find"/> hit that is not yet decoded makes the sequence fill <see cref="Slots"/> and
+    /// Protocol with the sequence: <see cref="Find"/> misses, the sequence calls <see cref="Touch"/> and decodes just
+    /// the
+    /// one lane; a second <see cref="Find"/> hit that is not yet decoded makes the sequence fill <see cref="Slots"/>
+    /// and
     /// call <see cref="MarkDecoded"/>. A touched entry is overwritten by the next touch of the same sequence, so a
     /// random access pattern never pays a 64-value decode.
     /// </remarks>

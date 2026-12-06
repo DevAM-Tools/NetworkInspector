@@ -1,14 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
 /// The defined and unknown kinds of one entry and the skip reason when no kind is defined. Built once per scan from the
-/// loader's kinds; <see cref="Match(ScannedEntry)"/> allocates only the result lists. Immutable after construction; thread-safe.
+/// loader's kinds; <see cref="Match(ScannedEntry)"/> allocates only the result lists. Immutable after construction;
+/// thread-safe.
 /// </summary>
 /// <remarks>
-/// A kind is defined only by a reference into the assembly that defines the application's plugin interface (namespace, name,
-/// and assembly name of the reference). A plugin's own interface of the same name has an empty scope and never matches, so a
+/// A kind is defined only by a reference into the assembly that defines the application's plugin interface (namespace,
+/// name,
+/// and assembly name of the reference). A plugin's own interface of the same name has an empty scope and never matches,
+/// so a
 /// plugin cannot fake a kind.
 /// </remarks>
 internal sealed class KindMatcher
@@ -35,7 +39,8 @@ internal sealed class KindMatcher
     /// <param name="kinds">The loader's kinds.</param>
     /// <param name="applicationName">The application's UI name.</param>
     /// <exception cref="ArgumentNullException">An argument or a kind is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Two kinds share a name (ignoring case): a programming error of the application.</exception>
+    /// <exception cref="ArgumentException">Two kinds share a name (ignoring case): a programming error of the
+    /// application.</exception>
     internal KindMatcher(IReadOnlyList<PluginKind> kinds, string applicationName)
     {
         ArgumentNullException.ThrowIfNull(kinds);
@@ -66,7 +71,8 @@ internal sealed class KindMatcher
 
     #region Matching
 
-    /// <summary>The defined kind names (loader order) and the unknown derived names (builder order) of a scanned entry.</summary>
+    /// <summary>The defined kind names (loader order) and the unknown derived names (builder order) of a scanned
+    /// entry.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The names.</returns>
     internal (IReadOnlyList<string> Defined, IReadOnlyList<string> Unknown) Match(ScannedEntry entry)
@@ -112,7 +118,8 @@ internal sealed class KindMatcher
         return (defined, unknown);
     }
 
-    /// <summary>The same for a built-in type, by reflection: a kind is defined when its interface is assignable from the type.</summary>
+    /// <summary>The same for a built-in type, by reflection: a kind is defined when its interface is assignable from
+    /// the type.</summary>
     /// <param name="type">The built-in entry type.</param>
     /// <returns>The names.</returns>
     internal (IReadOnlyList<string> Defined, IReadOnlyList<string> Unknown) Match(Type type)
@@ -198,7 +205,8 @@ internal sealed class KindMatcher
     }
 
     /// <summary>
-    /// The kind name derived from a type name: drop a trailing <c>Builder</c> and a leading <c>I</c> before an upper-case
+    /// The kind name derived from a type name: drop a trailing <c>Builder</c> and a leading <c>I</c> before an
+    /// upper-case
     /// letter and a trailing <c>Plugin</c> (each only when something remains), then lower-case invariant.
     /// <c>IOtherPlugin</c> → <c>other</c>, <c>IPlugin</c> → <c>plugin</c>, <c>SamplePluginBuilder</c> → <c>sample</c>.
     /// </summary>

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>A list growing by 1,000,000 rows per second follows its end, keeps the rows when scrolled up, resumes on End, and keeps
+/// <summary>A list growing by 1,000,000 rows per second follows its end, keeps the rows when scrolled up, resumes on
+/// End, and keeps
 /// the selected item in place when all rows are replaced.</summary>
 /// <remarks>Not in parallel: measures time in the page; other sample processes break the budget.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and a writer at 1,000,000 rows per second.
@@ -94,7 +96,8 @@ public sealed class ListGrowJourneyTests : JourneyTest
     private static async Task<(string Index, double Top)> _FirstAsync(IPage page)
     {
         string first = (await ListJourneys.VisibleAsync(page)).First;
-        double top = await ListJourneys.Row(page, long.Parse(first, CultureInfo.InvariantCulture)).EvaluateAsync<double>(
+        double top = await ListJourneys.Row(page, long.Parse(first, CultureInfo.InvariantCulture))
+            .EvaluateAsync<double>(
             "(row) => row.getBoundingClientRect().top - row.closest('.ni-list-viewport').getBoundingClientRect().top");
         return (first, top);
     }

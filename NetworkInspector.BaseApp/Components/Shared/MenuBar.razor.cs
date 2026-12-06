@@ -1,18 +1,24 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>A classic menu bar (File, View, …) that a page places in its <see cref="PageTopRow"/>: keyboard-operable as a WAI-ARIA
-/// menu bar (arrow keys between roots and inside menus, Enter or ArrowDown opens, Escape closes one level). A leaf runs its command
+/// <summary>A classic menu bar (File, View, …) that a page places in its <see cref="PageTopRow"/>: keyboard-operable as
+/// a WAI-ARIA
+/// menu bar (arrow keys between roots and inside menus, Enter or ArrowDown opens, Escape closes one level). A leaf runs
+/// its command
 /// with origin Ui; a root or submenu only opens. It is page content, never application chrome: the app menu is the one
 /// application-wide menu.</summary>
-/// <remarks>The roots are mapped to the shell's menu nodes on every parameters pass (a few nodes; no work per render beyond that).
-/// Outside a top row it works too: it is a component. Render mode: the page's (Interactive Server in the shell).</remarks>
+/// <remarks>The roots are mapped to the shell's menu nodes on every parameters pass (a few nodes; no work per render
+/// beyond that).
+/// Outside a top row it works too: it is a component. Render mode: the page's (Interactive Server in the
+/// shell).</remarks>
 /// <example>
 /// <code>
 /// &lt;PageTopRow Custom="true"&gt;&lt;MenuBar Label="Gallery menu" Roots="@_Roots" /&gt;&lt;/PageTopRow&gt;
 ///
-/// _Roots = [new MenuBarItem("file", "File", Children: [new MenuBarItem("file/new", "New counter", "ui.popup.open", json)])];
+/// _Roots = [new MenuBarItem("file", "File", Children: [new MenuBarItem("file/new", "New counter", "ui.popup.open",
+/// json)])];
 /// </code>
 /// </example>
 /// <seealso cref="MenuBarItem"/>
@@ -45,7 +51,8 @@ public partial class MenuBar
     private bool _Started;
 
     /// <summary>Checks the parameters and maps the roots.</summary>
-    /// <exception cref="ArgumentException">The label is empty, or an item has an empty key or label, or two items share a key.</exception>
+    /// <exception cref="ArgumentException">The label is empty, or an item has an empty key or label, or two items share
+    /// a key.</exception>
     /// <exception cref="ArgumentNullException"><see cref="Roots"/> is null.</exception>
     protected override void OnParametersSet()
     {
@@ -67,11 +74,13 @@ public partial class MenuBar
         await _Script.InitMenuAsync(_Bar).ConfigureAwait(true);
     }
 
-    /// <summary>Maps the items to menu nodes: an item with children becomes a submenu (its command is ignored), any other a leaf.</summary>
+    /// <summary>Maps the items to menu nodes: an item with children becomes a submenu (its command is ignored), any
+    /// other a leaf.</summary>
     /// <param name="roots">The roots.</param>
     /// <returns>The nodes in order.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="roots"/> or an item is null.</exception>
-    /// <exception cref="ArgumentException">An item has an empty key or label, or two items share a key (Blazor needs unique
+    /// <exception cref="ArgumentException">An item has an empty key or label, or two items share a key (Blazor needs
+    /// unique
     /// <c>@key</c> values).</exception>
     internal static ImmutableArray<MenuNode> ToNodes(IReadOnlyList<MenuBarItem> roots)
     {
@@ -99,8 +108,10 @@ public partial class MenuBar
 
             // A submenu only opens: its own command, if any, never runs.
             nodes.Add(item.Children is { Count: > 0 } children
-                ? new MenuNode(item.Key, item.Label, MenuItemRole.Submenu, null, null, null, false, null, _Map(children, keys))
-                : new MenuNode(item.Key, item.Label, MenuItemRole.Item, item.CommandName, item.ParametersJson, item.Target, false, null, []));
+                ? new MenuNode(item.Key, item.Label, MenuItemRole.Submenu, null, null, null, false, null, _Map(children,
+                    keys))
+                : new MenuNode(item.Key, item.Label, MenuItemRole.Item, item.CommandName, item.ParametersJson, item
+                    .Target, false, null, []));
         }
 
         return nodes.MoveToImmutable();

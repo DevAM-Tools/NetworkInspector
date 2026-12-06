@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.UserSettings;
 
-/// <summary>The closed lists of the value rules: the language codes a language row offers and the native name of each code.</summary>
+/// <summary>The closed lists of the value rules: the language codes a language row offers and the native name of each
+/// code.</summary>
 public sealed class ValueRulesTests
 {
     #region Choices

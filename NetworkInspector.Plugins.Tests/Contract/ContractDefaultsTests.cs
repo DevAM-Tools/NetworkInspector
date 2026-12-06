@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// The contract itself: default lifecycle members, registrations that keep their delegates, plain record behavior, and the
+/// The contract itself: default lifecycle members, registrations that keep their delegates, plain record behavior, and
+/// the
 /// exact set of exported types.
 /// </summary>
 internal sealed class ContractDefaultsTests
@@ -44,7 +46,8 @@ internal sealed class ContractDefaultsTests
 
     #region Helpers
 
-    // Named methods instead of lambdas: the delegate parameters carry nullability attributes that a lambda cannot repeat.
+    // Named methods instead of lambdas: the delegate parameters carry nullability attributes that a lambda cannot
+    // repeat.
     private static bool _RefuseSource(SourceRequest request, [NotNullWhen(true)] out IFrameSource? source,
         [NotNullWhen(false)] out PluginError? error)
     {
@@ -148,7 +151,8 @@ internal sealed class ContractDefaultsTests
             "SourceCreate", "SourceRegistration", "SourceRequest", "StreamExporterCreate`1", "StreamExportRequest",
         ];
 
-        string[] exported = [.. typeof(IPlugin).Assembly.GetExportedTypes().Select(static type => type.Name).Order(StringComparer.Ordinal)];
+        string[] exported = [.. typeof(IPlugin).Assembly.GetExportedTypes().Select(static type => type.Name).Order(
+            StringComparer.Ordinal)];
 
         await Assert.That(exported).IsEquivalentTo(expected);
     }
@@ -178,8 +182,10 @@ internal sealed class ContractDefaultsTests
                 .Where(static name => name.StartsWith("NetworkInspector", StringComparison.Ordinal)),
         ];
 
-        // The contract exposes settings types (the builder registers settings, the context reads them), so it references the settings
-        // library and, through it, the limits library, and it stands on the generic plugin contract; nothing else of NetworkInspector.
+        // The contract exposes settings types (the builder registers settings, the context reads them), so it
+        // references the settings
+        // library and, through it, the limits library, and it stands on the generic plugin contract; nothing else of
+        // NetworkInspector.
         await Assert.That(references.All(static name => name is "NetworkInspector.Core" or "NetworkInspector.Values" or "NetworkInspector.Settings"
             or "NetworkInspector.Limits" or "NetworkInspector.Plugins.Abstractions")).IsTrue();
     }

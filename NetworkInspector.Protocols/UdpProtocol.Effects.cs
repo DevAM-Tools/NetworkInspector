@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -12,7 +13,8 @@ public sealed partial class UdpProtocol
     /// </summary>
     /// <remarks>
     /// A full stream table (<c>udp.max_tracked_streams</c>) is recorded as <see cref="LimitReached"/>, whose index is
-    /// <see cref="uint.MaxValue"/>: the tracker caps its entries at <see cref="int.MaxValue"/>, so that value is never a real
+    /// <see cref="uint.MaxValue"/>: the tracker caps its entries at <see cref="int.MaxValue"/>, so that value is never
+    /// a real
     /// stream index.
     /// </remarks>
     public readonly record struct StreamEffect(uint StreamIndex)
@@ -40,11 +42,15 @@ public sealed partial class UdpProtocol
     private readonly EffectStore<StreamEffect> _Effects = new();
 
     /// <summary>
-    /// First parse versus replay for this protocol (<see cref="IngestGate"/>). Only the ordered first-parse path, which the
-    /// session serializes under its parse lock, enters a scope; the outermost scope raises the watermark after the effect
+    /// First parse versus replay for this protocol (<see cref="IngestGate"/>). Only the ordered first-parse path, which
+    /// the
+    /// session serializes under its parse lock, enters a scope; the outermost scope raises the watermark after the
+    /// effect
     /// slots of that packet were written, so a reader that observes the raised watermark also observes the effects
-    /// (release/acquire). The protocol can be entered again while the same packet is still parsed (nested layers, for example
-    /// tunnels); only the outermost scope raises the watermark, otherwise a further layer of the same packet would look like a
+    /// (release/acquire). The protocol can be entered again while the same packet is still parsed (nested layers, for
+    /// example
+    /// tunnels); only the outermost scope raises the watermark, otherwise a further layer of the same packet would look
+    /// like a
     /// replay and find no recorded effect.
     /// </summary>
     private readonly IngestGate _Gate = new();

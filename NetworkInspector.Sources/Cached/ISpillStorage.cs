@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
@@ -25,9 +26,11 @@ internal interface ISpillStorage : IDisposable
     /// <returns>The non-negative byte offset at which <paramref name="sealedBlock"/> was stored.</returns>
     long AppendBlock(ReadOnlySpan<byte> sealedBlock);
 
-    /// <summary>Reads one sealed block positionally from <paramref name="fileOffset"/> into <paramref name="destination"/>. Thread-safe.</summary>
+    /// <summary>Reads one sealed block positionally from <paramref name="fileOffset"/> into
+    /// <paramref name="destination"/>. Thread-safe.</summary>
     /// <param name="fileOffset">Starting byte offset returned by <see cref="AppendBlock"/>.</param>
     /// <param name="destination">Exact-length destination buffer to fill.</param>
-    /// <returns><see langword="true"/> when all bytes were read; <see langword="false"/> if disposed or truncated.</returns>
+    /// <returns><see langword="true"/> when all bytes were read; <see langword="false"/> if disposed or
+    /// truncated.</returns>
     bool TryReadBlock(long fileOffset, Span<byte> destination);
 }

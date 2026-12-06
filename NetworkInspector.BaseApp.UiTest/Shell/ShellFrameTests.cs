@@ -1,9 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
 /// <summary>The shell regions, the collapsible page rail, the one scroll region, and the phone drawer.</summary>
-/// <remarks>Sync: the 744 px band, <c>.ni-rail</c>, and <c>[data-test=app-menu]</c> of NetworkInspector.BaseApp/Styles/shell.css.</remarks>
+/// <remarks>
+/// Sync: the 744 px band, <c>.ni-rail</c>, and <c>[data-test=app-menu]</c> of
+/// NetworkInspector.BaseApp/Styles/shell.css.
+/// </remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ShellFrameTests : JourneyTest
 {
@@ -30,7 +34,8 @@ public sealed class ShellFrameTests : JourneyTest
         await Page.Locator("[data-test=menu-collapse]").ClickAsync();
         await Assertions.Expect(Page.Locator(".ni-shell")).ToHaveAttributeAsync("data-menu-collapsed", "false");
 
-        // Only the page area scrolls: a long page (About with every license text open) moves under a still rail and status bar.
+        // Only the page area scrolls: a long page (About with every license text open) moves under a still rail and
+        // status bar.
         await Shells.OpenFromRailAsync(Page, "about");
         _ = await Page.Locator("details.ni-license-text").EvaluateAllAsync<int>("all => { all.forEach(d => d.open = true); return all.length; }");
         float railTop = (await Page.Locator(".ni-rail").BoundingBoxAsync())!.Y;
@@ -95,14 +100,17 @@ public sealed class ShellFrameTests : JourneyTest
     }
 }
 
-/// <summary>The page rail: every visible page and nothing else, in order with the base pages as the lower block and the Exit control
+/// <summary>The page rail: every visible page and nothing else, in order with the base pages as the lower block and the
+/// Exit control
 /// below them, the current mark, the plugin badge, Settings in one click, and a page added while running.</summary>
-/// <remarks>Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shell/PageRail.razor (.ni-menu-entry,
+/// <remarks>
+/// Sync: the class names and data-* hooks of NetworkInspector.BaseApp/Components/Shell/PageRail.razor (.ni-menu-entry,
 /// data-page, data-test=rail-base) and RailExit.razor (data-test=rail-exit).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with a plugin.
 public sealed class PageRailTests : JourneyTest
 {
-    /// <summary>The working pages of the sample with its plugin in rail order: Welcome and the sample's pages (its ungrouped pages, then
+    /// <summary>The working pages of the sample with its plugin in rail order: Welcome and the sample's pages (its
+    /// ungrouped pages, then
     /// its Demo group), then the plugin's page.</summary>
     private static readonly string[] _Working = ["welcome", "dashboard", "counter", "demo", "lists", "ten-lists", "gallery", "developer",
         "sample-plugin"];
@@ -122,13 +130,15 @@ public sealed class PageRailTests : JourneyTest
         await Shells.ExpandRailAsync(sample, Page);
         await Assertions.Expect(other.Locator(".ni-shell")).ToHaveAttributeAsync("data-menu-collapsed", "false");
 
-        // Every visible page and nothing else: the rail's entries against ui.pages; the base pages form the lower block.
+        // Every visible page and nothing else: the rail's entries against ui.pages; the base pages form the lower
+        // block.
         IReadOnlyList<string> order = await Shells.MenuIdsAsync(Page);
         string[] baseBlock = await Page.Locator(".ni-rail [data-test=rail-base] .ni-menu-entry").EvaluateAllAsync<string[]>("all => all.map(e => e.dataset.page)");
         int notPages = await Page.Locator(".ni-rail .ni-menu-entries > :not(.ni-menu-entry):not(.ni-rail-group)").CountAsync();
         IReadOnlyList<string> controls = await Shells.RailControlsAsync(Page);
         using JsonDocument listed = JsonDocument.Parse(await Shells.RunAsync(sample, "ui.pages"));
-        string[] pages = [.. listed.RootElement.GetProperty("pages").EnumerateArray().Select(static page => page.GetProperty("id").GetString()!)];
+        string[] pages = [.. listed.RootElement.GetProperty("pages").EnumerateArray().Select(static page => page.GetProperty(
+            "id").GetString()!)];
         string? current = await Shells.Entry(Page, "counter").GetAttributeAsync("aria-current");
         string badge = await Shells.Entry(Page, "sample-plugin").Locator(".ni-badge-plugin").InnerTextAsync();
 
@@ -155,12 +165,14 @@ public sealed class PageRailTests : JourneyTest
         await Assert.That(current).IsEqualTo("page");
         await Assert.That(badge).IsEqualTo("Sample plugin");
         await Assert.That(settingsCurrent).IsEqualTo("page");
-        await Assert.That(afterAdd).IsEquivalentTo(["welcome", "dashboard", "counter", "counter-2", .. _Working[3..], .. _Base], CollectionOrdering.Matching);
+        await Assert.That(afterAdd).IsEquivalentTo(["welcome", "dashboard", "counter", "counter-2", .. _Working[3..], .. _Base], CollectionOrdering
+            .Matching);
         await Assert.That(marker).IsEqualTo(1);
     }
 }
 
-/// <summary>An unknown page icon shows the neutral icon and becomes one Warning, whatever the number of windows and renders.</summary>
+/// <summary>An unknown page icon shows the neutral icon and becomes one Warning, whatever the number of windows and
+/// renders.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class MenuIconFallbackTests : JourneyTest
 {
@@ -184,7 +196,8 @@ public sealed class MenuIconFallbackTests : JourneyTest
     }
 }
 
-/// <summary>Rail entries are links: modified clicks open a new page natively at the page address (its deep link then makes the page
+/// <summary>Rail entries are links: modified clicks open a new page natively at the page address (its deep link then
+/// makes the page
 /// shared), a plain click navigates every window by command without a page load.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class MenuLinkTests : JourneyTest
@@ -204,9 +217,11 @@ public sealed class MenuLinkTests : JourneyTest
         string path = new Uri(Page.Url).AbsolutePath;
 
         // Modified clicks: the browser opens the page address in a new page.
-        IPage ctrl = await Context.RunAndWaitForPageAsync(() => Shells.Entry(Page, "jobs").ClickAsync(new() { Modifiers = [KeyboardModifier.Control] }));
+        IPage ctrl = await Context.RunAndWaitForPageAsync(() => Shells.Entry(Page, "jobs").ClickAsync(new() { Modifiers = [
+            KeyboardModifier.Control] }));
         await ctrl.WaitForURLAsync("**/jobs");
-        IPage shift = await Context.RunAndWaitForPageAsync(() => Shells.Entry(Page, "commands").ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] }));
+        IPage shift = await Context.RunAndWaitForPageAsync(() => Shells.Entry(Page, "commands").ClickAsync(new() { Modifiers = [
+            KeyboardModifier.Shift] }));
         await shift.WaitForURLAsync("**/commands");
 
         await Assert.That(path).IsEqualTo("/messages");

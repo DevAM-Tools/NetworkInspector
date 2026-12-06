@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
 /// <summary>
 /// Unit and integration tests for cross-platform <c>any</c> multi-interface capture, error precedence, and 64-bit
-/// kernel ring-buffer tapering in <see cref="LiveSource"/>. Executes strictly in-memory against <see cref="FakePcapNative"/>.
+/// kernel ring-buffer tapering in <see cref="LiveSource"/>. Executes strictly in-memory against
+/// <see cref="FakePcapNative"/>.
 /// </summary>
 public sealed class LiveAnyCaptureTests
 {
@@ -64,29 +66,37 @@ public sealed class LiveAnyCaptureTests
             SupportsNanoPrecision = true,
         };
 
-        // 4 adapters: eth0 (Up, Ethernet), lo0 (Loopback, DLT_NULL=0), eth1 (Down), usb0 (Up, Activate fails with control chars).
-        native.Devices.Add(new NativePcapDevice("eth0", "Ethernet NIC", InterfaceDiscovery.PcapIfUp, [new NativePcapAddress("192.0.2.10", null)]));
-        native.Devices.Add(new NativePcapDevice("lo0", "Loopback", InterfaceDiscovery.PcapIfLoopback, [new NativePcapAddress("127.0.0.1", null)]));
+        // 4 adapters: eth0 (Up, Ethernet), lo0 (Loopback, DLT_NULL=0), eth1 (Down), usb0 (Up, Activate fails with
+        // control chars).
+        native.Devices.Add(new NativePcapDevice("eth0", "Ethernet NIC", InterfaceDiscovery.PcapIfUp, [new NativePcapAddress("192.0.2.10",
+            null)]));
+        native.Devices.Add(new NativePcapDevice("lo0", "Loopback", InterfaceDiscovery.PcapIfLoopback, [new NativePcapAddress("127.0.0.1",
+            null)]));
         native.Devices.Add(new NativePcapDevice("eth1", "Down NIC", 0u, []));
         native.Devices.Add(new NativePcapDevice("usb0", "Faulty USB NIC", InterfaceDiscovery.PcapIfUp, []));
 
         FakeDeviceBehavior eth0 = native.ConfigureDevice("eth0");
         eth0.DataLinkValue = 1; // DLT_EN10MB -> LinkType.Ethernet
-        // eth0 starts idle (0 timeout) on its first poll so lo0 must not starve behind it, then yields two frames and EOF.
+        // eth0 starts idle (0 timeout) on its first poll so lo0 must not starve behind it, then yields two frames and
+        // EOF.
         eth0.Steps.Enqueue(new FakePacketStep(0, StatsAfter: new NativePcapStats(10, 4_294_967_290u, 2u)));
         byte[] ethPayload1 = _EthernetUdpPacket(53);
         byte[] ethPayload2 = _EthernetUdpPacket(5353);
-        eth0.Steps.Enqueue(new FakePacketStep(1, FakePcapNative.LinuxHeader(1_700_000_001, 100, (uint)ethPayload1.Length), ethPayload1,
+        eth0.Steps.Enqueue(new FakePacketStep(1, FakePcapNative.LinuxHeader(1_700_000_001, 100, (uint)ethPayload1
+            .Length), ethPayload1,
             StatsAfter: new NativePcapStats(11, 10u, 5u))); // 32-bit wrap: +16 drops -> 4_294_967_306
-        eth0.Steps.Enqueue(new FakePacketStep(1, FakePcapNative.LinuxHeader(1_700_000_003, 300, (uint)ethPayload2.Length), ethPayload2));
+        eth0.Steps.Enqueue(new FakePacketStep(1, FakePcapNative.LinuxHeader(1_700_000_003, 300, (uint)ethPayload2
+            .Length), ethPayload2));
         eth0.Steps.Enqueue(new FakePacketStep(-2));
 
         FakeDeviceBehavior lo0 = native.ConfigureDevice("lo0");
         lo0.DataLinkValue = 0; // DLT_NULL -> LinkType.Null
         byte[] loPayload = _LoopbackUdpPacket(8053);
-        lo0.Steps.Enqueue(new FakePacketStep(1, FakePcapNative.LinuxHeader(1_700_000_002, 200, (uint)loPayload.Length), loPayload,
+        lo0.Steps.Enqueue(new FakePacketStep(1, FakePcapNative.LinuxHeader(1_700_000_002, 200, (uint)loPayload.Length),
+            loPayload,
             StatsAfter: new NativePcapStats(5, 7u, 3u)));
-        // lo0 disconnects mid-capture with PCAP_ERROR (-1) carrying control characters; Tolerant mode must keep eth0 running.
+        // lo0 disconnects mid-capture with PCAP_ERROR (-1) carrying control characters; Tolerant mode must keep eth0
+        // running.
         lo0.Steps.Enqueue(new FakePacketStep(-1, ErrorMessage: "adapter\r\n\u001bremoved"));
 
         FakeDeviceBehavior usb0 = native.ConfigureDevice("usb0");
@@ -98,7 +108,8 @@ public sealed class LiveAnyCaptureTests
             CaptureFilter = "udp",
             ErrorTolerance = ErrorToleranceMode.Tolerant,
         };
-        bool opened = LiveSource.TryOpenCore("any", native, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? source, out LiveCaptureError? err, options);
+        bool opened = LiveSource.TryOpenCore("any", native, EmptyOsNetworkInterfaceProvider.Instance,
+            out LiveSource? source, out LiveCaptureError? err, options);
         await Assert.That(opened).IsTrue().Because(err?.Message ?? string.Empty);
         await Assert.That(err).IsNull();
 
@@ -132,7 +143,8 @@ public sealed class LiveAnyCaptureTests
 
             exporter.OnFinish();
 
-            // lo0 delivered immediately despite eth0's initial timeout, and eth0 delivered its 2nd frame after lo0 disconnected!
+            // lo0 delivered immediately despite eth0's initial timeout, and eth0 delivered its 2nd frame after lo0
+            // disconnected!
             await Assert.That(captured.Count).IsEqualTo(3);
             await Assert.That(captured[0].LinkType).IsEqualTo(LinkType.Null);
             await Assert.That(captured[1].LinkType).IsEqualTo(LinkType.Ethernet);
@@ -152,7 +164,8 @@ public sealed class LiveAnyCaptureTests
         await Assert.That(eth0.ClosedCount).IsEqualTo(1);
         await Assert.That(lo0.ClosedCount).IsEqualTo(1);
 
-        // Verify PCAPNG round-trip preserves both distinct Interface Description Blocks and their link types + filter metadata.
+        // Verify PCAPNG round-trip preserves both distinct Interface Description Blocks and their link types + filter
+        // metadata.
         using (PcapngSource reader = PcapngSource.FromData(pcapngStream.ToArray()))
         {
             FrameInterfaceRegistry verifyReg = new();
@@ -172,7 +185,8 @@ public sealed class LiveAnyCaptureTests
             await Assert.That(ethInfo!.Properties[PcapInterfacePropertyKeys.Filter]).IsEqualTo("udp");
         }
 
-        // Also verify Linux native "any" device preference (when pcap_findalldevs exposes "any" directly, opens that single handle).
+        // Also verify Linux native "any" device preference (when pcap_findalldevs exposes "any" directly, opens that
+        // single handle).
         using FakePcapNative linuxNative = new();
         linuxNative.Devices.Add(new NativePcapDevice("any", "Pseudo-device that captures on all interfaces", InterfaceDiscovery.PcapIfUp, []));
         linuxNative.Devices.Add(new NativePcapDevice("eth0", "Ethernet", InterfaceDiscovery.PcapIfUp, []));
@@ -180,7 +194,8 @@ public sealed class LiveAnyCaptureTests
         nativeAny.DataLinkValue = 276; // DLT_LINUX_SLL2
         nativeAny.Steps.Enqueue(new FakePacketStep(-2));
 
-        bool linuxOpened = LiveSource.TryOpenCore("ANY", linuxNative, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? linuxSource, out _);
+        bool linuxOpened = LiveSource.TryOpenCore("ANY", linuxNative, EmptyOsNetworkInterfaceProvider.Instance,
+            out LiveSource? linuxSource, out _);
         using (linuxSource)
         {
             await Assert.That(linuxOpened).IsTrue();
@@ -199,7 +214,8 @@ public sealed class LiveAnyCaptureTests
         // 1. DriverNotInstalled when runtime is unavailable.
         using (FakePcapNative unavailable = new() { IsAvailable = false, UnavailableReason = "Npcap missing" })
         {
-            bool ok = LiveSource.TryOpenCore("any", unavailable, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src, out LiveCaptureError? err);
+            bool ok = LiveSource.TryOpenCore("any", unavailable, EmptyOsNetworkInterfaceProvider.Instance,
+                out LiveSource? src, out LiveCaptureError? err);
             await Assert.That(ok).IsFalse();
             await Assert.That(src).IsNull();
             await Assert.That(err!.Value.Code).IsEqualTo(LiveCaptureErrorCode.DriverNotInstalled);
@@ -213,7 +229,8 @@ public sealed class LiveAnyCaptureTests
             badFilter.ConfigureDevice("eth0").FilterError = "syntax error";
             badFilter.ConfigureDevice("lo0").FilterError = "syntax error";
 
-            bool ok = LiveSource.TryOpenCore("any", badFilter, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src, out LiveCaptureError? err,
+            bool ok = LiveSource.TryOpenCore("any", badFilter, EmptyOsNetworkInterfaceProvider.Instance,
+                out LiveSource? src, out LiveCaptureError? err,
                 new LiveSourceOptions { CaptureFilter = "not valid bpf" });
             await Assert.That(ok).IsFalse();
             await Assert.That(src).IsNull();
@@ -229,7 +246,8 @@ public sealed class LiveAnyCaptureTests
             noPerm.ConfigureDevice("usb0").ActivateResult = -1;
             noPerm.ConfigureDevice("eth0").ActivateResult = -8; // PCAP_ERROR_PERM_DENIED
 
-            bool ok = LiveSource.TryOpenCore("any", noPerm, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src, out LiveCaptureError? err);
+            bool ok = LiveSource.TryOpenCore("any", noPerm, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src,
+                out LiveCaptureError? err);
             await Assert.That(ok).IsFalse();
             await Assert.That(src).IsNull();
             await Assert.That(err!.Value.Code).IsEqualTo(LiveCaptureErrorCode.PermissionDenied);
@@ -240,7 +258,8 @@ public sealed class LiveAnyCaptureTests
         using (FakePcapNative allDown = new())
         {
             allDown.Devices.Add(new NativePcapDevice("eth0", null, 0u, []));
-            bool ok = LiveSource.TryOpenCore("any", allDown, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src, out LiveCaptureError? err);
+            bool ok = LiveSource.TryOpenCore("any", allDown, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src,
+                out LiveCaptureError? err);
             await Assert.That(ok).IsFalse();
             await Assert.That(src).IsNull();
             await Assert.That(err!.Value.Code).IsEqualTo(LiveCaptureErrorCode.InterfaceNotFound);
@@ -254,7 +273,8 @@ public sealed class LiveAnyCaptureTests
             actFail.ConfigureDevice("eth0").ActivateResult = -1;
             actFail.ConfigureDevice("eth0").ActivateError = "adapter busy";
 
-            bool ok = LiveSource.TryOpenCore("any", actFail, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src, out LiveCaptureError? err);
+            bool ok = LiveSource.TryOpenCore("any", actFail, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src,
+                out LiveCaptureError? err);
             await Assert.That(ok).IsFalse();
             await Assert.That(src).IsNull();
             await Assert.That(err!.Value.Code).IsEqualTo(LiveCaptureErrorCode.ActivationFailed);
@@ -289,7 +309,8 @@ public sealed class LiveAnyCaptureTests
                 native.ConfigureDevice(name).Steps.Enqueue(new FakePacketStep(-2));
             }
 
-            bool ok = LiveSource.TryOpenCore("any", native, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src, out LiveCaptureError? err);
+            bool ok = LiveSource.TryOpenCore("any", native, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? src,
+                out LiveCaptureError? err);
             using (src)
             {
                 await Assert.That(ok).IsTrue().Because(err?.Message ?? string.Empty);
@@ -305,7 +326,8 @@ public sealed class LiveAnyCaptureTests
             }
         }
 
-        // 2. 64-bit arithmetic without 32-bit signed overflow: B = 1536 MiB across N = 2 -> 1 GiB (1_073_741_824 B) per handle.
+        // 2. 64-bit arithmetic without 32-bit signed overflow: B = 1536 MiB across N = 2 ->
+        // 1 GiB (1_073_741_824 B) per handle.
         using (FakePcapNative highBuf = new())
         {
             highBuf.Devices.Add(new NativePcapDevice("eth0", null, InterfaceDiscovery.PcapIfUp, []));
@@ -314,7 +336,8 @@ public sealed class LiveAnyCaptureTests
             {
                 KernelBufferSize = LimitValue.Of(1536L * 1024 * 1024),
             };
-            bool highOk = LiveSource.TryOpenCore("any", highBuf, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? highSrc, out _, highOpts);
+            bool highOk = LiveSource.TryOpenCore("any", highBuf, EmptyOsNetworkInterfaceProvider.Instance,
+                out LiveSource? highSrc, out _, highOpts);
             using (highSrc)
             {
                 await Assert.That(highOk).IsTrue();
@@ -323,7 +346,8 @@ public sealed class LiveAnyCaptureTests
             }
         }
 
-        // 3. B = 1 MiB across N = 4 -> floor(2 MiB / 5) = 419,430 B < 1 MiB -> LimitExceeded naming live.kernelBufferSize.
+        // 3. B = 1 MiB across N = 4 -> floor(2 MiB / 5) = 419,430 B < 1 MiB ->
+        // LimitExceeded naming live.kernelBufferSize.
         using (FakePcapNative tooSmall = new())
         {
             for (int i = 0; i < 4; i++)
@@ -358,7 +382,8 @@ public sealed class LiveAnyCaptureTests
             {
                 KernelBufferSize = LimitValue.Off,
             };
-            bool offOk = LiveSource.TryOpenCore("any", offBuf, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? offSrc, out _, offOpts);
+            bool offOk = LiveSource.TryOpenCore("any", offBuf, EmptyOsNetworkInterfaceProvider.Instance,
+                out LiveSource? offSrc, out _, offOpts);
             using (offSrc)
             {
                 await Assert.That(offOk).IsTrue();
@@ -367,7 +392,8 @@ public sealed class LiveAnyCaptureTests
             }
         }
 
-        // 5. 15 silent adapters + 1 active adapter delivering 10 small frames allocate at most one shared 64 KiB frame slab (0 idle slab bytes).
+        // 5. 15 silent adapters + 1 active adapter delivering 10 small frames allocate at most one shared 64 KiB frame
+        // slab (0 idle slab bytes).
         using (FakePcapNative sparse = new())
         {
             byte[] smallPayload = _EthernetUdpPacket(53);
@@ -391,7 +417,8 @@ public sealed class LiveAnyCaptureTests
                 MaxFrames = 10,
                 FrameSlabSize = 65_536,
             };
-            bool sparseOk = LiveSource.TryOpenCore("any", sparse, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? sparseSrc, out _, slabOpts);
+            bool sparseOk = LiveSource.TryOpenCore("any", sparse, EmptyOsNetworkInterfaceProvider.Instance,
+                out LiveSource? sparseSrc, out _, slabOpts);
             await Assert.That(sparseOk).IsTrue();
 
             long beforeOpenRead = GC.GetAllocatedBytesForCurrentThread();
@@ -415,27 +442,33 @@ public sealed class LiveAnyCaptureTests
 
     /// <summary>
     /// Exercises parameter guards, exact 1 MiB / <see cref="int.MaxValue"/> buffer boundaries, filter-length limit,
-    /// missing <c>pcap_setnonblock</c> fallback, <c>Create</c> failure warnings, <see cref="ErrorToleranceMode.Strict"/>
+    /// missing <c>pcap_setnonblock</c> fallback, <c>Create</c> failure warnings,
+    /// <see cref="ErrorToleranceMode.Strict"/>
     /// multi-slot stop, and idle multi-handle cancellation / concurrent disposal.
     /// </summary>
     [Test]
     public async Task AnyCaptureCoversBufferGuardsStrictModeNonBlockFallbackFilterLimitAndConcurrentMultiHandleStop()
     {
-        // 1. TryComputePerHandleBufferSize parameter guard, exact 1 MiB floor, 1 byte below floor, and int.MaxValue overflow safety.
-        await Assert.That(() => LiveSource.TryComputePerHandleBufferSize(LiveLimits.KernelBufferSize.DefaultValue, 0, out _, out _))
+        // 1. TryComputePerHandleBufferSize parameter guard, exact 1 MiB floor, 1 byte below floor, and int.MaxValue
+        // overflow safety.
+        await Assert.That(() => LiveSource.TryComputePerHandleBufferSize(LiveLimits.KernelBufferSize.DefaultValue, 0,
+            out _, out _))
             .Throws<ArgumentOutOfRangeException>();
 
-        bool atFloor = LiveSource.TryComputePerHandleBufferSize(LimitValue.Of(1_572_864L), 2, out int floorBytes, out LiveCaptureError? floorErr);
+        bool atFloor = LiveSource.TryComputePerHandleBufferSize(LimitValue.Of(1_572_864L), 2, out int floorBytes,
+            out LiveCaptureError? floorErr);
         await Assert.That(atFloor).IsTrue();
         await Assert.That(floorBytes).IsEqualTo(1_048_576);
         await Assert.That(floorErr).IsNull();
 
-        bool belowFloor = LiveSource.TryComputePerHandleBufferSize(LimitValue.Of(1_572_863L), 2, out int belowBytes, out LiveCaptureError? belowErr);
+        bool belowFloor = LiveSource.TryComputePerHandleBufferSize(LimitValue.Of(1_572_863L), 2, out int belowBytes,
+            out LiveCaptureError? belowErr);
         await Assert.That(belowFloor).IsFalse();
         await Assert.That(belowBytes).IsEqualTo(0);
         await Assert.That(belowErr!.Value.Code).IsEqualTo(LiveCaptureErrorCode.LimitExceeded);
 
-        bool maxCeiling = LiveSource.TryComputePerHandleBufferSize(LimitValue.Of(int.MaxValue), 2, out int maxBytes, out _);
+        bool maxCeiling = LiveSource.TryComputePerHandleBufferSize(LimitValue.Of(int.MaxValue), 2, out int maxBytes,
+            out _);
         await Assert.That(maxCeiling).IsTrue();
         await Assert.That(maxBytes).IsEqualTo((int)((2L * int.MaxValue) / 3L));
 
@@ -461,7 +494,8 @@ public sealed class LiveAnyCaptureTests
             await Assert.That(filterLimitNative.CloseCount).IsEqualTo(0);
         }
 
-        // 3. Create failure warning + SupportsNonBlock = false fallback + explicit UiName + Strict mode stopping on first slot fault.
+        // 3. Create failure warning + SupportsNonBlock = false fallback + explicit UiName + Strict mode stopping on
+        // first slot fault.
         using (FakePcapNative strictNative = new() { SupportsNonBlock = false })
         {
             strictNative.Devices.Add(new NativePcapDevice("bad0", "Broken", InterfaceDiscovery.PcapIfUp, []));
@@ -501,7 +535,8 @@ public sealed class LiveAnyCaptureTests
             }
         }
 
-        // 4. Multi-handle idle sweep wakes promptly on CancellationToken and closes all handles without overlapping active calls.
+        // 4. Multi-handle idle sweep wakes promptly on CancellationToken and closes all handles without overlapping
+        // active calls.
         using (FakePcapNative idleNative = new())
         {
             idleNative.Devices.Add(new NativePcapDevice("eth0", null, InterfaceDiscovery.PcapIfUp, []));
@@ -509,7 +544,8 @@ public sealed class LiveAnyCaptureTests
             idleNative.ConfigureDevice("eth0").TimeoutWhenEmpty = true;
             idleNative.ConfigureDevice("eth1").TimeoutWhenEmpty = true;
 
-            bool opened = LiveSource.TryOpenCore("any", idleNative, EmptyOsNetworkInterfaceProvider.Instance, out LiveSource? idleSrc, out _);
+            bool opened = LiveSource.TryOpenCore("any", idleNative, EmptyOsNetworkInterfaceProvider.Instance,
+                out LiveSource? idleSrc, out _);
             await Assert.That(opened).IsTrue();
             using (LiveSource live = idleSrc!)
             {

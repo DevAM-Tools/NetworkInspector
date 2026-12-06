@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
 /// <summary>
-/// Tests for how <see cref="PbfExporter"/> accounts for a block whose field tree was cut at the maximum nesting depth when
+/// Tests for how <see cref="PbfExporter"/> accounts for a block whose field tree was cut at the maximum nesting depth
+/// when
 /// the error tolerance is Strict: the block is dropped, and the counters and the trailer must say so.
 /// </summary>
 internal sealed class PbfExporterTruncationTests
@@ -39,7 +41,8 @@ internal sealed class PbfExporterTruncationTests
     [Test]
     public async Task TheTruncationEventNamesTheFirstPacketOfTheBlock()
     {
-        // Two blocks of two packets: the first block is shallow, the second one holds the packets that exceed the nesting depth.
+        // Two blocks of two packets: the first block is shallow, the second one holds the packets that exceed the
+        // nesting depth.
         Packet[] packets =
         [
             PbfInternalTests.CreateDeepPacket(2),

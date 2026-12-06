@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -26,7 +27,8 @@ namespace NetworkInspector.FrameBuilder;
 /// payload memory must remain valid until the surrounding frame has been
 /// emitted.</para>
 /// </remarks>
-public readonly struct PduTransportMultiLayer : IFixPhaseParticipant, IStatelessLayer, IPayloadLayer, IPseudoHeaderIndependent
+public readonly struct PduTransportMultiLayer : IFixPhaseParticipant, IStatelessLayer, IPayloadLayer,
+    IPseudoHeaderIndependent
 {
     #region Slot configuration
 
@@ -139,8 +141,10 @@ public readonly struct PduTransportMultiLayer : IFixPhaseParticipant, IStateless
     /// <summary>Returns the PDU ID of the slot at <paramref name="index"/>.</summary>
     /// <param name="index">Zero-based slot index in wire order, below <see cref="SlotCount"/>.</param>
     /// <returns>The PDU identifier the slot writes.</returns>
-    /// <exception cref="IndexOutOfRangeException"><paramref name="index"/> is negative or not below <see cref="SlotCount"/>.</exception>
-    /// <exception cref="NullReferenceException">The layer is <c>default(PduTransportMultiLayer)</c> and has no slots.</exception>
+    /// <exception cref="IndexOutOfRangeException"><paramref name="index"/> is negative or not below
+    /// <see cref="SlotCount"/>.</exception>
+    /// <exception cref="NullReferenceException">The layer is <c>default(PduTransportMultiLayer)</c> and has no
+    /// slots.</exception>
     public uint GetSlotPduId(int index) => _Slots[index].PduId;
 
     #endregion
@@ -182,7 +186,8 @@ public readonly struct PduTransportMultiLayer : IFixPhaseParticipant, IStateless
         }
     }
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length;
@@ -195,7 +200,8 @@ public readonly struct PduTransportMultiLayer : IFixPhaseParticipant, IStateless
     /// Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         if (phase == FixPhase.Length && _Slots is null)
         {

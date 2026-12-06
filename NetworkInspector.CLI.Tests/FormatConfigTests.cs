@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary>Format specs resolved through the plugin registry: packet formats for export, frame formats for convert.</summary>
+/// <summary>Format specs resolved through the plugin registry: packet formats for export, frame formats for
+/// convert.</summary>
 internal sealed class FormatConfigTests
 {
     #region Helpers
@@ -21,7 +23,8 @@ internal sealed class FormatConfigTests
         using CliSandbox sandbox = new();
         FrameFormatConfig config = FrameFormatConfig.Parse("FrameDataset", registry.Registry);
         string path = sandbox.Combine("dataset");
-        bool created = config.TryCreate(path, stack.Stack, stack.Stack.Settings.GetLimit, static _ => { }, out _, out _, CancellationToken.None);
+        bool created = config.TryCreate(path, stack.Stack, stack.Stack.Settings.GetLimit, static _ => { }, out _, out _,
+            CancellationToken.None);
         await Assert.That(config.IsDirectoryOutput).IsTrue();
         await Assert.That(created).IsTrue();
         await Assert.That(File.ReadAllBytes(Path.Combine(path, "frames.bin"))).IsEquivalentTo(new byte[] { 42 });
@@ -91,7 +94,8 @@ internal sealed class FormatConfigTests
     {
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => PacketFormatConfig.FromExtension(".blf", registry.Registry));
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => PacketFormatConfig.FromExtension(".blf",
+            registry.Registry));
 
         await Assert.That(exception.Message).Contains("Cannot auto-detect export format from extension '.blf'.");
         await Assert.That(exception.Message).Contains("CSV (.csv)");
@@ -103,8 +107,10 @@ internal sealed class FormatConfigTests
     {
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
-        ArgumentException unknown = Assert.Throws<ArgumentException>(() => PacketFormatConfig.Parse("xml", registry.Registry));
-        ArgumentException frames = Assert.Throws<ArgumentException>(() => PacketFormatConfig.Parse("blf", registry.Registry));
+        ArgumentException unknown = Assert.Throws<ArgumentException>(() => PacketFormatConfig.Parse("xml", registry
+            .Registry));
+        ArgumentException frames = Assert.Throws<ArgumentException>(() => PacketFormatConfig.Parse("blf", registry
+            .Registry));
 
         await Assert.That(unknown.Message).StartsWith("Unknown format 'xml'.");
         await Assert.That(frames.Message).IsEqualTo("Format 'BLF' writes frames; use 'ni convert'.");
@@ -115,7 +121,8 @@ internal sealed class FormatConfigTests
     {
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
         using FrameBuilderStack stack = new();
-        string path = Path.Combine(TestRunTemp.Root, "ni-format-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".json");
+        string path = Path.Combine(TestRunTemp.Root, "ni-format-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)
+            + ".json");
         PacketFormatConfig weird = PacketFormatConfig.Parse("json:style=weird", registry.Registry);
         PacketFormatConfig unknown = PacketFormatConfig.Parse("json:colour=red", registry.Registry);
 
@@ -133,7 +140,8 @@ internal sealed class FormatConfigTests
     }
 
     /// <summary>
-    /// A storage version outside the six is an option problem of the create step: the enum setting names the allowed values and the
+    /// A storage version outside the six is an option problem of the create step: the enum setting names the allowed
+    /// values and the
     /// DuckDB file is not created. A defined text creates the exporter (the file appears with the first packet).
     /// </summary>
     [Test]
@@ -141,7 +149,8 @@ internal sealed class FormatConfigTests
     {
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
         using FrameBuilderStack stack = new();
-        string path = Path.Combine(TestRunTemp.Root, "ni-format-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".duckdb");
+        string path = Path.Combine(TestRunTemp.Root, "ni-format-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)
+            + ".duckdb");
         PacketFormatConfig bad = PacketFormatConfig.Parse("duckdb:storageVersion=v9", registry.Registry);
         PacketFormatConfig good = PacketFormatConfig.Parse("duckdb:storageVersion=v1.2.0", registry.Registry);
 
@@ -159,13 +168,16 @@ internal sealed class FormatConfigTests
     }
 
     /// <summary>
-    /// A codec or level outside the registered ones is an option problem of the create step: the enum setting names the allowed
-    /// values and no dataset directory is created. Defined values create the exporter (the directory appears with the first packet).
+    /// A codec or level outside the registered ones is an option problem of the create step: the enum setting names the
+    /// allowed
+    /// values and no dataset directory is created. Defined values create the exporter (the directory appears with the
+    /// first packet).
     /// </summary>
     [Test]
     [Arguments("parquet:compression=lzma", "compression: allowed: none, snappy, gzip, brotli, lz4, zstd")]
     [Arguments("parquet:compressionLevel=max", "compressionLevel: allowed: fastest, optimal, smallest")]
-    public async Task AnUnknownParquetCodecOrLevelIsRefusedWithTheAllowedValuesAndNoDirectory(string spec, string message)
+    public async Task AnUnknownParquetCodecOrLevelIsRefusedWithTheAllowedValuesAndNoDirectory(string spec,
+        string message)
     {
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
         using FrameBuilderStack stack = new();
@@ -227,7 +239,8 @@ internal sealed class FormatConfigTests
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
         using FrameBuilderStack stack = new();
         FrameFormatConfig config = FrameFormatConfig.Parse("blf:compression=ultra", registry.Registry);
-        string path = Path.Combine(TestRunTemp.Root, "ni-format-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".blf");
+        string path = Path.Combine(TestRunTemp.Root, "ni-format-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)
+            + ".blf");
 
         bool created = config.TryCreate(path, stack.Stack, stack.Stack.Settings.GetLimit, static _ => { },
             out _, out PluginError? error, CancellationToken.None);
@@ -237,8 +250,10 @@ internal sealed class FormatConfigTests
     }
 
     /// <summary>
-    /// The additional buffers are packet content, so a frame format (which writes frames and nothing else) has no such option: the
-    /// option is refused as an unknown option with the list of the options the format does have, and no file is created.
+    /// The additional buffers are packet content, so a frame format (which writes frames and nothing else) has no such
+    /// option: the
+    /// option is refused as an unknown option with the list of the options the format does have, and no file is
+    /// created.
     /// </summary>
     [Test]
     [Arguments("pcapng:buffers=true", ".pcapng")]
@@ -250,7 +265,8 @@ internal sealed class FormatConfigTests
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
         using FrameBuilderStack stack = new();
         FrameFormatConfig config = FrameFormatConfig.Parse(spec, registry.Registry);
-        string path = Path.Combine(TestRunTemp.Root, "ni-format-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + extension);
+        string path = Path.Combine(TestRunTemp.Root, "ni-format-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)
+            + extension);
 
         bool created = config.TryCreate(path, stack.Stack, stack.Stack.Settings.GetLimit, static _ => { },
             out _, out PluginError? error, CancellationToken.None);
@@ -282,8 +298,10 @@ internal sealed class FormatConfigTests
     {
         using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
-        ArgumentException unknown = Assert.Throws<ArgumentException>(() => FrameFormatConfig.Parse("xml", registry.Registry));
-        ArgumentException packets = Assert.Throws<ArgumentException>(() => FrameFormatConfig.Parse("csv", registry.Registry));
+        ArgumentException unknown = Assert.Throws<ArgumentException>(() => FrameFormatConfig.Parse("xml", registry
+            .Registry));
+        ArgumentException packets = Assert.Throws<ArgumentException>(() => FrameFormatConfig.Parse("csv", registry
+            .Registry));
 
         await Assert.That(unknown.Message).StartsWith("Unknown format 'xml'.");
         await Assert.That(packets.Message).IsEqualTo("Format 'CSV' writes packets; use 'ni export'.");
@@ -325,7 +343,8 @@ public sealed class FrameDatasetProbe : IPlugin, IFrameListener
         builder.AddFrameExporter(new ExporterRegistration<IFrameListener>("FrameDataset", UiName, "Writes named entries.",
             string.Empty, static _ => { }, ExporterCreation.ForStreams<IFrameListener>(_Create)));
 
-    private bool _Create(StreamExportRequest request, [NotNullWhen(true)] out IFrameListener? listener, [NotNullWhen(false)] out PluginError? error)
+    private bool _Create(StreamExportRequest request, [NotNullWhen(true)] out IFrameListener? listener, [NotNullWhen(
+        false)] out PluginError? error)
     {
         if (!ExportEntryName.TryCreate("frames.bin", out ExportEntryName name, out string? problem)
             || !request.Target.TryOpenWrite(name, out Stream? stream, out problem))

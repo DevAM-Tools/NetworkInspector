@@ -1,11 +1,13 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
 
 /// <summary>
 /// Classifies the type of an ASC file line for efficient dispatch. Produced by <see cref="AscLineClassifier"/> from the
 /// line prefix only (no full parse). Only the frame-producing members (CAN, CAN FD, CAN XL, error and overload frames,
-/// LIN message, FlexRay message, Ethernet packet) become frames; every other member is skipped by the sources, although a
+/// LIN message, FlexRay message, Ethernet packet) become frames; every other member is skipped by the sources, although
+/// a
 /// timestamped one still advances a relative clock.
 /// </summary>
 internal enum AscLineType : byte
@@ -37,10 +39,12 @@ internal enum AscLineType : byte
     /// <summary>CAN XL message. The token after the timestamp is <c>CANXL</c>.</summary>
     CanXlMessage,
 
-    /// <summary>CAN error frame: <c>&lt;channel&gt; ErrorFrame</c> after the timestamp (the keyword is the second token).</summary>
+    /// <summary>CAN error frame: <c>&lt;channel&gt; ErrorFrame</c> after the timestamp (the keyword is the second
+    /// token).</summary>
     CanErrorFrame,
 
-    /// <summary>CAN overload frame: <c>&lt;channel&gt; OverloadFrame</c> after the timestamp (the keyword is the second token).</summary>
+    /// <summary>CAN overload frame: <c>&lt;channel&gt; OverloadFrame</c> after the timestamp (the keyword is the second
+    /// token).</summary>
     CanOverloadFrame,
 
     /// <summary>CAN bus statistics event.</summary>
@@ -56,12 +60,14 @@ internal enum AscLineType : byte
     LinMessage,
 
     /// <summary>
-    /// LIN sleep or wakeup event: a LIN channel line where the token one or two places after the channel token starts with <c>sleep</c> or <c>wakeup</c>.
+    /// LIN sleep or wakeup event: a LIN channel line where the token one or two places after the channel token starts
+    /// with <c>sleep</c> or <c>wakeup</c>.
     /// Not a frame.
     /// </summary>
     LinEvent,
 
-    /// <summary>FlexRay message: <c>Fr</c> prefix followed by <c>RMSG</c>, <c>PDU</c>, or the numeric channel of the old format.</summary>
+    /// <summary>FlexRay message: <c>Fr</c> prefix followed by <c>RMSG</c>, <c>PDU</c>, or the numeric channel of the
+    /// old format.</summary>
     FlexRayMessage,
 
     /// <summary>
@@ -71,7 +77,8 @@ internal enum AscLineType : byte
     FlexRayStartCycle,
 
     /// <summary>
-    /// Ethernet packet. <c>ETH</c> or <c>AFDX</c> plus channel and direction <c>Rx</c>, <c>Tx</c>, <c>TxRq</c>, or <c>TxFwd</c>.
+    /// Ethernet packet. <c>ETH</c> or <c>AFDX</c> plus channel and direction <c>Rx</c>, <c>Tx</c>, <c>TxRq</c>, or
+    /// <c>TxFwd</c>.
     /// Status lines are not packets.
     /// </summary>
     EthernetPacket,

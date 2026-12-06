@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -30,11 +31,13 @@ public readonly struct DtlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, 
 {
     #region Records
 
-    /// <summary>The complete DTLS record (header and body) this layer writes verbatim; caller-supplied or factory-owned.</summary>
+    /// <summary>The complete DTLS record (header and body) this layer writes verbatim; caller-supplied or
+    /// factory-owned.</summary>
     private readonly ReadOnlyMemory<byte> _Record;
 
     /// <summary>Creates a <see cref="DtlsRecordLayer"/> from pre-built record bytes.</summary>
-    /// <param name="record">Complete record bytes; referenced, not copied, so the caller must not change them while frames are built.</param>
+    /// <param name="record">Complete record bytes; referenced, not copied, so the caller must not change them while
+    /// frames are built.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public DtlsRecordLayer(ReadOnlyMemory<byte> record)
     {
@@ -102,7 +105,8 @@ public readonly struct DtlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, 
     /// <param name="sequenceNumber48">48-bit sequence number.</param>
     /// <param name="body">Record body bytes.</param>
     /// <returns>13 + the body length.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The body exceeds 65535 bytes or the sequence number 48 bits.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The body exceeds 65535 bytes or the sequence number 48
+    /// bits.</exception>
     private static int _RecordLength(ulong sequenceNumber48, ReadOnlySpan<byte> body)
     {
         // RFC 6347 §4.1: uint16 length and uint48 sequence_number; larger values would wrap or be masked.
@@ -167,7 +171,8 @@ public readonly struct DtlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, 
         return msg;
     }
 
-    /// <summary>Appends an unfragmented DTLS handshake message (RFC 6347 §4.2.2) to <paramref name="writer"/>.</summary>
+    /// <summary>Appends an unfragmented DTLS handshake message (RFC 6347 §4.2.2) to
+    /// <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination; advanced by 12 + the body length. Unchanged when the call throws.</param>
     /// <param name="type">Handshake type (see <see cref="TlsHandshakeType"/>).</param>
     /// <param name="msgSeq">Handshake message sequence number.</param>
@@ -175,7 +180,8 @@ public readonly struct DtlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, 
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="body"/> exceeds 16777215 bytes.</exception>
     /// <remarks>Allocates nothing; writes the same bytes as <see cref="BuildHandshakeMessage"/>.</remarks>
-    public static void WriteHandshakeMessage(IBufferWriter<byte> writer, byte type, ushort msgSeq, ReadOnlySpan<byte> body)
+    public static void WriteHandshakeMessage(IBufferWriter<byte> writer, byte type, ushort msgSeq,
+        ReadOnlySpan<byte> body)
     {
         ArgumentNullException.ThrowIfNull(writer);
         int length = _HandshakeLength(body);
@@ -238,7 +244,8 @@ public readonly struct DtlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, 
     public void WriteHeader(scoped Span<byte> dst)
         => _Record.Span.CopyTo(dst);
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -246,7 +253,8 @@ public readonly struct DtlsRecordLayer : IFixPhaseParticipant, IStatelessLayer, 
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed.
     }

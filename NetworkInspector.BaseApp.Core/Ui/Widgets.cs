@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Ui;
 
-/// <summary>A kind of dashboard widget: id, title, smallest width, and its state. Typed by <see cref="WidgetType{TState}"/> (a plain
-/// widget: its state lives only while the application runs) and <see cref="PersistentWidgetType{TState}"/> (its state is stored with
+/// <summary>A kind of dashboard widget: id, title, smallest width, and its state. Typed by
+/// <see cref="WidgetType{TState}"/> (a plain
+/// widget: its state lives only while the application runs) and <see cref="PersistentWidgetType{TState}"/> (its state
+/// is stored with
 /// the layout and restored by the type). Immutable.</summary>
-/// <remarks>The kind is the type, never a flag: a plain type cannot be asked to store, and a persistent type cannot exist without a
+/// <remarks>The kind is the type, never a flag: a plain type cannot be asked to store, and a persistent type cannot
+/// exist without a
 /// state version. Domain: docs/domain/ui-terms.md § Persistent widget.</remarks>
 public abstract class WidgetType
 {
@@ -23,7 +27,8 @@ public abstract class WidgetType
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         if (!UiStateStore.IsValidName(id, PopupType.MaxIdLength))
         {
-            throw new ArgumentException(Invariant($"The widget type id '{StrictParameters.Clip(id ?? string.Empty)}' is not dot-separated camel-case words of at most {PopupType.MaxIdLength} characters."),
+            throw new ArgumentException(Invariant(
+                $"The widget type id '{StrictParameters.Clip(id ?? string.Empty)}' is not dot-separated camel-case words of at most {PopupType.MaxIdLength} characters."),
                 nameof(id));
         }
 
@@ -50,7 +55,8 @@ public abstract class WidgetType
     /// <summary>Who declares it.</summary>
     public string Owner { get; }
 
-    /// <summary>Whether its widgets show a status line (a state and text parts under the body). Without one the frame draws no line,
+    /// <summary>Whether its widgets show a status line (a state and text parts under the body). Without one the frame
+    /// draws no line,
     /// the body takes the space, and a status set for its widgets is refused.</summary>
     public bool HasStatusLine { get; }
 
@@ -60,40 +66,52 @@ public abstract class WidgetType
     /// <summary>The shape of the state.</summary>
     internal abstract ParameterShape StateShape { get; }
 
-    /// <summary>The state version written with the state of its widgets: <see cref="PersistentWidgetType{TState}.StateVersion"/> for a
+    /// <summary>The state version written with the state of its widgets:
+    /// <see cref="PersistentWidgetType{TState}.StateVersion"/> for a
     /// persistent type, 0 for a plain type, whose state is never stored.</summary>
     internal virtual int StoredStateVersion => 0;
 
-    /// <summary>Whether the state of its widgets is stored with the layout (a <see cref="PersistentWidgetType{TState}"/>).</summary>
+    /// <summary>Whether the state of its widgets is stored with the layout (a
+    /// <see cref="PersistentWidgetType{TState}"/>).</summary>
     internal bool IsPersistent => StoredStateVersion > 0;
 
-    /// <summary>Turns a stored state into the current state of a widget of this type, at the restore of the UI state file. A plain type
+    /// <summary>Turns a stored state into the current state of a widget of this type, at the restore of the UI state
+    /// file. A plain type
     /// refuses every stored state silently: its widgets start with the default state.</summary>
     /// <param name="widget">The widget, named in the Warning.</param>
     /// <param name="version">The stored state version, 1 or more (a state stored without one is version 1).</param>
     /// <param name="json">The stored state as JSON text (untrusted: it comes from a file a person can edit).</param>
     /// <param name="state">The current state as compact JSON when the method returns <see langword="true"/>.</param>
-    /// <param name="warning">Why the stored state is not used, as one Warning sentence; null for a silent refusal.</param>
+    /// <param name="warning">Why the stored state is not used, as one Warning sentence; null for a silent
+    /// refusal.</param>
     /// <returns><see langword="true"/> when <paramref name="state"/> replaces the default state.</returns>
-    internal virtual bool TryRestore(long widget, int version, string json, [NotNullWhen(true)] out string? state, out string? warning)
+    internal virtual bool TryRestore(long widget, int version, string json, [NotNullWhen(true)] out string? state,
+        out string? warning)
     {
         state = null;
         warning = null;
         return false;
     }
 
-    /// <summary>The state a widget of this type starts with, given what the layout stored for it: the one restore path of the UI state
-    /// file at the start and of the dashboard when a plugin's type registers later. A plain type takes its default without a Warning
-    /// (a stored state is dropped); a persistent type hands the stored state and its version to <see cref="TryRestore"/>, and an
-    /// unreadable version, a refusal, or a restore step that throws gives the default and one Warning naming the widget and the
+    /// <summary>The state a widget of this type starts with, given what the layout stored for it: the one restore path
+    /// of the UI state
+    /// file at the start and of the dashboard when a plugin's type registers later. A plain type takes its default
+    /// without a Warning
+    /// (a stored state is dropped); a persistent type hands the stored state and its version to
+    /// <see cref="TryRestore"/>, and an
+    /// unreadable version, a refusal, or a restore step that throws gives the default and one Warning naming the widget
+    /// and the
     /// reason.</summary>
     /// <param name="widget">The widget, named in the Warning.</param>
-    /// <param name="version">The stored state version: 1 or more, or 0 when the stored value is no whole number from 1.</param>
+    /// <param name="version">The stored state version: 1 or more, or 0 when the stored value is no whole number from
+    /// 1.</param>
     /// <param name="state">The stored state text (untrusted), or empty when none is stored.</param>
     /// <param name="warn">Receives the one Warning sentence, if any.</param>
     /// <returns>The state as compact JSON.</returns>
-    /// <remarks>Security: only this type's strict read or its own restore step turns the stored text into a state; every refusal
-    /// costs only this widget. A Warning echoes the version as a parsed number and the reason of the type's code, never stored text;
+    /// <remarks>Security: only this type's strict read or its own restore step turns the stored text into a state;
+    /// every refusal
+    /// costs only this widget. A Warning echoes the version as a parsed number and the reason of the type's code, never
+    /// stored text;
     /// its length is bounded by <c>messages.textSize</c>.</remarks>
     internal string RestoreStored(long widget, int version, string state, Action<string> warn)
     {
@@ -122,13 +140,16 @@ public abstract class WidgetType
         return DefaultStateJson;
     }
 
-    /// <summary>The state of a widget of this type as a layout export carries it. A plain type exports no state; a persistent type
-    /// runs its <see cref="PersistentWidgetType{TState}.Export"/> step, which leaves out what must not leave this machine.</summary>
+    /// <summary>The state of a widget of this type as a layout export carries it. A plain type exports no state; a
+    /// persistent type
+    /// runs its <see cref="PersistentWidgetType{TState}.Export"/> step, which leaves out what must not leave this
+    /// machine.</summary>
     /// <param name="stateJson">The current state as compact JSON (written by this type, so it reads).</param>
     /// <param name="exported">The state to export as compact JSON, or null for none (a plain type).</param>
     /// <param name="problem">Why the state cannot be exported (the export step failed); null on success.</param>
     /// <returns><see langword="true"/> unless the export step failed.</returns>
-    internal virtual bool TryExportState(string stateJson, out string? exported, [NotNullWhen(false)] out string? problem)
+    internal virtual bool TryExportState(string stateJson, out string? exported, [NotNullWhen(
+        false)] out string? problem)
     {
         exported = null;
         problem = null;
@@ -136,13 +157,16 @@ public abstract class WidgetType
     }
 }
 
-/// <summary>A widget type with a typed state that lives only while the application runs (a plain widget): its widgets start with the
-/// default state, or the state the creation chose, and every window shows a change of it; the state is never written to the stored
+/// <summary>A widget type with a typed state that lives only while the application runs (a plain widget): its widgets
+/// start with the
+/// default state, or the state the creation chose, and every window shows a change of it; the state is never written to
+/// the stored
 /// layout. Derive a stored state with <see cref="PersistentWidgetType{TState}"/>.</summary>
 /// <typeparam name="TState">The state record.</typeparam>
 /// <example>
 /// <code>
-/// builder.Widgets.Add&lt;ClockWidget, ClockWidgetState&gt;(new WidgetType&lt;ClockWidgetState&gt;("sample.clock", title, 16, new("local"), owner));
+/// builder.Widgets.Add&lt;ClockWidget, ClockWidgetState&gt;(new WidgetType&lt;ClockWidgetState&gt;("sample.clock",
+/// title, 16, new("local"), owner));
 /// </code>
 /// </example>
 public class WidgetType<TState> : WidgetType
@@ -155,9 +179,11 @@ public class WidgetType<TState> : WidgetType
     /// <param name="defaultState">The state of a new widget; must serialize.</param>
     /// <param name="owner">Who declares it.</param>
     /// <param name="creationPopup">The popup that asks for the state of a new widget, or null.</param>
-    /// <param name="hasStatusLine">Whether its widgets show a status line; default true. False: the frame draws none and the body
+    /// <param name="hasStatusLine">Whether its widgets show a status line; default true. False: the frame draws none
+    /// and the body
     /// takes its space.</param>
-    /// <exception cref="ArgumentException">A value breaks its rule or the default state cannot be written as JSON.</exception>
+    /// <exception cref="ArgumentException">A value breaks its rule or the default state cannot be written as
+    /// JSON.</exception>
     public WidgetType(string id, LocalText title, double minWidthRem, TState defaultState, string owner,
         PopupType<TState, TState>? creationPopup = null, bool hasStatusLine = true)
         : base(id, title, minWidthRem, owner, hasStatusLine)
@@ -172,7 +198,10 @@ public class WidgetType<TState> : WidgetType
             Shape = new();
             DefaultStateJson = JsonSerializer.Serialize(defaultState, Shape.Typed);
         }
-        catch (Exception exception) when (exception is NotSupportedException or InvalidOperationException or JsonException or ArgumentException)
+        catch (Exception exception) when (exception is NotSupportedException
+            or InvalidOperationException
+            or JsonException
+            or ArgumentException)
         {
             throw new ArgumentException(Invariant($"The default state of widget type {id} cannot be written as JSON: {exception.Message}"),
                 nameof(defaultState), exception);
@@ -195,13 +224,18 @@ public class WidgetType<TState> : WidgetType
     internal override ParameterShape StateShape => Shape;
 }
 
-/// <summary>A widget type whose state is stored with the layout and travels in exports (a persistent widget); it owns the version
+/// <summary>A widget type whose state is stored with the layout and travels in exports (a persistent widget); it owns
+/// the version
 /// of that state and its restore: at the next start the type checks, converts, or refuses what was stored.</summary>
 /// <typeparam name="TState">The state record of the current version.</typeparam>
-/// <remarks>Restore contract, run once per stored widget when the UI state file is read at the start: a stored version newer than
-/// <see cref="StateVersion"/> is never handed to the type; otherwise <see cref="Restore"/> gets the stored version and text, or,
-/// without a restore step, the current version is read strictly and an older one is refused. A refusal or an exception gives the
-/// widget at its place with the default state and one Warning naming the widget and the reason; the other widgets stay unchanged.
+/// <remarks>Restore contract, run once per stored widget when the UI state file is read at the start: a stored version
+/// newer than
+/// <see cref="StateVersion"/> is never handed to the type; otherwise <see cref="Restore"/> gets the stored version and
+/// text, or,
+/// without a restore step, the current version is read strictly and an older one is refused. A refusal or an exception
+/// gives the
+/// widget at its place with the default state and one Warning naming the widget and the reason; the other widgets stay
+/// unchanged.
 /// A state stored before versions existed is version 1. Immutable once constructed; thread-safe.</remarks>
 /// <example>
 /// <code>
@@ -223,15 +257,19 @@ public sealed class PersistentWidgetType<TState> : WidgetType<TState>
     /// <param name="id">Dot-separated camel-case words, at most 100 characters.</param>
     /// <param name="title">The title.</param>
     /// <param name="minWidthRem">The smallest width, 1 to 200 rem.</param>
-    /// <param name="defaultState">The state of a new widget and of a widget whose stored state is refused; must serialize.</param>
+    /// <param name="defaultState">The state of a new widget and of a widget whose stored state is refused; must
+    /// serialize.</param>
     /// <param name="owner">Who declares it.</param>
-    /// <param name="stateVersion">The version of <typeparamref name="TState"/>, 1 or more; raise it when the stored shape or meaning
+    /// <param name="stateVersion">The version of <typeparamref name="TState"/>, 1 or more; raise it when the stored
+    /// shape or meaning
     /// changes, and convert the older versions in <see cref="Restore"/>.</param>
     /// <param name="creationPopup">The popup that asks for the state of a new widget, or null.</param>
     /// <param name="hasStatusLine">Whether its widgets show a status line; default true.</param>
-    /// <exception cref="ArgumentException">A value breaks its rule or the default state cannot be written as JSON.</exception>
+    /// <exception cref="ArgumentException">A value breaks its rule or the default state cannot be written as
+    /// JSON.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="stateVersion"/> is less than 1.</exception>
-    public PersistentWidgetType(string id, LocalText title, double minWidthRem, TState defaultState, string owner, int stateVersion,
+    public PersistentWidgetType(string id, LocalText title, double minWidthRem, TState defaultState, string owner,
+        int stateVersion,
         PopupType<TState, TState>? creationPopup = null, bool hasStatusLine = true)
         : base(id, title, minWidthRem, defaultState, owner, creationPopup, hasStatusLine)
     {
@@ -242,16 +280,23 @@ public sealed class PersistentWidgetType<TState> : WidgetType<TState>
     /// <summary>The version of the state this type writes and reads, 1 or more.</summary>
     public int StateVersion { get; }
 
-    /// <summary>The restore step: checks a stored state of version 1 to <see cref="StateVersion"/>, converts an older one, or refuses it
-    /// with a reason. Null: only the current version is read (strictly, with the base's JSON rules), and an older one is refused. The
-    /// stored text is untrusted input: read it strictly and check every value as at any trust boundary. A throw counts as a refusal.
-    /// Runs on the start thread while the UI state file is read, or, for a type that registers later (a plugin's), on queue
+    /// <summary>The restore step: checks a stored state of version 1 to <see cref="StateVersion"/>, converts an older
+    /// one, or refuses it
+    /// with a reason. Null: only the current version is read (strictly, with the base's JSON rules), and an older one
+    /// is refused. The
+    /// stored text is untrusted input: read it strictly and check every value as at any trust boundary. A throw counts
+    /// as a refusal.
+    /// Runs on the start thread while the UI state file is read, or, for a type that registers later (a plugin's), on
+    /// queue
     /// <c>app</c> right after the plugins load; either way it must return promptly.</summary>
     public Func<StoredWidgetState, WidgetRestore<TState>>? Restore { get; init; }
 
-    /// <summary>Leaves parts of the state out of a layout export (a path of this machine, a cache, a secret). Null: the whole state
-    /// travels. The stored layout keeps the whole state; only the document of <c>dashboard.export</c> (a file, the clipboard, an
-    /// agent's answer) carries what this step returns. It runs when the layout is exported, on the thread of the command, and must
+    /// <summary>Leaves parts of the state out of a layout export (a path of this machine, a cache, a secret). Null: the
+    /// whole state
+    /// travels. The stored layout keeps the whole state; only the document of <c>dashboard.export</c> (a file, the
+    /// clipboard, an
+    /// agent's answer) carries what this step returns. It runs when the layout is exported, on the thread of the
+    /// command, and must
     /// return promptly; a throw or a null answer refuses the export with a sentence naming the type.</summary>
     public Func<TState, TState>? Export { get; init; }
 
@@ -259,12 +304,17 @@ public sealed class PersistentWidgetType<TState> : WidgetType<TState>
     internal override int StoredStateVersion => StateVersion;
 
     /// <inheritdoc/>
-    /// <remarks>Security: the export step decides what leaves the machine; the base adds nothing of its own (no path, user, machine,
-    /// or token). Threat: a state that holds a local path or a secret travels to another person. Mitigation: the type's own step
-    /// strips it before the document is written, and a step that fails refuses the whole export instead of writing the state it
-    /// could not strip. Rejected: exporting the state unchanged when the step throws (the private part would leave). Residual
+    /// <remarks>Security: the export step decides what leaves the machine; the base adds nothing of its own (no path,
+    /// user, machine,
+    /// or token). Threat: a state that holds a local path or a secret travels to another person. Mitigation: the type's
+    /// own step
+    /// strips it before the document is written, and a step that fails refuses the whole export instead of writing the
+    /// state it
+    /// could not strip. Rejected: exporting the state unchanged when the step throws (the private part would leave).
+    /// Residual
     /// risk: a type without an export step exports its whole state; its author decides.</remarks>
-    internal override bool TryExportState(string stateJson, out string? exported, [NotNullWhen(false)] out string? problem)
+    internal override bool TryExportState(string stateJson, out string? exported, [NotNullWhen(
+        false)] out string? problem)
     {
         if (Export is null)
         {
@@ -273,7 +323,8 @@ public sealed class PersistentWidgetType<TState> : WidgetType<TState>
             return true;
         }
 
-        // The type's own step runs on the typed state; a throw or a null answer is its failure, so nothing it meant to strip leaves.
+        // The type's own step runs on the typed state; a throw or a null answer is its failure, so nothing it meant to
+        // strip leaves.
         try
         {
             TState? state = JsonSerializer.Deserialize(stateJson, Shape.Typed);
@@ -299,15 +350,23 @@ public sealed class PersistentWidgetType<TState> : WidgetType<TState>
     }
 
     /// <inheritdoc/>
-    /// <remarks>Security: the stored text comes from a file a person can edit. It is valid JSON of bounded size and depth here (the
-    /// file was parsed under <c>ui.stateFileSize</c> and depth 64), and only this type's strict read or its own restore step turns it
-    /// into a state. Threat: a tampered state smuggles values past the type, or a restore step that throws stops the start or drops
-    /// the layout. Mitigation: a version newer than the type reads is refused before the type sees the text; the restore step runs
-    /// inside a catch that turns any exception into a refusal of this widget only. Rejected: trusting the text as the current version
-    /// (an older or newer shape would be read as if it were current), and letting the exception escape (one plugin's defect would
-    /// cost every widget). Residual risk: a restore step that hangs delays the start or holds queue <c>app</c>; no call bound applies (an abandoned restore
+    /// <remarks>Security: the stored text comes from a file a person can edit. It is valid JSON of bounded size and
+    /// depth here (the
+    /// file was parsed under <c>ui.stateFileSize</c> and depth 64), and only this type's strict read or its own restore
+    /// step turns it
+    /// into a state. Threat: a tampered state smuggles values past the type, or a restore step that throws stops the
+    /// start or drops
+    /// the layout. Mitigation: a version newer than the type reads is refused before the type sees the text; the
+    /// restore step runs
+    /// inside a catch that turns any exception into a refusal of this widget only. Rejected: trusting the text as the
+    /// current version
+    /// (an older or newer shape would be read as if it were current), and letting the exception escape (one plugin's
+    /// defect would
+    /// cost every widget). Residual risk: a restore step that hangs delays the start or holds queue <c>app</c>; no call
+    /// bound applies (an abandoned restore
     /// could not be undone), and the step is trusted in-process code.</remarks>
-    internal override bool TryRestore(long widget, int version, string json, [NotNullWhen(true)] out string? state, out string? warning)
+    internal override bool TryRestore(long widget, int version, string json, [NotNullWhen(true)] out string? state,
+        out string? warning)
     {
         state = null;
 
@@ -352,7 +411,8 @@ public sealed class PersistentWidgetType<TState> : WidgetType<TState>
     /// <param name="state">The compact state when read.</param>
     /// <param name="warning">Why not, when not read.</param>
     /// <returns><see langword="true"/> when read.</returns>
-    private bool _TryReadCurrent(long widget, int version, string json, [NotNullWhen(true)] out string? state, out string? warning)
+    private bool _TryReadCurrent(long widget, int version, string json, [NotNullWhen(true)] out string? state,
+        out string? warning)
     {
         state = null;
         if (version < StateVersion)
@@ -361,7 +421,8 @@ public sealed class PersistentWidgetType<TState> : WidgetType<TState>
             return false;
         }
 
-        if (!StrictParameters.TryRead(Encoding.UTF8.GetBytes(json), Shape, Invariant($"widget type {Id}"), out TState? typed, out _))
+        if (!StrictParameters.TryRead(Encoding.UTF8.GetBytes(json), Shape, Invariant($"widget type {Id}"), out TState? typed,
+            out _))
         {
             warning = Invariant($"The state of widget {widget} ({Id}) cannot be read; its default state is used.");
             return false;
@@ -381,22 +442,27 @@ public sealed class PersistentWidgetType<TState> : WidgetType<TState>
 }
 
 /// <summary>A state as the layout stored it, handed to <see cref="PersistentWidgetType{TState}.Restore"/>.</summary>
-/// <param name="Version">The stored state version, 1 to the type's <see cref="PersistentWidgetType{TState}.StateVersion"/>; a state
+/// <param name="Version">The stored state version, 1 to the type's
+/// <see cref="PersistentWidgetType{TState}.StateVersion"/>; a state
 /// stored before versions existed is 1.</param>
-/// <param name="Json">The stored state as JSON text: valid JSON of bounded size, otherwise untrusted (a person can edit the file).</param>
+/// <param name="Json">The stored state as JSON text: valid JSON of bounded size, otherwise untrusted (a person can edit
+/// the file).</param>
 public readonly record struct StoredWidgetState(int Version, string Json);
 
 /// <summary>The answer of a restore step: the state to use, or the reason it is refused.</summary>
 /// <typeparam name="TState">The state record.</typeparam>
 /// <param name="State">The state of the current version, or null when refused.</param>
-/// <param name="Refusal">Why the stored state is refused, named in the Warning; null when <paramref name="State"/> is set.</param>
-/// <remarks>Create it with <see cref="WidgetRestore.Ok{TState}"/> or <see cref="WidgetRestore.Refused{TState}"/>; a default value
+/// <param name="Refusal">Why the stored state is refused, named in the Warning; null when <paramref name="State"/> is
+/// set.</param>
+/// <remarks>Create it with <see cref="WidgetRestore.Ok{TState}"/> or <see cref="WidgetRestore.Refused{TState}"/>; a
+/// default value
 /// counts as a refusal without a reason.</remarks>
 /// <seealso cref="WidgetRestore"/>
 public readonly record struct WidgetRestore<TState>(TState? State, string? Refusal)
     where TState : class;
 
-/// <summary>Creates the answers of a restore step. The factories live here because a static member on the generic struct breaks
+/// <summary>Creates the answers of a restore step. The factories live here because a static member on the generic
+/// struct breaks
 /// CA1000 (as <see cref="CommandResult"/> does for command answers). Stateless; thread-safe.</summary>
 public static class WidgetRestore
 {
@@ -412,7 +478,8 @@ public static class WidgetRestore
         return new WidgetRestore<TState>(state, null);
     }
 
-    /// <summary>Refuses the stored state: the widget gets its default state, and one Warning names it and <paramref name="reason"/>.</summary>
+    /// <summary>Refuses the stored state: the widget gets its default state, and one Warning names it and
+    /// <paramref name="reason"/>.</summary>
     /// <typeparam name="TState">The state record.</typeparam>
     /// <param name="reason">Why, in English, for example <c>the value is negative</c>.</param>
     /// <returns>The answer.</returns>
@@ -446,16 +513,24 @@ public enum WidgetPlacement : byte
 /// <param name="Placement">Docked or detached.</param>
 /// <param name="StateJson">The state as compact JSON.</param>
 /// <param name="Color">The widget color from the palette, 1 to <see cref="DataPalette.Count"/>, or null for none. Sync:
-/// <c>WidgetCommands.SetColor</c> (the range), the web frame's palette (<c>WidgetFrame</c>, the classes <c>ni-widget-c{n}</c>), and the
+/// <c>WidgetCommands.SetColor</c> (the range), the web frame's palette (<c>WidgetFrame</c>, the classes
+/// <c>ni-widget-c{n}</c>), and the
 /// tokens <c>data-1</c> to <c>data-10</c> of <c>StyleValues</c>.</param>
-public sealed record DashboardColumn(WidgetId Widget, string TypeId, double WidthShare, WidgetPlacement Placement, string StateJson,
+public sealed record DashboardColumn(WidgetId Widget, string TypeId, double WidthShare, WidgetPlacement Placement,
+    string StateJson,
     int? Color = null)
 {
-    /// <summary>The stored version of <see cref="StateJson"/> while it is still the text the UI state file held, because its type was
-    /// not registered when the file was read (a plugin that loads later or is missing): 1 or more, or 0 for a stored value that is no
-    /// whole number from 1. Null once the state is the current version of its type (restored, created, or set). The file writes this
-    /// version back, so a state the type never restored keeps its version and is never labelled as the current one.</summary>
-    /// <remarks>Sync: <c>UiStateFile</c> (sets it at the restore, writes it as <c>stateVersion</c>), <c>DashboardState.RestoreKept</c>
+    /// <summary>The stored version of <see cref="StateJson"/> while it is still the text the UI state file held,
+    /// because its type was
+    /// not registered when the file was read (a plugin that loads later or is missing): 1 or more, or 0 for a stored
+    /// value that is no
+    /// whole number from 1. Null once the state is the current version of its type (restored, created, or set). The
+    /// file writes this
+    /// version back, so a state the type never restored keeps its version and is never labelled as the current
+    /// one.</summary>
+    /// <remarks>
+    /// Sync: <c>UiStateFile</c> (sets it at the restore, writes it as <c>stateVersion</c>),
+    /// <c>DashboardState.RestoreKept</c>
     /// (restores and clears it when the type registers), and <c>DashboardState.TrySetState</c> (clears it).</remarks>
     internal int? KeptStateVersion { get; init; }
 }
@@ -486,9 +561,11 @@ public sealed record DashboardLayout(IReadOnlyList<DashboardColumn> Columns)
 /// <summary>The rules of the dashboard that windows apply. Stateless; thread-safe.</summary>
 public static class DashboardRules
 {
-    /// <summary>The visible prefix of the columns for one window: the longest prefix whose smallest widths fit, at least one.</summary>
+    /// <summary>The visible prefix of the columns for one window: the longest prefix whose smallest widths fit, at
+    /// least one.</summary>
     /// <param name="minWidthsPx">The smallest widths of the columns in pixels, in column order.</param>
-    /// <param name="availablePx">The width of the window; not finite or negative counts as 0 (it comes from a window script).</param>
+    /// <param name="availablePx">The width of the window; not finite or negative counts as 0 (it comes from a window
+    /// script).</param>
     /// <returns>0 for no column, else 1 to the number of columns.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="minWidthsPx"/> is null.</exception>
     public static int VisibleCount(IReadOnlyList<double> minWidthsPx, double availablePx)
@@ -519,8 +596,10 @@ public static class DashboardRules
     }
 }
 
-/// <summary>Where the dashboard commands read and set the status lines of widgets: the web package keeps them (one latest value per
-/// widget for every window) and connects itself through <see cref="WidgetRegistry.StatusRoute"/> at build. Not for applications:
+/// <summary>Where the dashboard commands read and set the status lines of widgets: the web package keeps them (one
+/// latest value per
+/// widget for every window) and connects itself through <see cref="WidgetRegistry.StatusRoute"/> at build. Not for
+/// applications:
 /// an application sets a line through the web package's widget statuses.</summary>
 /// <remarks>Implementations are thread-safe: the commands call them from any thread.</remarks>
 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -538,31 +617,37 @@ public interface IWidgetStatusRoute
     /// <returns><see langword="true"/> when set.</returns>
     bool TrySet(WidgetId widget, WidgetStatusItem status, [NotNullWhen(false)] out CommandError? error);
 
-    /// <summary>Drops the status line of a widget that left the dashboard (<c>widget.close</c>, <c>dashboard.reset</c>), so a closed
+    /// <summary>Drops the status line of a widget that left the dashboard (<c>widget.close</c>,
+    /// <c>dashboard.reset</c>), so a closed
     /// widget keeps no memory; a widget without a line is no error.</summary>
     /// <param name="widget">The widget.</param>
     void Forget(WidgetId widget);
 }
 
 /// <summary>
-/// The widget types of the application, the base, and the plugins (added at commit), and the default dashboard. Thread-safe: an
+/// The widget types of the application, the base, and the plugins (added at commit), and the default dashboard.
+/// Thread-safe: an
 /// immutable dictionary replaced by compare-exchange.
 /// </summary>
 public sealed class WidgetRegistry
 {
     /// <summary>One registered type and the plugin that published it.</summary>
     /// <param name="Type">The type.</param>
-    /// <param name="Plugin">The unique name of the plugin that published it, or null for the application's and the base's types.</param>
+    /// <param name="Plugin">The unique name of the plugin that published it, or null for the application's and the
+    /// base's types.</param>
     private sealed record Registered(WidgetType Type, string? Plugin);
 
-    /// <summary>The types by id, each with its plugin; one dictionary, so a reader never sees a type without its plugin.</summary>
+    /// <summary>The types by id, each with its plugin; one dictionary, so a reader never sees a type without its
+    /// plugin.</summary>
     private FrozenDictionary<string, Registered> _Types = FrozenDictionary<string, Registered>.Empty;
 
     /// <summary>The value of <see cref="StatusRoute"/>.</summary>
     private IWidgetStatusRoute? _StatusRoute;
 
-    /// <summary>Where <c>dashboard.read</c> reads and <c>widget.setStatus</c> sets the status lines; null without a web package (the
-    /// read then answers no status and the set is refused). The web package sets it at build; not for applications.</summary>
+    /// <summary>Where <c>dashboard.read</c> reads and <c>widget.setStatus</c> sets the status lines; null without a web
+    /// package (the
+    /// read then answers no status and the set is refused). The web package sets it at build; not for
+    /// applications.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public IWidgetStatusRoute? StatusRoute
     {
@@ -578,7 +663,8 @@ public sealed class WidgetRegistry
     {
     }
 
-    /// <summary>The dashboard of a first start and of <c>dashboard.reset</c>; every type must be registered at build.</summary>
+    /// <summary>The dashboard of a first start and of <c>dashboard.reset</c>; every type must be registered at
+    /// build.</summary>
     /// <exception cref="ArgumentNullException">Set to null.</exception>
     public DashboardLayout DefaultLayout
     {
@@ -597,9 +683,11 @@ public sealed class WidgetRegistry
     /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
     public bool TryAdd(WidgetType type, [NotNullWhen(false)] out string? problem) => TryAdd(type, null, out problem);
 
-    /// <summary>Adds a widget type and remembers the plugin that published it, so a layout export names the plugin a colleague needs.</summary>
+    /// <summary>Adds a widget type and remembers the plugin that published it, so a layout export names the plugin a
+    /// colleague needs.</summary>
     /// <param name="type">The type.</param>
-    /// <param name="plugin">The unique name of the publishing plugin, or null for the application's and the base's types.</param>
+    /// <param name="plugin">The unique name of the publishing plugin, or null for the application's and the base's
+    /// types.</param>
     /// <param name="problem"><c>Widget type '{id}' exists already (owner {owner}).</c></param>
     /// <returns><see langword="true"/> when added.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
@@ -615,8 +703,10 @@ public sealed class WidgetRegistry
                 return false;
             }
 
-            Dictionary<string, Registered> next = new(current, StringComparer.Ordinal) { [type.Id] = new Registered(type, plugin) };
-            if (ReferenceEquals(Interlocked.CompareExchange(ref _Types, next.ToFrozenDictionary(StringComparer.Ordinal), current), current))
+            Dictionary<string, Registered> next = new(current, StringComparer.Ordinal) { [type.Id] = new Registered(
+                type, plugin) };
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _Types, next.ToFrozenDictionary(StringComparer.Ordinal),
+                current), current))
             {
                 problem = null;
                 return true;
@@ -642,9 +732,11 @@ public sealed class WidgetRegistry
         return false;
     }
 
-    /// <summary>The unique name of the plugin that published a type, for the <c>plugin</c> member of a layout export.</summary>
+    /// <summary>The unique name of the plugin that published a type, for the <c>plugin</c> member of a layout
+    /// export.</summary>
     /// <param name="id">The type id.</param>
-    /// <returns>The plugin name, or null for a type of the application or the base and for a type no one registered.</returns>
+    /// <returns>The plugin name, or null for a type of the application or the base and for a type no one
+    /// registered.</returns>
     /// <remarks>One volatile read and a lookup; thread-safe.</remarks>
     internal string? PluginOf(string id) => Volatile.Read(ref _Types).TryGetValue(id, out Registered? registered)
         ? registered.Plugin

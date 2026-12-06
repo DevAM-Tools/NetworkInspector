@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing;
 
 /// <summary>
-/// The SHA-256 hash of a set of license entries over the six facts a person accepts: kind, name, version, license, holder, and
-/// normalized text. Link and required-by do not count; order, line ends, and trailing white space do not change it. Stateless;
+/// The SHA-256 hash of a set of license entries over the six facts a person accepts: kind, name, version, license,
+/// holder, and
+/// normalized text. Link and required-by do not count; order, line ends, and trailing white space do not change it.
+/// Stateless;
 /// thread-safe.
 /// </summary>
 /// <remarks>
@@ -22,8 +25,10 @@ public static class LicenseHash
     /// <summary>Computes the hash of the set of entries.</summary>
     /// <param name="entries">The entries; none null; any order; entries with equal six facts count once.</param>
     /// <returns>64 lowercase hexadecimal characters.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="entries"/> or an element is <see langword="null"/>.</exception>
-    /// <remarks>Cost: O(n log n) for the sort plus one pass over every fact; a cold path (once per start or acceptance).</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="entries"/> or an element is
+    /// <see langword="null"/>.</exception>
+    /// <remarks>Cost: O(n log n) for the sort plus one pass over every fact; a cold path (once per start or
+    /// acceptance).</remarks>
     public static string Compute(IEnumerable<LicenseEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
@@ -33,7 +38,8 @@ public static class LicenseHash
         foreach (LicenseEntry? entry in entries)
         {
             ArgumentNullException.ThrowIfNull(entry, nameof(entries));
-            facts.Add(new HashFacts(KindName(entry.Kind), entry.Name, entry.Version, entry.License, entry.Holder, NormalizeText(entry.Text)));
+            facts.Add(new HashFacts(KindName(entry.Kind), entry.Name, entry.Version, entry.License, entry.Holder,
+                NormalizeText(entry.Text)));
         }
 
         // A set: sorted ordinal by kind, name, version, then license, holder, text; equal facts once.
@@ -59,7 +65,8 @@ public static class LicenseHash
         return Convert.ToHexStringLower(sha.GetHashAndReset());
     }
 
-    /// <summary>The short form people compare: <c>sha256 9c41…e07b</c> (the first and the last four characters).</summary>
+    /// <summary>The short form people compare: <c>sha256 9c41…e07b</c> (the first and the last four
+    /// characters).</summary>
     /// <param name="hash">64 lowercase hexadecimal characters.</param>
     /// <returns>The short form.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="hash"/> is <see langword="null"/>.</exception>
@@ -97,7 +104,8 @@ public static class LicenseHash
     #region Normalization
 
     /// <summary>
-    /// The text as it is hashed: CRLF and CR become LF; spaces and tabs at the end of each line are removed; empty lines at the end
+    /// The text as it is hashed: CRLF and CR become LF; spaces and tabs at the end of each line are removed; empty
+    /// lines at the end
     /// are removed (no final line end). Leading white space and inner empty lines stay.
     /// </summary>
     /// <param name="text">The license text.</param>
@@ -139,7 +147,10 @@ public static class LicenseHash
         return builder.ToString(0, length);
     }
 
-    /// <summary>The camelCase name of a kind, as the JSON writes it. Sync: the JsonStringEnumMemberName attributes of LicenseEntryKind.</summary>
+    /// <summary>
+    /// The camelCase name of a kind, as the JSON writes it.
+    /// Sync: the JsonStringEnumMemberName attributes of LicenseEntryKind.
+    /// </summary>
     /// <param name="kind">The kind.</param>
     /// <returns>The name.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not defined.</exception>
@@ -158,7 +169,8 @@ public static class LicenseHash
 
     #region Framing
 
-    /// <summary>Appends one framed value: its UTF-8 byte count (4 bytes, little-endian), then its bytes from a pooled buffer.</summary>
+    /// <summary>Appends one framed value: its UTF-8 byte count (4 bytes, little-endian), then its bytes from a pooled
+    /// buffer.</summary>
     /// <param name="sha">The running hash.</param>
     /// <param name="value">The fact.</param>
     private static void _Append(IncrementalHash sha, string value)
@@ -188,7 +200,8 @@ public static class LicenseHash
     /// <param name="License">The license expression.</param>
     /// <param name="Holder">The holder line.</param>
     /// <param name="Text">The normalized text.</param>
-    private readonly record struct HashFacts(string Kind, string Name, string Version, string License, string Holder, string Text)
+    private readonly record struct HashFacts(string Kind, string Name, string Version, string License, string Holder,
+        string Text)
     {
         /// <summary>Ordinal by kind, name, version, license, holder, text.</summary>
         /// <param name="left">The first facts.</param>

@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Columnar;
 
 /// <summary>
-/// The exporters with a hierarchy shape (Text, JSON, CSV, DuckDB, Parquet, PBF standard and columnar) agree on how a hierarchy
-/// export answers a packet that was parsed without a field tree: the packet is skipped and counted, one event carries the same
-/// error kind and message, and no exception reaches the caller. The DuckDB exporter writes a database, so the class carries the
+/// The exporters with a hierarchy shape (Text, JSON, CSV, DuckDB, Parquet, PBF standard and columnar) agree on how a
+/// hierarchy
+/// export answers a packet that was parsed without a field tree: the packet is skipped and counted, one event carries
+/// the same
+/// error kind and message, and no exception reaches the caller. The DuckDB exporter writes a database, so the class
+/// carries the
 /// slow marker like the other DuckDB tests.
 /// </summary>
 [Category("Slow")]
@@ -22,7 +26,8 @@ internal sealed class TreeLessHierarchyPacketTests
     {
         using TestDir dir = new("columnar_no_tree");
         ParseOptions noTree = new(FieldTreeMode.Skip);
-        Packet packet = TestHarness.ParseFrame(TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(8)), in noTree);
+        Packet packet = TestHarness.ParseFrame(TestHarness.CreateFrame(0, 0, FrameGenerators.BuildEthernetIpv4UdpFrame(
+            8)), in noTree);
         ExportContent hierarchy = ExportContents.Hierarchy();
 
         using MemoryStream textStream = new();

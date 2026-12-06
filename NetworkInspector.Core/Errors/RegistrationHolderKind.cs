@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Errors;
 
 /// <summary>
-/// The kind of registration that already holds a name, reported by <see cref="DuplicateNameRegistrationException.HolderKind"/>.
+/// The kind of registration that already holds a name, reported by
+/// <see cref="DuplicateNameRegistrationException.HolderKind"/>.
 /// Protocols, fields and field alias groups share one conflict namespace in the stack builder.
 /// </summary>
 /// <seealso cref="DuplicateNameRegistrationException"/>

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
-using IcmpV4Stack = FB.StatelessStack<FB.IcmpV4Layer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+using IcmpV4Stack = FB.StatelessStack<FB.IcmpV4Layer, FB.StatelessStack<FB.IPv4Layer,
+    FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
 
 /// <summary>
 /// Proves the generic <see cref="IcmpV4Layer"/> on the wire: the zero-initialized and a typical header, the RFC 792

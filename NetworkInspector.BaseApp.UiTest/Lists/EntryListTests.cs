@@ -1,12 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>The entry list on the sample's Gallery: 100,000 entries with a state stripe and word, two lines, facts, and tools; an
-/// entry that expands in place and a tool that runs a command with the entry as its target; a card of at most three lines where
+/// <summary>The entry list on the sample's Gallery: 100,000 entries with a state stripe and word, two lines, facts, and
+/// tools; an
+/// entry that expands in place and a tool that runs a command with the entry as its target; a card of at most three
+/// lines where
 /// the list is narrow, decided by the list's own width; the empty list and lists of one and two entries.</summary>
-/// <remarks>Contained: an in-process sample and headless Edge. Sync: the class names of NetworkInspector.BaseApp/Lists/EntryList.razor
-/// (ni-entry, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-facts, ni-entry-more, ni-entry-empty, data-tone,
+/// <remarks>
+/// Contained: an in-process sample and headless Edge. Sync: the class names of
+/// NetworkInspector.BaseApp/Lists/EntryList.razor
+/// (ni-entry, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-facts, ni-entry-more, ni-entry-empty,
+/// data-tone,
 /// data-test=entry-expand) and the data-test hooks of the sample's GalleryPage.razor (entry-list-card, entry-list-wide,
 /// entry-list-narrow, entry-list-size, entry-expanded).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample per test.
@@ -23,15 +29,22 @@ public sealed class EntryListTests : JourneyTest
     /// <summary>The tolerance of a measured length in CSS px (sub-pixel layout).</summary>
     private const double _Tolerance = 0.5;
 
-    /// <summary>The empty text of the Gallery's entry list, in English. Sync: <c>SampleTexts.EntriesEmpty</c>.</summary>
+    /// <summary>
+    /// The empty text of the Gallery's entry list, in English. Sync: <c>SampleTexts.EntriesEmpty</c>.
+    /// </summary>
     private const string _EmptyText = "No entries. Choose one, two, or all entries above.";
 
-    /// <summary>The tooltip of the Restart tool of the first entry, in English. Sync: <c>SampleTexts.EntryRestartTip</c>.</summary>
+    /// <summary>
+    /// The tooltip of the Restart tool of the first entry, in English. Sync: <c>SampleTexts.EntryRestartTip</c>.
+    /// </summary>
     private const string _RestartTip = "Restart this entry: runs sample.entry.restart with the entry as its target";
 
-    /// <summary>One line per ready entry of a list: index, tone, state word, whether the stripe has the tone's color, the stripe
-    /// color, title, detail, whether the detail is muted, the fact count, the tool count, and the tool tooltips, separated by
-    /// <c>|</c>. The colors of the tones are computed from the tokens on a probe, so a theme value change keeps the test valid.</summary>
+    /// <summary>One line per ready entry of a list: index, tone, state word, whether the stripe has the tone's color,
+    /// the stripe
+    /// color, title, detail, whether the detail is muted, the fact count, the tool count, and the tool tooltips,
+    /// separated by
+    /// <c>|</c>. The colors of the tones are computed from the tokens on a probe, so a theme value change keeps the
+    /// test valid.</summary>
     private const string _PartsScript = """
         (rows) => {
           const color = (token) => {
@@ -62,9 +75,12 @@ public sealed class EntryListTests : JourneyTest
         }
         """;
 
-    /// <summary>One line per ready entry that lies fully inside its list's view: index, the number of lines its parts take
-    /// (parts whose vertical centers lie within 6 px share a line), its height, how far it overflows sideways, whether the state
-    /// word, the main line, and the tools (the tool row, or in a card the card's More, whose row menu holds the tools a card hides)
+    /// <summary>One line per ready entry that lies fully inside its list's view: index, the number of lines its parts
+    /// take
+    /// (parts whose vertical centers lie within 6 px share a line), its height, how far it overflows sideways, whether
+    /// the state
+    /// word, the main line, and the tools (the tool row, or in a card the card's More, whose row menu holds the tools a
+    /// card hides)
     /// show, and how far the facts' center lies below the main line's center, separated by <c>|</c>.</summary>
     private const string _CardScript = """
         (rows) => {
@@ -110,13 +126,15 @@ public sealed class EntryListTests : JourneyTest
         await Assertions.Expect(list).ToHaveAttributeAsync("data-count", "100000");
         await _SettledAsync(list);
 
-        // The parts of the first entries: the states cycle running, done, failed; only the rows near the view are rendered.
+        // The parts of the first entries: the states cycle running, done, failed; only the rows near the view are
+        // rendered.
         int rendered = await list.Locator(".ni-list-row").CountAsync();
         string[] parts = await list.Locator(".ni-list-row[data-state=ready]").EvaluateAllAsync<string[]>(_PartsScript);
         await list.Locator(".ni-list-row[data-index='0'] [data-tool]").First.HoverAsync();
         await Assertions.Expect(Page.Locator("#ni-tip")).ToHaveTextAsync(_RestartTip);
 
-        // The user scrolls to the last entry inside the list (End on the focused list selects it, as in the virtual list).
+        // The user scrolls to the last entry inside the list (End on the focused list selects it, as in the virtual
+        // list).
         await list.FocusAsync();
         await Page.Keyboard.PressAsync("End");
         await _SettledAsync(list);
@@ -150,12 +168,16 @@ public sealed class EntryListTests : JourneyTest
         await Assert.That(rendered).IsLessThan(200).Because("an entry list renders the rows of its view, not every entry");
         await Assert.That(first.Select(static line => string.Join('|', line.Split('|')[1..3])))
             .IsEquivalentTo(["running|running", "done|done", "failed|failed"], CollectionOrdering.Matching);
-        await Assert.That(first.Select(static line => line.Split('|')[3])).IsEquivalentTo(["true", "true", "true"]).Because(string.Join('\n', first));
-        await Assert.That(first.Select(static line => line.Split('|')[4]).Distinct().Count()).IsEqualTo(3).Because(string.Join('\n', first));
-        await Assert.That(first.All(static line => line.Split('|')[5].Length > 0 && line.Split('|')[6].Length > 0)).IsTrue().Because(string.Join('\n', first));
+        await Assert.That(first.Select(static line => line.Split('|')[3])).IsEquivalentTo(["true", "true", "true"]).Because(string
+            .Join('\n', first));
+        await Assert.That(first.Select(static line => line.Split('|')[4]).Distinct().Count()).IsEqualTo(3).Because(string
+            .Join('\n', first));
+        await Assert.That(first.All(static line => line.Split('|')[5].Length > 0 && line.Split('|')[6].Length > 0))
+            .IsTrue().Because(string.Join('\n', first));
         await Assert.That(first.Select(static line => string.Join('|', line.Split('|')[7..10])))
             .IsEquivalentTo(["true|2|2", "true|2|2", "true|2|2"]).Because(string.Join('\n', first));
-        await Assert.That(first.All(static line => line.Split('|')[10].Split(';').All(static tip => tip.Length > 0))).IsTrue();
+        await Assert.That(first.All(static line => line.Split('|')[10].Split(';').All(static tip => tip.Length > 0)))
+            .IsTrue();
         await Assert.That(lastInView).IsTrue().Because("the last entry shows inside the list's view after End");
         await Assert.That(overlap[0]).IsGreaterThanOrEqualTo(-_Tolerance).Because("the expanded part starts below the entry's lines");
         await Assert.That(overlap[1]).IsGreaterThanOrEqualTo(-_Tolerance).Because("the next entry starts below the expanded part");
@@ -195,19 +217,24 @@ public sealed class EntryListTests : JourneyTest
         await Assert.That(columnCards).IsNotEmpty();
         await Assert.That(columnWidth).IsEqualTo(300).Within(_Tolerance);
         await Assert.That(pageScrolls).IsFalse().Because("the page scrolls sideways at 390 px");
-        foreach (string card in phoneCards.Select(static card => "390 × 844: " + card).Concat(columnCards.Select(static card => "300 px column: " + card)))
+        foreach (string card in phoneCards.Select(static card => "390 × 844: " + card).Concat(columnCards.Select(static card => "300 px column: "
+            + card)))
         {
             string[] values = card[(card.IndexOf(": ", StringComparison.Ordinal) + 2)..].Split('|');
             await Assert.That(int.Parse(values[1], CultureInfo.InvariantCulture)).IsLessThanOrEqualTo(3).Because(card);
-            await Assert.That(double.Parse(values[2], CultureInfo.InvariantCulture)).IsLessThanOrEqualTo(120).Because(card);
-            await Assert.That(double.Parse(values[3], CultureInfo.InvariantCulture)).IsLessThanOrEqualTo(_Tolerance).Because(card);
+            await Assert.That(double.Parse(values[2], CultureInfo.InvariantCulture)).IsLessThanOrEqualTo(120).Because(
+                card);
+            await Assert.That(double.Parse(values[3], CultureInfo.InvariantCulture)).IsLessThanOrEqualTo(_Tolerance)
+                .Because(card);
             await Assert.That(string.Join('|', values[4..7])).IsEqualTo("true|true|true").Because(card);
-            await Assert.That(double.Parse(values[7], CultureInfo.InvariantCulture)).IsGreaterThan(6).Because("facts below the main line: " + card);
+            await Assert.That(double.Parse(values[7], CultureInfo.InvariantCulture)).IsGreaterThan(6).Because("facts below the main line: "
+                + card);
         }
 
         // The switch follows the list's width: at 1920 px the full-width list keeps the facts on the main line.
         await Assert.That(wideRows).IsNotEmpty();
-        await Assert.That(wideRows.All(static row => Math.Abs(double.Parse(row.Split('|')[7], CultureInfo.InvariantCulture)) <= 6))
+        await Assert.That(wideRows.All(static row => Math.Abs(double.Parse(row.Split('|')[7], CultureInfo
+            .InvariantCulture)) <= 6))
             .IsTrue().Because(string.Join('\n', wideRows));
     }
 
@@ -270,7 +297,8 @@ public sealed class EntryListTests : JourneyTest
         ILocator bare = _Row(list, 1);
         int bareDetails = await bare.Locator(".ni-entry-detail").CountAsync();
         int bareFacts = await bare.Locator(".ni-entry-facts").CountAsync();
-        // The line inside the entry's card: the card's frame and the gap to the next card lie around it (Styles/lists.css).
+        // The line inside the entry's card: the card's frame and the gap to the next card lie around it
+        // (Styles/lists.css).
         double bareHeight = await bare.Locator(".ni-entry").EvaluateAsync<double>("e => e.clientHeight");
         double rowHeight = await Page.EvaluateAsync<double>("() => { const probe = document.createElement('div');"
             + " probe.style.height = 'var(--list-row)'; document.body.append(probe); const height = probe.getBoundingClientRect().height;"
@@ -294,7 +322,8 @@ public sealed class EntryListTests : JourneyTest
 
     #region Helpers
 
-    /// <summary>Opens the Gallery interactive and waits until the entry list in <paramref name="area"/> shows.</summary>
+    /// <summary>Opens the Gallery interactive and waits until the entry list in <paramref name="area"/>
+    /// shows.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="area">The selector of the list's area.</param>
     /// <returns>The list root.</returns>
@@ -312,7 +341,8 @@ public sealed class EntryListTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Row(ILocator list, long index) => list.Locator(Invariant($".ni-list-row[data-index='{index}']"));
 
-    /// <summary>Waits until every call of one list's module is answered and none of its rendered rows is still read.</summary>
+    /// <summary>Waits until every call of one list's module is answered and none of its rendered rows is still
+    /// read.</summary>
     /// <param name="list">The list root.</param>
     /// <returns>A task.</returns>
     private static async Task _SettledAsync(ILocator list)

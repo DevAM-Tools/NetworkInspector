@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BaseApplicationBuilder = NetworkInspector.BaseApp.BaseApplicationBuilder;
 using InstanceFace = NetworkInspector.BaseApp.Core.Commands.InstanceFace;
@@ -10,16 +11,23 @@ using TargetInstanceId = NetworkInspector.BaseApp.Core.Commands.TargetInstanceId
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>The window notices of Apply: one per kind of wait, naming the values; a restart notice that stays across tabs and pages
-/// until its user closes it; a reset notice that offers the reset the kind declares and goes once it ran; no button for a kind without
+/// <summary>The window notices of Apply: one per kind of wait, naming the values; a restart notice that stays across
+/// tabs and pages
+/// until its user closes it; a reset notice that offers the reset the kind declares and goes once it ran; no button for
+/// a kind without
 /// a reset; no notice for a value that took effect at once.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; the plugin path is a
-/// folder of <see cref="TestRunTemp"/>. The kind without a reset is a test application: the sample with the extra configuration of
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; the plugin
+/// path is a
+/// folder of <see cref="TestRunTemp"/>. The kind without a reset is a test application: the sample with the extra
+/// configuration of
 /// <see cref="_AddBoxKind"/>, because a plugin builder declares no target kind and no scope kind. Sync: the hooks of
-/// Components/Shell/NoticeStrip.razor (data-test=notices, ni-notice, ni-notice-text, the action button ni-button, the close icon
-/// button), the counter setting and commands of samples/Sample.Application (sample.counter.resetValue, sample.counter.restart as the
+/// Components/Shell/NoticeStrip.razor (data-test=notices, ni-notice, ni-notice-text, the action button ni-button, the
+/// close icon
+/// button), the counter setting and commands of samples/Sample.Application (sample.counter.resetValue,
+/// sample.counter.restart as the
 /// counter kind's reset, sample.counter.add),
-/// and the notice texts of BaseTexts (<c>TakeEffectAfterRestart</c>, <c>TakeEffectAfterReset</c>, <c>ResetInstance</c>).</remarks>
+/// and the notice texts of BaseTexts (<c>TakeEffectAfterRestart</c>, <c>TakeEffectAfterReset</c>,
+/// <c>ResetInstance</c>).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class SettingsNoticeTests : JourneyTest
 {
@@ -52,10 +60,13 @@ public sealed class SettingsNoticeTests : JourneyTest
         return value.RootElement.GetProperty("value").GetInt64();
     }
 
-    /// <summary>Adds the box of the test application: target kind and scope kind <c>testbox</c> without a reset, the settings
-    /// <c>test.box.size</c> (after a reset) and <c>test.box.label</c> (at once), and the one instance <c>testbox:1</c>.</summary>
+    /// <summary>Adds the box of the test application: target kind and scope kind <c>testbox</c> without a reset, the
+    /// settings
+    /// <c>test.box.size</c> (after a reset) and <c>test.box.label</c> (at once), and the one instance
+    /// <c>testbox:1</c>.</summary>
     /// <param name="builder">The builder of the sample, after the sample's own configuration.</param>
-    /// <exception cref="InvalidOperationException">The instance is refused when the core is composed; the start fails with it.</exception>
+    /// <exception cref="InvalidOperationException">The instance is refused when the core is composed; the start fails
+    /// with it.</exception>
     private static void _AddBoxKind(BaseApplicationBuilder builder)
     {
         builder.Core.Commands.AddTargetKind(_BoxKind, LocalText.Fixed("Box"), _BoxOwner);
@@ -69,7 +80,8 @@ public sealed class SettingsNoticeTests : JourneyTest
         });
         builder.Core.Composed += static composition =>
         {
-            if (!composition.Targets.TryAdd(new TargetInstanceId(_BoxKind, "1"), new InstanceFace("Box one", 2), out string? problem))
+            if (!composition.Targets.TryAdd(new TargetInstanceId(_BoxKind, "1"), new InstanceFace("Box one", 2),
+                out string? problem))
             {
                 throw new InvalidOperationException(problem);
             }
@@ -80,7 +92,8 @@ public sealed class SettingsNoticeTests : JourneyTest
 
     #region Restart and reset notices
 
-    /// <summary>A restart notice names <c>plugins.paths</c>, stays across tabs and pages, and goes when closed; a reset notice names the
+    /// <summary>A restart notice names <c>plugins.paths</c>, stays across tabs and pages, and goes when closed; a reset
+    /// notice names the
     /// counter setting, offers <c>Reset counter 1</c>, runs the kind's reset, and goes.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-APPLY-NOTICE")]
@@ -108,7 +121,8 @@ public sealed class SettingsNoticeTests : JourneyTest
         await restart.GetByRole(AriaRole.Button, new() { Name = "Close", Exact = true }).ClickAsync();
         await Assertions.Expect(restart).ToHaveCountAsync(0);
 
-        // On the tab of counter 1 the value that waits for a reset is applied: the notice names it and offers the kind's reset.
+        // On the tab of counter 1 the value that waits for a reset is applied: the notice names it and offers the
+        // kind's reset.
         await SettingsJourneys.OpenAsync(Page, sample, "counter:1", "resetValue");
         await SettingsJourneys.TypeAsync(Page, "sample.counter.resetValue", "42");
         await SettingsJourneys.ApplyAsync(Page);
@@ -131,7 +145,8 @@ public sealed class SettingsNoticeTests : JourneyTest
 
     #region A kind without reset, a value at once
 
-    /// <summary>A value of a kind without a reset that waits for a reset shows its notice without a button; a value that takes effect
+    /// <summary>A value of a kind without a reset that waits for a reset shows its notice without a button; a value
+    /// that takes effect
     /// at once shows no notice.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-NOTICE-NO-RESET")]

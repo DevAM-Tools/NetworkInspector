@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -16,7 +17,8 @@ internal sealed class HpackDecoderTests
         ['\r'] = (0x3ffffffd, 30),
     };
 
-    /// <summary>Encodes <paramref name="text"/> with the Huffman codes above; pads the last octet with one bits (EOS prefix).</summary>
+    /// <summary>Encodes <paramref name="text"/> with the Huffman codes above; pads the last octet with one bits (EOS
+    /// prefix).</summary>
     private static byte[] _HuffmanEncode(string text)
     {
         List<byte> output = [];
@@ -43,7 +45,8 @@ internal sealed class HpackDecoderTests
         return [.. output];
     }
 
-    /// <summary>A "literal without indexing, new name" field with the plain name "x" and the given encoded value.</summary>
+    /// <summary>A "literal without indexing, new name" field with the plain name "x" and the given encoded
+    /// value.</summary>
     private static byte[] _LiteralWithValue(byte[] encodedValue, bool huffman)
     {
         byte lengthOctet = (byte)(encodedValue.Length | (huffman ? 0x80 : 0));
@@ -95,7 +98,8 @@ internal sealed class HpackDecoderTests
     [Arguments(8)]
     public async Task HuffmanThirtyBitCodeDecodesAtEveryBitAlignment(int leadingSymbols)
     {
-        // A 30-bit code that starts at a 5-bit-multiple offset: the pending bits of the unfinished code plus the next octet
+        // A 30-bit code that starts at a 5-bit-multiple offset: the pending bits of the unfinished code plus the next
+        // octet
         // must not overflow the bit buffer. Every alignment of the code against the octet boundary is covered by 0..7.
         string text = new string('a', leadingSymbols) + "\n" + "ab" + "\r" + "a";
         byte[] block = _LiteralWithValue(_HuffmanEncode(text), huffman: true);
@@ -194,9 +198,11 @@ internal sealed class HpackDecoderTests
     [Test]
     public async Task ManyIncrementallyIndexedLiteralsDecodeQuickly()
     {
-        // 30000 literals with incremental indexing and then a reference to the newest entry (index 62). The decode must be
+        // 30000 literals with incremental indexing and then a reference to the newest entry (index 62). The decode must
+        // be
         // linear in the block size even though nearly every insert evicts an old entry (the table holds 4096 octets, so
-        // about 120 of these 34-octet entries); the check is the result, which is only reachable after the whole block was
+        // about 120 of these 34-octet entries); the check is the result, which is only reachable after the whole block
+        // was
         // processed.
         const int count = 30_000;
         List<byte> block = new(count * 6);
@@ -220,10 +226,12 @@ internal sealed class HpackDecoderTests
     [Test]
     public async Task EntryAddedInEarlierBlockResolvesInLaterBlock()
     {
-        // The reason for the stateful decoder: the first block adds "x-key: x-val" to the dynamic table, the second block
+        // The reason for the stateful decoder: the first block adds "x-key: x-val" to the dynamic table, the second
+        // block
         // refers to it by index 62. A stateless decoder would skip the reference.
         HpackDecoder decoder = new();
-        byte[] first = [0x40, 0x05, (byte)'x', (byte)'-', (byte)'k', (byte)'e', (byte)'y', 0x05, (byte)'x', (byte)'-', (byte)'v', (byte)'a', (byte)'l'];
+        byte[] first = [0x40, 0x05, (byte)'x', (byte)'-', (byte)'k', (byte)'e', (byte)'y', 0x05, (byte)'x', (byte)'-',
+            (byte)'v', (byte)'a', (byte)'l'];
         byte[] second = [0x80 | 62];
 
         List<HpackDecoder.Header> firstHeaders = decoder.Decode(first);
@@ -249,7 +257,8 @@ internal sealed class HpackDecoderTests
     [Test]
     public async Task TableSizeUpdateToZeroEvictsEveryEntry()
     {
-        // RFC 7541 section 6.3: a size update to 0 empties the table; a later reference to a former entry does not resolve.
+        // RFC 7541 section 6.3: a size update to 0 empties the table; a later reference to a former entry does not
+        // resolve.
         HpackDecoder decoder = new();
         _ = decoder.Decode([0x40, 0x01, (byte)'a', 0x01, (byte)'b']);
 
@@ -261,7 +270,8 @@ internal sealed class HpackDecoderTests
     [Test]
     public async Task OldestEntryIsEvictedWhenTheTableOverflows()
     {
-        // A table of 100 octets holds two 34-octet entries ("k": "v" is 1 + 1 + 32 octets) but not three: the third insert
+        // A table of 100 octets holds two 34-octet entries ("k": "v" is 1 + 1 + 32 octets) but not three: the third
+        // insert
         // evicts the oldest. Size update first (7 bits prefix 5: 0x20 | 31 then 100 - 31 = 69).
         HpackDecoder decoder = new();
         _ = decoder.Decode([0x3F, 69]);
@@ -299,8 +309,10 @@ internal sealed class HpackDecoderTests
     [Test]
     public async Task OversizedTableSizeIsClippedToTheDecoderLimit()
     {
-        // The encoder announces a table larger than the decoder's own limit: the limit applies, so the decoder never holds
-        // more than MaxTableBytes. With 34-octet entries more than MaxTableBytes / 34 inserts must have evicted the first.
+        // The encoder announces a table larger than the decoder's own limit: the limit applies, so the decoder never
+        // holds
+        // more than MaxTableBytes. With 34-octet entries more than MaxTableBytes / 34 inserts must have evicted the
+        // first.
         HpackDecoder decoder = new();
 
         // Size update to 2^24 - 1 (the largest representable value): 0x3F then the continuation of 5-bit prefix 31.
@@ -312,7 +324,8 @@ internal sealed class HpackDecoderTests
         }
 
         int oldestAlive = 62 + (HpackDecoder.MaxTableBytes / 34) - 1;
-        List<HpackDecoder.Header> beyond = decoder.Decode([0xFF, (byte)((oldestAlive + 16 - 127) & 0x7F | 0x80), (byte)((oldestAlive + 16 - 127) >> 7)]);
+        List<HpackDecoder.Header> beyond = decoder.Decode([0xFF, (byte)((oldestAlive + 16 - 127) & 0x7F | 0x80),
+            (byte)((oldestAlive + 16 - 127) >> 7)]);
 
         await Assert.That(beyond.Count).IsEqualTo(0);
     }

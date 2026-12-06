@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
@@ -36,7 +37,8 @@ internal enum ListKey : byte
     /// <summary>Opens the row menu at the keyboard row.</summary>
     Menu,
 
-    /// <summary>Asks the owner to open the keyboard row (<c>VirtualList.OnEnter</c>); the module sends it only for a list whose
+    /// <summary>Asks the owner to open the keyboard row (<c>VirtualList.OnEnter</c>); the module sends it only for a
+    /// list whose
     /// owner listens.</summary>
     Enter,
 }

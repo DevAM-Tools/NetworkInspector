@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -24,7 +25,8 @@ internal sealed class VlanQinQTests
         UdpLayer udp = new(12345, 80);
         byte[] payload = [0x01, 0x02, 0x03, 0x04];
 
-        return FrameStack.Start(eth).Then(outerVlan).Then(innerVlan).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(payload);
+        return FrameStack.Start(eth).Then(outerVlan).Then(innerVlan).Then(ip).Then(udp).CreateWithFixedValues()
+            .EmitFrame(payload);
     }
 
     #endregion

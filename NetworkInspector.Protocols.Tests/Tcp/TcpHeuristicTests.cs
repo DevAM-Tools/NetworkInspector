@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -301,17 +302,20 @@ internal sealed class TcpHeuristicTests
         IPv4Layer ip2C = new(_ClientIp, _ServerIp);
         EthernetLayer eth2C = new(_DstMac, _SrcMac);
         TcpLayer tcp2Syn = new(_ClientPort, 12346, seqNum: 5000, ackNum: 0, flags: TcpFlags.Syn);
-        byte[] syn2 = FrameStack.Start(eth2C).Then(ip2C).Then(tcp2Syn).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
+        byte[] syn2 = FrameStack.Start(eth2C).Then(ip2C).Then(tcp2Syn).CreateWithFixedValues().EmitFrame(
+            ReadOnlySpan<byte>.Empty);
         ProtocolTestHelper.ParseFrame(stack, syn2, 4, Timestamp.FromMillis(50));
 
         IPv4Layer ip2S = new(_ServerIp, _ClientIp);
         EthernetLayer eth2S = new(_SrcMac, _DstMac);
         TcpLayer tcp2SynAck = new(12346, _ClientPort, seqNum: 6000, ackNum: 5001, flags: TcpFlags.SynAck);
-        byte[] synAck2 = FrameStack.Start(eth2S).Then(ip2S).Then(tcp2SynAck).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
+        byte[] synAck2 = FrameStack.Start(eth2S).Then(ip2S).Then(tcp2SynAck).CreateWithFixedValues().EmitFrame(
+            ReadOnlySpan<byte>.Empty);
         ProtocolTestHelper.ParseFrame(stack, synAck2, 5, Timestamp.FromMillis(55));
 
         TcpLayer tcp2Ack = new(_ClientPort, 12346, seqNum: 5001, ackNum: 6001, flags: TcpFlags.Ack);
-        byte[] ack2 = FrameStack.Start(eth2C).Then(ip2C).Then(tcp2Ack).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
+        byte[] ack2 = FrameStack.Start(eth2C).Then(ip2C).Then(tcp2Ack).CreateWithFixedValues().EmitFrame(
+            ReadOnlySpan<byte>.Empty);
         ProtocolTestHelper.ParseFrame(stack, ack2, 6, Timestamp.FromMillis(60));
 
         // TLS Client Hello on the second connection
@@ -321,7 +325,8 @@ internal sealed class TcpHeuristicTests
             0x01, 0x00, 0x00, 0x01, 0x00
         ];
         TcpLayer tcp2Data = new(_ClientPort, 12346, seqNum: 5001, ackNum: 6001, flags: TcpFlags.PshAck);
-        byte[] tlsFrame = FrameStack.Start(eth2C).Then(ip2C).Then(tcp2Data).CreateWithFixedValues().EmitFrame(tlsPayload);
+        byte[] tlsFrame = FrameStack.Start(eth2C).Then(ip2C).Then(tcp2Data).CreateWithFixedValues().EmitFrame(
+            tlsPayload);
         Packet pTls = ProtocolTestHelper.ParseFrame(stack, tlsFrame, 7, Timestamp.FromMillis(65));
 
         // Connection 2 should detect TLS, not HTTP
@@ -353,8 +358,10 @@ internal sealed class TcpHeuristicTests
     public async Task Heuristic_ClientPort80_DoesNotStealServerPort()
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
-        // A complete TLS record: handshake type 22, version 3.3, length 4, payload = a HelloRequest (type 0, length 0). The record
-        // must be framed as one unit by the TLS boundary detector for the reassembled path to hand it to the TLS parser.
+        // A complete TLS record: handshake type 22, version 3.3, length 4, payload = a HelloRequest (type 0, length 0).
+        // The record
+        // must be framed as one unit by the TLS boundary detector for the reassembled path to hand it to the TLS
+        // parser.
         byte[] tls = [0x16, 0x03, 0x03, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00];
         EthernetLayer ethC = new(_DstMac, _SrcMac);
         IPv4Layer ipC = new(_ClientIp, _ServerIp);

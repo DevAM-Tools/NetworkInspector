@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Protocols;
 
@@ -29,7 +30,8 @@ public interface IProtocol
     }
 
     /// <summary>
-    /// Human-readable display name (e.g., "Ethernet", "Internet Protocol"). Required: a protocol declares it, and registration
+    /// Human-readable display name (e.g., "Ethernet", "Internet Protocol"). Required: a protocol declares it, and
+    /// registration
     /// refuses an empty text or one with control characters (<see cref="InvalidUiNameRegistrationException"/>).
     /// </summary>
     string UiName

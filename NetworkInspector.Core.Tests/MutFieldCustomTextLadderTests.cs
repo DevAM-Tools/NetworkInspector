@@ -1,16 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Tests for the text-part ladders of <see cref="MutField"/> that were completed so that append, prepend, and insert-after offer
-/// the same variants: the nine-part plain overloads, and the lazy overloads of prepend and insert-after with one, two, and nine
-/// parts. Each test checks where the field lands, what custom text it carries, that the populator runs on first child access,
+/// Tests for the text-part ladders of <see cref="MutField"/> that were completed so that append, prepend, and
+/// insert-after offer
+/// the same variants: the nine-part plain overloads, and the lazy overloads of prepend and insert-after with one, two,
+/// and nine
+/// parts. Each test checks where the field lands, what custom text it carries, that the populator runs on first child
+/// access,
 /// and that nothing is formatted when nobody reads the text.
 /// </summary>
 internal sealed class MutFieldCustomTextLadderTests
 {
-    /// <summary>The nine parts joined without separators: strings, integers, a double (invariant culture), a char, and a bool.</summary>
+    /// <summary>The nine parts joined without separators: strings, integers, a double (invariant culture), a char, and
+    /// a bool.</summary>
     private const string _NineParts = "a12.5cTrue7z89";
 
     private sealed class ThrowingPart
@@ -38,7 +43,8 @@ internal sealed class MutFieldCustomTextLadderTests
         return new Packet(0, stack, frame, mode);
     }
 
-    /// <summary>The custom texts of the children of the root, in order; a child without text shows as an empty string.</summary>
+    /// <summary>The custom texts of the children of the root, in order; a child without text shows as an empty
+    /// string.</summary>
     private static List<string> _ChildTexts(Packet packet)
     {
         List<string> texts = [];
@@ -85,7 +91,8 @@ internal sealed class MutFieldCustomTextLadderTests
     }
 
     /// <summary>
-    /// Lazy overloads of prepend and insert-after with 1, 2, and 9 parts: the container lands first (prepend) or right after its
+    /// Lazy overloads of prepend and insert-after with 1, 2, and 9 parts: the container lands first (prepend) or right
+    /// after its
     /// anchor (insert-after), carries the joined text, and its populator adds a child on first access.
     /// </summary>
     [Test]
@@ -104,12 +111,15 @@ internal sealed class MutFieldCustomTextLadderTests
         _ = root.PrependLazyWithCustomText(container, FieldValue.None, "a", 1, 2.5, 'c', true, 7L, "z", 8UL, 9, _Populate);
         _ = anchor.InsertAfterLazyWithCustomText(container, FieldValue.None, "i", _Populate);
         _ = anchor.InsertAfterLazyWithCustomText(container, FieldValue.None, "i", 2, _Populate);
-        _ = anchor.InsertAfterLazyWithCustomText(container, FieldValue.None, "a", 1, 2.5, 'c', true, 7L, "z", 8UL, 9, _Populate);
+        _ = anchor.InsertAfterLazyWithCustomText(container, FieldValue.None, "a", 1, 2.5, 'c', true, 7L, "z", 8UL, 9,
+            _Populate);
         bool materialized = prepended1.MaterializeIfLazy();
-        bool childAdded = prepended1.HasChildren(materialize: false) && prepended2.HasChildren(materialize: false) == false;
+        bool childAdded = prepended1.HasChildren(materialize: false) && prepended2.HasChildren(materialize: false)
+            == false;
         List<string> texts = _ChildTexts(packet);
 
-        // Order: each prepend goes in front of the earlier ones; each insert-after goes right after the anchor, in front of the earlier ones.
+        // Order: each prepend goes in front of the earlier ones; each insert-after goes right after the anchor, in
+        // front of the earlier ones.
         await Assert.That(texts.Count).IsEqualTo(8);
         await Assert.That(texts[0]).IsEqualTo(_NineParts);
         await Assert.That(texts[1]).IsEqualTo("p2");
@@ -124,7 +134,8 @@ internal sealed class MutFieldCustomTextLadderTests
     }
 
     /// <summary>
-    /// A parse without field tree and without a display-text cache reads no custom text: the new overloads append the field without
+    /// A parse without field tree and without a display-text cache reads no custom text: the new overloads append the
+    /// field without
     /// text and never format a part (a part whose <c>ToString</c> throws is never called).
     /// </summary>
     [Test]
@@ -141,9 +152,11 @@ internal sealed class MutFieldCustomTextLadderTests
 
         _ = root.AppendWithCustomText(info, FieldValue.None, part, part, part, part, part, part, part, part, part);
         _ = root.PrependWithCustomText(info, FieldValue.None, part, part, part, part, part, part, part, part, part);
-        _ = anchor.InsertAfterWithCustomText(info, FieldValue.None, part, part, part, part, part, part, part, part, part);
+        _ = anchor.InsertAfterWithCustomText(info, FieldValue.None, part, part, part, part, part, part, part, part,
+            part);
         _ = root.PrependLazyWithCustomText(container, FieldValue.None, part, part, _Populate);
-        _ = anchor.InsertAfterLazyWithCustomText(container, FieldValue.None, part, part, part, part, part, part, part, part, part, _Populate);
+        _ = anchor.InsertAfterLazyWithCustomText(container, FieldValue.None, part, part, part, part, part, part, part,
+            part, part, _Populate);
 
         await Assert.That(wanted).IsFalse();
     }

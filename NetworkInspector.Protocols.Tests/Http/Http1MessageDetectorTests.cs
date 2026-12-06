@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using Http1MessageDetector = NetworkInspector.Protocols.Http.Http1MessageDetector;
 
@@ -139,14 +140,17 @@ internal sealed class Http1MessageDetectorTests
 
     #region Stream-aware framing
 
-    private static StreamDetectionContext _Forward(bool closed = false) => new() { StreamId = 1, IsForward = true, StreamClosed = closed };
+    private static StreamDetectionContext _Forward(bool closed = false) => new() { StreamId = 1, IsForward = true,
+        StreamClosed = closed };
 
-    private static StreamDetectionContext _Reverse(bool closed = false) => new() { StreamId = 1, IsForward = false, StreamClosed = closed };
+    private static StreamDetectionContext _Reverse(bool closed = false) => new() { StreamId = 1, IsForward = false,
+        StreamClosed = closed };
 
     [Test]
     public async Task HeadResponseWithContentLengthHasNoBody()
     {
-        // RFC 9112 section 6.3: a response to HEAD carries the headers of the GET response but never its body. Without the
+        // RFC 9112 section 6.3: a response to HEAD carries the headers of the GET response but never its body. Without
+        // the
         // request, the Content-Length of 500 would make the detector wait for 500 bytes that never come.
         Http1MessageDetector detector = new();
         PduBoundaryResult request = detector.Detect("HEAD /a HTTP/1.1\r\nHost: h\r\n\r\n"u8, _Forward());
@@ -161,7 +165,8 @@ internal sealed class Http1MessageDetectorTests
     [Test]
     public async Task ResponseAfterHeadDoesNotInheritTheHeadFraming()
     {
-        // The queue pairs responses with requests in order: HEAD /a, GET /b -> the first response has no body, the second does.
+        // The queue pairs responses with requests in order: HEAD /a, GET /b -> the first response has no body, the
+        // second does.
         Http1MessageDetector detector = new();
         _ = detector.Detect("HEAD /a HTTP/1.1\r\n\r\n"u8, _Forward());
         PduBoundaryResult headResponse = detector.Detect("HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n"u8, _Reverse());
@@ -229,7 +234,8 @@ internal sealed class Http1MessageDetectorTests
     [Test]
     public async Task GrowthInSmallStepsGivesTheSameResultAsOneCall()
     {
-        // The detector keeps a cursor and examines only new bytes. Feeding the message in small steps (as the stream buffer
+        // The detector keeps a cursor and examines only new bytes. Feeding the message in small steps (as the stream
+        // buffer
         // does while segments arrive) must reach exactly the verdict of a single call on the whole message.
         string message = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;ext=1\r\nHello\r\n0\r\nX-T: 1\r\n\r\n";
         byte[] data = Encoding.ASCII.GetBytes(message);
@@ -252,7 +258,8 @@ internal sealed class Http1MessageDetectorTests
     [Test]
     public async Task LoneCrAtTheEndOfAChunkWaitsForItsLf()
     {
-        // The chunk is committed only when its line ending is complete: a CR at the end of the buffer must not make the LF
+        // The chunk is committed only when its line ending is complete: a CR at the end of the buffer must not make the
+        // LF
         // that arrives next look like an empty size line (which would be an invalid chunk).
         Http1MessageDetector detector = new();
         byte[] withCr = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nHello\r");
@@ -268,7 +275,8 @@ internal sealed class Http1MessageDetectorTests
     [Test]
     public async Task JunkAtAMessageStartEndsAtTheNextStartLine()
     {
-        // The tail of a dropped message is junk; the next request starts at a line start. The junk is one unit (so it stays
+        // The tail of a dropped message is junk; the next request starts at a line start. The junk is one unit (so it
+        // stays
         // visible as "not HTTP") and the request after it is framed normally.
         byte[] data = [0x00, 0x01, 0x02, (byte)'\n', .. "GET /next HTTP/1.1\r\n\r\n"u8];
 

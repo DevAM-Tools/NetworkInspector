@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter;
 
-/// <summary>Profile settings read at the start of each filter compilation. Stackless parsing uses the catalog defaults.</summary>
+/// <summary>Profile settings read at the start of each filter compilation. Stackless parsing uses the catalog
+/// defaults.</summary>
 public static class FilterLimits
 {
     /// <summary>Maximum length of the entire filter expression in UTF-16 code units, including whitespace.</summary>
-    /// <remarks>The profile default of 65,536 bounds token and literal storage before parsing editor or command input.</remarks>
+    /// <remarks>The profile default of 65,536 bounds token and literal storage before parsing editor or command
+    /// input.</remarks>
     public static LimitDefinition MaxExpressionLength { get; } = new(
         "filter.maxExpressionLength", LimitUnits.Count, defaultValue: 65_536, minimum: 1, maximum: int.MaxValue,
         new LimitTexts(
@@ -57,7 +60,8 @@ public static class FilterLimits
     /// <summary>The filter settings registered for a profile.</summary>
     public static IReadOnlyList<LimitDefinition> All { get; } = [MaxExpressionLength, Nesting, Terms, RegexTimeout];
 
-    /// <summary>Registers the filter settings before building the stack and returns any warnings from persisted values.</summary>
+    /// <summary>Registers the filter settings before building the stack and returns any warnings from persisted
+    /// values.</summary>
     /// <param name="settings">The profile manager used by the stack builder.</param>
     public static IReadOnlyList<SettingsLoadWarning> Register(SettingsManager settings)
     {
@@ -80,7 +84,8 @@ public static class FilterLimits
         stack?.Settings.GetLiveLimit(definition.Key)?.Value
         ?? definition.DefaultValue;
 
-    /// <summary>Checks the source length before examining its contents. Uses one settings snapshot for the decision and diagnostic.</summary>
+    /// <summary>Checks the source length before examining its contents. Uses one settings snapshot for the decision and
+    /// diagnostic.</summary>
     internal static FilterError? CheckExpressionLength(string expression, IStack? stack)
     {
         LimitValue limit = Read(MaxExpressionLength, stack);
@@ -91,7 +96,8 @@ public static class FilterLimits
 
         string measured = Invariant($"Filter expression has {expression.Length} UTF-16 code units");
         int start = (int)limit.Value;
-        return FilterError.InvalidValue(MaxExpressionLength.HitMessage(measured, limit), start, expression.Length - start);
+        return FilterError.InvalidValue(MaxExpressionLength.HitMessage(measured, limit), start, expression.Length
+            - start);
     }
 
     /// <summary>Reads the timeout once, converting the off state to the regex engine's infinite timeout.</summary>

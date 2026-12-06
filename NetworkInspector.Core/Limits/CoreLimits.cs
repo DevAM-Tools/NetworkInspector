@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Limits;
 
@@ -10,12 +11,16 @@ namespace NetworkInspector.Core.Limits;
 /// Every limit is a <see cref="LimitDefinition"/>. <see cref="StackBuilder"/> registers each as a setting (group
 /// <c>reassembly</c>, <c>packet</c>, <c>valuecache</c>, or <c>frames</c>), so a user changes it with the settings file,
 /// <c>ni settings set</c>, or <c>--set</c>; the built <see cref="Stack"/> hands the live holders to the owners as
-/// <see cref="CoreLimitSet"/> (<see cref="Stack.Limits"/>). Every default is one fixed number sized for the reference machine of
-/// 8 logical processors and 16 GB of memory; none is read from the machine. Every limit allows <c>off</c> (the user decides).
+/// <see cref="CoreLimitSet"/> (<see cref="Stack.Limits"/>). Every default is one fixed number sized for the reference
+/// machine of
+/// 8 logical processors and 16 GB of memory; none is read from the machine. Every limit allows <c>off</c> (the user
+/// decides).
 /// Each hit is reported with the name of the limit and never truncated silently.
 /// <para>
-/// Constants that stay constants because they are facts of a format or a storage type: the 65 534 fields of one packet (the
-/// 16-bit storage index of <see cref="Packet"/>) and the 255 additional buffers of one packet (the 8-bit buffer index of an effect
+/// Constants that stay constants because they are facts of a format or a storage type: the 65 534 fields of one packet
+/// (the
+/// 16-bit storage index of <see cref="Packet"/>) and the 255 additional buffers of one packet (the 8-bit buffer index
+/// of an effect
 /// key).
 /// </para>
 /// <para>Architecture: docs/architecture.md § Core. Sync: <c>custom_instructions.md</c> § Trust-boundary limits.</para>
@@ -28,9 +33,12 @@ public static class CoreLimits
 
     /// <summary>The most bytes one direction of a stream buffers while it waits for a complete message.</summary>
     /// <remarks>
-    /// Threat: a stream that never completes a message (hostile or damaged) holds its bytes in memory for the life of the
-    /// connection. Configurable: by every front end. Posture: secure by default, because the bytes come from capture files and
-    /// live traffic. Value: 1 MiB, 16 times the generic default message size (64 KiB). Range 4 KiB to 1 GiB, with off allowed.
+    /// Threat: a stream that never completes a message (hostile or damaged) holds its bytes in memory for the life of
+    /// the
+    /// connection. Configurable: by every front end. Posture: secure by default, because the bytes come from capture
+    /// files and
+    /// live traffic. Value: 1 MiB, 16 times the generic default message size (64 KiB). Range 4 KiB to 1 GiB, with off
+    /// allowed.
     /// An explicit operator value also caps a protocol's own buffer policy. A hit
     /// drops the buffered bytes of the message in progress and is reported, never truncated silently.
     /// </remarks>
@@ -51,9 +59,12 @@ public static class CoreLimits
 
     /// <summary>The largest message that a stream reassembles.</summary>
     /// <remarks>
-    /// Threat: a boundary detector, driven by untrusted stream bytes, announces a huge message and the stream buffers toward it.
-    /// Configurable by every front end. The generic default of 64 KiB covers ordinary framed DNS messages. A maximum DNS
-    /// message plus its two-byte prefix needs 65,537 bytes. Range 1 KiB to 1 GiB, with off allowed. An explicit operator
+    /// Threat: a boundary detector, driven by untrusted stream bytes, announces a huge message and the stream buffers
+    /// toward it.
+    /// Configurable by every front end. The generic default of 64 KiB covers ordinary framed DNS messages. A maximum
+    /// DNS
+    /// message plus its two-byte prefix needs 65,537 bytes. Range 1 KiB to 1 GiB, with off allowed. An explicit
+    /// operator
     /// value also caps a protocol's own policy. A complete oversized message moves
     /// the stream to its error state and is reported.
     /// </remarks>
@@ -72,11 +83,15 @@ public static class CoreLimits
             LargerValues: "Larger messages are reassembled: 16 MiB accepts large HTTP bodies but buffers them in memory.",
             OffEffect: "Any announced message size is accepted and the buffer limit is the only bound."));
 
-    /// <summary>The most times one stream direction rebuilds its buffer because a segment starts before the first byte seen.</summary>
+    /// <summary>The most times one stream direction rebuilds its buffer because a segment starts before the first byte
+    /// seen.</summary>
     /// <remarks>
-    /// Threat: each rebuild copies the whole buffer, and the sender chooses how often a segment arrives before the origin, so
-    /// descending segments cost quadratic work. Configurable: by every front end. Posture: secure by default. Value: 64, more
-    /// than 10 times the 0 to 3 rebuilds of an ordinary capture; range 1 to 65,536; <c>off</c> is allowed. A hit refuses the
+    /// Threat: each rebuild copies the whole buffer, and the sender chooses how often a segment arrives before the
+    /// origin, so
+    /// descending segments cost quadratic work. Configurable: by every front end. Posture: secure by default. Value:
+    /// 64, more
+    /// than 10 times the 0 to 3 rebuilds of an ordinary capture; range 1 to 65,536; <c>off</c> is allowed. A hit
+    /// refuses the
     /// segment, names the limit, and moves the stream to its error state.
     /// </remarks>
     public static LimitDefinition MaxStreamRebases { get; } = new(
@@ -100,9 +115,12 @@ public static class CoreLimits
 
     /// <summary>The most datagrams that are open at the same time in one fragment reassembler.</summary>
     /// <remarks>
-    /// Threat: datagrams whose remaining fragments never arrive hold pooled copies of their fragments for ever. Configurable: by
-    /// every front end. Posture: secure by default. Value: 1,024, more than 10 times the datagrams in flight on a busy link in
-    /// one reassembly timeout; range 1 to 1,048,576; <c>off</c> is allowed. At the limit the oldest datagram is evicted and
+    /// Threat: datagrams whose remaining fragments never arrive hold pooled copies of their fragments for ever.
+    /// Configurable: by
+    /// every front end. Posture: secure by default. Value: 1,024, more than 10 times the datagrams in flight on a busy
+    /// link in
+    /// one reassembly timeout; range 1 to 1,048,576; <c>off</c> is allowed. At the limit the oldest datagram is evicted
+    /// and
     /// counted.
     /// </remarks>
     public static LimitDefinition MaxPendingDatagrams { get; } = new(
@@ -122,10 +140,12 @@ public static class CoreLimits
 
     /// <summary>The most stored fragment bytes over all open datagrams of one reassembler together.</summary>
     /// <remarks>
-    /// Threat: the datagram count and the length of one datagram each look small, but they multiply (1,024 datagrams of 64 KiB
+    /// Threat: the datagram count and the length of one datagram each look small, but they multiply (1,024 datagrams of
+    /// 64 KiB
     /// are 64 MiB; overlapping fragments are counted twice under one overlap policy). Configurable: by every front end.
     /// Posture: secure by default. Value: 64 MiB, the product of the 1,024 open datagrams and the 65,535 bytes of an IP
-    /// datagram; range 1 MiB to 1 TiB; <c>off</c> is allowed. At the limit the oldest datagram is evicted and counted; a
+    /// datagram; range 1 MiB to 1 TiB; <c>off</c> is allowed. At the limit the oldest datagram is evicted and counted;
+    /// a
     /// fragment that cannot fit is refused and named.
     /// </remarks>
     public static LimitDefinition MaxFragmentStorage { get; } = new(
@@ -145,9 +165,12 @@ public static class CoreLimits
 
     /// <summary>The most fragments that one open datagram stores.</summary>
     /// <remarks>
-    /// Threat: every insert scans and shifts the sorted fragment list, so a datagram of very many tiny fragments makes each
-    /// fragment cost more. Configurable: by every front end. Posture: secure by default. Value: 8,192, the most fragments of
-    /// an IP datagram (65,536 bytes in units of 8); range 1 to 1,000,000; <c>off</c> is allowed. A hit refuses the fragment and
+    /// Threat: every insert scans and shifts the sorted fragment list, so a datagram of very many tiny fragments makes
+    /// each
+    /// fragment cost more. Configurable: by every front end. Posture: secure by default. Value: 8,192, the most
+    /// fragments of
+    /// an IP datagram (65,536 bytes in units of 8); range 1 to 1,000,000; <c>off</c> is allowed. A hit refuses the
+    /// fragment and
     /// names the limit.
     /// </remarks>
     public static LimitDefinition MaxFragmentsPerDatagram { get; } = new(
@@ -172,9 +195,12 @@ public static class CoreLimits
     /// <summary>Lowest operator ceiling. Calls below this depth can skip the settings read.</summary>
     internal const int MinimumProtocolDepth = 4;
 
-    /// <summary>Maximum simultaneous protocol invocations through the stack on one thread, including encapsulated payloads.</summary>
-    /// <remarks>Ordinary Ethernet/IP/transport/application stacks need only a few calls. A finite allowance for encapsulation
-    /// also bounds the native stack consumed by recursive protocol dispatch. The first refused callee does not run.</remarks>
+    /// <summary>Maximum simultaneous protocol invocations through the stack on one thread, including encapsulated
+    /// payloads.</summary>
+    /// <remarks>Ordinary Ethernet/IP/transport/application stacks need only a few calls. A finite allowance for
+    /// encapsulation
+    /// also bounds the native stack consumed by recursive protocol dispatch. The first refused callee does not
+    /// run.</remarks>
     public static LimitDefinition MaxProtocolDepth { get; } = new(
         "packet.maxProtocolDepth",
         LimitUnits.Count,
@@ -193,8 +219,10 @@ public static class CoreLimits
     /// <summary>Maximum synchronous field-populator call depth on the executing thread.</summary>
     /// <remarks>
     /// Threat: callbacks that fill descendants inline can recurse; an unbounded depth exhausts the stack. Configurable:
-    /// by every front end. Posture: secure by default. Value: 128, more than 10 times the nesting of any real protocol stack;
-    /// range 4 to 1,024; <c>off</c> is allowed. A hit stops the expansion, records a packet error that names the limit, and the
+    /// by every front end. Posture: secure by default. Value: 128, more than 10 times the nesting of any real protocol
+    /// stack;
+    /// range 4 to 1,024; <c>off</c> is allowed. A hit stops the expansion, records a packet error that names the limit,
+    /// and the
     /// packet stays readable.
     /// </remarks>
     public static LimitDefinition MaxLazyDepth { get; } = new(
@@ -214,10 +242,14 @@ public static class CoreLimits
 
     /// <summary>The most recorded field occurrences that one value cache keeps.</summary>
     /// <remarks>
-    /// Threat: a cache with <c>RecordAllFields</c> on an untrusted capture grows with every field of every packet. Configurable:
-    /// by every front end. At 40 bytes per fixed-width row the default 100,000,000 rows cost about 4 GB. Variable-length
-    /// values, rented capacity and per-series storage add memory. Range 1 to 2^40, with off allowed. At capacity the cache
-    /// refuses new rows until the ceiling rises. It retains earlier rows and sets <see cref="ValueCache.IsRecordingIncomplete"/>; the first hit text is
+    /// Threat: a cache with <c>RecordAllFields</c> on an untrusted capture grows with every field of every packet.
+    /// Configurable:
+    /// by every front end. At 40 bytes per fixed-width row the default 100,000,000 rows cost about 4 GB.
+    /// Variable-length
+    /// values, rented capacity and per-series storage add memory. Range 1 to 2^40, with off allowed. At capacity the
+    /// cache
+    /// refuses new rows until the ceiling rises. It retains earlier rows and sets
+    /// <see cref="ValueCache.IsRecordingIncomplete"/>; the first hit text is
     /// <see cref="ValueCache.RecordingLimitMessage"/>.
     /// </remarks>
     public static LimitDefinition MaxValueCacheRows { get; } = new(
@@ -235,7 +267,8 @@ public static class CoreLimits
             LargerValues: "The cache holds more: 1000000000 keeps a billion occurrences and needs tens of gigabytes.",
             OffEffect: "The cache grows with the capture and a large capture can use all memory."));
 
-    /// <summary>Retained payload bytes per cached capture source. Each frame is admitted before its id is published.</summary>
+    /// <summary>Retained payload bytes per cached capture source. Each frame is admitted before its id is
+    /// published.</summary>
     public static LimitDefinition MaxCachedPayload { get; } = new(
         "frames.maxCachedPayload", LimitUnits.Bytes, defaultValue: 4L << 30, minimum: 1, maximum: 1L << 50,
         new LimitTexts(
@@ -249,9 +282,12 @@ public static class CoreLimits
 
     /// <summary>The most interfaces that one frame interface registry registers.</summary>
     /// <remarks>
-    /// Threat: the interfaces come from capture files; a file of nothing but interface blocks registers as many as it can hold,
-    /// and a registry that outlives its sessions keeps every one reachable. Configurable: by every front end. Posture: secure by
-    /// default. Value: 1,048,576, sixteen full pcapng sections of 65,536 interfaces; range 1 to the largest id; <c>off</c> is
+    /// Threat: the interfaces come from capture files; a file of nothing but interface blocks registers as many as it
+    /// can hold,
+    /// and a registry that outlives its sessions keeps every one reachable. Configurable: by every front end. Posture:
+    /// secure by
+    /// default. Value: 1,048,576, sixteen full pcapng sections of 65,536 interfaces; range 1 to the largest id;
+    /// <c>off</c> is
     /// allowed (the id range still bounds it). A hit refuses the registration with an exception that names the limit.
     /// </remarks>
     public static LimitDefinition MaxInterfaces { get; } = new(
@@ -273,7 +309,8 @@ public static class CoreLimits
 
     #region Catalog
 
-    /// <summary>Every limit of Core, for <see cref="LimitCatalog.Check"/> and for a front end that lists them.</summary>
+    /// <summary>Every limit of Core, for <see cref="LimitCatalog.Check"/> and for a front end that lists
+    /// them.</summary>
     public static IReadOnlyList<LimitDefinition> All { get; } =
     [
         MaxStreamBufferSize,

@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
 /// <summary>Range behavior of <see cref="BlfTimestamp.DateToUnixNanoseconds"/> for far-future header dates.</summary>
 internal sealed class BlfDateTimestampTests
 {
-    private static BlfDate _Date(int year, int month, int day, int hour, int minute, int second, int millisecond) => new()
+    private static BlfDate _Date(int year, int month, int day, int hour, int minute, int second, int millisecond) =>
+        new()
     {
         Year = (ushort)year,
         Month = (ushort)month,

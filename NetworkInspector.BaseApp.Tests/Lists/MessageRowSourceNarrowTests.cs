@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using TestLimits = NetworkInspector.BaseApp.Tests.Agents.TestLimits;
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
-/// <summary>The narrowing of the Messages rows: the parts of <see cref="MessageNarrowing"/> and their guards, the narrowed index of
-/// <see cref="MessageRowSource"/> (0, 1, 2 matches, all hidden, a new arrival, a deleted entry, the scan step boundary), the chip
-/// counts (each chip counts every other part, not its own), the hidden count, the throttled scan without a narrowing, the
+/// <summary>The narrowing of the Messages rows: the parts of <see cref="MessageNarrowing"/> and their guards, the
+/// narrowed index of
+/// <see cref="MessageRowSource"/> (0, 1, 2 matches, all hidden, a new arrival, a deleted entry, the scan step
+/// boundary), the chip
+/// counts (each chip counts every other part, not its own), the hidden count, the throttled scan without a narrowing,
+/// the
 /// published state read from another thread, and the narrowed scan's zero bytes per row.</summary>
 /// <remarks>Host effect: Contained (in-process hub, no browser).</remarks>
 public sealed class MessageRowSourceNarrowTests
@@ -27,7 +31,8 @@ public sealed class MessageRowSourceNarrowTests
     /// <param name="instance">The pressed instance.</param>
     /// <param name="mode">How the text matches.</param>
     /// <returns>The filter, with the matcher of the text in the mode.</returns>
-    private static MessageNarrowing _By(string text = "", MessageType[]? types = null, string? source = null, string? instance = null,
+    private static MessageNarrowing _By(string text = "", MessageType[]? types = null, string? source = null,
+        string? instance = null,
         TextMatchMode mode = TextMatchMode.Contains) =>
         new(TestMatchers.Of(text, mode), types ?? [], source, instance);
 
@@ -41,7 +46,8 @@ public sealed class MessageRowSourceNarrowTests
         return [.. rows.Take(read).Select(static row => row.Text)];
     }
 
-    /// <summary>The seed of the chip tests: Errors <c>Disk full</c> (plugin, counter 1) and <c>Link lost</c> (plugin), Error
+    /// <summary>The seed of the chip tests: Errors <c>Disk full</c> (plugin, counter 1) and <c>Link lost</c> (plugin),
+    /// Error
     /// <c>Counter jammed</c> (app), Warning <c>Slow disk</c> (app, counter 1), Info <c>Note</c> (app).</summary>
     /// <returns>The hub.</returns>
     private static MessageHub _Seeded()
@@ -65,7 +71,8 @@ public sealed class MessageRowSourceNarrowTests
         TextMatcher? matcher = TestMatchers.Of("disk");
 
         await Assert.That(() => new MessageNarrowing(null, null!, null, null)).Throws<ArgumentNullException>();
-        await Assert.That(() => new MessageNarrowing(null, [(MessageType)9], null, null)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new MessageNarrowing(null, [(MessageType)9], null, null))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(new MessageNarrowing(matcher, [], null, null).Matcher).IsSameReferenceAs(matcher);
         await Assert.That(MessageNarrowing.None.Matcher).IsNull();
     }
@@ -93,7 +100,8 @@ public sealed class MessageRowSourceNarrowTests
     [Arguments("", true, null, null, false)]
     [Arguments("", false, "app", null, false)]
     [Arguments("", false, null, "counter:1", false)]
-    public async Task NarrowingIsEmptyOnlyWithoutAnyPart(string text, bool error, string? source, string? instance, bool empty)
+    public async Task NarrowingIsEmptyOnlyWithoutAnyPart(string text, bool error, string? source, string? instance,
+        bool empty)
     {
         MessageNarrowing narrowing = _By(text, error ? [MessageType.Error] : [], source, instance);
 
@@ -246,7 +254,8 @@ public sealed class MessageRowSourceNarrowTests
         await Assert.That(all[^1]).IsEqualTo("m0");
         await Assert.That(infos.Length).IsEqualTo(expectedInfos);
         await Assert.That(infos[^1]).IsEqualTo("m0");
-        await Assert.That(infos.All(static text => int.Parse(text[1..], CultureInfo.InvariantCulture) % 2 == 0)).IsTrue();
+        await Assert.That(infos.All(static text => int.Parse(text[1..], CultureInfo.InvariantCulture) % 2 == 0))
+            .IsTrue();
     }
 
     [Test]
@@ -288,7 +297,8 @@ public sealed class MessageRowSourceNarrowTests
 
         await Assert.That(unchanged).IsEqualTo(scans);
         await Assert.That(source.Scans).IsEqualTo(scans + 1);
-        await Assert.That(changes.Select(static change => change.Count)).IsEquivalentTo([2L, 3L], CollectionOrdering.Matching);
+        await Assert.That(changes.Select(static change => change.Count)).IsEquivalentTo([2L, 3L], CollectionOrdering
+            .Matching);
         await Assert.That(changes[1].Generation).IsEqualTo(changes[0].Generation + 1);
     }
 
@@ -302,7 +312,8 @@ public sealed class MessageRowSourceNarrowTests
         MessageRowSource source = new(_Seeded());
         source.Narrow(_By("disk", [MessageType.Error], instance: "counter:1"));
 
-        // Types count text and instance ("Disk full", "Slow disk"); sources count text, type, instance; instances text, type, source.
+        // Types count text and instance ("Disk full", "Slow disk"); sources count text, type, instance; instances text,
+        // type, source.
         await Assert.That(source.Count).IsEqualTo(1);
         await Assert.That(source.TypeCount(MessageType.Error)).IsEqualTo(1);
         await Assert.That(source.TypeCount(MessageType.Warning)).IsEqualTo(1);
@@ -397,14 +408,17 @@ public sealed class MessageRowSourceNarrowTests
         long small = _SmallestScanBytes(1_024);
         long large = _SmallestScanBytes(4_096);
 
-        // The two scans differ only in their rows: any byte per row would make the larger scan allocate 3,072 times that much more.
+        // The two scans differ only in their rows: any byte per row would make the larger scan allocate 3,072 times
+        // that much more.
         // What both allocate (the published state of the refresh) is the same per scan.
         await Assert.That(large).IsEqualTo(small).Because(Invariant($"{small} B for 1,024 rows, {large} B for 4,096 rows"));
         await Assert.That(large).IsLessThanOrEqualTo(256L).Because(Invariant($"a scan allocates {large} B besides the rows"));
     }
 
-    /// <summary>The fewest bytes one narrowed rescan of <paramref name="rows"/> rows allocated on this thread, over five rounds after
-    /// one warm-up scan; each round sets a new narrowing (a new reference), so each round scans the whole view.</summary>
+    /// <summary>The fewest bytes one narrowed rescan of <paramref name="rows"/> rows allocated on this thread, over
+    /// five rounds after
+    /// one warm-up scan; each round sets a new narrowing (a new reference), so each round scans the whole
+    /// view.</summary>
     /// <param name="rows">The rows of the view.</param>
     /// <returns>The bytes of the smallest round.</returns>
     private static long _SmallestScanBytes(int rows)
@@ -412,12 +426,18 @@ public sealed class MessageRowSourceNarrowTests
         MessageHub hub = _Hub(rows.ToString(CultureInfo.InvariantCulture));
         for (int index = 0; index < rows; index++)
         {
-            hub.Emit(index % 3 == 0 ? MessageType.Warning : MessageType.Info, index % 2 == 0 ? "a" : "b", Invariant($"m{index}"),
+            hub.Emit(index % 3 == 0
+                ? MessageType.Warning
+                : MessageType.Info, index % 2 == 0
+                ? "a"
+                : "b", Invariant($"m{index}"),
                 index % 5 == 0 ? "counter:1" : null);
         }
 
-        // Built before the measurement: the warm-up narrowing matches the most rows, so the index never grows in a measured round.
-        MessageNarrowing[] narrowings = [_By("m1"), _By("m2"), _By("m1", [MessageType.Info]), _By("m2", source: "a"), _By("m1"), _By("m2")];
+        // Built before the measurement: the warm-up narrowing matches the most rows, so the index never grows in a
+        // measured round.
+        MessageNarrowing[] narrowings = [_By("m1"), _By("m2"), _By("m1", [MessageType.Info]), _By("m2", source: "a"), _By("m1"),
+            _By("m2")];
         MessageRowSource source = new(hub);
         source.Narrow(narrowings[0]);
         long smallest = long.MaxValue;

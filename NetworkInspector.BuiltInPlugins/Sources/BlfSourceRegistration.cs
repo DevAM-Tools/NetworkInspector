@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -27,7 +28,8 @@ internal static class BlfSourceRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the file sources plugin adds with <see cref="IPluginBuilder.AddSource"/>.</summary>
+    /// <summary>Creates the registration the file sources plugin adds with
+    /// <see cref="IPluginBuilder.AddSource"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static SourceRegistration Create() => new(
         Kind: Kind,
@@ -53,7 +55,8 @@ internal static class BlfSourceRegistration
         FileSourceOptions.RegisterScanMode(options);
         FileSourceOptions.RegisterErrorTolerance(options);
         // Defaults are read from a fresh options object, so the setting default and the Core class default cannot drift
-        // apart. The preload budget is null (never preload) only when a caller of the Core class asks for it; the default
+        // apart. The preload budget is null (never preload) only when a caller of the Core class asks for it; the
+        // default
         // object always has a value, and 0 (always map) is the equivalent setting.
         FileSourceOptions.RegisterPreloadBudget(options, new BlfSourceOptions().PreloadBudget ?? 0);
 
@@ -62,9 +65,12 @@ internal static class BlfSourceRegistration
             max: int.MaxValue, description: "Byte budget of the decompressed container cache; 0 disables it.");
         FileSourceOptions.RegisterTimeZone(options);
 
-        // Limit: largest uncompressed container, 0 (check off) or 1 byte and up, default 128 MiB from the Core options class.
-        // Threat: memory exhaustion through an untrusted uncompressedSize field, rejected before any allocation. Secure by
-        // default; disabling it is opt-in with 0. Configurable here by whoever opens the source (CLI, MCP, UI); the setting
+        // Limit: largest uncompressed container, 0 (check off) or 1 byte and up, default 128 MiB from the Core options
+        // class.
+        // Threat: memory exhaustion through an untrusted uncompressedSize field, rejected before any allocation. Secure
+        // by
+        // default; disabling it is opt-in with 0. Configurable here by whoever opens the source (CLI, MCP, UI); the
+        // setting
         // adds no ceiling of its own; the Core options class owns the rule.
         options.RegisterI64Alias(_MaxContainerOption, "Container size limit", "", BlfSourceOptions.DefaultMaxUncompressedContainerSize,
             min: 0, description: "Largest uncompressed container in bytes; 0 disables the check.");
@@ -91,7 +97,8 @@ internal static class BlfSourceRegistration
             return false;
         }
 
-        // Every number is inside its setting bounds, so the narrowing casts cannot lose information. The session settings
+        // Every number is inside its setting bounds, so the narrowing casts cannot lose information. The session
+        // settings
         // are not used by this kind.
         BlfSourceOptions options = new()
         {

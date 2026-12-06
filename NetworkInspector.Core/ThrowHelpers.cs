@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.Core;
 /// code into hot-path methods, improving branch prediction and code density.
 /// <para>
 /// Why: a <c>throw</c> expression (and the exception construction before it) adds code and a call to the method that
-/// contains it, which can push a tiny hot method such as an indexer or a field append over the JIT's inlining budget. Moving
+/// contains it, which can push a tiny hot method such as an indexer or a field append over the JIT's inlining budget.
+/// Moving
 /// the throw into a <see cref="MethodImplOptions.NoInlining"/> method keeps the guarded method small and inlinable and
 /// places the cold code out of line. Every helper is marked <see cref="DoesNotReturnAttribute"/> so flow analysis knows
 /// the guarded path ends there. The generic <c>Throw...&lt;T&gt;</c> variants return <c>T</c> only so they can
@@ -20,7 +22,8 @@ internal static class ThrowHelpers
     /// Throws a <see cref="Errors.FieldAppendException"/> wrapping the given parse error.
     /// Called when a field tree mutation fails (e.g., maximum field count exceeded).
     /// </summary>
-    /// <param name="error">The error that stopped the mutation; carried by the exception as its <c>ParseError</c>.</param>
+    /// <param name="error">The error that stopped the mutation; carried by the exception as its
+    /// <c>ParseError</c>.</param>
     /// <exception cref="Errors.FieldAppendException">Always.</exception>
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -49,7 +52,8 @@ internal static class ThrowHelpers
         => throw new InvalidOperationException("Cannot access Error on a successful ParseResult.");
 
     /// <summary>
-    /// Throws when a <see cref="Fields.Field"/> handle of an earlier parse is read after its packet was recycled. A broken
+    /// Throws when a <see cref="Fields.Field"/> handle of an earlier parse is read after its packet was recycled. A
+    /// broken
     /// contract of the caller (see the type remarks of <c>Field</c>), not an expected failure.
     /// </summary>
     /// <exception cref="InvalidOperationException">Always.</exception>

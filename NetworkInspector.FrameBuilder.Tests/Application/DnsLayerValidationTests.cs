@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
@@ -21,20 +22,24 @@ internal sealed class DnsLayerValidationTests
         layer.WriteHeader(message);
 
         // The question ends with QTYPE and QCLASS (IN), two bytes each.
-        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(message.AsSpan(message.Length - 4, 2))).IsEqualTo(expectedWire);
-        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(message.AsSpan(message.Length - 2, 2))).IsEqualTo(DnsLayer.ClassIn);
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(message.AsSpan(message.Length - 4, 2))).IsEqualTo(
+            expectedWire);
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(message.AsSpan(message.Length - 2, 2))).IsEqualTo(
+            DnsLayer.ClassIn);
     }
 
     #endregion
 
     #region BuildResponseSingleRR — RDATA length
 
-    /// <summary>RDATA of 65,536 bytes (one above the 16-bit RDLENGTH field) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>RDATA of 65,536 bytes (one above the 16-bit RDLENGTH field) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task BuildResponseSingleRRRdataExceedsUInt16Throws()
     {
         byte[] rdata = new byte[65536];
-        await Assert.That(() => DnsLayer.BuildResponseSingleRR(1, "example.com", 1, rdata, 300)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => DnsLayer.BuildResponseSingleRR(1, "example.com", 1, rdata, 300))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary>RDATA of exactly 65,535 bytes (the RDLENGTH maximum) builds a response layer.</summary>
@@ -67,7 +72,8 @@ internal sealed class DnsLayerValidationTests
 
     #region BuildTxtRdata — chunk length
 
-    /// <summary>A TXT character-string of 256 bytes (one above its 8-bit length prefix) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A TXT character-string of 256 bytes (one above its 8-bit length prefix) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task BuildTxtRdataStringExceeds255BytesThrows()
     {
@@ -89,7 +95,8 @@ internal sealed class DnsLayerValidationTests
 
     #region EncodeNamePointer — offset range
 
-    /// <summary>A compression pointer offset of 0x4000 (one above the 14-bit field) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A compression pointer offset of 0x4000 (one above the 14-bit field) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task EncodeNamePointerOffsetExceeds0x3FFFThrows() =>
         await Assert.That(() => DnsLayer.EncodeNamePointer(0x4000)).Throws<ArgumentOutOfRangeException>();
@@ -108,7 +115,8 @@ internal sealed class DnsLayerValidationTests
 
     #region EncodeName — non-ASCII rejection
 
-    /// <summary>A name with a non-ASCII character (<c>ä</c>) throws <see cref="ArgumentException"/> instead of encoding raw UTF-8.</summary>
+    /// <summary>A name with a non-ASCII character (<c>ä</c>) throws <see cref="ArgumentException"/> instead of encoding
+    /// raw UTF-8.</summary>
     [Test]
     public async Task EncodeNameNonAsciiCharacterThrows() =>
         await Assert.That(() => DnsLayer.EncodeName("exämple.com")).Throws<ArgumentException>();
@@ -144,12 +152,14 @@ internal sealed class DnsLayerValidationTests
     [Test]
     public async Task EncodeNameRejectsNull()
     {
-        ArgumentNullException? error = await Assert.That(static () => DnsLayer.EncodeName(null!)).Throws<ArgumentNullException>();
+        ArgumentNullException? error = await Assert.That(static () => DnsLayer.EncodeName(null!))
+            .Throws<ArgumentNullException>();
 
         await Assert.That(error?.ParamName).IsEqualTo("name");
     }
 
-    /// <summary>An empty label would write a 0x00 length octet that ends the name in its middle (RFC 1035 §3.1).</summary>
+    /// <summary>An empty label would write a 0x00 length octet that ends the name in its middle (RFC 1035
+    /// §3.1).</summary>
     [Test]
     [Arguments("a..b")]
     [Arguments(".a")]
@@ -192,10 +202,14 @@ internal sealed class DnsLayerValidationTests
     [Test]
     public async Task NameRulesNameTheFactoryParameter()
     {
-        ArgumentException? query = await Assert.That(static () => DnsLayer.BuildQuery(1, "a..b", 1)).Throws<ArgumentException>();
-        ArgumentException? response = await Assert.That(static () => DnsLayer.BuildResponseSingleRR(1, null!, 1, [], 0)).Throws<ArgumentNullException>();
-        ArgumentException? mx = await Assert.That(static () => DnsLayer.BuildMxRdata(1, "a..b")).Throws<ArgumentException>();
-        ArgumentException? srv = await Assert.That(static () => DnsLayer.BuildSrvRdata(1, 2, 3, null!)).Throws<ArgumentNullException>();
+        ArgumentException? query = await Assert.That(static () => DnsLayer.BuildQuery(1, "a..b", 1))
+            .Throws<ArgumentException>();
+        ArgumentException? response = await Assert.That(static () => DnsLayer.BuildResponseSingleRR(1, null!, 1, [], 0))
+            .Throws<ArgumentNullException>();
+        ArgumentException? mx = await Assert.That(static () => DnsLayer.BuildMxRdata(1, "a..b"))
+            .Throws<ArgumentException>();
+        ArgumentException? srv = await Assert.That(static () => DnsLayer.BuildSrvRdata(1, 2, 3, null!))
+            .Throws<ArgumentNullException>();
 
         await Assert.That(query?.ParamName).IsEqualTo("queryName");
         await Assert.That(response?.ParamName).IsEqualTo("queryName");
@@ -211,14 +225,17 @@ internal sealed class DnsLayerValidationTests
     [Test]
     public async Task BuildTxtRdataRejectsNull()
     {
-        ArgumentNullException? list = await Assert.That(static () => DnsLayer.BuildTxtRdata(null!)).Throws<ArgumentNullException>();
-        ArgumentNullException? item = await Assert.That(static () => DnsLayer.BuildTxtRdata("a", null!)).Throws<ArgumentNullException>();
+        ArgumentNullException? list = await Assert.That(static () => DnsLayer.BuildTxtRdata(null!))
+            .Throws<ArgumentNullException>();
+        ArgumentNullException? item = await Assert.That(static () => DnsLayer.BuildTxtRdata("a", null!))
+            .Throws<ArgumentNullException>();
 
         await Assert.That(list?.ParamName).IsEqualTo("strings");
         await Assert.That(item?.ParamName).IsEqualTo("strings");
     }
 
-    /// <summary>RDATA of 65535 bytes builds; one byte more fails instead of wrapping RDLENGTH (RFC 1035 §3.2.1).</summary>
+    /// <summary>RDATA of 65535 bytes builds; one byte more fails instead of wrapping RDLENGTH (RFC 1035
+    /// §3.2.1).</summary>
     [Test]
     public async Task BuildTxtRdataOf65535BytesBuildsAnd65536Fails()
     {
@@ -227,7 +244,8 @@ internal sealed class DnsLayerValidationTests
         string[] tooLarge = [.. Enumerable.Repeat(new string('a', 255), 255), new string('b', 255)];
 
         byte[] rdata = DnsLayer.BuildTxtRdata(largest);
-        ArgumentOutOfRangeException? error = await Assert.That(() => DnsLayer.BuildTxtRdata(tooLarge)).Throws<ArgumentOutOfRangeException>();
+        ArgumentOutOfRangeException? error = await Assert.That(() => DnsLayer.BuildTxtRdata(tooLarge))
+            .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(rdata.Length).IsEqualTo(65_535);
         await Assert.That(rdata[^255]).IsEqualTo((byte)254);
@@ -244,8 +262,10 @@ internal sealed class DnsLayerValidationTests
         ArrayBufferWriter<byte> writer = new();
 
         byte[] largest = DnsLayer.BuildTxtRdata("a\u007F");
-        ArgumentException? build = await Assert.That(static () => DnsLayer.BuildTxtRdata("ok", "a\u0080")).ThrowsExactly<ArgumentException>();
-        ArgumentException? write = await Assert.That(() => DnsLayer.WriteTxtRdata(writer, "ä")).ThrowsExactly<ArgumentException>();
+        ArgumentException? build = await Assert.That(static () => DnsLayer.BuildTxtRdata("ok", "a\u0080"))
+            .ThrowsExactly<ArgumentException>();
+        ArgumentException? write = await Assert.That(() => DnsLayer.WriteTxtRdata(writer, "ä"))
+            .ThrowsExactly<ArgumentException>();
 
         await Assert.That(Convert.ToHexString(largest)).IsEqualTo("02617F");
         await Assert.That(build?.ParamName).IsEqualTo("strings");
@@ -278,11 +298,14 @@ internal sealed class DnsLayerValidationTests
         query.WriteHeader(queryBytes);
         response.WriteHeader(responseBytes);
 
-        await Assert.That(_Written(w => DnsLayer.WriteQuery(w, 0x1234, "example.com", DnsLayer.DnsType.Aaaa))).IsEqualTo(Convert.ToHexString(queryBytes));
+        await Assert.That(_Written(w => DnsLayer.WriteQuery(w, 0x1234, "example.com", DnsLayer.DnsType.Aaaa))).IsEqualTo(Convert
+            .ToHexString(queryBytes));
         await Assert.That(_Written(w => DnsLayer.WriteResponseSingleRR(w, 0x1234, "example.com", DnsLayer.DnsType.A, rdata, 300)))
             .IsEqualTo(Convert.ToHexString(responseBytes));
-        await Assert.That(_Written(static w => DnsLayer.WriteName(w, "a.b."))).IsEqualTo(Convert.ToHexString(DnsLayer.EncodeName("a.b.")));
-        await Assert.That(_Written(static w => DnsLayer.WriteNamePointer(w, 0x3FFF))).IsEqualTo(Convert.ToHexString(DnsLayer.EncodeNamePointer(0x3FFF)));
+        await Assert.That(_Written(static w => DnsLayer.WriteName(w, "a.b."))).IsEqualTo(Convert.ToHexString(DnsLayer
+            .EncodeName("a.b.")));
+        await Assert.That(_Written(static w => DnsLayer.WriteNamePointer(w, 0x3FFF))).IsEqualTo(Convert.ToHexString(
+            DnsLayer.EncodeNamePointer(0x3FFF)));
         await Assert.That(_Written(static w => DnsLayer.WriteMxRdata(w, 10, "mx.example")))
             .IsEqualTo(Convert.ToHexString(DnsLayer.BuildMxRdata(10, "mx.example")));
         await Assert.That(_Written(static w => DnsLayer.WriteSrvRdata(w, 1, 2, 3, "t.example")))
@@ -300,8 +323,10 @@ internal sealed class DnsLayerValidationTests
 
         await Assert.That(() => DnsLayer.WriteName(writer, "a..b")).Throws<ArgumentException>();
         await Assert.That(() => DnsLayer.WriteNamePointer(writer, 0x4000)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => DnsLayer.WriteResponseSingleRR(writer, 1, "a", 1, tooLong, 0)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => DnsLayer.WriteTxtRdata(writer, new string('a', 256))).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => DnsLayer.WriteResponseSingleRR(writer, 1, "a", 1, tooLong, 0))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => DnsLayer.WriteTxtRdata(writer, new string('a', 256)))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }
 

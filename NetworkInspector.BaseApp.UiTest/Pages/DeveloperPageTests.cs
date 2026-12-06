@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The sample's developer page without an Error or a plugin fault: each of those sections shows its empty state.</summary>
+/// <summary>The sample's developer page without an Error or a plugin fault: each of those sections shows its empty
+/// state.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class DeveloperPageEmptyTests : JourneyTest
 {

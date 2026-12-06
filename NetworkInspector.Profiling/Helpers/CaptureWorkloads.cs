@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Helpers;
 
@@ -23,10 +24,12 @@ internal enum CaptureWorkload
     /// <summary>ASC of classic CAN lines with relative timestamps.</summary>
     AscRelative,
 
-    /// <summary>ASC of IMIX Ethernet lines (64, 594, 1518 bytes, one physical line each) written by the ASC exporter.</summary>
+    /// <summary>ASC of IMIX Ethernet lines (64, 594, 1518 bytes, one physical line each) written by the ASC
+    /// exporter.</summary>
     AscEthernet,
 
-    /// <summary>ASC of classic CAN lines where every 16th frame is an IMIX Ethernet line (a CAN log with an Ethernet bus).</summary>
+    /// <summary>ASC of classic CAN lines where every 16th frame is an IMIX Ethernet line (a CAN log with an Ethernet
+    /// bus).</summary>
     AscMixed,
 }
 
@@ -52,16 +55,24 @@ internal static class CaptureWorkloads
     /// <param name="stack">Stack whose registry the synthetic frames use.</param>
     /// <param name="fileName">File name inside the profiling temp directory.</param>
     /// <returns>The full path of the written file.</returns>
-    internal static string CreateFile(CaptureWorkload workload, int count, Stack stack, string fileName) => workload switch
+    internal static string CreateFile(CaptureWorkload workload, int count, Stack stack, string fileName) =>
+        workload switch
     {
-        CaptureWorkload.PcapngUniform => SampleCaptureFiles.CreatePcapngFile(SampleFrames.CreateUniformEthernet(count, stack, 64), fileName),
-        CaptureWorkload.PcapngImix => SampleCaptureFiles.CreatePcapngFile(SampleFrames.CreateImixEthernet(count, stack), fileName),
-        CaptureWorkload.Pcapng512 => SampleCaptureFiles.CreatePcapngFile(SampleFrames.CreateSharedFrames(count, stack), fileName),
-        CaptureWorkload.BlfCan => SampleCaptureFiles.CreateBlfFile(SampleFrames.CreateCanFrames(count, stack), fileName),
-        CaptureWorkload.AscAbsolute => SampleCaptureFiles.CreateAscAbsoluteFile(SampleFrames.CreateCanFrames(count, stack), fileName),
+        CaptureWorkload.PcapngUniform => SampleCaptureFiles.CreatePcapngFile(SampleFrames.CreateUniformEthernet(count,
+            stack, 64), fileName),
+        CaptureWorkload.PcapngImix => SampleCaptureFiles.CreatePcapngFile(SampleFrames.CreateImixEthernet(count, stack),
+            fileName),
+        CaptureWorkload.Pcapng512 => SampleCaptureFiles.CreatePcapngFile(SampleFrames.CreateSharedFrames(count, stack),
+            fileName),
+        CaptureWorkload.BlfCan => SampleCaptureFiles.CreateBlfFile(SampleFrames.CreateCanFrames(count, stack),
+            fileName),
+        CaptureWorkload.AscAbsolute => SampleCaptureFiles.CreateAscAbsoluteFile(SampleFrames.CreateCanFrames(count,
+            stack), fileName),
         CaptureWorkload.AscRelative => SampleCaptureFiles.CreateAscRelativeFile(count, fileName),
-        CaptureWorkload.AscEthernet => SampleCaptureFiles.CreateAscAbsoluteFile(SampleFrames.CreateImixEthernet(count, stack), fileName),
-        CaptureWorkload.AscMixed => SampleCaptureFiles.CreateAscAbsoluteFile(_CreateMixedFrames(count, stack), fileName),
+        CaptureWorkload.AscEthernet => SampleCaptureFiles.CreateAscAbsoluteFile(SampleFrames.CreateImixEthernet(count,
+            stack), fileName),
+        CaptureWorkload.AscMixed => SampleCaptureFiles.CreateAscAbsoluteFile(_CreateMixedFrames(count, stack),
+            fileName),
         _ => throw new ArgumentOutOfRangeException(nameof(workload), workload, "Unknown capture workload."),
     };
 
@@ -72,18 +83,22 @@ internal static class CaptureWorkloads
     /// <param name="workload">Workload whose format decides the source type.</param>
     /// <param name="path">File written by <see cref="CreateFile"/>.</param>
     /// <param name="blfCacheBudget">BLF container cache budget in bytes; 0 disables the cache.</param>
-    internal static IRandomAccessFrameSource Open(CaptureWorkload workload, string path, int blfCacheBudget) => workload switch
+    internal static IRandomAccessFrameSource Open(CaptureWorkload workload, string path, int blfCacheBudget) =>
+        workload switch
     {
         CaptureWorkload.PcapngUniform or CaptureWorkload.PcapngImix or CaptureWorkload.Pcapng512 =>
             PcapngSource.Open(path, new PcapngSourceOptions { PreloadBudget = null, ScanMode = ScanMode.Full }),
         CaptureWorkload.BlfCan =>
-            BlfSource.Open(path, new BlfSourceOptions { PreloadBudget = null, ScanMode = ScanMode.Full, CacheBudget = blfCacheBudget }),
-        CaptureWorkload.AscAbsolute or CaptureWorkload.AscRelative or CaptureWorkload.AscEthernet or CaptureWorkload.AscMixed =>
+            BlfSource.Open(path, new BlfSourceOptions { PreloadBudget = null, ScanMode = ScanMode.Full, CacheBudget =
+                blfCacheBudget }),
+        CaptureWorkload.AscAbsolute or CaptureWorkload.AscRelative or CaptureWorkload.AscEthernet or CaptureWorkload
+            .AscMixed =>
             AscSource.Open(path, new AscSourceOptions { PreloadBudget = null }),
         _ => throw new ArgumentOutOfRangeException(nameof(workload), workload, "Unknown capture workload."),
     };
 
-    /// <summary>Starts <paramref name="source"/> with a fresh registry and reads every frame; returns the frame count.</summary>
+    /// <summary>Starts <paramref name="source"/> with a fresh registry and reads every frame; returns the frame
+    /// count.</summary>
     internal static int StartAndDrain(IFrameSource source)
     {
         FrameInterfaceRegistry registry = new();

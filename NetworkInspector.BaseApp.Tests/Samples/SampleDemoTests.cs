@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using GalleryRow = Sample.Application.Pages.GalleryRow;
 using GalleryRows = Sample.Application.Pages.GalleryRows;
@@ -6,7 +7,8 @@ using SamplePopups = Sample.Application.Popups.SamplePopups;
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
-/// <summary>The commands behind the sample's Demo pages: <c>sample.messages.emit</c> with a type and an exception, <c>sample.job.fail</c>,
+/// <summary>The commands behind the sample's Demo pages: <c>sample.messages.emit</c> with a type and an exception,
+/// <c>sample.job.fail</c>,
 /// and the page list with the rail group.</summary>
 [Category("Slow")] // Slow by design: a whole application in process.
 public sealed class SampleDemoCommandTests
@@ -43,7 +45,8 @@ public sealed class SampleDemoCommandTests
 
         IReadOnlyList<MessageEntry> messages = sample.Composition.Messages.Read();
         MessageEntry shownWarning = messages.Single(static message => message.Text == "demo warning");
-        MessageEntry[] errors = [.. messages.Where(static message => message.Text.StartsWith("demo error ", StringComparison.Ordinal))];
+        MessageEntry[] errors = [.. messages.Where(static message => message.Text.StartsWith("demo error ", StringComparison
+            .Ordinal))];
         MessageEntry shownInfo = messages.Single(static message => message.Text == "demo info");
         await Assert.That((warned, failed, informed)).IsEqualTo((200, 200, 200));
         await Assert.That(shownWarning.Type).IsEqualTo(MessageType.Warning);
@@ -120,7 +123,8 @@ public sealed class SampleDemoCommandTests
         string text = SamplePopups.LongStatus(length);
 
         await Assert.That(text.Length).IsEqualTo(length);
-        await Assert.That(text).IsEqualTo(string.Concat(Enumerable.Repeat(sentence, (length / sentence.Length) + 1))[..length]);
+        await Assert.That(text).IsEqualTo(string.Concat(Enumerable.Repeat(sentence, (length / sentence.Length) + 1))[
+            ..length]);
     }
 
     [Test]
@@ -155,7 +159,8 @@ public sealed class SampleDemoCommandTests
         using (answer)
         {
             JsonElement[] pages = [.. answer.RootElement.GetProperty("result").GetProperty("pages").EnumerateArray()];
-            string? Group(string id) => pages.Single(page => page.GetProperty("id").GetString() == id).GetProperty("group").GetString();
+            string? Group(string id) => pages.Single(page => page.GetProperty("id").GetString() == id).GetProperty("group")
+                .GetString();
             await Assert.That(status).IsEqualTo(200);
             await Assert.That(Group("lists")).IsEqualTo("Demo");
             await Assert.That(Group("demo")).IsNull();

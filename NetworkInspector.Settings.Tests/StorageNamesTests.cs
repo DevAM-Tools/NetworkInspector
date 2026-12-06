@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -68,7 +69,8 @@ internal sealed class StorageNamesTests
     {
         await Assert.That(() => StorageNames.ToStorageName(string.Empty)).Throws<ArgumentException>();
         await Assert.That(() => StorageNames.ToStorageName(new string('x', 257))).Throws<ArgumentException>();
-        await Assert.That(() => StorageNames.ToStorageName(null!)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => StorageNames.ToStorageName(null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion
@@ -134,7 +136,8 @@ internal sealed class StorageNamesTests
         string upper = new('A', 130);
         StorageNames.TryWriteNameFile(folder.Path, lower, out _);
 
-        bool written = StorageNames.TryWriteNameFile(folder.Path, upper, StorageNames.ToStorageName, overwriteCaseOnlyDifference: false, out string? problem);
+        bool written = StorageNames.TryWriteNameFile(folder.Path, upper, StorageNames.ToStorageName,
+            overwriteCaseOnlyDifference: false, out string? problem);
         bool read = StorageNames.TryReadName(folder.Path, StorageNames.ToStorageName(lower), out string? name);
 
         await Assert.That(written).IsTrue();
@@ -164,10 +167,13 @@ internal sealed class StorageNamesTests
     {
         using SettingsTempFolder folder = new();
 
-        // A mapping that sends every name to one storage name forces the case that real hashes make practically impossible.
+        // A mapping that sends every name to one storage name forces the case that real hashes make practically
+        // impossible.
         Func<string, string> everything = static _ => "collide~0000000000000000";
-        bool first = StorageNames.TryWriteNameFile(folder.Path, "First name", everything, overwriteCaseOnlyDifference: true, out string? firstProblem);
-        bool second = StorageNames.TryWriteNameFile(folder.Path, "Second name", everything, overwriteCaseOnlyDifference: true, out string? secondProblem);
+        bool first = StorageNames.TryWriteNameFile(folder.Path, "First name", everything, overwriteCaseOnlyDifference: true,
+            out string? firstProblem);
+        bool second = StorageNames.TryWriteNameFile(folder.Path, "Second name", everything, overwriteCaseOnlyDifference: true,
+            out string? secondProblem);
 
         await Assert.That(first).IsTrue();
         await Assert.That(firstProblem).IsNull();
@@ -276,8 +282,10 @@ internal sealed class StorageNamesTests
         string basePath = Path.Combine(TestRunTemp.Root, "base");
         string longName = new('x', 200);
 
-        await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "Ethernet lab")).IsEqualTo(Path.Combine(basePath, "Ethernet lab"));
-        await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "application")).IsEqualTo(Path.Combine(basePath, "application"));
+        await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "Ethernet lab")).IsEqualTo(Path.Combine(
+            basePath, "Ethernet lab"));
+        await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "application")).IsEqualTo(Path.Combine(
+            basePath, "application"));
         await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, longName))
             .IsEqualTo(Path.Combine(basePath, StorageNames.ToStorageName(longName)));
     }

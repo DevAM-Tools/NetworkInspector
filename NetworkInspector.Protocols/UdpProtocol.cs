@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -44,8 +45,10 @@ public sealed partial class UdpProtocol : IProtocol
     public const string PortTableName = "udp.port";
 
     /// <summary>
-    /// Heuristic table that is tried after no port parser consumed the payload. UDP finds it by this name when the stack
-    /// starts (the source generator does not support heuristic table attributes), like TCP does with <c>tcp.heuristic</c>.
+    /// Heuristic table that is tried after no port parser consumed the payload. UDP finds it by this name when the
+    /// stack
+    /// starts (the source generator does not support heuristic table attributes), like TCP does with
+    /// <c>tcp.heuristic</c>.
     /// </summary>
     public const string HeuristicTableName = "udp.heuristic";
 
@@ -110,7 +113,8 @@ public sealed partial class UdpProtocol : IProtocol
     [StringField("udp.error.stream_limit", "UDP stream limit reached", IndexGroup = "udp.error")]
     private FieldId _StreamLimitFieldId;
 
-    // A re-parse found no effect recorded for this layer, so its stream index is unknown (TransportStreamState.NotRecorded).
+    // A re-parse found no effect recorded for this layer, so its stream index is unknown
+    // (TransportStreamState.NotRecorded).
     [StringField("udp.error.stream_unknown", "Stream index unknown", IndexGroup = "udp.error")]
     private FieldId _StreamUnknownFieldId;
 
@@ -121,17 +125,23 @@ public sealed partial class UdpProtocol : IProtocol
     // Content-based fallback table, resolved by name in _OnStartCustom; invalid when the stack registered none.
     private HeuristicProtocolTableId _HeuristicTableId;
 
-    // Runtime setting for checksum verification. Off by default: verification costs one pass over the datagram per packet
+    // Runtime setting for checksum verification. Off by default: verification costs one pass over the datagram per
+    // packet
     // and needs the enclosing IP addresses for the pseudo-header.
     [BoolSetting("udp.verify_checksum", "Verify Checksum", "udp", Default = false)]
     private bool _VerifyChecksum;
 
-    // Limit: number of UDP conversations (4-tuples) the tracker keeps. Value: default 10000; values at or above int.MaxValue are
-    // clamped to int.MaxValue in _TryAppendUdpStream. Threat: every distinct tuple adds a dictionary entry that lives as long as
-    // this protocol instance (the stack), so a scan or flood of distinct tuples would otherwise grow memory without bound.
-    // Configurable (setting, changed by the operator/user), not a constant, because the right size depends on the host and the
+    // Limit: number of UDP conversations (4-tuples) the tracker keeps. Value: default 10000; values at or above
+    // int.MaxValue are
+    // clamped to int.MaxValue in _TryAppendUdpStream. Threat: every distinct tuple adds a dictionary entry that lives
+    // as long as
+    // this protocol instance (the stack), so a scan or flood of distinct tuples would otherwise grow memory without
+    // bound.
+    // Configurable (setting, changed by the operator/user), not a constant, because the right size depends on the host
+    // and the
     // capture. Posture: secure by default (tight default, raising it is opt-in), because the input comes from untrusted
-    // networks. Exceeding it is an expected failure, reported per packet as udp.error.stream_limit, never a silent drop; the
+    // networks. Exceeding it is an expected failure, reported per packet as udp.error.stream_limit, never a silent
+    // drop; the
     // datagram itself is still parsed and dispatched, only the stream index is not assigned. Same rules as
     // tcp.max_tracked_streams.
     [U64Setting("udp.max_tracked_streams", "Maximum tracked UDP streams", "udp", Default = 10000,
@@ -143,14 +153,17 @@ public sealed partial class UdpProtocol : IProtocol
 
     #region Cross-Protocol Field References
     /// <summary>
-    /// IP field ids for the tree fallback of <see cref="EnclosingIp.TryGet"/>, resolved in OnStart. The enclosing IP layer
+    /// IP field ids for the tree fallback of <see cref="EnclosingIp.TryGet"/>, resolved in OnStart. The enclosing IP
+    /// layer
     /// (stream key, checksum pseudo header) is read through <see cref="EnclosingIp"/> during Parse only.
     /// </summary>
     private IpTreeFieldIds _IpTreeIds;
 
     /// <summary>
-    /// ProtocolId of the IPv6 protocol ("ipv6"), resolved at startup. <see cref="IPv6Protocol.UdpTransportLength"/> (the
-    /// jumbogram length) describes the IPv6 payload itself, so it applies only when IPv6 dispatched this datagram directly.
+    /// ProtocolId of the IPv6 protocol ("ipv6"), resolved at startup. <see cref="IPv6Protocol.UdpTransportLength"/>
+    /// (the
+    /// jumbogram length) describes the IPv6 payload itself, so it applies only when IPv6 dispatched this datagram
+    /// directly.
     /// </summary>
     private ProtocolId _Ipv6ProtocolId;
 
@@ -165,7 +178,8 @@ public sealed partial class UdpProtocol : IProtocol
     private readonly UdpStreamTracker _StreamTracker = new();
 
     /// <summary>
-    /// The shared rule that shows the stream identity (<c>udp.stream</c> or one of the three stream error fields), the same
+    /// The shared rule that shows the stream identity (<c>udp.stream</c> or one of the three stream error fields), the
+    /// same
     /// one TCP uses. Built in <see cref="_OnStartCustom"/>, after field registration.
     /// </summary>
     private TransportStreamFields _StreamFields = null!;
@@ -281,8 +295,10 @@ public sealed partial class UdpProtocol : IProtocol
         ushort length = header.Length;
         ushort checksum = header.Checksum;
 
-        // Compute payload bounds (guard against negative). The payload ends at the smaller of the UDP length field and the
-        // available data: the length field is attacker-controlled and may claim more than was captured, or (invalid) less
+        // Compute payload bounds (guard against negative). The payload ends at the smaller of the UDP length field and
+        // the
+        // available data: the length field is attacker-controlled and may claim more than was captured, or (invalid)
+        // less
         // than the header, and trailing bytes beyond it are not payload.
         uint effectiveLength = length;
         if (length == 0 && context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId
@@ -301,26 +317,33 @@ public sealed partial class UdpProtocol : IProtocol
         }
 
         // ── Stream tracking and checksum pre-computation ──────────────────────────────────────────
-        // The enclosing IP layer, by the one rule every transport uses (EnclosingIp: the innermost active IP parse, the field
+        // The enclosing IP layer, by the one rule every transport uses (EnclosingIp: the innermost active IP parse, the
+        // field
         // tree as fallback). It is looked up once and serves the stream key here and the checksum pseudo header below.
         bool ipFound = EnclosingIp.TryGet(in parentField, in _IpTreeIds, out EnclosingIpLayer ipLayer);
 
         // Whether the enclosing layer is IPv6. It decides how a zero checksum is read.
         bool enclosedByIpv6 = ipFound && ipLayer.IsIpv6;
 
-        // The stream identity is shown by the rule TCP uses too (TransportStreamFields): udp.stream for a tracked layer, one
-        // named error field otherwise (no IP layer, as with misconfigured tunnels or unusual link-layer encapsulations; full
-        // table; replay without a recorded effect). The layer and its payload dispatch continue in every state: the payload
+        // The stream identity is shown by the rule TCP uses too (TransportStreamFields): udp.stream for a tracked
+        // layer, one
+        // named error field otherwise (no IP layer, as with misconfigured tunnels or unusual link-layer encapsulations;
+        // full
+        // table; replay without a recorded effect). The layer and its payload dispatch continue in every state: the
+        // payload
         // dispatch is stateless, so DNS or SOME/IP above stay visible even when the stream index is unknown.
         TransportStream stream = ipFound
             ? _ResolveUdpStream(parentField.Packet.Id, in ipLayer, srcPort, dstPort, layerKey, isReplay)
             : TransportStream.NoIpLayer;
         _StreamFields.Append(in parentField, in context, stream);
 
-        // Checksum verification is decided here, after the enclosing layer is known (needed for index group recording; the
+        // Checksum verification is decided here, after the enclosing layer is known (needed for index group recording;
+        // the
         // status field itself is appended further below once the UDP container exists, so the result is computed once).
-        // A zero checksum means "not computed" over IPv4 (RFC 768), so there is nothing to verify and no status field. Over
-        // IPv6 the checksum is mandatory (RFC 8200 section 8.1) and a zero is invalid, so it is verified and reported as bad
+        // A zero checksum means "not computed" over IPv4 (RFC 768), so there is nothing to verify and no status field.
+        // Over
+        // IPv6 the checksum is mandatory (RFC 8200 section 8.1) and a zero is invalid, so it is verified and reported
+        // as bad
         // instead of being silently treated as "not computed".
         bool checksumVerified = _VerifyChecksum && (checksum != 0 || enclosedByIpv6);
         if (checksumVerified)
@@ -328,7 +351,8 @@ public sealed partial class UdpProtocol : IProtocol
             context.RecordGroupPresence(_UdpChecksumStatusGroupId);
         }
 
-        // A length below the 8-byte header cannot be right (RFC 768). It is reported by name instead of being accepted as
+        // A length below the 8-byte header cannot be right (RFC 768). It is reported by name instead of being accepted
+        // as
         // "no payload" without a sign.
         bool lengthBelowHeader = effectiveLength < UdpHeader.HeaderSize;
         if (lengthBelowHeader)
@@ -336,7 +360,8 @@ public sealed partial class UdpProtocol : IProtocol
             context.RecordGroupPresence(_UdpErrorGroupId);
         }
 
-        // Packet info is deferred: only the value-typed ports are captured (one state box, a static lambda, no closure) and the
+        // Packet info is deferred: only the value-typed ports are captured (one state box, a static lambda, no closure)
+        // and the
         // text is built if the info column is read.
         // Set packet info so the info column reflects the transport layer ports.
         // Higher-level protocols (DNS, HTTP, etc.) can overwrite this later.
@@ -353,7 +378,8 @@ public sealed partial class UdpProtocol : IProtocol
             // creating the LazyString allocates nothing.
             FieldValue containerValue = FieldValue.NewBytes(data)
                 .WithCustomRepresentation(new LazyString("8 bytes"));
-            MutField udpContainer = parentField.AppendWithCustomText(_ProtocolFieldId, containerValue, "User Datagram Protocol, Src Port: ", srcPort, ", Dst Port: ", dstPort);
+            MutField udpContainer = parentField.AppendWithCustomText(_ProtocolFieldId, containerValue, "User Datagram Protocol, Src Port: ", srcPort, ", Dst Port: ",
+                dstPort);
 
             // UDP is fully eager: every descriptive field is appended during Parse() so that
             // index group recording and downstream filtering never depend on materialisation.
@@ -391,16 +417,20 @@ public sealed partial class UdpProtocol : IProtocol
                 FieldValue.NewString("UDP length is smaller than the 8-byte UDP header"));
         }
 
-        // Dispatch by port on parentField (sibling dispatch — reuse payloadData, no copy). The lower port is tried first
-        // (the server side is usually the well-known, lower port); the higher port is only tried if the lower one consumed
-        // nothing. Unlike TCP there is no connection state, hence no learned server port and no reassembly; the dispatch is
+        // Dispatch by port on parentField (sibling dispatch — reuse payloadData, no copy). The lower port is tried
+        // first
+        // (the server side is usually the well-known, lower port); the higher port is only tried if the lower one
+        // consumed
+        // nothing. Unlike TCP there is no connection state, hence no learned server port and no reassembly; the
+        // dispatch is
         // stateless, so replays need no recorded dispatch decision. The optional heuristic table runs last.
         if (payloadLen > 0)
         {
             ushort lowPort = Math.Min(srcPort, dstPort);
             ushort highPort = Math.Max(srcPort, dstPort);
 
-            // Publish the ports for a parser reached through the heuristic table (it gets no dispatch key). Same thread, same
+            // Publish the ports for a parser reached through the heuristic table (it gets no dispatch key). Same
+            // thread, same
             // packet; withdrawn in the finally below so no later parser can mistake it for its own packet's ports.
             TransportPorts enclosingPorts = TransportPorts.Current;
             TransportPorts.Current = new(parentField.Packet, parentField.Packet.Id, 17, srcPort, dstPort);
@@ -415,7 +445,8 @@ public sealed partial class UdpProtocol : IProtocol
                 bool consumed = result.TryGetConsumed(out _);
                 if (!consumed && lowPort != highPort)
                 {
-                    ParseResult highResult = parentField.TryCallNextProtocolU64(_PortTableId, highPort, payloadData, in context);
+                    ParseResult highResult = parentField.TryCallNextProtocolU64(_PortTableId, highPort, payloadData,
+                        in context);
                     if (highResult.TryPropagateError(out ParseResult highError))
                     {
                         return highError;
@@ -425,11 +456,13 @@ public sealed partial class UdpProtocol : IProtocol
                 }
 
                 // Content-based fallback, like TCP: only when no port parser consumed anything. Stateless (UDP keeps no
-                // connection state), so a replay runs the same test and reaches the same parser; a callee that keeps its
+                // connection state), so a replay runs the same test and reaches the same parser; a callee that keeps
+                // its
                 // own cross-packet state records its own replay effects.
                 if (!consumed && _HeuristicTableId.IsValid)
                 {
-                    ParseResult heuristic = parentField.TryCallHeuristicProtocol(_HeuristicTableId, payloadData, in context);
+                    ParseResult heuristic = parentField.TryCallHeuristicProtocol(_HeuristicTableId, payloadData,
+                        in context);
                     if (heuristic.TryPropagateError(out ParseResult heuristicError))
                     {
                         return heuristicError;
@@ -442,13 +475,15 @@ public sealed partial class UdpProtocol : IProtocol
             }
         }
 
-        // Consumed bytes: the declared UDP length, capped to what was captured, but never less than the header that was read:
+        // Consumed bytes: the declared UDP length, capped to what was captured, but never less than the header that was
+        // read:
         // a bogus length below 8 must not be reported as fewer consumed bytes than the header itself occupies.
         return Math.Max(capturedLength, UdpHeader.HeaderSize);
     }
 
     /// <summary>
-    /// Decides the UDP checksum verdict (RFC 768: the ones' complement sum over the pseudo header, header and data is zero
+    /// Decides the UDP checksum verdict (RFC 768: the ones' complement sum over the pseudo header, header and data is
+    /// zero
     /// for a valid datagram) from the enclosing IP layer that <c>_ParseBody</c> looked up.
     /// </summary>
     /// <param name="found">Whether <paramref name="layer"/> was found.</param>
@@ -456,12 +491,14 @@ public sealed partial class UdpProtocol : IProtocol
     /// <param name="udpSpan">The datagram bytes starting at the UDP header, as captured.</param>
     /// <param name="udpLength">The UDP length field; used for the pseudo header and to bound the summed bytes.</param>
     /// <returns>
-    /// <see cref="TransportChecksum.Unverified"/> without an enclosing IP layer or when the enclosing header declares more
+    /// <see cref="TransportChecksum.Unverified"/> without an enclosing IP layer or when the enclosing header declares
+    /// more
     /// bytes than were captured; otherwise <see cref="TransportChecksum.Good"/> or <see cref="TransportChecksum.Bad"/>.
     /// </returns>
     /// <remarks>
     /// Same lookup and the same cut rule as TCP and ICMPv6 (Sync: TCP <c>_DecideChecksum</c>, ICMPv6
-    /// <c>_DecideChecksum</c>). A UDP length field larger than the captured bytes of an uncut datagram is malformed and sums
+    /// <c>_DecideChecksum</c>). A UDP length field larger than the captured bytes of an uncut datagram is malformed and
+    /// sums
     /// as bad. Cost: one pass over the datagram; no allocation.
     /// </remarks>
     private static TransportChecksum _DecideChecksum(
@@ -472,7 +509,8 @@ public sealed partial class UdpProtocol : IProtocol
             return TransportChecksum.Unverified;
         }
 
-        // Over IPv6 a zero checksum is invalid (RFC 8200 section 8.1; only IPv4 allows "not computed"), so it is bad without
+        // Over IPv6 a zero checksum is invalid (RFC 8200 section 8.1; only IPv4 allows "not computed"), so it is bad
+        // without
         // summing: a coincidental sum of zero must not turn it into [Good].
         if (layer.IsIpv6 && BinaryPrimitives.ReadUInt16BigEndian(udpSpan[6..]) == 0)
         {
@@ -491,7 +529,8 @@ public sealed partial class UdpProtocol : IProtocol
     /// <summary>
     /// Resolves the stream identity of this UDP layer. On a first parse the index comes from the stream tracker and the
     /// outcome (index or full table) is recorded for this layer; on a replay it comes from the recorded effect and the
-    /// tracker stays untouched. A replay without a recorded effect yields <see cref="TransportStream.NotRecorded"/> instead of
+    /// tracker stays untouched. A replay without a recorded effect yields <see cref="TransportStream.NotRecorded"/>
+    /// instead of
     /// a tracker mutation on a reader thread.
     /// </summary>
     /// <param name="id">The packet being parsed.</param>
@@ -500,7 +539,8 @@ public sealed partial class UdpProtocol : IProtocol
     /// <param name="dstPort">UDP destination port.</param>
     /// <param name="layerKey">Effect layer key of this UDP layer.</param>
     /// <param name="isReplay">Whether the ingest gate classified this parse as a replay.</param>
-    /// <returns>The tracked index, <see cref="TransportStream.TableFull"/> or <see cref="TransportStream.NotRecorded"/>.</returns>
+    /// <returns>The tracked index, <see cref="TransportStream.TableFull"/> or
+    /// <see cref="TransportStream.NotRecorded"/>.</returns>
     private TransportStream _ResolveUdpStream(
         PacketId id,
         in EnclosingIpLayer ipLayer,
@@ -532,13 +572,15 @@ public sealed partial class UdpProtocol : IProtocol
             : UdpConnectionKey.FromIPv4(
                 ipLayer.Ipv4Source.RawValue, ipLayer.Ipv4Destination.RawValue, srcPort, dstPort);
 
-        // The setting is a ulong while the tracker compares against a Dictionary count (int), so values from int.MaxValue up
+        // The setting is a ulong while the tracker compares against a Dictionary count (int), so values from
+        // int.MaxValue up
         // are clamped instead of overflowing the cast.
         int maxStreams = _MaxTrackedStreams >= int.MaxValue
             ? int.MaxValue
             : (int)_MaxTrackedStreams;
 
-        // A full table is an expected failure: the datagram is still parsed, but it gets no stream index. The outcome is
+        // A full table is an expected failure: the datagram is still parsed, but it gets no stream index. The outcome
+        // is
         // recorded like an index, so a replay reproduces it even if the table had room later.
         if (!_StreamTracker.TryGetOrCreateStreamIndex(in connKey, maxStreams, out uint streamIndex))
         {

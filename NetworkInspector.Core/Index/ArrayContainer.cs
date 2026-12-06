@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Core.Index;
 /// Sorted ushort array container. Efficient for sparse data (≤4096 elements).
 /// Automatically promotes to <see cref="BitmapContainer"/> when a distinct 4097th element would be added.
 /// <para>
-/// <b>Why 4096:</b> an array of <c>n</c> values takes <c>2n</c> bytes and a <see cref="BitmapContainer"/> always takes 8 KiB
+/// <b>Why 4096:</b> an array of <c>n</c> values takes <c>2n</c> bytes and a <see cref="BitmapContainer"/> always takes
+/// 8 KiB
 /// (8192 bytes), so the array is the smaller representation up to exactly 4096 values (the standard Roaring bitmap
 /// crossover); beyond that the bitmap is smaller and has O(1) membership tests.
 /// </para>
@@ -38,7 +40,8 @@ internal sealed class ArrayContainer : IContainer
     #region Configuration and state
 
     /// <summary>
-    /// Largest number of values an array container holds before it becomes a <see cref="BitmapContainer"/>. A format fact
+    /// Largest number of values an array container holds before it becomes a <see cref="BitmapContainer"/>. A format
+    /// fact
     /// of Roaring bitmaps (array bytes 2n versus the 8 KiB bitmap), so a constant and not a setting. Other containers
     /// also use it as the density threshold when a set-operation result is converted back to an array.
     /// </summary>
@@ -53,7 +56,8 @@ internal sealed class ArrayContainer : IContainer
 
     /// <summary>
     /// Backing store; only the first <see cref="Cardinality"/> slots are valid (strictly ascending). Longer than
-    /// <see cref="Cardinality"/> after growth, exactly <see cref="Cardinality"/> after a set operation or <see cref="Clone"/>.
+    /// <see cref="Cardinality"/> after growth, exactly <see cref="Cardinality"/> after a set operation or
+    /// <see cref="Clone"/>.
     /// </summary>
     private ushort[] _Values;
 
@@ -71,10 +75,12 @@ internal sealed class ArrayContainer : IContainer
     /// <summary>
     /// Creates an array container that takes ownership of <paramref name="values"/> (no copy).
     /// The caller guarantees that the first <paramref name="count"/> entries are strictly ascending and that
-    /// <c>count</c> is at most <c>values.Length</c> and at most <see cref="MaxCapacity"/>; none of this is validated here
+    /// <c>count</c> is at most <c>values.Length</c> and at most <see cref="MaxCapacity"/>; none of this is validated
+    /// here
     /// because the callers are the set operations, which produce sorted output by construction.
     /// </summary>
-    /// <param name="values">Backing array; the container keeps and mutates it, so the caller must not use it afterwards.</param>
+    /// <param name="values">Backing array; the container keeps and mutates it, so the caller must not use it
+    /// afterwards.</param>
     /// <param name="count">Number of valid leading entries.</param>
     internal ArrayContainer(ushort[] values, int count)
     {
@@ -93,7 +99,8 @@ internal sealed class ArrayContainer : IContainer
     public ushort Max => _Values[Cardinality - 1]; // caller must ensure Cardinality > 0
 
     /// <summary>Returns the value at the given index (unchecked for speed).</summary>
-    /// <param name="index">The 0-based position in ascending order, 0 to <see cref="Cardinality"/> - 1; not range-checked.</param>
+    /// <param name="index">The 0-based position in ascending order, 0 to <see cref="Cardinality"/> - 1; not
+    /// range-checked.</param>
     /// <returns>The value stored at <paramref name="index"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ushort ValueAt(int index) => _Values[index];
@@ -128,7 +135,8 @@ internal sealed class ArrayContainer : IContainer
     }
 
     /// <summary>
-    /// Deep copy sized exactly to <see cref="Cardinality"/> (no spare capacity), so the first <see cref="Add"/> on the copy
+    /// Deep copy sized exactly to <see cref="Cardinality"/> (no spare capacity), so the first <see cref="Add"/> on the
+    /// copy
     /// regrows the array. An empty container clones to a zero-length backing array, which <see cref="Add"/> handles.
     /// </summary>
     /// <returns>A new array container that holds the same values and shares no storage with this one.</returns>
@@ -150,13 +158,15 @@ internal sealed class ArrayContainer : IContainer
     /// </summary>
     /// <param name="value">The low 16 bits of the id to add.</param>
     /// <returns>
-    /// <see langword="this"/> when the value was added or already present; a new <see cref="BitmapContainer"/> that holds the
+    /// <see langword="this"/> when the value was added or already present; a new <see cref="BitmapContainer"/> that
+    /// holds the
     /// old values and <paramref name="value"/> when the array was full.
     /// </returns>
     public IContainer Add(ushort value)
     {
         // Append shortcut: ids arrive in ascending order, so the value is usually above the current maximum. That needs
-        // neither a search nor a shift. Any smaller value takes the binary search and the insert below, so unordered adds
+        // neither a search nor a shift. Any smaller value takes the binary search and the insert below, so unordered
+        // adds
         // stay correct.
         int count = Cardinality;
         int insertAt;
@@ -176,7 +186,8 @@ internal sealed class ArrayContainer : IContainer
             insertAt = ~idx;
         }
 
-        // Promote to bitmap at threshold. Reached only for a value that is not present yet (a duplicate returned above), so
+        // Promote to bitmap at threshold. Reached only for a value that is not present yet (a duplicate returned
+        // above), so
         // the array really would exceed MaxCapacity. The array stays unchanged and is simply dropped by the caller.
         if (Cardinality >= MaxCapacity)
         {
@@ -216,9 +227,11 @@ internal sealed class ArrayContainer : IContainer
     #region Set operations
 
     /// <summary>
-    /// Intersection. Array with array uses the SIMD intersection; against any other kind it probes <paramref name="other"/> for
+    /// Intersection. Array with array uses the SIMD intersection; against any other kind it probes
+    /// <paramref name="other"/> for
     /// each of this container's values (this side is the smaller one, at most <see cref="MaxCapacity"/> values).
-    /// The result is always a new array container (an intersection cannot exceed this container's size). Neither operand is mutated.
+    /// The result is always a new array container (an intersection cannot exceed this container's size). Neither
+    /// operand is mutated.
     /// </summary>
     /// <param name="other">The container to intersect with; not <see langword="null"/>; not modified.</param>
     /// <returns>A new array container that holds the values present in both operands.</returns>
@@ -226,7 +239,8 @@ internal sealed class ArrayContainer : IContainer
     {
         if (other is ArrayContainer arr)
         {
-            // One read of each array and count: the result buffer is sized from the same numbers the intersection gets. The result
+            // One read of each array and count: the result buffer is sized from the same numbers the intersection gets.
+            // The result
             // cannot be larger than the smaller operand, so the buffer is allocated once at that size.
             int thisCount = Cardinality;
             ushort[] otherValues = arr._Values;
@@ -252,19 +266,22 @@ internal sealed class ArrayContainer : IContainer
 
     /// <summary>
     /// Union. Array with array merges into a buffer sized for the worst case (no overlap) and becomes a
-    /// <see cref="BitmapContainer"/> if the merged count exceeds <see cref="MaxCapacity"/>. Against any other kind it clones
+    /// <see cref="BitmapContainer"/> if the merged count exceeds <see cref="MaxCapacity"/>. Against any other kind it
+    /// clones
     /// <paramref name="other"/> and adds this container's values to the clone. Neither operand is mutated.
     /// </summary>
     /// <param name="other">The container to unite with; not <see langword="null"/>; not modified.</param>
     /// <returns>
-    /// A new container that holds the values present in either operand: an array container, a <see cref="BitmapContainer"/> for a
+    /// A new container that holds the values present in either operand: an array container, a
+    /// <see cref="BitmapContainer"/> for a
     /// dense array-with-array result, or the kind of <paramref name="other"/> for any other operand.
     /// </returns>
     public IContainer Or(IContainer other)
     {
         if (other is ArrayContainer arr)
         {
-            // One read of each array and count (see And). Worst-case size buffer (disjoint inputs); the merge reports how many
+            // One read of each array and count (see And). Worst-case size buffer (disjoint inputs); the merge reports
+            // how many
             // entries it really wrote.
             int thisCount = Cardinality;
             ushort[] otherValues = arr._Values;
@@ -298,11 +315,13 @@ internal sealed class ArrayContainer : IContainer
     }
 
     /// <summary>
-    /// Difference (this AND NOT <paramref name="other"/>). The result is a new array container (it cannot be larger than this
+    /// Difference (this AND NOT <paramref name="other"/>). The result is a new array container (it cannot be larger
+    /// than this
     /// container). Neither operand is mutated.
     /// </summary>
     /// <param name="other">The container whose values are removed; not <see langword="null"/>; not modified.</param>
-    /// <returns>A new array container that holds the values of this container that are absent from <paramref name="other"/>.</returns>
+    /// <returns>A new array container that holds the values of this container that are absent from
+    /// <paramref name="other"/>.</returns>
     public IContainer AndNot(IContainer other)
     {
         if (other is ArrayContainer arr)
@@ -331,8 +350,10 @@ internal sealed class ArrayContainer : IContainer
     }
 
     /// <summary>
-    /// Symmetric difference. Array with array merges and becomes a <see cref="BitmapContainer"/> when the result exceeds
-    /// <see cref="MaxCapacity"/>. Against any other kind this container is converted to a bitmap and the bitmap's XOR does the
+    /// Symmetric difference. Array with array merges and becomes a <see cref="BitmapContainer"/> when the result
+    /// exceeds
+    /// <see cref="MaxCapacity"/>. Against any other kind this container is converted to a bitmap and the bitmap's XOR
+    /// does the
     /// work (it picks the right result kind). Neither operand is mutated.
     /// </summary>
     /// <param name="other">The container to combine with; not <see langword="null"/>; not modified.</param>
@@ -376,7 +397,8 @@ internal sealed class ArrayContainer : IContainer
 
     #region SIMD membership scan
 
-    // SIMD helpers use Vector128<ushort> (8 elements / 128 bits). Every kernel has a scalar fallback for platforms without
+    // SIMD helpers use Vector128<ushort> (8 elements / 128 bits). Every kernel has a scalar fallback for platforms
+    // without
     // hardware SIMD (WASM, older x86).
 
     /// <summary>
@@ -386,15 +408,20 @@ internal sealed class ArrayContainer : IContainer
     /// Falls back to scalar loop on platforms without Vector128 support.
     /// </summary>
     /// <param name="values">The sorted values.</param>
-    /// <param name="count">The number of valid leading entries; bounded to <c>values.Length</c> inside, see the comment in the body.</param>
+    /// <param name="count">The number of valid leading entries; bounded to <c>values.Length</c> inside, see the comment
+    /// in the body.</param>
     /// <param name="value">The value to look for.</param>
-    /// <returns><see langword="true"/> when <paramref name="value"/> is among the first <paramref name="count"/> entries.</returns>
+    /// <returns><see langword="true"/> when <paramref name="value"/> is among the first <paramref name="count"/>
+    /// entries.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool _SimdLinearContains(ushort[] values, int count, ushort value)
     {
-        // A concurrent reader loads the array and the count at different moments, so it can hold an old, shorter array together
-        // with the count of a later insert (the writer grows the array before it raises the count). The wrong answer of such a
-        // torn read is discarded by the sequence lock of the bitmap, but the unchecked 8-lane load below must still never run
+        // A concurrent reader loads the array and the count at different moments, so it can hold an old, shorter array
+        // together
+        // with the count of a later insert (the writer grows the array before it raises the count). The wrong answer of
+        // such a
+        // torn read is discarded by the sequence lock of the bitmap, but the unchecked 8-lane load below must still
+        // never run
         // past the array: bound the count to the array we actually hold.
         count = Math.Min(count, values.Length);
 
@@ -412,7 +439,8 @@ internal sealed class ArrayContainer : IContainer
                     return false;
                 }
 
-                // LoadUnsafe does no bounds check on the other seven lanes; the loop condition (i + 8 <= count, with count
+                // LoadUnsafe does no bounds check on the other seven lanes; the loop condition (i + 8 <= count, with
+                // count
                 // bounded to values.Length above) keeps all eight lanes inside the array.
                 if (Vector128.EqualsAny(Vector128.LoadUnsafe(ref values[i]), target))
                 {
@@ -463,16 +491,21 @@ internal sealed class ArrayContainer : IContainer
     /// <paramref name="result"/> must have capacity ≥ Min(aCount, bCount).
     /// </summary>
     /// <param name="a">The first sorted operand.</param>
-    /// <param name="aCount">The number of valid leading entries of <paramref name="a"/>; bounded to <c>a.Length</c> inside.</param>
+    /// <param name="aCount">The number of valid leading entries of <paramref name="a"/>; bounded to <c>a.Length</c>
+    /// inside.</param>
     /// <param name="b">The second sorted operand.</param>
-    /// <param name="bCount">The number of valid leading entries of <paramref name="b"/>; bounded to <c>b.Length</c> inside.</param>
+    /// <param name="bCount">The number of valid leading entries of <paramref name="b"/>; bounded to <c>b.Length</c>
+    /// inside.</param>
     /// <param name="result">The output buffer; receives the common values in ascending order.</param>
     /// <returns>The number of values written to <paramref name="result"/>.</returns>
     private static int _SimdIntersect(ushort[] a, int aCount, ushort[] b, int bCount, ushort[] result)
     {
-        // The operand of a set operation is read without the sequence lock, so its array and its count can come from different
-        // moments (the writer grows the array before it raises the count). The result of such a torn read is wrong by contract,
-        // but the unchecked 8-lane loads and stores below must still stay inside the arrays held here: bound both counts. The
+        // The operand of a set operation is read without the sequence lock, so its array and its count can come from
+        // different
+        // moments (the writer grows the array before it raises the count). The result of such a torn read is wrong by
+        // contract,
+        // but the unchecked 8-lane loads and stores below must still stay inside the arrays held here: bound both
+        // counts. The
         // clamped counts are never larger than the counts the result was sized from, so the store bound
         // (k + 8 <= aCount + bCount <= result.Length) holds.
         aCount = Math.Min(aCount, a.Length);
@@ -546,16 +579,21 @@ internal sealed class ArrayContainer : IContainer
     /// <paramref name="result"/> must have capacity ≥ aCount + bCount.
     /// </summary>
     /// <param name="a">The first sorted operand.</param>
-    /// <param name="aCount">The number of valid leading entries of <paramref name="a"/>; bounded to <c>a.Length</c> inside.</param>
+    /// <param name="aCount">The number of valid leading entries of <paramref name="a"/>; bounded to <c>a.Length</c>
+    /// inside.</param>
     /// <param name="b">The second sorted operand.</param>
-    /// <param name="bCount">The number of valid leading entries of <paramref name="b"/>; bounded to <c>b.Length</c> inside.</param>
+    /// <param name="bCount">The number of valid leading entries of <paramref name="b"/>; bounded to <c>b.Length</c>
+    /// inside.</param>
     /// <param name="result">The output buffer; receives the union in ascending order, each value once.</param>
     /// <returns>The number of values written to <paramref name="result"/>.</returns>
     private static int _SimdMerge(ushort[] a, int aCount, ushort[] b, int bCount, ushort[] result)
     {
-        // The operand of a set operation is read without the sequence lock, so its array and its count can come from different
-        // moments (the writer grows the array before it raises the count). The result of such a torn read is wrong by contract,
-        // but the unchecked 8-lane loads and stores below must still stay inside the arrays held here: bound both counts. The
+        // The operand of a set operation is read without the sequence lock, so its array and its count can come from
+        // different
+        // moments (the writer grows the array before it raises the count). The result of such a torn read is wrong by
+        // contract,
+        // but the unchecked 8-lane loads and stores below must still stay inside the arrays held here: bound both
+        // counts. The
         // clamped counts are never larger than the counts the result was sized from, so the store bound
         // (k + 8 <= aCount + bCount <= result.Length) holds.
         aCount = Math.Min(aCount, a.Length);
@@ -575,8 +613,10 @@ internal sealed class ArrayContainer : IContainer
 
                 if (lastA < firstB)
                 {
-                    // A chunk is entirely below B: no overlap → SIMD bulk-copy A chunk. The unchecked 8-lane store stays
-                    // inside result because these 8 values are all part of the output (capacity is aCount + bCount, both clamped at the top).
+                    // A chunk is entirely below B: no overlap → SIMD bulk-copy A chunk. The unchecked 8-lane store
+                    // stays
+                    // inside result because these 8 values are all part of the output (capacity is aCount + bCount,
+                    // both clamped at the top).
                     Vector128.LoadUnsafe(ref a[i]).StoreUnsafe(ref result[k]);
                     i += vecSize;
                     k += vecSize;
@@ -585,7 +625,8 @@ internal sealed class ArrayContainer : IContainer
 
                 if (lastB < firstA)
                 {
-                    // B chunk is entirely below A: no overlap → SIMD bulk-copy B chunk. Store bound: k + 8 <= aCount + bCount <= result.Length (counts are
+                    // B chunk is entirely below A: no overlap → SIMD bulk-copy B chunk.
+                    // Store bound: k + 8 <= aCount + bCount <= result.Length (counts are
                     // clamped to the arrays at the top, and the result was sized from the same counts).
                     Vector128.LoadUnsafe(ref b[j]).StoreUnsafe(ref result[k]);
                     j += vecSize;
@@ -650,16 +691,22 @@ internal sealed class ArrayContainer : IContainer
     /// <paramref name="result"/> must have capacity ≥ aCount.
     /// </summary>
     /// <param name="a">The minuend: the sorted values to keep unless they appear in <paramref name="b"/>.</param>
-    /// <param name="aCount">The number of valid leading entries of <paramref name="a"/>; bounded to <c>a.Length</c> inside.</param>
+    /// <param name="aCount">The number of valid leading entries of <paramref name="a"/>; bounded to <c>a.Length</c>
+    /// inside.</param>
     /// <param name="b">The sorted values to remove.</param>
-    /// <param name="bCount">The number of valid leading entries of <paramref name="b"/>; bounded to <c>b.Length</c> inside.</param>
-    /// <param name="result">The output buffer; receives the values of <paramref name="a"/> that are not in <paramref name="b"/>.</param>
+    /// <param name="bCount">The number of valid leading entries of <paramref name="b"/>; bounded to <c>b.Length</c>
+    /// inside.</param>
+    /// <param name="result">The output buffer; receives the values of <paramref name="a"/> that are not in
+    /// <paramref name="b"/>.</param>
     /// <returns>The number of values written to <paramref name="result"/>.</returns>
     private static int _SimdDifference(ushort[] a, int aCount, ushort[] b, int bCount, ushort[] result)
     {
-        // The operand of a set operation is read without the sequence lock, so its array and its count can come from different
-        // moments (the writer grows the array before it raises the count). The result of such a torn read is wrong by contract,
-        // but the unchecked 8-lane loads and stores below must still stay inside the arrays held here: bound both counts. The
+        // The operand of a set operation is read without the sequence lock, so its array and its count can come from
+        // different
+        // moments (the writer grows the array before it raises the count). The result of such a torn read is wrong by
+        // contract,
+        // but the unchecked 8-lane loads and stores below must still stay inside the arrays held here: bound both
+        // counts. The
         // clamped counts are never larger than the counts the result was sized from, so the store bound
         // (k + 8 <= aCount + bCount <= result.Length) holds.
         aCount = Math.Min(aCount, a.Length);
@@ -679,7 +726,8 @@ internal sealed class ArrayContainer : IContainer
 
                 if (lastA < firstB)
                 {
-                    // Entire A chunk < min(remaining B): all A elements absent from B → include all. Store bound: k + 8 <= i + 8 <= aCount <=
+                    // Entire A chunk < min(remaining B): all A elements absent from B → include all.
+                    // Store bound: k + 8 <= i + 8 <= aCount <=
                     // result.Length (the result was sized from the same, clamped count).
                     Vector128.LoadUnsafe(ref a[i]).StoreUnsafe(ref result[k]);
                     i += vecSize;
@@ -744,16 +792,22 @@ internal sealed class ArrayContainer : IContainer
     /// <paramref name="result"/> must have capacity ≥ aCount + bCount.
     /// </summary>
     /// <param name="a">The first sorted operand.</param>
-    /// <param name="aCount">The number of valid leading entries of <paramref name="a"/>; bounded to <c>a.Length</c> inside.</param>
+    /// <param name="aCount">The number of valid leading entries of <paramref name="a"/>; bounded to <c>a.Length</c>
+    /// inside.</param>
     /// <param name="b">The second sorted operand.</param>
-    /// <param name="bCount">The number of valid leading entries of <paramref name="b"/>; bounded to <c>b.Length</c> inside.</param>
-    /// <param name="result">The output buffer; receives the values present in exactly one operand, in ascending order.</param>
+    /// <param name="bCount">The number of valid leading entries of <paramref name="b"/>; bounded to <c>b.Length</c>
+    /// inside.</param>
+    /// <param name="result">The output buffer; receives the values present in exactly one operand, in ascending
+    /// order.</param>
     /// <returns>The number of values written to <paramref name="result"/>.</returns>
     private static int _SimdSymmetricDifference(ushort[] a, int aCount, ushort[] b, int bCount, ushort[] result)
     {
-        // The operand of a set operation is read without the sequence lock, so its array and its count can come from different
-        // moments (the writer grows the array before it raises the count). The result of such a torn read is wrong by contract,
-        // but the unchecked 8-lane loads and stores below must still stay inside the arrays held here: bound both counts. The
+        // The operand of a set operation is read without the sequence lock, so its array and its count can come from
+        // different
+        // moments (the writer grows the array before it raises the count). The result of such a torn read is wrong by
+        // contract,
+        // but the unchecked 8-lane loads and stores below must still stay inside the arrays held here: bound both
+        // counts. The
         // clamped counts are never larger than the counts the result was sized from, so the store bound
         // (k + 8 <= aCount + bCount <= result.Length) holds.
         aCount = Math.Min(aCount, a.Length);
@@ -773,7 +827,8 @@ internal sealed class ArrayContainer : IContainer
 
                 if (lastA < firstB)
                 {
-                    // A chunk entirely before B: all A elements only in A → include all. Store bound: k + 8 <= aCount + bCount <= result.Length
+                    // A chunk entirely before B: all A elements only in A → include all.
+                    // Store bound: k + 8 <= aCount + bCount <= result.Length
                     // (the clamped counts never exceed the counts the result was sized from).
                     Vector128.LoadUnsafe(ref a[i]).StoreUnsafe(ref result[k]);
                     i += vecSize;
@@ -783,7 +838,8 @@ internal sealed class ArrayContainer : IContainer
 
                 if (lastB < firstA)
                 {
-                    // B chunk entirely before A: all B elements only in B → include all. Same store bound as the A chunk above.
+                    // B chunk entirely before A: all B elements only in B → include all. Same store bound as the A
+                    // chunk above.
                     Vector128.LoadUnsafe(ref b[j]).StoreUnsafe(ref result[k]);
                     j += vecSize;
                     k += vecSize;
@@ -854,7 +910,8 @@ internal sealed class ArrayContainer : IContainer
     /// </summary>
     /// <param name="vA">The window of the first operand.</param>
     /// <param name="vB">The window of the second operand.</param>
-    /// <returns>A vector whose lane is all ones where the lane of <paramref name="vA"/> occurs in <paramref name="vB"/>, else zero.</returns>
+    /// <returns>A vector whose lane is all ones where the lane of <paramref name="vA"/> occurs in
+    /// <paramref name="vB"/>, else zero.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<ushort> _ComputeMatchMask(Vector128<ushort> vA, Vector128<ushort> vB)
     {
@@ -866,13 +923,20 @@ internal sealed class ArrayContainer : IContainer
         // Rotations 1–7: shift vB by 1…7 ushort positions and compare.
         // Each LoadUnsafe call reads 16 bytes from the precomputed shuffle table at the
         // offset corresponding to that rotation (16 bytes per rotation entry).
-        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 0)).AsUInt16());
-        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 16)).AsUInt16());
-        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 32)).AsUInt16());
-        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 48)).AsUInt16());
-        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 64)).AsUInt16());
-        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 80)).AsUInt16());
-        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 96)).AsUInt16());
+        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 0))
+            .AsUInt16());
+        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 16))
+            .AsUInt16());
+        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 32))
+            .AsUInt16());
+        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 48))
+            .AsUInt16());
+        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 64))
+            .AsUInt16());
+        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 80))
+            .AsUInt16());
+        mask |= Vector128.Equals(vA, Vector128.Shuffle(vB.AsByte(), Vector128.LoadUnsafe(ref shuffleBase, 96))
+            .AsUInt16());
 
         return mask;
     }

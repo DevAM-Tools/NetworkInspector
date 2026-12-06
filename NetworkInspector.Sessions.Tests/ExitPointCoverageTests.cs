@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using FieldInfo = System.Reflection.FieldInfo;
 
@@ -27,7 +28,8 @@ internal sealed class ExitPointCoverageTests
         object originalStack = stackField.GetValue(session)!;
         try
         {
-            stackField.SetValue(session, new RetirableStack(wrongStack, generation: 0, ownedBySession: false, static (_, _) => { }));
+            stackField.SetValue(session, new RetirableStack(wrongStack, generation: 0, ownedBySession: false, static (_,
+                _) => { }));
 
             InvalidOperationException? caught = null;
             try

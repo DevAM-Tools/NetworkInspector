@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -11,7 +12,8 @@ internal sealed class PluginLoaderTests
     #region Helpers
 
     /// <summary>Options of a test with one extra kind set.</summary>
-    private static PluginLoaderOptions _Options(LoaderHarness harness, IReadOnlyList<Type>? builtIns = null, IReadOnlyList<PluginKind>? kinds = null) =>
+    private static PluginLoaderOptions _Options(LoaderHarness harness, IReadOnlyList<Type>? builtIns = null,
+        IReadOnlyList<PluginKind>? kinds = null) =>
         LoaderHarness.Options(harness.Registry, harness.CacheFile, builtIns, kinds);
 
     /// <summary>Loads through a fresh loader.</summary>
@@ -21,12 +23,14 @@ internal sealed class PluginLoaderTests
         return await loader.LoadAsync(loader.Scan(paths, CancellationToken.None), CancellationToken.None);
     }
 
-    /// <summary>A weak reference to the loaded assembly of a file; not inlined, so no strong reference stays on the stack.</summary>
+    /// <summary>A weak reference to the loaded assembly of a file; not inlined, so no strong reference stays on the
+    /// stack.</summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static WeakReference? _WeakAssembly(string path)
     {
         System.Reflection.Assembly? assembly = AppDomain.CurrentDomain.GetAssemblies()
-            .FirstOrDefault(candidate => !candidate.IsDynamic && string.Equals(candidate.Location, path, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(candidate => !candidate.IsDynamic && string.Equals(candidate.Location, path,
+                StringComparison.OrdinalIgnoreCase));
         return assembly is null
             ? null
             : new WeakReference(assembly);
@@ -38,7 +42,8 @@ internal sealed class PluginLoaderTests
 
     [Test]
     public async Task ANullOptionsObjectIsRefused() =>
-        await Assert.That(() => new PluginLoader(null!)).Throws<ArgumentNullException>(); // deliberate null: proves the guard
+        await Assert.That(() => new PluginLoader(null!))
+            .Throws<ArgumentNullException>(); // deliberate null: proves the guard
 
     [Test]
     public async Task EveryBrokenOptionIsRefused()
@@ -48,20 +53,33 @@ internal sealed class PluginLoaderTests
         Limit wrongHolder = new LimitWriter(PluginLimits.StartTimeout).Limit;
 
         await Assert.That(() => new PluginLoader(valid with { ScanCacheFile = " " })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { ApplicationName = string.Empty })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { ApplicationName = new string('a', 201) })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { Kinds = [null!] })).Throws<ArgumentException>(); // deliberate null entry
-        await Assert.That(() => new PluginLoader(valid with { Kinds = [.. valid.Kinds, .. valid.Kinds] })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [null!] })).Throws<ArgumentException>(); // deliberate null entry
-        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [typeof(TestStageBuilder)] })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [typeof(NoEntryBuiltIn)] })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [typeof(NoConstructorBuiltIn)] })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [typeof(TwoKindsPlugin), typeof(TwoKindsPlugin)] }))
+        await Assert.That(() => new PluginLoader(valid with { ApplicationName = string.Empty }))
             .Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { Limits = valid.Limits with { MetadataSize = wrongHolder } })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { Limits = valid.Limits with { CallTimeout = wrongHolder } })).Throws<ArgumentException>();
-        await Assert.That(() => new PluginLoader(valid with { Texts = null! })).Throws<ArgumentNullException>(); // deliberate null
-        await Assert.That(() => new PluginLoader(valid with { Kinds = null! })).Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => new PluginLoader(valid with { ApplicationName = new string('a', 201) }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new PluginLoader(valid with { Kinds = [null!] }))
+            .Throws<ArgumentException>(); // deliberate null entry
+        await Assert.That(() => new PluginLoader(valid with { Kinds = [.. valid.Kinds, .. valid.Kinds] }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [null!] }))
+            .Throws<ArgumentException>(); // deliberate null entry
+        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [typeof(TestStageBuilder)] }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [typeof(NoEntryBuiltIn)] }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [typeof(NoConstructorBuiltIn)] }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new PluginLoader(valid with { BuiltInPlugins = [typeof(TwoKindsPlugin),
+            typeof(TwoKindsPlugin)] }))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new PluginLoader(valid with { Limits = valid.Limits with { MetadataSize =
+            wrongHolder } })).Throws<ArgumentException>();
+        await Assert.That(() => new PluginLoader(valid with { Limits = valid.Limits with { CallTimeout =
+            wrongHolder } })).Throws<ArgumentException>();
+        await Assert.That(() => new PluginLoader(valid with { Texts = null! }))
+            .Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => new PluginLoader(valid with { Kinds = null! }))
+            .Throws<ArgumentNullException>(); // deliberate null
     }
 
     [Test]
@@ -84,10 +102,13 @@ internal sealed class PluginLoaderTests
         using LoaderHarness harness = new("loader-paths");
         PluginLoader loader = new(_Options(harness));
 
-        await Assert.That(() => loader.Scan(null!, CancellationToken.None)).Throws<ArgumentNullException>(); // deliberate null
-        await Assert.That(() => loader.Scan([null!], CancellationToken.None)).Throws<ArgumentException>(); // deliberate null entry
+        await Assert.That(() => loader.Scan(null!, CancellationToken.None))
+            .Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(() => loader.Scan([null!], CancellationToken.None))
+            .Throws<ArgumentException>(); // deliberate null entry
         await Assert.That(() => loader.Scan([" "], CancellationToken.None)).Throws<ArgumentException>();
-        await Assert.That(async () => await loader.LoadAsync(null!, CancellationToken.None)).Throws<ArgumentNullException>(); // deliberate null
+        await Assert.That(async () => await loader.LoadAsync(null!, CancellationToken.None))
+            .Throws<ArgumentNullException>(); // deliberate null
     }
 
     [Test]
@@ -113,7 +134,8 @@ internal sealed class PluginLoaderTests
         using CancellationTokenSource cancelled = new();
         await cancelled.CancelAsync();
 
-        await Assert.That(async () => await loader.LoadAsync(scan, cancelled.Token)).Throws<OperationCanceledException>();
+        await Assert.That(async () => await loader.LoadAsync(scan, cancelled.Token))
+            .Throws<OperationCanceledException>();
         await Assert.That(harness.Registry.TryGetSource("pcapng", out _, out _)).IsFalse();
     }
 
@@ -121,7 +143,8 @@ internal sealed class PluginLoaderTests
     public async Task AScanOfAnotherLoaderWithForeignBuiltInsIsRefused()
     {
         using LoaderHarness harness = new("loader-foreign-scan");
-        PluginScan scan = new PluginLoader(_Options(harness, [typeof(FileSourcesPlugin)])).Scan([], CancellationToken.None);
+        PluginScan scan = new PluginLoader(_Options(harness, [typeof(FileSourcesPlugin)])).Scan([], CancellationToken
+            .None);
         PluginLoader other = new(_Options(harness));
 
         await Assert.That(async () => await other.LoadAsync(scan, CancellationToken.None)).Throws<ArgumentException>();
@@ -135,7 +158,8 @@ internal sealed class PluginLoaderTests
         string folder = harness.Folder.FilePath("plugins");
         _ = VersionedPlugins.Write(folder, "Test.OldVersion", "1.0");
 
-        PluginLoadReport report = await _LoadAsync(_Options(harness, kinds: [KindContracts.SampleKind()]), [gone, folder]);
+        PluginLoadReport report = await _LoadAsync(_Options(harness, kinds: [KindContracts.SampleKind()]), [gone,
+            folder]);
 
         PluginRecord missing = report.Plugins.Single(record => record.Identity.Path == gone);
         await Assert.That(missing.State).IsEqualTo(PluginState.Failed);
@@ -154,7 +178,8 @@ internal sealed class PluginLoaderTests
         string folder = harness.Folder.FilePath("plugins");
         _ = VersionedPlugins.Write(folder, "Test.NeedsNewer", "1.0.0", requiresMinimum: "1.1.0");
 
-        PluginLoadReport report = await harness.LoadAsync([folder], extraKinds: [KindContracts.SampleKind()], hostVersion: new SemanticVersion(1, 0, 0));
+        PluginLoadReport report = await harness.LoadAsync([folder], extraKinds: [KindContracts.SampleKind()],
+            hostVersion: new SemanticVersion(1, 0, 0));
 
         await Assert.That(report.Plugins.Single().State).IsEqualTo(PluginState.Skipped);
         await Assert.That(report.Plugins.Single().Reason).IsEqualTo("needs Test Application 1.1.0 or newer, this is 1.0.0");
@@ -169,7 +194,8 @@ internal sealed class PluginLoaderTests
     {
         using LoaderHarness harness = new("loader-factory-throws");
 
-        PluginLoadReport report = await _LoadAsync(_Options(harness, [typeof(AlphaThrowsPlugin)], [LoaderTestKinds.ThrowingAlpha()]), []);
+        PluginLoadReport report = await _LoadAsync(_Options(harness, [typeof(AlphaThrowsPlugin)], [LoaderTestKinds
+            .ThrowingAlpha()]), []);
 
         PluginRecord record = report.Plugins.Single();
         await Assert.That(record.State).IsEqualTo(PluginState.Failed);
@@ -183,7 +209,8 @@ internal sealed class PluginLoaderTests
         LoaderTestKinds kinds = new();
 
         PluginLoadReport report = await _LoadAsync(
-            _Options(harness, [typeof(AlphaThrowsPlugin)], [kinds.Alpha(static builder => builder.ThrowOnDiscard = true)]), []);
+            _Options(harness, [typeof(AlphaThrowsPlugin)], [kinds.Alpha(static builder => builder.ThrowOnDiscard =
+                true)]), []);
 
         PluginRecord record = report.Plugins.Single();
         await Assert.That(record.State).IsEqualTo(PluginState.Failed);
@@ -198,12 +225,14 @@ internal sealed class PluginLoaderTests
         using LoaderHarness harness = new("loader-two-kinds");
         LoaderTestKinds kinds = new();
 
-        PluginLoadReport report = await _LoadAsync(_Options(harness, [typeof(TwoKindsPlugin)], [kinds.Alpha(), kinds.Beta()]), []);
+        PluginLoadReport report = await _LoadAsync(_Options(harness, [typeof(TwoKindsPlugin)], [kinds.Alpha(), kinds
+            .Beta()]), []);
 
         PluginRecord record = report.Plugins.Single();
         await Assert.That(record.State).IsEqualTo(PluginState.Loaded);
         await Assert.That(record.Identity.Kinds).IsEquivalentTo(["alpha", "beta"]);
-        await Assert.That(kinds.Builders.Select(static builder => builder.GetType())).IsEquivalentTo([typeof(AlphaBuilder), typeof(BetaBuilder)]);
+        await Assert.That(kinds.Builders.Select(static builder => builder.GetType())).IsEquivalentTo([
+            typeof(AlphaBuilder), typeof(BetaBuilder)]);
         await Assert.That(kinds.Builders.All(static builder => builder.Committed && !builder.Discarded)).IsTrue();
     }
 
@@ -214,7 +243,8 @@ internal sealed class PluginLoaderTests
         LoaderTestKinds kinds = new();
 
         PluginLoadReport report = await _LoadAsync(
-            _Options(harness, [typeof(TwoKindsPlugin)], [kinds.Alpha(), kinds.Beta(static builder => builder.ThrowOnCommit = true)]), []);
+            _Options(harness, [typeof(TwoKindsPlugin)], [kinds.Alpha(), kinds.Beta(static builder => builder
+                .ThrowOnCommit = true)]), []);
 
         PluginRecord record = report.Plugins.Single();
         await Assert.That(record.State).IsEqualTo(PluginState.Failed);
@@ -227,11 +257,14 @@ internal sealed class PluginLoaderTests
 
     [Test]
     [Category("Slow")]
-    [NotInParallel] // Other tests list the loaded assemblies (AppDomain.GetAssemblies) and would hold the collectible one alive.
+    // Other tests list the loaded assemblies (AppDomain.GetAssemblies) and would hold the collectible one alive.
+    [NotInParallel]
     public async Task AContextWithoutALoadedPluginIsUnloaded()
     {
-        // Slow by design: compiles a plugin and collects garbage until the collectible context is gone. The plugin fails without
-        // running code of its own (no parameterless constructor), so no exception of the plugin keeps its assembly referenced.
+        // Slow by design: compiles a plugin and collects garbage until the collectible context is gone. The plugin
+        // fails without
+        // running code of its own (no parameterless constructor), so no exception of the plugin keeps its assembly
+        // referenced.
         using LoaderHarness harness = new("loader-unload");
         string folder = harness.Folder.FilePath("plugins");
         string path = TestAssemblyCompiler.Compile(Path.Combine(folder, "Throws.dll"), "UnloadThrows",
@@ -264,8 +297,10 @@ internal sealed class PluginLoaderTests
     [NotInParallel] // Measures elapsed time: tests beside it would stretch the measured time.
     public async Task TheTimeOfAConstructorIsCountedOnceInTheLoadTime()
     {
-        // The constructor spins for at least 1000 ms (a busy wait, so that no sleep and no clock fake is needed) and runs once.
-        // A load time of twice that or more can only mean that the same span was added twice; 1000 ms of headroom covers the
+        // The constructor spins for at least 1000 ms (a busy wait, so that no sleep and no clock fake is needed) and
+        // runs once.
+        // A load time of twice that or more can only mean that the same span was added twice; 1000 ms of headroom
+        // covers the
         // rest of the load on a machine that runs every test module of the solution in parallel.
         using LoaderHarness harness = new("loader-construct-time");
 

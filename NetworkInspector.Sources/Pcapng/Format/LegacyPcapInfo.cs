@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -38,8 +39,10 @@ internal sealed class LegacyPcapInfo
     }
 
     /// <summary>
-    /// Snapshot length shown in the interface properties — maximum captured octets per packet. A header value of 0 is shown
-    /// as <see cref="PcapConstants.DefaultSnapLength"/>, the default of <c>pcap.maxRecordSizeWithoutSnapLength</c>. Record
+    /// Snapshot length shown in the interface properties — maximum captured octets per packet. A header value of 0 is
+    /// shown
+    /// as <see cref="PcapConstants.DefaultSnapLength"/>, the default of <c>pcap.maxRecordSizeWithoutSnapLength</c>.
+    /// Record
     /// validation does not use it: it starts from <see cref="DeclaredSnapLength"/> and applies the configured bound
     /// (<c>PcapngReadLimits.TryAcceptLegacyRecord</c>).
     /// </summary>
@@ -75,7 +78,8 @@ internal sealed class LegacyPcapInfo
 
     /// <summary>
     /// Converts legacy PCAP timestamp fields to nanoseconds since epoch.
-    /// Cannot overflow: both inputs are 32-bit, so the result stays below 4.3 × 10^18, inside <see cref="long"/>, and no
+    /// Cannot overflow: both inputs are 32-bit, so the result stays below 4.3 × 10^18, inside <see cref="long"/>, and
+    /// no
     /// checked arithmetic is needed on this per-packet path. A fractional part that is out of its nominal range (a
     /// microsecond value of one million or more) is not rejected; it simply adds that many extra time units.
     /// </summary>

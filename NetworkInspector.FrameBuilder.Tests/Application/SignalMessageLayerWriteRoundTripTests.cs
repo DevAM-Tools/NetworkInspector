@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
@@ -24,7 +25,8 @@ internal sealed class SignalMessageLayerWriteRoundTripTests
     {
         SignalSpec signal = new("v", "V", 0, width, SignalEndian.Little, 1, 0, "") { ValueEncoding = encoding };
         await Assert.That(() => new SignalMessageLayout { Signals = [signal] }).Throws<ArgumentException>();
-        await Assert.That(() => new SignalMessageLayout { MuxGroups = [new(0) { Signals = [signal] }] }).Throws<ArgumentException>();
+        await Assert.That(() => new SignalMessageLayout { MuxGroups = [new(0) { Signals = [signal] }] })
+            .Throws<ArgumentException>();
     }
 
     #endregion
@@ -130,7 +132,8 @@ internal sealed class SignalMessageLayerWriteRoundTripTests
                 {
                     ValueEncoding = SignalValueEncoding.Float,
                 },
-                // Bytes 17-24: start bit 136 is bit 0 of byte 17, the least significant bit of the little-endian float64.
+                // Bytes 17-24: start bit 136 is bit 0 of byte 17, the least significant bit of the little-endian
+                // float64.
                 new SignalSpec("DL", "DL", 136, 64, SignalEndian.Little, 1.0, 0.0, string.Empty)
                 {
                     ValueEncoding = SignalValueEncoding.Float,

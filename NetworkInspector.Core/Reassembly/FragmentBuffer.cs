@@ -1,63 +1,84 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Reassembly;
 
 /// <summary>
-/// The fragments of one datagram that is being reassembled, sorted by their byte offset, with the rules that decide which
-/// bytes are kept. Owned and driven by <see cref="FragmentReassembler{TKey}"/>, which checks every limit that does not depend
+/// The fragments of one datagram that is being reassembled, sorted by their byte offset, with the rules that decide
+/// which
+/// bytes are kept. Owned and driven by <see cref="FragmentReassembler{TKey}"/>, which checks every limit that does not
+/// depend
 /// on the stored fragments (extent, alignment, datagram count, byte budget) before it calls <see cref="Add"/>.
 /// <para>
-/// <b>Overlap policies.</b> <see cref="FragmentOverlapPolicy.KeepLargestDuplicate"/> keeps the larger of two fragments at the
+/// <b>Overlap policies.</b> <see cref="FragmentOverlapPolicy.KeepLargestDuplicate"/> keeps the larger of two fragments
+/// at the
 /// same offset. This deviates from Linux and BSD (first wins) but matches the behavior of several traffic
-/// analysers: it tolerates a sender that switches to a smaller MTU and re-emits a longer fragment that supersedes the old one.
-/// RFC 791 leaves the strategy open. <see cref="FragmentOverlapPolicy.DiscardDatagram"/> adds the RFC 5722 rule: bytes that
+/// analysers: it tolerates a sender that switches to a smaller MTU and re-emits a longer fragment that supersedes the
+/// old one.
+/// RFC 791 leaves the strategy open. <see cref="FragmentOverlapPolicy.DiscardDatagram"/> adds the RFC 5722 rule: bytes
+/// that
 /// intersect a stored fragment at a different offset poison the buffer and the owner discards the datagram.
-/// <see cref="FragmentOverlapPolicy.KeepFirst"/> stores only uncovered pieces, so the stored fragments stay pairwise disjoint.
+/// <see cref="FragmentOverlapPolicy.KeepFirst"/> stores only uncovered pieces, so the stored fragments stay pairwise
+/// disjoint.
 /// </para>
 /// <para>
-/// <b>Total length.</b> The first fragment without the more-fragments flag fixes the total length. A duplicate at an existing
-/// offset sets it only while it is unknown and never replaces a known one. A further last fragment at a <em>new</em> offset
+/// <b>Total length.</b> The first fragment without the more-fragments flag fixes the total length. A duplicate at an
+/// existing
+/// offset sets it only while it is unknown and never replaces a known one. A further last fragment at a <em>new</em>
+/// offset
 /// whose end differs from the known total contradicts the datagram and poisons the buffer like an overlap does.
 /// </para>
 /// <para>
-/// <b>Allocation.</b> Fragment bytes are copied into pooled arrays (returned and zeroed in <see cref="Release"/>) and the
-/// fragment list itself lives in a pooled array, so a warmed pool makes in-order arrival allocation-free. Insertion scans
-/// from the tail: fragments almost always arrive in order, so the position is the end and reordered arrival costs the distance
-/// from the end. The rejected alternative, a plain <see cref="List{T}"/>, allocates a doubling chain of arrays per datagram
+/// <b>Allocation.</b> Fragment bytes are copied into pooled arrays (returned and zeroed in <see cref="Release"/>) and
+/// the
+/// fragment list itself lives in a pooled array, so a warmed pool makes in-order arrival allocation-free. Insertion
+/// scans
+/// from the tail: fragments almost always arrive in order, so the position is the end and reordered arrival costs the
+/// distance
+/// from the end. The rejected alternative, a plain <see cref="List{T}"/>, allocates a doubling chain of arrays per
+/// datagram
 /// (several hundred KiB for a 10 MiB datagram).
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> not thread-safe. The owning reassembler serializes all access; see its thread-safety section.
 /// </para>
 /// </summary>
-/// <typeparam name="TKey">The datagram identification key; kept here so the owner can unlink the buffer without a lookup.</typeparam>
+/// <typeparam name="TKey">The datagram identification key; kept here so the owner can unlink the buffer without a
+/// lookup.</typeparam>
 internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
 {
     #region Configuration and state
 
-    /// <summary>The pools the fragment copies and the fragment list are rented from (the shared pools unless a test injects its own).</summary>
+    /// <summary>The pools the fragment copies and the fragment list are rented from (the shared pools unless a test
+    /// injects its own).</summary>
     private readonly FragmentPools _Pools;
 
-    /// <summary>Stored fragments sorted by start offset; the first <see cref="_Count"/> entries are valid. Pooled, see the class remarks.</summary>
+    /// <summary>Stored fragments sorted by start offset; the first <see cref="_Count"/> entries are valid. Pooled, see
+    /// the class remarks.</summary>
     private FragmentSlot[] _Items = [];
 
-    /// <summary>Number of valid entries at the start of <see cref="_Items"/> (pieces under the first-wins policy).</summary>
+    /// <summary>Number of valid entries at the start of <see cref="_Items"/> (pieces under the first-wins
+    /// policy).</summary>
     private int _Count;
 
     /// <summary>Total datagram length in bytes; -1 while no last fragment arrived.</summary>
     private int _TotalLength = -1;
 
     /// <summary>
-    /// Sum of the stored fragment lengths. Counts overlapping bytes twice under <see cref="FragmentOverlapPolicy.KeepLargestDuplicate"/>,
-    /// which stores overlaps at different offsets as they are; <see cref="FragmentOverlapPolicy.DiscardDatagram"/> refuses
+    /// Sum of the stored fragment lengths. Counts overlapping bytes twice under
+    /// <see cref="FragmentOverlapPolicy.KeepLargestDuplicate"/>,
+    /// which stores overlaps at different offsets as they are; <see cref="FragmentOverlapPolicy.DiscardDatagram"/>
+    /// refuses
     /// them and <see cref="FragmentOverlapPolicy.KeepFirst"/> stores disjoint pieces.
     /// </summary>
     private long _StoredBytes;
 
-    /// <summary>Set when the buffer was contradicted; every later fragment reports the same discard until the owner removes the buffer.</summary>
+    /// <summary>Set when the buffer was contradicted; every later fragment reports the same discard until the owner
+    /// removes the buffer.</summary>
     private FragmentDiscardReason _PoisonReason;
 
-    /// <summary>True when one fragment was stored as several pieces, so a contributor can appear more than once in the list.</summary>
+    /// <summary>True when one fragment was stored as several pieces, so a contributor can appear more than once in the
+    /// list.</summary>
     private bool _HasSplitContributors;
 
     /// <summary>Creates an empty buffer for <paramref name="key"/>.</summary>
@@ -72,7 +93,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <summary>The datagram identification the owner stores the buffer under.</summary>
     internal TKey Key { get; }
 
-    /// <summary>Neighbour towards the head of the owner's eviction order (the next to be evicted); owned by the reassembler.</summary>
+    /// <summary>Neighbour towards the head of the owner's eviction order (the next to be evicted); owned by the
+    /// reassembler.</summary>
     internal FragmentBuffer<TKey>? Previous { get; set; }
 
     /// <summary>Neighbour towards the tail of the owner's eviction order; owned by the reassembler.</summary>
@@ -85,8 +107,10 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     internal int FragmentCount => _Count;
 
     /// <summary>
-    /// True when a stored fragment starts at offset 0. A restart (the sender begins the transfer over) is a second beginning, so it
-    /// is recognized by the beginning already being there; a fragment at offset 0 that arrives behind later fragments of an
+    /// True when a stored fragment starts at offset 0. A restart (the sender begins the transfer over) is a second
+    /// beginning, so it
+    /// is recognized by the beginning already being there; a fragment at offset 0 that arrives behind later fragments
+    /// of an
     /// out-of-order transfer is the missing start, not a restart.
     /// </summary>
     internal bool HasStart => _Count > 0 && _Items[0].Start == 0;
@@ -104,15 +128,19 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <summary>
     /// Stores a fragment according to the overlap policy of <paramref name="options"/>.
     /// </summary>
-    /// <param name="start">Byte offset of the fragment; the owner checked that <c>start + data.Length</c> is within the datagram length limit.</param>
+    /// <param name="start">Byte offset of the fragment; the owner checked that <c>start + data.Length</c> is within the
+    /// datagram length limit.</param>
     /// <param name="moreFragments">False for the last fragment of the datagram.</param>
     /// <param name="data">The fragment bytes; copied, the caller's span is only valid for this call.</param>
     /// <param name="contributor">The opaque tag returned with the datagram for every stored fragment.</param>
     /// <param name="options">The options of the owner (fragment count limit and overlap policy are read here).</param>
-    /// <param name="overlapConflict">True when overlapping bytes differ from the kept bytes (first-wins policy).</param>
-    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and before allocation.</param>
+    /// <param name="overlapConflict">True when overlapping bytes differ from the kept bytes (first-wins
+    /// policy).</param>
+    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and
+    /// before allocation.</param>
     /// <param name="totalFixed">True when this call fixed the total length.</param>
-    /// <returns><see cref="FragmentDiscardReason.None"/> when the fragment was accepted, otherwise the reason it was refused.</returns>
+    /// <returns><see cref="FragmentDiscardReason.None"/> when the fragment was accepted, otherwise the reason it was
+    /// refused.</returns>
     internal FragmentDiscardReason Add(
         int start,
         bool moreFragments,
@@ -126,7 +154,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         overlapConflict = false;
         totalFixed = false;
 
-        // A poisoned buffer stays poisoned: every later fragment of the same datagram reports the same discard until the
+        // A poisoned buffer stays poisoned: every later fragment of the same datagram reports the same discard until
+        // the
         // owner removes the buffer.
         if (_PoisonReason != FragmentDiscardReason.None)
         {
@@ -135,7 +164,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
 
         if (options.OverlapPolicy == FragmentOverlapPolicy.KeepFirst)
         {
-            return _AddKeepFirst(start, moreFragments, data, contributor, in options, out overlapConflict, out totalFixed, reserveBytes);
+            return _AddKeepFirst(start, moreFragments, data, contributor, in options, out overlapConflict,
+                out totalFixed, reserveBytes);
         }
 
         return _AddLegacy(start, moreFragments, data, contributor, in options, out totalFixed, reserveBytes);
@@ -146,7 +176,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     #region Completion, assembly and release
 
     /// <summary>
-    /// Whether the stored fragments cover the byte range <c>[0, total)</c> without a hole. Requires a known total length.
+    /// Whether the stored fragments cover the byte range <c>[0, total)</c> without a hole. Requires a known total
+    /// length.
     /// </summary>
     /// <returns>True when the datagram can be assembled.</returns>
     internal bool IsComplete()
@@ -185,7 +216,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <summary>
     /// Assembles all fragments into one contiguous array. Call only when <see cref="IsComplete"/> returned true.
     /// </summary>
-    /// <returns>The datagram, or <see langword="null"/> when the total length is not positive or a fragment extends past it.</returns>
+    /// <returns>The datagram, or <see langword="null"/> when the total length is not positive or a fragment extends
+    /// past it.</returns>
     internal byte[]? Assemble()
     {
         if (_TotalLength <= 0)
@@ -198,7 +230,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         // Holes cannot occur here because IsComplete reported contiguous coverage, so every byte is written.
         byte[] result = new byte[_TotalLength];
 
-        // Copy each fragment into its position; under KeepLargestDuplicate a later fragment overwrites overlapping bytes.
+        // Copy each fragment into its position; under KeepLargestDuplicate a later fragment overwrites overlapping
+        // bytes.
         for (int i = 0; i < _Count; i++)
         {
             FragmentSlot fragment = _Items[i];
@@ -214,7 +247,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     }
 
     /// <summary>
-    /// The contributor tags of the stored fragments in offset order. A tag that was stored as several pieces appears once, at
+    /// The contributor tags of the stored fragments in offset order. A tag that was stored as several pieces appears
+    /// once, at
     /// its first piece.
     /// </summary>
     /// <returns>A new array owned by the caller.</returns>
@@ -232,8 +266,10 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
             return plain;
         }
 
-        // A first-wins overlap split one fragment around kept bytes, so its tag can repeat. A set removes the repeats; this
-        // path is rare (an overlap with other kept fragments in the middle) and its allocation is bounded by the fragment count.
+        // A first-wins overlap split one fragment around kept bytes, so its tag can repeat. A set removes the repeats;
+        // this
+        // path is rare (an overlap with other kept fragments in the middle) and its allocation is bounded by the
+        // fragment count.
         HashSet<int> seen = new(_Count);
         List<int> ordered = new(_Count);
         for (int i = 0; i < _Count; i++)
@@ -248,12 +284,15 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     }
 
     /// <summary>
-    /// Builds the decodable part of a datagram that has a hole: the contiguous prefix followed by the covered ranges behind
-    /// the first hole. Requires a known total length. The allocation is bounded by the stored bytes, never by the datagram
+    /// Builds the decodable part of a datagram that has a hole: the contiguous prefix followed by the covered ranges
+    /// behind
+    /// the first hole. Requires a known total length. The allocation is bounded by the stored bytes, never by the
+    /// datagram
     /// extent, so a hostile total length cannot request a huge array.
     /// </summary>
     /// <param name="payload">The prefix followed by the covered ranges, concatenated.</param>
-    /// <param name="prefixLength">Number of bytes at the start of <paramref name="payload"/> that start at datagram offset 0.</param>
+    /// <param name="prefixLength">Number of bytes at the start of <paramref name="payload"/> that start at datagram
+    /// offset 0.</param>
     /// <param name="gaps">The holes inside the datagram.</param>
     /// <param name="coveredAfterGap">The covered ranges behind the first hole.</param>
     internal void BuildPartial(
@@ -262,7 +301,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         out FragmentRange[] gaps,
         out FragmentRange[] coveredAfterGap)
     {
-        // Merge the sorted fragments into maximal covered runs. A zero-length marker (an empty last fragment) covers nothing.
+        // Merge the sorted fragments into maximal covered runs. A zero-length marker (an empty last fragment) covers
+        // nothing.
         List<FragmentRange> runs = [];
         int runStart = 0;
         int runEnd = -1;
@@ -354,7 +394,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     }
 
     /// <summary>
-    /// Returns the rented fragment copies and the pooled list to their pools (zeroed first) and clears the state. Call when the
+    /// Returns the rented fragment copies and the pooled list to their pools (zeroed first) and clears the state. Call
+    /// when the
     /// buffer is evicted, completed, discarded or restarted.
     /// </summary>
     internal void Release()
@@ -385,8 +426,10 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     #region Overlap policies
 
     /// <summary>
-    /// Stores a fragment under <see cref="FragmentOverlapPolicy.KeepLargestDuplicate"/> (largest duplicate wins, overlaps
-    /// at different offsets are stored as they are) or <see cref="FragmentOverlapPolicy.DiscardDatagram"/> (an overlap at a
+    /// Stores a fragment under <see cref="FragmentOverlapPolicy.KeepLargestDuplicate"/> (largest duplicate wins,
+    /// overlaps
+    /// at different offsets are stored as they are) or <see cref="FragmentOverlapPolicy.DiscardDatagram"/> (an overlap
+    /// at a
     /// different offset poisons the buffer, RFC 5722). The two differ only in the overlap check.
     /// </summary>
     /// <param name="start">Byte offset of the fragment.</param>
@@ -394,7 +437,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <param name="data">The fragment bytes; copied.</param>
     /// <param name="contributor">The opaque tag stored with the fragment.</param>
     /// <param name="options">The options of the owner (fragment count limit and overlap policy are read here).</param>
-    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and before allocation.</param>
+    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and
+    /// before allocation.</param>
     /// <param name="totalFixed">True when this call fixed the total length.</param>
     /// <returns><see cref="FragmentDiscardReason.None"/> when accepted, otherwise the reason it was refused.</returns>
     private FragmentDiscardReason _AddLegacy(
@@ -409,7 +453,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         totalFixed = false;
         int length = data.Length;
 
-        // Find the sorted position, or the duplicate on the way. Offsets are unique in this list (a duplicate replaces).
+        // Find the sorted position, or the duplicate on the way. Offsets are unique in this list (a duplicate
+        // replaces).
         int index = _FindPosition(start, out bool duplicate);
         if (duplicate)
         {
@@ -440,8 +485,10 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
                 _Items[index] = new FragmentSlot(start, rented, length, contributor);
             }
 
-            // The duplicate's MF flag is consulted only to learn a still unknown total length. Without this a retransmitted
-            // last fragment whose first copy was stored as a non-last fragment could never tell where the datagram ends.
+            // The duplicate's MF flag is consulted only to learn a still unknown total length. Without this a
+            // retransmitted
+            // last fragment whose first copy was stored as a non-last fragment could never tell where the datagram
+            // ends.
             // A known total length stays unchanged after an accepted replacement. The end is taken from
             // the fragment that is kept, so the kept bytes always lie inside the total.
             if (!moreFragments && _TotalLength < 0)
@@ -453,16 +500,19 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
             return FragmentDiscardReason.None;
         }
 
-        // Fragment-count limit. Checked only for a genuinely new offset, after the duplicate branch: a duplicate adds no entry.
+        // Fragment-count limit. Checked only for a genuinely new offset, after the duplicate branch: a duplicate adds
+        // no entry.
         if (_Count >= options.MaxFragments)
         {
             return FragmentDiscardReason.FragmentLimit;
         }
 
-        // A last fragment (MF=0) states where the datagram ends. All fragments of one datagram agree on that end, so a second
+        // A last fragment (MF=0) states where the datagram ends. All fragments of one datagram agree on that end, so a
+        // second
         // last fragment with another end belongs to a different datagram that reuses the identification (or is forged).
         // Replacing the known total length would silently turn the buffer into a mix of both; the datagram is discarded
-        // instead, like an overlap, and the buffer is poisoned. Checked before anything is stored, so a rejected fragment
+        // instead, like an overlap, and the buffer is poisoned. Checked before anything is stored, so a rejected
+        // fragment
         // leaves no state behind. The sum cannot overflow: the owner checked start + length against the datagram limit.
         int terminalTotal = -1;
         if (!moreFragments)
@@ -475,9 +525,12 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
             }
         }
 
-        // RFC 5722 overlap check: the new fragment's byte range [start, start+length) must not intersect the immediately
-        // adjacent fragments. Because the list is sorted, only the neighbours need checking: any non-adjacent overlap would
-        // require an adjacent overlap too. This relies on the stored fragments being pairwise disjoint, which holds when every
+        // RFC 5722 overlap check: the new fragment's byte range [start, start+length) must not intersect the
+        // immediately
+        // adjacent fragments. Because the list is sorted, only the neighbours need checking: any non-adjacent overlap
+        // would
+        // require an adjacent overlap too. This relies on the stored fragments being pairwise disjoint, which holds
+        // when every
         // earlier call of this buffer used the same policy (the owner passes one fixed value for all calls).
         if (options.OverlapPolicy == FragmentOverlapPolicy.DiscardDatagram)
         {
@@ -501,7 +554,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
 
         _Insert(index, start, data, contributor);
 
-        // A conflicting second last fragment was rejected above, so this only sets the length or repeats the known value.
+        // A conflicting second last fragment was rejected above, so this only sets the length or repeats the known
+        // value.
         if (terminalTotal >= 0)
         {
             totalFixed = _TotalLength < 0;
@@ -512,7 +566,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     }
 
     /// <summary>
-    /// First-wins storage: only the parts of the fragment that no stored fragment covers are stored, so the stored fragments
+    /// First-wins storage: only the parts of the fragment that no stored fragment covers are stored, so the stored
+    /// fragments
     /// stay pairwise disjoint and the result never depends on a later arrival.
     /// </summary>
     /// <param name="start">Byte offset of the fragment.</param>
@@ -521,7 +576,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <param name="contributor">The opaque tag stored with every piece.</param>
     /// <param name="options">The options of the owner (the fragment count limit is read here).</param>
     /// <param name="overlapConflict">True when covered bytes differ from the kept bytes.</param>
-    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and before allocation.</param>
+    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and
+    /// before allocation.</param>
     /// <param name="totalFixed">True when this call fixed the total length.</param>
     /// <returns><see cref="FragmentDiscardReason.None"/> when accepted, otherwise the reason it was refused.</returns>
     private FragmentDiscardReason _AddKeepFirst(
@@ -539,7 +595,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         int length = data.Length;
         int end = start + length;
 
-        // The end rules. A last fragment must agree with a known total; a non-last fragment must lie inside it. Without a
+        // The end rules. A last fragment must agree with a known total; a non-last fragment must lie inside it. Without
+        // a
         // known total, a first last fragment must not end before bytes that are already stored.
         if (_TotalLength >= 0)
         {
@@ -564,7 +621,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
 
         if (length == 0)
         {
-            // An empty last fragment fixes the end and still counts as a contributor, so it is stored as a zero-length marker.
+            // An empty last fragment fixes the end and still counts as a contributor, so it is stored as a zero-length
+            // marker.
             // An empty non-last fragment carries nothing and is not stored.
             if (!moreFragments)
             {
@@ -584,7 +642,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         }
         else
         {
-            FragmentDiscardReason stored = _StoreUncovered(start, end, data, contributor, in options, out overlapConflict, reserveBytes);
+            FragmentDiscardReason stored = _StoreUncovered(start, end, data, contributor, in options,
+                out overlapConflict, reserveBytes);
             if (stored != FragmentDiscardReason.None)
             {
                 return stored;
@@ -601,7 +660,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     }
 
     /// <summary>
-    /// Stores the uncovered pieces of <c>[start, end)</c>, compares the covered bytes with the kept ones, and enforces the
+    /// Stores the uncovered pieces of <c>[start, end)</c>, compares the covered bytes with the kept ones, and enforces
+    /// the
     /// fragment count limit before it changes anything.
     /// </summary>
     /// <param name="start">Offset of the first byte of the fragment.</param>
@@ -611,7 +671,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <param name="options">The options of the owner (the fragment count limit is read here).</param>
     /// <param name="overlapConflict">True when covered bytes differ from the kept bytes.</param>
     /// <param name="reserveBytes">Optional admission check for uncovered bytes.</param>
-    /// <returns><see cref="FragmentDiscardReason.None"/> when stored (or fully covered), otherwise the reason it was refused.</returns>
+    /// <returns><see cref="FragmentDiscardReason.None"/> when stored (or fully covered), otherwise the reason it was
+    /// refused.</returns>
     private FragmentDiscardReason _StoreUncovered(
         int start,
         int end,
@@ -623,7 +684,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     {
         overlapConflict = false;
 
-        // The stored fragments that touch [start, end) are the index range [low, high). Found from the tail because the new
+        // The stored fragments that touch [start, end) are the index range [low, high). Found from the tail because the
+        // new
         // fragment usually lies behind everything stored.
         int high = _Count;
         while (high > 0 && _Items[high - 1].Start >= end)
@@ -637,7 +699,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
             low--;
         }
 
-        // First pass: count the uncovered pieces and compare the covered bytes. Nothing is changed yet, so a refusal below
+        // First pass: count the uncovered pieces and compare the covered bytes. Nothing is changed yet, so a refusal
+        // below
         // leaves the buffer untouched.
         int pieces = 0;
         int uncovered = 0;
@@ -726,16 +789,20 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <param name="dataStart">Datagram offset of the first byte of <paramref name="data"/>.</param>
     /// <param name="data">The whole fragment; the piece is a slice of it and is copied.</param>
     /// <param name="contributor">The opaque tag stored with the piece.</param>
-    private void _InsertPiece(int index, int pieceStart, int pieceEnd, int dataStart, ReadOnlySpan<byte> data, int contributor) =>
+    private void _InsertPiece(int index, int pieceStart, int pieceEnd, int dataStart, ReadOnlySpan<byte> data,
+        int contributor) =>
         _Insert(index, pieceStart, data.Slice(pieceStart - dataStart, pieceEnd - pieceStart), contributor);
 
     /// <summary>
-    /// The insert position for <paramref name="start"/> scanning from the tail, or the index of the fragment that already
+    /// The insert position for <paramref name="start"/> scanning from the tail, or the index of the fragment that
+    /// already
     /// starts there.
     /// </summary>
     /// <param name="start">The datagram offset to find.</param>
-    /// <param name="duplicate">True when a stored fragment starts at <paramref name="start"/>; the result is then its index.</param>
-    /// <returns>The index of the duplicate, or the index where a fragment at <paramref name="start"/> is inserted.</returns>
+    /// <param name="duplicate">True when a stored fragment starts at <paramref name="start"/>; the result is then its
+    /// index.</param>
+    /// <returns>The index of the duplicate, or the index where a fragment at <paramref name="start"/> is
+    /// inserted.</returns>
     private int _FindPosition(int start, out bool duplicate)
     {
         int i = _Count;
@@ -751,7 +818,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     }
 
     /// <summary>
-    /// Copies <paramref name="data"/> into a pooled array and inserts it at <paramref name="index"/>. The array may be longer
+    /// Copies <paramref name="data"/> into a pooled array and inserts it at <paramref name="index"/>. The array may be
+    /// longer
     /// than the data, so the real length is kept in the fragment; it is returned (and zeroed) in <see cref="Release"/>.
     /// </summary>
     /// <param name="index">Position in the sorted list; later entries move up by one.</param>
@@ -789,7 +857,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// Returns a fragment copy to its pool, zeroed first (<c>clearArray: true</c>) so captured payload bytes do
     /// not linger in pooled arrays that other code may rent later.
     /// </summary>
-    /// <param name="buffer">A fragment copy rented from <see cref="FragmentPools.Bytes"/>; not used after this call.</param>
+    /// <param name="buffer">A fragment copy rented from <see cref="FragmentPools.Bytes"/>; not used after this
+    /// call.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _ReturnData(byte[] buffer) =>
         _Pools.Bytes.Return(buffer, clearArray: true);
@@ -809,8 +878,10 @@ internal readonly record struct FragmentSlot(int Start, byte[] Data, int Length,
 }
 
 /// <summary>
-/// The pools a reassembler rents from. Production code uses <see cref="Shared"/>. A test injects pools that retain every
-/// array, because the shared pools keep only a few arrays per size and per core, so a datagram of thousands of fragments
+/// The pools a reassembler rents from. Production code uses <see cref="Shared"/>. A test injects pools that retain
+/// every
+/// array, because the shared pools keep only a few arrays per size and per core, so a datagram of thousands of
+/// fragments
 /// would miss the pool on every rental and a measurement of "allocation per fragment" would depend on the machine.
 /// <para><b>Thread-safety:</b> immutable; the pools are thread-safe.</para>
 /// </summary>

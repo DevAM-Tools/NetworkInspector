@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -26,7 +27,8 @@ public readonly struct IcmpV4TimeExceededLayer :
     /// <summary>Fragment reassembly time exceeded (code 1).</summary>
     public const byte CodeReassemblyTimeout = 1;
 
-    /// <summary>Generic ICMPv4 layer that holds type 11, the code and a zero unused word and does all writing.</summary>
+    /// <summary>Generic ICMPv4 layer that holds type 11, the code and a zero unused word and does all
+    /// writing.</summary>
     private readonly IcmpV4Layer _Inner;
 
     /// <summary>
@@ -74,7 +76,8 @@ public readonly struct IcmpV4TimeExceededLayer :
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteHeader(scoped Span<byte> dst) => _Inner.WriteHeader(dst);
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.FixPhasesOf(in _Inner);
@@ -82,6 +85,7 @@ public readonly struct IcmpV4TimeExceededLayer :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
         => _Inner.ApplyPostFix(phase, frame, myOffset, myLength, ref ctx);
 }

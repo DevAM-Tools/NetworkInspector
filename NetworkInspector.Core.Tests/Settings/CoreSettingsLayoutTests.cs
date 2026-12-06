@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -37,7 +38,8 @@ internal sealed class CoreSettingsLayoutTests
             manager.Save();
         }
 
-        string[] names = [.. Directory.EnumerateFiles(folder.Path).Select(static path => Path.GetFileName(path)).Order(StringComparer.Ordinal)];
+        string[] names = [.. Directory.EnumerateFiles(folder.Path).Select(static path => Path.GetFileName(path)).Order(
+            StringComparer.Ordinal)];
 
         await Assert.That(names).IsEquivalentTo([".ni-settings-owned", ".ni-settings.lock", "demo.json"]);
     }

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
 /// <summary>
-/// <c>Save</c> writes only values that differ from their defaults and the values of settings that are not registered in the
+/// <c>Save</c> writes only values that differ from their defaults and the values of settings that are not registered in
+/// the
 /// run (orphans), so a later change of a default reaches every folder and a plugin's stored settings are never lost.
 /// </summary>
 internal sealed class SettingsSaveSparseTests

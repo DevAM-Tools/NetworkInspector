@@ -1,17 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Desktop;
 
-/// <summary>The top-level windows of a process on Windows: their titles and whether one is maximized (the release gate's check of the
+/// <summary>The top-level windows of a process on Windows: their titles and whether one is maximized (the release
+/// gate's check of the
 /// real desktop window).</summary>
-/// <remarks>Windows only; stateless; thread-safe. Walks the top-level windows with <c>FindWindowExW</c> (no callback needed).</remarks>
+/// <remarks>Windows only; stateless; thread-safe. Walks the top-level windows with <c>FindWindowExW</c> (no callback
+/// needed).</remarks>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static partial class WindowsWindows
 {
     /// <summary>The titles of the visible top-level windows of a process.</summary>
     /// <param name="processId">The process.</param>
     /// <returns>The titles.</returns>
-    public static IReadOnlyList<string> Titles(int processId) => [.. _Windows(processId).Select(static window => window.Title)];
+    public static IReadOnlyList<string> Titles(int processId) => [.. _Windows(processId).Select(static window => window
+        .Title)];
 
     /// <summary>Whether the visible top-level window of the process with that title is maximized.</summary>
     /// <param name="processId">The process.</param>
@@ -37,7 +41,8 @@ internal static partial class WindowsWindows
     {
         List<(nint, string)> found = [];
         ushort[] buffer = new ushort[512];
-        for (nint window = _FindWindowExW(0, 0, null, null); window != 0; window = _FindWindowExW(0, window, null, null))
+        for (nint window = _FindWindowExW(0, 0, null, null); window != 0; window = _FindWindowExW(0, window, null,
+            null))
         {
             _ = _GetWindowThreadProcessId(window, out uint owner);
             if (owner != (uint)processId || _IsWindowVisible(window) == 0)

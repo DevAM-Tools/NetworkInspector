@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>The UI state saved at exit restores the open page and the layout; a damaged file gives the default with a kept copy.</summary>
+/// <summary>The UI state saved at exit restores the open page and the layout; a damaged file gives the default with a
+/// kept copy.</summary>
 [Category("Slow")] // Slow by design: a browser and three in-process samples on one settings folder.
 public sealed class UiStateSavedJourneyTests : JourneyTest
 {
@@ -18,7 +20,8 @@ public sealed class UiStateSavedJourneyTests : JourneyTest
                 await first.AcceptLicensesAsync();
                 await DashboardJourneys.OpenAsync(Page, first);
                 await DashboardJourneys.Frame(Page, DashboardJourneys.A).Locator("[data-test=widget-move-right]").ClickAsync();
-                await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.B, DashboardJourneys.A, DashboardJourneys.C, DashboardJourneys.D);
+                await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.B, DashboardJourneys.A,
+                    DashboardJourneys.C, DashboardJourneys.D);
                 await Shells.Entry(Page, "jobs").ClickAsync();
                 await Shells.ExpectShownAsync(Page, "jobs");
             }
@@ -48,11 +51,14 @@ public sealed class UiStateSavedJourneyTests : JourneyTest
             ListedMessage[] warnings = [.. messages.Where(static message => message.Type == "warning"
                 && message.Text.Contains("ui-state", StringComparison.OrdinalIgnoreCase))];
 
-            await Assert.That(restored.Select(static item => item.Id)).IsEquivalentTo(new[] { DashboardJourneys.B, DashboardJourneys.A, DashboardJourneys.C,
+            await Assert.That(restored.Select(static item => item.Id)).IsEquivalentTo(new[] { DashboardJourneys.B,
+                DashboardJourneys.A, DashboardJourneys.C,
                 DashboardJourneys.D });
-            await Assert.That(fresh.Select(static item => item.Id)).IsEquivalentTo(new[] { DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C,
+            await Assert.That(fresh.Select(static item => item.Id)).IsEquivalentTo(new[] { DashboardJourneys.A,
+                DashboardJourneys.B, DashboardJourneys.C,
                 DashboardJourneys.D });
-            await Assert.That(warnings.Length).IsEqualTo(1).Because(string.Join(" | ", messages.Select(static message => message.Type + ": " + message.Text)));
+            await Assert.That(warnings.Length).IsEqualTo(1).Because(string.Join(" | ", messages.Select(static message =>
+                message.Type + ": " + message.Text)));
             await Assert.That(kept).IsEqualTo("{\"pages\":");
         }
         finally

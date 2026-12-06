@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
 /// <summary>
-/// The write modes of the PBF exporter: a writer thread serializes, compresses and writes the blocks in background mode, the
-/// caller's thread does it in synchronous mode. Both must produce the same file, the caller's stream must hold the complete file
+/// The write modes of the PBF exporter: a writer thread serializes, compresses and writes the blocks in background
+/// mode, the
+/// caller's thread does it in synchronous mode. Both must produce the same file, the caller's stream must hold the
+/// complete file
 /// when <c>OnFinish</c> returns, and a stream that fails must be reported as a lost block.
 /// </summary>
 [Category("Slow")]
@@ -46,7 +49,8 @@ internal sealed class PbfWriterThreadTests
         byte[] background = _Export(format, compressed, ExportWriteMode.Background, packets);
         byte[] synchronous = _Export(format, compressed, ExportWriteMode.Synchronous, packets);
 
-        await Assert.That(PbfFileScanner.AfterHeader(synchronous).SequenceEqual(PbfFileScanner.AfterHeader(background))).IsTrue();
+        await Assert.That(PbfFileScanner.AfterHeader(synchronous).SequenceEqual(PbfFileScanner.AfterHeader(background)))
+            .IsTrue();
         await Assert.That(background.Length).IsGreaterThan(_MagicLength * 2);
     }
 
@@ -67,7 +71,8 @@ internal sealed class PbfWriterThreadTests
 
         exporter.OnFinish();
 
-        // The closing magic is at the end of the stream: the trailer and everything before it were written before OnFinish returned.
+        // The closing magic is at the end of the stream: the trailer and everything before it were written before
+        // OnFinish returned.
         byte[] file = stream.ToArray();
         byte[] magic = "NETWORK-INSPECTOR-PBF-FORMAT-v1\0\0\0\0\0\0\0\0\0\0\0\0\0"u8.ToArray();
 
@@ -101,7 +106,8 @@ internal sealed class PbfWriterThreadTests
 
         exporter.OnFinish();
 
-        // Writes: 1 magic, 2 header length, 3 header data, 4 first block (fails); later blocks succeed. The lost block's 1000 packets are skipped.
+        // Writes: 1 magic, 2 header length, 3 header data, 4 first block (fails); later blocks succeed. The lost
+        // block's 1000 packets are skipped.
         await Assert.That(exporter.SkippedCount).IsEqualTo(1000);
         await Assert.That(exporter.WrittenCount).IsEqualTo(2000);
         await Assert.That(events.Count).IsEqualTo(1);
@@ -124,6 +130,7 @@ internal sealed class PbfWriterThreadTests
     [Test]
     public async Task WriteModeMustBeDefined()
     {
-        await Assert.That(() => PbfExporter.CreateBuilder().WithWriteMode((ExportWriteMode)9)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => PbfExporter.CreateBuilder().WithWriteMode((ExportWriteMode)9))
+            .Throws<ArgumentOutOfRangeException>();
     }
 }

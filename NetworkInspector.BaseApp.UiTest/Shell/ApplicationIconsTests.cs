@@ -1,15 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using LocalText = NetworkInspector.BaseApp.Core.Texts.LocalText;
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>An application's own icon at every place: the sample's <c>sample.flask</c> on the rail entry of its Counter page, on the
-/// app menu entry New counter, and on the Gallery tool Count to 10, drawn inline in the text colour in the dark and the light theme
-/// with no request off the loopback address; a menu entry that names an icon no one added shows the neutral icon.</summary>
-/// <remarks>Contained: a headless browser whose context aborts every request to another host, and the in-process sample with its own
-/// settings folder (the test adds the entry that names <c>sample.nothing</c> through the builder seam). Sync: the sample's icon and its
-/// uses (samples/Sample.Application/Shell/SampleIcons.cs, SampleApplication.cs, Pages/GalleryPage.razor.cs), the node keys of
+/// <summary>An application's own icon at every place: the sample's <c>sample.flask</c> on the rail entry of its Counter
+/// page, on the
+/// app menu entry New counter, and on the Gallery tool Count to 10, drawn inline in the text colour in the dark and the
+/// light theme
+/// with no request off the loopback address; a menu entry that names an icon no one added shows the neutral
+/// icon.</summary>
+/// <remarks>Contained: a headless browser whose context aborts every request to another host, and the in-process sample
+/// with its own
+/// settings folder (the test adds the entry that names <c>sample.nothing</c> through the builder seam).
+/// Sync: the sample's icon and its
+/// uses (samples/Sample.Application/Shell/SampleIcons.cs, SampleApplication.cs, Pages/GalleryPage.razor.cs), the node
+/// keys of
 /// NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, and the neutral icon (Icons.File).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample, two themes.
 public sealed class ApplicationIconsTests : JourneyTest
@@ -28,8 +35,11 @@ public sealed class ApplicationIconsTests : JourneyTest
     /// <summary>The key of the test's menu entry that names an icon no one added.</summary>
     private const string _Nothing = "app/sample/nothing icon";
 
-    /// <summary>For a control: <c>[aria-hidden of its icon, the path data of the icon's strokes, the paint (stroke, or fill when the
-    /// stroke is none) of the first stroke, the icon's own text colour]</c>; <c>no icon</c> when the control draws none.</summary>
+    /// <summary>
+    /// For a control: <c>[aria-hidden of its icon, the path data of the icon's strokes, the paint (stroke, or fill when
+    /// the
+    /// stroke is none) of the first stroke, the icon's own text colour]</c>; <c>no icon</c> when the control draws
+    /// none.</summary>
     private const string _DrawingScript = """
         (control) => {
           const svg = control.querySelector('svg');
@@ -55,7 +65,7 @@ public sealed class ApplicationIconsTests : JourneyTest
     #endregion
 
     [Test, Property("Card", "TEST-UI-ICONS-APP")]
-    public async Task TheFlaskShowsOnRailMenuAndToolInTheTextColourOfBothThemesOfflineAndAnUnknownNameShowsTheNeutralIcon()
+    public async Task FlaskShowsOnRailMenuAndToolInBothThemesOfflineAndUnknownShowsNeutral()
     {
         UiSample started = await UiSample.StartAsync(static builder => builder.Shell.AddMenuEntry(
             new AppMenuEntry("Sample/Nothing icon", LocalText.Fixed("Nothing icon"), "app.status", null, "Sample") { Icon = "sample.nothing" }));
@@ -75,7 +85,8 @@ public sealed class ApplicationIconsTests : JourneyTest
         });
         await Page.SetViewportSizeAsync(1920, 1080);
 
-        // Each theme: the rail entry of Counter, the menu entries New counter and Nothing icon, and the Gallery tool Count to 10.
+        // Each theme: the rail entry of Counter, the menu entries New counter and Nothing icon, and the Gallery tool
+        // Count to 10.
         List<(string Place, string[] Parts)> drawn = [];
         List<string> nothing = [];
         foreach (string theme in (string[])["dark", "light"])

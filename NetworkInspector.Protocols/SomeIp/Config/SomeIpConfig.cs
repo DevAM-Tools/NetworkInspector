@@ -1,17 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp.Config;
 
 // The public data transfer objects of the SOME/IP service description (Schemas/someip-config.schema.json). They carry
-// exactly what the file says and validate nothing: every cross-reference rule (type references, cycles, duplicates, value
-// ranges) is checked once by SomeIpConfigCompiler, which reports each defect as one warning. They are public so that a host
+// exactly what the file says and validate nothing: every cross-reference rule (type references, cycles, duplicates,
+// value
+// ranges) is checked once by SomeIpConfigCompiler, which reports each defect as one warning. They are public so that a
+// host
 // can register a description it built in memory (SomeIpRegistration.Register(builder, config)).
 //
 // Why integers are int and not narrower types: a value outside the format's range (a service id of 70000, a TLV key of
-// 4096) must reach the compiler as a value so it can name the node and the rule in one warning; a narrow property type would
+// 4096) must reach the compiler as a value so it can name the node and the rule in one warning; a narrow property type
+// would
 // make the JSON deserializer reject the whole file with a position and no node name.
 //
-// Thread-safety of every type in this file: mutable data objects without synchronization, owned by the thread that builds
+// Thread-safety of every type in this file: mutable data objects without synchronization, owned by the thread that
+// builds
 // them. The compiled model that registration derives from them is immutable.
 
 /// <summary>A SOME/IP service description file: transport ports, client names, and the services.</summary>
@@ -30,16 +35,20 @@ public sealed class SomeIpConfig
     public ushort[] TcpPorts { get; set; } = [];
 
     /// <summary>
-    /// Ports of TLS connections whose plaintext is SOME/IP. Bound in table <c>tls.port</c> of a protocol that decrypts TLS; when no
-    /// such protocol is in the stack, the registration reports one warning for the list and the ports have no effect. The TLS
+    /// Ports of TLS connections whose plaintext is SOME/IP. Bound in table <c>tls.port</c> of a protocol that decrypts
+    /// TLS; when no
+    /// such protocol is in the stack, the registration reports one warning for the list and the ports have no effect.
+    /// The TLS
     /// parser of this version does not decrypt.
     /// </summary>
     [JsonPropertyName("tls_ports")]
     public ushort[] TlsPorts { get; set; } = [];
 
     /// <summary>
-    /// Ports of DTLS flows whose plaintext is SOME/IP. Bound in table <c>dtls.port</c> of a protocol that decrypts DTLS; when no
-    /// such protocol is in the stack, the registration reports one warning for the list and the ports have no effect. The DTLS
+    /// Ports of DTLS flows whose plaintext is SOME/IP. Bound in table <c>dtls.port</c> of a protocol that decrypts
+    /// DTLS; when no
+    /// such protocol is in the stack, the registration reports one warning for the list and the ports have no effect.
+    /// The DTLS
     /// parser of this version does not decrypt.
     /// </summary>
     [JsonPropertyName("dtls_ports")]
@@ -66,13 +75,15 @@ public sealed class SomeIpServiceConfig
     public int MajorVersion { get; set; }
 
     /// <summary>
-    /// The name of the service; used unchanged as one segment of every filter name of the service (a letter or underscore,
+    /// The name of the service; used unchanged as one segment of every filter name of the service (a letter or
+    /// underscore,
     /// then letters, digits and underscores; no dot).
     /// </summary>
     [JsonPropertyName("name")]
     public string Name { get; set; } = "";
 
-    /// <summary>The display name of the service; null, or a name that is not valid display text, shows <see cref="Name"/>.</summary>
+    /// <summary>The display name of the service; null, or a name that is not valid display text, shows
+    /// <see cref="Name"/>.</summary>
     [JsonPropertyName("ui_name")]
     public string? UiName { get; set; }
 
@@ -93,11 +104,13 @@ public sealed class SomeIpServiceConfig
 [JsonDerivedType(typeof(SomeIpEventGroupConfig), "event_group")]
 public abstract class SomeIpMemberConfig
 {
-    /// <summary>The name of the member; used unchanged as one segment of the filter names of the member (same rule as the service).</summary>
+    /// <summary>The name of the member; used unchanged as one segment of the filter names of the member (same rule as
+    /// the service).</summary>
     [JsonPropertyName("name")]
     public string Name { get; set; } = "";
 
-    /// <summary>The display name of the member; null, or a name that is not valid display text, shows <see cref="Name"/>.</summary>
+    /// <summary>The display name of the member; null, or a name that is not valid display text, shows
+    /// <see cref="Name"/>.</summary>
     [JsonPropertyName("ui_name")]
     public string? UiName { get; set; }
 }
@@ -196,12 +209,14 @@ public sealed class SomeIpParameterListConfig
 }
 
 /// <summary>
-/// One usage of a data type. In the JSON a bare string is the type reference; an object adds names and overrides. A custom
+/// One usage of a data type. In the JSON a bare string is the type reference; an object adds names and overrides. A
+/// custom
 /// converter accepts both.
 /// </summary>
 public sealed class SomeIpUsageSiteConfig
 {
-    /// <summary>The name; used unchanged as one segment of the filter name. Defaults to the referenced type's name.</summary>
+    /// <summary>The name; used unchanged as one segment of the filter name. Defaults to the referenced type's
+    /// name.</summary>
     public string? Name { get; set; }
 
     /// <summary>The display name; null shows the name.</summary>
@@ -265,7 +280,8 @@ public sealed class SomeIpBaseTypeConfig : SomeIpDataTypeConfig
     [JsonPropertyName("fixed_length")]
     public int? FixedLength { get; set; }
 
-    /// <summary>String primitive only: size of this string's length field, overriding the member's transformation.</summary>
+    /// <summary>String primitive only: size of this string's length field, overriding the member's
+    /// transformation.</summary>
     [JsonPropertyName("size_of_length")]
     public int? SizeOfLength { get; set; }
 

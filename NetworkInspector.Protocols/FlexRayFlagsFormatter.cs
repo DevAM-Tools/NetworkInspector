@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -41,7 +42,8 @@ internal static class FlexRayFlagsFormatter
         return _IndicatorFlagsTable[key];
     }
 
-    /// <summary>Builds all 2^4 indicator strings. Runs once; allocation here is irrelevant for the per-packet path.</summary>
+    /// <summary>Builds all 2^4 indicator strings. Runs once; allocation here is irrelevant for the per-packet
+    /// path.</summary>
     private static string[] _BuildIndicatorFlagsTable()
     {
         string[] table = new string[16];

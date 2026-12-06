@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators;
 
@@ -173,7 +174,8 @@ public sealed partial class ProtocolGenerator
         return sb.ToString();
     }
 
-    /// <summary>Emits <c>RegisterFields</c>, including index groups, fields, dispatch tables, settings and dispatch registrations.</summary>
+    /// <summary>Emits <c>RegisterFields</c>, including index groups, fields, dispatch tables, settings and dispatch
+    /// registrations.</summary>
     private static void _GenerateRegisterFieldsMethod(StringBuilder sb, ProtocolInfo info)
     {
         sb.AppendLine("    /// <summary>Registers all fields, dispatch tables, index groups, and settings with the stack builder.</summary>");
@@ -312,7 +314,8 @@ public sealed partial class ProtocolGenerator
                         }
                     case "Enum":
                         {
-                            // setting.EnumValues holds pre-validated, pre-formatted C# tuple content from ExtractEnumSettingInfo.
+                            // setting.EnumValues holds pre-validated, pre-formatted C# tuple content from
+                            // ExtractEnumSettingInfo.
                             string enumPairs = setting.EnumValues ?? "";
                             sb.AppendLine(
                                 Invariant($"        settings.RegisterEnumSetting(\"{_EscapeString(setting.Name)}\",")
@@ -503,7 +506,8 @@ public sealed partial class ProtocolGenerator
         sb.AppendLine();
     }
 
-    /// <summary>Emits the boilerplate <c>OnShutdown(Stack)</c> method that delegates to <c>OnShutdownCustom</c>.</summary>
+    /// <summary>Emits the boilerplate <c>OnShutdown(Stack)</c> method that delegates to
+    /// <c>OnShutdownCustom</c>.</summary>
     private static void _GenerateOnShutdownMethod(StringBuilder sb)
     {
         sb.AppendLine("    /// <summary>Called on session shutdown. Calls the optional OnShutdownCustom hook.</summary>");
@@ -585,7 +589,8 @@ public sealed partial class ProtocolGenerator
         return sb.ToString();
     }
 
-    /// <summary>Converts table field name to a property name (e.g., "_EtherTypeTableId" → "EtherTypeTableId").</summary>
+    /// <summary>Converts table field name to a property name (e.g., "_EtherTypeTableId" →
+    /// "EtherTypeTableId").</summary>
     private static string _TablePropertyName(string fieldName)
     {
         // Remove leading underscore

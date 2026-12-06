@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -26,7 +27,8 @@ public sealed class IdNumberJsonTests
     [Test]
     public async Task ADashboardColumnListsItsWidgetAsANumber()
     {
-        string json = JsonSerializer.Serialize(new DashboardColumn(new WidgetId(2), "sample.counter", 1.0, WidgetPlacement.Docked, "{}", null),
+        string json = JsonSerializer.Serialize(new DashboardColumn(new WidgetId(2), "sample.counter", 1.0, WidgetPlacement.Docked, "{}",
+            null),
             BaseJson.Options);
 
         using JsonDocument document = JsonDocument.Parse(json);

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
@@ -8,7 +9,8 @@ namespace NetworkInspector.BaseApp.Hosting;
 /// <param name="Error">The error when not ok.</param>
 internal sealed record VerbAnswer(bool Ok, string? ResultJson, CommandError? Error);
 
-/// <summary>Where a verb runs its commands: the running instance (attached) or a core of its own (standalone).</summary>
+/// <summary>Where a verb runs its commands: the running instance (attached) or a core of its own
+/// (standalone).</summary>
 internal interface IVerbChannel : IAsyncDisposable
 {
     /// <summary>Runs one command.</summary>
@@ -17,7 +19,8 @@ internal interface IVerbChannel : IAsyncDisposable
     /// <param name="options">Target, dry run, confirm.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The answer.</returns>
-    Task<VerbAnswer> RunAsync(string name, ReadOnlyMemory<byte> parameters, CommandCallOptions options, CancellationToken cancellationToken);
+    Task<VerbAnswer> RunAsync(string name, ReadOnlyMemory<byte> parameters, CommandCallOptions options,
+        CancellationToken cancellationToken);
 
     /// <summary>Runs one command with the parameters of a file (<c>--params-file</c>).</summary>
     /// <param name="name">The command.</param>
@@ -25,10 +28,12 @@ internal interface IVerbChannel : IAsyncDisposable
     /// <param name="options">Target, dry run, confirm.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The answer.</returns>
-    Task<VerbAnswer> RunFileAsync(string name, string file, CommandCallOptions options, CancellationToken cancellationToken);
+    Task<VerbAnswer> RunFileAsync(string name, string file, CommandCallOptions options,
+        CancellationToken cancellationToken);
 }
 
-/// <summary>Why an attached call got no answer of the instance; the runner turns each into one sentence and exit 1.</summary>
+/// <summary>Why an attached call got no answer of the instance; the runner turns each into one sentence and exit
+/// 1.</summary>
 internal enum AttachedFailure : byte
 {
     /// <summary>HTTP 401 with a token from standard input.</summary>
@@ -48,13 +53,15 @@ internal sealed class AttachedCallException(AttachedFailure failure) : Exception
 
 /// <summary>Runs commands over REST on the running instance, labelled <c>X-Ni-Client: cli</c>.</summary>
 /// <remarks>
-/// Security: the access token (with <c>--token-stdin</c>) is held only by this channel's client as the bearer header and dropped
+/// Security: the access token (with <c>--token-stdin</c>) is held only by this channel's client as the bearer header
+/// and dropped
 /// with it; it is never written anywhere. The label is not a proof: the request passes the access gate like any other.
 /// Thread safety: one verb call uses one channel on one flow.
 /// </remarks>
 internal sealed class AttachedChannel : IVerbChannel
 {
-    /// <summary>The largest answer read (internal tuning for answers of the user's own instance, which pages long reads).</summary>
+    /// <summary>The largest answer read (internal tuning for answers of the user's own instance, which pages long
+    /// reads).</summary>
     private const long _MaxAnswer = 64L * 1_024 * 1_024;
 
     /// <summary>The HTTP client of the call.</summary>
@@ -68,11 +75,13 @@ internal sealed class AttachedChannel : IVerbChannel
     /// <param name="token">The token from standard input, or null.</param>
     public AttachedChannel(Uri address, string? token)
     {
-        _Http = new HttpClient { BaseAddress = address, Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = _MaxAnswer };
+        _Http = new HttpClient { BaseAddress = address, Timeout = Timeout.InfiniteTimeSpan,
+            MaxResponseContentBufferSize = _MaxAnswer };
         _Http.DefaultRequestHeaders.Add("X-Ni-Client", "cli");
         if (token is not null)
         {
-            _Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            _Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",
+                token);
         }
 
         _WithToken = token is not null;
@@ -83,7 +92,8 @@ internal sealed class AttachedChannel : IVerbChannel
     public Uri Address { get; }
 
     /// <inheritdoc/>
-    public async Task<VerbAnswer> RunAsync(string name, ReadOnlyMemory<byte> parameters, CommandCallOptions options, CancellationToken cancellationToken)
+    public async Task<VerbAnswer> RunAsync(string name, ReadOnlyMemory<byte> parameters, CommandCallOptions options,
+        CancellationToken cancellationToken)
     {
         using ReadOnlyMemoryContent content = new(parameters);
         content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
@@ -91,9 +101,11 @@ internal sealed class AttachedChannel : IVerbChannel
     }
 
     /// <inheritdoc/>
-    public async Task<VerbAnswer> RunFileAsync(string name, string file, CommandCallOptions options, CancellationToken cancellationToken)
+    public async Task<VerbAnswer> RunFileAsync(string name, string file, CommandCallOptions options,
+        CancellationToken cancellationToken)
     {
-        // The file is streamed, never read whole here; the instance's agent.requestSize and commands.parametersSize bound it.
+        // The file is streamed, never read whole here; the instance's agent.requestSize and commands.parametersSize
+        // bound it.
         FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.Read, 16 * 1_024, useAsync: true);
         await using (stream.ConfigureAwait(false))
         {
@@ -111,7 +123,8 @@ internal sealed class AttachedChannel : IVerbChannel
     /// <returns>The answer.</returns>
     /// <exception cref="AttachedCallException">HTTP 401.</exception>
     /// <exception cref="HttpRequestException">The instance did not answer.</exception>
-    private async Task<VerbAnswer> _PostAsync(string name, HttpContent content, CommandCallOptions options, CancellationToken cancellationToken)
+    private async Task<VerbAnswer> _PostAsync(string name, HttpContent content, CommandCallOptions options,
+        CancellationToken cancellationToken)
     {
         StringBuilder path = new(Invariant($"/api/commands/{Uri.EscapeDataString(name)}?dryRun={(options.DryRun ? "true" : "false")}"));
         _ = path.Append(Invariant($"&confirm={(options.Confirm ? "true" : "false")}"));
@@ -120,7 +133,8 @@ internal sealed class AttachedChannel : IVerbChannel
             _ = path.Append("&target=").Append(Uri.EscapeDataString(target));
         }
 
-        using HttpResponseMessage response = await _Http.PostAsync(new Uri(path.ToString(), UriKind.Relative), content, cancellationToken)
+        using HttpResponseMessage response = await _Http.PostAsync(new Uri(path.ToString(), UriKind.Relative), content,
+            cancellationToken)
             .ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -149,12 +163,16 @@ internal sealed class AttachedChannel : IVerbChannel
             CommandErrorCode code = Enum.TryParse(error.GetProperty("code").GetString(), out CommandErrorCode parsed)
                 ? parsed
                 : CommandErrorCode.Failed;
-            string? parameter = error.TryGetProperty("parameter", out JsonElement named) && named.ValueKind == JsonValueKind.String
+            string? parameter = error.TryGetProperty("parameter", out JsonElement named) && named.ValueKind == JsonValueKind
+                .String
                 ? named.GetString()
                 : null;
-            return new VerbAnswer(false, null, new CommandError(code, error.GetProperty("message").GetString() ?? string.Empty, parameter));
+            return new VerbAnswer(false, null, new CommandError(code, error.GetProperty("message").GetString() ?? string.Empty,
+                parameter));
         }
-        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+        catch (Exception exception) when (exception is JsonException
+            or KeyNotFoundException
+            or InvalidOperationException)
         {
             return new VerbAnswer(false, null, new CommandError(CommandErrorCode.Failed, "The instance answered with a body that is not a command answer."));
         }
@@ -168,25 +186,32 @@ internal sealed class AttachedChannel : IVerbChannel
     }
 }
 
-/// <summary>Runs commands on a core of its own (origin cli), composed for this one call and disposed at its end.</summary>
+/// <summary>Runs commands on a core of its own (origin cli), composed for this one call and disposed at its
+/// end.</summary>
 /// <remarks>Thread safety: one verb call uses one channel on one flow.</remarks>
 /// <param name="composition">The composition of this call.</param>
 /// <param name="runner">The runner over it.</param>
 /// <param name="reporter">The unhandled-exception reporter of the call, disposed with the channel.</param>
-internal sealed class StandaloneChannel(CoreComposition composition, AgentCommandRunner runner, IDisposable reporter) : IVerbChannel
+internal sealed class StandaloneChannel(CoreComposition composition, AgentCommandRunner runner, IDisposable reporter)
+    : IVerbChannel
 {
     /// <inheritdoc/>
-    public async Task<VerbAnswer> RunAsync(string name, ReadOnlyMemory<byte> parameters, CommandCallOptions options, CancellationToken cancellationToken)
+    public async Task<VerbAnswer> RunAsync(string name, ReadOnlyMemory<byte> parameters, CommandCallOptions options,
+        CancellationToken cancellationToken)
     {
-        JsonCommandAnswer answer = await runner.RunAsync(name, parameters, CommandOrigin.Cli, options, cancellationToken).ConfigureAwait(false);
+        JsonCommandAnswer answer = await runner.RunAsync(name, parameters, CommandOrigin.Cli, options,
+            cancellationToken).ConfigureAwait(false);
         return new VerbAnswer(answer.Ok, answer.ResultJson, answer.Error);
     }
 
     /// <inheritdoc/>
-    public async Task<VerbAnswer> RunFileAsync(string name, string file, CommandCallOptions options, CancellationToken cancellationToken)
+    public async Task<VerbAnswer> RunFileAsync(string name, string file, CommandCallOptions options,
+        CancellationToken cancellationToken)
     {
-        // Bounded by commands.parametersSize + 1, so a larger file is refused by the pipeline's size check, never read whole.
-        long ceiling = composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.CommandsParametersSize.Key)!.Ceiling;
+        // Bounded by commands.parametersSize + 1, so a larger file is refused by the pipeline's size check, never read
+        // whole.
+        long ceiling = composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits
+            .CommandsParametersSize.Key)!.Ceiling;
         int bound = ceiling >= int.MaxValue - 1 ? int.MaxValue - 1 : (int)ceiling + 1;
         FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.Read, 16 * 1_024, useAsync: true);
         await using (stream.ConfigureAwait(false))

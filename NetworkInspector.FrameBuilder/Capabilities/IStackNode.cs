@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -74,7 +75,8 @@ public interface IStackNode
     /// </param>
     /// <param name="frameLength">Total bytes in the frame (headers + payload).</param>
     /// <param name="ctx">Mutable cross-layer post-fix context.</param>
-    void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength, scoped ref PostFixContext ctx);
+    void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength,
+        scoped ref PostFixContext ctx);
 
     /// <summary>
     /// Stateful write walk for use by <see cref="Session{TStack,TTrailer,TInterceptor}"/>.

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -37,7 +38,8 @@ public readonly struct IcmpV4DestUnreachLayer :
     /// <summary>Source route failed.</summary>
     public const byte CodeSourceRouteFailed = 5;
 
-    /// <summary>Generic ICMPv4 layer that holds type 3, the code and the next-hop MTU word and does all writing.</summary>
+    /// <summary>Generic ICMPv4 layer that holds type 3, the code and the next-hop MTU word and does all
+    /// writing.</summary>
     private readonly IcmpV4Layer _Inner;
 
     #endregion
@@ -66,7 +68,8 @@ public readonly struct IcmpV4DestUnreachLayer :
     /// Checksum field; <see cref="Auto.Compute"/> (default) means auto-compute.
     /// </param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public IcmpV4DestUnreachLayer(byte code = CodePortUnreachable, ushort nextHopMtu = 0, Auto<ushort> checksum = default)
+    public IcmpV4DestUnreachLayer(byte code = CodePortUnreachable, ushort nextHopMtu = 0, Auto<ushort> checksum =
+        default)
     {
         // Bytes 4-7: unused(2) | next-hop-MTU(2) for code 4; all zeros otherwise.
         uint data4 = (uint)nextHopMtu;  // stored in the low 16 bits → big-endian bytes 6-7
@@ -102,7 +105,8 @@ public readonly struct IcmpV4DestUnreachLayer :
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteHeader(scoped Span<byte> dst) => _Inner.WriteHeader(dst);
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.FixPhasesOf(in _Inner);
@@ -110,7 +114,8 @@ public readonly struct IcmpV4DestUnreachLayer :
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
         => _Inner.ApplyPostFix(phase, frame, myOffset, myLength, ref ctx);
 
     #endregion

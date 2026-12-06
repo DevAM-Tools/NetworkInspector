@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.TestPlugins;
 
@@ -27,7 +28,8 @@ public sealed class ThrowingCommandPlugin : ITestPlugin
     }
 }
 
-/// <summary>Commands that hang: one never returns, one blocks its thread, one honors the token, one answers ok.</summary>
+/// <summary>Commands that hang: one never returns, one blocks its thread, one honors the token, one answers
+/// ok.</summary>
 [PluginEntry("Test.HangingCommand", "Hanging Command Plugin", "Commands that hang.")]
 public sealed class HangingCommandPlugin : ITestPlugin
 {
@@ -107,7 +109,8 @@ public sealed class PathsPlugin : ITestPlugin
     public void Configure(TestPluginBuilder builder) => ArgumentNullException.ThrowIfNull(builder);
 }
 
-/// <summary>A plugin whose start fails; it registers <c>startfails.ping</c> in its configure call (the start follows later).</summary>
+/// <summary>A plugin whose start fails; it registers <c>startfails.ping</c> in its configure call (the start follows
+/// later).</summary>
 [PluginEntry("Test.StartFails", "Start Fails Plugin", "Its start fails.")]
 public sealed class StartFailsPlugin : ITestPlugin
 {

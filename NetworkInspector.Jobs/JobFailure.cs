@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs;
 
 /// <summary>Why a request to the <see cref="JobManager"/> was refused.</summary>
 public enum JobFailureCode : byte
 {
-    /// <summary>No job with the id is in the list (never started, removed, or trimmed by <c>jobs.endedKept</c>).</summary>
+    /// <summary>No job with the id is in the list (never started, removed, or trimmed by
+    /// <c>jobs.endedKept</c>).</summary>
     NotFound,
 
     /// <summary>The job has ended; a cancel has nothing to stop.</summary>
@@ -17,12 +19,14 @@ public enum JobFailureCode : byte
     /// <summary>The manager stops or was disposed and starts no new jobs.</summary>
     NotAccepting,
 
-    /// <summary>The request breaks a rule of <see cref="JobRequest"/> (a name empty or too long, or an instance not of the form
+    /// <summary>The request breaks a rule of <see cref="JobRequest"/> (a name empty or too long, or an instance not of
+    /// the form
     /// <c>kind:instance</c>).</summary>
     InvalidRequest,
 }
 
 /// <summary>A refused request: the code for programs and one English sentence for people.</summary>
 /// <param name="Code">What kind of refusal.</param>
-/// <param name="Message">One line without a line break, for example <c>Job 7 (Import) has already ended: cancelled</c>.</param>
+/// <param name="Message">One line without a line break, for example
+/// <c>Job 7 (Import) has already ended: cancelled</c>.</param>
 public readonly record struct JobFailure(JobFailureCode Code, string Message);

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format;
 
@@ -45,7 +46,8 @@ internal sealed class BlfFileInfo
     /// </param>
     /// <param name="info">Parsed file info on success.</param>
     /// <returns>True if parsing succeeded; false if the data is too short or the magic is invalid.</returns>
-    internal static bool TryParse(ReadOnlySpan<byte> data, TimeZoneInfo dateTimeZone, [NotNullWhen(true)] out BlfFileInfo? info)
+    internal static bool TryParse(ReadOnlySpan<byte> data, TimeZoneInfo dateTimeZone, [NotNullWhen(
+        true)] out BlfFileInfo? info)
     {
         info = null;
 
@@ -70,7 +72,8 @@ internal sealed class BlfFileInfo
         uint headerSize = prefix.HeaderSize;
 
         // Header size must be at least the minimum. An upper bound is not checked here: callers hold only the first
-        // FileHeaderMinSize bytes, so the size is validated against what they can read (a file source starts its scan at
+        // FileHeaderMinSize bytes, so the size is validated against what they can read (a file source starts its scan
+        // at
         // this offset; the stream source reads and discards the extra bytes through a bounded buffer).
         if (headerSize < BlfConstants.FileHeaderMinSize)
         {

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
-/// <summary>What an entry declares: the refused programming errors (an undeclared tone or mark tone, an empty state word or main
-/// line, a null fact or tool, an empty mark, a mark tip or mark tone without mark, a progress without text or outside 0 to 1) and the
+/// <summary>What an entry declares: the refused programming errors (an undeclared tone or mark tone, an empty state
+/// word or main
+/// line, a null fact or tool, an empty mark, a mark tip or mark tone without mark, a progress without text or outside 0
+/// to 1) and the
 /// normalized optional parts.</summary>
 public sealed class EntryViewTests
 {
@@ -23,7 +26,8 @@ public sealed class EntryViewTests
         await Assert.That(view.Title).IsEqualTo("Entry 1");
         await Assert.That(view.Detail).IsEqualTo("Second line");
         await Assert.That(view.Facts).IsEquivalentTo(["7 s", "13 KiB"], CollectionOrdering.Matching);
-        await Assert.That(view.Tools.Select(static tool => tool.Id)).IsEquivalentTo(["restart", "remove"], CollectionOrdering.Matching);
+        await Assert.That(view.Tools.Select(static tool => tool.Id)).IsEquivalentTo(["restart", "remove"], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -52,7 +56,8 @@ public sealed class EntryViewTests
     [Arguments(" ")]
     public async Task AnEntryWithoutAStateWordIsRefused(string? word)
     {
-        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Done, word!, "Entry")).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Done, word!, "Entry"))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo("stateWord");
     }
@@ -63,7 +68,8 @@ public sealed class EntryViewTests
     [Arguments(" ")]
     public async Task AnEntryWithoutAMainLineIsRefused(string? title)
     {
-        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Done, "done", title!)).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Done, "done", title!))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo("title");
     }
@@ -185,7 +191,8 @@ public sealed class EntryViewTests
     [Test]
     public async Task AMarkToneWithoutAMarkIsRefused()
     {
-        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Info, "ui", "Entry", markTone: EntryTone.Done))
+        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Info, "ui", "Entry", markTone: EntryTone
+            .Done))
             .Throws<ArgumentException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo("markTone");
@@ -211,7 +218,8 @@ public sealed class EntryViewTests
     [Test]
     public async Task TheDefaultProgressWithoutTextIsRefused()
     {
-        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Running, "running", "Entry", progress: default(EntryProgress)))
+        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Running, "running", "Entry",
+            progress: default(EntryProgress)))
             .Throws<ArgumentException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo("progress");
@@ -307,7 +315,8 @@ public sealed class EntryViewTests
     [Test]
     public async Task TheDefaultNoteWithoutTextIsRefused()
     {
-        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Failed, "failed", "Entry", note: default(EntryNote)))
+        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Failed, "failed", "Entry",
+            note: default(EntryNote)))
             .Throws<ArgumentException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo("note");
@@ -375,7 +384,8 @@ public sealed class EntryViewTests
     {
         int?[] colors = new int?[count];
 
-        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Done, "ok", "Entry", facts: ["a", "b"], factColors: colors))
+        ArgumentException? refused = await Assert.That(() => new EntryView(EntryTone.Done, "ok", "Entry", facts: ["a", "b"],
+            factColors: colors))
             .Throws<ArgumentException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo("factColors");
@@ -397,7 +407,8 @@ public sealed class EntryViewTests
     [Arguments(-1)]
     public async Task AFactColorOutsideThePaletteIsRefused(int color)
     {
-        ArgumentOutOfRangeException? refused = await Assert.That(() => new EntryView(EntryTone.Done, "ok", "Entry", facts: ["a"],
+        ArgumentOutOfRangeException? refused = await Assert.That(() => new EntryView(EntryTone.Done, "ok", "Entry", facts: [
+            "a"],
             factColors: [color])).Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo("factColors");

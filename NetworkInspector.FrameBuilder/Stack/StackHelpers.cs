@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -97,7 +98,8 @@ internal static class StackHelpers
 
     #region Fragmentation capabilities
 
-    /// <summary>Returns <see langword="true"/> when <paramref name="value"/> implements <see cref="IFragmentable"/>.</summary>
+    /// <summary>Returns <see langword="true"/> when <paramref name="value"/> implements
+    /// <see cref="IFragmentable"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool IsFragmentable<TValue>(in TValue value)
         where TValue : struct
@@ -235,7 +237,8 @@ internal static class StackHelpers
             ? Math.Min(linkMtu, tailMax)
             : tailMax;
 
-    /// <summary>Returns <see langword="true"/> when <paramref name="head"/> or an outer layer is <see cref="IFragmentable"/>.</summary>
+    /// <summary>Returns <see langword="true"/> when <paramref name="head"/> or an outer layer is
+    /// <see cref="IFragmentable"/>.</summary>
     /// <typeparam name="THead">Concrete layer type of the node.</typeparam>
     /// <param name="head">Layer of the node.</param>
     /// <param name="tailHasFragmentable">Whether an outer layer is fragmentable.</param>
@@ -332,13 +335,18 @@ internal static class StackHelpers
     /// <param name="offsets">Outer→inner header offsets of the write walk.</param>
     /// <param name="nodeIndex">Outer→inner index of <paramref name="head"/> (the tail depth).</param>
     /// <param name="tailFound">Whether an outer layer was located.</param>
-    /// <param name="headerOffset">Header offset of the located layer; replaced when <paramref name="head"/> is fragmentable.</param>
+    /// <param name="headerOffset">Header offset of the located layer; replaced when <paramref name="head"/> is
+    /// fragmentable.</param>
     /// <param name="headerEndOffset">Header end of the located layer; replaced likewise.</param>
-    /// <param name="canFragment"><see cref="IFragmentable.CanFragment"/> of the located layer; replaced likewise.</param>
-    /// <param name="kind"><see cref="IFragmentable.FragmentationKind"/> of the located layer; replaced likewise.</param>
-    /// <param name="alignment"><see cref="IFragmentable.FragmentAlignment"/> of the located layer; replaced likewise.</param>
+    /// <param name="canFragment"><see cref="IFragmentable.CanFragment"/> of the located layer; replaced
+    /// likewise.</param>
+    /// <param name="kind"><see cref="IFragmentable.FragmentationKind"/> of the located layer; replaced
+    /// likewise.</param>
+    /// <param name="alignment"><see cref="IFragmentable.FragmentAlignment"/> of the located layer; replaced
+    /// likewise.</param>
     /// <param name="depth">Outer→inner index of the located layer; replaced likewise.</param>
-    /// <param name="laterHeaderEndOffset">Header end of the located layer in later fragments; replaced likewise.</param>
+    /// <param name="laterHeaderEndOffset">Header end of the located layer in later fragments; replaced
+    /// likewise.</param>
     /// <returns><see langword="true"/> when <paramref name="head"/> or an outer layer is fragmentable.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool FindNodeFragmentable<THead>(
@@ -348,7 +356,8 @@ internal static class StackHelpers
         where THead : struct, IProtocolLayer
     {
         if (!TryGetFragmentation(
-            in head, out bool headCanFragment, out FragmentationKind headKind, out int headAlignment, out int laterSize))
+            in head, out bool headCanFragment, out FragmentationKind headKind, out int headAlignment,
+                out int laterSize))
         {
             return tailFound;
         }
@@ -385,7 +394,8 @@ internal static class StackHelpers
     {
         int myOffset = offsets[nodeIndex];
         PatchFragmentHeader(
-            in head, frame, myOffset, frameDataLength - myOffset, fragmentPayloadOffset, moreFragments, nodeIndex, targetDepth);
+            in head, frame, myOffset, frameDataLength - myOffset, fragmentPayloadOffset, moreFragments, nodeIndex,
+                targetDepth);
     }
 
     #endregion

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Eval;
 
@@ -373,7 +374,8 @@ internal sealed class FilterEvalContext
         return _TestValue(value.Data, accessor, ref predicate);
     }
 
-    /// <summary>Propagates a failed deferred value to the packet verdict while preserving ordinary missing-value semantics.</summary>
+    /// <summary>Propagates a failed deferred value to the packet verdict while preserving ordinary missing-value
+    /// semantics.</summary>
     private bool _TestValue<TPredicate>(in FieldValueData value, ValueAccessor accessor, ref TPredicate predicate)
         where TPredicate : struct, IValuePredicate
     {

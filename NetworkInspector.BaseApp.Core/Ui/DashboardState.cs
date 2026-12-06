@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Ui;
 
 /// <summary>
-/// The dashboard of the run: the part <c>ui.dashboard</c>, the widget types, and the widget ids (never reused). Every change runs
-/// inside a dashboard or widget command handler on queue <c>app</c>, sets the part, and schedules a save of the UI state file.
-/// Columns of a type no one registered this run (a plugin that is missing) stay in the layout and the file, are not shown, and
+/// The dashboard of the run: the part <c>ui.dashboard</c>, the widget types, and the widget ids (never reused). Every
+/// change runs
+/// inside a dashboard or widget command handler on queue <c>app</c>, sets the part, and schedules a save of the UI
+/// state file.
+/// Columns of a type no one registered this run (a plugin that is missing) stay in the layout and the file, are not
+/// shown, and
 /// count toward <c>ui.widgets</c>.
 /// </summary>
-/// <remarks>Thread safety: changes are serialized by queue <c>app</c>; the part is read lock-free; the id counter is atomic.</remarks>
+/// <remarks>Thread safety: changes are serialized by queue <c>app</c>; the part is read lock-free; the id counter is
+/// atomic.</remarks>
 internal sealed class DashboardState
 {
     #region State
@@ -25,9 +30,11 @@ internal sealed class DashboardState
     /// <summary>The last widget id given; starts at the largest restored id.</summary>
     private long _LastWidgetId;
 
-    /// <summary>The layout an import replaced, kept for one Undo until the next change of the dashboard; null when there is nothing
+    /// <summary>The layout an import replaced, kept for one Undo until the next change of the dashboard; null when
+    /// there is nothing
     /// to undo. In memory only: a restart forgets it.</summary>
-    /// <remarks>Written on queue <c>app</c> (import, undo, every other change); read by the same handlers. <see cref="Volatile"/>
+    /// <remarks>Written on queue <c>app</c> (import, undo, every other change); read by the same handlers.
+    /// <see cref="Volatile"/>
     /// keeps a read from another thread current; no lock is needed because the queue serializes the writers.</remarks>
     private DashboardLayout? _UndoLayout;
 
@@ -43,7 +50,8 @@ internal sealed class DashboardState
         ImportSizeLimit = importSize;
         Registry = registry;
         Part = store.AddBasePart<DashboardLayout>("ui.dashboard", registry.DefaultLayout);
-        _LastWidgetId = registry.DefaultLayout.Columns.Select(static column => column.Widget.Value).DefaultIfEmpty(0).Max();
+        _LastWidgetId = registry.DefaultLayout.Columns.Select(static column => column.Widget.Value).DefaultIfEmpty(0)
+            .Max();
     }
 
     /// <summary>The part.</summary>
@@ -65,7 +73,8 @@ internal sealed class DashboardState
     /// <param name="typeId">The id.</param>
     /// <param name="type">The type.</param>
     /// <returns><see langword="true"/> when registered this run.</returns>
-    internal bool TryFindType(string typeId, [NotNullWhen(true)] out WidgetType? type) => Registry.TryGet(typeId, out type);
+    internal bool TryFindType(string typeId, [NotNullWhen(true)] out WidgetType? type) => Registry.TryGet(typeId,
+        out type);
 
     /// <summary>Restores a layout at build; ids continue after its largest.</summary>
     /// <param name="layout">The layout.</param>
@@ -80,7 +89,8 @@ internal sealed class DashboardState
 
     #region Changes
 
-    /// <summary>Publishes a layout and schedules the save. Every change but an import ends the Undo of the last import: an Undo
+    /// <summary>Publishes a layout and schedules the save. Every change but an import ends the Undo of the last import:
+    /// an Undo
     /// after a later change would restore over that work.</summary>
     /// <param name="layout">The new layout.</param>
     private void _Publish(DashboardLayout layout)
@@ -96,7 +106,8 @@ internal sealed class DashboardState
     /// <param name="index">The index, or -1.</param>
     /// <param name="error"><c>NotFound</c> <c>Widget {id} does not exist.</c></param>
     /// <returns><see langword="true"/> when found.</returns>
-    private static bool _TryIndexOf(IReadOnlyList<DashboardColumn> columns, long widget, out int index, [NotNullWhen(false)] out CommandError? error)
+    private static bool _TryIndexOf(IReadOnlyList<DashboardColumn> columns, long widget, out int index, [NotNullWhen(
+        false)] out CommandError? error)
     {
         for (index = 0; index < columns.Count; index++)
         {
@@ -249,7 +260,8 @@ internal sealed class DashboardState
     /// <param name="widget">The new id.</param>
     /// <param name="error">An unknown type, the limit, a negative position, or a state that does not read.</param>
     /// <returns><see langword="true"/> when created.</returns>
-    internal bool TryCreate(string typeId, ReadOnlySpan<byte> stateJson, int? position, out WidgetId widget, [NotNullWhen(false)] out CommandError? error)
+    internal bool TryCreate(string typeId, ReadOnlySpan<byte> stateJson, int? position, out WidgetId widget,
+        [NotNullWhen(false)] out CommandError? error)
     {
         widget = default;
         if (!TryFindType(typeId, out WidgetType? type))
@@ -280,7 +292,8 @@ internal sealed class DashboardState
 
         widget = new WidgetId(Interlocked.Increment(ref _LastWidgetId));
         List<DashboardColumn> columns = [.. current.Columns];
-        columns.Insert(Math.Min(position ?? count, count), new DashboardColumn(widget, type.Id, DefaultShare, WidgetPlacement.Docked, state));
+        columns.Insert(Math.Min(position ?? count, count), new DashboardColumn(widget, type.Id, DefaultShare,
+            WidgetPlacement.Docked, state));
         _Publish(new DashboardLayout(columns));
         return true;
     }
@@ -317,10 +330,12 @@ internal sealed class DashboardState
         return true;
     }
 
-    /// <summary>Whether a column still holds the file's text for a type that is registered now (a plugin's type that registered after
+    /// <summary>Whether a column still holds the file's text for a type that is registered now (a plugin's type that
+    /// registered after
     /// the UI state file was read), so <c>dashboard.restoreKept</c> has work.</summary>
     /// <returns><see langword="true"/> when at least one such column exists.</returns>
-    /// <remarks>One lock-free read of the part; a column restored in between makes the command a no-op, never wrong.</remarks>
+    /// <remarks>One lock-free read of the part; a column restored in between makes the command a no-op, never
+    /// wrong.</remarks>
     internal bool HasKept()
     {
         foreach (DashboardColumn column in Part.Value.Columns)
@@ -334,14 +349,19 @@ internal sealed class DashboardState
         return false;
     }
 
-    /// <summary>Restores every column that still holds the file's text and whose type is registered now, through the type's restore
-    /// path (<see cref="WidgetType.RestoreStored"/>, the same as at the start), and publishes the result once: one new layout version
+    /// <summary>Restores every column that still holds the file's text and whose type is registered now, through the
+    /// type's restore
+    /// path (<see cref="WidgetType.RestoreStored"/>, the same as at the start), and publishes the result once: one new
+    /// layout version
     /// and one save for all of them. Columns of types that are still missing keep their text.</summary>
     /// <param name="warn">Receives one Warning per refused, unreadable, or failed state.</param>
     /// <returns><see langword="true"/> when the layout changed.</returns>
-    /// <remarks>Runs inside the handler of <c>dashboard.restoreKept</c> on queue <c>app</c>, like every other change of the part:
-    /// the queue serializes it against the dashboard and widget commands, so no lock is needed and no change is lost (rejected: a
-    /// change from the plugin load thread, which would race with a command that read the layout before it). A restore step of a
+    /// <remarks>Runs inside the handler of <c>dashboard.restoreKept</c> on queue <c>app</c>, like every other change of
+    /// the part:
+    /// the queue serializes it against the dashboard and widget commands, so no lock is needed and no change is lost
+    /// (rejected: a
+    /// change from the plugin load thread, which would race with a command that read the layout before it). A restore
+    /// step of a
     /// plugin runs on that queue thread; it is caught inside <see cref="WidgetType.TryRestore"/>.</remarks>
     internal bool RestoreKept(Action<string> warn)
     {
@@ -355,7 +375,8 @@ internal sealed class DashboardState
                 continue;
             }
 
-            // The first changed column copies the layout; the rest change that copy, so the publish below is the only one.
+            // The first changed column copies the layout; the rest change that copy, so the publish below is the only
+            // one.
             columns ??= [.. current];
             string state = type.RestoreStored(column.Widget.Value, version, column.StateJson, warn);
             columns[index] = column with { StateJson = state, KeptStateVersion = null };
@@ -372,10 +393,13 @@ internal sealed class DashboardState
 
     /// <summary>Sets the palette color of a widget; the same color changes nothing (no new version, no save).</summary>
     /// <param name="widget">The id.</param>
-    /// <param name="color">1 to <see cref="DataPalette.Count"/>, or null for none; the command checked the range.</param>
-    /// <param name="error">A missing widget (<c>NotFound</c>), or a color outside the palette (<c>InvalidParameters</c>).</param>
+    /// <param name="color">1 to <see cref="DataPalette.Count"/>, or null for none; the command checked the
+    /// range.</param>
+    /// <param name="error">A missing widget (<c>NotFound</c>), or a color outside the palette
+    /// (<c>InvalidParameters</c>).</param>
     /// <returns><see langword="true"/> when set.</returns>
-    /// <remarks>A column of a type that is not loaded takes the color too: it is stored and shows with its plugin.</remarks>
+    /// <remarks>A column of a type that is not loaded takes the color too: it is stored and shows with its
+    /// plugin.</remarks>
     internal bool TrySetColor(long widget, int? color, [NotNullWhen(false)] out CommandError? error)
     {
         // The range again here: the state is the last line before the file, whoever calls it.
@@ -443,7 +467,8 @@ internal sealed class DashboardState
             return true;
         }
 
-        if (!StrictParameters.TryRead(stateJson, type.StateShape, Invariant($"widget type {type.Id}"), out object? value, out CommandError readError))
+        if (!StrictParameters.TryRead(stateJson, type.StateShape, Invariant($"widget type {type.Id}"), out object? value,
+            out CommandError readError))
         {
             state = null;
             error = readError;
@@ -473,19 +498,28 @@ internal sealed class DashboardState
 
     #region Import and Undo
 
-    /// <summary>Replaces the whole layout with an import plan in one step: every column gets a new id, the replaced layout is kept
+    /// <summary>Replaces the whole layout with an import plan in one step: every column gets a new id, the replaced
+    /// layout is kept
     /// for one Undo, and every window sees either the old or the new layout, never a mix.</summary>
     /// <param name="plan">The plan of <see cref="LayoutDocument.TryRead"/>.</param>
     /// <param name="dryRun">Answer what would change without a change.</param>
-    /// <param name="applied">The plan with <see cref="ImportPlan.Goes"/> counted on the layout it replaced (or would replace).</param>
-    /// <param name="replaced">The columns that went (their popups and status lines are the caller's to drop); empty for a dry run.</param>
-    /// <param name="error"><c>LimitExceeded</c> when the plan holds more widgets than <c>ui.widgets</c> allows now.</param>
+    /// <param name="applied">The plan with <see cref="ImportPlan.Goes"/> counted on the layout it replaced (or would
+    /// replace).</param>
+    /// <param name="replaced">The columns that went (their popups and status lines are the caller's to drop); empty for
+    /// a dry run.</param>
+    /// <param name="error"><c>LimitExceeded</c> when the plan holds more widgets than <c>ui.widgets</c> allows
+    /// now.</param>
     /// <returns><see langword="true"/> when replaced (or, in a dry run, replaceable).</returns>
-    /// <remarks>Runs inside the handler of <c>dashboard.import</c> on queue <c>app</c>, which serializes it against every other
-    /// dashboard change. The publish is still a compare-exchange on the part (<see cref="UiStateStore.TryReplace{T}"/>): two
-    /// imports can never mix, because each replaces the whole layout it read or reads again. Ids taken by a lost round are skipped,
-    /// never given again. Rejected: merging the plan into the current layout (two imports at once would interleave).</remarks>
-    internal bool TryImport(ImportPlan plan, bool dryRun, out ImportPlan applied, out IReadOnlyList<DashboardColumn> replaced,
+    /// <remarks>Runs inside the handler of <c>dashboard.import</c> on queue <c>app</c>, which serializes it against
+    /// every other
+    /// dashboard change. The publish is still a compare-exchange on the part
+    /// (<see cref="UiStateStore.TryReplace{T}"/>): two
+    /// imports can never mix, because each replaces the whole layout it read or reads again. Ids taken by a lost round
+    /// are skipped,
+    /// never given again. Rejected: merging the plan into the current layout (two imports at once would
+    /// interleave).</remarks>
+    internal bool TryImport(ImportPlan plan, bool dryRun, out ImportPlan applied,
+        out IReadOnlyList<DashboardColumn> replaced,
         [NotNullWhen(false)] out CommandError? error)
     {
         // The limit again at the change: the reader checked it, but a setting may have changed since.
@@ -528,12 +562,15 @@ internal sealed class DashboardState
         }
     }
 
-    /// <summary>Brings back the layout the last import replaced, with its ids, and ends the Undo; nothing happens when a change came
+    /// <summary>Brings back the layout the last import replaced, with its ids, and ends the Undo; nothing happens when
+    /// a change came
     /// after the import or there was none.</summary>
-    /// <param name="removed">The imported columns that went (their popups and status lines are the caller's to drop); empty when
+    /// <param name="removed">The imported columns that went (their popups and status lines are the caller's to drop);
+    /// empty when
     /// nothing was undone.</param>
     /// <returns><see langword="true"/> when the import was undone.</returns>
-    /// <remarks>Runs inside the handler of <c>dashboard.importUndo</c> on queue <c>app</c>. The compare-exchange publishes the kept
+    /// <remarks>Runs inside the handler of <c>dashboard.importUndo</c> on queue <c>app</c>. The compare-exchange
+    /// publishes the kept
     /// layout only over the layout of the import itself: a change in between already cleared the Undo.</remarks>
     internal bool TryUndoImport(out IReadOnlyList<DashboardColumn> removed)
     {

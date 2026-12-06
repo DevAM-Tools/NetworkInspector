@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Content;
 
-/// <summary>Visits each materialized descendant on entry and exit, using the packet's own parent and sibling links.</summary>
+/// <summary>Visits each materialized descendant on entry and exit, using the packet's own parent and sibling
+/// links.</summary>
 internal struct FieldTreeCursor(Field root)
 {
     internal Field Node { get; private set; } = root;

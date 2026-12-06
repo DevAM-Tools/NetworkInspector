@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// Port learning: UDP ports that service discovery announced decode from the announcement on, only when the user switched it on,
+/// Port learning: UDP ports that service discovery announced decode from the announcement on, only when the user
+/// switched it on,
 /// never for TCP, never for the ignore list, never for the "other service" entry, and never retroactively.
 /// </summary>
 internal sealed class SomeIpLearningTests
@@ -76,7 +78,8 @@ internal sealed class SomeIpLearningTests
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(
             null, _LearningOn, ("someip.learn_sd_ports_ignore", SettingValue.U64Array([30512UL])));
-        _ = s.Parse(new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3, count1: 2).Ipv4Option(_Ipv4, 17, 30512).Ipv4Option(_Ipv4, 17, 30513).BuildFrame());
+        _ = s.Parse(new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3, count1: 2).Ipv4Option(_Ipv4, 17, 30512).Ipv4Option(
+            _Ipv4, 17, 30513).BuildFrame());
         Packet ignored = s.Parse(_Request(30512));
         Packet learned = s.Parse(_Request(30513));
 
@@ -103,7 +106,8 @@ internal sealed class SomeIpLearningTests
         using SomeIpTestStack s = SomeIpTestStack.Create(null, _LearningOn);
 
         // The offer references the option at index 0; the second option (index 1) is announced by nobody.
-        _ = s.Parse(new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3, count1: 1).Ipv4Option(_Ipv4, 17, 30512).Ipv4Option(_Ipv4, 17, 30513).BuildFrame());
+        _ = s.Parse(new SomeIpSdBuilder().Offer(0x1234, 1, 1, 0, 3, count1: 1).Ipv4Option(_Ipv4, 17, 30512).Ipv4Option(
+            _Ipv4, 17, 30513).BuildFrame());
         Packet referenced = s.Parse(_Request(30512));
         Packet unreferenced = s.Parse(_Request(30513));
 
@@ -118,13 +122,15 @@ internal sealed class SomeIpLearningTests
     [Arguments((byte)1, (byte)0x14, false)]
     [Arguments((byte)7, (byte)0x04, false)]
     [Arguments((byte)7, (byte)0x14, true)]
-    public async Task OnlyAnApplicationEndpointReferencedByItsAnnouncingRoleIsLearned(byte type, byte optionType, bool expected)
+    public async Task OnlyAnApplicationEndpointReferencedByItsAnnouncingRoleIsLearned(byte type, byte optionType,
+        bool expected)
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(null, _LearningOn);
         byte[] address = optionType == 0x14
             ? [239, 1, 1, 1]
             : _Ipv4;
-        byte[] announcement = new SomeIpSdBuilder().Entry(type, 0x1234, 1, 1, 3, 1, count1: 1).Ipv4Option(address, 17, 30800, optionType).BuildFrame();
+        byte[] announcement = new SomeIpSdBuilder().Entry(type, 0x1234, 1, 1, 3, 1, count1: 1).Ipv4Option(address, 17,
+            30800, optionType).BuildFrame();
         _ = s.Parse(announcement);
         byte[] request = SomeIpFrames.UdpTo(SomeIpBytes.Message(0x1234, 1), IPv4Address.FromBytes(address), 30800);
         Packet packet = s.Parse(request);
@@ -139,7 +145,8 @@ internal sealed class SomeIpLearningTests
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(null, _LearningOn);
         byte[] address = [0x20, 1, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
-        byte[] announcement = new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv6Option(address, 17, 30800, optionType).BuildMessage();
+        byte[] announcement = new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv6Option(address, 17, 30800, optionType)
+            .BuildMessage();
         _ = s.Parse(SomeIpFrames.UdpTo(announcement, new IPv6Address(0xFF02_0000_0000_0000, 1), 30490));
         Packet after = s.Parse(SomeIpFrames.UdpTo(SomeIpBytes.Message(1, 1), IPv6Address.FromBytes(address), 30800));
         await Assert.That(s.Count(after, "someip.learned_port") == 1).IsEqualTo(expected);
@@ -149,7 +156,8 @@ internal sealed class SomeIpLearningTests
     public async Task ASubscribeTeachesTheEndpointOfItsClient()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(null, _LearningOn);
-        _ = s.Parse(new SomeIpSdBuilder().Entry(0x06, 0x1234, 1, 1, 3, 0x00000001, count1: 1).Ipv4Option(_Ipv4, 17, 30800).BuildFrame());
+        _ = s.Parse(new SomeIpSdBuilder().Entry(0x06, 0x1234, 1, 1, 3, 0x00000001, count1: 1).Ipv4Option(_Ipv4, 17,
+            30800).BuildFrame());
         Packet after = s.Parse(_Request(30800));
 
         await Assert.That(s.Count(after, "someip")).IsEqualTo(1);
@@ -165,7 +173,8 @@ internal sealed class SomeIpLearningTests
         await Assert.That(s.Count(first[0], "someip")).IsEqualTo(0);
         await Assert.That(s.Count(first[2], "someip")).IsEqualTo(1);
 
-        // Re-parsed after the announcement and after the second request: packet 0 is still undecoded, packet 2 still decoded.
+        // Re-parsed after the announcement and after the second request: packet 0 is still undecoded, packet 2 still
+        // decoded.
         Packet again0 = s.Reparse(frames[0], 0);
         Packet again2 = s.Reparse(frames[2], 2);
         await Assert.That(s.Count(again0, "someip")).IsEqualTo(0);

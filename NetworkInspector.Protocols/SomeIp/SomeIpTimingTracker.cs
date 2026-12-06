@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp;
 
 /// <summary>
-/// The identity under which a response finds its request: service, method, client and session of the request id, the interface
+/// The identity under which a response finds its request: service, method, client and session of the request id, the
+/// interface
 /// version, and the capture interface (0 when the analysis is told to pair across interfaces).
 /// </summary>
 /// <param name="ServiceId">Service id.</param>
@@ -11,36 +13,51 @@ namespace NetworkInspector.Protocols.SomeIp;
 /// <param name="ClientId">Client id.</param>
 /// <param name="SessionId">Session id.</param>
 /// <param name="InterfaceVersion">Interface version.</param>
-/// <param name="Interface">The capture interface the message arrived on, or 0 when pairing ignores the interface.</param>
+/// <param name="Interface">The capture interface the message arrived on, or 0 when pairing ignores the
+/// interface.</param>
 /// <param name="Flow">Directional endpoints ordered from the requester to the responder.</param>
 internal readonly record struct SomeIpTimingKey(
-    ushort ServiceId, ushort MethodId, ushort ClientId, ushort SessionId, byte InterfaceVersion, int Interface, SomeIpFlow Flow = default);
+    ushort ServiceId, ushort MethodId, ushort ClientId, ushort SessionId, byte InterfaceVersion, int Interface,
+        SomeIpFlow Flow = default);
 
 /// <summary>
 /// The pending requests of the method-timing analysis: requests that were seen and have not been answered yet.
 /// <para>
-/// <b>What it pairs:</b> a response takes the <em>latest</em> pending request of its key. Older requests of the same key stay
-/// pending (a client that reuses a session id before the first answer arrives is answered in order), until a response takes them
+/// <b>What it pairs:</b> a response takes the <em>latest</em> pending request of its key. Older requests of the same
+/// key stay
+/// pending (a client that reuses a session id before the first answer arrives is answered in order), until a response
+/// takes them
 /// or the pending limit forgets them.
 /// </para>
 /// <para>
-/// <b>Limit <c>someip.timing_max_pending</c>:</b> range 1 to 10,000,000, default 65,536, a setting the end user may change.
-/// Threat: requests that never get a response (a lost link, a flood of requests with distinct session ids) would fill the table
-/// without bound. Posture: secure by default. At the limit the <em>oldest</em> pending request of the whole table is forgotten and its
-/// key is remembered, so the response that arrives later says that its request was dropped by the limit instead of claiming that
-/// none existed. The memory of forgotten keys is bounded by the same number: at most this many keys are remembered, and the oldest
+/// <b>Limit <c>someip.timing_max_pending</c>:</b> range 1 to 10,000,000, default 65,536, a setting the end user may
+/// change.
+/// Threat: requests that never get a response (a lost link, a flood of requests with distinct session ids) would fill
+/// the table
+/// without bound. Posture: secure by default. At the limit the <em>oldest</em> pending request of the whole table is
+/// forgotten and its
+/// key is remembered, so the response that arrives later says that its request was dropped by the limit instead of
+/// claiming that
+/// none existed. The memory of forgotten keys is bounded by the same number: at most this many keys are remembered, and
+/// the oldest
 /// memory is dropped first, so the whole structure holds at most twice the limit in entries.
 /// </para>
 /// <para>
-/// <b>Structure:</b> every pending request is one node in two intrusive doubly linked lists, the global list in arrival order and the
-/// list of its key. Taking the latest request of a key, forgetting the oldest request of the table and unlinking either from both
-/// lists are all O(1), with no allocation beyond the node. Rejected alternative: a sorted structure by arrival serial, which would
+/// <b>Structure:</b> every pending request is one node in two intrusive doubly linked lists, the global list in arrival
+/// order and the
+/// list of its key. Taking the latest request of a key, forgetting the oldest request of the table and unlinking either
+/// from both
+/// lists are all O(1), with no allocation beyond the node. Rejected alternative: a sorted structure by arrival serial,
+/// which would
 /// cost O(log n) per request for an order that a list gives for free.
 /// </para>
 /// <para>
-/// <b>Thread-safety:</b> none, by construction. Only the ordered first parse of a packet touches the tracker (the protocol's
-/// <see cref="IngestGate"/> serializes it), a re-parse and a lazy populator never do: they read the pair that the first parse
-/// stored in the response's effect. No lock and no volatile field, because there is exactly one thread at a time that can reach the
+/// <b>Thread-safety:</b> none, by construction. Only the ordered first parse of a packet touches the tracker (the
+/// protocol's
+/// <see cref="IngestGate"/> serializes it), a re-parse and a lazy populator never do: they read the pair that the first
+/// parse
+/// stored in the response's effect. No lock and no volatile field, because there is exactly one thread at a time that
+/// can reach the
 /// instance. Rejected alternative: a lock, which would protect against a caller that the gate already excludes.
 /// </para>
 /// </summary>
@@ -82,10 +99,12 @@ internal sealed class SomeIpTimingTracker
     private readonly int _MaxPending;
     private readonly Dictionary<SomeIpTimingKey, Chain> _Chains = [];
 
-    /// <summary>The keys whose request the limit forgot, newest memory last; a key can be listed again after a later eviction.</summary>
+    /// <summary>The keys whose request the limit forgot, newest memory last; a key can be listed again after a later
+    /// eviction.</summary>
     private readonly Queue<SomeIpTimingKey> _ForgottenOrder = new();
 
-    /// <summary>The same keys as a set, with the number of times each is listed in <see cref="_ForgottenOrder"/>.</summary>
+    /// <summary>The same keys as a set, with the number of times each is listed in
+    /// <see cref="_ForgottenOrder"/>.</summary>
     private readonly Dictionary<SomeIpTimingKey, int> _ForgottenCount = [];
 
     private Node? _Oldest;
@@ -119,7 +138,8 @@ internal sealed class SomeIpTimingTracker
     #region Public API
 
     /// <summary>
-    /// Registers a request as the latest pending request of its key, forgetting the oldest request of the table when the limit is
+    /// Registers a request as the latest pending request of its key, forgetting the oldest request of the table when
+    /// the limit is
     /// reached.
     /// </summary>
     /// <param name="key">The key of the request.</param>
@@ -174,7 +194,8 @@ internal sealed class SomeIpTimingTracker
     /// On failure: whether a request of this key was forgotten by the pending limit, so the caller can name the limit.
     /// </param>
     /// <returns>True when a request was pending.</returns>
-    internal bool TryPairResponse(in SomeIpTimingKey key, long responseNanos, out int requestPacket, out long delayNanos, out bool forgotten)
+    internal bool TryPairResponse(in SomeIpTimingKey key, long responseNanos, out int requestPacket,
+        out long delayNanos, out bool forgotten)
     {
         requestPacket = -1;
         delayNanos = 0;
@@ -187,9 +208,12 @@ internal sealed class SomeIpTimingTracker
 
         requestPacket = node.PacketId;
 
-        // A response stamped earlier than its request (capture sources are not always ordered) pairs with a delay of zero rather than
-        // a negative one: a negative round trip is not a measurement, and the order of the packets already shows that the capture is
-        // out of order. Timestamps come from a capture file and are untrusted: the difference of two extreme values would wrap, so an
+        // A response stamped earlier than its request (capture sources are not always ordered) pairs with a delay of
+        // zero rather than
+        // a negative one: a negative round trip is not a measurement, and the order of the packets already shows that
+        // the capture is
+        // out of order. Timestamps come from a capture file and are untrusted: the difference of two extreme values
+        // would wrap, so an
         // overflow saturates at the largest delay instead of turning into a small or negative one.
         long delay = 0;
         if (responseNanos >= node.TimestampNanos)

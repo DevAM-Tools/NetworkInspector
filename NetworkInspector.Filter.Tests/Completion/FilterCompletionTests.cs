@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests.Completion;
 
@@ -7,7 +8,9 @@ internal sealed class FilterCompletionTests
 {
     #region Helpers
 
-    /// <summary>Completes at the position of the last '|' (the caret marker), which is removed from the expression.</summary>
+    /// <summary>
+    /// Completes at the position of the last '|' (the caret marker), which is removed from the expression.
+    /// </summary>
     private static FilterCompletions _Complete(string markedExpression, IStack? stack)
     {
         int caret = markedExpression.LastIndexOf('|');
@@ -15,7 +18,8 @@ internal sealed class FilterCompletionTests
         return Filter.GetCompletions(expression, caret, stack);
     }
 
-    private static List<string> _Texts(FilterCompletions completions) => [.. completions.Items.Select(item => item.Text)];
+    private static List<string> _Texts(FilterCompletions completions) => [.. completions.Items.Select(item => item
+        .Text)];
 
     #endregion
 
@@ -32,7 +36,8 @@ internal sealed class FilterCompletionTests
         await Assert.That(completions.ReplaceStart).IsEqualTo(0);
         await Assert.That(completions.ReplaceLength).IsEqualTo(6);
         await Assert.That(_Texts(completions)).Contains("udp.srcport");
-        await Assert.That(completions.Items.All(item => item.Text.StartsWith("udp.sr", StringComparison.OrdinalIgnoreCase))).IsTrue();
+        await Assert.That(completions.Items.All(item => item.Text.StartsWith("udp.sr", StringComparison.OrdinalIgnoreCase)))
+            .IsTrue();
     }
 
     [Test]
@@ -100,7 +105,8 @@ internal sealed class FilterCompletionTests
 
         await Assert.That(items).Contains(new FilterCompletionItem("udp", FilterCompletionKind.Protocol, FieldType.None));
         await Assert.That(items).Contains(new FilterCompletionItem("udp.srcport", FilterCompletionKind.Field, FieldType.U64));
-        await Assert.That(items).Contains(new FilterCompletionItem("eth.addr", FilterCompletionKind.FieldAlias, FieldType.MacAddress));
+        await Assert.That(items).Contains(new FilterCompletionItem("eth.addr", FilterCompletionKind.FieldAlias, FieldType
+            .MacAddress));
         await Assert.That(items).Contains(new FilterCompletionItem("flank", FilterCompletionKind.Keyword, FieldType.None));
     }
 
@@ -237,7 +243,8 @@ internal sealed class FilterCompletionTests
 
         FilterCompletions completions = _Complete(marked, stack);
 
-        await Assert.That(completions.Items.Any(item => item.Kind is FilterCompletionKind.Protocol or FilterCompletionKind.Field))
+        await Assert.That(completions.Items.Any(item => item.Kind is FilterCompletionKind
+            .Protocol or FilterCompletionKind.Field))
             .IsFalse();
         await Assert.That(completions.Items.Any(item => item.Kind == FilterCompletionKind.Operator)).IsFalse();
     }

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// The container text of IPv4 options and IPv6 extension headers is the text the dissectors have always shown (the expected
+/// The container text of IPv4 options and IPv6 extension headers is the text the dissectors have always shown (the
+/// expected
 /// strings follow the argument lists of the former formatting code): decimal numbers, same wording and punctuation.
 /// </summary>
 internal sealed class IPv4OptionsTextTests
@@ -22,7 +24,8 @@ internal sealed class IPv4OptionsTextTests
     private static byte[] _Ipv4WithOptions(byte[] options) =>
         FrameStack
             .Start(new EthernetLayer(_DstMac, _SrcMac))
-            .Then(new IPv4LayerWithOptions(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002), options, protocol: 17))
+            .Then(new IPv4LayerWithOptions(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002), options,
+                protocol: 17))
             .Then(new UdpLayer(srcPort: 1, dstPort: 2))
             .CreateWithFixedValues()
             .EmitFrame([1, 2, 3, 4]);

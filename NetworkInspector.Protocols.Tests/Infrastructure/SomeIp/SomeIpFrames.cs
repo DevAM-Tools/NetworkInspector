@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure.SomeIp;
 
 /// <summary>
-/// Frame helpers for SOME/IP tests: a UDP datagram around a hand-built message, a SOME/IP-TP segment, and a datagram that IPv4
+/// Frame helpers for SOME/IP tests: a UDP datagram around a hand-built message, a SOME/IP-TP segment, and a datagram
+/// that IPv4
 /// fragments (so the SOME/IP unit lives in a buffer that the packet binds).
 /// <para><b>Thread-safety:</b> stateless.</para>
 /// </summary>
@@ -20,16 +22,19 @@ internal static class SomeIpFrames
 
     /// <summary>Builds a UDP frame to an explicit IPv4 destination for discovery and learned endpoint tests.</summary>
     internal static byte[] UdpTo(byte[] message, IPv4Address destination, ushort port) =>
-        FrameStack.Start(new EthernetLayer(default, default)).Then(new IPv4Layer(new IPv4Address(0xC0A80101), destination))
+        FrameStack.Start(new EthernetLayer(default, default)).Then(new IPv4Layer(new IPv4Address(0xC0A80101),
+            destination))
             .Then(new UdpLayer(40000, port)).CreateWithFixedValues().EmitFrame(message);
 
     /// <summary>Builds a UDP frame to an explicit IPv6 destination for discovery and learned endpoint tests.</summary>
     internal static byte[] UdpTo(byte[] message, IPv6Address destination, ushort port) =>
-        FrameStack.Start(new EthernetLayer(default, default)).Then(new IPv6Layer(new IPv6Address(0xFE80_0000_0000_0000, 1), destination))
+        FrameStack.Start(new EthernetLayer(default, default)).Then(new IPv6Layer(new IPv6Address(0xFE80_0000_0000_0000,
+            1), destination))
             .Then(new UdpLayer(40000, port)).CreateWithFixedValues().EmitFrame(message);
 
     /// <summary>
-    /// A SOME/IP-TP message: the header with the TP flag, the 4-byte TP word (the byte offset, which is a multiple of 16, with the
+    /// A SOME/IP-TP message: the header with the TP flag, the 4-byte TP word (the byte offset, which is a multiple of
+    /// 16, with the
     /// more-segments flag in bit 0), and the segment's bytes.
     /// </summary>
     /// <param name="offset">The byte offset of the segment in the message (a multiple of 16).</param>
@@ -74,7 +79,8 @@ internal static class SomeIpFrames
         Udp(TpMessage(offset, data, more, service, method, client, session, messageType, interfaceVersion));
 
     /// <summary>
-    /// Cuts a UDP datagram into IPv4 fragments of at most one Ethernet frame each. The fragments are separate frames; the last one
+    /// Cuts a UDP datagram into IPv4 fragments of at most one Ethernet frame each. The fragments are separate frames;
+    /// the last one
     /// completes the datagram, which the stack then parses as a buffer it binds.
     /// </summary>
     /// <param name="payload">The UDP payload.</param>
@@ -86,7 +92,8 @@ internal static class SomeIpFrames
             MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]),
             MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]),
             maxFrameSize: _MtuFrameBytes);
-        IPv4Layer ip = new(IPv4Address.FromBytes([10, 0, 0, 1]), IPv4Address.FromBytes([10, 0, 0, 2]), dontFragment: false);
+        IPv4Layer ip = new(IPv4Address.FromBytes([10, 0, 0, 1]), IPv4Address.FromBytes([10, 0, 0, 2]),
+            dontFragment: false);
         if (reverse)
         {
             ip = new(IPv4Address.FromBytes([10, 0, 0, 2]), IPv4Address.FromBytes([10, 0, 0, 1]), dontFragment: false);
@@ -114,7 +121,8 @@ internal static class SomeIpFrames
             frames.Add(scratch.AsSpan(0, written).ToArray());
         }
 
-        // A silently empty or single-frame sequence would make a reassembly test pass without ever reaching the reassembler.
+        // A silently empty or single-frame sequence would make a reassembly test pass without ever reaching the
+        // reassembler.
         if (sequence.Status != BuildStatus.Success || frames.Count < 2)
         {
             throw new InvalidOperationException("The fragmenting frame build must produce several frames.");

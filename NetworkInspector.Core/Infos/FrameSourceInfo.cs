@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Infos;
 
@@ -60,9 +61,11 @@ public sealed class FrameSourceInfo(FrameSourceId id, IFrameSource? source)
     #region Stop callback
 
     /// <summary>
-    /// Callback set by the session to implement the <see cref="Stop"/> convenience API; <see langword="null"/> while the source
+    /// Callback set by the session to implement the <see cref="Stop"/> convenience API; <see langword="null"/> while
+    /// the source
     /// is not stoppable. Cleared only when the callback returns true, so a refused stop can be retried.
-    /// A single reference is the whole state, so volatile publication plus Interlocked compare-exchange is enough and no
+    /// A single reference is the whole state, so volatile publication plus Interlocked compare-exchange is enough and
+    /// no
     /// lock is needed, and the callback (which calls back into the session) is invoked without holding any lock of this
     /// class.
     /// </summary>
@@ -77,7 +80,8 @@ public sealed class FrameSourceInfo(FrameSourceId id, IFrameSource? source)
     /// Typically wired by the session to unsubscribe the source's job.
     /// </summary>
     /// <param name="callback">
-    /// The stop callback to register. It returns <see langword="true"/> when the stop was accepted (the callback is then
+    /// The stop callback to register. It returns <see langword="true"/> when the stop was accepted (the callback is
+    /// then
     /// dropped) and <see langword="false"/> when it was refused (the callback stays registered for a retry).
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="callback"/> is <see langword="null"/>.</exception>
@@ -122,7 +126,8 @@ public sealed class FrameSourceInfo(FrameSourceId id, IFrameSource? source)
     public void Stop()
     {
         // Read the callback once into a local so the invocation and the later clear refer to the same delegate even if
-        // another thread clears or re-registers in between. A source that is not stoppable (or already stopped) is a no-op.
+        // another thread clears or re-registers in between. A source that is not stoppable (or already stopped) is a
+        // no-op.
         StopRegistration? registration = _StopCallback;
         if (registration is null)
         {

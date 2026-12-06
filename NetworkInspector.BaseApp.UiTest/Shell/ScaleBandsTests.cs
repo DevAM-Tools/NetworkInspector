@@ -1,12 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The layout bands follow the UI scale: a window lays out for its width divided by the scale it shows, and a window too
-/// narrow for the chosen scale shows the largest step that keeps 320 layout px and says so on the Settings page.</summary>
-/// <remarks>Host effect: Contained (headless browser, in-process samples with their own settings folders). Sync: <c>html[data-band]</c>
-/// and the scale cap of NetworkInspector.BaseApp/wwwroot/shell.js (<c>applyScale</c>, <c>shownScale</c>), the window container
-/// <c>ni-window</c> of Styles/foundation.css, and <c>[data-scale-note]</c> of Components/Shared/SettingEditor.razor.</remarks>
+/// <summary>The layout bands follow the UI scale: a window lays out for its width divided by the scale it shows, and a
+/// window too
+/// narrow for the chosen scale shows the largest step that keeps 320 layout px and says so on the Settings
+/// page.</summary>
+/// <remarks>
+/// Host effect: Contained (headless browser, in-process samples with their own settings folders).
+/// Sync: <c>html[data-band]</c>
+/// and the scale cap of NetworkInspector.BaseApp/wwwroot/shell.js (<c>applyScale</c>, <c>shownScale</c>), the window
+/// container
+/// <c>ni-window</c> of Styles/foundation.css, and <c>[data-scale-note]</c> of
+/// Components/Shared/SettingEditor.razor.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and walks over the base pages.
 public sealed class ScaleBandsTests : JourneyTest
 {
@@ -15,7 +22,8 @@ public sealed class ScaleBandsTests : JourneyTest
     /// <returns>The pattern.</returns>
     private static Regex _FontSize(int percent) => new(Invariant($@"font-size:\s*{percent}%"));
 
-    /// <summary>The base pages on which <see cref="Pages.BasePages.ScrollsSidewaysAsync"/> finds a sideways scroll.</summary>
+    /// <summary>The base pages on which <see cref="Pages.BasePages.ScrollsSidewaysAsync"/> finds a sideways
+    /// scroll.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="page">The window that walks the pages.</param>
     /// <returns>The page ids that scroll sideways.</returns>
@@ -88,7 +96,8 @@ public sealed class ScaleBandsTests : JourneyTest
         await Assertions.Expect(row.Locator("[data-scale-note]")).ToBeVisibleAsync();
         await Assertions.Expect(Shells.Html(Page)).ToHaveAttributeAsync("style", _FontSize(120));
         string shownChoice = await row.Locator("select").InputValueAsync();
-        JsonElement stored = await NetworkInspector.BaseApp.UiTest.Settings.SettingsJourneys.ReadRowAsync(sample, "profile", "ui.scale");
+        JsonElement stored = await NetworkInspector.BaseApp.UiTest.Settings.SettingsJourneys.ReadRowAsync(sample, "profile",
+            "ui.scale");
         await ShotAsync(Page, "scale-bands-390-note");
         List<string> sideways = await _SidewaysOnBasePagesAsync(sample, Page);
 
@@ -115,7 +124,8 @@ public sealed class ScaleBandsTests : JourneyTest
         await Page.SetViewportSizeAsync(300, 568);
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
 
-        // At the chosen 100 %: below 320 px the window shows 90 % (the smallest step), also far below 288 px; from 320 px 100 %.
+        // At the chosen 100 %: below 320 px the window shows 90 % (the smallest step), also far below 288 px; from 320
+        // px 100 %.
         await Assertions.Expect(Shells.Html(Page)).ToHaveAttributeAsync("style", _FontSize(90));
         await Page.SetViewportSizeAsync(200, 400);
         await Assertions.Expect(Shells.Html(Page)).ToHaveAttributeAsync("style", _FontSize(90));
@@ -129,7 +139,8 @@ public sealed class ScaleBandsTests : JourneyTest
             await Assertions.Expect(Shells.Html(Page)).ToHaveAttributeAsync("data-band", band);
         }
 
-        // The note is hidden while the window shows the chosen scale, appears on a resize that caps it, and hides again.
+        // The note is hidden while the window shows the chosen scale, appears on a resize that caps it, and hides
+        // again.
         _ = await Shells.RunAsync(sample, "ui.scale.set", "{\"value\":200}");
         await Page.SetViewportSizeAsync(1920, 1080);
         await NetworkInspector.BaseApp.UiTest.Settings.SettingsJourneys.OpenAsync(Page, sample, "profile", "scale");

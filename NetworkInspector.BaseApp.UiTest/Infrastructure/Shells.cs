@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 
@@ -9,7 +10,9 @@ namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 internal sealed record ListedMessage(string Type, string Source, string Text);
 
 /// <summary>Shared steps of the shell journeys: start, commands, messages, and the shell's selectors.</summary>
-/// <remarks>Stateless; thread-safe. Sync: the class names and data-* hooks of Components/Shell and Components/Pages.</remarks>
+/// <remarks>
+/// Stateless; thread-safe. Sync: the class names and data-* hooks of Components/Shell and Components/Pages.
+/// </remarks>
 internal static class Shells
 {
     /// <summary>The longest wait for a state of another process the tests cannot subscribe to.</summary>
@@ -25,7 +28,8 @@ internal static class Shells
         return sample;
     }
 
-    /// <summary>Starts the sample as a process with the arguments and accepts the licenses: for tests whose subject is the
+    /// <summary>Starts the sample as a process with the arguments and accepts the licenses: for tests whose subject is
+    /// the
     /// process (its exit, its signals, its working directory).</summary>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The running process.</returns>
@@ -36,7 +40,8 @@ internal static class Shells
         return sample;
     }
 
-    /// <summary>Runs a command over REST and returns its result element as JSON text; throws with the answer unless ok.</summary>
+    /// <summary>Runs a command over REST and returns its result element as JSON text; throws with the answer unless
+    /// ok.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="name">The command.</param>
     /// <param name="json">The parameters.</param>
@@ -57,12 +62,14 @@ internal static class Shells
     {
         using JsonDocument list = await sample.PostCommandAsync("messages.list", "{\"pageSize\":1000}");
         RunningSample.ThrowUnlessOk(list);
-        return [.. list.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray().Select(static entry => new ListedMessage(
+        return [.. list.RootElement.GetProperty("result").GetProperty("entries").EnumerateArray().Select(static entry =>
+            new ListedMessage(
             entry.GetProperty("type").GetString() ?? string.Empty, entry.GetProperty("source").GetString() ?? string.Empty,
             entry.GetProperty("text").GetString() ?? string.Empty))];
     }
 
-    /// <summary>Waits until every plugin settled (<c>app.status</c> field <c>plugins.settled</c>); bounded, 20 s.</summary>
+    /// <summary>Waits until every plugin settled (<c>app.status</c> field <c>plugins.settled</c>); bounded, 20
+    /// s.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>A task.</returns>
     /// <remarks>Polls: the state lives in another process and has no event the test can subscribe to.</remarks>
@@ -73,7 +80,8 @@ internal static class Shells
         {
             using JsonDocument status = JsonDocument.Parse(await RunAsync(sample, "app.status"));
             bool settled = status.RootElement.GetProperty("fields").EnumerateArray()
-                .Any(static field => field.GetProperty("name").GetString() == "plugins.settled" && field.GetProperty("value").ValueKind == JsonValueKind.True);
+                .Any(static field => field.GetProperty("name").GetString() == "plugins.settled" && field.GetProperty("value").ValueKind
+                    == JsonValueKind.True);
             if (settled)
             {
                 return;
@@ -86,9 +94,12 @@ internal static class Shells
         throw new TimeoutException("The plugins did not settle within 20 s.");
     }
 
-    /// <summary>Waits until the sample's own plugin (loaded by default from its application folder) finished its start: the plugins
-    /// settled and no job runs any more (its warm-up job); bounded, 20 s each. Its effects are then fixed: one Info greeting, the
-    /// ended job <c>Sample plugin warm-up</c>, and the counter raised by 5 through <c>sample.counter.add</c> (origin Plugin).</summary>
+    /// <summary>Waits until the sample's own plugin (loaded by default from its application folder) finished its start:
+    /// the plugins
+    /// settled and no job runs any more (its warm-up job); bounded, 20 s each. Its effects are then fixed: one Info
+    /// greeting, the
+    /// ended job <c>Sample plugin warm-up</c>, and the counter raised by 5 through <c>sample.counter.add</c> (origin
+    /// Plugin).</summary>
     /// <param name="sample">The sample, licenses accepted.</param>
     /// <returns>A task.</returns>
     /// <remarks>Polls the job list: a journey has no event of the run to subscribe to over REST.</remarks>
@@ -119,7 +130,8 @@ internal static class Shells
     /// <returns>The locator.</returns>
     internal static ILocator Entry(IPage page, string id) => page.Locator(Invariant($".ni-rail .ni-menu-entry[data-page='{id}']"));
 
-    /// <summary>The page ids of the page rail in order: the working pages, then the fixed lower block of the base pages.</summary>
+    /// <summary>The page ids of the page rail in order: the working pages, then the fixed lower block of the base
+    /// pages.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The ids.</returns>
     internal static async Task<IReadOnlyList<string>> MenuIdsAsync(IPage page) =>
@@ -131,8 +143,10 @@ internal static class Shells
     /// <remarks>Sync: <c>data-test=rail-exit</c> of NetworkInspector.BaseApp/Components/Shell/RailExit.razor.</remarks>
     internal static ILocator RailExit(IPage page) => page.Locator(".ni-rail [data-test=rail-exit]");
 
-    /// <summary>The shown controls of the page rail after the app menu, in document order: each page entry by its page id, every other
-    /// control by its <c>data-test</c> (the collapse button <c>menu-collapse</c>, the Exit control <c>rail-exit</c>).</summary>
+    /// <summary>The shown controls of the page rail after the app menu, in document order: each page entry by its page
+    /// id, every other
+    /// control by its <c>data-test</c> (the collapse button <c>menu-collapse</c>, the Exit control
+    /// <c>rail-exit</c>).</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The ids.</returns>
     internal static async Task<IReadOnlyList<string>> RailControlsAsync(IPage page) =>
@@ -141,7 +155,8 @@ internal static class Shells
               .map((e) => e.dataset.page ?? e.dataset.test ?? e.tagName)
             """);
 
-    /// <summary>Expands the page rail with <c>ui.menuCollapsed.set</c> and waits until the window shows it expanded: the rail starts
+    /// <summary>Expands the page rail with <c>ui.menuCollapsed.set</c> and waits until the window shows it expanded:
+    /// the rail starts
     /// collapsed to icons, so a test that reads rail labels, widths, or group headings expands it first.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="page">The browser page whose shell must show the expanded rail.</param>
@@ -152,12 +167,14 @@ internal static class Shells
         await Assertions.Expect(page.Locator(".ni-shell")).ToHaveAttributeAsync("data-menu-collapsed", "false");
     }
 
-    /// <summary>The app-menu button of the current band: the rail's from 744 px, the phone button below (the CSS shows one).</summary>
+    /// <summary>The app-menu button of the current band: the rail's from 744 px, the phone button below (the CSS shows
+    /// one).</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The locator.</returns>
     internal static ILocator AppMenuButton(IPage page) => page.Locator("[data-test=app-menu]:visible");
 
-    /// <summary>The shown node of the app menu with a key (<c>profiles/:manage</c>): in the rail's menu or the drawer's tree.</summary>
+    /// <summary>The shown node of the app menu with a key (<c>profiles/:manage</c>): in the rail's menu or the drawer's
+    /// tree.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="key">The node key.</param>
     /// <returns>The locator.</returns>
@@ -167,7 +184,8 @@ internal static class Shells
     /// <remarks>Sync: <c>data-menu="menu"</c> of NetworkInspector.BaseApp/Components/Shell/AppMenu.razor.</remarks>
     internal const string DrawerMenuKey = "menu";
 
-    /// <summary>Opens the drawer with the app-menu button and opens its Menu node, so the app menu's top level shows (the drawer opens
+    /// <summary>Opens the drawer with the app-menu button and opens its Menu node, so the app menu's top level shows
+    /// (the drawer opens
     /// with Menu closed); waits until Menu reads open.</summary>
     /// <param name="page">The browser page in the phone band.</param>
     /// <param name="tap">Whether to tap (a touch context) instead of clicking.</param>
@@ -191,10 +209,13 @@ internal static class Shells
         return drawer;
     }
 
-    /// <summary>Opens the app menu and picks the node at the end of <paramref name="keys"/>: each branch on the way is opened unless
-    /// its next node shows already. In the phone band the app-menu button opens the drawer, and its Menu node opens first.</summary>
+    /// <summary>Opens the app menu and picks the node at the end of <paramref name="keys"/>: each branch on the way is
+    /// opened unless
+    /// its next node shows already. In the phone band the app-menu button opens the drawer, and its Menu node opens
+    /// first.</summary>
     /// <param name="page">The browser page.</param>
-    /// <param name="keys">The node keys from the top level down, for example <c>profiles</c>, <c>profiles/work</c>.</param>
+    /// <param name="keys">The node keys from the top level down, for example <c>profiles</c>,
+    /// <c>profiles/work</c>.</param>
     /// <returns>A task.</returns>
     internal static async Task PickAppMenuAsync(IPage page, params string[] keys)
     {
@@ -218,12 +239,15 @@ internal static class Shells
         await AppMenuNode(page, keys[^1]).ClickAsync();
     }
 
-    /// <summary>Opens a page with one click on its page rail entry and waits until the host shows it; in the phone band (no rail) the
+    /// <summary>Opens a page with one click on its page rail entry and waits until the host shows it; in the phone band
+    /// (no rail) the
     /// app-menu button opens the drawer first and the drawer's entry is clicked.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="id">The page id.</param>
     /// <returns>A task.</returns>
-    /// <remarks>Works with the rail collapsed: a collapsed entry is its icon, still one click. Sync: the class names and data-page hooks
+    /// <remarks>
+    /// Works with the rail collapsed: a collapsed entry is its icon, still one click. Sync: the class names and
+    /// data-page hooks
     /// of NetworkInspector.BaseApp/Components/Shell/PageRail.razor.</remarks>
     internal static async Task OpenFromRailAsync(IPage page, string id)
     {

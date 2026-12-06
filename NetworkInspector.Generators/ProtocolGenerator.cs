@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators;
 
@@ -9,9 +10,15 @@ namespace NetworkInspector.Generators;
 /// <para>This type is split into the following partials:
 /// <list type="bullet">
 /// <item><description><see cref="ProtocolGenerator"/> (this file): constants, public API.</description></item>
-/// <item><description><c>ProtocolGenerator.Diagnostics.cs</c>: NIGEN001..NIGEN014 diagnostic descriptors.</description></item>
-/// <item><description><c>ProtocolGenerator.Extraction.cs</c>: symbol/attribute traversal and validation.</description></item>
-/// <item><description><c>ProtocolGenerator.Emit.cs</c>: source-text generation and identifier utilities.</description></item>
+/// <item><description>
+/// <c>ProtocolGenerator.Diagnostics.cs</c>: NIGEN001..NIGEN014 diagnostic descriptors.
+/// </description></item>
+/// <item><description>
+/// <c>ProtocolGenerator.Extraction.cs</c>: symbol/attribute traversal and validation.
+/// </description></item>
+/// <item><description>
+/// <c>ProtocolGenerator.Emit.cs</c>: source-text generation and identifier utilities.
+/// </description></item>
 /// </list>
 /// </para>
 /// <para>Thread safety: This class is stateless; all mutable state lives in pipeline DTOs

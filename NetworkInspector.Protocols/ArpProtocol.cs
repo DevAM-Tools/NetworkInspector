@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -31,9 +32,12 @@ namespace NetworkInspector.Protocols;
 /// group IDs are assigned once during the single-threaded stack build). <see cref="Parse"/> only reads them and
 /// writes into the per-packet <see cref="MutField"/>, so it may run concurrently on several threads, each with its own
 /// packet.</para>
-/// <para><b>Why ARP stays eager although it has many fields:</b> a packet carries 12 to 14 of the 33 registered ones. ARP is a
-/// leaf that never dispatches a payload, its total size is bounded by the header (at most 1028 bytes), and the packet info
-/// text reads most of the fields anyway. A lazy populator would need the same bytes again for the info text and save nothing.</para>
+/// <para><b>Why ARP stays eager although it has many fields:</b> a packet carries 12 to 14 of the 33 registered ones.
+/// ARP is a
+/// leaf that never dispatches a payload, its total size is bounded by the header (at most 1028 bytes), and the packet
+/// info
+/// text reads most of the fields anyway. A lazy populator would need the same bytes again for the info text and save
+/// nothing.</para>
 /// </remarks>
 [Protocol("arp", "Address Resolution Protocol", Description = "ARP (RFC 826)")]
 [RegisterAtTable(EthernetProtocol.EtherTypeTableName, EtherTypeKey)]
@@ -51,7 +55,8 @@ public sealed partial class ArpProtocol : IProtocol
     /// </summary>
     private const int _MinHeaderSize = 8;
 
-    /// <summary>Size of the fixed ATMARP header (RFC 2225 section 5): types, four length bytes, opcode and the protocol lengths.</summary>
+    /// <summary>Size of the fixed ATMARP header (RFC 2225 section 5): types, four length bytes, opcode and the protocol
+    /// lengths.</summary>
     private const int _AtmHeaderSize = 12;
 
     // The two sizes below select the typed field path (MAC / IPv4 value, formatted display text). Any other HLEN/PLEN
@@ -66,7 +71,8 @@ public sealed partial class ArpProtocol : IProtocol
     /// <summary>Hardware type of Ethernet (10 Mb and faster), IANA ARP hardware type 1.</summary>
     private const ushort _HwTypeEthernet = 1;
 
-    /// <summary>Hardware type of IEEE 802 networks, IANA ARP hardware type 6; carries the same 6-byte MAC addresses.</summary>
+    /// <summary>Hardware type of IEEE 802 networks, IANA ARP hardware type 6; carries the same 6-byte MAC
+    /// addresses.</summary>
     private const ushort _HwTypeIeee802 = 6;
 
     /// <summary>Protocol type (EtherType) of IPv4.</summary>
@@ -157,7 +163,8 @@ public sealed partial class ArpProtocol : IProtocol
     [BoolField("arp.isgratuitous", "Is gratuitous", IndexGroup = _ArpIndexGroup)]
     private FieldId _IsGratuitousFieldId;
 
-    // ARP probe: a request that is not gratuitous and whose sender protocol address is unspecified (RFC 5227 section 2.1.1).
+    // ARP probe: a request that is not gratuitous and whose sender protocol address is unspecified (RFC 5227 section
+    // 2.1.1).
     [BoolField("arp.isprobe", "Is probe", IndexGroup = _ArpIndexGroup)]
     private FieldId _IsProbeFieldId;
 
@@ -170,7 +177,8 @@ public sealed partial class ArpProtocol : IProtocol
     #region ATMARP fields (RFC 2225)
 
     // The type/length bytes of the ATM numbers carry a flag (E.164 or NSAP) and a 6-bit length; the subaddress bytes
-    // carry the same. The fields keep the Ethernet path's names for the protocol addresses (arp.src.proto_ipv4 ...) so a
+    // carry the same. The fields keep the Ethernet path's names for the protocol addresses (arp.src.proto_ipv4 ...) so
+    // a
     // filter on the IP address works for every hardware type.
     [U64Field("arp.src.htype", "Sender ATM number type", IndexGroup = "arp.atm")]
     private FieldId _AtmSrcHtypeFieldId;
@@ -328,7 +336,8 @@ public sealed partial class ArpProtocol : IProtocol
         _SetPacketInfo(
             in parentField, opcode, isStandardArp, isGratuitous, isAnnouncement, isProbe,
             senderIp, targetIp, senderMac, targetMac,
-            data.Slice(senderHwOffset, hwSize), data.Slice(senderProtoOffset, protoSize), data.Slice(targetProtoOffset, protoSize));
+            data.Slice(senderHwOffset, hwSize), data.Slice(senderProtoOffset, protoSize), data.Slice(targetProtoOffset,
+                protoSize));
 
         // Record presence in the cross-packet index (no-op when no index is attached). Done after validation so a
         // truncated message is not indexed as an ARP packet.
@@ -379,7 +388,8 @@ public sealed partial class ArpProtocol : IProtocol
 
         // Address fields in wire order. A typed field (MAC / IPv4) is emitted for the standard sizes, otherwise
         // the raw-bytes field; exactly one of the two is present per address.
-        _AppendAddresses(in container, data, hwSize, protoSize, senderHwOffset, senderProtoOffset, targetHwOffset, targetProtoOffset,
+        _AppendAddresses(in container, data, hwSize, protoSize, senderHwOffset, senderProtoOffset, targetHwOffset,
+            targetProtoOffset,
             senderMac, targetMac, senderIp, targetIp);
 
         // Derived flags, always emitted (false when they do not apply) so every ARP packet carries all three fields.
@@ -444,14 +454,17 @@ public sealed partial class ArpProtocol : IProtocol
 
     #region Packet info
 
-    /// <summary>State of the info text of a standard Ethernet/IPv4 packet; small value types only, boxed once per packet.</summary>
+    /// <summary>State of the info text of a standard Ethernet/IPv4 packet; small value types only, boxed once per
+    /// packet.</summary>
     private readonly record struct StandardInfoState(
         ushort Opcode, bool IsGratuitous, bool IsAnnouncement, bool IsProbe,
         IPv4Address SenderIp, IPv4Address TargetIp, MacAddress SenderMac, MacAddress TargetMac);
 
-    /// <summary>State of the info text of a packet with other address types; the addresses are shown as hexadecimal bytes.</summary>
+    /// <summary>State of the info text of a packet with other address types; the addresses are shown as hexadecimal
+    /// bytes.</summary>
     private readonly record struct RawInfoState(
-        ushort Opcode, ReadOnlyMemory<byte> SenderHw, ReadOnlyMemory<byte> SenderProto, ReadOnlyMemory<byte> TargetProto);
+        ushort Opcode, ReadOnlyMemory<byte> SenderHw, ReadOnlyMemory<byte> SenderProto,
+            ReadOnlyMemory<byte> TargetProto);
 
     /// <summary>
     /// Sets the packet info (summary column) text from the opcode and the derived flags. The text is formatted lazily,
@@ -471,7 +484,8 @@ public sealed partial class ArpProtocol : IProtocol
     {
         if (isStandardArp)
         {
-            StandardInfoState state = new(opcode, isGratuitous, isAnnouncement, isProbe, senderIp, targetIp, senderMac, targetMac);
+            StandardInfoState state = new(opcode, isGratuitous, isAnnouncement, isProbe, senderIp, targetIp, senderMac,
+                targetMac);
             parentField.SetPacketInfo(LazyString.FormatLazy(state, static s => _FormatStandardInfo(s)));
             return;
         }
@@ -505,7 +519,8 @@ public sealed partial class ArpProtocol : IProtocol
         _ => DisplayTables.GetArpOpcodeInfoText(s.Opcode),
     };
 
-    /// <summary>Formats the info text of a request or reply with other address types; the addresses are hexadecimal bytes.</summary>
+    /// <summary>Formats the info text of a request or reply with other address types; the addresses are hexadecimal
+    /// bytes.</summary>
     private static string _FormatRawInfo(RawInfoState s)
     {
         string sender = Convert.ToHexStringLower(s.SenderProto.Span);
@@ -581,30 +596,41 @@ public sealed partial class ArpProtocol : IProtocol
             _ProtocolFieldId, containerValue,
             "Address Resolution Protocol (opcode ", DisplayTables.GetArpOpcodeDisplayText(opcode), ")");
 
-        container.AppendWithCustomText(_HwTypeFieldId, FieldValue.NewU64(hwType), new LazyString(DisplayTables.GetArpHwTypeDisplayText(hwType)));
-        container.AppendWithCustomText(_ProtoTypeFieldId, FieldValue.NewU64(protoType), new LazyString(DisplayTables.GetEtherTypeDisplayText(protoType)));
-        container.AppendWithCustomText(_OpcodeFieldId, FieldValue.NewU64(opcode), new LazyString(DisplayTables.GetArpOpcodeDisplayText(opcode)));
+        container.AppendWithCustomText(_HwTypeFieldId, FieldValue.NewU64(hwType), new LazyString(DisplayTables
+            .GetArpHwTypeDisplayText(hwType)));
+        container.AppendWithCustomText(_ProtoTypeFieldId, FieldValue.NewU64(protoType), new LazyString(DisplayTables
+            .GetEtherTypeDisplayText(protoType)));
+        container.AppendWithCustomText(_OpcodeFieldId, FieldValue.NewU64(opcode), new LazyString(DisplayTables
+            .GetArpOpcodeDisplayText(opcode)));
 
         // Length and type fields of the header, in wire order.
-        container.AppendWithCustomText(_AtmSrcHtypeFieldId, FieldValue.NewU64((ulong)((srcNumInfo >> 6) & 1)), new LazyString(_AtmTypeText(srcNumInfo)));
+        container.AppendWithCustomText(_AtmSrcHtypeFieldId, FieldValue.NewU64((ulong)((srcNumInfo >> 6) & 1)),
+            new LazyString(_AtmTypeText(srcNumInfo)));
         container.Append(_AtmSrcHlenFieldId, FieldValue.NewU64((ulong)srcNumLen));
-        container.AppendWithCustomText(_AtmSrcStypeFieldId, FieldValue.NewU64((ulong)((srcSubInfo >> 6) & 1)), new LazyString(_AtmTypeText(srcSubInfo)));
+        container.AppendWithCustomText(_AtmSrcStypeFieldId, FieldValue.NewU64((ulong)((srcSubInfo >> 6) & 1)),
+            new LazyString(_AtmTypeText(srcSubInfo)));
         container.Append(_AtmSrcSlenFieldId, FieldValue.NewU64((ulong)srcSubLen));
         container.Append(_AtmSrcPlnFieldId, FieldValue.NewU64(srcProtoLen));
-        container.AppendWithCustomText(_AtmDstHtypeFieldId, FieldValue.NewU64((ulong)((dstNumInfo >> 6) & 1)), new LazyString(_AtmTypeText(dstNumInfo)));
+        container.AppendWithCustomText(_AtmDstHtypeFieldId, FieldValue.NewU64((ulong)((dstNumInfo >> 6) & 1)),
+            new LazyString(_AtmTypeText(dstNumInfo)));
         container.Append(_AtmDstHlenFieldId, FieldValue.NewU64((ulong)dstNumLen));
-        container.AppendWithCustomText(_AtmDstStypeFieldId, FieldValue.NewU64((ulong)((dstSubInfo >> 6) & 1)), new LazyString(_AtmTypeText(dstSubInfo)));
+        container.AppendWithCustomText(_AtmDstStypeFieldId, FieldValue.NewU64((ulong)((dstSubInfo >> 6) & 1)),
+            new LazyString(_AtmTypeText(dstSubInfo)));
         container.Append(_AtmDstSlenFieldId, FieldValue.NewU64((ulong)dstSubLen));
         container.Append(_AtmDstPlnFieldId, FieldValue.NewU64(dstProtoLen));
 
         // Address fields in wire order: sender number, sender subaddress, sender protocol, then the target's.
         int offset = _AtmHeaderSize;
-        _AppendAtmNumber(in container, data, ref offset, srcNumLen, (srcNumInfo & 0x40) != 0, _AtmSrcNumE164FieldId, _AtmSrcNumNsapFieldId);
+        _AppendAtmNumber(in container, data, ref offset, srcNumLen, (srcNumInfo & 0x40) != 0, _AtmSrcNumE164FieldId,
+            _AtmSrcNumNsapFieldId);
         _AppendAtmBytes(in container, data, ref offset, srcSubLen, _AtmSrcSubaddrFieldId);
-        _AppendAtmProtocolAddress(in container, data, ref offset, srcProtoLen, _SrcProtoIpv4FieldId, _SrcProtoRawFieldId);
-        _AppendAtmNumber(in container, data, ref offset, dstNumLen, (dstNumInfo & 0x40) != 0, _AtmDstNumE164FieldId, _AtmDstNumNsapFieldId);
+        _AppendAtmProtocolAddress(in container, data, ref offset, srcProtoLen, _SrcProtoIpv4FieldId,
+            _SrcProtoRawFieldId);
+        _AppendAtmNumber(in container, data, ref offset, dstNumLen, (dstNumInfo & 0x40) != 0, _AtmDstNumE164FieldId,
+            _AtmDstNumNsapFieldId);
         _AppendAtmBytes(in container, data, ref offset, dstSubLen, _AtmDstSubaddrFieldId);
-        _AppendAtmProtocolAddress(in container, data, ref offset, dstProtoLen, _DstProtoIpv4FieldId, _DstProtoRawFieldId);
+        _AppendAtmProtocolAddress(in container, data, ref offset, dstProtoLen, _DstProtoIpv4FieldId,
+            _DstProtoRawFieldId);
 
         return totalSize;
     }
@@ -616,7 +642,8 @@ public sealed partial class ArpProtocol : IProtocol
 
     /// <summary>Appends an ATM number as ASCII text (E.164) or as raw NSAP bytes and advances the offset.</summary>
     private static void _AppendAtmNumber(
-        in MutField container, ReadOnlyMemory<byte> data, ref int offset, int length, bool isE164, FieldId e164FieldId, FieldId nsapFieldId)
+        in MutField container, ReadOnlyMemory<byte> data, ref int offset, int length, bool isE164, FieldId e164FieldId,
+            FieldId nsapFieldId)
     {
         if (length == 0)
         {
@@ -625,8 +652,10 @@ public sealed partial class ArpProtocol : IProtocol
 
         if (isE164)
         {
-            // E.164 numbers are ASCII digits (RFC 2225 section 5.1). Latin-1 widening keeps a hostile byte from throwing.
-            container.Append(e164FieldId, FieldValue.NewString(Encoding.Latin1.GetString(data.Span.Slice(offset, length))));
+            // E.164 numbers are ASCII digits (RFC 2225 section 5.1). Latin-1 widening keeps a hostile byte from
+            // throwing.
+            container.Append(e164FieldId, FieldValue.NewString(Encoding.Latin1.GetString(data.Span.Slice(offset,
+                length))));
         }
         else
         {
@@ -637,7 +666,8 @@ public sealed partial class ArpProtocol : IProtocol
     }
 
     /// <summary>Appends an address as raw bytes and advances the offset; a zero length emits nothing.</summary>
-    private static void _AppendAtmBytes(in MutField container, ReadOnlyMemory<byte> data, ref int offset, int length, FieldId fieldId)
+    private static void _AppendAtmBytes(in MutField container, ReadOnlyMemory<byte> data, ref int offset, int length,
+        FieldId fieldId)
     {
         if (length == 0)
         {
@@ -648,13 +678,16 @@ public sealed partial class ArpProtocol : IProtocol
         offset += length;
     }
 
-    /// <summary>Appends the protocol address of an ATMARP message: an IPv4 value for 4 bytes, raw bytes otherwise.</summary>
+    /// <summary>Appends the protocol address of an ATMARP message: an IPv4 value for 4 bytes, raw bytes
+    /// otherwise.</summary>
     private static void _AppendAtmProtocolAddress(
-        in MutField container, ReadOnlyMemory<byte> data, ref int offset, int length, FieldId ipv4FieldId, FieldId rawFieldId)
+        in MutField container, ReadOnlyMemory<byte> data, ref int offset, int length, FieldId ipv4FieldId,
+            FieldId rawFieldId)
     {
         if (length == _IPv4ProtoSize)
         {
-            container.Append(ipv4FieldId, FieldValue.NewIPv4(new IPv4Address(BinaryPrimitives.ReadUInt32BigEndian(data.Span.Slice(offset, 4)))));
+            container.Append(ipv4FieldId, FieldValue.NewIPv4(new IPv4Address(BinaryPrimitives.ReadUInt32BigEndian(data
+                .Span.Slice(offset, 4)))));
         }
         else
         {

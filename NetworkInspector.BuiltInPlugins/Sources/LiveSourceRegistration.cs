@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// The <c>Live</c> source kind: captures live frames from a local operating-system interface via <see cref="LiveSource"/>.
+/// The <c>Live</c> source kind: captures live frames from a local operating-system interface via
+/// <see cref="LiveSource"/>.
 /// The registration returns the <see cref="LiveSource"/> itself (no wrapper type) and maps plugin/CLI options onto
 /// <see cref="LiveSourceOptions"/>. Stateless; the factory may run concurrently.
 /// </summary>
@@ -18,7 +20,8 @@ internal static class LiveSourceRegistration
     /// <summary>Kind name of the registration.</summary>
     internal const string Kind = "Live";
 
-    /// <summary>Option name: required interface selector (device name, Windows GUID without braces, unique UI name, or <c>"any"</c>).</summary>
+    /// <summary>Option name: required interface selector (device name, Windows GUID without braces, unique UI name, or
+    /// <c>"any"</c>).</summary>
     internal const string InterfaceOption = "interface";
 
     /// <summary>Option name: optional kernel BPF capture filter expression.</summary>
@@ -27,7 +30,8 @@ internal static class LiveSourceRegistration
     /// <summary>Option name: whether promiscuous capture mode is requested.</summary>
     internal const string PromiscuousOption = "promiscuous";
 
-    /// <summary>Option name: whether packets are delivered immediately instead of buffered until read timeout.</summary>
+    /// <summary>Option name: whether packets are delivered immediately instead of buffered until read
+    /// timeout.</summary>
     internal const string ImmediateOption = "immediate";
 
     /// <summary>Option name: native packet buffer read timeout in milliseconds (1 to 60,000).</summary>
@@ -39,7 +43,8 @@ internal static class LiveSourceRegistration
     /// <summary>Option name: optional maximum wall-clock duration (for example <c>5s</c>, <c>500ms</c>).</summary>
     internal const string DurationOption = "duration";
 
-    /// <summary>Largest non-zero slab size accepted by <see cref="LiveSourceOptions.FrameSlabSize"/> (16 MiB).</summary>
+    /// <summary>Largest non-zero slab size accepted by <see cref="LiveSourceOptions.FrameSlabSize"/> (16
+    /// MiB).</summary>
     private const long _MaxFrameSlabBytes = 16L * 1024 * 1024;
 
     /// <summary>Largest duration representable as positive <see cref="TimeSpan"/> milliseconds (365 days).</summary>
@@ -63,7 +68,8 @@ internal static class LiveSourceRegistration
         FileExtensions: [],
         AllowsMultipleFiles: false,
         RegisterOptions: _RegisterOptions,
-        Create: (SourceRequest request, [NotNullWhen(true)] out IFrameSource? source, [NotNullWhen(false)] out PluginError? error) =>
+        Create: (SourceRequest request, [NotNullWhen(true)] out IFrameSource? source, [NotNullWhen(
+            false)] out PluginError? error) =>
             _TryCreate(request, opener, out source, out error));
 
     #endregion
@@ -182,8 +188,10 @@ internal static class LiveSourceRegistration
         return false;
     }
 
-    /// <summary>Parses an optional duration option using <see cref="LimitUnits.Duration"/> (base unit: milliseconds).</summary>
-    private static bool _TryParseDuration(string raw, out TimeSpan? duration, [NotNullWhen(false)] out PluginError? error)
+    /// <summary>Parses an optional duration option using <see cref="LimitUnits.Duration"/> (base unit:
+    /// milliseconds).</summary>
+    private static bool _TryParseDuration(string raw, out TimeSpan? duration, [NotNullWhen(
+        false)] out PluginError? error)
     {
         duration = null;
         error = null;
@@ -215,12 +223,16 @@ internal static class LiveSourceRegistration
         return true;
     }
 
-    /// <summary>Maps a <see cref="LiveCaptureError"/> to the matching <see cref="PluginError"/> code and option name.</summary>
+    /// <summary>Maps a <see cref="LiveCaptureError"/> to the matching <see cref="PluginError"/> code and option
+    /// name.</summary>
     private static PluginError _MapError(LiveCaptureError error) => error.Code switch
     {
-        LiveCaptureErrorCode.InvalidOption => new PluginError(PluginErrorCode.InvalidOption, error.Message, InterfaceOption),
-        LiveCaptureErrorCode.InvalidFilter => new PluginError(PluginErrorCode.InvalidOption, error.Message, FilterOption),
-        LiveCaptureErrorCode.InterfaceNotFound => new PluginError(PluginErrorCode.FileNotFound, error.Message, InterfaceOption),
+        LiveCaptureErrorCode.InvalidOption => new PluginError(PluginErrorCode.InvalidOption, error.Message,
+            InterfaceOption),
+        LiveCaptureErrorCode.InvalidFilter => new PluginError(PluginErrorCode.InvalidOption, error.Message,
+            FilterOption),
+        LiveCaptureErrorCode.InterfaceNotFound => new PluginError(PluginErrorCode.FileNotFound, error.Message,
+            InterfaceOption),
         LiveCaptureErrorCode.PermissionDenied or LiveCaptureErrorCode.DriverNotInstalled =>
             new PluginError(PluginErrorCode.FileUnreadable, error.Message, InterfaceOption),
         _ => new PluginError(PluginErrorCode.Failed, error.Message),

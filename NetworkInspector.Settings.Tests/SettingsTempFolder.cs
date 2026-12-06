@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
 /// <summary>
-/// A unique temporary folder per test for the settings persistence tests, deleted on dispose. Tests run in parallel, so no
+/// A unique temporary folder per test for the settings persistence tests, deleted on dispose. Tests run in parallel, so
+/// no
 /// test shares a folder.
 /// </summary>
 internal sealed class SettingsTempFolder : IDisposable
@@ -41,7 +43,8 @@ internal sealed class SettingsTempFolder : IDisposable
         return root;
     }
 
-    /// <summary>Deletes the folder with everything in it; a failure leaves the folder to the next run's sweep (<see cref="TestRunTemp"/>).</summary>
+    /// <summary>Deletes the folder with everything in it; a failure leaves the folder to the next run's sweep
+    /// (<see cref="TestRunTemp"/>).</summary>
     public void Dispose()
     {
         try
@@ -50,7 +53,8 @@ internal sealed class SettingsTempFolder : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // A loaded assembly or a scanner may still hold a file: the next run's sweep (TestRunTemp) removes what stays.
+            // A loaded assembly or a scanner may still hold a file: the next run's sweep (TestRunTemp) removes what
+            // stays.
         }
     }
 }

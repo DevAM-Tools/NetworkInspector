@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Discovery;
 
@@ -30,7 +31,8 @@ internal sealed record OsAdapterSnapshot(
 /// </summary>
 internal interface IOsNetworkInterfaceProvider
 {
-    /// <summary>Returns a snapshot of local operating-system network adapters, or an empty list when unavailable.</summary>
+    /// <summary>Returns a snapshot of local operating-system network adapters, or an empty list when
+    /// unavailable.</summary>
     /// <returns>Zero or more adapter snapshots.</returns>
     IReadOnlyList<OsAdapterSnapshot> GetAdapters();
 }

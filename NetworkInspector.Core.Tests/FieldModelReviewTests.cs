@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Tests for the field model of <see cref="Packet"/>: the lazy populator registry under growth, populators that ask for all fields,
+/// Tests for the field model of <see cref="Packet"/>: the lazy populator registry under growth, populators that ask for
+/// all fields,
 /// insert failures, failing deferred texts, handles across a recycle, deferred cache texts, ownership of a
-/// parent after the seal, failed chunk appends, and the row limit of the value cache. One test double drives all of them.
+/// parent after the seal, failed chunk appends, and the row limit of the value cache. One test double drives all of
+/// them.
 /// </summary>
 internal sealed class FieldModelReviewTests
 {
@@ -42,7 +45,8 @@ internal sealed class FieldModelReviewTests
         }
     }
 
-    /// <summary>A mutable text source whose deferred text reads it at the first read, to model a text that a dissector completes late.</summary>
+    /// <summary>A mutable text source whose deferred text reads it at the first read, to model a text that a dissector
+    /// completes late.</summary>
     private sealed class LateText
     {
         /// <summary>The text a read returns; changed after the append.</summary>
@@ -98,7 +102,8 @@ internal sealed class FieldModelReviewTests
     private static T _Read<T>(object instance, string name)
         where T : struct
     {
-        System.Reflection.FieldInfo field = instance.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!;
+        System.Reflection.FieldInfo field = instance.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags
+            .Instance)!;
         return (T)field.GetValue(instance)!;
     }
 
@@ -210,18 +215,22 @@ internal sealed class FieldModelReviewTests
             FieldDescendantEnumerator descendant = descendants.GetEnumerator();
             using IEnumerator<Field> boxedChild = ((IEnumerable<Field>)children).GetEnumerator();
             using IEnumerator<Field> boxedDescendant = ((IEnumerable<Field>)descendants).GetEnumerator();
-            bool started = child.MoveNext() && descendant.MoveNext() && boxedChild.MoveNext() && boxedDescendant.MoveNext();
+            bool started = child.MoveNext() && descendant.MoveNext() && boxedChild.MoveNext() && boxedDescendant
+                .MoveNext();
             ParseOptions options = new(nextMode, firstProtocol: id);
             bool recycled = Packet.TryParse(packet, 1, stack, _Frame(stack, 1), in options, out _);
-            bool moved = child.MoveNext() || descendant.MoveNext() || boxedChild.MoveNext() || boxedDescendant.MoveNext();
-            bool current = child.Current.IsValid || descendant.Current.IsValid || boxedChild.Current.IsValid || boxedDescendant.Current.IsValid;
+            bool moved = child.MoveNext() || descendant.MoveNext() || boxedChild.MoveNext() || boxedDescendant
+                .MoveNext();
+            bool current = child.Current.IsValid || descendant.Current.IsValid || boxedChild.Current.IsValid
+                || boxedDescendant.Current.IsValid;
             bool delayed = children.GetEnumerator().MoveNext() || descendants.GetEnumerator().MoveNext();
             boxedChild.Reset();
             boxedDescendant.Reset();
             bool reset = boxedChild.MoveNext() || boxedDescendant.MoveNext();
             bool invalid = new FieldChildEnumerable(packet, 60_000, true).GetEnumerator().MoveNext();
             await Assert.That(started && recycled).IsTrue();
-            await Assert.That(moved || current || reset || delayed || invalid || children.Any() || descendants.Any()).IsFalse();
+            await Assert.That(moved || current || reset || delayed || invalid || children.Any() || descendants.Any())
+                .IsFalse();
         }
     }
 
@@ -446,9 +455,11 @@ internal sealed class FieldModelReviewTests
             FieldValueData.NewF64(long.MinValue), FieldValueData.NewI64(long.MinValue + 1),
             FieldValueData.NewF64(-0.5), FieldValueData.NewU64(0), FieldValueData.NewI64((long)pivot),
             FieldValueData.NewU64(pivot), FieldValueData.NewF64(pivot), FieldValueData.NewU64(pivot + 1),
-            FieldValueData.NewI64(long.MaxValue), FieldValueData.NewF64((double)long.MaxValue), FieldValueData.NewU64(ulong.MaxValue),
+            FieldValueData.NewI64(long.MaxValue), FieldValueData.NewF64((double)long.MaxValue), FieldValueData.NewU64(
+                ulong.MaxValue),
             FieldValueData.NewF64((double)ulong.MaxValue), FieldValueData.NewF64(double.PositiveInfinity),
-            FieldValueData.NewEui64(new Eui64(1)), FieldValueData.NewMacAddress(new MacAddress(2)), FieldValueData.NewIPv4(new IPv4Address(0))
+            FieldValueData.NewEui64(new Eui64(1)), FieldValueData.NewMacAddress(new MacAddress(2)), FieldValueData
+                .NewIPv4(new IPv4Address(0))
         ];
         // The list is in expected sorted order. Equal neighbors must have the same order against every third value.
         foreach (FieldValueData a in values)
@@ -533,7 +544,8 @@ internal sealed class FieldModelReviewTests
             protocol.Script = (in MutField root) =>
             {
                 // The earlier callback runs from OnField while the parser is still inserting the new sibling.
-                MutField sibling = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext currentContext) =>
+                MutField sibling = root.AppendLazy(protocol.Container, FieldValue.None, (
+                    in LazyContext currentContext) =>
                 {
                     MutField current = currentContext.Container;
                     bool found = position == 1
@@ -614,7 +626,8 @@ internal sealed class FieldModelReviewTests
             int childTotal = FieldStorage.FirstChunkSize + 3;
             protocol.Script = (in MutField parent) =>
             {
-                Field deferred = parent.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext fieldsContext) =>
+                Field deferred = parent.AppendLazy(protocol.Container, FieldValue.None, (
+                    in LazyContext fieldsContext) =>
                 {
                     MutField fields = fieldsContext.Container;
                     MutField first = fields.Prepend(protocol.Item, FieldValue.NewU64(1));
@@ -631,7 +644,8 @@ internal sealed class FieldModelReviewTests
                     before = packet.FieldCount(materialize: false);
                     innerChildren = deferred.ChildCount(materialize: true);
                     during = packet.FieldCount(materialize: false);
-                    sawInfoDuringFormatter = packet.TryGetNextField(infoId, ref infoCookie, out infoDuringFormatter, materialize: false);
+                    sawInfoDuringFormatter = packet.TryGetNextField(infoId, ref infoCookie, out infoDuringFormatter,
+                        materialize: false);
                     return "expanded";
                 }));
             };
@@ -645,7 +659,8 @@ internal sealed class FieldModelReviewTests
                 .All(f => f.StorageIndex > infoDuringFormatter.StorageIndex && f.TryGetParent(out _))).IsTrue();
             await Assert.That(result.FieldCount(materialize: false)).IsEqualTo(during);
             await Assert.That(result.TryGetNextField(infoId, ref infoCookie, out _, materialize: false)).IsFalse();
-            await Assert.That(result.IterFieldsFlat(false).Count(f => f.FieldId == protocol.Item)).IsEqualTo(childTotal);
+            await Assert.That(result.IterFieldsFlat(false).Count(f => f.FieldId == protocol.Item)).IsEqualTo(
+                childTotal);
             await Assert.That(result.IterFieldsDfs(false).Count(f => f.FieldId == protocol.Item)).IsEqualTo(childTotal);
             await Assert.That(cache.GetSeries<string>(infoId)[0].Value).IsEqualTo("expanded");
         }
@@ -657,21 +672,27 @@ internal sealed class FieldModelReviewTests
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
         {
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, RecordValue: false, RecordCustomText: true)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, RecordValue: false,
+                RecordCustomText: true)]);
             protocol.Script = (in MutField root) =>
             {
-                root.AppendWithCustomText(protocol.Item, FieldValue.None, LazyString.Lazy(() => throw new InvalidOperationException("expected")));
+                root.AppendWithCustomText(protocol.Item, FieldValue.None, LazyString.Lazy(() =>
+                    throw new InvalidOperationException("expected")));
                 root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
                 {
                     MutField c = cContext.Container;
                     c.AppendWithCustomText(protocol.Item, FieldValue.None, LazyString.Lazy(() => "during the error observer"));
                     return 0;
                 });
-                // Isolate the drain while a container is still pending. The normal end-of-parse demand pass now preselects
-                // unknown producers, so that independent improvement cannot mask a regression in reentrant list draining.
-                typeof(Packet).GetMethod("_RecordDeferredCacheTexts", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(root.Packet, [cache]);
+                // Isolate the drain while a container is still pending. The normal end-of-parse demand pass now
+                // preselects
+                // unknown producers, so that independent improvement cannot mask a regression in reentrant list
+                // draining.
+                typeof(Packet).GetMethod("_RecordDeferredCacheTexts", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(root.Packet, [
+                    cache]);
             };
-            ParseObserver[] observers = [new() { Observer = new ExpandOnError(), Watch = FieldWatch.Only(stack, stack.PacketErrorFieldId) }];
+            ParseObserver[] observers = [new() { Observer = new ExpandOnError(), Watch = FieldWatch.Only(stack, stack
+                .PacketErrorFieldId) }];
             ParseOptions options = new(FieldTreeMode.Build, cache, observers: observers, firstProtocol: id);
             bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out _);
             await Assert.That(parsed).IsTrue();
@@ -853,7 +874,8 @@ internal sealed class FieldModelReviewTests
         using (ManualResetEventSlim resume = new())
         using (ManualResetEventSlim recording = new())
         {
-            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
+            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (
+                in LazyContext cContext) =>
             {
                 MutField c = cContext.Container;
                 claimed.Set();
@@ -900,7 +922,8 @@ internal sealed class FieldModelReviewTests
         using (ManualResetEventSlim resume = new())
         using (ManualResetEventSlim reading = new())
         {
-            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
+            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (
+                in LazyContext outerContext) =>
             {
                 MutField outer = outerContext.Container;
                 MutField inner = outer.Append(protocol.Item, FieldValue.NewU64(1));
@@ -978,7 +1001,8 @@ internal sealed class FieldModelReviewTests
 
     private static int _ReadAllocated(Packet packet)
     {
-        object registry = packet.GetType().GetField("_Lazy", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(packet)!;
+        object registry = packet.GetType().GetField("_Lazy", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(
+            packet)!;
         return _Read<int>(registry, "_CallbackCount") + _Read<int>(registry, "_EntryCount");
     }
 
@@ -995,12 +1019,14 @@ internal sealed class FieldModelReviewTests
             Packet packet = new(0, stack, _Frame(stack, 0), FieldTreeMode.Build);
             int seen = -1;
             FieldId item = protocol.Item;
-            MutField box = packet.RootFieldMut().AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
+            MutField box = packet.RootFieldMut().AppendLazy(protocol.Container, FieldValue.None, (
+                in LazyContext cContext) =>
             {
                 MutField c = cContext.Container;
                 _ = c.Append(item, FieldValue.NewU64(1));
 
-                // Before the seal the container of this populator is pending and in progress; waiting for it would never end.
+                // Before the seal the container of this populator is pending and in progress; waiting for it would
+                // never end.
                 seen = c.Packet.FieldCount(materialize: true);
                 return 0;
             });
@@ -1056,7 +1082,8 @@ internal sealed class FieldModelReviewTests
                 cache.Abandon();
                 // The diagnostic slot limit bypasses the eviction pre-check. This deterministically reaches the
                 // notification with a committed field and an evicted cache, as when eviction races an ordinary append.
-                container.Packet.AppendChild(container.StorageIndex, protocol.Item, FieldValue.NewU64(11), FieldBody.SkipStorageIndex);
+                container.Packet.AppendChild(container.StorageIndex, protocol.Item, FieldValue.NewU64(11), FieldBody
+                    .SkipStorageIndex);
                 container.Append(protocol.Item, FieldValue.NewU64(22));
             };
 
@@ -1065,7 +1092,8 @@ internal sealed class FieldModelReviewTests
                 .Select(field => field.Value.Data.TryGetAsU64(out ulong number) ? number : 0)];
             await Assert.That(observed.SequenceEqual(new ulong[] { 11, 22 })).IsTrue();
             await Assert.That(packet.ErrorCount).IsEqualTo(1);
-            await Assert.That(packet.IterFieldsFlat(false).Count(field => field.FieldId == stack.PacketErrorFieldId)).IsEqualTo(1);
+            await Assert.That(packet.IterFieldsFlat(false).Count(field => field.FieldId == stack.PacketErrorFieldId))
+                .IsEqualTo(1);
             await Assert.That(cache.GetSeries<ulong>(protocol.Item).Count).IsEqualTo(0);
         }
     }
@@ -1199,7 +1227,8 @@ internal sealed class FieldModelReviewTests
     [Test]
     public async Task TryGetAsStringOfAFieldValueReportsTheFaultOfADeferredStringAndNothingForOtherTypes()
     {
-        FieldValueData failing = FieldValueData.NewLazyString(LazyString.Lazy(static () => throw new FormatException("bad")));
+        FieldValueData failing = FieldValueData.NewLazyString(LazyString.Lazy(static () => throw new FormatException(
+            "bad")));
         FieldValueData fine = FieldValueData.NewLazyString(LazyString.Lazy(static () => "ok"));
         FieldValueData number = FieldValueData.NewU64(7);
 
@@ -1343,7 +1372,8 @@ internal sealed class FieldModelReviewTests
             Packet packet = _Parse(stack, id);
             Field kept = packet.RootField();
 
-            // The wrap-around is the documented residual risk: a handle kept across exactly 32 768 recycles matches again.
+            // The wrap-around is the documented residual risk: a handle kept across exactly 32 768 recycles matches
+            // again.
             for (int i = 1; i <= 32_768; i++)
             {
                 _ = _Recycle(packet, stack, id, i);
@@ -1367,13 +1397,15 @@ internal sealed class FieldModelReviewTests
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
         {
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, RecordValue: false, RecordCustomRepresentation: true)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, RecordValue: false,
+                RecordCustomRepresentation: true)]);
             LateText late = new();
             protocol.Script = (in MutField c) =>
             {
                 _ = c.Append(protocol.Item, FieldValue.NewU64(1, LazyString.FormatLazy(late, static s => s.Text)));
 
-                // The dissector learns the final text after the append, like a SOME/IP array that counts its elements last.
+                // The dissector learns the final text after the append, like a SOME/IP array that counts its elements
+                // last.
                 late.Text = "3 items";
             };
 
@@ -1391,9 +1423,11 @@ internal sealed class FieldModelReviewTests
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
         {
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, RecordValue: false, RecordCustomRepresentation: true)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, RecordValue: false,
+                RecordCustomRepresentation: true)]);
             protocol.Script = (in MutField c) =>
-                _ = c.Append(protocol.Item, FieldValue.NewU64(1, LazyString.FormatLazy(0, static _ => throw new InvalidOperationException("boom"))));
+                _ = c.Append(protocol.Item, FieldValue.NewU64(1, LazyString.FormatLazy(0, static _ =>
+                    throw new InvalidOperationException("boom"))));
 
             Packet packet = _Parse(stack, id, cache);
 
@@ -1414,7 +1448,8 @@ internal sealed class FieldModelReviewTests
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
         {
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, RecordValue: false, RecordCustomRepresentation: true)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, RecordValue: false,
+                RecordCustomRepresentation: true)]);
             protocol.Script = (in MutField c) => _ = c.Append(protocol.Item, FieldValue.NewU64(1, "one"));
 
             _ = _Parse(stack, id, cache);
@@ -1533,13 +1568,16 @@ internal sealed class FieldModelReviewTests
         using (stack)
         {
             FieldAppendException? refused = null;
-            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
+            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (
+                in LazyContext cContext) =>
             {
                 MutField c = cContext.Container;
                 MutField child = c.Append(protocol.Item, FieldValue.NewU64(1));
                 try
                 {
-                    _ = after ? child.InsertAfter(protocol.Item, FieldValue.None) : c.Prepend(protocol.Item, FieldValue.None);
+                    _ = after
+                        ? child.InsertAfter(protocol.Item, FieldValue.None)
+                        : c.Prepend(protocol.Item, FieldValue.None);
                 }
                 catch (FieldAppendException ex)
                 {
@@ -1611,7 +1649,8 @@ internal sealed class FieldModelReviewTests
             setting.Apply();
             ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, ValueCaptureMode.AllOccurrences)]);
 
-            // The first value is a string in a U64 series: it is skipped. The second one is recorded and is the one row allowed.
+            // The first value is a string in a U64 series: it is skipped. The second one is recorded and is the one row
+            // allowed.
             protocol.Script = (in MutField c) =>
             {
                 _ = c.Append(protocol.Item, FieldValue.NewString("not a number"));
@@ -1664,7 +1703,8 @@ internal sealed class FieldModelReviewTests
         _SetPrivate(store, "_RecordGate", 1); // A Record is running right now.
 
         InvalidOperationException clearRefused = Assert.Throws<InvalidOperationException>(store.Clear);
-        InvalidOperationException recordRefused = Assert.Throws<InvalidOperationException>(() => store.Record(2, 10, 200));
+        InvalidOperationException recordRefused = Assert.Throws<InvalidOperationException>(() => store.Record(2, 10,
+            200));
         _SetPrivate(store, "_RecordGate", 0);
         bool stillThere = store.TryGet(1, 10, out int effect);
         store.Clear();
@@ -1699,7 +1739,8 @@ internal sealed class FieldModelReviewTests
                     });
                     _ = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
                     {
-                        _ = outerContext.Container.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext nestedContext) =>
+                        _ = outerContext.Container.AppendLazy(protocol.Container, FieldValue.None, (
+                            in LazyContext nestedContext) =>
                         {
                             _ = nestedContext.Container.Append(protocol.Item, FieldValue.NewU64(77));
                             return 0;

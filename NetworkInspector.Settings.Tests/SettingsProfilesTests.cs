@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -9,7 +10,9 @@ internal sealed class SettingsProfilesTests
 
     private static string[] _Snapshot(string folder) =>
         [.. Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/') + (Directory.Exists(path) ? "/" : File.ReadAllText(path)))
+            .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/') + (Directory.Exists(path)
+                ? "/"
+                : File.ReadAllText(path)))
             .Order(StringComparer.Ordinal)];
 
     private static string _Create(string settingsBase, string name, string? copyFrom = null)
@@ -46,7 +49,8 @@ internal sealed class SettingsProfilesTests
         await Assert.That(created).IsTrue();
         await Assert.That(error).IsNull();
         await Assert.That(Directory.Exists(folder.Combine("CAN"))).IsTrue();
-        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["CAN"], CollectionOrdering.Matching);
+        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["CAN"],
+            CollectionOrdering.Matching);
         await Assert.That(SettingsProfiles.Exists(folder.Path, TestLayout.Default, "can")).IsTrue();
     }
 
@@ -61,7 +65,8 @@ internal sealed class SettingsProfilesTests
 
         _Create(folder.Path, "CAN");
 
-        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["CAN"], CollectionOrdering.Matching);
+        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["CAN"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -72,7 +77,8 @@ internal sealed class SettingsProfilesTests
         _Create(folder.Path, "Bench");
         _Create(folder.Path, "CAN");
 
-        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["Bench", "CAN", "lab"], CollectionOrdering.Matching);
+        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["Bench", "CAN", "lab"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -194,7 +200,8 @@ internal sealed class SettingsProfilesTests
 
         await Assert.That(renamed).IsTrue();
         await Assert.That(error).IsNull();
-        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["BENCH"], CollectionOrdering.Matching);
+        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["BENCH"],
+            CollectionOrdering.Matching);
         await Assert.That(File.Exists(folder.Combine("BENCH/tcp.json"))).IsTrue();
     }
 
@@ -215,15 +222,18 @@ internal sealed class SettingsProfilesTests
         await Assert.That(error).IsNull();
         await Assert.That(Directory.Exists(folder.Combine(storage))).IsTrue();
         await Assert.That(File.Exists(folder.Combine(storage + ".name"))).IsTrue();
-        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo([longName], CollectionOrdering.Matching);
+        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo([longName],
+            CollectionOrdering.Matching);
 
-        bool renamed = SettingsProfiles.TryRename(folder.Path, TestLayout.Default, longName, "Short", out string? renameError);
+        bool renamed = SettingsProfiles.TryRename(folder.Path, TestLayout.Default, longName, "Short",
+            out string? renameError);
 
         await Assert.That(renamed).IsTrue();
         await Assert.That(renameError).IsNull();
         await Assert.That(File.Exists(folder.Combine(storage + ".name"))).IsFalse();
         await Assert.That(Directory.Exists(folder.Combine(storage))).IsFalse();
-        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["Short"], CollectionOrdering.Matching);
+        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["Short"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -297,7 +307,8 @@ internal sealed class SettingsProfilesTests
         string winner = results[0]
             ? firstName
             : firstName.ToLowerInvariant();
-        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo([winner], CollectionOrdering.Matching);
+        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo([winner],
+            CollectionOrdering.Matching);
         await Assert.That(Directory.EnumerateDirectories(folder.Path).Count()).IsEqualTo(1);
         string storageName = StorageNames.ToStorageName(winner);
         if (StorageNames.IsMapped(storageName))
@@ -310,7 +321,8 @@ internal sealed class SettingsProfilesTests
     [Test]
     public async Task TwoThreadsDeletingTheLastTwoProfilesNeverLeaveNone()
     {
-        // The last-profile check and the delete are separate steps: without care both deleters count two profiles and both
+        // The last-profile check and the delete are separate steps: without care both deleters count two profiles and
+        // both
         // delete. The round repeats because the interleaving cannot be controlled; it can only fail, never hang.
         int emptyRounds = 0;
         for (int round = 0; round < 25; round++)
@@ -364,8 +376,10 @@ internal sealed class SettingsProfilesTests
     public async Task AnEmptyBaseIsAnArgumentError()
     {
         await Assert.That(() => SettingsProfiles.List(" ", TestLayout.Default)).Throws<ArgumentException>();
-        await Assert.That(() => SettingsProfiles.Exists(string.Empty, TestLayout.Default, "x")).Throws<ArgumentException>();
-        await Assert.That(() => SettingsProfiles.TryCreate(" ", TestLayout.Default, "x", null, out _)).Throws<ArgumentException>();
+        await Assert.That(() => SettingsProfiles.Exists(string.Empty, TestLayout.Default, "x"))
+            .Throws<ArgumentException>();
+        await Assert.That(() => SettingsProfiles.TryCreate(" ", TestLayout.Default, "x", null, out _))
+            .Throws<ArgumentException>();
     }
 
     #endregion

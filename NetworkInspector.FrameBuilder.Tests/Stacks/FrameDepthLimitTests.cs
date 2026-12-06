@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 // Explicit type aliases for the deeply-nested StatelessStack chains used in the
 // depth-limit tests.  IDE0008 (TreatWarningsAsErrors) forbids 'var', and the
@@ -86,7 +87,8 @@ namespace NetworkInspector.FrameBuilder.Tests.Stacks;
 /// <summary>
 /// Tests for the cons-list depth limit enforced by
 /// <see cref="FrameSequence{TStack,TTrailer,TInterceptor}"/>.
-/// Verifies that stacks at the exact maximum depth (<see cref="FrameSequence{TStack,TTrailer,TInterceptor}.MaxSupportedDepth"/>)
+/// Verifies that stacks at the exact maximum depth
+/// (<see cref="FrameSequence{TStack,TTrailer,TInterceptor}.MaxSupportedDepth"/>)
 /// succeed and that stacks one layer deeper return
 /// <see cref="BuildStatus.StackTooDeep"/> without throwing.
 /// </summary>
@@ -213,7 +215,8 @@ internal sealed class FrameDepthLimitTests
             .Then(vlan).Then(vlan).Then(vlan).Then(vlan).Then(vlan)
             .Then(vlan).Then(vlan);
         FB.CreatedStack<VStack33, FB.NoTrailer, FB.NoInterceptor> unset = default;
-        FB.CreatedStack<VStack33, FB.NoTrailer, FB.NoInterceptor> created = FB.FrameStack.CreateWithFixedValues(in values);
+        FB.CreatedStack<VStack33, FB.NoTrailer, FB.NoInterceptor> created = FB.FrameStack.CreateWithFixedValues(
+            in values);
         byte[] buf = new byte[1600];
         FB.BuildStatus unsetStatus;
         FB.BuildStatus overrideStatus;
@@ -224,7 +227,8 @@ internal sealed class FrameDepthLimitTests
             unsetStatus = seq.Status;
         }
 
-        using (FB.FrameSequence<VStack33, FB.NoTrailer, FB.NoInterceptor> seq = created.Build(in values, ReadOnlySpan<byte>.Empty))
+        using (FB.FrameSequence<VStack33, FB.NoTrailer, FB.NoInterceptor> seq = created.Build(in values,
+            ReadOnlySpan<byte>.Empty))
         {
             _ = seq.MoveNext(buf, out _);
             overrideStatus = seq.Status;

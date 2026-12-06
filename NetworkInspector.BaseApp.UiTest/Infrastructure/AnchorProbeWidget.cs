@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using BaseApplicationBuilder = NetworkInspector.BaseApp.BaseApplicationBuilder;
 using EventCallback = Microsoft.AspNetCore.Components.EventCallback;
@@ -8,30 +9,39 @@ using LocalText = NetworkInspector.BaseApp.Core.Texts.LocalText;
 using Popover = NetworkInspector.BaseApp.Components.Shared.Popover;
 using PopoverPlacement = NetworkInspector.BaseApp.Components.Shared.PopoverPlacement;
 using PopoverService = NetworkInspector.BaseApp.Components.Shared.PopoverService;
-using ProbeType = NetworkInspector.BaseApp.Core.Ui.WidgetType<NetworkInspector.BaseApp.UiTest.Infrastructure.AnchorProbeState>;
+using ProbeType =
+    NetworkInspector.BaseApp.Core.Ui.WidgetType<NetworkInspector.BaseApp.UiTest.Infrastructure.AnchorProbeState>;
 using RenderFragment = Microsoft.AspNetCore.Components.RenderFragment;
 using RenderTreeBuilder = Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder;
 using Tool = NetworkInspector.BaseApp.Components.Shared.Tool;
 using ToolState = NetworkInspector.BaseApp.Components.Shared.ToolState;
-using WidgetView = NetworkInspector.BaseApp.Widgets.WidgetView<NetworkInspector.BaseApp.UiTest.Infrastructure.AnchorProbeState>;
+using WidgetView =
+    NetworkInspector.BaseApp.Widgets.WidgetView<NetworkInspector.BaseApp.UiTest.Infrastructure.AnchorProbeState>;
 
 namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 
 /// <summary>The state of the anchor probe widget: it has none (<c>{}</c>).</summary>
 internal sealed record AnchorProbeState;
 
-/// <summary>A test-only widget whose popovers sit where the placement of a popover is hard: a 1,600 px block that makes the widget
-/// body scroll, with a trigger on its first line (<c>probe-top</c>), one in its middle whose popover prefers to open above
+/// <summary>A test-only widget whose popovers sit where the placement of a popover is hard: a 1,600 px block that makes
+/// the widget
+/// body scroll, with a trigger on its first line (<c>probe-top</c>), one in its middle whose popover prefers to open
+/// above
 /// (<c>probe-above</c>), and one on its last line (<c>probe-bottom</c>), plus a trigger in
-/// the widget header (the declared tool <c>probe-head</c>). Each opens a popover of ten lines through the window's <see cref="PopoverService"/>, the way
+/// the widget header (the declared tool <c>probe-head</c>). Each opens a popover of ten lines through the window's
+/// <see cref="PopoverService"/>, the way
 /// the dashboard's add control opens its menu.</summary>
 /// <remarks>
-/// <para>The dashboard is exactly as high as the page area (<c>ni-page-fill</c>), so the tall block scrolls inside the widget body,
+/// <para>The dashboard is exactly as high as the page area (<c>ni-page-fill</c>), so the tall block scrolls inside the
+/// widget body,
 /// the scroll box a popover must escape.</para>
-/// <para>Written as a plain component class (a render tree in C#) because the UI test project builds with the plain .NET SDK, which
-/// compiles no <c>.razor</c> file. The inline styles are the fixture's geometry, not product layout: the test assembly ships no
+/// <para>Written as a plain component class (a render tree in C#) because the UI test project builds with the plain
+/// .NET SDK, which
+/// compiles no <c>.razor</c> file. The inline styles are the fixture's geometry, not product layout: the test assembly
+/// ships no
 /// stylesheet.</para>
-/// <para>Render mode: interactive server, as every widget view. Not thread-safe: used on its circuit's dispatcher only.</para>
+/// <para>Render mode: interactive server, as every widget view. Not thread-safe: used on its circuit's dispatcher
+/// only.</para>
 /// <para>Sync: Shell/PopoverAnchorTests (the type id, the popover ids, and the <c>data-test</c> hooks).</para>
 /// </remarks>
 /// <seealso cref="Popover"/>
@@ -57,7 +67,8 @@ internal sealed class AnchorProbeWidget : WidgetView, IDisposable
     /// <summary>The widget type: 16 rem wide at least, state saved like the sample's types.</summary>
     private static readonly ProbeType _Type = new(TypeId, LocalText.Fixed("Anchor probe"), 16, new AnchorProbeState(), "UI tests");
 
-    /// <summary>Registers the probe on a builder; pass it to <see cref="UiSample.StartAsync(Action{BaseApplicationBuilder}?, string[])"/>.</summary>
+    /// <summary>Registers the probe on a builder; pass it to
+    /// <see cref="UiSample.StartAsync(Action{BaseApplicationBuilder}?, string[])"/>.</summary>
     /// <param name="builder">The builder.</param>
     /// <exception cref="ArgumentNullException"><paramref name="builder"/> is null.</exception>
     internal static void Register(BaseApplicationBuilder builder)
@@ -96,9 +107,11 @@ internal sealed class AnchorProbeWidget : WidgetView, IDisposable
     /// <summary>Opens or closes the popover placed above its trigger.</summary>
     private void _ToggleAbove() => _Popovers.Toggle(Above);
 
-    /// <summary>The header tool <c>probe-head</c>: a toggle of the popover of its id (pressed while it is open).</summary>
+    /// <summary>The header tool <c>probe-head</c>: a toggle of the popover of its id (pressed while it is
+    /// open).</summary>
     protected override IReadOnlyList<Tool> Tools =>
-        [new(Head, "Probe head", Icons.Search, "Probe head", _ToggleHeadAsync, state: () => new ToolState(Pressed: _Popovers.IsOpen(Head)))];
+        [new(Head, "Probe head", Icons.Search, "Probe head", _ToggleHeadAsync, state: () => new ToolState(Pressed: _Popovers.IsOpen(
+            Head)))];
 
     /// <summary>Opens or closes the popover of the header tool.</summary>
     /// <returns>A completed task.</returns>
@@ -112,12 +125,15 @@ internal sealed class AnchorProbeWidget : WidgetView, IDisposable
 
     #region Rendering
 
-    /// <summary>Renders the tall block with its two triggers and popovers, and the header trigger with its popover.</summary>
+    /// <summary>Renders the tall block with its two triggers and popovers, and the header trigger with its
+    /// popover.</summary>
     /// <param name="builder">The render tree.</param>
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        // The 1,600 px block makes the widget body scroll (at 1920 × 1080 the body is about 890 px high, so more than 400 px of travel);
-        // its first line is the top trigger, its middle (800 px down, inside the body at 1920 × 1080) the trigger whose popover opens
+        // The 1,600 px block makes the widget body scroll (at 1920 × 1080 the body is about 890 px high, so more than
+        // 400 px of travel);
+        // its first line is the top trigger, its middle (800 px down, inside the body at 1920 × 1080) the trigger whose
+        // popover opens
         // above, its last line the bottom trigger. Popovers are out of the flow, so they never move the triggers.
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "data-test", "anchor-probe");
@@ -127,7 +143,8 @@ internal sealed class AnchorProbeWidget : WidgetView, IDisposable
         builder.AddContent(5, _Trigger(Bottom, "Probe bottom", _ToggleBottom, PopoverPlacement.Below));
         builder.CloseElement();
 
-        // The header trigger is a declared tool of the view (Tools below); its popover renders here, at the body's start, and the
+        // The header trigger is a declared tool of the view (Tools below); its popover renders here, at the body's
+        // start, and the
         // shell places it at the tool, or at the header menu's button while the header is narrow.
         builder.OpenComponent<Popover>(8);
         builder.AddComponentParameter(9, nameof(Popover.Id), Head);
@@ -136,7 +153,8 @@ internal sealed class AnchorProbeWidget : WidgetView, IDisposable
         builder.CloseComponent();
     }
 
-    /// <summary>One trigger button and its popover of ten lines; each use is its own region of the render tree.</summary>
+    /// <summary>One trigger button and its popover of ten lines; each use is its own region of the render
+    /// tree.</summary>
     /// <param name="id">The popover id (also the trigger's <c>data-popover-trigger</c> and <c>data-test</c>).</param>
     /// <param name="label">The trigger text and the popover's accessible name.</param>
     /// <param name="toggle">Opens or closes the popover.</param>
@@ -165,7 +183,8 @@ internal sealed class AnchorProbeWidget : WidgetView, IDisposable
         builder.CloseComponent();
     };
 
-    /// <summary>The popover content: ten lines of text, tall enough that no side has room in a 300 px high window.</summary>
+    /// <summary>The popover content: ten lines of text, tall enough that no side has room in a 300 px high
+    /// window.</summary>
     private static readonly RenderFragment _TenLines = static builder =>
     {
         for (int line = 1; line <= 10; line++)

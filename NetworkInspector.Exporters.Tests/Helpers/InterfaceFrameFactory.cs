@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
@@ -33,7 +34,8 @@ internal static class InterfaceFrameFactory
             registry.RegisterSource(TestHarness.CreateNullFrameSource());
         }
 
-        FrameInterfaceId interfaceId = registry.Register(new FrameSourceId(0), interfaceName, null, linkType, properties);
+        FrameInterfaceId interfaceId = registry.Register(new FrameSourceId(0), interfaceName, null, linkType,
+            properties);
         return Frame.Create(frameId, Timestamp.FromNanos(timestampNanos), data, linkType, interfaceId, registry).Value;
     }
 }

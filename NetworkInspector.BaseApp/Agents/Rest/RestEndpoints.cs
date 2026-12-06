@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents.Rest;
 
@@ -11,7 +12,8 @@ internal static class RestEndpoints
     /// <summary>Maps the REST surface: status, catalog, describe, run, and the OpenAPI document.</summary>
     /// <param name="app">The application whose pipeline already holds the guard, the gate, and the API headers.</param>
     /// <remarks>
-    /// Every route runs a base command through the one pipeline (origin rest), except the OpenAPI document, which is generated from
+    /// Every route runs a base command through the one pipeline (origin rest), except the OpenAPI document, which is
+    /// generated from
     /// the same catalog. Sync: docs/agents.md § REST (route list).
     /// </remarks>
     public static void Map(WebApplication app)

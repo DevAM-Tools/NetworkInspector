@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -661,7 +662,8 @@ internal static class FrameBuilders
         uint ttl = 300)
     {
         byte[] dnsNameBytes = _EncodeDnsName(queryName);
-        // DNS payload: header(12) + question(name + 4) + answer(name-ptr(2) + type(2) + class(2) + ttl(4) + rdlen(2) + rdata(4))
+        // DNS payload: header(12) + question(name + 4) + answer(name-ptr(2) + type(2) + class(2) + ttl(4) + rdlen(2) +
+        // rdata(4))
         int questionLen = dnsNameBytes.Length + 4;
         int answerLen = 2 + 2 + 2 + 4 + 2 + 4; // name pointer + type + class + ttl + rdlen + A record
         int dnsPayloadLen = 12 + questionLen + answerLen;
@@ -802,7 +804,8 @@ internal static class FrameBuilders
         int recordPayloadLen = handshakeMsg.Length;
         byte[] tlsRecord = new byte[5 + recordPayloadLen];
         tlsRecord[0] = 22; // Handshake
-        BinaryPrimitives.WriteUInt16BigEndian(tlsRecord.AsSpan(1), 0x0301); // Record version TLS 1.0 (for compatibility)
+        BinaryPrimitives.WriteUInt16BigEndian(tlsRecord.AsSpan(1),
+            0x0301); // Record version TLS 1.0 (for compatibility)
         BinaryPrimitives.WriteUInt16BigEndian(tlsRecord.AsSpan(3), (ushort)recordPayloadLen);
         handshakeMsg.CopyTo(tlsRecord.AsSpan(5));
 

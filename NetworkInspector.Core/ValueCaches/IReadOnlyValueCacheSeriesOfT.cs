@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
@@ -35,7 +36,8 @@ public interface IReadOnlyValueCacheSeries<T> : IReadOnlyValueCacheSeries
         get;
     }
 
-    /// <summary>Payload at <paramref name="index"/> against the live published <see cref="IReadOnlyValueCacheSeries.Count"/>.</summary>
+    /// <summary>Payload at <paramref name="index"/> against the live published
+    /// <see cref="IReadOnlyValueCacheSeries.Count"/>.</summary>
     /// <param name="index">Row index in <c>[0, Count)</c>.</param>
     /// <returns>The stored payload of that row.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in <c>[0, Count)</c>.</exception>
@@ -45,12 +47,15 @@ public interface IReadOnlyValueCacheSeries<T> : IReadOnlyValueCacheSeries
     /// Returns the published value chunk at <paramref name="chunkIndex"/> clipped to
     /// <paramref name="observedCount"/>. Prefer <see cref="Handle"/> for scans.
     /// </summary>
-    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by <see cref="IReadOnlyValueCacheSeries.ChunkShift"/>).</param>
+    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by
+    /// <see cref="IReadOnlyValueCacheSeries.ChunkShift"/>).</param>
     /// <param name="observedCount">
-    /// Exclusive upper bound of the rows to expose, normally a count the caller loaded earlier. A negative value is treated as 0;
+    /// Exclusive upper bound of the rows to expose, normally a count the caller loaded earlier. A negative value is
+    /// treated as 0;
     /// a value above the published count is lowered to it, so unpublished rows are never exposed.
     /// </param>
-    /// <param name="span">The values of the chunk below the bound; empty when the method returns <see langword="false"/>.</param>
+    /// <param name="span">The values of the chunk below the bound; empty when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the chunk exists and holds at least one row below the bound.</returns>
     bool TryGetValueChunk(int chunkIndex, int observedCount, out ReadOnlySpan<T> span);
 }

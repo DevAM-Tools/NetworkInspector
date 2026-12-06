@@ -1,10 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>The widget chooser in the dashboard's top row: one control at every width with the widgets icon and the shown and total
-/// count, whose list names every widget with its colour, its title, and whether it shows, and brings the chosen one into view.</summary>
-/// <remarks>Sync: the hooks of Dashboard/DashboardPage.razor (<c>data-test=dash-chooser</c>, the popover <c>dash-chooser</c>, the entries'
+/// <summary>The widget chooser in the dashboard's top row: one control at every width with the widgets icon and the
+/// shown and total
+/// count, whose list names every widget with its colour, its title, and whether it shows, and brings the chosen one
+/// into view.</summary>
+/// <remarks>
+/// Sync: the hooks of Dashboard/DashboardPage.razor (<c>data-test=dash-chooser</c>, the popover <c>dash-chooser</c>,
+/// the entries'
 /// <c>data-widget-id</c> and <c>data-shown</c>).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample per test.
 public sealed class WidgetChooserTests : JourneyTest
@@ -15,7 +20,8 @@ public sealed class WidgetChooserTests : JourneyTest
     /// <summary>The selector of the chooser list's entries.</summary>
     private const string _Entries = "[data-popover=dash-chooser] [role=menuitem]";
 
-    /// <summary>The classes and hooks of an overflow strip and of a phone switcher beside the chooser; none may show at any width.</summary>
+    /// <summary>The classes and hooks of an overflow strip and of a phone switcher beside the chooser; none may show at
+    /// any width.</summary>
     private const string _OldControls = ".ni-dash-strip, .ni-dash-switch, [data-test=dash-strip], [data-test=dash-switch]";
 
     #region Every width
@@ -25,7 +31,8 @@ public sealed class WidgetChooserTests : JourneyTest
     {
         // Four widgets with four colours.
         await using UiSample sample = await Shells.StartAcceptedAsync();
-        foreach (long widget in new[] { DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D })
+        foreach (long widget in new[] { DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys
+            .D })
         {
             _ = await Shells.RunAsync(sample, "widget.setColor", Invariant($"{{\"widget\":{widget},\"color\":{widget}}}"));
         }
@@ -35,14 +42,16 @@ public sealed class WidgetChooserTests : JourneyTest
         // 1920: all four show and the chooser reads 4/4 with its icon and tooltip.
         await Page.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(Page, sample);
-        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C,
+            DashboardJourneys.D);
         await Assertions.Expect(chooser).ToHaveTextAsync("4/4");
         string iconAt1920 = await _IconAsync(chooser);
         await chooser.HoverAsync();
         await Assertions.Expect(Page.Locator(".ni-tip")).ToHaveTextAsync("4 of 4 widgets shown");
         int oldAt1920 = await Page.Locator(_OldControls).CountAsync();
 
-        // 1280 beside the expanded rail: three show, 3/4; the list names the four in column order with their colours and marks the
+        // 1280 beside the expanded rail: three show, 3/4; the list names the four in column order with their colours
+        // and marks the
         // three that show; choosing the fourth brings it into view.
         await Shells.ExpandRailAsync(sample, Page);
         await Page.SetViewportSizeAsync(1280, 1080);
@@ -80,7 +89,8 @@ public sealed class WidgetChooserTests : JourneyTest
         await Assertions.Expect(chooser).ToHaveTextAsync("0/0");
         await chooser.HoverAsync();
         await Assertions.Expect(Page.Locator(".ni-tip")).ToHaveTextAsync("No widget on the dashboard");
-        // Forced: Playwright itself refuses to press an element that says it is disabled; the press must still open nothing.
+        // Forced: Playwright itself refuses to press an element that says it is disabled; the press must still open
+        // nothing.
         await chooser.ClickAsync(new() { Force = true });
         int popoversWhenEmpty = await Page.Locator("[data-popover=dash-chooser]").CountAsync();
 
@@ -91,15 +101,21 @@ public sealed class WidgetChooserTests : JourneyTest
         await Assert.That(iconAt1280).IsEqualTo(iconAt1920);
         await Assert.That(iconAt390).IsEqualTo(iconAt1920);
         await Assert.That(oldAt1920 + oldAt1280 + oldAt390).IsEqualTo(0);
-        await Assert.That(listAt1280.Select(static entry => entry.Id)).IsEquivalentTo(new long[] { 1, 2, 3, 4 }, CollectionOrdering.Matching);
-        await Assert.That(listAt1280.Select(static entry => entry.Title)).IsEquivalentTo(titles, CollectionOrdering.Matching);
-        await Assert.That(listAt1280.Select(static entry => entry.Swatch)).IsEquivalentTo(swatches, CollectionOrdering.Matching);
+        await Assert.That(listAt1280.Select(static entry => entry.Id)).IsEquivalentTo(new long[] { 1, 2, 3, 4 },
+            CollectionOrdering.Matching);
+        await Assert.That(listAt1280.Select(static entry => entry.Title)).IsEquivalentTo(titles, CollectionOrdering
+            .Matching);
+        await Assert.That(listAt1280.Select(static entry => entry.Swatch)).IsEquivalentTo(swatches, CollectionOrdering
+            .Matching);
         await Assert.That(listAt1280.Select(static entry => entry.Colour).Distinct().Count()).IsEqualTo(4);
-        await Assert.That(listAt1280.Select(static entry => entry.Shown)).IsEquivalentTo(shownAt1280, CollectionOrdering.Matching);
+        await Assert.That(listAt1280.Select(static entry => entry.Shown)).IsEquivalentTo(shownAt1280, CollectionOrdering
+            .Matching);
         await Assert.That(afterPick).Contains(DashboardJourneys.D);
         await Assert.That(listAfterPick.Single(static entry => entry.Id == DashboardJourneys.D).Shown).IsTrue();
-        await Assert.That(listAt390.Select(static entry => entry.Id)).IsEquivalentTo(new long[] { 1, 2, 3, 4 }, CollectionOrdering.Matching);
-        await Assert.That(listAt390.Select(static entry => entry.Swatch)).IsEquivalentTo(swatches, CollectionOrdering.Matching);
+        await Assert.That(listAt390.Select(static entry => entry.Id)).IsEquivalentTo(new long[] { 1, 2, 3, 4 },
+            CollectionOrdering.Matching);
+        await Assert.That(listAt390.Select(static entry => entry.Swatch)).IsEquivalentTo(swatches, CollectionOrdering
+            .Matching);
         await Assert.That(listAt390.Count(static entry => entry.Shown)).IsEqualTo(1);
         await Assert.That(sideways).IsFalse();
         await Assert.That(popoversWhenEmpty).IsEqualTo(0);
@@ -112,7 +128,8 @@ public sealed class WidgetChooserTests : JourneyTest
     [Test, Property("Card", "TEST-WIDGET-COLUMNS-MANY")]
     public async Task SixtyFourWidgetsScrollAndTheLastIsChosenByKeys()
     {
-        // 64 widgets (the default of ui.widgets): the sample's four, then clocks and widgets with 200-character titles in turn; the
+        // 64 widgets (the default of ui.widgets): the sample's four, then clocks and widgets with 200-character titles
+        // in turn; the
         // last one has a long title.
         await using UiSample sample = await UiSample.StartAsync(LongTitleWidget.Register);
         await sample.AcceptLicensesAsync();
@@ -151,7 +168,8 @@ public sealed class WidgetChooserTests : JourneyTest
         ILocator longLabel = Page.Locator(Invariant($"{_Entries}[data-widget-id='{last}'] .ni-context-label"));
         await longLabel.ScrollIntoViewIfNeededAsync();
         bool cut = await longLabel.EvaluateAsync<bool>("l => l.scrollWidth > l.clientWidth");
-        // The list keeps the place it was scrolled to: the popover's own scroll never re-places it (which reset its scroll).
+        // The list keeps the place it was scrolled to: the popover's own scroll never re-places it (which reset its
+        // scroll).
         bool stays = await longLabel.EvaluateAsync<bool>("""
             l => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
                 const box = l.getBoundingClientRect(); done(box.top >= 0 && box.bottom <= window.innerHeight); })))
@@ -159,7 +177,8 @@ public sealed class WidgetChooserTests : JourneyTest
         await longLabel.HoverAsync();
         await Assertions.Expect(Page.Locator(".ni-tip")).ToHaveTextAsync(LongTitleWidget.Title);
 
-        // Keys: the first entry has the focus; ArrowDown moves on, ArrowUp twice wraps to the last entry, Enter chooses it.
+        // Keys: the first entry has the focus; ArrowDown moves on, ArrowUp twice wraps to the last entry, Enter chooses
+        // it.
         await Assertions.Expect(Page.Locator(Invariant($"{_Entries}[data-widget-id='{DashboardJourneys.A}']"))).ToBeFocusedAsync();
         await Page.Keyboard.PressAsync("ArrowDown");
         await Assertions.Expect(Page.Locator(Invariant($"{_Entries}[data-widget-id='{DashboardJourneys.B}']"))).ToBeFocusedAsync();
@@ -183,14 +202,16 @@ public sealed class WidgetChooserTests : JourneyTest
 
     #region Choosing
 
-    /// <summary>Code test of the choice of a widget that already shows: the columns keep their order and the list closes.</summary>
+    /// <summary>Code test of the choice of a widget that already shows: the columns keep their order and the list
+    /// closes.</summary>
     [Test]
     public async Task ChoosingAShownWidgetKeepsTheColumns()
     {
         await using UiSample sample = await Shells.StartAcceptedAsync();
         await Page.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(Page, sample);
-        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C,
+            DashboardJourneys.D);
 
         await Page.Locator(_Chooser).ClickAsync();
         await Page.Locator(Invariant($"{_Entries}[data-widget-id='{DashboardJourneys.C}']")).ClickAsync();
@@ -200,7 +221,8 @@ public sealed class WidgetChooserTests : JourneyTest
         await Assert.That(columns).IsEquivalentTo(new long[] { 1, 2, 3, 4 }, CollectionOrdering.Matching);
     }
 
-    /// <summary>Code test of the list's keys on a second opening: each opening draws a new list, whose arrow keys start again.</summary>
+    /// <summary>Code test of the list's keys on a second opening: each opening draws a new list, whose arrow keys start
+    /// again.</summary>
     [Test]
     public async Task ArrowKeysWalkTheListAfterItOpensAgain()
     {
@@ -221,7 +243,8 @@ public sealed class WidgetChooserTests : JourneyTest
         await Assertions.Expect(Page.Locator(Invariant($"{_Entries}[data-widget-id='{DashboardJourneys.B}']"))).ToBeFocusedAsync();
     }
 
-    /// <summary>Code test of a detached widget in the list: it is listed with the mark <c>Detached</c>, and a widget without a colour
+    /// <summary>Code test of a detached widget in the list: it is listed with the mark <c>Detached</c>, and a widget
+    /// without a colour
     /// has the neutral swatch.</summary>
     [Test]
     public async Task DetachedWidgetIsListedWithItsMark()
@@ -237,7 +260,8 @@ public sealed class WidgetChooserTests : JourneyTest
         string[] marks = ["", "Detached", "", ""];
         string[] neutral = ["", "", "", ""];
         await Assert.That(list.Select(static entry => entry.Mark)).IsEquivalentTo(marks, CollectionOrdering.Matching);
-        await Assert.That(list.Select(static entry => entry.Swatch)).IsEquivalentTo(neutral, CollectionOrdering.Matching);
+        await Assert.That(list.Select(static entry => entry.Swatch)).IsEquivalentTo(neutral, CollectionOrdering
+            .Matching);
     }
 
     #endregion
@@ -247,7 +271,8 @@ public sealed class WidgetChooserTests : JourneyTest
     /// <summary>One entry of the chooser's list as the person sees it.</summary>
     /// <param name="Id">The widget id.</param>
     /// <param name="Title">The title.</param>
-    /// <param name="Swatch">The palette class of the colour mark (<c>ni-swatch-c3</c>), empty for the neutral swatch.</param>
+    /// <param name="Swatch">The palette class of the colour mark (<c>ni-swatch-c3</c>), empty for the neutral
+    /// swatch.</param>
     /// <param name="Colour">The computed background of the colour mark.</param>
     /// <param name="Shown">Whether the entry carries the shown mark.</param>
     /// <param name="Mark">The text of the detached mark, empty without one.</param>
@@ -269,7 +294,8 @@ public sealed class WidgetChooserTests : JourneyTest
                     mark ? mark.textContent : ''];
             })
             """);
-        return [.. rows.Select(static row => new Entry(long.Parse(row[0], CultureInfo.InvariantCulture), row[1], row[2], row[3], row[4] == "true", row[5]))];
+        return [.. rows.Select(static row => new Entry(long.Parse(row[0], CultureInfo.InvariantCulture), row[1], row[2],
+            row[3], row[4] == "true", row[5]))];
     }
 
     /// <summary>The drawing of the chooser's icon.</summary>

@@ -1,21 +1,30 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using FieldInfo = NetworkInspector.Core.Infos.FieldInfo;
 
 namespace NetworkInspector.Plugins.Registry;
 
 /// <summary>
-/// Wraps the probe <see cref="IStackBuilder"/> that the registry uses to try a plugin's stack contributions at load time and
-/// records what the contribution registered (protocols, heuristic parsers, post-parsers, reassembly configurations, and — by
-/// diffing — settings) as named contributions of the plugin. Every other member forwards to the wrapped builder unchanged.
+/// Wraps the probe <see cref="IStackBuilder"/> that the registry uses to try a plugin's stack contributions at load
+/// time and
+/// records what the contribution registered (protocols, heuristic parsers, post-parsers, reassembly configurations, and
+/// — by
+/// diffing — settings) as named contributions of the plugin. Every other member forwards to the wrapped builder
+/// unchanged.
 /// <para>
-/// Why a wrapper: the plugin page lists what each plugin contributed, and the Core builder does not say which plugin called
-/// it. Giving each plugin's contribution its own wrapper over the shared probe builder attributes every registration to the
-/// plugin that made it without any change to Core. The wrapper implements the whole <see cref="IStackBuilder"/> by hand, so a
-/// required member added to the interface must be forwarded. Optional declarations also forward so probe behavior matches replay.
+/// Why a wrapper: the plugin page lists what each plugin contributed, and the Core builder does not say which plugin
+/// called
+/// it. Giving each plugin's contribution its own wrapper over the shared probe builder attributes every registration to
+/// the
+/// plugin that made it without any change to Core. The wrapper implements the whole <see cref="IStackBuilder"/> by
+/// hand, so a
+/// required member added to the interface must be forwarded. Optional declarations also forward so probe behavior
+/// matches replay.
 /// </para>
 /// <para>
-/// Thread safety: not thread-safe. It lives on the loading thread; a deferred callback (<c>WhenProtocolRegistered</c>) that
+/// Thread safety: not thread-safe. It lives on the loading thread; a deferred callback (<c>WhenProtocolRegistered</c>)
+/// that
 /// keeps this wrapper fires on the loading thread while another plugin is probed, and then records for the plugin that
 /// registered the callback.
 /// </para>
@@ -28,7 +37,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
 
     private readonly ContributionRecorder _Recorder;
 
-    // Names of the settings that existed before this contribution ran; the registrar is a ref struct and cannot be wrapped,
+    // Names of the settings that existed before this contribution ran; the registrar is a ref struct and cannot be
+    // wrapped,
     // so settings registered through it are found by comparing names afterwards. Limitation of the diff: a setting that
     // another plugin's deferred callback registers while this wrapper is alive is attributed to this plugin as well.
     private readonly HashSet<string> _SettingsBefore;
@@ -62,7 +72,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
     #region Internal API
 
     /// <summary>
-    /// Records the settings that were registered through the registrar since this wrapper was created. Call it once, after
+    /// Records the settings that were registered through the registrar since this wrapper was created. Call it once,
+    /// after
     /// the contribution returned.
     /// </summary>
     internal void RecordNewSettings()
@@ -72,7 +83,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
         {
             if (!_SettingsBefore.Contains(setting.Name))
             {
-                _Recorder.Record(NetworkInspectorContributionKinds.Setting, setting.Name, setting.Description ?? setting.UiName);
+                _Recorder.Record(NetworkInspectorContributionKinds.Setting, setting.Name, setting.Description ?? setting
+                    .UiName);
             }
         }
     }
@@ -84,21 +96,26 @@ internal sealed class RecordingStackBuilder : IStackBuilder
     /// <inheritdoc/>
     public ProtocolId RegisterProtocol(IProtocol protocol)
     {
-        // Forward first: a registration that the core builder rejects (duplicate name, invalid name) throws before anything is
-        // recorded, so a failed registration leaves no entry. The description falls back to the UI name because an entry
+        // Forward first: a registration that the core builder rejects (duplicate name, invalid name) throws before
+        // anything is
+        // recorded, so a failed registration leaves no entry. The description falls back to the UI name because an
+        // entry
         // must have a text.
         ProtocolId id = _Inner.RegisterProtocol(protocol);
-        _Recorder.Record(NetworkInspectorContributionKinds.Protocol, protocol.Name, protocol.Description ?? protocol.UiName);
+        _Recorder.Record(NetworkInspectorContributionKinds.Protocol, protocol.Name, protocol.Description ?? protocol
+            .UiName);
         return id;
     }
 
     /// <inheritdoc/>
-    public ProtocolId RegisterProtocol<TProtocol>(TProtocol protocol, Action<IStackBuilder, ProtocolId, TProtocol> callback)
+    public ProtocolId RegisterProtocol<TProtocol>(TProtocol protocol, Action<IStackBuilder, ProtocolId,
+        TProtocol> callback)
         where TProtocol : IProtocol
     {
         ArgumentNullException.ThrowIfNull(callback);
 
-        // Same semantics as the Core builder — register, then call back — but the callback gets this recording wrapper, so
+        // Same semantics as the Core builder — register, then call back — but the callback gets this recording wrapper,
+        // so
         // protocols that the callback registers are recorded too.
         ProtocolId id = RegisterProtocol(protocol);
         callback(this, id, protocol);
@@ -125,7 +142,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
     /// <inheritdoc/>
     public void RegisterStreamReassemblyConfig(ProtocolId protocolId, StreamReassemblyConfig config)
     {
-        // Like a post-parser, a reassembly configuration is listed under its protocol; it has no description of its own.
+        // Like a post-parser, a reassembly configuration is listed under its protocol; it has no description of its
+        // own.
         _Inner.RegisterStreamReassemblyConfig(protocolId, config);
         string name = _Inner.GetProtocol(protocolId)?.Name ?? protocolId.ToString();
         _Recorder.Record(NetworkInspectorContributionKinds.Reassembly, name, "Stream reassembly configuration");
@@ -135,31 +153,39 @@ internal sealed class RecordingStackBuilder : IStackBuilder
 
     #region Forwarded registration members
 
-    // These registrations have no contribution kind of their own (fields, tables, index groups, and aliases belong to the
-    // protocol that is recorded), so they only forward. The deferred WhenXRegistered callbacks also forward unchanged: a
-    // callback keeps whatever builder the plugin captured (this wrapper), which is what attributes its later registrations.
+    // These registrations have no contribution kind of their own (fields, tables, index groups, and aliases belong to
+    // the
+    // protocol that is recorded), so they only forward. The deferred WhenXRegistered callbacks also forward unchanged:
+    // a
+    // callback keeps whatever builder the plugin captured (this wrapper), which is what attributes its later
+    // registrations.
 
     /// <inheritdoc/>
-    public void DeclareProtocolLocalLazyContainer(FieldId containerId) => _Inner.DeclareProtocolLocalLazyContainer(containerId);
+    public void DeclareProtocolLocalLazyContainer(FieldId containerId) => _Inner.DeclareProtocolLocalLazyContainer(
+        containerId);
 
     /// <inheritdoc/>
-    public FieldId RegisterField(ProtocolId protocolId, string name, string uiName, FieldType fieldType, string? description = null) =>
+    public FieldId RegisterField(ProtocolId protocolId, string name, string uiName, FieldType fieldType,
+        string? description = null) =>
         _Inner.RegisterField(protocolId, name, uiName, fieldType, description);
 
     /// <inheritdoc/>
-    public FieldId RegisterFieldInGroup(ProtocolId protocolId, string name, string uiName, FieldType fieldType, string indexGroup,
+    public FieldId RegisterFieldInGroup(ProtocolId protocolId, string name, string uiName, FieldType fieldType,
+        string indexGroup,
         string? description = null) =>
         _Inner.RegisterFieldInGroup(protocolId, name, uiName, fieldType, indexGroup, description);
 
     /// <inheritdoc/>
-    public FieldAliasGroupId RegisterFieldAliasGroup(ProtocolId protocolId, string name, string? description, FieldId[] fieldIds) =>
+    public FieldAliasGroupId RegisterFieldAliasGroup(ProtocolId protocolId, string name, string? description,
+        FieldId[] fieldIds) =>
         _Inner.RegisterFieldAliasGroup(protocolId, name, description, fieldIds);
 
     /// <inheritdoc/>
     public IndexGroupId GetOrCreateIndexGroup(string name) => _Inner.GetOrCreateIndexGroup(name);
 
     /// <inheritdoc/>
-    public ProtocolTableId RegisterProtocolTable(string name, string uiName, ProtocolTableKeyType keyType, string? description = null) =>
+    public ProtocolTableId RegisterProtocolTable(string name, string uiName, ProtocolTableKeyType keyType,
+        string? description = null) =>
         _Inner.RegisterProtocolTable(name, uiName, keyType, description);
 
     /// <inheritdoc/>
@@ -203,7 +229,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
         _Inner.RegisterParserInAnyTableByName(tableName, protocolId);
 
     /// <inheritdoc/>
-    public HeuristicProtocolTableId RegisterHeuristicProtocolTable(ProtocolId owningProtocolId, string name, string uiName,
+    public HeuristicProtocolTableId RegisterHeuristicProtocolTable(ProtocolId owningProtocolId, string name,
+        string uiName,
         string? description = null) =>
         _Inner.RegisterHeuristicProtocolTable(owningProtocolId, name, uiName, description);
 
@@ -211,10 +238,12 @@ internal sealed class RecordingStackBuilder : IStackBuilder
     public SettingsRegistrar SettingsRegistrar => _Inner.SettingsRegistrar;
 
     /// <inheritdoc/>
-    public void WhenProtocolRegistered(string name, Action<ProtocolId> callback) => _Inner.WhenProtocolRegistered(name, callback);
+    public void WhenProtocolRegistered(string name, Action<ProtocolId> callback) => _Inner.WhenProtocolRegistered(name,
+        callback);
 
     /// <inheritdoc/>
-    public void WhenFieldRegistered(string name, Action<FieldId> callback) => _Inner.WhenFieldRegistered(name, callback);
+    public void WhenFieldRegistered(string name, Action<FieldId> callback) => _Inner.WhenFieldRegistered(name,
+        callback);
 
     /// <inheritdoc/>
     public void WhenProtocolTableRegistered(string name, Action<ProtocolTableId> callback) =>
@@ -224,7 +253,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
 
     #region Forwarded lookup members
 
-    // Read-only access to the probe stack: plugins may look up what earlier plugins registered, exactly as on a real stack.
+    // Read-only access to the probe stack: plugins may look up what earlier plugins registered, exactly as on a real
+    // stack.
 
     /// <inheritdoc/>
     public ReadOnlyMemory<BuildDiagnostic> BuildDiagnostics => _Inner.BuildDiagnostics;
@@ -309,7 +339,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
         _Inner.GetHeuristicProtocolTableInfo(id);
 
     /// <inheritdoc/>
-    public HeuristicProtocolTableId? GetHeuristicProtocolTableId(string name) => _Inner.GetHeuristicProtocolTableId(name);
+    public HeuristicProtocolTableId? GetHeuristicProtocolTableId(string name) => _Inner.GetHeuristicProtocolTableId(
+        name);
 
     /// <inheritdoc/>
     public ReadOnlyMemory<HeuristicProtocolTableInfo> HeuristicProtocolTableInfos => _Inner.HeuristicProtocolTableInfos;
@@ -321,7 +352,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
     public ReadOnlySettingsManagerView Settings => _Inner.Settings;
 
     /// <inheritdoc/>
-    public StreamReassemblyConfig? GetStreamReassemblyConfig(ProtocolId protocolId) => _Inner.GetStreamReassemblyConfig(protocolId);
+    public StreamReassemblyConfig? GetStreamReassemblyConfig(ProtocolId protocolId) => _Inner.GetStreamReassemblyConfig(
+        protocolId);
 
     /// <inheritdoc/>
     public ReadOnlySpan<ProtocolId> GetProtocolsFromU64ProtocolTable(ProtocolTableId tableId, ulong key) =>
@@ -344,7 +376,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
         _Inner.GetProtocolsFromAnyProtocolTable(tableId);
 
     /// <inheritdoc/>
-    public bool TryMatchHeuristic(HeuristicProtocolTableId tableId, ReadOnlyMemory<byte> data, out ProtocolId protocolId) =>
+    public bool TryMatchHeuristic(HeuristicProtocolTableId tableId, ReadOnlyMemory<byte> data,
+        out ProtocolId protocolId) =>
         _Inner.TryMatchHeuristic(tableId, data, out protocolId);
 
     /// <inheritdoc/>
@@ -355,11 +388,13 @@ internal sealed class RecordingStackBuilder : IStackBuilder
         _Inner.GetU64TableEntries(tableId);
 
     /// <inheritdoc/>
-    public IEnumerable<KeyValuePair<string, ReadOnlyMemory<ProtocolId>>>? GetStringTableEntries(ProtocolTableId tableId) =>
+    public IEnumerable<KeyValuePair<string, ReadOnlyMemory<ProtocolId>>>? GetStringTableEntries(
+        ProtocolTableId tableId) =>
         _Inner.GetStringTableEntries(tableId);
 
     /// <inheritdoc/>
-    public IEnumerable<KeyValuePair<BytesKey, ReadOnlyMemory<ProtocolId>>>? GetBytesTableEntries(ProtocolTableId tableId) =>
+    public IEnumerable<KeyValuePair<BytesKey, ReadOnlyMemory<ProtocolId>>>? GetBytesTableEntries(
+        ProtocolTableId tableId) =>
         _Inner.GetBytesTableEntries(tableId);
 
     /// <inheritdoc/>
@@ -367,7 +402,8 @@ internal sealed class RecordingStackBuilder : IStackBuilder
         _Inner.GetBoolTableEntries(tableId);
 
     /// <inheritdoc/>
-    public ReadOnlyMemory<ProtocolId>? GetAnyTableProtocolIds(ProtocolTableId tableId) => _Inner.GetAnyTableProtocolIds(tableId);
+    public ReadOnlyMemory<ProtocolId>? GetAnyTableProtocolIds(ProtocolTableId tableId) => _Inner.GetAnyTableProtocolIds(
+        tableId);
 
     #endregion
 }

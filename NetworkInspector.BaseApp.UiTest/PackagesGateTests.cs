@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest;
 
 /// <summary>The packed base works in an empty project.</summary>
 /// <remarks>Release gate: restores and builds a new project from the packed packages; never in the default run.
-/// Sync: NetworkInspector.BaseApp/README.md § Quickstart (the project file, <c>Program.cs</c>, and <c>HelloPage.razor</c> are the
+/// Sync: NetworkInspector.BaseApp/README.md § Quickstart (the project file, <c>Program.cs</c>, and
+/// <c>HelloPage.razor</c> are the
 /// constants below; a change is made in both).</remarks>
 [Explicit]
 [Property("Gate", "release")]
@@ -56,7 +58,8 @@ public sealed class PackagesGateTests : JourneyTest
     /// <summary>The page of the README quickstart.</summary>
     private const string _HelloPage = "<p>Hello</p>\n";
 
-    /// <summary>Runs <c>dotnet</c> in a folder; one argument per entry, no shell; the child loses the MSBuild variables of this
+    /// <summary>Runs <c>dotnet</c> in a folder; one argument per entry, no shell; the child loses the MSBuild variables
+    /// of this
     /// process, so it runs a clean SDK build.</summary>
     /// <param name="folder">The working folder.</param>
     /// <param name="arguments">The arguments.</param>
@@ -94,7 +97,8 @@ public sealed class PackagesGateTests : JourneyTest
         string folder = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(folder, "NetworkInspector.slnx")))
         {
-            folder = Path.GetDirectoryName(folder.TrimEnd(Path.DirectorySeparatorChar)) ?? throw new InvalidOperationException("No repository root.");
+            folder = Path.GetDirectoryName(folder.TrimEnd(Path.DirectorySeparatorChar))
+                ?? throw new InvalidOperationException("No repository root.");
         }
 
         return folder;
@@ -104,7 +108,8 @@ public sealed class PackagesGateTests : JourneyTest
     public async Task EmptyProjectFromPackagesShowsShell()
     {
         // The release folder of this build's version (the repository builds every project with one version).
-        string version = typeof(PackagesGateTests).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion
+        string version = typeof(PackagesGateTests).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+            .InformationalVersion
             .Split('+')[0];
         string release = Path.Combine(_RepositoryRoot(), "artifacts", version);
         if (!File.Exists(Path.Combine(release, Invariant($"NetworkInspector.BaseApp.{version}.nupkg"))))
@@ -113,7 +118,8 @@ public sealed class PackagesGateTests : JourneyTest
         }
 
         // An empty project outside the repository (no Directory.*.props applies) from the README quickstart.
-        // The project in its own folder; the private packages folder beside it, because the Web SDK takes every file below the
+        // The project in its own folder; the private packages folder beside it, because the Web SDK takes every file
+        // below the
         // project folder as content of the project.
         string temp = TestRunTemp.CreateFolder("ni-empty-app-").FullName;
         string empty = Path.Combine(temp, "app");
@@ -121,7 +127,8 @@ public sealed class PackagesGateTests : JourneyTest
         try
         {
             (int created, string createOutput) = await _DotnetAsync(empty, "new", "web", "-n", "Empty.Application", "-o", empty);
-            await File.WriteAllTextAsync(Path.Combine(empty, "Empty.Application.csproj"), _ProjectFile.Replace("{V}", version, StringComparison.Ordinal));
+            await File.WriteAllTextAsync(Path.Combine(empty, "Empty.Application.csproj"), _ProjectFile.Replace("{V}", version, StringComparison
+                .Ordinal));
             await File.WriteAllTextAsync(Path.Combine(empty, "Program.cs"), _Program);
             await File.WriteAllTextAsync(Path.Combine(empty, "HelloPage.razor"), _HelloPage);
 
@@ -154,7 +161,8 @@ public sealed class PackagesGateTests : JourneyTest
             {
                 string? line;
                 Uri? address = null;
-                while (address is null && (line = await app.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60))) is not null)
+                while (address is null && (line = await app.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan
+                    .FromSeconds(60))) is not null)
                 {
                     if (line.Contains("http://127.0.0.1:", StringComparison.Ordinal))
                     {

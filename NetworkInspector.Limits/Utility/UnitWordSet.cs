@@ -1,20 +1,29 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Utility;
 
 /// <summary>
-/// The words a unit accepts after a number, smallest first, built from composable parts: a base word, the binary or decimal
-/// prefix ladder, or single words added with <see cref="With"/>. Immutable and thread-safe; every builder returns a new set.
+/// The words a unit accepts after a number, smallest first, built from composable parts: a base word, the binary or
+/// decimal
+/// prefix ladder, or single words added with <see cref="With"/>. Immutable and thread-safe; every builder returns a new
+/// set.
 /// </summary>
 /// <remarks>
 /// <c>UnitWordSet.Binary("B")</c> gives <c>B KiB MiB GiB TiB</c>; <c>UnitWordSet.Decimal("bit/s")</c> gives
-/// <c>bit/s kbit/s Mbit/s Gbit/s Tbit/s</c>; <c>UnitWordSet.Of("ms").With("s", 1000)</c> gives two words. A set is data of a
+/// <c>bit/s kbit/s Mbit/s Gbit/s Tbit/s</c>; <c>UnitWordSet.Of("ms").With("s", 1000)</c> gives two words. A set is data
+/// of a
 /// <see cref="TableUnit"/>; the core of the library never uses it.
-/// <para>Words compare ignoring case, so <c>Mbit/s</c> and <c>mbit/s</c> are the same word of a decimal set. A prefix whose
-/// case matters (milli against mega) cannot be told apart by a parser that ignores case; declare such a unit with words of its own.</para>
-/// <para>Security: the word alphabet (ASCII letters, <c>%</c>, <c>/</c>) keeps a word from being confused with the digits, the
-/// <c>_</c> separator, the sign, or the fraction point, which the parser decides before it reads a word. A word that starts
-/// with <c>e</c> would read as an exponent first and could never be written, so it is refused at the declaration.</para>
+/// <para>Words compare ignoring case, so <c>Mbit/s</c> and <c>mbit/s</c> are the same word of a decimal set. A prefix
+/// whose
+/// case matters (milli against mega) cannot be told apart by a parser that ignores case; declare such a unit with words
+/// of its own.</para>
+/// <para>Security: the word alphabet (ASCII letters, <c>%</c>, <c>/</c>) keeps a word from being confused with the
+/// digits, the
+/// <c>_</c> separator, the sign, or the fraction point, which the parser decides before it reads a word. A word that
+/// starts
+/// with <c>e</c> would read as an exponent first and could never be written, so it is refused at the
+/// declaration.</para>
 /// <para>Cost: a declaration allocates once; a set is a small array that the parser scans linearly.</para>
 /// </remarks>
 /// <seealso cref="TableUnit"/>
@@ -26,7 +35,8 @@ public sealed class UnitWordSet
     /// <summary>The longest word; <c>Mbit/s</c> and <c>kframes</c> fit with room.</summary>
     private const int _MaxWordLength = 16;
 
-    /// <summary>The reason a decimal spelling of a binary unit is refused; the replacement follows it in the message.</summary>
+    /// <summary>The reason a decimal spelling of a binary unit is refused; the replacement follows it in the
+    /// message.</summary>
     internal const string DecimalRefusedReason = "is a decimal unit and is not accepted";
 
     /// <summary>The accepted words, smallest first.</summary>
@@ -66,13 +76,16 @@ public sealed class UnitWordSet
     /// <exception cref="ArgumentException">The word breaks a rule of <see cref="With"/>.</exception>
     public static UnitWordSet Of(string baseWord) => None.With(baseWord, 1);
 
-    /// <summary>The binary ladder: the base word and the words with the prefixes <c>Ki Mi Gi Ti</c> (factors 2^10 to 2^40).</summary>
+    /// <summary>The binary ladder: the base word and the words with the prefixes <c>Ki Mi Gi Ti</c> (factors 2^10 to
+    /// 2^40).</summary>
     /// <param name="baseWord">The base word, for example <c>B</c>.</param>
     /// <returns>
-    /// The new set. The decimal spellings (<c>K</c>, <c>M</c>, <c>G</c>, <c>T</c> before the base word) are refused with the
+    /// The new set. The decimal spellings (<c>K</c>, <c>M</c>, <c>G</c>, <c>T</c> before the base word) are refused
+    /// with the
     /// binary word to write instead.
     /// </returns>
-    /// <exception cref="ArgumentException">The base word or a derived word breaks a rule of <see cref="With"/>.</exception>
+    /// <exception cref="ArgumentException">The base word or a derived word breaks a rule of
+    /// <see cref="With"/>.</exception>
     public static UnitWordSet Binary(string baseWord)
     {
         string[] prefixes = ["Ki", "Mi", "Gi", "Ti"];
@@ -90,10 +103,12 @@ public sealed class UnitWordSet
         return new UnitWordSet(set._Words, refused);
     }
 
-    /// <summary>The decimal ladder: the base word and the words with the prefixes <c>k M G T</c> (factors 10^3 to 10^12).</summary>
+    /// <summary>The decimal ladder: the base word and the words with the prefixes <c>k M G T</c> (factors 10^3 to
+    /// 10^12).</summary>
     /// <param name="baseWord">The base word, for example <c>bit/s</c>.</param>
     /// <returns>The new set.</returns>
-    /// <exception cref="ArgumentException">The base word or a derived word breaks a rule of <see cref="With"/>.</exception>
+    /// <exception cref="ArgumentException">The base word or a derived word breaks a rule of
+    /// <see cref="With"/>.</exception>
     public static UnitWordSet Decimal(string baseWord)
     {
         string[] prefixes = ["k", "M", "G", "T"];
@@ -110,10 +125,13 @@ public sealed class UnitWordSet
     }
 
     /// <summary>Adds a word that is larger than every word of the set.</summary>
-    /// <param name="word">One to 16 ASCII letters, %, or /; cannot start with e or match an accepted or reserved spelling ignoring case.</param>
-    /// <param name="factor">Base units per word; above the factor of the last word; exactly 1 for the first word of a set.</param>
+    /// <param name="word">One to 16 ASCII letters, %, or /; cannot start with e or match an accepted or reserved
+    /// spelling ignoring case.</param>
+    /// <param name="factor">Base units per word; above the factor of the last word; exactly 1 for the first word of a
+    /// set.</param>
     /// <returns>A new set; this set is unchanged.</returns>
-    /// <exception cref="ArgumentException">The word or its factor breaks a rule; the message names the word.</exception>
+    /// <exception cref="ArgumentException">The word or its factor breaks a rule; the message names the
+    /// word.</exception>
     public UnitWordSet With(string word, long factor)
     {
         ArgumentNullException.ThrowIfNull(word);
@@ -166,7 +184,8 @@ public sealed class UnitWordSet
             }
         }
 
-        // Security: the parser refuses a number followed by 'e' as an exponent before it reads a word, so a word that starts
+        // Security: the parser refuses a number followed by 'e' as an exponent before it reads a word, so a word that
+        // starts
         // with 'e' could never be written; declaring one is a bug of the unit.
         if (word[0] is 'e' or 'E')
         {
@@ -178,7 +197,8 @@ public sealed class UnitWordSet
             throw _Invalid(word, "the factor is below 1");
         }
 
-        // The first word is the base unit; every later factor is larger, so formatting finds the largest exact word by scanning back.
+        // The first word is the base unit; every later factor is larger, so formatting finds the largest exact word by
+        // scanning back.
         if (_Words.Length == 0 && factor != 1)
         {
             throw _Invalid(word, "the first word is the base unit and has the factor 1");

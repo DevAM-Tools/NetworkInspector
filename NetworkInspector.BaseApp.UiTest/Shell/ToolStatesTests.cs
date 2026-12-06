@@ -1,14 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using DashboardJourneys = NetworkInspector.BaseApp.UiTest.Dashboard.DashboardJourneys;
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The states of declared tools: a disabled tool gives its reason and runs nothing, and a toggle carries its pressed state,
+/// <summary>The states of declared tools: a disabled tool gives its reason and runs nothing, and a toggle carries its
+/// pressed state,
 /// its tooltip names that state and what a click does, and a click changes what it names.</summary>
-/// <remarks>Sync: the data-* hooks of NetworkInspector.BaseApp/Components/Shared/ToolRow.razor (data-tool), the adding-rows tool of
-/// samples/Sample.Application/Lists/ListsPage.razor.cs (id lists-adding, its two tooltips), and the counter widget's tools of
-/// samples/Sample.Application/Widgets/CounterWidget.razor.cs (id counter-widget-reset, its tooltip and reason).</remarks>
+/// <remarks>
+/// Sync: the data-* hooks of NetworkInspector.BaseApp/Components/Shared/ToolRow.razor (data-tool), the adding-rows
+/// tool of
+/// samples/Sample.Application/Lists/ListsPage.razor.cs (id lists-adding, its two tooltips), and the counter widget's
+/// tools of
+/// samples/Sample.Application/Widgets/CounterWidget.razor.cs (id counter-widget-reset, its tooltip and
+/// reason).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class ToolStatesTests : JourneyTest
 {
@@ -80,11 +86,13 @@ public sealed class ToolStatesTests : JourneyTest
         string? reason = await reset.GetAttributeAsync("data-tip");
         await reset.HoverAsync();
         await Assertions.Expect(Page.Locator("#ni-tip")).ToHaveTextAsync("Already 0");
-        await reset.ClickAsync(new() { Force = true }); // Force: Playwright refuses to click an element with aria-disabled.
+        await reset.ClickAsync(new() { Force =
+            true }); // Force: Playwright refuses to click an element with aria-disabled.
         await reset.FocusAsync();
         await Page.Keyboard.PressAsync("Enter");
 
-        // Add one: once its state command is in the log, a Reset the click or Enter had run would be there too; Reset is enabled now
+        // Add one: once its state command is in the log, a Reset the click or Enter had run would be there too; Reset
+        // is enabled now
         // with the action as tooltip.
         await counter.Locator("[data-test=counter-widget-add]").ClickAsync();
         await Assertions.Expect(value).ToHaveTextAsync("Counter 1");

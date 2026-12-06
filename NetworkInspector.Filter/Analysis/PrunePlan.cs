@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Analysis;
 
@@ -26,7 +27,8 @@ internal sealed class PrunePlan
 {
     #region Types
 
-    /// <summary>Node discriminant of the flattened tree; replaces a type switch over the class hierarchy per packet.</summary>
+    /// <summary>Node discriminant of the flattened tree; replaces a type switch over the class hierarchy per
+    /// packet.</summary>
     private enum NodeKind : byte
     {
         Leaf = 0,
@@ -57,7 +59,8 @@ internal sealed class PrunePlan
     }
 
     /// <summary>
-    /// Growable buffers of one resolution run. Resolution allocates freely because it runs once per index; the result is
+    /// Growable buffers of one resolution run. Resolution allocates freely because it runs once per index; the result
+    /// is
     /// copied into exact-size arrays (the <see cref="Resolution"/>) so the per-packet path touches only flat arrays.
     /// </summary>
     private sealed class Builder
@@ -96,7 +99,8 @@ internal sealed class PrunePlan
     private WeakReference<Resolution>? _LastResolution;
 
     /// <summary>
-    /// Stored for an index that cannot prune, so that outcome is cached too (the table holds no null values). Its root is
+    /// Stored for an index that cannot prune, so that outcome is cached too (the table holds no null values). Its root
+    /// is
     /// negative; no real resolution has one.
     /// </summary>
     private static readonly Resolution _Unresolvable = new([], [], [], -1);
@@ -107,7 +111,8 @@ internal sealed class PrunePlan
 
     private PrunePlan(DependencyNode root) => _Root = root;
 
-    /// <summary>Returns a plan for <paramref name="root"/>, or null when the tree can never prune (a lone unknown node).</summary>
+    /// <summary>Returns a plan for <paramref name="root"/>, or null when the tree can never prune (a lone unknown
+    /// node).</summary>
     internal static PrunePlan? Create(DependencyNode root)
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -163,8 +168,10 @@ internal sealed class PrunePlan
         return true;
     }
 
-    /// <summary>Queries a changing reader without retaining views or allocating a resolution. Null means unresolved.</summary>
-    private static bool? _EvaluateCurrent<TIndex>(DependencyNode node, TIndex index, uint id) where TIndex : IPacketIndexReader
+    /// <summary>Queries a changing reader without retaining views or allocating a resolution. Null means
+    /// unresolved.</summary>
+    private static bool? _EvaluateCurrent<TIndex>(DependencyNode node, TIndex index, uint id)
+        where TIndex : IPacketIndexReader
     {
         if (node is DependencyLeaf leaf)
         {
@@ -245,7 +252,8 @@ internal sealed class PrunePlan
             return cached;
         }
 
-        // Slow path: a new index (or one whose handles were cleared). The table keeps the resolution alive for as long as
+        // Slow path: a new index (or one whose handles were cleared). The table keeps the resolution alive for as long
+        // as
         // the index lives, so switching back and forth between two live indexes resolves each only once.
         if (!_Resolutions.TryGetValue(concrete, out Resolution? resolution))
         {
@@ -269,7 +277,8 @@ internal sealed class PrunePlan
         return resolution;
     }
 
-    /// <summary>Short-circuit evaluation; recursion depth is the dependency depth (bounded by the parser's nesting limit).</summary>
+    /// <summary>Short-circuit evaluation; recursion depth is the dependency depth (bounded by the parser's nesting
+    /// limit).</summary>
     private static bool _Evaluate(Resolution resolution, int nodeIndex, uint packetId)
     {
         Node node = resolution.Nodes[nodeIndex];
@@ -342,7 +351,8 @@ internal sealed class PrunePlan
         return new Resolution([.. builder.Nodes], [.. builder.Children], [.. builder.Bitmaps], root);
     }
 
-    /// <summary>Appends the resolved form of <paramref name="node"/> and returns its node index, or -1 when unresolved.</summary>
+    /// <summary>Appends the resolved form of <paramref name="node"/> and returns its node index, or -1 when
+    /// unresolved.</summary>
     private static int _ResolveNode<TIndex>(DependencyNode node, TIndex index, Builder builder)
         where TIndex : IPacketIndexReader
     {
@@ -353,7 +363,8 @@ internal sealed class PrunePlan
 
             case DependencyAll all:
             {
-                // Conjunction: unresolved children are dropped; nothing resolved means unresolved; one child stands alone.
+                // Conjunction: unresolved children are dropped; nothing resolved means unresolved; one child stands
+                // alone.
                 int[] resolved = new int[all.Children.Length];
                 int count = 0;
                 foreach (DependencyNode child in all.Children)
@@ -402,7 +413,8 @@ internal sealed class PrunePlan
     }
 
     /// <summary>
-    /// Resolves a symbol to a leaf holding one bitmap (protocol or field group) or one per member field (alias): the leaf
+    /// Resolves a symbol to a leaf holding one bitmap (protocol or field group) or one per member field (alias): the
+    /// leaf
     /// holds when any of them contains the packet id. Mirrors <see cref="CandidateBitmapBuilder"/>; a missing bitmap
     /// means the index cannot tell, so the leaf is unresolved rather than empty.
     /// </summary>
@@ -441,7 +453,8 @@ internal sealed class PrunePlan
         {
             if (!index.TryGetFieldBitmap(fieldId, out ReadOnlyRoaringBitmap field))
             {
-                // Roll back the members added so far; the leaf node is not created, so they would be unreachable garbage.
+                // Roll back the members added so far; the leaf node is not created, so they would be unreachable
+                // garbage.
                 bitmaps.RemoveRange(start, bitmaps.Count - start);
                 return -1;
             }
@@ -452,7 +465,8 @@ internal sealed class PrunePlan
         return _AddNode(new Node(NodeKind.Leaf, start, symbol.Fields.Length), builder);
     }
 
-    /// <summary>Appends an All/Any node whose children are the first <paramref name="count"/> entries of <paramref name="children"/>.</summary>
+    /// <summary>Appends an All/Any node whose children are the first <paramref name="count"/> entries of
+    /// <paramref name="children"/>.</summary>
     private static int _AddParent(NodeKind kind, int[] children, int count, Builder builder)
     {
         int start = builder.Children.Count;

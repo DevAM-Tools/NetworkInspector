@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
-/// <summary>The command journal in a whole composition: off by default, switched by <c>settings.set</c>, and its line limit.</summary>
+/// <summary>The command journal in a whole composition: off by default, switched by <c>settings.set</c>, and its line
+/// limit.</summary>
 [Category("Slow")] // Slow by design: every test composes the whole core over a temporary settings folder.
 public sealed class CommandJournalCompositionTests
 {
@@ -11,14 +13,17 @@ public sealed class CommandJournalCompositionTests
     /// <param name="commands">The fixture commands.</param>
     /// <param name="overrides">The run overrides.</param>
     /// <returns>The composition.</returns>
-    internal static async Task<CoreComposition> OpenAsync(string folder, TestCommands commands, IReadOnlyList<RunOverride>? overrides = null)
+    internal static async Task<CoreComposition> OpenAsync(string folder, TestCommands commands,
+        IReadOnlyList<RunOverride>? overrides = null)
     {
-        CoreComposition core = await TestComposition.BuildAsync(folder, builder => commands.RegisterBase(builder.Commands), overrides: overrides);
+        CoreComposition core = await TestComposition.BuildAsync(folder, builder => commands.RegisterBase(builder
+            .Commands), overrides: overrides);
         await TestComposition.AcceptAndLoadAsync(core);
         return core;
     }
 
-    /// <summary>A journal line of <c>profiles.create</c> whose content (without its end) has exactly <paramref name="bytes"/> bytes.</summary>
+    /// <summary>A journal line of <c>profiles.create</c> whose content (without its end) has exactly
+    /// <paramref name="bytes"/> bytes.</summary>
     /// <param name="bytes">The content size.</param>
     /// <returns>The line with its end.</returns>
     private static byte[] _CreateLine(int bytes)
@@ -45,7 +50,8 @@ public sealed class CommandJournalCompositionTests
 
             // On through settings.set: ok changes only, never reads or refusals.
             JsonCommandAnswer set = await core.Commands.Run("settings.set",
-                NetworkInspector.BaseApp.Core.Tests.Commands.Base.SettingsCommandTests.SetJson("application", BaseSettings.CommandsJournalEnabled, "true"));
+                NetworkInspector.BaseApp.Core.Tests.Commands.Base.SettingsCommandTests.SetJson("application", BaseSettings
+                    .CommandsJournalEnabled, "true"));
             await Assert.That(set.Ok).IsTrue();
             await Assert.That((await core.Commands.Run("settings.apply", "{\"scope\":\"application\"}")).Ok).IsTrue();
             _ = await core.Commands.Run("sample.counter.add", "{\"amount\":1}");
@@ -75,7 +81,8 @@ public sealed class CommandJournalCompositionTests
     {
         using TempFolder folder = new();
         TestCommands commands = new();
-        await using CoreComposition core = await OpenAsync(folder.Path, commands, [new RunOverride(BaseAppLimits.CommandsJournalLineSize.Key, "1 KiB")]);
+        await using CoreComposition core = await OpenAsync(folder.Path, commands, [new RunOverride(BaseAppLimits
+            .CommandsJournalLineSize.Key, "1 KiB")]);
 
         // At the limit: the line is read and the pipeline answers (the name is too long for a profile).
         string at = folder.Combine("at.jsonl");
@@ -116,14 +123,16 @@ public sealed class CommandLimitCompositionTests
     /// <returns>The JSON.</returns>
     private static string _CreateBody(int bytes) => "{\"name\":\"" + new string('x', bytes - 11) + "\"}";
 
-    /// <summary>A <c>profiles.create</c> body that the command log writes back with exactly <paramref name="bytes"/> bytes: the
+    /// <summary>A <c>profiles.create</c> body that the command log writes back with exactly <paramref name="bytes"/>
+    /// bytes: the
     /// log holds the typed parameters, so the optional member is part of the measured text.</summary>
     /// <param name="bytes">The size of the logged text.</param>
     /// <returns>The JSON, as the log writes it.</returns>
     private static string _LoggedCreate(int bytes)
     {
         int overhead = JsonSerializer.Serialize(new ProfileCreateParameters(string.Empty), BaseJson.Options).Length;
-        return JsonSerializer.Serialize(new ProfileCreateParameters(new string('x', bytes - overhead)), BaseJson.Options);
+        return JsonSerializer.Serialize(new ProfileCreateParameters(new string('x', bytes - overhead)), BaseJson
+            .Options);
     }
 
     [Test, Property("Card", "TEST-CMD-LIMIT-PARAMS")]
@@ -144,7 +153,8 @@ public sealed class CommandLimitCompositionTests
 
         // Off: a 2 MiB body reaches the parameter check.
         TestCommands offCommands = new();
-        await using CoreComposition unbounded = await CommandJournalCompositionTests.OpenAsync(folder.Combine("off"), offCommands,
+        await using CoreComposition unbounded = await CommandJournalCompositionTests.OpenAsync(folder.Combine("off"),
+            offCommands,
             [new RunOverride(BaseAppLimits.CommandsParametersSize.Key, "off")]);
         CommandError large = Expect.Error(await unbounded.Commands.Run("profiles.create", _CreateBody(2 * 1_024 * 1_024)));
         await Assert.That(large.Code).IsEqualTo(CommandErrorCode.InvalidParameters);
@@ -170,7 +180,8 @@ public sealed class CommandLimitCompositionTests
 
         // Off: 64 KiB are logged whole.
         TestCommands offCommands = new();
-        await using CoreComposition unbounded = await CommandJournalCompositionTests.OpenAsync(folder.Combine("off"), offCommands,
+        await using CoreComposition unbounded = await CommandJournalCompositionTests.OpenAsync(folder.Combine("off"),
+            offCommands,
             [new RunOverride(BaseAppLimits.CommandsLogEntrySize.Key, "off")]);
         string large = _LoggedCreate(64 * 1_024);
         _ = await unbounded.Commands.Run("profiles.create", large);

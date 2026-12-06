@@ -1,13 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Popups;
 
-/// <summary>The boundary around one popup view: a throwing view shows the fault sentence inside the popup, which keeps its
+/// <summary>The boundary around one popup view: a throwing view shows the fault sentence inside the popup, which keeps
+/// its
 /// close button, and becomes one Error on the Messages page; the window's circuit stays alive.</summary>
 /// <remarks>Not meant for direct use: the popup frame renders it. Security: a popup's content can come from an agent
-/// (<c>ui.popup.open</c>) or from a plugin. Threat: one bad popup ends the circuit of every window, again on each reconnect, while
-/// the popup stays in the shared UI state. Mitigation: this boundary contains every exception of the view. Rejected: relying on
-/// each view to catch its own faults. Residual risk: a view that blocks the renderer is not abandoned (in-process limit).</remarks>
+/// (<c>ui.popup.open</c>) or from a plugin. Threat: one bad popup ends the circuit of every window, again on each
+/// reconnect, while
+/// the popup stays in the shared UI state. Mitigation: this boundary contains every exception of the view. Rejected:
+/// relying on
+/// each view to catch its own faults. Residual risk: a view that blocks the renderer is not abandoned (in-process
+/// limit).</remarks>
 /// <seealso cref="PageErrorBoundary"/>
 public class PopupErrorBoundary : ErrorBoundary
 {

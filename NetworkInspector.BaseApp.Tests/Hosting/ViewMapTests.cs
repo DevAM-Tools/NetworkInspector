@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
@@ -57,6 +58,8 @@ public sealed class ViewMapTests
         }
 
         await Assert.That(refused?.Message).IsEqualTo("The popup view base.confirm exists already.");
-        await Assert.That(popups.TryGet("base.confirm", out PopupViewEntry? view) ? view.Component : null).IsEqualTo(typeof(string));
+        await Assert.That(popups.TryGet("base.confirm", out PopupViewEntry? view)
+            ? view.Component
+            : null).IsEqualTo(typeof(string));
     }
 }

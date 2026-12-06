@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>The shell's own routes: the reconnect probe and the static files of loaded plugins. Stateless; thread-safe.</summary>
+/// <summary>The shell's own routes: the reconnect probe and the static files of loaded plugins. Stateless;
+/// thread-safe.</summary>
 internal static class ShellEndpoints
 {
-    /// <summary>The sentence of a plugin file requested before acceptance. Sync: the pipeline's LicenseNotAccepted sentence.</summary>
+    /// <summary>
+    /// The sentence of a plugin file requested before acceptance. Sync: the pipeline's LicenseNotAccepted sentence.
+    /// </summary>
     private const string _NotAccepted = "Licenses are not accepted: read them with license.read, accept with license.accept, then retry.";
 
     /// <summary>The content types of plugin files by extension.</summary>
@@ -15,11 +19,15 @@ internal static class ShellEndpoints
     /// <param name="endpoints">The route builder.</param>
     /// <param name="composition">The composition (gate and plugins).</param>
     /// <remarks>Both run behind the loopback guard and the access gate like every request.
-    /// <para>Security (plugin files): threat — plugin script reaches the browser before the user accepted its licenses, and path
+    /// <para>Security (plugin files): threat — plugin script reaches the browser before the user accepted its licenses,
+    /// and path
     /// traversal out of the plugin folder. Mitigation — the gate check first (closed → 403 with the agent error body
-    /// <c>LicenseNotAccepted</c>), then the plugin must be loaded (else 404), then a <see cref="PhysicalFileProvider"/> rooted at its
-    /// <c>wwwroot</c>, which refuses <c>..</c> and hidden files. Rejected — serving plugin folders as static web assets (they would
-    /// be served from the start). Residual risk — a loaded plugin's own files are trusted after acceptance.</para></remarks>
+    /// <c>LicenseNotAccepted</c>), then the plugin must be loaded (else 404), then a <see cref="PhysicalFileProvider"/>
+    /// rooted at its
+    /// <c>wwwroot</c>, which refuses <c>..</c> and hidden files. Rejected — serving plugin folders as static web assets
+    /// (they would
+    /// be served from the start). Residual risk — a loaded plugin's own files are trusted after
+    /// acceptance.</para></remarks>
     internal static void MapShellEndpoints(this IEndpointRouteBuilder endpoints, CoreComposition composition)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -39,20 +47,23 @@ internal static class ShellEndpoints
     /// <param name="name">The unique plugin name (untrusted).</param>
     /// <param name="path">The path below the plugin's wwwroot (untrusted).</param>
     /// <returns>A task.</returns>
-    private static async Task _ServePluginFileAsync(HttpContext context, CoreComposition composition, string name, string path)
+    private static async Task _ServePluginFileAsync(HttpContext context, CoreComposition composition, string name,
+        string path)
     {
         // 1. The gate: no plugin byte reaches the browser before acceptance.
         if (!composition.Licenses.IsOpen)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             context.Response.ContentType = "application/json; charset=utf-8";
-            await JsonSerializer.SerializeAsync(context.Response.Body, new RestErrorBody(false, new RestError("LicenseNotAccepted", _NotAccepted, null)),
+            await JsonSerializer.SerializeAsync(context.Response.Body, new RestErrorBody(false, new RestError("LicenseNotAccepted",
+                _NotAccepted, null)),
                 RestJson.Options, context.RequestAborted).ConfigureAwait(false);
             return;
         }
 
         // 2. A loaded plugin only: its folder is known from the load report.
-        PluginRow? plugin = composition.Plugins.Rows().FirstOrDefault(row => string.Equals(row.Name, name, StringComparison.Ordinal)
+        PluginRow? plugin = composition.Plugins.Rows().FirstOrDefault(row => string.Equals(row.Name, name,
+            StringComparison.Ordinal)
             && row.State is PluginState.Loaded or PluginState.Starting);
         string? folder = plugin is null
             ? null

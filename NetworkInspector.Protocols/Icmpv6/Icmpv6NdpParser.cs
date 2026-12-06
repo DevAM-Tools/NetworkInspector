@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Icmpv6;
 
@@ -128,13 +129,15 @@ internal static class Icmpv6NdpParser
     /// <summary>Size of one option unit in bytes; option lengths are multiples of it.</summary>
     private const int _OptionUnit = 8;
 
-    /// <summary>Size of the ICMPv6 header (type, code, checksum) that precedes the NDP body; used for message offsets in error texts.</summary>
+    /// <summary>Size of the ICMPv6 header (type, code, checksum) that precedes the NDP body; used for message offsets
+    /// in error texts.</summary>
     private const int _MessageHeaderSize = 4;
 
     /// <summary>Size of an Ethernet link-layer address option in bytes (type, length, six address bytes).</summary>
     private const int _EthernetLinkAddrOptionSize = 8;
 
-    /// <summary>Size of an EUI-64 link-layer address option in bytes (type, length, eight address bytes, six pad bytes).</summary>
+    /// <summary>Size of an EUI-64 link-layer address option in bytes (type, length, eight address bytes, six pad
+    /// bytes).</summary>
     private const int _Eui64LinkAddrOptionSize = 16;
 
     /// <summary>Longest DNS name in presentation form: 255 characters (RFC 1035 section 2.3.4).</summary>
@@ -194,7 +197,8 @@ internal static class Icmpv6NdpParser
     /// </summary>
     /// <param name="body">NDP body (after the ICMPv6 type, code and checksum).</param>
     /// <param name="type">NDP message type (133 to 137).</param>
-    /// <returns>The groups with at least one emitted field; <see cref="NdpGroups.None"/> for a truncated fixed header.</returns>
+    /// <returns>The groups with at least one emitted field; <see cref="NdpGroups.None"/> for a truncated fixed
+    /// header.</returns>
     internal static NdpGroups DetectGroups(ReadOnlySpan<byte> body, byte type)
     {
         int optionsOffset = _OptionsOffset(type, body.Length);
@@ -259,7 +263,8 @@ internal static class Icmpv6NdpParser
             return false;
         }
 
-        target = new IPv6Address(BinaryPrimitives.ReadUInt64BigEndian(body[4..12]), BinaryPrimitives.ReadUInt64BigEndian(body[12..20]));
+        target = new IPv6Address(BinaryPrimitives.ReadUInt64BigEndian(body[4..12]), BinaryPrimitives
+            .ReadUInt64BigEndian(body[12..20]));
         return true;
     }
 
@@ -383,7 +388,8 @@ internal static class Icmpv6NdpParser
     /// Router Advertisement fixed part (12 bytes): current hop limit, the flags byte, router lifetime, reachable
     /// time and retransmission timer.
     /// </summary>
-    private static void _ParseRouterAdvertisement(in MutField container, ReadOnlySpan<byte> body, in Icmpv6NdpFieldIds f)
+    private static void _ParseRouterAdvertisement(in MutField container, ReadOnlySpan<byte> body,
+        in Icmpv6NdpFieldIds f)
     {
         byte curHopLimit = body[0];
         byte flags = body[1];
@@ -397,12 +403,14 @@ internal static class Icmpv6NdpParser
         // from a 256-entry table indexed by the raw byte, so no string is built per packet. The default router
         // preference (RFC 4191) decides which of several routers a host picks, which is why it gets a decoded field
         // and not just a bit in a text.
-        MutField raFlagsField = container.AppendWithCustomText(f.RaFlags, FieldValue.None, new LazyString(Icmpv6NdpFlagsFormatter.FormatRa(flags)));
+        MutField raFlagsField = container.AppendWithCustomText(f.RaFlags, FieldValue.None, new LazyString(
+            Icmpv6NdpFlagsFormatter.FormatRa(flags)));
         raFlagsField.Append(f.RaFlagM, FieldValue.NewBool((flags & 0x80) != 0));
         raFlagsField.Append(f.RaFlagO, FieldValue.NewBool((flags & 0x40) != 0));
         raFlagsField.Append(f.RaFlagH, FieldValue.NewBool((flags & 0x20) != 0));
         byte preference = (byte)((flags & 0x18) >> 3);
-        raFlagsField.AppendWithCustomText(f.RaFlagPrf, FieldValue.NewU64(preference), new LazyString(Icmpv6NdpFlagsFormatter.RouterPreferenceText(preference)));
+        raFlagsField.AppendWithCustomText(f.RaFlagPrf, FieldValue.NewU64(preference), new LazyString(
+            Icmpv6NdpFlagsFormatter.RouterPreferenceText(preference)));
         raFlagsField.Append(f.RaFlagP, FieldValue.NewBool((flags & 0x04) != 0));
         raFlagsField.Append(f.RaFlagS, FieldValue.NewBool((flags & 0x02) != 0));
         raFlagsField.Append(f.RaFlagRsv, FieldValue.NewU64((ulong)(flags & 0x01)));
@@ -416,7 +424,8 @@ internal static class Icmpv6NdpParser
     /// <summary>
     /// Neighbor Advertisement fixed part (20 bytes): the 32-bit flags word and the 16-byte target address.
     /// </summary>
-    private static void _ParseNeighborAdvertisement(in MutField container, ReadOnlySpan<byte> body, in Icmpv6NdpFieldIds f)
+    private static void _ParseNeighborAdvertisement(in MutField container, ReadOnlySpan<byte> body,
+        in Icmpv6NdpFieldIds f)
     {
         // The 32-bit word holds R, S, O in its top three bits (RFC 4861 section 4.4); the other 29 bits are reserved.
         uint flagsWord = BinaryPrimitives.ReadUInt32BigEndian(body[..4]);
@@ -425,7 +434,8 @@ internal static class Icmpv6NdpParser
         bool overrideFlag = (flagsWord & 0x20000000) != 0;
 
         MutField naFlagsField = container.AppendWithCustomText(
-            f.NaFlags, FieldValue.None, new LazyString(Icmpv6NdpFlagsFormatter.FormatNa(router, solicited, overrideFlag)));
+            f.NaFlags, FieldValue.None, new LazyString(Icmpv6NdpFlagsFormatter.FormatNa(router, solicited,
+                overrideFlag)));
         naFlagsField.Append(f.NaFlagR, FieldValue.NewBool(router));
         naFlagsField.Append(f.NaFlagS, FieldValue.NewBool(solicited));
         naFlagsField.Append(f.NaFlagO, FieldValue.NewBool(overrideFlag));
@@ -508,11 +518,13 @@ internal static class Icmpv6NdpParser
         _OptPrefixInfo when optLen >= 32 => NdpGroups.Prefix,
         _OptMtu => NdpGroups.Mtu, // 8 bytes is the smallest option, so every MTU option is complete
         _OptRdnss when optLen >= 24 => NdpGroups.Rdnss, // header unit plus at least one 16-byte address
-        _OptRedirectedHeader when optLen > _OptionUnit => NdpGroups.RedirectedHeader, // only the 8-byte header carries nothing
+        _OptRedirectedHeader when optLen > _OptionUnit => NdpGroups
+            .RedirectedHeader, // only the 8-byte header carries nothing
         _OptAdvertisementInterval => NdpGroups.AdvertisementInterval,
         _OptHomeAgentInfo => NdpGroups.HomeAgent,
         _OptNonce => NdpGroups.Nonce,
-        _OptRouteInfo when optLen is 8 or 16 or 24 => NdpGroups.RouteInfo, // RFC 4191: 0, 8 or 16 prefix bytes; always true for a valid length
+        _OptRouteInfo when optLen is 8 or 16 or 24 => NdpGroups
+            .RouteInfo, // RFC 4191: 0, 8 or 16 prefix bytes; always true for a valid length
         _OptFlagsExtension => NdpGroups.FlagsExtension,
         _OptDnssl when optLen >= 16 => NdpGroups.Dnssl, // header unit plus at least one unit of names
         _OptCaptivePortal => NdpGroups.CaptivePortal,
@@ -526,7 +538,8 @@ internal static class Icmpv6NdpParser
     /// </summary>
     /// <param name="container">Message container that receives one option container per option.</param>
     /// <param name="data">Bytes after the fixed NDP header.</param>
-    /// <param name="dataMessageOffset">Offset of <paramref name="data"/> inside the ICMPv6 message, for error texts.</param>
+    /// <param name="dataMessageOffset">Offset of <paramref name="data"/> inside the ICMPv6 message, for error
+    /// texts.</param>
     /// <param name="f">The registered NDP field IDs.</param>
     private static void _ParseOptions(
         in MutField container, ReadOnlyMemory<byte> data, int dataMessageOffset, in Icmpv6NdpFieldIds f)
@@ -548,7 +561,8 @@ internal static class Icmpv6NdpParser
             {
                 // A malformed option ends the walk. It is reported instead of dropped silently: a zero-length or
                 // overlong option is a sign of a broken or hostile sender, and the options decoded so far stay.
-                _AppendOptionError(in container, step, dataMessageOffset + offset, offset + (optLenUnits * _OptionUnit) - span.Length, in f);
+                _AppendOptionError(in container, step, dataMessageOffset + offset, offset + (optLenUnits * _OptionUnit)
+                    - span.Length, in f);
                 return;
             }
 
@@ -557,7 +571,8 @@ internal static class Icmpv6NdpParser
                 f.Opt, FieldValue.None, new LazyString(DisplayTables.GetNdpOptionDisplayText(optType)));
             optField.Append(f.OptType, FieldValue.NewU64(optType));
             optField.AppendWithCustomText(
-                f.OptLength, FieldValue.NewU64(optLenUnits), new LazyString(DisplayTables.GetNdpOptionLengthDisplayText(optLenUnits)));
+                f.OptLength, FieldValue.NewU64(optLenUnits), new LazyString(DisplayTables.GetNdpOptionLengthDisplayText(
+                    optLenUnits)));
 
             // Option-specific data starts at byte 2 of the option.
             ReadOnlyMemory<byte> optMemory = data.Slice(offset, optLen);
@@ -588,7 +603,8 @@ internal static class Icmpv6NdpParser
 
     /// <summary>Dispatches one option whose content is decodable to its helper.</summary>
     private static void _ParseOptionContent(
-        in MutField optField, byte optType, ReadOnlyMemory<byte> optMemory, ReadOnlySpan<byte> optData, in Icmpv6NdpFieldIds f)
+        in MutField optField, byte optType, ReadOnlyMemory<byte> optMemory, ReadOnlySpan<byte> optData,
+            in Icmpv6NdpFieldIds f)
     {
         switch (optType)
         {
@@ -613,8 +629,10 @@ internal static class Icmpv6NdpParser
                     " ms");
                 break;
             case _OptHomeAgentInfo:
-                optField.Append(f.OptHomeAgentPreference, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(optData[4..6])));
-                _AppendLifetime(in optField, f.OptHomeAgentLifetime, BinaryPrimitives.ReadUInt16BigEndian(optData[6..8]));
+                optField.Append(f.OptHomeAgentPreference, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(
+                    optData[4..6])));
+                _AppendLifetime(in optField, f.OptHomeAgentLifetime, BinaryPrimitives.ReadUInt16BigEndian(optData[
+                    6..8]));
                 break;
             case _OptNonce:
                 optField.Append(f.OptNonce, FieldValue.NewBytes(optMemory[2..]));
@@ -641,7 +659,8 @@ internal static class Icmpv6NdpParser
     /// Source/Target Link-Layer Address option (type 1/2). The address format is defined by the link type, so the
     /// length of the option selects the interpretation instead of assuming Ethernet.
     /// </summary>
-    private static void _ParseLinkAddrOption(in MutField optField, ReadOnlyMemory<byte> optMemory, in Icmpv6NdpFieldIds f)
+    private static void _ParseLinkAddrOption(in MutField optField, ReadOnlyMemory<byte> optMemory,
+        in Icmpv6NdpFieldIds f)
     {
         ReadOnlySpan<byte> optData = optMemory.Span;
 
@@ -718,7 +737,8 @@ internal static class Icmpv6NdpParser
         byte preference = (byte)((optData[3] & 0x18) >> 3);
         optField.Append(f.OptRouteInfoPrefixLength, FieldValue.NewU64(optData[2]));
         optField.AppendWithCustomText(
-            f.OptRouteInfoPreference, FieldValue.NewU64(preference), new LazyString(Icmpv6NdpFlagsFormatter.RouterPreferenceText(preference)));
+            f.OptRouteInfoPreference, FieldValue.NewU64(preference), new LazyString(Icmpv6NdpFlagsFormatter
+                .RouterPreferenceText(preference)));
         _AppendLifetime(in optField, f.OptRouteLifetime, BinaryPrimitives.ReadUInt32BigEndian(optData[4..8]));
 
         // The prefix field is shorter than 16 bytes in the compact forms; the missing bytes are zero by definition, so
@@ -815,7 +835,8 @@ internal static class Icmpv6NdpParser
     /// <summary>
     /// Captive-Portal option (type 37, RFC 8910): the URI as UTF-8, zero-padded to a multiple of 8 bytes.
     /// </summary>
-    private static void _ParseCaptivePortalOption(in MutField optField, ReadOnlySpan<byte> optData, in Icmpv6NdpFieldIds f)
+    private static void _ParseCaptivePortalOption(in MutField optField, ReadOnlySpan<byte> optData,
+        in Icmpv6NdpFieldIds f)
     {
         // The padding is zero bytes; the URI ends at the first zero. UTF-8 decoding replaces invalid sequences, so
         // hostile bytes cannot throw. The string is built on the lazy path of a rare option.
@@ -839,7 +860,8 @@ internal static class Icmpv6NdpParser
         byte plc = (byte)(word & 0x07);
 
         // The lifetime is transmitted in units of 8 seconds; the raw value stays the field value, the text is seconds.
-        optField.AppendWithCustomText(f.OptPref64ScaledLifetime, FieldValue.NewU64(scaledLifetime), scaledLifetime * 8, " seconds");
+        optField.AppendWithCustomText(f.OptPref64ScaledLifetime, FieldValue.NewU64(scaledLifetime), scaledLifetime * 8,
+            " seconds");
         optField.AppendWithCustomText(f.OptPref64Plc, FieldValue.NewU64(plc), new LazyString(_Pref64LengthText(plc)));
 
         // 12 prefix bytes (96 bits) at offset 4, zero-extended on the stack to a full address.
@@ -887,14 +909,18 @@ internal static class Icmpv6NdpParser
     /// </summary>
     /// <param name="container">Container that receives the field.</param>
     /// <param name="fieldId">Field to append.</param>
-    /// <param name="addr">Exactly 16 address bytes; the callers slice them from a length-checked option or body.</param>
+    /// <param name="addr">Exactly 16 address bytes; the callers slice them from a length-checked option or
+    /// body.</param>
     /// <param name="label">Prefix of the display text.</param>
-    private static void _AppendIpv6Address(in MutField container, FieldId fieldId, ReadOnlySpan<byte> addr, string label)
+    private static void _AppendIpv6Address(in MutField container, FieldId fieldId, ReadOnlySpan<byte> addr,
+        string label)
     {
         // Read the 128-bit address as two 64-bit halves (big-endian). IPv6Address is ISpanFormattable, so the lazy text
         // captures the 16-byte value inline and formats it only when somebody reads it. No System.Net.IPAddress is
-        // created: that type copies the bytes into objects of its own, two allocations per address for a text nobody may read.
-        IPv6Address addrValue = new(BinaryPrimitives.ReadUInt64BigEndian(addr[..8]), BinaryPrimitives.ReadUInt64BigEndian(addr[8..16]));
+        // created: that type copies the bytes into objects of its own, two allocations per address for a text nobody
+        // may read.
+        IPv6Address addrValue = new(BinaryPrimitives.ReadUInt64BigEndian(addr[..8]), BinaryPrimitives
+            .ReadUInt64BigEndian(addr[8..16]));
         container.AppendWithCustomText(fieldId, FieldValue.NewIPv6(addrValue), label, ": ", addrValue);
     }
 

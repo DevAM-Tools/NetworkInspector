@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
@@ -19,8 +20,10 @@ public enum ValueCaptureMode : byte
     FirstOccurrence = 0,
 
     /// <summary>
-    /// Every occurrence is stored as its own row with the same packet id and timestamp. Rows of one packet are adjacent,
-    /// so with packets recorded in id order the packet ids stay non-decreasing and a range lookup covers all duplicates. The per-packet count is bounded by
+    /// Every occurrence is stored as its own row with the same packet id and timestamp. Rows of one packet are
+    /// adjacent,
+    /// so with packets recorded in id order the packet ids stay non-decreasing and a range lookup covers all
+    /// duplicates. The per-packet count is bounded by
     /// the packet field capacity, so no extra counter is needed.
     /// </summary>
     AllOccurrences = 1,

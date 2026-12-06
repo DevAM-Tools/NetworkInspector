@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Pbf;
 
@@ -12,10 +13,13 @@ namespace NetworkInspector.Exporters.Pbf;
 /// plain byte-wise OR.
 /// </para>
 /// <para>
-/// <b>Thread safety:</b> Not thread-safe; owned by one block builder and so by one thread at a time. The caller's thread marks
+/// <b>Thread safety:</b> Not thread-safe; owned by one block builder and so by one thread at a time. The caller's
+/// thread marks
 /// fields while it fills the block; in <see cref="ExportWriteMode.Background"/> the writer thread then reads it through
-/// <see cref="AsBytes"/> or <see cref="MergeInto"/> and clears it. The hand-off of <see cref="BatchWriterPipeline{TBatch}"/> is the
-/// memory barrier between the two (see <see cref="IExportBatch"/>); no member may keep state that belongs to one specific thread.
+/// <see cref="AsBytes"/> or <see cref="MergeInto"/> and clears it. The hand-off of
+/// <see cref="BatchWriterPipeline{TBatch}"/> is the
+/// memory barrier between the two (see <see cref="IExportBatch"/>); no member may keep state that belongs to one
+/// specific thread.
 /// </para>
 /// </summary>
 internal sealed class FieldPresence
@@ -27,7 +31,8 @@ internal sealed class FieldPresence
 
     /// <summary>
     /// Number of leading bytes of <see cref="_Bitmap"/> that may contain a set bit. Lets <see cref="Clear"/> and
-    /// <see cref="AsBytes"/> work on a short prefix instead of the whole array (4 KiB for the 32 768 IDs the PBF exporter tracks)
+    /// <see cref="AsBytes"/> work on a short prefix instead of the whole array (4 KiB for the 32 768 IDs the PBF
+    /// exporter tracks)
     /// when only low field IDs occur.
     /// </summary>
     private int _UsedBytes;
@@ -44,8 +49,10 @@ internal sealed class FieldPresence
     /// </exception>
     internal FieldPresence(int maxFieldId)
     {
-        // Limit: the bitmap is sized once from a trusted constant of the exporter (32 768 ids), never from capture data; a negative
-        // or overflowing size is a bug in the caller. Constant check, not configurable. Posture: secure by default. A wrapped
+        // Limit: the bitmap is sized once from a trusted constant of the exporter (32 768 ids), never from capture
+        // data; a negative
+        // or overflowing size is a bug in the caller. Constant check, not configurable. Posture: secure by default. A
+        // wrapped
         // size would otherwise surface as an unrelated OverflowException or a negative array length.
         ArgumentOutOfRangeException.ThrowIfNegative(maxFieldId);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxFieldId, int.MaxValue - 7);
@@ -69,7 +76,8 @@ internal sealed class FieldPresence
     /// </para>
     /// </summary>
     /// <param name="fieldIdValue">The field ID to mark.</param>
-    /// <returns><see langword="true"/> when the field was not marked before (or is outside the tracked range).</returns>
+    /// <returns><see langword="true"/> when the field was not marked before (or is outside the tracked
+    /// range).</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldIdValue"/> is negative.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool Mark(int fieldIdValue)
@@ -106,8 +114,10 @@ internal sealed class FieldPresence
     }
 
     /// <summary>
-    /// Clears the bit of a field that <see cref="Mark"/> reported as new, so the field counts as unseen again. Used to undo
-    /// the marks of a packet that was not added to the block. Ids outside the tracked range have no bit and are ignored.
+    /// Clears the bit of a field that <see cref="Mark"/> reported as new, so the field counts as unseen again. Used to
+    /// undo
+    /// the marks of a packet that was not added to the block. Ids outside the tracked range have no bit and are
+    /// ignored.
     /// The used-prefix length is left as it is (a trailing zero byte is harmless).
     /// </summary>
     /// <param name="fieldIdValue">The field ID to unmark; a negative value is ignored.</param>

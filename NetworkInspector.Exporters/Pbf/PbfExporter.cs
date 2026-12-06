@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Pbf;
 
@@ -18,34 +19,48 @@ namespace NetworkInspector.Exporters.Pbf;
 /// </para>
 /// <para>
 /// <b>Write mode and streams:</b> in <see cref="ExportWriteMode.Background"/> (default) a writer thread named
-/// "PBF export writer" serializes, compresses and writes each full block while the next one fills. Serializing a block and
-/// compressing it takes as long as parsing thousands of packets; on the caller's thread parsing would stop for every block, so
+/// "PBF export writer" serializes, compresses and writes each full block while the next one fills. Serializing a block
+/// and
+/// compressing it takes as long as parsing thousands of packets; on the caller's thread parsing would stop for every
+/// block, so
 /// the writer thread runs both at the same time. This also holds for <see cref="Builder.ToStream"/> and
 /// <see cref="Builder.ToStdout"/>: the caller must not read, write or dispose that stream until <see cref="OnFinish"/>
-/// returned; <see cref="OnFinish"/> waits for every block and writes the trailer before it returns, so the complete file is in
-/// the stream then. Use <see cref="ExportWriteMode.Synchronous"/> to keep all writes on the calling thread. Memory: two open
+/// returned; <see cref="OnFinish"/> waits for every block and writes the trailer before it returns, so the complete
+/// file is in
+/// the stream then. Use <see cref="ExportWriteMode.Synchronous"/> to keep all writes on the calling thread. Memory: two
+/// open
 /// blocks in background mode, one in synchronous mode.
 /// </para>
 /// <para>
-/// <b>Error timing:</b> in background mode a block is written after <see cref="OnPacket"/> returned for its last packet, so a
-/// failing block is reported by the next <see cref="OnPacket"/> call that finds it (at the latest by <see cref="OnFinish"/>); in
-/// synchronous mode by that very call. Its packets leave <see cref="WrittenCount"/> and count as skipped when it is reported, so
+/// <b>Error timing:</b> in background mode a block is written after <see cref="OnPacket"/> returned for its last
+/// packet, so a
+/// failing block is reported by the next <see cref="OnPacket"/> call that finds it (at the latest by
+/// <see cref="OnFinish"/>); in
+/// synchronous mode by that very call. Its packets leave <see cref="WrittenCount"/> and count as skipped when it is
+/// reported, so
 /// the packet count of the trailer is exact.
 /// </para>
 /// <para>
-/// <b>Export shapes:</b> <see cref="Builder.WithContent"/> chooses the shape. <see cref="ExportShape.Hierarchy"/> (the default,
-/// <see cref="DefaultContent"/>) writes every field with its place in the field tree and needs packets with a field tree; a
+/// <b>Export shapes:</b> <see cref="Builder.WithContent"/> chooses the shape. <see cref="ExportShape.Hierarchy"/> (the
+/// default,
+/// <see cref="DefaultContent"/>) writes every field with its place in the field tree and needs packets with a field
+/// tree; a
 /// hierarchy packet without one is skipped and reported as <see cref="ExportErrorKind.SerializationError"/>.
-/// <see cref="ExportShape.SelectedFields"/> and <see cref="ExportShape.AllFields"/> write value rows numbered by occurrence and
-/// no topology; they are fed field by field while a packet is parsed: <see cref="ParseDemand"/> states the exporter's observer, a
-/// <see cref="ParsePlan"/> parses with it, and <see cref="OnPacket"/> commits the staged fields of that very packet. A packet the
+/// <see cref="ExportShape.SelectedFields"/> and <see cref="ExportShape.AllFields"/> write value rows numbered by
+/// occurrence and
+/// no topology; they are fed field by field while a packet is parsed: <see cref="ParseDemand"/> states the exporter's
+/// observer, a
+/// <see cref="ParsePlan"/> parses with it, and <see cref="OnPacket"/> commits the staged fields of that very packet. A
+/// packet the
 /// filter rejected is simply not committed. Tree packets are accepted for every shape and give the same output.
 /// </para>
 /// <para>
 /// <b>Thread safety:</b> Not thread-safe. <see cref="OnPacket"/> and <see cref="OnFinish"/>
 /// must be called sequentially from a single thread. Callers are responsible for synchronization
-/// if used from multiple threads. Statistics are valid to read after <see cref="OnFinish"/> returns; <see cref="BlockCount"/> and
-/// <see cref="EstimatedOutputBytes"/> may be read at any time. Internally the writer thread never touches the counters or raises
+/// if used from multiple threads. Statistics are valid to read after <see cref="OnFinish"/> returns;
+/// <see cref="BlockCount"/> and
+/// <see cref="EstimatedOutputBytes"/> may be read at any time. Internally the writer thread never touches the counters
+/// or raises
 /// <see cref="ItemSkipped"/>, which stay on the caller's thread.
 /// </para>
 /// <para>
@@ -60,7 +75,8 @@ namespace NetworkInspector.Exporters.Pbf;
 /// <see cref="PbfExportFormat.Columnar"/> format such fields are written normally but are absent from the bitmaps.
 /// </para>
 /// </summary>
-public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IParseDemandSource, IBatchWriter<PbfBlock>, IDisposable
+public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IParseDemandSource, IBatchWriter<PbfBlock>,
+    IDisposable
 {
     #region Configuration and state
 
@@ -84,10 +100,12 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <summary>Whether blocks of more than 64 bytes are LZ4-compressed when that makes them smaller.</summary>
     private readonly bool _Compressed;
 
-    /// <summary>Packets per block before the block is handed to the writer (1 to <see cref="int.MaxValue"/>; see <see cref="BatchLimits"/>).</summary>
+    /// <summary>Packets per block before the block is handed to the writer (1 to <see cref="int.MaxValue"/>; see
+    /// <see cref="BatchLimits"/>).</summary>
     private readonly int _MaxPacketsPerBlock;
 
-    /// <summary>Block size in bytes before the block is handed to the writer (1 to <see cref="long.MaxValue"/>; see <see cref="BatchLimits"/>).</summary>
+    /// <summary>Block size in bytes before the block is handed to the writer (1 to <see cref="long.MaxValue"/>; see
+    /// <see cref="BatchLimits"/>).</summary>
     private readonly long _MaxBlockSize;
 
     /// <summary>Whether the trailer carries the block index (one timestamp range per block).</summary>
@@ -97,8 +115,10 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     private readonly ExportContent _Content;
 
     /// <summary>
-    /// Flat shapes only: the collector whose observer stages the fields of a packet while it is parsed. The columnar layout stages
-    /// straight into the open block's batch (Stage of the block); the standard layout stages into <see cref="_RowStage"/>, committed
+    /// Flat shapes only: the collector whose observer stages the fields of a packet while it is parsed. The columnar
+    /// layout stages
+    /// straight into the open block's batch (Stage of the block); the standard layout stages into
+    /// <see cref="_RowStage"/>, committed
     /// in <see cref="OnPacket"/>. <see langword="null"/> for the hierarchy shape (written from the field tree).
     /// </summary>
     private readonly ExportFieldCollector? _Collector;
@@ -109,21 +129,25 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// </summary>
     private readonly RowFieldStage? _RowStage;
 
-    /// <summary>Whether the caller declared non-decreasing packet timestamps (metadata for the shared columnar batch).</summary>
+    /// <summary>Whether the caller declared non-decreasing packet timestamps (metadata for the shared columnar
+    /// batch).</summary>
     private readonly bool _IsTimestampSorted;
 
     /// <summary>Whether full blocks are written by a writer thread or inline.</summary>
     private readonly ExportWriteMode _WriteMode;
 
     /// <summary>
-    /// Output target consumed on lazy init; it owns the underlying stream, which the block writer writes to without owning it.
+    /// Output target consumed on lazy init; it owns the underlying stream, which the block writer writes to without
+    /// owning it.
     /// <see langword="null"/> once released.
     /// </summary>
     private ExportOutput? _Output;
 
     /// <summary>
-    /// The writer pipeline owns both open blocks, the writer thread (or writes inline in synchronous mode), and the queue of lost
-    /// blocks (see <see cref="BatchWriterPipeline{TBatch}"/> for the primitive choice, the memory bound, and the error timing). It
+    /// The writer pipeline owns both open blocks, the writer thread (or writes inline in synchronous mode), and the
+    /// queue of lost
+    /// blocks (see <see cref="BatchWriterPipeline{TBatch}"/> for the primitive choice, the memory bound, and the error
+    /// timing). It
     /// is created in the constructor without I/O, blocks, or a thread. The exporter is the pipeline's writer (explicit
     /// <see cref="IBatchWriter{TBatch}"/> implementation) and forwards to the <see cref="PbfBlockWriter"/> that
     /// <see cref="_Start"/> creates once the output is open.
@@ -131,18 +155,23 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     private readonly BatchWriterPipeline<PbfBlock> _Pipeline;
 
     /// <summary>
-    /// Serializes, compresses and writes blocks; owns the block index, the global field bitmap and the committed byte count.
+    /// Serializes, compresses and writes blocks; owns the block index, the global field bitmap and the committed byte
+    /// count.
     /// <see langword="null"/> before the start and after the disposal.
     /// </summary>
     private PbfBlockWriter? _BlockWriter;
 
-    /// <summary>The block count survives the disposal of the block writer, so <see cref="BlockCount"/> stays readable after <see cref="OnFinish"/>.</summary>
+    /// <summary>The block count survives the disposal of the block writer, so <see cref="BlockCount"/> stays readable
+    /// after <see cref="OnFinish"/>.</summary>
     private int _FinalBlockCount;
 
     /// <summary>
-    /// Intake and accounting of this export (stop checks, the one-stack rule of the columnar layout, the lazy start, the counters,
-    /// the block hand-off with the nesting check, the lost-block accounting, and the error channel); shared in shape with the
-    /// other columnar exporters. This exporter keeps its builder, the file framing, the block write, and the finish sequence.
+    /// Intake and accounting of this export (stop checks, the one-stack rule of the columnar layout, the lazy start,
+    /// the counters,
+    /// the block hand-off with the nesting check, the lost-block accounting, and the error channel); shared in shape
+    /// with the
+    /// other columnar exporters. This exporter keeps its builder, the file framing, the block write, and the finish
+    /// sequence.
     /// </summary>
     private readonly PbfExportCore _Core;
 
@@ -157,7 +186,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <param name="includeTrailerIndex">Whether the trailer carries the block index.</param>
     /// <param name="targetPacketCount">Packets after which the export is finished; 0 means unlimited.</param>
     /// <param name="content">The validated content; both layouts write every member of it.</param>
-    /// <param name="isTimestampSorted">Whether packets arrive in non-decreasing timestamp order (metadata only).</param>
+    /// <param name="isTimestampSorted">Whether packets arrive in non-decreasing timestamp order (metadata
+    /// only).</param>
     /// <param name="writeMode">Background writer thread or inline writes.</param>
     /// <param name="cancellationToken">Cooperative cancellation.</param>
     /// <param name="limits">Optional live limits.</param>
@@ -188,35 +218,46 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         _IsTimestampSorted = isTimestampSorted;
         _WriteMode = writeMode;
 
-        // The batch factory runs on first use (first packet or finish), never here, so no builder is allocated for an exporter that
-        // never receives a packet. The per-block bitmap capacity must match the global bitmap capacity (4096 bytes = 32768 bits)
-        // so that field IDs greater than 4095 are tracked in both the per-block presence and the merged trailer bitmap: a smaller
-        // per-block bitmap would silently lose the presence information of every field ID above its range when the blocks are
+        // The batch factory runs on first use (first packet or finish), never here, so no builder is allocated for an
+        // exporter that
+        // never receives a packet. The per-block bitmap capacity must match the global bitmap capacity (4096 bytes =
+        // 32768 bits)
+        // so that field IDs greater than 4095 are tracked in both the per-block presence and the merged trailer bitmap:
+        // a smaller
+        // per-block bitmap would silently lose the presence information of every field ID above its range when the
+        // blocks are
         // merged into the trailer.
         _Pipeline = new BatchWriterPipeline<PbfBlock>(
             "PBF",
             writeMode,
             () => format == PbfExportFormat.Columnar
-                ? new PbfBlock(null, new ColumnarBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits))
-                : new PbfBlock(new StandardBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, limits), null),
+                ? new PbfBlock(null, new ColumnarBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize,
+                    isTimestampSorted, limits))
+                : new PbfBlock(new StandardBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, limits),
+                    null),
             this);
 
-        // The observer stages the first packet before the first OnPacket, so for the columnar flat shapes the first block (and
-        // with it its builder) is needed now: the pipeline creates it on the first access to Current. Nothing is written and no
+        // The observer stages the first packet before the first OnPacket, so for the columnar flat shapes the first
+        // block (and
+        // with it its builder) is needed now: the pipeline creates it on the first access to Current. Nothing is
+        // written and no
         // thread exists yet; an exporter that never receives a packet still leaves no file behind.
         if (format == PbfExportFormat.Columnar && content.Shape != ExportShape.Hierarchy)
         {
-            _Collector = new ExportFieldCollector(content, _Pipeline.Current.Stage!); // Invariant: a columnar block always has a stage.
+            _Collector = new ExportFieldCollector(content, _Pipeline.Current
+                .Stage!); // Invariant: a columnar block always has a stage.
         }
         else if (format == PbfExportFormat.Standard && content.Shape != ExportShape.Hierarchy)
         {
-            // The standard layout formats a packet as one record, so its fields wait in a stage of the exporter's own (reused for
+            // The standard layout formats a packet as one record, so its fields wait in a stage of the exporter's own
+            // (reused for
             // every packet, independent of the block that is open) until OnPacket commits them.
             _RowStage = new();
             _Collector = new ExportFieldCollector(content, _RowStage);
         }
 
-        // The delegates are created once here, so the per-packet path allocates none. The lazy start takes no packet: the header
+        // The delegates are created once here, so the per-packet path allocates none. The lazy start takes no packet:
+        // the header
         // does not depend on it (the finish of an export without packets starts the file the same way).
         _Core = new PbfExportCore(
             format,
@@ -231,21 +272,27 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     }
 
     /// <summary>Creates a new builder for configuring the exporter.</summary>
-    /// <returns>A builder with the defaults of the format; at least an output target must be set before <see cref="Builder.Build"/>.</returns>
+    /// <returns>A builder with the defaults of the format; at least an output target must be set before
+    /// <see cref="Builder.Build"/>.</returns>
     public static Builder CreateBuilder() => new();
 
     /// <summary>
-    /// The content written when <see cref="Builder.WithContent"/> is not called: every field with its place in the field tree,
-    /// the packet info, and the custom texts (the hierarchy shape), in both layouts. The frame bytes and the additional buffers are off (see
-    /// <see cref="ExportContent.FrameBytes"/> and <see cref="ExportContent.Buffers"/>); both layouts write them on request.
+    /// The content written when <see cref="Builder.WithContent"/> is not called: every field with its place in the
+    /// field tree,
+    /// the packet info, and the custom texts (the hierarchy shape), in both layouts. The frame bytes and the additional
+    /// buffers are off (see
+    /// <see cref="ExportContent.FrameBytes"/> and <see cref="ExportContent.Buffers"/>); both layouts write them on
+    /// request.
     /// </summary>
     public static ExportContent DefaultContent { get; } = new();
 
     /// <inheritdoc/>
     /// <remarks>
     /// The hierarchy shape demands the field tree; the flat shapes of both layouts demand a tree-free parse with
-    /// this exporter's observer, so a pipeline that honors the demand builds no field tree for this exporter. A caller that
-    /// ignores the demand and passes tree packets still gets the same output (the exporter walks the tree through the same rules).
+    /// this exporter's observer, so a pipeline that honors the demand builds no field tree for this exporter. A caller
+    /// that
+    /// ignores the demand and passes tree packets still gets the same output (the exporter walks the tree through the
+    /// same rules).
     /// </remarks>
     public ParseDemand ParseDemand
     {
@@ -319,7 +366,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <inheritdoc/>
     public event EventHandler<ExportErrorEventArgs>? ItemSkipped;
 
-    /// <summary>Raises <see cref="ItemSkipped"/> with this exporter as the sender; the core calls it for every reported error.</summary>
+    /// <summary>Raises <see cref="ItemSkipped"/> with this exporter as the sender; the core calls it for every reported
+    /// error.</summary>
     /// <param name="error">The error to report.</param>
     private void _RaiseItemSkipped(ExportErrorEventArgs error) => ItemSkipped?.Invoke(this, error);
 
@@ -329,8 +377,10 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The stop checks, the one-stack rule of the columnar layout (the standard layout writes every packet self-describing and
-    /// needs no check), the lazy start (<see cref="_Start()"/>; the output stream and with it the file are created only when the
+    /// The stop checks, the one-stack rule of the columnar layout (the standard layout writes every packet
+    /// self-describing and
+    /// needs no check), the lazy start (<see cref="_Start()"/>; the output stream and with it the file are created only
+    /// when the
     /// first packet arrives), the add of the three feeds, and the hand-off of a full block are the shared intake of
     /// <see cref="PbfExportCore"/>.
     /// </remarks>
@@ -341,22 +391,26 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     #region Block write
 
     /// <summary>
-    /// Writer-thread entry (or caller entry in synchronous mode): forwards to the block writer that <see cref="_Start"/> created.
+    /// Writer-thread entry (or caller entry in synchronous mode): forwards to the block writer that
+    /// <see cref="_Start"/> created.
     /// The writer is non-null here because a block is only submitted after a started export.
     /// </summary>
     /// <param name="batch">The full block to serialize, compress, and write.</param>
-    void IBatchWriter<PbfBlock>.Write(PbfBlock batch) => _BlockWriter!.Write(batch); // Invariant: a block exists only after _Start.
+    void IBatchWriter<PbfBlock>.Write(PbfBlock batch) => _BlockWriter!.Write(
+        batch); // Invariant: a block exists only after _Start.
 
     #endregion
 
     #region File framing
 
     /// <summary>Lazily initializes output and writes magic + header.</summary>
-    /// <returns><see langword="true"/> when the output is ready; <see langword="false"/> after recording an error.</returns>
+    /// <returns><see langword="true"/> when the output is ready; <see langword="false"/> after recording an
+    /// error.</returns>
     private bool _Start()
     {
         // Output already released (for example by a finished exporter) or never configured: nothing can be written.
-        // Note that this path sets the error flag without raising ItemSkipped or incrementing ErrorCount, so a late call on
+        // Note that this path sets the error flag without raising ItemSkipped or incrementing ErrorCount, so a late
+        // call on
         // a disposed exporter does not start an error loop.
         if (_Output is null)
         {
@@ -366,7 +420,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
 
         _Core.MarkStarted();
 
-        // Creates the file or opens stdout on demand, so nothing is touched before the first packet. An open failure (bad
+        // Creates the file or opens stdout on demand, so nothing is touched before the first packet. An open failure
+        // (bad
         // path, missing directory, access denied) or a missing stream goes through the normal error path instead of
         // escaping from OnPacket.
         if (!_Output.TryGetOrCreateUnderlyingStream(out Stream? underlyingStream, out string openFailure))
@@ -412,7 +467,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         Span<byte> data = stackalloc byte[32];
         int pos = 0;
 
-        // Field 1 (HeaderVersion): tag = (1 << 3) | 0 = 0x08, value = the format version (1; the shape field is part of it).
+        // Field 1 (HeaderVersion): tag = (1 << 3) | 0 = 0x08,
+        // value = the format version (1; the shape field is part of it).
         data[pos++] = (byte)((PbfFieldNumbers.HeaderVersion << 3) | 0);
         data[pos++] = PbfFieldNumbers.FormatVersion;
 
@@ -426,15 +482,18 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         }
         data[pos++] = (byte)zigzag;
 
-        // Field 3 (HeaderShape): tag = (3 << 3) | 0 = 0x18, value = the shape code (0, 1 or 2: one byte, a varint below 128). A
-        // reader checks it first: it says whether the position column of the field columns holds node ids or occurrence numbers.
+        // Field 3 (HeaderShape): tag = (3 << 3) | 0 = 0x18,
+        // value = the shape code (0, 1 or 2: one byte, a varint below 128). A
+        // reader checks it first: it says whether the position column of the field columns holds node ids or occurrence
+        // numbers.
         data[pos++] = (byte)((PbfFieldNumbers.HeaderShape << 3) | 0);
         data[pos++] = (byte)ExportInfo.ShapeCode(_Content.Shape);
 
         // Write header as length-prefixed: [4-byte length LE] + [protobuf data]
         Span<byte> lengthPrefix = stackalloc byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(lengthPrefix, pos);
-        PbfBlockWriter writer = _BlockWriter!; // Invariant: _Start created the block writer before the header is written.
+        PbfBlockWriter writer =
+            _BlockWriter!; // Invariant: _Start created the block writer before the header is written.
         writer.WriteDirect(lengthPrefix);
         writer.WriteDirect(data[..pos]);
     }
@@ -442,7 +501,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <summary>Writes the trailer, trailer size, and closing magic.</summary>
     private void _WriteTrailer()
     {
-        // Guard against a failed _Start() leaving the block writer null; the start failure has already recorded the error.
+        // Guard against a failed _Start() leaving the block writer null; the start failure has already recorded the
+        // error.
         PbfBlockWriter? writer = _BlockWriter;
         if (writer is null)
         {
@@ -451,7 +511,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
 
         // The trailer is built in a pooled buffer because its 4-byte size follows the content and readers locate the
         // trailer by reading that size backwards from the closing magic. It is written once per file, so the
-        // per-entry buffers below are not on a hot path. The block index, the field bitmap, and the block count are read
+        // per-entry buffers below are not on a hot path. The block index, the field bitmap, and the block count are
+        // read
         // from the block writer here, after the pipeline joined its thread (see _FinalizeFile), so they are complete.
         PooledBuffer trailer = new(256);
         ProtobufEncoder.WriteVarintField(ref trailer, PbfFieldNumbers.TrailerPacketCount,
@@ -483,9 +544,12 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
             foreach (BlockIndexEntry entry in writer.BlockIndex)
             {
                 PooledBuffer indexEntry = new(32);
-                ProtobufEncoder.WriteSint64(ref indexEntry, PbfFieldNumbers.TrailerBlockIndexMinTimestamp, entry.MinTimestamp);
-                ProtobufEncoder.WriteSint64(ref indexEntry, PbfFieldNumbers.TrailerBlockIndexMaxTimestamp, entry.MaxTimestamp);
-                ProtobufEncoder.WriteLengthDelimited(ref trailer, PbfFieldNumbers.TrailerBlockIndex, indexEntry.WrittenSpan);
+                ProtobufEncoder.WriteSint64(ref indexEntry, PbfFieldNumbers.TrailerBlockIndexMinTimestamp, entry
+                    .MinTimestamp);
+                ProtobufEncoder.WriteSint64(ref indexEntry, PbfFieldNumbers.TrailerBlockIndexMaxTimestamp, entry
+                    .MaxTimestamp);
+                ProtobufEncoder.WriteLengthDelimited(ref trailer, PbfFieldNumbers.TrailerBlockIndex, indexEntry
+                    .WrittenSpan);
                 indexEntry.Return();
             }
         }
@@ -513,7 +577,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
             return;
         }
 
-        // Shared finish sequence: finalize, then release every resource even when a step fails. The pipeline goes first (its
+        // Shared finish sequence: finalize, then release every resource even when a step fails. The pipeline goes first
+        // (its
         // writer thread must have ended before the block writer and the output are released), the output last.
         ExporterFinish.Run(
             "PBF",
@@ -528,7 +593,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <inheritdoc/>
     public void Dispose() => OnFinish();
 
-    /// <summary>Writes the last block, accounts the lost ones, writes the trailer, and flushes the stream (starting first for an empty export).</summary>
+    /// <summary>Writes the last block, accounts the lost ones, writes the trailer, and flushes the stream (starting
+    /// first for an empty export).</summary>
     private void _FinalizeFile()
     {
         // An export without packets still produces a valid, empty PBF file (magic, header, trailer, magic), as the
@@ -539,23 +605,29 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         }
 
         // Last (possibly partial) block, then the trailer. The order matters: the trailer's counts and block index
-        // include the block written here. The last block goes through the same strict nesting check as every block; a dropped
-        // block is simply not written. Complete joins the writer thread, which makes everything it wrote (block index, field
+        // include the block written here. The last block goes through the same strict nesting check as every block; a
+        // dropped
+        // block is simply not written. Complete joins the writer thread, which makes everything it wrote (block index,
+        // field
         // presence, byte count) visible to this thread.
         if (!_Pipeline.IsCompleted)
         {
-            // Fields staged for a packet that was never committed (the filter rejected it) must not reach the last block. The
-            // standard layout stages into the exporter's own row stage; the columnar layout into the open block's batch.
+            // Fields staged for a packet that was never committed (the filter rejected it) must not reach the last
+            // block. The
+            // standard layout stages into the exporter's own row stage; the columnar layout into the open block's
+            // batch.
             if (_RowStage is not null)
             {
                 _RowStage.Discard();
             }
             else if (_Collector is not null)
             {
-                _Pipeline.Current.Stage!.Discard(); // Invariant: a collector without a row stage exists only for the columnar layout.
+                _Pipeline.Current.Stage!
+                    .Discard(); // Invariant: a collector without a row stage exists only for the columnar layout.
             }
 
-            // A dropped block is empty afterwards (the check reset it), so Complete writes nothing for it; the check itself did
+            // A dropped block is empty afterwards (the check reset it), so Complete writes nothing for it; the check
+            // itself did
             // the accounting (skipped items, packet count), hence the discarded result.
             if (_Pipeline.CurrentPacketCount > 0)
             {
@@ -599,9 +671,12 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
 
     /// <summary>Fluent builder for constructing a <see cref="PbfExporter"/>.</summary>
     /// <remarks>
-    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last call before
-    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no resource.
-    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder, because a
+    /// Output: <c>ToFile</c>, <c>ToStream</c>, <c>ToStdout</c>, and <c>ToTarget</c> replace each other, and the last
+    /// call before
+    /// <c>Build</c> wins. Nothing is opened before the first item, so a replaced output creates no file and holds no
+    /// resource.
+    /// The output belongs to the exporter that <c>Build</c> returns: build every further exporter from a new builder,
+    /// because a
     /// second <c>Build</c> hands both exporters the same output.
     /// </remarks>
     public sealed class Builder
@@ -637,7 +712,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         private bool _Compressed = true;
 
         /// <summary>
-        /// Packets per block. Limits: see <see cref="BatchLimits"/> (range, threat, posture, who may change them); shared with the
+        /// Packets per block. Limits: see <see cref="BatchLimits"/> (range, threat, posture, who may change them);
+        /// shared with the
         /// other batching exporters.
         /// </summary>
         private int _MaxPacketsPerBlock = BatchLimits.DefaultPacketsPerBatch;
@@ -654,14 +730,16 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         /// <summary>Packets after which the export is finished; 0 means unlimited.</summary>
         private int _TargetPacketCount;
 
-        /// <summary>The content; <see langword="null"/> selects the default of the layout at <see cref="Build"/>.</summary>
+        /// <summary>The content; <see langword="null"/> selects the default of the layout at
+        /// <see cref="Build"/>.</summary>
         private ExportContent? _Content;
 
         /// <summary>Whether the caller declares non-decreasing packet timestamps (metadata only).</summary>
         private bool _IsTimestampSorted;
 
         /// <summary>Sets the output to a file path with a 4 MiB buffer.</summary>
-        /// <param name="path">The file to create on the first packet (or at finish for an empty export); an existing file is replaced.</param>
+        /// <param name="path">The file to create on the first packet (or at finish for an empty export); an existing
+        /// file is replaced.</param>
         /// <returns>This builder.</returns>
         public Builder ToFile(string path)
         {
@@ -673,7 +751,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         /// Sets the output to an existing stream. The caller keeps ownership: the exporter flushes the stream when
         /// it finishes but does not close it.
         /// </summary>
-        /// <param name="stream">A writable stream; in background mode the caller must not use it until <see cref="OnFinish"/> returned.</param>
+        /// <param name="stream">A writable stream; in background mode the caller must not use it until
+        /// <see cref="OnFinish"/> returned.</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException"><paramref name="stream"/> is not writable.</exception>
@@ -684,7 +763,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         }
 
         /// <summary>
-        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its first packet
+        /// Sets the output to a host target: the exporter opens one entry, <see cref="ExportEntryName.Main"/>, on its
+        /// first packet
         /// and never learns where it lands.
         /// </summary>
         /// <param name="target">The target; a refused entry becomes an export error of the first packet.</param>
@@ -725,7 +805,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         }
 
         /// <summary>Enables or disables LZ4 compression for blocks.</summary>
-        /// <param name="compressed"><see langword="true"/> (default) compresses blocks of more than 64 bytes when that makes them smaller.</param>
+        /// <param name="compressed"><see langword="true"/> (default) compresses blocks of more than 64 bytes when that
+        /// makes them smaller.</param>
         /// <returns>This builder.</returns>
         public Builder WithCompressed(bool compressed)
         {
@@ -740,7 +821,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         /// </summary>
         /// <param name="count">Packets per block; 1 to <see cref="int.MaxValue"/>.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is below 1 (the message names the range).</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is below 1 (the message names the
+        /// range).</exception>
         public Builder WithMaxPacketsPerBlock(int count)
         {
             _MaxPacketsPerBlock = BatchLimits.ValidatePacketsPerBatch(count, nameof(count));
@@ -753,7 +835,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         /// </summary>
         /// <param name="bytes">Bytes per block; 1 to <see cref="long.MaxValue"/>.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is below 1 (the message names the range).</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is below 1 (the message names the
+        /// range).</exception>
         public Builder WithMaxBlockSize(long bytes)
         {
             _MaxBlockSize = BatchLimits.ValidateBytesPerBatch(bytes, nameof(bytes));
@@ -761,10 +844,14 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         }
 
         /// <summary>
-        /// Chooses how full blocks are written: <see cref="ExportWriteMode.Background"/> (default) serializes, compresses and writes
-        /// on a writer thread named "PBF export writer" while the next block fills; <see cref="ExportWriteMode.Synchronous"/> does it
-        /// inside the <see cref="OnPacket"/> call that completed the block. Background holds two blocks in memory, synchronous one.
-        /// With a caller-owned stream (<see cref="ToStream"/>, <see cref="ToStdout"/>) the caller must not use the stream until
+        /// Chooses how full blocks are written: <see cref="ExportWriteMode.Background"/> (default) serializes,
+        /// compresses and writes
+        /// on a writer thread named "PBF export writer" while the next block fills;
+        /// <see cref="ExportWriteMode.Synchronous"/> does it
+        /// inside the <see cref="OnPacket"/> call that completed the block. Background holds two blocks in memory,
+        /// synchronous one.
+        /// With a caller-owned stream (<see cref="ToStream"/>, <see cref="ToStdout"/>) the caller must not use the
+        /// stream until
         /// <see cref="OnFinish"/> returned in background mode.
         /// </summary>
         /// <param name="mode">The write mode.</param>
@@ -782,7 +869,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         }
 
         /// <summary>Includes a block index in the trailer for random access.</summary>
-        /// <param name="include"><see langword="true"/> (default) writes one timestamp range per block into the trailer.</param>
+        /// <param name="include"><see langword="true"/> (default) writes one timestamp range per block into the
+        /// trailer.</param>
         /// <returns>This builder.</returns>
         public Builder WithTrailerIndex(bool include)
         {
@@ -840,13 +928,17 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         }
 
         /// <summary>
-        /// Sets what the export contains: the shape (selected fields, all fields, or the hierarchy), the selected fields, and the
-        /// optional columns and records (info, frame bytes, additional buffers, custom representation and text). Defaults to <see cref="DefaultContent"/>.
+        /// Sets what the export contains: the shape (selected fields, all fields, or the hierarchy), the selected
+        /// fields, and the
+        /// optional columns and records (info, frame bytes, additional buffers, custom representation and text).
+        /// Defaults to <see cref="DefaultContent"/>.
         /// </summary>
-        /// <param name="content">The content; the topology is written only for <see cref="ExportShape.Hierarchy"/>.</param>
+        /// <param name="content">The content; the topology is written only for
+        /// <see cref="ExportShape.Hierarchy"/>.</param>
         /// <returns>This builder.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
-        /// <exception cref="ArgumentException">The shape and the fields do not match (<see cref="ExportContent.TryValidateShape"/>).</exception>
+        /// <exception cref="ArgumentException">The shape and the fields do not match
+        /// (<see cref="ExportContent.TryValidateShape"/>).</exception>
         public Builder WithContent(ExportContent content)
         {
             ArgumentNullException.ThrowIfNull(content);
@@ -884,7 +976,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
                 throw new InvalidOperationException("No output target configured. Call ToFile(), ToStream(), ToStdout(), or ToTarget().");
             }
 
-            // Without WithContent both layouts write the same default content: no layout has a content member the other lacks.
+            // Without WithContent both layouts write the same default content: no layout has a content member the other
+            // lacks.
             ExportContent content = _Content ?? DefaultContent;
             return new PbfExporter(
                 _Output,

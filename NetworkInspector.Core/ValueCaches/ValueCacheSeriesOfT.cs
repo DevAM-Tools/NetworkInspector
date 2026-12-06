@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
@@ -36,10 +37,12 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
 
     /// <summary>Creates an empty series.</summary>
     /// <param name="fieldId">The recorded field.</param>
-    /// <param name="fieldType">Payload type of the stack field, or <see cref="FieldType.String"/> for text series.</param>
+    /// <param name="fieldType">Payload type of the stack field, or <see cref="FieldType.String"/> for text
+    /// series.</param>
     /// <param name="captureMode">How several occurrences in one packet are captured.</param>
     /// <param name="chunkShift">Log₂ of rows per inner column chunk, in [4, 20].</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="chunkShift"/> is outside [4, 20] (rejected by the column stores).</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="chunkShift"/> is outside [4, 20] (rejected by the
+    /// column stores).</exception>
     internal ValueCacheSeries(
         FieldId fieldId,
         FieldType fieldType,
@@ -62,9 +65,12 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
     {
         get
         {
-            // Count first, flags second: the writer clears a monotonic flag before it publishes the row that breaks the order,
-            // so loading the count first can only make a flag too pessimistic for the prefix, never too optimistic (see the
-            // flag fields in ValueCacheSeries). Reversing these two loads would let a handle claim a sorted prefix that is not.
+            // Count first, flags second: the writer clears a monotonic flag before it publishes the row that breaks the
+            // order,
+            // so loading the count first can only make a flag too pessimistic for the prefix, never too optimistic (see
+            // the
+            // flag fields in ValueCacheSeries). Reversing these two loads would let a handle claim a sorted prefix that
+            // is not.
             int observed = Count;
             ValueCacheSeriesHandle keys = new ValueCacheSeriesHandle(
                 this,
@@ -76,7 +82,8 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
     }
 
     /// <summary>
-    /// Gathered row at <paramref name="index"/>. Throws when <paramref name="index"/> is not strictly less than <see cref="ValueCacheSeries.Count"/>.
+    /// Gathered row at <paramref name="index"/>. Throws when <paramref name="index"/> is not strictly less than
+    /// <see cref="ValueCacheSeries.Count"/>.
     /// </summary>
     /// <param name="index">Row index in <c>[0, Count)</c>.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative or not published.</exception>
@@ -94,11 +101,14 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
             return new ValueCacheRow<T>(
                 GetPacketId(index),
                 GetTimestamp(index),
-                _Values.Get(index)!); // Invariant: index is below Count, so the value slot was written before Count was published.
+                _Values.Get(
+                    // Value slot was written before Count was published.
+                    index)!); // Invariant: index < Count guarantees slot is written.
         }
     }
 
-    /// <summary>Payload at <paramref name="index"/> against the live published <see cref="ValueCacheSeries.Count"/>.</summary>
+    /// <summary>Payload at <paramref name="index"/> against the live published
+    /// <see cref="ValueCacheSeries.Count"/>.</summary>
     /// <param name="index">Row index in <c>[0, Count)</c>.</param>
     /// <returns>The stored payload of that row.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in <c>[0, Count)</c>.</exception>
@@ -114,14 +124,17 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
     }
 
     /// <summary>
-    /// Payload with no live-count check. Caller proved <paramref name="index"/> is in a snapshot prefix (a frozen handle
+    /// Payload with no live-count check. Caller proved <paramref name="index"/> is in a snapshot prefix (a frozen
+    /// handle
     /// count), which skips the volatile <see cref="ValueCacheSeries.Count"/> load per element in scan loops.
     /// </summary>
     /// <param name="index">Row index below a count the caller loaded earlier.</param>
     /// <returns>The stored payload of that row.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal T ValueAt(int index) =>
-        _Values.Get(index)!; // Invariant: index is below a loaded Count, so the value slot was written before Count was published.
+        _Values.Get(
+            // Value slot was written before Count was published.
+            index)!; // Invariant: index < loaded Count guarantees slot is written.
 
     /// <summary>
     /// Returns the published value chunk at <paramref name="chunkIndex"/> clipped to
@@ -129,9 +142,12 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
     /// A caller who passes <see cref="int.MaxValue"/> still cannot see unpublished slots.
     /// Prefer <see cref="Handle"/> for scans.
     /// </summary>
-    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by <see cref="ValueCacheSeries.ChunkShift"/>).</param>
-    /// <param name="observedCount">Exclusive upper bound of the rows to expose. A negative value is treated as 0.</param>
-    /// <param name="span">The values of the chunk below the bound; empty when the method returns <see langword="false"/>.</param>
+    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by
+    /// <see cref="ValueCacheSeries.ChunkShift"/>).</param>
+    /// <param name="observedCount">Exclusive upper bound of the rows to expose. A negative value is treated as
+    /// 0.</param>
+    /// <param name="span">The values of the chunk below the bound; empty when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the chunk exists and holds at least one row below the bound.</returns>
     public bool TryGetValueChunk(int chunkIndex, int observedCount, out ReadOnlySpan<T> span) =>
         _Values.TryGetPublishedChunk(chunkIndex, ClipObservedCount(observedCount), out span);
@@ -157,8 +173,10 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
     /// </summary>
     /// <param name="packetId">Packet id of the row.</param>
     /// <param name="timestampNanos">Packet timestamp of the row in nanoseconds.</param>
-    /// <param name="value">The payload to store; reference types are stored as given, so the caller must not change them afterwards.</param>
-    /// <exception cref="InvalidOperationException">The columns reached their maximum number of rows; nothing was appended.</exception>
+    /// <param name="value">The payload to store; reference types are stored as given, so the caller must not change
+    /// them afterwards.</param>
+    /// <exception cref="InvalidOperationException">The columns reached their maximum number of rows; nothing was
+    /// appended.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Record(int packetId, long timestampNanos, T value)
     {
@@ -177,7 +195,8 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
     }
 
     /// <summary>Appends a converted scalar whose occurrence and row quota the sole cache writer already admitted.
-    /// No user callback runs between admission and this call. Keep the gate so the three columns publish atomically.</summary>
+    /// No user callback runs between admission and this call. Keep the gate so the three columns publish
+    /// atomically.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void RecordAccepted(int packetId, long timestampNanos, T value)
     {
@@ -192,12 +211,15 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
         }
     }
 
-    /// <summary>Commits the three columns under the series writer gate. Count publishes their common initialized prefix.</summary>
+    /// <summary>Commits the three columns under the series writer gate. Count publishes their common initialized
+    /// prefix.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _AppendRow(int packetId, long timestampNanos, T value)
     {
-        // Every check and allocation of the row first: after these three calls the appends below cannot throw, so a failure
-        // (an index limit, an out-of-memory chunk) leaves all three columns as they were. Without it, a failure in the second
+        // Every check and allocation of the row first: after these three calls the appends below cannot throw, so a
+        // failure
+        // (an index limit, an out-of-memory chunk) leaves all three columns as they were. Without it, a failure in the
+        // second
         // or third store would leave the packet-id column one row longer, and every later row would be misaligned.
         PrepareKeyColumns();
         _Values.PrepareNextSlot();
@@ -211,7 +233,8 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
 
     /// <summary>
     /// Takes the series write gate. Uncontended: one CAS. Contended: spin until free. Only the uncontended CAS is
-    /// inlined into <see cref="Record"/>; the spin loop is split into a NoInlining slow path to keep the hot caller small.
+    /// inlined into <see cref="Record"/>; the spin loop is split into a NoInlining slow path to keep the hot caller
+    /// small.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _EnterAppendGate()

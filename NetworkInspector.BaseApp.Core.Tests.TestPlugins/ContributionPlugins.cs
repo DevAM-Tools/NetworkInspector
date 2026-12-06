@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.TestPlugins;
 
@@ -11,7 +12,8 @@ public sealed record ThrowingPopupParameters(string Text = "");
 public sealed record ThrowingPopupResult(string Text = "");
 
 /// <summary>
-/// Contributions that fail: a page whose availability throws, a popup whose answer check throws, a close-impact provider that
+/// Contributions that fail: a page whose availability throws, a popup whose answer check throws, a close-impact
+/// provider that
 /// blocks on <see cref="HangingGate"/>, and a settings-applied handler that throws.
 /// </summary>
 [PluginEntry("Test.ThrowingContributions", "Throwing Contributions Plugin", "Contributions that throw or hang.")]
@@ -45,7 +47,8 @@ public sealed class ThrowingContributionsPlugin : ITestPlugin
 }
 
 /// <summary>
-/// Contributions that hang on <see cref="HangingGate"/>: a page whose availability blocks and a popup whose answer check blocks.
+/// Contributions that hang on <see cref="HangingGate"/>: a page whose availability blocks and a popup whose answer
+/// check blocks.
 /// The application must abandon both at <c>plugins.callTimeout</c> and keep queue <c>app</c> going.
 /// </summary>
 [PluginEntry("Test.HangingUi", "Hanging UI Plugin", "UI contributions that hang.")]

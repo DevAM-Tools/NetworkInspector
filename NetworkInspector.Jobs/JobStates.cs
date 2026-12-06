@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs;
 
@@ -22,7 +23,8 @@ public enum JobState : byte
 }
 
 /// <summary>
-/// Why a job ended. The first requested reason wins (a job asked to end with <see cref="Superseded"/> that then completes shows
+/// Why a job ended. The first requested reason wins (a job asked to end with <see cref="Superseded"/> that then
+/// completes shows
 /// <see cref="JobState.Completed"/> with <see cref="Superseded"/>); <see cref="Failed"/> always wins.
 /// </summary>
 public enum JobEndReason : byte
@@ -39,9 +41,11 @@ public enum JobEndReason : byte
     /// <summary>The work threw or its thread could not be started.</summary>
     Failed,
 
-    /// <summary>The application stopped all jobs (<see cref="JobManager.StopAllAsync"/> or <see cref="JobManager.DisposeAsync"/>).</summary>
+    /// <summary>The application stopped all jobs (<see cref="JobManager.StopAllAsync"/> or
+    /// <see cref="JobManager.DisposeAsync"/>).</summary>
     Shutdown,
 
-    /// <summary>The owner replaced what the job worked on (for example a session restart that replaced the stack).</summary>
+    /// <summary>The owner replaced what the job worked on (for example a session restart that replaced the
+    /// stack).</summary>
     Superseded,
 }

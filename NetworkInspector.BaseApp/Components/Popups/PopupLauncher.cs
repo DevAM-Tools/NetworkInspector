@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Popups;
 
@@ -15,8 +16,10 @@ internal sealed class PopupLauncher(ShellCommands commands, CoreComposition comp
     /// <param name="type">The popup type.</param>
     /// <param name="parameters">The parameters.</param>
     /// <param name="cancellationToken">Cancels the wait, not the popup.</param>
-    /// <returns>The outcome; not answered on cancel or when the open was refused (the refusal goes to a toast).</returns>
-    internal async Task<PopupOutcome<TResult>> OpenAsync<TParameters, TResult>(PopupType<TParameters, TResult> type, TParameters parameters,
+    /// <returns>The outcome; not answered on cancel or when the open was refused (the refusal goes to a
+    /// toast).</returns>
+    internal async Task<PopupOutcome<TResult>> OpenAsync<TParameters, TResult>(PopupType<TParameters, TResult> type,
+        TParameters parameters,
         CancellationToken cancellationToken)
         where TParameters : class
         where TResult : class
@@ -24,7 +27,8 @@ internal sealed class PopupLauncher(ShellCommands commands, CoreComposition comp
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(parameters);
         JsonObject open = new() { ["type"] = type.Id, ["parameters"] = JsonSerializer.SerializeToNode(parameters, BaseJson.Options) };
-        JsonCommandAnswer answer = await commands.RunAsync("ui.popup.open", open.ToJsonString(), toastOnRefusal: false).ConfigureAwait(true);
+        JsonCommandAnswer answer = await commands.RunAsync("ui.popup.open", open.ToJsonString(), toastOnRefusal: false)
+            .ConfigureAwait(true);
         if (!answer.Ok || answer.ResultJson is null)
         {
             toasts.Show(answer.Error?.Message ?? "The popup could not open.", ToastKind.Error);
@@ -37,29 +41,34 @@ internal sealed class PopupLauncher(ShellCommands commands, CoreComposition comp
             id = opened.RootElement.GetProperty("id").GetInt64();
         }
 
-        PopupAnswer outcome = await composition.Popups.WaitAsync(new PopupId(id), cancellationToken).ConfigureAwait(true);
+        PopupAnswer outcome = await composition.Popups.WaitAsync(new PopupId(id), cancellationToken).ConfigureAwait(
+            true);
         if (!outcome.Answered || outcome.ValuesJson is null)
         {
             return new PopupOutcome<TResult>(false, outcome.Button, null);
         }
 
-        return new PopupOutcome<TResult>(true, outcome.Button, JsonSerializer.Deserialize<TResult>(outcome.ValuesJson, BaseJson.Options));
+        return new PopupOutcome<TResult>(true, outcome.Button, JsonSerializer.Deserialize<TResult>(outcome.ValuesJson,
+            BaseJson.Options));
     }
 }
 
-/// <summary>Popup type id → view component (and, for an option form, the form type the generic view needs). Copy-on-write;
+/// <summary>Popup type id → view component (and, for an option form, the form type the generic view needs).
+/// Copy-on-write;
 /// thread-safe.</summary>
 internal sealed class PopupViewMap
 {
     /// <summary>The map.</summary>
-    private ImmutableDictionary<string, PopupViewEntry> _Map = ImmutableDictionary.Create<string, PopupViewEntry>(StringComparer.Ordinal);
+    private ImmutableDictionary<string, PopupViewEntry> _Map = ImmutableDictionary.Create<string, PopupViewEntry>(
+        StringComparer.Ordinal);
 
     /// <summary>Adds views (the application at build, a plugin at its commit).</summary>
     /// <param name="entries">The views by type id.</param>
     internal void AddRange(IEnumerable<KeyValuePair<string, PopupViewEntry>> entries) =>
         ImmutableInterlocked.Update(ref _Map, static (map, added) => map.SetItems(added), entries);
 
-    /// <summary>Adds the views of a plugin's commit, all or none: a type id that has a view already refuses the whole set, so a
+    /// <summary>Adds the views of a plugin's commit, all or none: a type id that has a view already refuses the whole
+    /// set, so a
     /// refused plugin never replaces the view of an existing popup.</summary>
     /// <param name="entries">The views by type id.</param>
     /// <exception cref="InvalidOperationException">A type id has a view already; nothing was added.</exception>
@@ -75,7 +84,8 @@ internal sealed class PopupViewMap
     /// <param name="typeId">The type id.</param>
     /// <param name="entry">The view.</param>
     /// <returns><see langword="true"/> when registered.</returns>
-    internal bool TryGet(string typeId, [NotNullWhen(true)] out PopupViewEntry? entry) => Volatile.Read(ref _Map).TryGetValue(typeId, out entry);
+    internal bool TryGet(string typeId, [NotNullWhen(true)] out PopupViewEntry? entry) => Volatile.Read(ref _Map)
+        .TryGetValue(typeId, out entry);
 }
 
 /// <summary>The view of one popup type.</summary>

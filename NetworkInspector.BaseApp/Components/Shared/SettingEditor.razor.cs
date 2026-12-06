@@ -1,15 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>One editor for one setting row, shared by the option forms and the Settings page: a switch, a choice (every row with
-/// <see cref="SettingRow.Choices"/>, each choice shown by its name in the window language, <see cref="SettingChoiceLabels"/>), a
-/// text field (committed on change, never per keystroke), or an ordered list editor; the label is visible, the description is visible text
-/// (one line with a tooltip in a compact row), and the problem sentence sits next to the field. The move tools of a list say why they are
-/// disabled at the ends; a path list adds a placeholder and Folder… and File… buttons that open the file browser for its key. The
-/// UI scale choice carries the window's scale note (<see cref="BaseTexts.ScaleShownNote"/>), which the shell script shows while the
+/// <summary>One editor for one setting row, shared by the option forms and the Settings page: a switch, a choice (every
+/// row with
+/// <see cref="SettingRow.Choices"/>, each choice shown by its name in the window language,
+/// <see cref="SettingChoiceLabels"/>), a
+/// text field (committed on change, never per keystroke), or an ordered list editor; the label is visible, the
+/// description is visible text
+/// (one line with a tooltip in a compact row), and the problem sentence sits next to the field. The move tools of a
+/// list say why they are
+/// disabled at the ends; a path list adds a placeholder and Folder… and File… buttons that open the file browser for
+/// its key. The
+/// UI scale choice carries the window's scale note (<see cref="BaseTexts.ScaleShownNote"/>), which the shell script
+/// shows while the
 /// window is too narrow for the chosen scale.</summary>
-/// <remarks>The editor holds a refused text only locally; the owner decides what a committed text does (a pending value, a form
+/// <remarks>The editor holds a refused text only locally; the owner decides what a committed text does (a pending
+/// value, a form
 /// field) and passes the problem back.</remarks>
 public partial class SettingEditor
 {
@@ -20,7 +28,8 @@ public partial class SettingEditor
     private const string _PluginPaths = "plugins.paths";
 
     /// <summary>The key of the UI scale, whose choice carries the scale note of the window.</summary>
-    /// <remarks>Sync: <c>ScaleRule.Key</c> in NetworkInspector.BaseApp.Core/UserSettings/ScaleRule.cs (internal there; the web
+    /// <remarks>
+    /// Sync: <c>ScaleRule.Key</c> in NetworkInspector.BaseApp.Core/UserSettings/ScaleRule.cs (internal there; the web
     /// package sees no internal of the core).</remarks>
     private const string _ScaleKey = "ui.scale";
 
@@ -28,7 +37,8 @@ public partial class SettingEditor
     private static readonly FrozenSet<string> _PathLists = FrozenSet.Create(StringComparer.Ordinal,
         _PluginPaths, "access.agentReadFolders", "access.agentWriteFolders");
 
-    /// <summary>The type filter of the plugin path list's file browser, in both modes: a plugin is a <c>.dll</c> file, and a folder
+    /// <summary>The type filter of the plugin path list's file browser, in both modes: a plugin is a <c>.dll</c> file,
+    /// and a folder
     /// shows which plugin files it holds; the browser's filter list still offers All files.</summary>
     private static readonly IReadOnlyList<string> _PluginFileFilter = ["*.dll"];
 
@@ -51,13 +61,16 @@ public partial class SettingEditor
     [Parameter]
     public EventCallback RestoreDefault { get; set; }
 
-    /// <summary>Whether the editor is one compact row (the Settings page): the description is cut to one line and its tooltip holds
-    /// <see cref="DescriptionTip"/>; the owner's grid places the label, the description, and the control (<c>ni-field-compact</c>).
+    /// <summary>Whether the editor is one compact row (the Settings page): the description is cut to one line and its
+    /// tooltip holds
+    /// <see cref="DescriptionTip"/>; the owner's grid places the label, the description, and the control
+    /// (<c>ni-field-compact</c>).
     /// Otherwise the description shows in full.</summary>
     [Parameter]
     public bool Compact { get; set; }
 
-    /// <summary>The tooltip of the description in a compact editor, for example the full description with the default and the range;
+    /// <summary>The tooltip of the description in a compact editor, for example the full description with the default
+    /// and the range;
     /// null shows the description alone. Ignored when not <see cref="Compact"/>.</summary>
     [Parameter]
     public string? DescriptionTip { get; set; }
@@ -100,7 +113,8 @@ public partial class SettingEditor
     /// <summary>A problem the editor found itself (a duplicate or relative list entry), or null.</summary>
     private string? _LocalProblem;
 
-    /// <summary>The scale note template the script filled last, or null before the first fill (<see cref="ShouldFillScaleNote"/>).</summary>
+    /// <summary>The scale note template the script filled last, or null before the first fill
+    /// (<see cref="ShouldFillScaleNote"/>).</summary>
     private string? _FilledTemplate;
 
     /// <summary>The kinds of editors.</summary>
@@ -144,7 +158,11 @@ public partial class SettingEditor
     {
         get
         {
-            string ids = string.Join(' ', new[] { Row.Description.Length == 0 ? null : _DescriptionId, _Problem is null ? null : _ProblemId }
+            string ids = string.Join(' ', new[] { Row.Description.Length == 0
+                ? null
+                : _DescriptionId, _Problem is null
+                ? null
+                : _ProblemId }
                 .Where(static id => id is not null));
             return ids.Length == 0
                 ? null
@@ -174,7 +192,8 @@ public partial class SettingEditor
         }
     }
 
-    /// <summary>The editor a row needs: a switch for a boolean, a choice for every row that lists its choices (an enumeration, the
+    /// <summary>The editor a row needs: a switch for a boolean, a choice for every row that lists its choices (an
+    /// enumeration, the
     /// language), an ordered list editor for an array type, and a text field for every other row.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The kind.</returns>
@@ -191,18 +210,23 @@ public partial class SettingEditor
         };
     }
 
-    /// <summary>Whether a row of <paramref name="key"/> carries the scale note under its choice: only the UI scale does.</summary>
+    /// <summary>Whether a row of <paramref name="key"/> carries the scale note under its choice: only the UI scale
+    /// does.</summary>
     /// <param name="key">The setting key.</param>
     /// <returns>True for <c>ui.scale</c> (ordinal).</returns>
     internal static bool IsScaleRow(string? key) => string.Equals(key, _ScaleKey, StringComparison.Ordinal);
 
-    /// <summary>Fills the scale note once it is in the document and again when its template changed (another language): the script
-    /// fills it on resize and appearance changes, but a note that renders later (the Settings page opened in a narrow window) or a
+    /// <summary>Fills the scale note once it is in the document and again when its template changed (another language):
+    /// the script
+    /// fills it on resize and appearance changes, but a note that renders later (the Settings page opened in a narrow
+    /// window) or a
     /// template that arrives after the appearance change needs a fill of its own.</summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     /// <returns>A task.</returns>
-    /// <remarks>Side effect: one script call per new template of the <c>ui.scale</c> row; none for other rows or for renders with the
-    /// same template (Blazor leaves the filled text and <c>hidden</c> alone, because neither changed in the markup).</remarks>
+    /// <remarks>Side effect: one script call per new template of the <c>ui.scale</c> row; none for other rows or for
+    /// renders with the
+    /// same template (Blazor leaves the filled text and <c>hidden</c> alone, because neither changed in the
+    /// markup).</remarks>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!ShouldFillScaleNote(_Kind == EditorKind.Choice, Row.Key, _T.ScaleShownNote, _FilledTemplate))
@@ -214,11 +238,13 @@ public partial class SettingEditor
         await _Script.FillScaleNotesAsync().ConfigureAwait(true);
     }
 
-    /// <summary>Whether a render of a row needs a fill of its scale note: a choice of <c>ui.scale</c> whose note template differs from
+    /// <summary>Whether a render of a row needs a fill of its scale note: a choice of <c>ui.scale</c> whose note
+    /// template differs from
     /// the template filled last (none at the first render).</summary>
     /// <param name="isChoice">Whether the row renders as a choice (only a choice carries the note).</param>
     /// <param name="key">The setting key.</param>
-    /// <param name="template">The note template now (<see cref="BaseTexts.ScaleShownNote"/> of the window language).</param>
+    /// <param name="template">The note template now (<see cref="BaseTexts.ScaleShownNote"/> of the window
+    /// language).</param>
     /// <param name="filledTemplate">The template filled last, or null before the first fill.</param>
     /// <returns>True when the script must fill the note.</returns>
     internal static bool ShouldFillScaleNote(bool isChoice, string? key, string template, string? filledTemplate) =>
@@ -232,7 +258,8 @@ public partial class SettingEditor
         try
         {
             using JsonDocument document = JsonDocument.Parse(text.Length == 0 ? "[]" : text);
-            return [.. document.RootElement.EnumerateArray().Select(static item => item.ValueKind == JsonValueKind.String
+            return [.. document.RootElement.EnumerateArray().Select(static item => item.ValueKind == JsonValueKind
+                .String
                 ? item.GetString() ?? string.Empty
                 : item.GetRawText())];
         }
@@ -301,15 +328,18 @@ public partial class SettingEditor
         return _CommitListAsync([.. _Items, entry]);
     }
 
-    /// <summary>The state of a move tool of a list entry: Move up of the first entry and Move down of the last are disabled with their
-    /// reasons (<c>Already the first entry</c>, <c>Already the last entry</c>); every other move runs. One entry has both disabled.</summary>
+    /// <summary>The state of a move tool of a list entry: Move up of the first entry and Move down of the last are
+    /// disabled with their
+    /// reasons (<c>Already the first entry</c>, <c>Already the last entry</c>); every other move runs. One entry has
+    /// both disabled.</summary>
     /// <param name="index">The entry, 0 to <paramref name="count"/> - 1.</param>
     /// <param name="count">The entries of the list, 1 or more.</param>
     /// <param name="step">-1 for Move up, 1 for Move down.</param>
     /// <param name="texts">The base texts of the window language.</param>
     /// <returns>The state.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="texts"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is outside the list, or <paramref name="step"/> is
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is outside the list, or
+    /// <paramref name="step"/> is
     /// neither -1 nor 1.</exception>
     internal static ToolState MoveState(int index, int count, int step, BaseTexts texts)
     {
@@ -321,7 +351,8 @@ public partial class SettingEditor
             throw new ArgumentOutOfRangeException(nameof(step), step, "A move is -1 (up) or 1 (down).");
         }
 
-        // The ends: the move would leave the list, so the tool says why it does nothing instead of doing nothing silently.
+        // The ends: the move would leave the list, so the tool says why it does nothing instead of doing nothing
+        // silently.
         if (step < 0 && index == 0)
         {
             return new(false, texts.AlreadyFirstEntry);
@@ -335,7 +366,8 @@ public partial class SettingEditor
         return new();
     }
 
-    /// <summary>Moves an entry; a move past an end does nothing (its tool is disabled with the reason, <see cref="MoveState"/>).</summary>
+    /// <summary>Moves an entry; a move past an end does nothing (its tool is disabled with the reason,
+    /// <see cref="MoveState"/>).</summary>
     /// <param name="index">The entry.</param>
     /// <param name="step">-1 up, 1 down.</param>
     /// <returns>A task.</returns>
@@ -362,7 +394,8 @@ public partial class SettingEditor
         return _CommitListAsync(items);
     }
 
-    /// <summary>The parameters of the file browser that adds a path to the list of <paramref name="key"/>: the head names the key, and
+    /// <summary>The parameters of the file browser that adds a path to the list of <paramref name="key"/>: the head
+    /// names the key, and
     /// <c>plugins.paths</c> filters to plugin files (<c>*.dll</c>); the other path lists show every file.</summary>
     /// <param name="key">The setting key.</param>
     /// <param name="mode">Folder or file.</param>
@@ -382,7 +415,8 @@ public partial class SettingEditor
     /// <returns>A task.</returns>
     private async Task _BrowseAsync(FileBrowserMode mode)
     {
-        PopupOutcome<FileBrowserResult> outcome = await _Launcher.OpenAsync(BasePopups.FileBrowser, BrowseParameters(Row.Key, mode), CancellationToken.None)
+        PopupOutcome<FileBrowserResult> outcome = await _Launcher.OpenAsync(BasePopups.FileBrowser, BrowseParameters(Row
+            .Key, mode), CancellationToken.None)
             .ConfigureAwait(true);
         if (outcome is { Answered: true, Value.Paths: [string path, ..] })
         {
@@ -390,7 +424,8 @@ public partial class SettingEditor
         }
     }
 
-    /// <summary>Commits a list as its JSON array text (strings for a string list, numbers and booleans as they are).</summary>
+    /// <summary>Commits a list as its JSON array text (strings for a string list, numbers and booleans as they
+    /// are).</summary>
     /// <param name="items">The entries.</param>
     /// <returns>A task.</returns>
     private Task _CommitListAsync(IReadOnlyList<string> items)

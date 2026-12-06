@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -23,13 +24,16 @@ internal enum StartBehavior
     /// <summary>Registers a callback on its token that throws, then waits for the token.</summary>
     ThrowingCallbackThenWait,
 
-    /// <summary>Throws a <see cref="TimeoutException"/> of its own (a plugin that gave up on something it waited for).</summary>
+    /// <summary>Throws a <see cref="TimeoutException"/> of its own (a plugin that gave up on something it waited
+    /// for).</summary>
     ThrowTimeoutException,
 
-    /// <summary>Ignores its token and waits until the test calls <see cref="LifePlugin.ReleaseWithFailure"/>, then throws.</summary>
+    /// <summary>Ignores its token and waits until the test calls <see cref="LifePlugin.ReleaseWithFailure"/>, then
+    /// throws.</summary>
     WaitForReleaseThenThrow,
 
-    /// <summary>Ignores its token and waits until the test calls <see cref="LifePlugin.Release"/>, then reads the token's wait
+    /// <summary>Ignores its token and waits until the test calls <see cref="LifePlugin.Release"/>, then reads the
+    /// token's wait
     /// handle and reports in <see cref="LifePlugin.TokenUse"/> whether the token was still usable.</summary>
     WaitForReleaseThenUseToken,
 }
@@ -52,14 +56,17 @@ internal enum StopBehavior
     /// <summary>Throws a <see cref="TimeoutException"/> of its own.</summary>
     ThrowTimeoutException,
 
-    /// <summary>Ignores its token and waits until the test calls <see cref="LifePlugin.ReleaseWithFailure"/>, then throws.</summary>
+    /// <summary>Ignores its token and waits until the test calls <see cref="LifePlugin.ReleaseWithFailure"/>, then
+    /// throws.</summary>
     WaitForReleaseThenThrow,
 }
 
 /// <summary>
 /// A built-in test plugin with configurable lifecycle behavior. It writes <c>name.Configure</c>, <c>name.Start</c>, and
-/// <c>name.Stop</c> into a shared ordered list (guarded by a lock on the list), registers a source kind when asked, and records
-/// whether its stopping token was already cancelled when <c>StopAsync</c> ran. Thread safety: lifecycle calls are sequential.
+/// <c>name.Stop</c> into a shared ordered list (guarded by a lock on the list), registers a source kind when asked, and
+/// records
+/// whether its stopping token was already cancelled when <c>StopAsync</c> ran. Thread safety: lifecycle calls are
+/// sequential.
 /// </summary>
 internal sealed class LifePlugin : INamedTestPlugin
 {
@@ -78,7 +85,8 @@ internal sealed class LifePlugin : INamedTestPlugin
     // Completed by ReleaseWithFailure; asynchronous continuations so that the test thread never runs the plugin's code.
     private readonly TaskCompletionSource _Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>Completed by <see cref="Release"/>; asynchronous continuations for the same reason as <see cref="_Release"/>.</summary>
+    /// <summary>Completed by <see cref="Release"/>; asynchronous continuations for the same reason as
+    /// <see cref="_Release"/>.</summary>
     private readonly TaskCompletionSource _ReleaseOk = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private IPluginContext? _Context;
@@ -93,7 +101,8 @@ internal sealed class LifePlugin : INamedTestPlugin
     /// <param name="start">Behavior of <c>StartAsync</c>.</param>
     /// <param name="stop">Behavior of <c>StopAsync</c>.</param>
     /// <param name="sourceKind">Source kind to register, or <see langword="null"/>.</param>
-    internal LifePlugin(string name, List<string> calls, StartBehavior start = StartBehavior.Normal, StopBehavior stop = StopBehavior.Normal,
+    internal LifePlugin(string name, List<string> calls, StartBehavior start = StartBehavior.Normal, StopBehavior stop =
+        StopBehavior.Normal,
         string? sourceKind = null)
     {
         _Name = name;
@@ -110,7 +119,8 @@ internal sealed class LifePlugin : INamedTestPlugin
     /// <inheritdoc/>
     public string Name => _Name;
 
-    /// <summary>Whether <c>Stopping</c> was already cancelled when <c>StopAsync</c> ran; <see langword="null"/> before it ran.</summary>
+    /// <summary>Whether <c>Stopping</c> was already cancelled when <c>StopAsync</c> ran; <see langword="null"/> before
+    /// it ran.</summary>
     internal bool? StoppingWasCancelledAtStop { get; private set; }
 
     /// <summary>Lets a call that waits for the release finish with the exception <c>late boom</c>.</summary>
@@ -119,7 +129,8 @@ internal sealed class LifePlugin : INamedTestPlugin
     /// <summary>Lets a call that waits for the release go on.</summary>
     internal void Release() => _ReleaseOk.SetResult();
 
-    /// <summary>"usable" or "disposed": what <see cref="StartBehavior.WaitForReleaseThenUseToken"/> found after the release.</summary>
+    /// <summary>"usable" or "disposed": what <see cref="StartBehavior.WaitForReleaseThenUseToken"/> found after the
+    /// release.</summary>
     internal TaskCompletionSource<string> TokenUse { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Whether a token can still be used: its wait handle needs a source that is not disposed.</summary>
@@ -144,7 +155,8 @@ internal sealed class LifePlugin : INamedTestPlugin
         _Add(".Configure");
         if (_SourceKind is not null)
         {
-            builder.AddSource(new SourceRegistration(_SourceKind, _Name, "Source of " + _Name, [], false, static _ => { }, _Refuse));
+            builder.AddSource(new SourceRegistration(_SourceKind, _Name, "Source of " + _Name, [], false, static _ => { },
+                _Refuse));
         }
     }
 
@@ -223,7 +235,8 @@ internal sealed class LifePlugin : INamedTestPlugin
         }
     }
 
-    private static bool _Refuse(SourceRequest request, [NotNullWhen(true)] out IFrameSource? source, [NotNullWhen(false)] out PluginError? error)
+    private static bool _Refuse(SourceRequest request, [NotNullWhen(true)] out IFrameSource? source, [NotNullWhen(
+        false)] out PluginError? error)
     {
         source = null;
         error = new PluginError(PluginErrorCode.Failed, "The lifecycle test source creates nothing.");

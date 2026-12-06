@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
 /// <summary>
-/// <see cref="BlfSource.FramesById"/> returns, for every id, the frame <see cref="BlfSource.FrameById"/> returns: over the
+/// <see cref="BlfSource.FramesById"/> returns, for every id, the frame <see cref="BlfSource.FrameById"/> returns: over
+/// the
 /// equivalence corpus (uncompressed, zlib, and LZ4 containers, raw objects, split objects, a container that fails to
 /// decompress), with and without the container cache, in every id order and length, for every backend and scan mode.
 /// Misuse is rejected and altered bytes fail closed like the single read.
@@ -38,7 +40,8 @@ internal sealed class BlfFramesByIdTests
                     BlfSourceOptions options = new() { ScanMode = mode, CacheBudget = cache, PreloadBudget = budget };
                     using BlfSource source = BlfSource.Open(file.Path, options);
                     List<Frame> frames = RandomAccessEquivalence.StartAndReadAll(source);
-                    _CollectMismatches(source, frames.Count, Invariant($"{name}/{(budget is null ? "mapped" : "preload")}/{mode}/{cache}"), mismatches);
+                    _CollectMismatches(source, frames.Count, Invariant(
+                        $"{name}/{(budget is null ? "mapped" : "preload")}/{mode}/{cache}"), mismatches);
                 }
             }
         }
@@ -49,7 +52,8 @@ internal sealed class BlfFramesByIdTests
     [Test]
     public async Task BeforeStartTheBatchThrowsInvalidOperationExceptionLikeFrameById()
     {
-        using BlfSource source = BlfSource.FromData(_Build(containerCount: 1, framesPerContainer: 4, _CompressionNone), "before-start");
+        using BlfSource source = BlfSource.FromData(_Build(containerCount: 1, framesPerContainer: 4, _CompressionNone),
+            "before-start");
         Frame?[] frames = new Frame?[2];
 
         await Assert.That(() => source.FramesById(0, frames)).Throws<InvalidOperationException>();
@@ -124,7 +128,8 @@ internal sealed class BlfFramesByIdTests
     {
         // Arrange: uncompressed containers and no cache, so the batch re-reads the container bytes from the data.
         byte[] data = _Build(containerCount: 3, framesPerContainer: 4, _CompressionNone);
-        using BlfSource source = BlfSource.FromData(data, "fail-closed", new BlfSourceOptions { ScanMode = ScanMode.Full, CacheBudget = 0 });
+        using BlfSource source = BlfSource.FromData(data, "fail-closed", new BlfSourceOptions { ScanMode = ScanMode.Full,
+            CacheBudget = 0 });
         List<Frame> frames = RandomAccessEquivalence.StartAndReadAll(source);
         byte[][] originals = [.. frames.Select(static f => f.Data.ToArray())];
 
@@ -158,7 +163,8 @@ internal sealed class BlfFramesByIdTests
     {
         foreach ((string name, FrameId first, int length) in RandomAccessEquivalence.BatchRanges(frameCount))
         {
-            string? mismatch = RandomAccessEquivalence.FindBatchMismatch(source, first, length, Invariant($"{label}/{name}"));
+            string? mismatch = RandomAccessEquivalence.FindBatchMismatch(source, first, length, Invariant(
+                $"{label}/{name}"));
             if (mismatch is not null)
             {
                 mismatches.Add(mismatch);
@@ -175,7 +181,8 @@ internal sealed class BlfFramesByIdTests
             BlfCaptureBuilder inner = new();
             for (int k = 0; k < framesPerContainer; k++)
             {
-                _ = inner.AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x100u + (uint)index, [(byte)index, 2, 3]), (index + 1) * 1_000L);
+                _ = inner.AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x100u + (uint)index, [(byte)index, 2, 3]),
+                    (index + 1) * 1_000L);
                 index++;
             }
 

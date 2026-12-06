@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Whether a host version fits a plugin's requirement, and the texts of the requirement and of a misfit.</summary>
+/// <summary>Whether a host version fits a plugin's requirement, and the texts of the requirement and of a
+/// misfit.</summary>
 internal sealed class HostRequirementTests
 {
     #region Helpers

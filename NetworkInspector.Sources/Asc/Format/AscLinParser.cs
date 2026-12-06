@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
 
@@ -6,16 +7,20 @@ namespace NetworkInspector.Sources.Asc.Format;
 /// Parses an ASC LIN message line into a DLT_LIN binary frame.
 ///
 /// ASC LIN line format:
-///   &lt;time&gt; Li|&lt;L2..L255&gt; &lt;id&gt; [ &lt;dir&gt; ] &lt;dlc&gt; &lt;data...&gt; checksum = &lt;cs&gt; ... CSM = enhanced|classic
+///   &lt;time&gt; Li|&lt;L2..L255&gt; &lt;id&gt; [ &lt;dir&gt; ] &lt;dlc&gt; &lt;data...&gt;
+///   checksum = &lt;cs&gt; ... CSM = enhanced|classic
 /// Channel 1 is the token <c>Li</c>. <c>L1</c> is not a channel.
 /// The direction token (Tx/Rx/Slave/Master) is optional in some exports and is discarded.
 ///
 /// DLT_LIN frame layout (LINKTYPE_LIN, 212): 8-byte header, then data padded to 4 or 8 bytes. Byte 5 is the
-/// protected identifier (id plus parity, as the BLF reader writes it); the <c>CSM</c> token goes into bits 1-0 of byte 4
+/// protected identifier (id plus parity, as the BLF reader writes it); the <c>CSM</c> token goes into bits 1-0 of byte
+/// 4
 /// (1 = classic, 2 = enhanced, 0 = not stated).
-/// Header bytes: 0 = format revision (1), 1-3 reserved (zero), 4 = payload length in bits 7-4 and checksum type in bits 1-0
+/// Header bytes: 0 = format revision (1), 1-3 reserved (zero), 4 = payload length in bits 7-4 and checksum type in bits
+/// 1-0
 /// (message type 0 = frame), 5 = protected identifier, 6 = checksum, 7 = error flags (zero: the ASC line carries none).
-/// The buffer is always header plus 4 or 8 data bytes (unused data bytes are zero), the same shape the BLF reader produces.
+/// The buffer is always header plus 4 or 8 data bytes (unused data bytes are zero), the same shape the BLF reader
+/// produces.
 /// Stateless; safe to call from multiple threads.
 /// </summary>
 internal static class AscLinParser
@@ -45,7 +50,8 @@ internal static class AscLinParser
         ReadOnlySpan<byte> line, int numericBase,
         out AscTimestamp timestamp, out int channel, out byte[] frame)
         => FrameSlabAllocator.ToArray(
-            TryParse(line, numericBase, null, out timestamp, out channel, out ReadOnlyMemory<byte> memory), memory, out frame);
+            TryParse(line, numericBase, null, out timestamp, out channel, out ReadOnlyMemory<byte> memory), memory,
+                out frame);
 
     /// <inheritdoc cref="TryParse(ReadOnlySpan{byte}, int, out AscTimestamp, out int, out byte[])"/>
     /// <param name="line">The full trimmed ASC line (including timestamp).</param>
@@ -83,7 +89,8 @@ internal static class AscLinParser
             return false;
         }
 
-        // The frame id is a 6-bit LIN identifier (0..0x3F), written in the file's numeric base. Values above 0x3F are not a
+        // The frame id is a 6-bit LIN identifier (0..0x3F), written in the file's numeric base. Values above 0x3F are
+        // not a
         // LIN id and reject the line instead of being truncated to a different id.
         bool isHex = numericBase == 16;
         byte frameId;
@@ -98,8 +105,10 @@ internal static class AscLinParser
         }
         else
         {
-            // A negative decimal id is not a LIN id either: the (byte) cast below would wrap it into a valid-looking 6-bit id.
-            if (!System.Buffers.Text.Utf8Parser.TryParse(idToken, out int signedId, out _) || signedId < 0 || signedId > 0x3F)
+            // A negative decimal id is not a LIN id either: the (byte) cast below would wrap it into a valid-looking
+            // 6-bit id.
+            if (!System.Buffers.Text.Utf8Parser.TryParse(idToken, out int signedId, out _) || signedId < 0 || signedId
+                > 0x3F)
             {
                 return false;
             }
@@ -126,8 +135,10 @@ internal static class AscLinParser
             dlcTokenBytes = dirOrDlcToken;
         }
 
-        // The DLC token is parsed as decimal whatever the file base. It comes from the file and bounds the loop and the stack
-        // scratch below, so the whole token must be a number of 0..8 (the LIN maximum): a larger value or trailing text is
+        // The DLC token is parsed as decimal whatever the file base. It comes from the file and bounds the loop and the
+        // stack
+        // scratch below, so the whole token must be a number of 0..8 (the LIN maximum): a larger value or trailing text
+        // is
         // refused (and reported by the source), never clamped into a frame that looks valid.
         if (!System.Buffers.Text.Utf8Parser.TryParse(dlcTokenBytes, out int dlc, out int dlcConsumed)
             || dlcConsumed != dlcTokenBytes.Length
@@ -139,7 +150,8 @@ internal static class AscLinParser
 
         int dataLength = dlc;
 
-        // Payload bytes go to an 8-byte stack scratch (no allocation); the frame is rented after the line is parsed. A line
+        // Payload bytes go to an 8-byte stack scratch (no allocation); the frame is rented after the line is parsed. A
+        // line
         // with fewer data tokens than its DLC (or a trailing word such as "checksum") stops the loop early; parsedCount
         // then becomes the stored length, so the frame never contains invented bytes.
         Span<byte> dataBytes = stackalloc byte[_MaxLinDataLength];
@@ -169,7 +181,8 @@ internal static class AscLinParser
             }
         }
 
-        // Extract the checksum from the text after the data: "checksum = <value>" (also ':' as separator). The keyword is
+        // Extract the checksum from the text after the data: "checksum = <value>" (also ':' as separator). The keyword
+        // is
         // searched anywhere in the rest of the line, case-insensitively; an absent or unparseable value leaves 0.
         byte checksum = 0;
         ReadOnlySpan<byte> remaining = tokenizer.Remaining;
@@ -195,7 +208,8 @@ internal static class AscLinParser
             ReadOnlySpan<byte> csValue = endIdx >= 0 ? afterCs[..endIdx] : afterCs;
             if (isHex)
             {
-                if (System.Buffers.Text.Utf8Parser.TryParse(csValue, out uint checksumValue, out _, 'X') && checksumValue <= 255)
+                if (System.Buffers.Text.Utf8Parser.TryParse(csValue, out uint checksumValue, out _, 'X') && checksumValue
+                    <= 255)
                 {
                     checksum = (byte)checksumValue;
                 }
@@ -210,7 +224,8 @@ internal static class AscLinParser
         // Checksum model: "CSM = classic|enhanced" maps to DLT_LIN byte 4 bits 1-0, so the ASC writer can restore it.
         byte checksumTypeBits = _ParseChecksumModel(remaining);
 
-        // Byte 5 carries the protected identifier (id plus parity), computed with the rule shared with the BLF reader so
+        // Byte 5 carries the protected identifier (id plus parity), computed with the rule shared with the BLF reader
+        // so
         // both formats produce identical frames for the same LIN traffic.
         byte pid = LinProtectedId.Compute(frameId);
         frame = _BuildDltLinFrame(slabs, pid, parsedCount, dataBytes[..parsedCount], checksum, checksumTypeBits);
@@ -222,7 +237,8 @@ internal static class AscLinParser
     #region Helpers
 
     /// <summary>
-    /// Builds the DLT_LIN record: 8-byte header plus the data area padded to 4 or 8 bytes. The zeroed rental provides the
+    /// Builds the DLT_LIN record: 8-byte header plus the data area padded to 4 or 8 bytes. The zeroed rental provides
+    /// the
     /// reserved header bytes (1-3), the error flags (7) and the data padding, none of which is written here.
     /// </summary>
     private static ReadOnlyMemory<byte> _BuildDltLinFrame(
@@ -303,7 +319,8 @@ internal static class AscLinParser
             && channel <= 255;
     }
 
-    /// <summary>True for the optional direction word between id and DLC: <c>Tx</c>, <c>Rx</c>, <c>Slave</c>, <c>Master</c>.</summary>
+    /// <summary>True for the optional direction word between id and DLC: <c>Tx</c>, <c>Rx</c>, <c>Slave</c>,
+    /// <c>Master</c>.</summary>
     private static bool _IsLikelyLinDirectionToken(ReadOnlySpan<byte> token) =>
         _AscLinDirectionBytesEqual(token, "Tx"u8)
         || _AscLinDirectionBytesEqual(token, "Rx"u8)

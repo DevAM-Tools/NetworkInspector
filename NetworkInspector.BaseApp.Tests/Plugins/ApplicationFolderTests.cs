@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Plugins;
 
-/// <summary>Plugins an application ships in a folder of its own pass the same scan rules as the plugins of <c>plugins.paths</c>.</summary>
-/// <remarks>The application folder <c>AppFolderRules</c> is laid out by the build of this test project (inside the test's base
-/// directory, the only place an application folder may be): the newer-host plugin and a license variant at its top, a third plugin in
-/// the subfolder <c>nested</c>. <c>plugins.paths</c> names the same license variant with a higher version. Sync: the target
+/// <summary>Plugins an application ships in a folder of its own pass the same scan rules as the plugins of
+/// <c>plugins.paths</c>.</summary>
+/// <remarks>The application folder <c>AppFolderRules</c> is laid out by the build of this test project (inside the
+/// test's base
+/// directory, the only place an application folder may be): the newer-host plugin and a license variant at its top, a
+/// third plugin in
+/// the subfolder <c>nested</c>. <c>plugins.paths</c> names the same license variant with a higher version.
+/// Sync: the target
 /// <c>_CopyApplicationFolderFixtures</c> of the test project file.</remarks>
 [Category("Slow")] // Slow by design: an in-process host with a plugin scan.
 public sealed class ApplicationFolderRulesTests
@@ -17,7 +22,8 @@ public sealed class ApplicationFolderRulesTests
     public async Task ApplicationPluginsPassTheHostTheNameAndTheFolderRule()
     {
         string newer = TestPluginFolders.Of("AppFolderNewerVariant");
-        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds.AddApplicationFolder(_Folder),
+        await using InProcessSample sample = await InProcessSample.StartAsync(static builder => builder.Core.PluginKinds
+            .AddApplicationFolder(_Folder),
             arguments: ["--set", TestPluginFolders.PathsOverride(newer)]);
 
         IReadOnlyList<PluginRow> rows = sample.Composition.Plugins.Rows();

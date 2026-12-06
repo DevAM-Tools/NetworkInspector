@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary>Test-only built-in plugin replacing <see cref="LiveSourcePlugin"/> with a deterministic synthetic opener.</summary>
+/// <summary>Test-only built-in plugin replacing <see cref="LiveSourcePlugin"/> with a deterministic synthetic
+/// opener.</summary>
 [PluginEntry("NetworkInspector.LiveSource", "Live source", "Test in-memory live capture plugin.")]
 public sealed class FakeSyntheticLivePlugin : IPlugin
 {
@@ -62,7 +64,8 @@ internal sealed class LiveCliIntegrationTests
 {
     #region In-memory test plugin seams
 
-    /// <summary>Builds a built-in plugin roster replacing <see cref="LiveSourcePlugin"/> with <paramref name="liveReplacement"/>.</summary>
+    /// <summary>Builds a built-in plugin roster replacing <see cref="LiveSourcePlugin"/> with
+    /// <paramref name="liveReplacement"/>.</summary>
     private static IReadOnlyList<Type> _PluginsWith(Type liveReplacement) =>
     [
         typeof(StandardProtocolsPlugin),
@@ -201,7 +204,8 @@ internal sealed class LiveCliIntegrationTests
     }
 
     /// <summary>
-    /// Verifies that <c>ni convert</c> and <c>ni export</c> with two explicit <c>live:</c> sources deliver frames from an active
+    /// Verifies that <c>ni convert</c> and <c>ni export</c> with two explicit <c>live:</c> sources deliver frames from
+    /// an active
     /// adapter promptly without stalling behind a silent adapter that blocks until stopped.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -211,7 +215,8 @@ internal sealed class LiveCliIntegrationTests
         using CliSandbox sandbox = new();
         IReadOnlyList<Type> multiLivePlugins = _PluginsWith(typeof(FakeMultiAdapterLivePlugin));
 
-        // 1. Bounded by -n 5: eth0 blocks silently until cancelled, wlan0 yields 5 UDP frames -> finishes promptly with 5 records!
+        // 1. Bounded by -n 5: eth0 blocks silently until cancelled, wlan0 yields 5 UDP frames -> finishes promptly
+        // with 5 records!
         string pcapngPath = sandbox.Combine("multi-live.pcapng");
         CliResult convertBounded = await sandbox.RunAsync(
             ["convert", "live:interface=eth0", "live:interface=wlan0", "-n", "5", "-o", pcapngPath],
@@ -231,7 +236,8 @@ internal sealed class LiveCliIntegrationTests
             await Assert.That(count).IsEqualTo(5);
         }
 
-        // 2. Unbounded ni export stopped after 5th packet via 1st stop signal -> writes 5 single-line packets to stdout and exits 0!
+        // 2. Unbounded ni export stopped after 5th packet via 1st stop signal -> writes 5 single-line packets to
+        // stdout and exits 0!
         using MemoryStream stdout = new();
         CliStop? stopRef = null;
         CliResult exportStopped = await sandbox.RunAsync(
@@ -255,14 +261,16 @@ internal sealed class LiveCliIntegrationTests
         using CliSandbox sandbox = new();
         IReadOnlyList<Type> syntheticPlugins = _PluginsWith(typeof(FakeSyntheticLivePlugin));
 
-        // 1. Live single-line packet view on stdout (omitted -o and explicit -f text:level=line): ni export live:interface=any,count=3
+        // 1. Live single-line packet view on stdout (omitted -o and explicit -f text:level=line):
+        // ni export live:interface=any,count=3
         using (MemoryStream viewOut = new())
         {
             CliResult viewRes = await sandbox.RunAsync(
                 ["export", "live:interface=any,count=3"],
                 io => io with { BuiltInPlugins = syntheticPlugins, OutStream = viewOut });
             await Assert.That(viewRes.Exit).IsEqualTo(0).Because(viewRes.Error);
-            string[] lines = Encoding.UTF8.GetString(viewOut.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = Encoding.UTF8.GetString(viewOut.ToArray()).Split('\n', StringSplitOptions
+                .RemoveEmptyEntries);
             await Assert.That(lines.Length).IsEqualTo(3);
         }
 
@@ -272,18 +280,21 @@ internal sealed class LiveCliIntegrationTests
                 ["export", "live:interface=any,count=3", "-f", "text:level=line"],
                 io => io with { BuiltInPlugins = syntheticPlugins, OutStream = explicitLineOut });
             await Assert.That(lineRes.Exit).IsEqualTo(0).Because(lineRes.Error);
-            string[] lines = Encoding.UTF8.GetString(explicitLineOut.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = Encoding.UTF8.GetString(explicitLineOut.ToArray()).Split('\n', StringSplitOptions
+                .RemoveEmptyEntries);
             await Assert.That(lines.Length).IsEqualTo(3);
         }
 
-        // 2. NDJSON on stdout: ni export live:interface=any,count=3 -o - -f "json:style=lines,fields=ip.src;udp.dstport"
+        // 2. NDJSON on stdout:
+        // ni export live:interface=any,count=3 -o - -f "json:style=lines,fields=ip.src;udp.dstport"
         using (MemoryStream ndjsonOut = new())
         {
             CliResult ndjsonRes = await sandbox.RunAsync(
                 ["export", "live:interface=any,count=3", "-o", "-", "-f", "json:style=lines,fields=ip.src;udp.dstport"],
                 io => io with { BuiltInPlugins = syntheticPlugins, OutStream = ndjsonOut });
             await Assert.That(ndjsonRes.Exit).IsEqualTo(0).Because(ndjsonRes.Error);
-            string[] lines = Encoding.UTF8.GetString(ndjsonOut.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = Encoding.UTF8.GetString(ndjsonOut.ToArray()).Split('\n', StringSplitOptions
+                .RemoveEmptyEntries);
             await Assert.That(lines.Length).IsEqualTo(3);
             using JsonDocument first = JsonDocument.Parse(lines[0]);
             await Assert.That(first.RootElement.ValueKind).IsEqualTo(JsonValueKind.Object);
@@ -299,7 +310,8 @@ internal sealed class LiveCliIntegrationTests
             await Assert.That(pcapngOut.Length).IsGreaterThan(0L);
         }
 
-        // 4. Graceful 1st Ctrl+C stop preserves captured live output: ni convert live:interface=any -o stopped-doc.pcapng
+        // 4. Graceful 1st Ctrl+C stop preserves captured live output:
+        // ni convert live:interface=any -o stopped-doc.pcapng
         string stoppedPath = sandbox.Combine("stopped-doc.pcapng");
         CliStop? docStop = null;
         CliResult stoppedConvert = await sandbox.RunAsync(
@@ -313,7 +325,8 @@ internal sealed class LiveCliIntegrationTests
         await Assert.That(stoppedConvert.Exit).IsEqualTo(0).Because(stoppedConvert.Error);
         await Assert.That(File.Exists(stoppedPath)).IsTrue();
 
-        // 5. --help on convert and export documents -o -, omitted -o on export, text:level=line, json:style=lines, and live:interface=any
+        // 5. --help on convert and export documents -o -, omitted -o on export, text:level=line, json:style=lines,
+        // and live:interface=any
         // with zero stale claims that stdout is unsupported or that 1st Ctrl+C deletes open outputs.
         CliResult convertHelp = await sandbox.RunAsync("convert", "--help");
         CliResult exportHelp = await sandbox.RunAsync("export", "--help");
@@ -330,7 +343,8 @@ internal sealed class LiveCliIntegrationTests
     }
 
     /// <summary>
-    /// Verifies that <c>live:interface=any</c> zero-open failures map <see cref="LiveCaptureErrorCode.InvalidFilter"/> to CLI
+    /// Verifies that <c>live:interface=any</c> zero-open failures map <see cref="LiveCaptureErrorCode.InvalidFilter"/>
+    /// to CLI
     /// exit code <c>1</c> and <see cref="LiveCaptureErrorCode.PermissionDenied"/> to CLI exit code <c>2</c>.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -354,9 +368,11 @@ internal sealed class LiveCliIntegrationTests
     }
 
     /// <summary>
-    /// Exercises <see cref="CliMultiLiveSourcePump"/> and <see cref="CliLiveReadySignal"/> parameter guards, 16-slot ring
+    /// Exercises <see cref="CliMultiLiveSourcePump"/> and <see cref="CliLiveReadySignal"/> parameter guards, 16-slot
+    /// ring
     /// backpressure/wrap-around across 25 frames, <see cref="IErrorTolerantFrameSource"/> member forwarding, direct
-    /// <see cref="CliMultiLiveSourcePump.NextFrame"/> reading, transient error propagation, and idempotent double disposal.
+    /// <see cref="CliMultiLiveSourcePump.NextFrame"/> reading, transient error propagation, and idempotent double
+    /// disposal.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
     [Test]
@@ -367,7 +383,8 @@ internal sealed class LiveCliIntegrationTests
         using RandomFrameSource dummy = new(count: 1, seed: 1, mode: RandomFrameMode.UdpIPv4);
         await Assert.That(() => new CliMultiLiveSourcePump(dummy, null!)).Throws<ArgumentNullException>();
 
-        // 1. 25 frames (> 16 ring capacity) exercises _SpaceAvailable backpressure and circular _Ring wrap-around without frame loss.
+        // 1. 25 frames (> 16 ring capacity) exercises _SpaceAvailable backpressure and circular _Ring wrap-around
+        // without frame loss.
         FrameInterfaceRegistry reg = new();
         TolerantBurstSource burst = new(count: 25);
         CliLiveReadySignal burstSignal = new();
@@ -403,7 +420,8 @@ internal sealed class LiveCliIntegrationTests
         pump.Dispose();
         pump.Dispose();
 
-        // 2. Source throwing IOException on pump thread propagates through TryDequeue and fails strict CLI run with exit 3.
+        // 2. Source throwing IOException on pump thread propagates through TryDequeue and fails strict CLI run with
+        // exit 3.
         FrameInterfaceRegistry errReg = new();
         ThrowingPumpSource throwing = new();
         CliLiveReadySignal errSignal = new();
@@ -414,7 +432,8 @@ internal sealed class LiveCliIntegrationTests
     }
 
     /// <summary>
-    /// The live-loss warning: nothing for zero losses and for runs without live sources, the drop line for kernel or driver
+    /// The live-loss warning: nothing for zero losses and for runs without live sources, the drop line for kernel or
+    /// driver
     /// drops, the cut line for snapshot-length cuts, and both lines when both happened.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -444,8 +463,10 @@ internal sealed class LiveCliIntegrationTests
     }
 
     /// <summary>
-    /// Proves the pump hand-off under contention: a fast producer keeps the 16-slot ring full while a slow consumer yields
-    /// between dequeues, so late <c>_SpaceAvailable</c> signals race with the reader's re-arm. Every frame arrives exactly
+    /// Proves the pump hand-off under contention: a fast producer keeps the 16-slot ring full while a slow consumer
+    /// yields
+    /// between dequeues, so late <c>_SpaceAvailable</c> signals race with the reader's re-arm. Every frame arrives
+    /// exactly
     /// once, in order, and no <c>default(Frame)</c> leaks out of an overfilled ring.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -499,7 +520,8 @@ internal sealed class LiveCliIntegrationTests
         await Assert.That(expectedId).IsEqualTo(FrameCount);
     }
 
-    /// <summary>Plugin returning <c>InvalidFilter</c> when a filter is set and <c>PermissionDenied</c> otherwise.</summary>
+    /// <summary>Plugin returning <c>InvalidFilter</c> when a filter is set and <c>PermissionDenied</c>
+    /// otherwise.</summary>
     [PluginEntry("NetworkInspector.LiveSource", "Live source", "Zero-open error mapping live plugin.")]
     public sealed class FakeAnyErrorLivePlugin : IPlugin
     {
@@ -549,7 +571,8 @@ internal sealed class LiveCliIntegrationTests
         public void RaiseSkip()
         {
             _ = Interlocked.Increment(ref _Skipped);
-            FrameSkipped?.Invoke(this, new FrameReadErrorEventArgs { Kind = FrameReadErrorKind.CorruptedBlock, Message = "test skip" });
+            FrameSkipped?.Invoke(this, new FrameReadErrorEventArgs { Kind = FrameReadErrorKind.CorruptedBlock, Message =
+                "test skip" });
         }
 
         public void Start(FrameSourceId sourceId, FrameInterfaceRegistry interfaceRegistry) =>
@@ -591,7 +614,8 @@ internal sealed class LiveCliIntegrationTests
         }
     }
 
-    /// <summary>Plugin opening a silent blocking source for <c>eth0</c> and a 5-frame UDP source for <c>wlan0</c>.</summary>
+    /// <summary>Plugin opening a silent blocking source for <c>eth0</c> and a 5-frame UDP source for
+    /// <c>wlan0</c>.</summary>
     [PluginEntry("NetworkInspector.LiveSource", "Live source", "Multi-adapter in-memory live plugin.")]
     public sealed class FakeMultiAdapterLivePlugin : IPlugin
     {
@@ -618,7 +642,8 @@ internal sealed class LiveCliIntegrationTests
         }
     }
 
-    /// <summary>Simulates a live capture adapter with zero arriving packets that blocks cooperatively until cancelled.</summary>
+    /// <summary>Simulates a live capture adapter with zero arriving packets that blocks cooperatively until
+    /// cancelled.</summary>
     private sealed class SilentBlockingLiveSource(string name) : IFrameSource
     {
         private volatile bool _Running;
@@ -654,7 +679,8 @@ internal sealed class LiveCliIntegrationTests
         public void Dispose() => _Running = false;
     }
 
-    /// <summary>Simulates a live capture adapter yielding <paramref name="count"/> UDP frames then waiting cooperatively until cancelled.</summary>
+    /// <summary>Simulates a live capture adapter yielding <paramref name="count"/> UDP frames then waiting
+    /// cooperatively until cancelled.</summary>
     private sealed class ActiveThenIdleLiveSource(string name, int count) : IFrameSource
     {
         private readonly RandomFrameSource _Inner = new(
@@ -725,7 +751,8 @@ internal sealed class LiveCliIntegrationTests
         public override void WriteLine(string? value)
         {
             inner.WriteLine(value);
-            if (value is not null && value.Contains(needle, StringComparison.Ordinal) && Interlocked.Exchange(ref _Fired, 1) == 0)
+            if (value is not null && value.Contains(needle, StringComparison.Ordinal) && Interlocked.Exchange(
+                ref _Fired, 1) == 0)
             {
                 onMatch();
             }

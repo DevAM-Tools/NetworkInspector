@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SignalMessage;
 
@@ -67,7 +68,8 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// (4096 strings at 12 bits). Wider signals format on the materialize path.
     /// Registration pays up to 4096 strings per signal once so that materializing a frame
     /// costs one array index instead of a number-format pass and a string allocation per signal.
-    /// The table (4096 references = 32 KiB) also stays below the large-object-heap threshold. Constant, not configurable:
+    /// The table (4096 references = 32 KiB) also stays below the large-object-heap threshold. Constant, not
+    /// configurable:
     /// it only bounds a registration-time memory/speed trade-off and does not guard against untrusted input.
     /// </summary>
     private const byte _PrecomputedCustomTextMaxBitLength = 12;
@@ -92,7 +94,8 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// </summary>
     internal int RequiredByteLength { get; }
 
-    /// <summary>Dispatch-table bindings (table name and key) that route payloads to this protocol; wired by the registration type.</summary>
+    /// <summary>Dispatch-table bindings (table name and key) that route payloads to this protocol; wired by the
+    /// registration type.</summary>
     internal DispatchBinding[] DispatchBindings { get; }
 
     private readonly bool _ShowRaw;
@@ -153,7 +156,8 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// </summary>
     /// <param name="compiled">Validated message definition produced by the compiler (layout already checked).</param>
     /// <param name="settings">Compile settings; only the show-raw and show-enum switches are used here.</param>
-    /// <exception cref="ArgumentException">Thrown when the compiled message name is null, empty, or whitespace.</exception>
+    /// <exception cref="ArgumentException">Thrown when the compiled message name is null, empty, or
+    /// whitespace.</exception>
     internal SignalMessageProtocol(CompiledSignalMessage compiled, in SignalMessageCompileSettings settings)
     {
         if (string.IsNullOrWhiteSpace(compiled.Name))
@@ -186,7 +190,8 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// <para>
     /// Eager/lazy contract (PROTOCOL_GUIDE §9 / §13b): <see cref="IProtocol.Parse"/> only
     /// records presence and appends the lazy message container
-    /// (<see cref="MutField.AppendLazyWithCustomText(FieldId, FieldValue, LazyString, LazyPopulator)"/> with <see cref="FieldValue.NewBytes"/>).
+    /// (<see cref="MutField.AppendLazyWithCustomText(FieldId, FieldValue, LazyString, LazyPopulator)"/> with
+    /// <see cref="FieldValue.NewBytes"/>).
     /// All signal and mux fields are appended inside <see cref="_PopulateContainerFields"/>.
     /// Optional <c>.raw</c>/<c>.enum</c> children are appended with their parent signal
     /// in that same materialization pass.
@@ -389,7 +394,8 @@ internal sealed class SignalMessageProtocol : IProtocol
         {
             if (signal.ValueType == SignalValueType.Signed)
             {
-                signalField.Append(signal.RawFieldId, FieldValue.NewI64(SignalMessageBits.ToSigned(raw, signal.BitLength)));
+                signalField.Append(signal.RawFieldId, FieldValue.NewI64(SignalMessageBits.ToSigned(raw, signal
+                    .BitLength)));
             }
             else
             {
@@ -408,7 +414,8 @@ internal sealed class SignalMessageProtocol : IProtocol
     #region Custom Text
 
     /// <summary>
-    /// General format strings for 0–17 significant digits, indexed by <see cref="SignalInfo.SignificantDigits"/>; index 0
+    /// General format strings for 0–17 significant digits, indexed by <see cref="SignalInfo.SignificantDigits"/>; index
+    /// 0
     /// (<see cref="SignalInfo.AutomaticDigits"/>) is <c>G15</c>, the precision a double carries.
     /// Perf: a static table instead of composing <c>"G" + n</c> per formatted value.
     /// </summary>
@@ -452,7 +459,8 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// <param name="enumName">Value name of <paramref name="raw"/>; <see langword="null"/> for none.</param>
     /// <returns>The deferred text.</returns>
     private static LazyString _BuildCustomText(in SignalInfo signal, ulong raw, double phys, string? enumName)
-        => LazyString.FormatLazy(_CustomTextPartsOf(in signal, raw, phys, enumName), static p => _FormatCustomText(in p));
+        => LazyString.FormatLazy(_CustomTextPartsOf(in signal, raw, phys, enumName), static p => _FormatCustomText(
+            in p));
 
     /// <summary>Captures the parts of the CustomText of <paramref name="raw"/>.</summary>
     /// <param name="signal">Signal descriptor.</param>
@@ -469,7 +477,8 @@ internal sealed class SignalMessageProtocol : IProtocol
             raw,
             signal.ValueType,
             signal.BitLength,
-            signal.ValueType == SignalValueType.Float && signal.BitLength == 32 && signal.Factor == 1 && signal.Offset == 0,
+            signal.ValueType == SignalValueType.Float && signal.BitLength == 32 && signal.Factor == 1 && signal.Offset
+                == 0,
             signal.ResolutionDecimals,
             signal.SignificantDigits);
 
@@ -484,10 +493,12 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// Physical value, in three stages:
     /// <list type="number">
     ///   <item>An integer signal is rounded to its step (<see cref="CustomTextParts.ResolutionDecimals"/>), which
-    ///   removes binary residue: 3 × 0.1 prints <c>0.3</c>, −0.3 + 0.3 prints <c>0</c>, not <c>-5.55111512312578E-17</c>
+    /// removes binary residue: 3 × 0.1 prints <c>0.3</c>, −0.3 + 0.3 prints <c>0</c>, not
+    /// <c>-5.55111512312578E-17</c>
     ///   or <c>-0</c>.</item>
     ///   <item>Configured significant digits format with <c>G{n}</c>.</item>
-    ///   <item>Otherwise the shortest text within the precision of the source: an unscaled 32-bit float at single precision
+    ///   <item>
+    ///     Otherwise the shortest text within the precision of the source: an unscaled 32-bit float at single precision
     ///   (0.1f reads <c>0.1</c>, not <c>0.10000000149011612</c>), every other value with at most 15 significant
     ///   digits, the digits a double carries reliably; digits 16 and 17 are where residue lives.</item>
     /// </list>
@@ -622,7 +633,8 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// <param name="builder">Stack builder. Caller guarantees non-null.</param>
     /// <param name="protocolId">Id returned by <see cref="IStackBuilder.RegisterProtocol"/>.</param>
     /// <param name="warnings">Receives per-field skip warnings. Caller guarantees non-null.</param>
-    internal void RegisterFields(IStackBuilder builder, ProtocolId protocolId, ICollection<SettingsLoadWarning> warnings)
+    internal void RegisterFields(IStackBuilder builder, ProtocolId protocolId,
+        ICollection<SettingsLoadWarning> warnings)
     {
         _ProtocolId = protocolId;
         _IndexGroupId = builder.GetOrCreateIndexGroup(Name);

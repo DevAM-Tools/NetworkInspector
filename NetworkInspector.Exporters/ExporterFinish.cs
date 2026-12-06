@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
-/// <summary>Reports one finish-time error through an exporter's error channel (counters and <c>ItemSkipped</c>).</summary>
+/// <summary>Reports one finish-time error through an exporter's error channel (counters and
+/// <c>ItemSkipped</c>).</summary>
 /// <param name="kind">Error classification.</param>
 /// <param name="message">Human-readable message.</param>
 internal delegate void ExporterErrorReport(ExportErrorKind kind, string message);
@@ -22,13 +24,15 @@ internal readonly record struct ExporterReleaseStep(string What, Action? Release
 /// <item>Release, in the given order: pooled buffers, builders, and last the output (which closes the stream unless the
 /// caller owns it). Every step runs even when an earlier one failed; each failure is reported
 /// (<c>"{format} {what} failed: …"</c>, <see cref="ExportErrorKind.IoError"/>).</item>
-/// <item>When any release step failed, one <see cref="AggregateException"/> (<c>"{format} exporter cleanup failed."</c>)
+/// <item>
+/// When any release step failed, one <see cref="AggregateException"/> (<c>"{format} exporter cleanup failed."</c>)
 /// carries all release failures, thrown after every step has run.</item>
 /// </list>
 /// Rejected alternative: letting the first failing step propagate. That would skip the later steps and leak pooled
 /// buffers or leave the output stream open, so the failures are collected and rethrown together instead.
 /// </summary>
-/// <remarks>Stateless; thread-safe. Exporters call it from <c>OnFinish</c> after setting their own finished latch.</remarks>
+/// <remarks>Stateless; thread-safe. Exporters call it from <c>OnFinish</c> after setting their own finished
+/// latch.</remarks>
 internal static class ExporterFinish
 {
     #region Finish sequence
@@ -59,7 +63,8 @@ internal static class ExporterFinish
                 Invariant($"{format} finalization failed: {ex.Message}"));
         }
 
-        // Release: every step runs; failures are collected and thrown together afterwards. The list is created lazily so the
+        // Release: every step runs; failures are collected and thrown together afterwards. The list is created lazily
+        // so the
         // normal (no failure) path allocates nothing.
         List<Exception>? failures = null;
         foreach (ExporterReleaseStep step in releases)

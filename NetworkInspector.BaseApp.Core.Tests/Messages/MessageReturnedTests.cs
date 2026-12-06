@@ -1,20 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Messages;
 
-/// <summary>The returned mark of the message hub: a message that arrives again after its entry was deleted starts a new entry marked
-/// <see cref="MessageEntry.Returned"/>; the memory of deleted messages is bounded by the ring, and a delete that races with repeats
+/// <summary>The returned mark of the message hub: a message that arrives again after its entry was deleted starts a new
+/// entry marked
+/// <see cref="MessageEntry.Returned"/>; the memory of deleted messages is bounded by the ring, and a delete that races
+/// with repeats
 /// leaves one entry and loses no arrival.</summary>
 /// <remarks>Host effect: Contained (in-process hub, fake clock).</remarks>
 internal sealed class MessageReturnedTests
 {
     #region Helpers
 
-    /// <summary>A hub on a fake clock with the given <c>messages.entries</c> text and the default <c>messages.textSize</c>.</summary>
-    /// <param name="entries">The value of messages.entries, for example <c>10</c> or <c>off</c>; null for the default.</param>
+    /// <summary>A hub on a fake clock with the given <c>messages.entries</c> text and the default
+    /// <c>messages.textSize</c>.</summary>
+    /// <param name="entries">The value of messages.entries, for example <c>10</c> or <c>off</c>; null for the
+    /// default.</param>
     /// <returns>The hub.</returns>
     private static MessageHub _Hub(string? entries = null) =>
-        new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries, entries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries, entries), TestLimits.Live(
+            BaseAppLimits.MessagesTextSize), null);
 
     /// <summary>The newest entry of the hub with the text <paramref name="text"/>.</summary>
     /// <param name="hub">The hub.</param>
@@ -33,7 +39,8 @@ internal sealed class MessageReturnedTests
         // messages.entries at its minimum of 10.
         MessageHub hub = _Hub("10");
 
-        // Eleven different messages arrive one after another, and each is deleted right after it arrives, oldest first: one
+        // Eleven different messages arrive one after another, and each is deleted right after it arrives, oldest first:
+        // one
         // deletion more than the ring holds. The memory is read after every delete.
         string[] texts = [.. Enumerable.Range(1, 11).Select(static i => Invariant($"m{i}"))];
         int mostRemembered = 0;
@@ -73,7 +80,8 @@ internal sealed class MessageReturnedTests
 
         // The first deletion (m1) was forgotten when m11 was deleted: the memory never holds more than the ring's ten.
         await Assert.That(mostRemembered).IsEqualTo(10);
-        await Assert.That(returned).IsEquivalentTo([false, .. Enumerable.Repeat(true, 10)], CollectionOrdering.Matching);
+        await Assert.That(returned).IsEquivalentTo([false, .. Enumerable.Repeat(true, 10)], CollectionOrdering
+            .Matching);
         await Assert.That(counts).IsEquivalentTo(Enumerable.Repeat(1L, 11).ToArray(), CollectionOrdering.Matching);
         await Assert.That(again.Count).IsEqualTo(10_000);
         await Assert.That(again.Count(static entry => entry.Returned)).IsEqualTo(10_000);
@@ -100,8 +108,10 @@ internal sealed class MessageReturnedTests
         await Assert.That(failures).IsEmpty().Because(string.Join('\n', failures));
     }
 
-    /// <summary>One round: the Warning <c>w</c> exists once; one thread deletes its entry while eight threads emit <c>w</c> 10,000
-    /// times each. Thread 0 waits for the delete after its first 5,000 emits, so at least its last 5,000 arrive after the delete and
+    /// <summary>One round: the Warning <c>w</c> exists once; one thread deletes its entry while eight threads emit
+    /// <c>w</c> 10,000
+    /// times each. Thread 0 waits for the delete after its first 5,000 emits, so at least its last 5,000 arrive after
+    /// the delete and
     /// the new entry exists for certain; the other seven race with the delete freely.</summary>
     /// <returns>Null when the round holds; else what broke.</returns>
     private static string? _DeleteDuringEmitters()
@@ -110,7 +120,8 @@ internal sealed class MessageReturnedTests
         hub.Emit(MessageType.Warning, "S", "w");
         MessageEntry before = hub.Read().Single();
 
-        // A view taken before the delete keeps the old entry's slot: after the round it reads the deleted entry's final count.
+        // A view taken before the delete keeps the old entry's slot: after the round it reads the deleted entry's final
+        // count.
         MessageView oldView = hub.View();
         using Barrier start = new(9);
         using ManualResetEventSlim halfway = new();

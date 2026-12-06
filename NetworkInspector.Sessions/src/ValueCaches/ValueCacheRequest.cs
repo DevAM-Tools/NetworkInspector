@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -52,7 +53,8 @@ public sealed class ValueCacheRequest
     /// Log₂ of rows per inner column chunk. Default 12 (4096). Allowed range 4…20 (the bounds of
     /// <c>ValueCacheBuildOptions</c>). This property does not validate: an out-of-range value is rejected when the
     /// session builds the cache, and surfaces as a <see cref="SessionException"/> with
-    /// <see cref="SessionErrorCode.ValueCacheInvalidRequest"/>. A smaller shift suits short captures, so the first chunk of
+    /// <see cref="SessionErrorCode.ValueCacheInvalidRequest"/>. A smaller shift suits short captures, so the first
+    /// chunk of
     /// a series is not 4096 slots.
     /// </summary>
     public int ChunkShift { get; init; } = 12;

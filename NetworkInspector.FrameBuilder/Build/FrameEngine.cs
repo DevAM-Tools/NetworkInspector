@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -45,7 +46,8 @@ namespace NetworkInspector.FrameBuilder;
 /// <typeparam name="TStack">Concrete cons-list type.</typeparam>
 /// <typeparam name="TTrailer">Trailer type.</typeparam>
 /// <typeparam name="TInterceptor">Interceptor type.</typeparam>
-/// <typeparam name="TState">Per-flow state access (<see cref="NoSessionState"/> or <see cref="SessionSequenceState"/>).</typeparam>
+/// <typeparam name="TState">Per-flow state access (<see cref="NoSessionState"/> or
+/// <see cref="SessionSequenceState"/>).</typeparam>
 internal ref struct FrameEngine<TStack, TTrailer, TInterceptor, TState>
     where TStack : struct, IStackNode
     where TTrailer : struct, ITrailerLayer
@@ -148,7 +150,8 @@ internal ref struct FrameEngine<TStack, TTrailer, TInterceptor, TState>
     /// <param name="trailer">Trailer.</param>
     /// <param name="interceptor">Interceptor.</param>
     /// <param name="sessionState">Per-flow state access.</param>
-    /// <param name="layout">Layout of <paramref name="values"/>, or <c>default</c> to read it on the first frame.</param>
+    /// <param name="layout">Layout of <paramref name="values"/>, or <c>default</c> to read it on the first
+    /// frame.</param>
     /// <param name="payload">Frame payload.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal FrameEngine(
@@ -198,12 +201,14 @@ internal ref struct FrameEngine<TStack, TTrailer, TInterceptor, TState>
     /// <summary>Writes the next frame; see the wrapper types for the public contract.</summary>
     /// <param name="dst">Caller buffer that receives the frame or fragment.</param>
     /// <param name="bytesWritten">Frame length when the method returns <c>true</c>; 0 otherwise.</param>
-    /// <returns><c>true</c> when a frame was written; <c>false</c> when the sequence ended or failed (see <see cref="Status"/>).</returns>
+    /// <returns><c>true</c> when a frame was written; <c>false</c> when the sequence ended or failed (see
+    /// <see cref="Status"/>).</returns>
     /// <exception cref="OverflowException">
     /// The layout is read on this call and the <see cref="IProtocolLayer.HeaderSize"/> values of custom layers sum
     /// beyond <see cref="int.MaxValue"/> (broken layer contract).
     /// </exception>
-    /// <exception cref="InvalidOperationException">This engine is a stale by-value copy whose scratch lease another copy ended.</exception>
+    /// <exception cref="InvalidOperationException">This engine is a stale by-value copy whose scratch lease another
+    /// copy ended.</exception>
     internal bool MoveNext(Span<byte> dst, out int bytesWritten)
     {
         bytesWritten = 0;
@@ -301,7 +306,8 @@ internal ref struct FrameEngine<TStack, TTrailer, TInterceptor, TState>
     #region Single frame
 
     /// <summary>Builds the entire frame in <paramref name="dst"/> in the non-fragmenting case.</summary>
-    private bool _EmitSingleFrame(Span<byte> dst, int depth, int totalHdr, int trailerSize, int total, out int bytesWritten)
+    private bool _EmitSingleFrame(Span<byte> dst, int depth, int totalHdr, int trailerSize, int total,
+        out int bytesWritten)
     {
         bytesWritten = 0;
 
@@ -375,7 +381,8 @@ internal ref struct FrameEngine<TStack, TTrailer, TInterceptor, TState>
     /// counters advance once for the whole logical packet), validates the located
     /// <see cref="IFragmentable"/> layer, computes the slice geometry and emits fragment 0.
     /// </summary>
-    private bool _BeginFragmenting(int depth, int totalHdr, int trailerSize, int total, int maxFrameLen, Span<byte> dst, out int bytesWritten)
+    private bool _BeginFragmenting(int depth, int totalHdr, int trailerSize, int total, int maxFrameLen, Span<byte> dst,
+        out int bytesWritten)
     {
         bytesWritten = 0;
 
@@ -639,7 +646,8 @@ internal ref struct FrameEngine<TStack, TTrailer, TInterceptor, TState>
     /// <param name="ctx">Cross-layer post-fix context; a layer may set its status.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private readonly void _ApplyPhase(
-        FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int dataLength, scoped ref PostFixContext ctx)
+        FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int dataLength,
+            scoped ref PostFixContext ctx)
     {
         if (_Layout.Runs(phase))
         {
@@ -659,7 +667,8 @@ internal ref struct FrameEngine<TStack, TTrailer, TInterceptor, TState>
     /// <param name="maxHeaderEndOffset">Inclusive cutoff for a layer's header end.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private readonly void _ApplyPhaseUpTo(
-        FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int dataLength, scoped ref PostFixContext ctx,
+        FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int dataLength,
+            scoped ref PostFixContext ctx,
         int maxHeaderEndOffset)
     {
         if (_Layout.Runs(phase))
@@ -673,7 +682,8 @@ internal ref struct FrameEngine<TStack, TTrailer, TInterceptor, TState>
     /// ends the sequence and returns <c>false</c> for the caller to forward.
     /// </summary>
     /// <param name="status">The failure to report through <see cref="Status"/>.</param>
-    /// <param name="rollback"><c>true</c> when the write walk already advanced the session counters for this packet.</param>
+    /// <param name="rollback"><c>true</c> when the write walk already advanced the session counters for this
+    /// packet.</param>
     /// <returns>Always <c>false</c>.</returns>
     private bool _Fail(BuildStatus status, bool rollback)
     {

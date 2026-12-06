@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Cache;
 
@@ -38,7 +39,8 @@ public interface IWeigher<in TKey, in TValue>
 /// <typeparam name="TValue">Value type.</typeparam>
 public sealed class UnitWeigher<TKey, TValue> : IWeigher<TKey, TValue>
 {
-    /// <summary>Shared singleton instance (the weigher has no state, so one instance per type pair is enough).</summary>
+    /// <summary>Shared singleton instance (the weigher has no state, so one instance per type pair is
+    /// enough).</summary>
     public static readonly UnitWeigher<TKey, TValue> Instance = new();
 
     /// <inheritdoc/>

@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>Parses the verb forms of the command line: <c>run</c>, <c>help</c>, <c>license show</c>, <c>license accept</c>.</summary>
+/// <summary>Parses the verb forms of the command line: <c>run</c>, <c>help</c>, <c>license show</c>,
+/// <c>license accept</c>.</summary>
 /// <remarks>
-/// The first argument that is not an option and not the value of an option is the verb word, so options may come before it
-/// (<c>--settings-path X run settings.read</c>). Each verb takes its own options and the common ones (<c>--settings-path</c>,
-/// <c>--profile</c>, <c>--set</c>, <c>--token-stdin</c>); any other option is refused naming the verb. The first problem wins.
-/// Security: there is no <c>--token</c> option and no environment variable for the token: an attached call reads it from
+/// The first argument that is not an option and not the value of an option is the verb word, so options may come before
+/// it
+/// (<c>--settings-path X run settings.read</c>). Each verb takes its own options and the common ones
+/// (<c>--settings-path</c>,
+/// <c>--profile</c>, <c>--set</c>, <c>--token-stdin</c>); any other option is refused naming the verb. The first
+/// problem wins.
+/// Security: there is no <c>--token</c> option and no environment variable for the token: an attached call reads it
+/// from
 /// standard input with <c>--token-stdin</c>, so no argument list, shell history, or environment holds it.
 /// Stateless; thread-safe. Sync: <see cref="CommandLineParser.Usage"/> (the Commands block) and README § Command line.
 /// </remarks>
@@ -42,8 +48,10 @@ internal static class VerbLineParser
                 return index;
             }
 
-            // A value option takes the next argument unless that is an option itself (then the value is missing, a usage problem).
-            if (_ValueOptions.Contains(argument) && index + 1 < args.Count && !(args[index + 1] ?? string.Empty).StartsWith("--", StringComparison.Ordinal))
+            // A value option takes the next argument unless that is an option itself (then the value is missing, a
+            // usage problem).
+            if (_ValueOptions.Contains(argument) && index + 1 < args.Count && !(args[index + 1] ?? string.Empty)
+                .StartsWith("--", StringComparison.Ordinal))
             {
                 index++;
             }
@@ -86,11 +94,13 @@ internal static class VerbLineParser
         CommandLineVerb verb = _VerbOf(word, words);
         problem ??= _Words(word, words, state) ?? _Combinations(state);
 
-        StartOptions start = new(StartMode.Tool, NoBrowser: false, Port: null, state.SettingsPath, state.Profile, state.Overrides, null);
+        StartOptions start = new(StartMode.Tool, NoBrowser: false, Port: null, state.SettingsPath, state.Profile, state
+            .Overrides, null);
         AttachMode mode = state.Attach
             ? AttachMode.Attach
             : state.Standalone ? AttachMode.Standalone : AttachMode.Auto;
-        VerbOptions call = new(state.Command, state.Parameters, state.ParamsFile, state.Target, state.Json, state.Yes, state.DryRun, mode, state.Hash,
+        VerbOptions call = new(state.Command, state.Parameters, state.ParamsFile, state.Target, state.Json, state.Yes,
+            state.DryRun, mode, state.Hash,
             state.TokenStdin);
         return new CommandLine(verb, start, problem, call);
     }
@@ -374,7 +384,8 @@ internal static class VerbLineParser
     /// <summary>Whether a text is 64 lowercase hexadecimal characters.</summary>
     /// <param name="text">The text.</param>
     /// <returns><see langword="true"/> for a hash.</returns>
-    private static bool _IsHash(string text) => text.Length == 64 && text.All(static c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f');
+    private static bool _IsHash(string text) => text.Length == 64 && text.All(static c => char.IsAsciiDigit(c)
+        || c is >= 'a' and <= 'f');
 
     #endregion
 

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -274,7 +275,8 @@ internal abstract class FilterScenarioBase : IProfilingScenario
         for (int t = 0; t < _TouchedCount; t++)
         {
             int slot = touched[t];
-            if (!Packet.TryParse(packets[slot], BatchSize + slot, stack, frames[slot], in options, out ParseFailure failure))
+            if (!Packet.TryParse(packets[slot], BatchSize + slot, stack, frames[slot], in options,
+                out ParseFailure failure))
             {
                 throw new InvalidOperationException(failure.ToString());
             }

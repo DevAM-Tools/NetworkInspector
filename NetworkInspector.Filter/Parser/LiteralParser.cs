@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Parser;
 
@@ -25,7 +26,8 @@ internal static class LiteralParser
     /// <c>U64</c>, a negative one is <c>I64</c>, a decimal fraction is <c>F64</c>; the cross-type comparison in
     /// <see cref="FieldValueData"/> means the literal's type need not equal the compared field's type.
     /// </summary>
-    /// <param name="token">A token for which <see cref="IsLiteralStart"/> is true; any other kind yields a syntax error.</param>
+    /// <param name="token">A token for which <see cref="IsLiteralStart"/> is true; any other kind yields a syntax
+    /// error.</param>
     /// <returns>The value, or an error positioned on <paramref name="token"/>.</returns>
     public static FilterResult<FieldValueData> Parse(in Token token)
     {
@@ -83,7 +85,8 @@ internal static class LiteralParser
     }
 
     /// <summary>
-    /// Whether <paramref name="kind"/> can start a literal value. <see cref="TokenKind.Duration"/> is deliberately not a
+    /// Whether <paramref name="kind"/> can start a literal value. <see cref="TokenKind.Duration"/> is deliberately not
+    /// a
     /// literal: it is valid only as the <c>within:</c> argument of a flank (see <see cref="ParseWindow"/>).
     /// </summary>
     public static bool IsLiteralStart(TokenKind kind) => kind
@@ -127,8 +130,10 @@ internal static class LiteralParser
             suffixStart--;
         }
 
-        // The lexer accepts "_" digit separators in durations ("1_000ms") just like in integers. double.TryParse does not,
-        // so the separators are removed first; otherwise a duration the lexer accepted would fail here as an invalid amount.
+        // The lexer accepts "_" digit separators in durations ("1_000ms") just like in integers. double.TryParse does
+        // not,
+        // so the separators are removed first; otherwise a duration the lexer accepted would fail here as an invalid
+        // amount.
         string numberPart = text[..suffixStart].Replace("_", string.Empty, StringComparison.Ordinal);
         string suffix = text[suffixStart..];
 
@@ -313,7 +318,8 @@ internal static class LiteralParser
         return FieldValueData.NewBytes(bytes);
     }
 
-    /// <summary>Value of an ASCII hex digit (either case), or -1 for any other character. Culture-independent.</summary>
+    /// <summary>Value of an ASCII hex digit (either case), or -1 for any other character.
+    /// Culture-independent.</summary>
     private static int _HexValue(char c)
     {
         if (char.IsAsciiDigit(c))

@@ -1,18 +1,29 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Pages;
 
-/// <summary>The About page: the program card (version, application and display name, runtime, operating system, start mode, license
-/// state with the short hash and a link to the components, plugin counts and each plugin's state, the application's about content),
-/// Copy info with a preview of exactly the copied text and the sentence of what is never copied, the application's own license with
-/// its text, and the licenses part (<c>id="licenses"</c>, the component list <see cref="LicenseEntries"/> with its filter), which the
+/// <summary>The About page: the program card (version, application and display name, runtime, operating system, start
+/// mode, license
+/// state with the short hash and a link to the components, plugin counts and each plugin's state, the application's
+/// about content),
+/// Copy info with a preview of exactly the copied text and the sentence of what is never copied, the application's own
+/// license with
+/// its text, and the licenses part (<c>id="licenses"</c>, the component list <see cref="LicenseEntries"/> with its
+/// filter), which the
 /// alias page <c>licenses</c> opens and scrolls to.</summary>
-/// <remarks>Declared reachable before acceptance, so an agent's <c>ui.navigate</c> may make it the shared page then (nothing on it
-/// runs plugin code); a window shows it only after acceptance, like every page (<c>Shell._ShowPage</c>), so the page keeps no gate
-/// state and its license row always reads accepted (<see cref="ProgramInfo.Rows"/>). Render mode: its parent's (Interactive Server in the shell);
+/// <remarks>Declared reachable before acceptance, so an agent's <c>ui.navigate</c> may make it the shared page then
+/// (nothing on it
+/// runs plugin code); a window shows it only after acceptance, like every page (<c>Shell._ShowPage</c>), so the page
+/// keeps no gate
+/// state and its license row always reads accepted (<see cref="ProgramInfo.Rows"/>). Render mode: its parent's
+/// (Interactive Server in the shell);
 /// the prerender shows the page at its top. The copy never holds a secret (see <see cref="ProgramInfo"/>).
-/// <para>Sync: the hooks of the About journeys (NetworkInspector.BaseApp.UiTest: AboutPageTests, WelcomeAboutTests, LicenseHooks):
-/// about-page, about-rows, copy-preview, copy-program-info, about-license, the part id <c>licenses</c>.</para></remarks>
+/// <para>
+/// Sync: the hooks of the About journeys (NetworkInspector.BaseApp.UiTest: AboutPageTests, WelcomeAboutTests,
+/// LicenseHooks):
+/// about-page, about-rows, copy-preview, copy-program-info, about-license, the part id
+/// <c>licenses</c>.</para></remarks>
 public partial class AboutPage : IDisposable
 {
     #region Parameters and state
@@ -23,9 +34,11 @@ public partial class AboutPage : IDisposable
     /// <c>PageHost._LicensesPartQuery</c>, which resolve the alias <c>licenses</c> to this part.</remarks>
     internal const string LicensesPart = "licenses";
 
-    /// <summary>The page's parameters from <c>ui.navigate</c> or the address (<c>about?part=licenses</c>); null or a null part shows
+    /// <summary>The page's parameters from <c>ui.navigate</c> or the address (<c>about?part=licenses</c>); null or a
+    /// null part shows
     /// the top of the page.</summary>
-    /// <remarks>The page renders every part at once; <see cref="AboutPageParameters.Part"/> <c>licenses</c> scrolls the components
+    /// <remarks>The page renders every part at once; <see cref="AboutPageParameters.Part"/> <c>licenses</c> scrolls the
+    /// components
     /// into view after the render that brought it (<see cref="OnAfterRenderAsync"/>).</remarks>
     [Parameter]
     public AboutPageParameters? Parameters { get; set; }
@@ -72,20 +85,25 @@ public partial class AboutPage : IDisposable
     /// <summary>The rows of the program card.</summary>
     private IReadOnlyList<AboutRow> _Rows = [];
 
-    /// <summary>The license row (it carries the link to the components), found by its key; null when the rows have none.</summary>
+    /// <summary>The license row (it carries the link to the components), found by its key; null when the rows have
+    /// none.</summary>
     private AboutRow? _LicenseRow;
 
-    /// <summary>The copy text of <see cref="_Rows"/>: the preview shows it and Copy info writes it, so both are one string.</summary>
+    /// <summary>The copy text of <see cref="_Rows"/>: the preview shows it and Copy info writes it, so both are one
+    /// string.</summary>
     private string _Copy = string.Empty;
 
-    /// <summary>The application's own license entry (the first of kind <see cref="LicenseEntryKind.Application"/>), or null when the
+    /// <summary>The application's own license entry (the first of kind <see cref="LicenseEntryKind.Application"/>), or
+    /// null when the
     /// inventory has none.</summary>
     private LicenseEntry? _ApplicationLicense;
 
-    /// <summary>The paragraphs of the application's license text (<see cref="LicenseTextLayout.Paragraphs"/>); empty without one.</summary>
+    /// <summary>The paragraphs of the application's license text (<see cref="LicenseTextLayout.Paragraphs"/>); empty
+    /// without one.</summary>
     private IReadOnlyList<string> _LicenseParagraphs = [];
 
-    /// <summary>The parameters the page last scrolled for; the same parameters again (a refresh, the shared page catching up with a
+    /// <summary>The parameters the page last scrolled for; the same parameters again (a refresh, the shared page
+    /// catching up with a
     /// deep link) do not scroll a second time, so the page never jumps while a person reads.</summary>
     private AboutPageParameters? _ScrolledFor;
 
@@ -102,20 +120,23 @@ public partial class AboutPage : IDisposable
     /// <summary>Reads the rows, the copy text, and the application's license for this render.</summary>
     protected override void OnParametersSet() => _Read();
 
-    /// <summary>Reads the rows and their copy text, and the application's license once (the inventory never changes in a run).</summary>
+    /// <summary>Reads the rows and their copy text, and the application's license once (the inventory never changes in
+    /// a run).</summary>
     private void _Read()
     {
         _Rows = ProgramInfo.Rows(_T, _Identity, _Web.Mode, _Composition.Licenses, _Composition.Plugins.Rows());
         _LicenseRow = ProgramInfo.Find(_Rows, ProgramInfo.LicenseKey);
         _Copy = ProgramInfo.Build(_Rows);
-        if (_ApplicationLicense is null && FirstApplicationEntry(_Composition.Licenses.Inventory.Entries) is { } application)
+        if (_ApplicationLicense is null && FirstApplicationEntry(_Composition.Licenses.Inventory
+            .Entries) is { } application)
         {
             _ApplicationLicense = application;
             _LicenseParagraphs = LicenseTextLayout.Paragraphs(application.Text);
         }
     }
 
-    /// <summary>The application's own license: the first inventory entry of kind <see cref="LicenseEntryKind.Application"/>.</summary>
+    /// <summary>The application's own license: the first inventory entry of kind
+    /// <see cref="LicenseEntryKind.Application"/>.</summary>
     /// <param name="entries">The inventory entries.</param>
     /// <returns>The entry, or null when the inventory has none.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="entries"/> is null.</exception>
@@ -158,7 +179,8 @@ public partial class AboutPage : IDisposable
             _Composition.Plugins.Changed += _OnSourceChanged;
         }
 
-        // Value equality of the record: a new instance with the same part (each refresh of the page host builds one) is no new request.
+        // Value equality of the record: a new instance with the same part (each refresh of the page host builds one) is
+        // no new request.
         if (Parameters is { Part: LicensesPart } parameters && parameters != _ScrolledFor)
         {
             _ScrolledFor = parameters;
@@ -166,8 +188,10 @@ public partial class AboutPage : IDisposable
         }
     }
 
-    /// <summary>Opens About at its licenses part in every window (through the alias page <c>licenses</c>) and scrolls this window
-    /// there, also when About already shows that part (the shared page does not change then, so nothing else would scroll).</summary>
+    /// <summary>Opens About at its licenses part in every window (through the alias page <c>licenses</c>) and scrolls
+    /// this window
+    /// there, also when About already shows that part (the shared page does not change then, so nothing else would
+    /// scroll).</summary>
     /// <returns>A task.</returns>
     private async Task _OpenLicensesAsync()
     {

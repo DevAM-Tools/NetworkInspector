@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
 /// <summary>
 /// <see cref="PcapngSource.FramesById"/> returns, for every id, the frame <see cref="PcapngSource.FrameById"/> returns:
-/// over the equivalence corpus, in every id order and length, for every backend and scan mode; it rejects misuse; and it
+/// over the equivalence corpus, in every id order and length, for every backend and scan mode; it rejects misuse; and
+/// it
 /// fails closed on altered bytes exactly like the single read.
 /// </summary>
 internal sealed class PcapngFramesByIdTests
@@ -33,7 +35,8 @@ internal sealed class PcapngFramesByIdTests
                 PcapngSourceOptions options = new() { PreloadBudget = budget, ScanMode = mode };
                 using PcapngSource source = PcapngSource.Open(file.Path, options);
                 List<Frame> frames = RandomAccessEquivalence.StartAndReadAll(source);
-                _CollectMismatches(source, frames.Count, Invariant($"{name}/{(budget is null ? "mapped" : "preload")}/{mode}"), mismatches);
+                _CollectMismatches(source, frames.Count, Invariant(
+                    $"{name}/{(budget is null ? "mapped" : "preload")}/{mode}"), mismatches);
             }
         }
 
@@ -160,7 +163,8 @@ internal sealed class PcapngFramesByIdTests
     {
         foreach ((string name, FrameId first, int length) in RandomAccessEquivalence.BatchRanges(frameCount))
         {
-            string? mismatch = RandomAccessEquivalence.FindBatchMismatch(source, first, length, Invariant($"{label}/{name}"));
+            string? mismatch = RandomAccessEquivalence.FindBatchMismatch(source, first, length, Invariant(
+                $"{label}/{name}"));
             if (mismatch is not null)
             {
                 mismatches.Add(mismatch);
@@ -178,7 +182,8 @@ internal sealed class PcapngFramesByIdTests
         {
             byte[] payload = new byte[20 + (i % 3)];
             BinaryPrimitives.WriteInt32LittleEndian(payload, i);
-            writer.WriteFrame(0, 1_700_000_000_000_000_000L + (i * 731_017L), TestFrames.BuildEthernetFrame(dst, src, 0x0800, payload));
+            writer.WriteFrame(0, 1_700_000_000_000_000_000L + (i * 731_017L), TestFrames.BuildEthernetFrame(dst, src,
+                0x0800, payload));
         }
 
         return writer.Build();

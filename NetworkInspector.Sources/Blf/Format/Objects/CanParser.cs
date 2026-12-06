@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format.Objects;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.Sources.Blf.Format.Objects;
 ///
 /// Output format is SocketCAN for classic CAN (8 bytes plus the captured data length, 0–8).
 /// DLC 8 is 16 bytes. An RTR frame is 8 bytes: byte 4 still holds the requested length and there is no data tail.
-/// The frame is deliberately not padded to the 16-byte <c>can_frame</c> size: the data tail is stored at its captured length.
+/// The frame is deliberately not padded to the 16-byte <c>can_frame</c> size: the data tail is stored at its captured
+/// length.
 /// <code>
 ///   id(4 BE) + len(1, payload byte count 0–8) + zero(2) + len8_dlc(1, bus DLC 9–15, otherwise 0) + data(0–8)
 /// </code>
@@ -35,14 +37,18 @@ namespace NetworkInspector.Sources.Blf.Format.Objects;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Stateless and thread-safe; the only mutable object is the optional <see cref="FrameSlabAllocator"/> argument, which is
+/// Stateless and thread-safe; the only mutable object is the optional <see cref="FrameSlabAllocator"/> argument, which
+/// is
 /// not thread-safe and must be confined to the calling reader thread.
 /// </para>
 /// <para>
-/// Every parser exists twice. The overload with a <see cref="FrameSlabAllocator"/> carves the frame bytes out of a shared
-/// slab (one array per slab instead of one per frame; sequential reads). The <c>out byte[]</c> overload is the same code
+/// Every parser exists twice. The overload with a <see cref="FrameSlabAllocator"/> carves the frame bytes out of a
+/// shared
+/// slab (one array per slab instead of one per frame; sequential reads). The <c>out byte[]</c> overload is the same
+/// code
 /// path with no allocator, so it allocates exactly one array per frame (random access, tests); the two cannot diverge.
-/// Fixed header fields are read with sequential little-endian reads, never by overlaying a C# struct, so the result does
+/// Fixed header fields are read with sequential little-endian reads, never by overlaying a C# struct, so the result
+/// does
 /// not depend on host endianness or struct padding. All lengths and counts come from the file and are bounded by the
 /// payload that was actually read before any buffer is sized from them.
 /// </para>
@@ -57,7 +63,8 @@ internal static class CanParser
     /// </summary>
     private const int _CanMessageMinSize = 16;
 
-    /// <summary>Minimum size of a BLF Type 2 CAN error payload: channel(2) + length(2) + reserved(4) = 8 bytes.</summary>
+    /// <summary>Minimum size of a BLF Type 2 CAN error payload: channel(2) + length(2) + reserved(4) = 8
+    /// bytes.</summary>
     private const int _CanErrorMinSize = 8;
 
     /// <summary>Minimum size of a BLF Type 3 CAN overload payload: channel(2) + reserved(2) = 4 bytes.</summary>
@@ -86,7 +93,8 @@ internal static class CanParser
     private const int _CanFdError64HeaderSize = 44;
 
     /// <summary>
-    /// SocketCAN error-frame size (the full 16-byte <c>can_frame</c> layout, zero-filled). Classic data frames are 8 plus
+    /// SocketCAN error-frame size (the full 16-byte <c>can_frame</c> layout, zero-filled). Classic data frames are 8
+    /// plus
     /// the captured length, not this constant.
     /// </summary>
     private const int _SocketCanClassicSize = 16;
@@ -98,7 +106,8 @@ internal static class CanParser
     private const int _CanMaxDataLength = 8;
 
     /// <summary>
-    /// CAN FD maximum data length (a fact of the CAN FD format). Also the cap on a CAN FD data copy, so a corrupt length field
+    /// CAN FD maximum data length (a fact of the CAN FD format). Also the cap on a CAN FD data copy, so a corrupt
+    /// length field
     /// cannot produce an FD frame larger than the format allows.
     /// </summary>
     private const int _CanFdMaxDataLength = 64;
@@ -125,10 +134,12 @@ internal static class CanParser
     /// <param name="payload">BLF object payload; at least 16 bytes.</param>
     /// <param name="frame">SocketCAN classic bytes on success; empty on failure.</param>
     /// <param name="channel">Channel from the header (u16 LE at offset 0).</param>
-    /// <returns><see langword="true"/> when the payload held the full 16-byte message; otherwise <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the payload held the full 16-byte message; otherwise
+    /// <see langword="false"/>.</returns>
     internal static bool TryParseCanMessage(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanMessage(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanMessage(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseCanMessage(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -145,7 +156,8 @@ internal static class CanParser
     /// </summary>
     internal static bool TryParseCanMessage2(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanMessage2(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanMessage2(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseCanMessage2(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -165,12 +177,14 @@ internal static class CanParser
     ///   [2..4) length  (u16 LE, always 0)
     ///   [4..8) reserved (u32 LE)
     /// </code>
-    /// The object carries no error class, so the result is a generic error marker: a 16-byte zero frame whose id has only
+    /// The object carries no error class, so the result is a generic error marker: a 16-byte zero frame whose id has
+    /// only
     /// the SocketCAN error flag set.
     /// </summary>
     internal static bool TryParseCanError(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanError(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanError(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseCanError(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -204,7 +218,8 @@ internal static class CanParser
     /// </summary>
     internal static bool TryParseCanOverload(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanOverload(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanOverload(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseCanOverload(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -250,7 +265,8 @@ internal static class CanParser
     /// </summary>
     internal static bool TryParseCanErrorExt(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanErrorExt(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanErrorExt(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseCanErrorExt(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -289,7 +305,8 @@ internal static class CanParser
     /// <param name="channel">Channel from payload byte 0, zero-extended.</param>
     internal static bool TryParseCanXlChannelFrame(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanXlChannelFrame(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanXlChannelFrame(payload, null, out ReadOnlyMemory<byte> memory,
+            out channel), memory, out frame);
 
     /// <inheritdoc cref="TryParseCanXlChannelFrame(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -316,9 +333,11 @@ internal static class CanParser
         uint acceptanceField = BinaryPrimitives.ReadUInt32LittleEndian(payload[28..]);
         uint flags = BinaryPrimitives.ReadUInt32LittleEndian(payload[48..]);
 
-        // The declared data length is a u16 from the file. The copy is clamped to the bytes really present after the header,
+        // The declared data length is a u16 from the file. The copy is clamped to the bytes really present after the
+        // header,
         // so the buffer below is never larger than the object that was already read (no allocation amplification from a
-        // crafted length) and the slice cannot run past the payload. A truncated XL frame is kept at its captured length.
+        // crafted length) and the slice cannot run past the payload. A truncated XL frame is kept at its captured
+        // length.
         int available = payload.Length - BlfConstants.CanXlChannelFrameHeaderSize;
         int actualDataLen = Math.Min((int)declaredDataLength, available);
 
@@ -390,7 +409,8 @@ internal static class CanParser
     /// <param name="channel">Channel from the header.</param>
     internal static bool TryParseCanFdMessage(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanFdMessage(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanFdMessage(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseCanFdMessage(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -418,7 +438,8 @@ internal static class CanParser
 
         // The DLC means a different length depending on EDL: 9-15 is 8 bytes for classic CAN but 12-64 for CAN FD.
         // The copied length is the smallest of four independent bounds, so no single corrupt field can over-read or
-        // oversize the frame: the DLC's nominal length, the bytes the logger says are valid, the bytes physically present
+        // oversize the frame: the DLC's nominal length, the bytes the logger says are valid, the bytes physically
+        // present
         // after the header, and the CAN FD maximum.
         bool isCanFd = (canFdFlags & BlfConstants.BlfCanFdEdl) != 0;
         ReadOnlySpan<byte> dlcTable = isCanFd
@@ -436,9 +457,12 @@ internal static class CanParser
             socketCanId |= BlfConstants.SocketCanEff;
         }
 
-        // A classic object (EDL clear) is stored exactly like a Type 1 frame: a remote frame has no data bytes but keeps the
-        // requested DLC in byte 4, and a DLC of 9-15 is kept in byte 7 (len8_dlc). Problem avoided: building it as an FD
-        // frame lost both, so the same bus frame read from Type 100 and from Type 1 gave different SocketCAN bytes and a
+        // A classic object (EDL clear) is stored exactly like a Type 1 frame: a remote frame has no data bytes but
+        // keeps the
+        // requested DLC in byte 4, and a DLC of 9-15 is kept in byte 7 (len8_dlc). Problem avoided: building it as an
+        // FD
+        // frame lost both, so the same bus frame read from Type 100 and from Type 1 gave different SocketCAN bytes and
+        // a
         // writer restoring the DLC wrote 0 for a remote frame.
         if (!isCanFd)
         {
@@ -484,7 +508,8 @@ internal static class CanParser
     /// <param name="channel">Channel from payload byte 0, zero-extended.</param>
     internal static bool TryParseCanFdMessage64(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanFdMessage64(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanFdMessage64(payload, null, out ReadOnlyMemory<byte> memory,
+            out channel), memory, out frame);
 
     /// <inheritdoc cref="TryParseCanFdMessage64(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -508,7 +533,8 @@ internal static class CanParser
         uint rawId = BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]);
         uint flags = BinaryPrimitives.ReadUInt32LittleEndian(payload[12..]);
 
-        // Same four-way length bound as Type 100 (DLC table, valid byte count, bytes present, FD maximum); here the EDL bit
+        // Same four-way length bound as Type 100 (DLC table, valid byte count, bytes present, FD maximum); here the EDL
+        // bit
         // lives in the u32 flags word instead of a separate FD flags byte.
         bool isCanFd = (flags & BlfConstants.CanFd64FlagEdl) != 0;
         ReadOnlySpan<byte> dlcTable = isCanFd
@@ -525,7 +551,8 @@ internal static class CanParser
             socketCanId |= BlfConstants.SocketCanEff;
         }
 
-        // A classic object (EDL clear) is stored like a Type 1 frame: a remote frame keeps the requested DLC in byte 4 and a
+        // A classic object (EDL clear) is stored like a Type 1 frame: a remote frame keeps the requested DLC in byte 4
+        // and a
         // DLC of 9-15 is kept in byte 7 (the same rule as Type 100 above).
         if (!isCanFd)
         {
@@ -541,7 +568,8 @@ internal static class CanParser
             return true;
         }
 
-        // Flags: translate each BLF bit into its SocketCAN fd_flags counterpart (the bit positions differ between the two).
+        // Flags: translate each BLF bit into its SocketCAN fd_flags counterpart (the bit positions differ between the
+        // two).
         byte socketFdFlags = 0;
         if ((flags & BlfConstants.CanFd64FlagEdl) != 0)
         {
@@ -569,7 +597,8 @@ internal static class CanParser
     /// </summary>
     internal static bool TryParseCanFdError64(
         ReadOnlySpan<byte> payload, out byte[] frame, out ushort channel)
-        => FrameSlabAllocator.ToArray(TryParseCanFdError64(payload, null, out ReadOnlyMemory<byte> memory, out channel), memory, out frame);
+        => FrameSlabAllocator.ToArray(TryParseCanFdError64(payload, null, out ReadOnlyMemory<byte> memory, out channel),
+            memory, out frame);
 
     /// <inheritdoc cref="TryParseCanFdError64(ReadOnlySpan{byte}, out byte[], out ushort)"/>
     /// <param name="payload">BLF object payload.</param>
@@ -604,8 +633,10 @@ internal static class CanParser
     /// </summary>
     /// <param name="objectType">BLF object type.</param>
     /// <param name="payload">BLF object payload.</param>
-    /// <param name="channel">Channel on success; zero otherwise. Types 101, 104, and 139 store it as one byte, the rest as u16 LE.</param>
-    /// <returns><see langword="false"/> when the type is not a CAN object type or the payload is shorter than the parser's minimum.</returns>
+    /// <param name="channel">Channel on success; zero otherwise. Types 101, 104, and 139 store it as one byte, the rest
+    /// as u16 LE.</param>
+    /// <returns><see langword="false"/> when the type is not a CAN object type or the payload is shorter than the
+    /// parser's minimum.</returns>
     internal static bool TryGetChannel(uint objectType, ReadOnlySpan<byte> payload, out ushort channel)
     {
         channel = 0;
@@ -742,7 +773,8 @@ internal static class CanParser
         BinaryPrimitives.WriteUInt32BigEndian(socketCan, socketCanId);
 
         // SocketCAN classic: byte 4 is the payload byte count (0-8; for RTR the requested count). A bus DLC of 9-15 is
-        // kept in byte 7 (can_frame.len8_dlc) so writers can restore it. The ASC reader and both writers use the same rule.
+        // kept in byte 7 (can_frame.len8_dlc) so writers can restore it. The ASC reader and both writers use the same
+        // rule.
         socketCan[BlfConstants.SocketCanLenOffset] = (byte)Math.Min((int)dlc, _CanMaxDataLength);
         socketCan[BlfConstants.SocketCanLen8DlcOffset] = dlc > _CanMaxDataLength ? dlc : (byte)0;
         if (copyLen > 0)
@@ -756,9 +788,12 @@ internal static class CanParser
     }
 
     /// <summary>
-    /// Builds a classic SocketCAN frame from a CAN FD object whose EDL bit is clear (Type 100 / 101): id BE, byte 4 the data
-    /// byte count (for a remote frame the requested DLC, capped at 8), byte 7 the bus DLC when it is 9-15, then the data. The
-    /// same layout as <see cref="_TryParseCanMessageCore"/> produces for Type 1, with the frame stored at its real length.
+    /// Builds a classic SocketCAN frame from a CAN FD object whose EDL bit is clear (Type 100 / 101): id BE, byte 4 the
+    /// data
+    /// byte count (for a remote frame the requested DLC, capped at 8), byte 7 the bus DLC when it is 9-15, then the
+    /// data. The
+    /// same layout as <see cref="_TryParseCanMessageCore"/> produces for Type 1, with the frame stored at its real
+    /// length.
     /// </summary>
     private static ReadOnlyMemory<byte> _BuildSocketCanClassicFrame(
         FrameSlabAllocator? slabs, uint socketCanId, byte dlc, bool remote, ReadOnlySpan<byte> data)
@@ -781,7 +816,8 @@ internal static class CanParser
 
     /// <summary>
     /// Builds a SocketCAN FD frame: id BE, len as byte count, flags at byte 5, data of <paramref name="data"/>.Length.
-    /// The frame is 8 plus the actual data length, not padded to 64 bytes. Callers bound <paramref name="data"/> to 64 bytes
+    /// The frame is 8 plus the actual data length, not padded to 64 bytes. Callers bound <paramref name="data"/> to 64
+    /// bytes
     /// (the length byte is a single byte).
     /// </summary>
     private static ReadOnlyMemory<byte> _BuildSocketCanFdFrame(
@@ -815,7 +851,8 @@ internal static class CanParser
     /// <summary>
     /// Reconstructs classic or CAN FD SocketCAN bytes from a Type 139 object whose XLF flag is clear.
     /// EFF is derived from the identifier value, not from a flag: it is set when the 29-bit identifier exceeds 11 bits,
-    /// so an extended frame with an identifier below 0x800 comes back as a standard frame. RTR applies only to classic frames.
+    /// so an extended frame with an identifier below 0x800 comes back as a standard frame. RTR applies only to classic
+    /// frames.
     /// </summary>
     /// <param name="payload">Type 139 payload including the 104-byte header.</param>
     /// <param name="slabs">Frame slab allocator, or null for a new array.</param>

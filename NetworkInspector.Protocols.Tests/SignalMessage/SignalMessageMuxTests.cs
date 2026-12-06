@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SignalMessage;
 
@@ -121,7 +122,8 @@ internal sealed class SignalMessageMuxTests
             {
                 await ProtocolTestHelper.AssertU64Field(stack, packet, "mux_msg.mux.value", muxValue)
                     .ConfigureAwait(false);
-                await ProtocolTestHelper.AssertF64Field(stack, packet, expectedField, expectedRaw).ConfigureAwait(false);
+                await ProtocolTestHelper.AssertF64Field(stack, packet, expectedField, expectedRaw).ConfigureAwait(
+                    false);
 
                 FieldId containerId = stack.GetFieldId("mux_msg")!.Value;
                 FieldId muxId = stack.GetFieldId("mux_msg.mux")!.Value;

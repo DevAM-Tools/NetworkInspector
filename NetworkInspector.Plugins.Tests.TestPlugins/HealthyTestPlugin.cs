@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>
-/// A plugin that does everything right: a source kind and a packet format that create nothing useful, a stack contribution
+/// A plugin that does everything right: a source kind and a packet format that create nothing useful, a stack
+/// contribution
 /// with one protocol, and the setting <c>test.healthy.level</c> in both the application and the profile scope. It logs
 /// <c>started</c> and <c>stopped</c> so tests can see the lifecycle. Thread safety: sequential lifecycle calls only.
 /// </summary>
@@ -60,7 +62,8 @@ public sealed class HealthyTestPlugin : IPlugin
         return false;
     }
 
-    private static bool _TryCreateExporter(StreamExportRequest request, [NotNullWhen(true)] out IPacketListener? listener,
+    private static bool _TryCreateExporter(StreamExportRequest request, [NotNullWhen(
+        true)] out IPacketListener? listener,
         [NotNullWhen(false)] out PluginError? error)
     {
         listener = new NullPacketListener();

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -21,7 +22,8 @@ internal sealed class PluginLoaderContributionTests
         string path = TestPluginFiles.CopyInto(TestPluginFiles.Sample, folder);
 
         // The standard protocols come first, as they do in every application; the sample then joins their tables.
-        ScriptedPlugin standard = new("Test.Standard", static builder => builder.AddStackContribution(static stack => stack.RegisterStandardProtocols()));
+        ScriptedPlugin standard = new("Test.Standard", static builder => builder.AddStackContribution(static stack => stack
+            .RegisterStandardProtocols()));
         PluginLoadReport report = await harness.LoadAsync([folder], [standard]);
 
         PluginRecord sample = report.Plugins.Single(static record => record.Identity.Name == "Sample.Protocol");

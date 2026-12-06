@@ -1,36 +1,54 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The Commands page: the log live, newest first, with origins and masked secrets; each call as an entry with its outcome as
-/// stripe and word, the name, the target as badge, and the time, origin, and duration as facts, the origin in a palette color of its own
+/// <summary>The Commands page: the log live, newest first, with origins and masked secrets; each call as an entry with
+/// its outcome as
+/// stripe and word, the name, the target as badge, and the time, origin, and duration as facts, the origin in a palette
+/// color of its own
 /// that its filter chip shares; the details panel shows the
-/// parameters as a structure with folds and a Copy tool; a shortened entry says how much was kept; the hint names the limits and the
+/// parameters as a structure with folds and a Copy tool; a shortened entry says how much was kept; the hint names the
+/// limits and the
 /// current count; parameters show as text, also when they are large or deep.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; the clipboard is the in-page
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; the
+/// clipboard is the in-page
 /// stand-in (<see cref="PageClipboard"/>), so the person's clipboard stays untouched. Sync: the hooks of
-/// Components/Pages/CommandsPage.razor (commands-page, commands-hint, dd[data-field=parameters], data-tool command-copy-parameters,
-/// parameters-shortened), of Components/Shared/JsonTree.razor (json-tree, json-fold with data-path and aria-expanded, ni-json-line,
-/// ni-json-name, ni-json-string, ni-json-long), of Components/Shared/DetailsPanel.razor (details-panel), of Lists/EntryList.razor
-/// (ni-entry, data-tone, ni-entry-stripe, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-fact with data-fact-index,
-/// entry-mark), Details in the entry's menu (ListPageJourneys), of Components/Shared/InstanceBadge (instance-badge), the log text of
-/// ParameterLog (StrictParameters.cs: the encoder and the compact form), and the texts of BaseTexts named at each constant.</remarks>
+/// Components/Pages/CommandsPage.razor (commands-page, commands-hint, dd[data-field=parameters], data-tool
+/// command-copy-parameters,
+/// parameters-shortened), of Components/Shared/JsonTree.razor (json-tree, json-fold with data-path and aria-expanded,
+/// ni-json-line,
+/// ni-json-name, ni-json-string, ni-json-long), of Components/Shared/DetailsPanel.razor (details-panel), of
+/// Lists/EntryList.razor
+/// (ni-entry, data-tone, ni-entry-stripe, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-fact with
+/// data-fact-index,
+/// entry-mark), Details in the entry's menu (ListPageJourneys), of Components/Shared/InstanceBadge (instance-badge),
+/// the log text of
+/// ParameterLog (StrictParameters.cs: the encoder and the compact form), and the texts of BaseTexts named at each
+/// constant.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class CommandsPageTests : JourneyTest
 {
     #region Hooks and shared steps
 
-    /// <summary>The hint line: newest first, the entry limit, the size limit, and the current count. Sync: <c>BaseTexts.CommandsHint</c>
+    /// <summary>
+    /// The hint line: newest first, the entry limit, the size limit, and the current count.
+    /// Sync: <c>BaseTexts.CommandsHint</c>
     /// and the formats of <c>commands.logEntries</c> and <c>commands.logEntrySize</c>.</summary>
     private static readonly Regex _Hint = new("^Newest first · keeps the last 1[\\s,.\u00a0\u202f]?000 calls, 4 KiB each · (?<count>[\\d\\s,.\u00a0\u202f]+) now$");
 
-    /// <summary>The part of the shortened mark that names the sizes, in English. Sync: <c>BaseTexts.ParametersShortened</c>.</summary>
+    /// <summary>
+    /// The part of the shortened mark that names the sizes, in English. Sync: <c>BaseTexts.ParametersShortened</c>.
+    /// </summary>
     private const string _ShortenedSizes = "4 KiB of 10 KiB kept";
 
     /// <summary>The start of the shortened mark, in English. Sync: <c>BaseTexts.ParametersShortened</c>.</summary>
     private const string _ShortenedWord = "shortened";
 
-    /// <summary>The part of the shortened mark that says the call was not changed, in English. Sync: <c>BaseTexts.ParametersShortened</c>.</summary>
+    /// <summary>
+    /// The part of the shortened mark that says the call was not changed, in English.
+    /// Sync: <c>BaseTexts.ParametersShortened</c>.
+    /// </summary>
     private const string _RanFull = "The command ran with its full parameters.";
 
     /// <summary>The markup an agent puts into parameters.</summary>
@@ -39,22 +57,30 @@ public sealed class CommandsPageTests : JourneyTest
     /// <summary>A time in the display format.</summary>
     private static readonly Regex _Time = new("\\d\\d:\\d\\d:\\d\\d");
 
-    /// <summary>The position of the origin among an entry's facts (time, origin, duration). Sync: <c>CommandsPage.EntryOf</c>.</summary>
+    /// <summary>
+    /// The position of the origin among an entry's facts (time, origin, duration). Sync: <c>CommandsPage.EntryOf</c>.
+    /// </summary>
     private const int _OriginFact = 1;
 
-    /// <summary>The name of the origin fact, in English: the fact's element holds it before the value, shown in the card form only.
+    /// <summary>The name of the origin fact, in English: the fact's element holds it before the value, shown in the
+    /// card form only.
     /// Sync: <c>BaseTexts.FactNameOrigin</c>.</summary>
     private const string _OriginName = "Origin";
 
-    /// <summary>The text of an origin fact with the value <paramref name="origin"/>: the value, after the fact's name, which the
+    /// <summary>The text of an origin fact with the value <paramref name="origin"/>: the value, after the fact's name,
+    /// which the
     /// element holds in every form.</summary>
     /// <param name="origin">The origin word, for example <c>ui</c>.</param>
     /// <returns>The pattern.</returns>
     private static Regex _OriginText(string origin) => new("^(?:" + _OriginName + ")?" + Regex.Escape(origin) + "$");
 
-    /// <summary>The parts of one entry row, separated by <c>|</c>: tone, state word, title, detail, whether the stripe and the state
-    /// word have the tone's color, and the stripe color; <c>no entry</c> for a row without entry. The colors are computed from the tokens
-    /// on a probe, so a theme value change keeps the test valid. Sync: the tone tokens of EntryTone (Lists/EntryView.cs).</summary>
+    /// <summary>The parts of one entry row, separated by <c>|</c>: tone, state word, title, detail, whether the stripe
+    /// and the state
+    /// word have the tone's color, and the stripe color; <c>no entry</c> for a row without entry. The colors are
+    /// computed from the tokens
+    /// on a probe, so a theme value change keeps the test valid.
+    /// Sync: the tone tokens of EntryTone (Lists/EntryView.cs).
+    /// </summary>
     private const string _PartsScript = """
         (row) => {
           const color = (token) => {
@@ -101,7 +127,8 @@ public sealed class CommandsPageTests : JourneyTest
         .Filter(new() { Has = page.Locator(Invariant($".ni-entry-fact[data-fact-index='{_OriginFact}']"),
             new() { HasTextRegex = _OriginText(origin) }) });
 
-    /// <summary>The ready rows of a command whose state word (the outcome) is exactly <paramref name="outcome"/>.</summary>
+    /// <summary>The ready rows of a command whose state word (the outcome) is exactly
+    /// <paramref name="outcome"/>.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="name">The command name.</param>
     /// <param name="outcome">The outcome word, for example <c>refused</c>.</param>
@@ -119,12 +146,16 @@ public sealed class CommandsPageTests : JourneyTest
     /// <summary>The parts of one entry row (<see cref="_PartsScript"/>), split.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The parts.</returns>
-    private static async Task<string[]> _PartsAsync(ILocator row) => (await row.EvaluateAsync<string>(_PartsScript)).Split('|');
+    private static async Task<string[]> _PartsAsync(ILocator row) => (await row.EvaluateAsync<string>(_PartsScript))
+        .Split('|');
 
     /// <summary>The chip of an origin in the filter bar's origin group.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="origin">The origin word, for example <c>ui</c>.</param>
-    /// <returns>The locator. Sync: <c>CommandsPage.OriginFacet</c> and the chip hooks of NarrowBar.razor (data-facet, data-choice).</returns>
+    /// <returns>
+    /// The locator. Sync: <c>CommandsPage.OriginFacet</c> and the chip hooks of NarrowBar.razor (data-facet,
+    /// data-choice).
+    /// </returns>
     private static ILocator _OriginChip(IPage page, string origin) => page.Locator(Invariant($"[data-facet='origin'] [data-choice='{origin}']"));
 
     /// <summary>The computed text color of an element.</summary>
@@ -132,7 +163,8 @@ public sealed class CommandsPageTests : JourneyTest
     /// <returns>The color as the browser computes it (<c>rgb(…)</c>).</returns>
     private static Task<string> _TextColorAsync(ILocator element) => element.EvaluateAsync<string>("e => getComputedStyle(e).color");
 
-    /// <summary>The computed color of a color token in the current theme, read on a probe as <see cref="_PartsScript"/> does, so a theme
+    /// <summary>The computed color of a color token in the current theme, read on a probe as <see cref="_PartsScript"/>
+    /// does, so a theme
     /// value change keeps the test valid.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="token">The custom property, for example <c>--data-1</c>.</param>
@@ -151,7 +183,8 @@ public sealed class CommandsPageTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Parameters(IPage page) => _Panel(page).Locator("dd[data-field=parameters]");
 
-    /// <summary>Opens the details of an entry with Details in its menu and waits until the panel shows its parameters field.</summary>
+    /// <summary>Opens the details of an entry with Details in its menu and waits until the panel shows its parameters
+    /// field.</summary>
     /// <param name="row">The row.</param>
     /// <returns>A task.</returns>
     private static async Task _OpenDetailsAsync(ILocator row)
@@ -162,14 +195,17 @@ public sealed class CommandsPageTests : JourneyTest
         await Assertions.Expect(_Parameters(row.Page)).ToBeVisibleAsync();
     }
 
-    /// <summary>The lines of the shown parameters structure, each as its text without the fold buttons (<c>amount:1</c>); the outermost
+    /// <summary>The lines of the shown parameters structure, each as its text without the fold buttons
+    /// (<c>amount:1</c>); the outermost
     /// object or array is a line of its own with its name empty.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The lines in document order.</returns>
-    private static async Task<string[]> _TreeLinesAsync(IPage page) => await _Parameters(page).Locator(".ni-json-line").EvaluateAllAsync<string[]>(
+    private static async Task<string[]> _TreeLinesAsync(IPage page) => await _Parameters(page).Locator(".ni-json-line")
+        .EvaluateAllAsync<string[]>(
         "lines => lines.map((line) => [...line.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE || (n instanceof Element && !n.matches('button'))).map((n) => n.textContent).join('').trim()).filter((text) => text.length > 0)");
 
-    /// <summary>Copies the shown parameters with their Copy tool and returns what the clipboard stand-in received.</summary>
+    /// <summary>Copies the shown parameters with their Copy tool and returns what the clipboard stand-in
+    /// received.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The copied text.</returns>
     private static async Task<string> _CopyParametersAsync(IPage page)
@@ -198,14 +234,19 @@ public sealed class CommandsPageTests : JourneyTest
     private static async Task<JsonElement[]> _LogAsync(UiSample sample, string name)
     {
         using JsonDocument log = JsonDocument.Parse(await Shells.RunAsync(sample, "commands.log", "{\"pageSize\":1000}"));
-        return [.. log.RootElement.GetProperty("entries").EnumerateArray().Where(entry => entry.GetProperty("name").GetString() == name)
+        return [.. log.RootElement.GetProperty("entries").EnumerateArray().Where(entry => entry.GetProperty("name").GetString()
+            == name)
             .Select(static entry => entry.Clone())];
     }
 
-    /// <summary>The size of the compact UTF-8 log text of <c>{"text":…}</c>, written like the command log writes it.</summary>
+    /// <summary>The size of the compact UTF-8 log text of <c>{"text":…}</c>, written like the command log writes
+    /// it.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The size in bytes.</returns>
-    /// <remarks>Sync: ParameterLog._LogWriter of StrictParameters.cs (the encoder that keeps letters and escapes HTML characters).</remarks>
+    /// <remarks>
+    /// Sync: ParameterLog._LogWriter of StrictParameters.cs (the encoder that keeps letters and escapes HTML
+    /// characters).
+    /// </remarks>
     private static long _LoggedBytes(string text)
     {
         System.Buffers.ArrayBufferWriter<byte> buffer = new(16_384);
@@ -251,10 +292,12 @@ public sealed class CommandsPageTests : JourneyTest
         // Opening Commands is itself the newest entry (ui.navigate); the Add entry is the newest below it.
         ILocator top = Page.Locator(".ni-list-row[data-index='0']");
         await Assertions.Expect(top.Locator(".ni-entry-title")).ToHaveTextAsync("ui.navigate");
-        // The sample plugin's start runs sample.counter.add too (origin plugin): the click is the one entry of origin ui.
+        // The sample plugin's start runs sample.counter.add too (origin plugin): the click is the one entry of origin
+        // ui.
         ILocator add = _Entry(Page, "sample.counter.add", "ui");
         await Assertions.Expect(add).ToHaveCountAsync(1);
-        string[] ui = [(await _Fact(add, _OriginFact).InnerTextAsync()).Trim(), (await add.Locator(".ni-entry-title").InnerTextAsync()).Trim(),
+        string[] ui = [(await _Fact(add, _OriginFact).InnerTextAsync()).Trim(), (await add.Locator(".ni-entry-title").InnerTextAsync())
+            .Trim(),
             (await add.Locator(".ni-entry-state").InnerTextAsync()).Trim()];
         await _OpenDetailsAsync(add);
         string[] addParameters = await _TreeLinesAsync(Page);
@@ -284,7 +327,8 @@ public sealed class CommandsPageTests : JourneyTest
         await Shells.WaitSamplePluginStartedAsync(sample);
         await Page.SetViewportSizeAsync(1920, 1080);
 
-        // The user adds to the counter; an agent sends a call that is refused, and a call with nested parameters (refused for its
+        // The user adds to the counter; an agent sends a call that is refused, and a call with nested parameters
+        // (refused for its
         // extra member, logged with every parameter).
         const string Nested = "{\"text\":\"hi\",\"nested\":{\"inner\":{\"a\":1,\"b\":\"two\"},\"list\":[1,2]}}";
         await OpenInteractiveAsync(Page, sample.Root.AbsoluteUri);
@@ -293,8 +337,10 @@ public sealed class CommandsPageTests : JourneyTest
         using JsonDocument nestedAnswer = await sample.PostCommandAsync("sampleplugin.emit", Nested);
         await ListPageJourneys.OpenAsync(Page, sample, "commands");
 
-        // The window's call: ok as stripe and word in the done tone, origin ui. The refused call: refused with its code, origin rest.
-        ILocator add = _WithOutcome(Page, "sample.counter.add", "ok").Filter(new() { Has = Page.Locator(".ni-entry-fact", new() { HasTextRegex = _OriginText("ui") }) });
+        // The window's call: ok as stripe and word in the done tone, origin ui. The refused call: refused with its
+        // code, origin rest.
+        ILocator add = _WithOutcome(Page, "sample.counter.add", "ok").Filter(new() { Has = Page.Locator(".ni-entry-fact", new() { HasTextRegex =
+            _OriginText("ui") }) });
         ILocator refused = _WithOutcome(Page, "sample.counter.add", "refused");
         await Assertions.Expect(add).ToHaveCountAsync(1);
         await Assertions.Expect(refused).ToHaveCountAsync(1);
@@ -304,11 +350,13 @@ public sealed class CommandsPageTests : JourneyTest
         string refusedOrigin = (await _Fact(refused, _OriginFact).InnerTextAsync()).Trim();
         int pills = await Page.Locator(".ni-list-row [data-test=entry-mark], .ni-list-row .ni-entry .ni-chip").CountAsync();
 
-        // Each origin word in its own color of the data palette, the same on its filter chip, whose word stays. The pointer rests off
+        // Each origin word in its own color of the data palette, the same on its filter chip, whose word stays. The
+        // pointer rests off
         // the chips first: it stayed where the counter's Add button was, and a hovered chip takes the plain chip color.
         await Page.Mouse.MoveAsync(0, 0);
         await Assertions.Expect(_OriginChip(Page, "rest")).ToBeVisibleAsync();
-        string[] originColors = [await _TextColorAsync(_Fact(add, _OriginFact)), await _TextColorAsync(_Fact(refused, _OriginFact)),
+        string[] originColors = [await _TextColorAsync(_Fact(add, _OriginFact)), await _TextColorAsync(_Fact(refused,
+            _OriginFact)),
             await _TextColorAsync(_OriginChip(Page, "ui")), await _TextColorAsync(_OriginChip(Page, "rest")),
             await _TokenColorAsync(Page, "--data-1"), await _TokenColorAsync(Page, "--data-2")];
         string[] chipWords = [(await _OriginChip(Page, "ui").Locator(".ni-narrow-label").InnerTextAsync()).Trim(),
@@ -395,7 +443,8 @@ public sealed class CommandsPageTests : JourneyTest
     [Test, Property("Card", "TEST-CMD-PAGE-OUTCOMES")]
     public async Task RefusedCancelledAndFailedShowTheirOutcomeCodeAndParameters()
     {
-        // A request timer of 2 s ends the held test.counter.slow call: the agent's request gives up and the call's token fires.
+        // A request timer of 2 s ends the held test.counter.slow call: the agent's request gives up and the call's
+        // token fires.
         TestPluginCopy plugins = UiSample.CopyTestPlugins("AgentTestPlugin");
         await using UiSample sample = await Shells.StartAcceptedAsync("--set", plugins.Set, "--set", "agent.requestTime=2 s");
         await Shells.WaitSettledAsync(sample);
@@ -404,8 +453,10 @@ public sealed class CommandsPageTests : JourneyTest
         using JsonDocument cancelledAnswer = await sample.PostCommandAsync("test.counter.slow", "{\"gate\":\"never\"}");
         using JsonDocument failedAnswer = await sample.PostCommandAsync("sample.counter.fail", "{}");
 
-        // Wait until the pipeline finished unwinding the timed-out test.counter.slow call and wrote its log entry: AgentLimitsMiddleware
-        // answers HTTP 408 as soon as the 2 s request token fires, before CommandPipeline appends the entry to CommandLog.
+        // Wait until the pipeline finished unwinding the timed-out test.counter.slow call and wrote its log entry:
+        // AgentLimitsMiddleware
+        // answers HTTP 408 as soon as the 2 s request token fires, before CommandPipeline appends the entry to
+        // CommandLog.
         Stopwatch settle = Stopwatch.StartNew();
         JsonElement[] slowLog = await _LogAsync(sample, "test.counter.slow");
         while (slowLog.Length == 0 && settle.Elapsed < TimeSpan.FromSeconds(5))
@@ -417,7 +468,8 @@ public sealed class CommandsPageTests : JourneyTest
         JsonElement[] refusedLog = await _LogAsync(sample, "sample.counter.add");
         JsonElement[] failLog = await _LogAsync(sample, "sample.counter.fail");
         if (failLog.Length != 1 || slowLog.Length != 1
-            || !refusedLog.Any(static entry => string.Equals(entry.GetProperty("outcome").GetString(), "refused", StringComparison.OrdinalIgnoreCase)))
+            || !refusedLog.Any(static entry => string.Equals(entry.GetProperty("outcome").GetString(), "refused", StringComparison
+                .OrdinalIgnoreCase)))
         {
             throw new InvalidOperationException(
                 Invariant($"The seed did not log all three calls: fail {failLog.Length}, slow {slowLog.Length}."));
@@ -452,7 +504,8 @@ public sealed class CommandsPageTests : JourneyTest
         await Assert.That(failedParts[4]).IsEqualTo("true");
         await Assert.That(new[] { refusedParts[0], cancelledParts[0], failedParts[0] }.Distinct().Count()).IsEqualTo(3)
             .Because("each outcome has its own tone");
-        // The page names the code as the Done-when does (InvalidParameters); commands.log writes the same code in its JSON enum form.
+        // The page names the code as the Done-when does (InvalidParameters); commands.log writes the same code in its
+        // JSON enum form.
         await Assert.That(failedParts[3]).IsEqualTo(failCode, StringComparison.OrdinalIgnoreCase).Because("the failed entry names its error code");
         await Assert.That(refusedParameters).IsEquivalentTo(["amount:\"x\""], CollectionOrdering.Matching);
         await Assert.That(cancelledParameters).IsEquivalentTo(["gate:\"never\""], CollectionOrdering.Matching);
@@ -469,7 +522,8 @@ public sealed class CommandsPageTests : JourneyTest
         await using UiSample sample = await Shells.StartAcceptedAsync("--set", "commands.logEntrySize=4 KiB");
         await Shells.WaitSamplePluginStartedAsync(sample);
 
-        // Exactly 4,096 bytes: 680 escaped '<' (6 bytes each) and 5 letters, 685 characters, within the command's 1,000. 10,240 bytes:
+        // Exactly 4,096 bytes: 680 escaped '<' (6 bytes each) and 5 letters, 685 characters, within the command's
+        // 1,000. 10,240 bytes:
         // 10,229 letters; the command refuses that text, and the log keeps its parameters all the same.
         string atLimit = new string('<', 680) + "aaaaa";
         string over = new('b', 10_229);
@@ -479,11 +533,13 @@ public sealed class CommandsPageTests : JourneyTest
         }
 
         _ = await Shells.RunAsync(sample, "sampleplugin.emit", JsonSerializer.Serialize(new { text = atLimit }));
-        using JsonDocument refusedAnswer = await sample.PostCommandAsync("sampleplugin.emit", JsonSerializer.Serialize(new { text = over }));
+        using JsonDocument refusedAnswer = await sample.PostCommandAsync("sampleplugin.emit", JsonSerializer.Serialize(new { text =
+            over }));
         await Page.SetViewportSizeAsync(1920, 1080);
         await ListPageJourneys.OpenAsync(Page, sample, "commands");
 
-        // At the limit: no mark. Over it: the details' mark names both sizes and says the command ran with its full parameters.
+        // At the limit: no mark. Over it: the details' mark names both sizes and says the command ran with its full
+        // parameters.
         ILocator atLimitEntry = _WithOutcome(Page, "sampleplugin.emit", "ok");
         ILocator overEntry = _WithOutcome(Page, "sampleplugin.emit", "refused");
         await Assertions.Expect(atLimitEntry).ToHaveCountAsync(1);
@@ -528,8 +584,10 @@ public sealed class CommandsPageTests : JourneyTest
         await using UiSample sample = await Shells.StartAcceptedAsync("--set", "commands.logEntrySize=off");
         await Shells.WaitSamplePluginStartedAsync(sample);
 
-        // The markup as a name and as a value, one string of 100,000 characters, and an object nested so the document reaches 64
-        // levels, the most the log and the panel read. The command refuses the extra members; the log keeps every parameter.
+        // The markup as a name and as a value, one string of 100,000 characters, and an object nested so the document
+        // reaches 64
+        // levels, the most the log and the panel read. The command refuses the extra members; the log keeps every
+        // parameter.
         string longText = new('q', 100_000);
         string deep = string.Concat(Enumerable.Repeat("{\"level\":", 62)) + "{}" + new string('}', 62);
         string hostile = "{" + JsonSerializer.Serialize(_Markup) + ":" + JsonSerializer.Serialize(_Markup) + ",\"long\":\"" + longText
@@ -549,9 +607,11 @@ public sealed class CommandsPageTests : JourneyTest
         _ = await Shells.RunAsync(sample, "settings.set", "{\"scope\":\"application\",\"key\":\"commands.logEntrySize\",\"value\":\"4 KiB\"}");
         _ = await Shells.RunAsync(sample, "settings.apply", "{\"scope\":\"application\"}");
         string over = new('b', 10_229);
-        using JsonDocument overAnswer = await sample.PostCommandAsync("sampleplugin.emit", JsonSerializer.Serialize(new { text = over }));
+        using JsonDocument overAnswer = await sample.PostCommandAsync("sampleplugin.emit", JsonSerializer.Serialize(new { text =
+            over }));
         JsonElement[] log = await _LogAsync(sample, "sampleplugin.emit");
-        bool agentMark = log.Length > 0 && log[0].GetProperty("parametersShortened").GetBoolean() && log[0].GetProperty("parametersBytes").GetInt64() == 10_240;
+        bool agentMark = log.Length > 0 && log[0].GetProperty("parametersShortened").GetBoolean() && log[0].GetProperty("parametersBytes").GetInt64()
+            == 10_240;
 
         System.Runtime.CompilerServices.StrongBox<int> dialogs = _CountDialogs(Page);
         await Page.SetViewportSizeAsync(1920, 1080);
@@ -562,7 +622,8 @@ public sealed class CommandsPageTests : JourneyTest
         await Assertions.Expect(calls).ToHaveCountAsync(2);
         ILocator entry = calls.Nth(1);
 
-        // The hostile call's details open within one second of Details in its menu, with the markup as text, the long string in its own
+        // The hostile call's details open within one second of Details in its menu, with the markup as text, the long
+        // string in its own
         // scroll area, the deep levels folded.
         await ListPageJourneys.OpenMenuAsync(entry);
         Stopwatch watch = Stopwatch.StartNew();
@@ -586,7 +647,8 @@ public sealed class CommandsPageTests : JourneyTest
         string markText = (await mark.InnerTextAsync()).Trim();
 
         await Assert.That(hostileAnswer.RootElement.GetProperty("ok").GetBoolean()).IsFalse();
-        await Assert.That(opened).IsLessThanOrEqualTo(TimeSpan.FromSeconds(1)).Because(Invariant($"the details opened after {opened.TotalMilliseconds:F0} ms"));
+        await Assert.That(opened).IsLessThanOrEqualTo(TimeSpan.FromSeconds(1)).Because(Invariant(
+            $"the details opened after {opened.TotalMilliseconds:F0} ms"));
         await Assert.That(names).Contains(_Markup);
         await Assert.That(strings).Contains("\"" + _Markup + "\"");
         await Assert.That(images).IsEqualTo(0);

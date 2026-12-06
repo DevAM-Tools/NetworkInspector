@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
@@ -10,7 +11,8 @@ namespace NetworkInspector.BaseApp.Core.Commands.Base;
 /// <param name="Messages">The message counts, including the entries the ring removed.</param>
 /// <param name="JobsRunning">Jobs that are running now.</param>
 /// <param name="Fields">The status fields of the base, the application, and plugins.</param>
-public sealed record AppStatus(string Name, string DisplayName, string Version, StartMode Mode, MessageCounts Messages, int JobsRunning,
+public sealed record AppStatus(string Name, string DisplayName, string Version, StartMode Mode, MessageCounts Messages,
+    int JobsRunning,
     IReadOnlyList<StatusField> Fields);
 
 /// <summary>The commands of the application itself.</summary>
@@ -40,7 +42,8 @@ internal sealed class AppCommandHandlers(BaseServices services)
         }
 
         ApplicationIdentity identity = services.Identity;
-        return CommandResult.Ok(new AppStatus(identity.Name, identity.DisplayName, identity.Version, services.Mode, services.Messages.Counts,
+        return CommandResult.Ok(new AppStatus(identity.Name, identity.DisplayName, identity.Version, services.Mode,
+            services.Messages.Counts,
             running, fields));
     }
 }

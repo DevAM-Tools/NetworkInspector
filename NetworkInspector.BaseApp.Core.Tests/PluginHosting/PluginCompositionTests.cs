@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
@@ -19,15 +20,18 @@ internal sealed class PluginKindRegistryTests
     {
         CoreBuilder builder = new(new CoreOptions(TestComposition.Identity, StartMode.NoUi, null, null, [], null));
 
-        await Assert.That(() => builder.PluginKinds.Add<ITestPlugin, TestPluginBuilder>("Test", TestPluginBuilder.Create)).Throws<ArgumentException>();
+        await Assert.That(() => builder.PluginKinds.Add<ITestPlugin, TestPluginBuilder>("Test", TestPluginBuilder.Create))
+            .Throws<ArgumentException>();
         await Assert.That(PluginKindRegistry.IsValidName("test2")).IsTrue();
         await Assert.That(PluginKindRegistry.IsValidName("2test")).IsFalse();
         await Assert.That(PluginKindRegistry.IsValidName(new string('a', 65))).IsFalse();
     }
 }
 
-/// <summary>The base plugin builder: all or nothing, the configure guard, origin Plugin, and the unique plugin name.</summary>
-[Category("Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
+/// <summary>The base plugin builder: all or nothing, the configure guard, origin Plugin, and the unique plugin
+/// name.</summary>
+[Category(
+    "Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
 internal sealed class BasePluginBuilderTests
 {
     #region Helpers
@@ -37,7 +41,8 @@ internal sealed class BasePluginBuilderTests
     /// <param name="plugins">Adds the built-ins.</param>
     /// <param name="origins">Receives the origin of each run of <c>sample.origin</c>.</param>
     /// <returns>The composition.</returns>
-    private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<PluginKindRegistry> plugins, List<CommandOrigin>? origins = null)
+    private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<PluginKindRegistry> plugins,
+        List<CommandOrigin>? origins = null)
     {
         CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder =>
         {
@@ -56,7 +61,8 @@ internal sealed class BasePluginBuilderTests
     /// <param name="core">The composition.</param>
     /// <param name="name">The unique name.</param>
     /// <returns>The row.</returns>
-    private static PluginRow _Row(CoreComposition core, string name) => core.Plugins.Rows().Single(row => row.Name == name);
+    private static PluginRow _Row(CoreComposition core, string name) => core.Plugins.Rows().Single(row => row.Name
+        == name);
 
     #endregion
 
@@ -64,7 +70,8 @@ internal sealed class BasePluginBuilderTests
     public async Task ACommitInsideConfigureThrowsAndPublishesNothing()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<CommitInConfigurePlugin>());
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<CommitInConfigurePlugin>());
 
         JsonCommandAnswer early = await core.Commands.Run("early.command");
 
@@ -78,7 +85,8 @@ internal sealed class BasePluginBuilderTests
     public async Task DuplicateCommandFailsConfigure()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<DuplicateCommandPlugin>());
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<DuplicateCommandPlugin>());
 
         JsonCommandAnswer twice = await core.Commands.Run("duplicate.command");
 
@@ -101,7 +109,8 @@ internal sealed class BasePluginBuilderTests
 
         await Assert.That(core.Commands.Catalog.TryGet("probe.run", out _)).IsTrue();
         await Assert.That(core.Texts.Get<ProbeTexts>("en").Title).IsEqualTo("Probe");
-        await Assert.That(probe.Contributions).IsEquivalentTo([new ContributionCount("command", 1), new ContributionCount("texts", 1)]);
+        await Assert.That(probe.Contributions).IsEquivalentTo([new ContributionCount("command", 1), new ContributionCount("texts",
+            1)]);
         await Assert.That(status.Contributions).IsEquivalentTo([new ContributionCount("status", 2)]);
     }
 
@@ -110,7 +119,8 @@ internal sealed class BasePluginBuilderTests
     {
         using TempFolder folder = new();
         List<CommandOrigin> origins = [];
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<OriginProbePlugin>(), origins);
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<OriginProbePlugin>(), origins);
 
         JsonCommandAnswer run = await core.Commands.Run("probe.run", origin: CommandOrigin.Ui);
 
@@ -142,7 +152,8 @@ internal sealed class BasePluginBuilderTests
     public async Task StatusFieldIsAPluginField()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<ThrowingCommandPlugin>());
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<ThrowingCommandPlugin>());
         core.Parts.Runtime.Containment.MarkDisabled("Test.ThrowingCommand", "a test disabled it");
 
         JsonCommandAnswer status = await core.Commands.Run("app.status");
@@ -154,7 +165,8 @@ internal sealed class BasePluginBuilderTests
 }
 
 /// <summary>The plugin host: rows before and after the load, the fault count, and the display name fallback.</summary>
-[Category("Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
+[Category(
+    "Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
 internal sealed class PluginHostTests
 {
     [Test]
@@ -179,13 +191,15 @@ internal sealed class PluginHostTests
     {
         using TempFolder folder = new();
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
-            static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<ThrowingCommandPlugin>()));
+            static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                .AddBuiltIn<ThrowingCommandPlugin>()));
 
         await TestComposition.AcceptAndLoadAsync(core);
 
         PluginRow row = core.Plugins.Rows().Single();
         await Assert.That(row.State).IsEqualTo(PluginState.Loaded);
-        await Assert.That(row.Contributions).IsEquivalentTo([new ContributionCount("command", 3), new ContributionCount("status", 1)]);
+        await Assert.That(row.Contributions).IsEquivalentTo([new ContributionCount("command", 3), new ContributionCount("status",
+            1)]);
         await Assert.That(row.LoadTime).IsNotNull();
         await Assert.That(core.Plugins.AllSettled).IsTrue();
     }
@@ -195,7 +209,8 @@ internal sealed class PluginHostTests
     {
         using TempFolder folder = new();
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
-            static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<ThrowingCommandPlugin>()));
+            static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                .AddBuiltIn<ThrowingCommandPlugin>()));
         await TestComposition.AcceptAndLoadAsync(core);
         int changed = 0;
         core.Plugins.Changed += (_, _) => Interlocked.Increment(ref changed);
@@ -220,7 +235,8 @@ internal sealed class PluginHostTests
 }
 
 /// <summary>The composition: <c>--accept-licenses</c>, shutdown, and the order of the parts.</summary>
-[Category("Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
+[Category(
+    "Slow")] // Slow by design: every test composes the whole core with a settings folder, a log file, and a plugin scan.
 internal sealed class CoreCompositionTests
 {
     [Test]
@@ -259,7 +275,8 @@ internal sealed class CoreCompositionTests
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         CommandDefinition<NoParameters, Done> slow = new("sample.slow", "Waits.", CommandKind.Change);
-        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => builder.Commands.Add(slow, async (_, _) =>
+        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => builder.Commands.Add(slow,
+            async (_, _) =>
         {
             started.SetResult();
             await release.Task;
@@ -287,7 +304,8 @@ internal sealed class CoreCompositionTests
             static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<PathsPlugin>()));
         await TestComposition.AcceptAndLoadAsync(core);
 
-        await Assert.That(async () => await core.StartPluginsWhenAcceptedAsync(CancellationToken.None)).Throws<InvalidOperationException>();
+        await Assert.That(async () => await core.StartPluginsWhenAcceptedAsync(CancellationToken.None))
+            .Throws<InvalidOperationException>();
         await Assert.That(core.Plugins.Rows().Single().State).IsEqualTo(PluginState.Loaded);
     }
 
@@ -296,7 +314,8 @@ internal sealed class CoreCompositionTests
     {
         using TempFolder folder = new();
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
-            static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<ThrowingCommandPlugin>()));
+            static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                .AddBuiltIn<ThrowingCommandPlugin>()));
 
         // The containment exists before the load creates the first builder, and the host already uses it.
         PluginContainment containment = core.Parts.Runtime.Containment;

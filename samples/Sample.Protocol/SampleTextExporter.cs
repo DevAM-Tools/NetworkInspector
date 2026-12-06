@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
-/// The <c>SampleText</c> export format: one tab-separated line per sample packet with its id, counter, gear, and speed. The
+/// The <c>SampleText</c> export format: one tab-separated line per sample packet with its id, counter, gear, and speed.
+/// The
 /// registration shows the three parts of an exporter: metadata, option settings, and the factory that returns a Core
 /// <see cref="IPacketListener"/>. Stateless; <see cref="TryCreate"/> may run concurrently.
 /// </summary>
@@ -37,7 +39,8 @@ public static class SampleTextExporter
     }
 
     /// <summary>
-    /// Creates the listener. The format never sees a path: the host prepared the target (where the output lands and whether an
+    /// Creates the listener. The format never sees a path: the host prepared the target (where the output lands and
+    /// whether an
     /// earlier output is replaced are its decisions), and the format opens its one entry,
     /// <see cref="ExportEntryName.Main"/>. A refused entry is an error value, never an exception.
     /// </summary>
@@ -51,7 +54,8 @@ public static class SampleTextExporter
         ArgumentNullException.ThrowIfNull(request);
         listener = null;
 
-        // 1. Fields: the stack must know the sample protocol, otherwise there is nothing to write. They are checked before the
+        // 1. Fields: the stack must know the sample protocol, otherwise there is nothing to write. They are checked
+        // before the
         // target is touched, so a failure here opens no entry.
         if (!_TryGetField(request.Stack, "sample.counter", out FieldId counter, out error)
             || !_TryGetField(request.Stack, "sample.gear", out FieldId gear, out error)
@@ -78,7 +82,8 @@ public static class SampleTextExporter
     #region Private helpers
 
     // Resolves one field id of the sample protocol or explains what is missing.
-    private static bool _TryGetField(IStack stack, string name, out FieldId fieldId, [NotNullWhen(false)] out PluginError? error)
+    private static bool _TryGetField(IStack stack, string name, out FieldId fieldId, [NotNullWhen(
+        false)] out PluginError? error)
     {
         if (stack.GetFieldId(name) is FieldId found)
         {

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
-/// <summary>Jobs and messages name the instance they belong to: agents read <c>instance</c> and <c>instanceName</c> over REST and
-/// MCP, narrow both lists to one instance, see a rename at the next read, and keep the instance text after the instance ended.</summary>
+/// <summary>Jobs and messages name the instance they belong to: agents read <c>instance</c> and <c>instanceName</c>
+/// over REST and
+/// MCP, narrow both lists to one instance, see a rename at the next read, and keep the instance text after the instance
+/// ended.</summary>
 /// <remarks>Host effect: contained. The sample runs in process on a loopback port the system picks.</remarks>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class InstanceEntriesTests
@@ -16,7 +19,8 @@ public sealed class InstanceEntriesTests
     /// <param name="InstanceName">The <c>instanceName</c> field, or null.</param>
     private sealed record Row(long Id, string? Instance, string? InstanceName);
 
-    /// <summary>The instance fields of the counting jobs' messages (<c>Counting to 1 started.</c>), read over REST.</summary>
+    /// <summary>The instance fields of the counting jobs' messages (<c>Counting to 1 started.</c>), read over
+    /// REST.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>One instance text, or null, per message.</returns>
     private static async Task<string?[]> _CountingMessagesAsync(InProcessSample sample)
@@ -45,7 +49,8 @@ public sealed class InstanceEntriesTests
     /// <returns>The rows.</returns>
     private static async Task<Row[]> _McpAsync(McpClient mcp, string command, string? instance)
     {
-        using JsonDocument body = JsonDocument.Parse(McpHttp.Json(await McpHttp.RunAsync(mcp, command, _Parameters(instance))));
+        using JsonDocument body = JsonDocument.Parse(McpHttp.Json(await McpHttp.RunAsync(mcp, command, _Parameters(
+            instance))));
         return _Rows(body.RootElement);
     }
 
@@ -59,10 +64,12 @@ public sealed class InstanceEntriesTests
     /// <summary>The rows of a page.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The rows.</returns>
-    private static Row[] _Rows(JsonElement page) => [.. page.GetProperty("entries").EnumerateArray().Select(static row => new Row(
+    private static Row[] _Rows(JsonElement page) => [.. page.GetProperty("entries").EnumerateArray().Select(static row =>
+        new Row(
         row.GetProperty("id").GetInt64(), row.GetProperty("instance").GetString(), row.GetProperty("instanceName").GetString()))];
 
-    /// <summary>Starts the sample's counting job (to 1, 1 ms per step) for a counter or for none; the job emits its message.</summary>
+    /// <summary>Starts the sample's counting job (to 1, 1 ms per step) for a counter or for none; the job emits its
+    /// message.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="counter">The counter, or null.</param>
     /// <returns>The job id.</returns>
@@ -93,7 +100,8 @@ public sealed class InstanceEntriesTests
         // Every row of both lists on both surfaces carries instance and instanceName together, or neither.
         foreach (string command in (string[])["jobs.list", "messages.list"])
         {
-            foreach (Row row in (Row[])[.. await _RestAsync(sample, command, null), .. await _McpAsync(mcp, command, null)])
+            foreach (Row row in (Row[])[.. await _RestAsync(sample, command, null), .. await _McpAsync(mcp, command,
+                null)])
             {
                 if ((row.Instance is null) != (row.InstanceName is null))
                 {

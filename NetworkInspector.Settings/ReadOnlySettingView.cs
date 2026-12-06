@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -143,7 +144,8 @@ public readonly struct ReadOnlySettingView : IReadOnlySetting
     public bool HasExplicitValue => _Owner.HasExplicitValue;
 
     /// <summary>Gets the applied override for this limit, including an explicitly stored inherited default.</summary>
-    /// <returns>The applied override, or null when the setting contributes only its default or has another type.</returns>
+    /// <returns>The applied override, or null when the setting contributes only its default or has another
+    /// type.</returns>
     public LimitValue? GetLimitOverride()
         => _Owner.StoredOverride is { } value && value.TryGetAsLimit(out LimitValue limit)
             ? limit

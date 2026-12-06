@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -307,7 +308,8 @@ internal sealed class CanProtocolXlTests
             // CAN XL fields should NOT be present
             FieldId? xlPrioField = stack.GetFieldId("canxl.priority");
             await Assert.That(xlPrioField).IsNotNull();
-            bool hasXl = packet.TryGetFieldValue(xlPrioField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool hasXl = packet.TryGetFieldValue(xlPrioField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(hasXl).IsFalse();
         }
     }
@@ -332,7 +334,8 @@ internal sealed class CanProtocolXlTests
 
             // CAN XL fields should NOT be present
             FieldId? xlPrioField = stack.GetFieldId("canxl.priority");
-            bool hasXl = packet.TryGetFieldValue(xlPrioField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool hasXl = packet.TryGetFieldValue(xlPrioField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(hasXl).IsFalse();
         }
     }
@@ -350,7 +353,8 @@ internal sealed class CanProtocolXlTests
             // Neither CAN nor CAN XL fields should be present
             FieldId? xlPrioField = stack.GetFieldId("canxl.priority");
             await Assert.That(xlPrioField).IsNotNull();
-            bool has = packet.TryGetFieldValue(xlPrioField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool has = packet.TryGetFieldValue(xlPrioField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(has).IsFalse();
         }
     }
@@ -366,7 +370,8 @@ internal sealed class CanProtocolXlTests
         {
             // CAN XL parsing should fail (insufficient data for 12-byte header)
             FieldId? xlPrioField = stack.GetFieldId("canxl.priority");
-            bool has = packet.TryGetFieldValue(xlPrioField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool has = packet.TryGetFieldValue(xlPrioField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(has).IsFalse();
         }
     }

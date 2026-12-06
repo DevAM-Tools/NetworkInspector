@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -23,7 +24,8 @@ internal static class BlfExporterRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddFrameExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddFrameExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IFrameListener> Create() => new(
         Format: Format,
@@ -44,11 +46,15 @@ internal static class BlfExporterRegistration
             EnumSettingMetadata.FromPairs([("none", 0), ("fast", 1), ("default", 2), ("best", 3)]),
             description: "Compression of the log containers: none, fast, default (zlib level 6), or best (level 9).");
         ExportContentOptions.RegisterWriteMode(options);
-        // Limit: container size 65 536 to 67 108 864 bytes, default 10 485 760 (10 MiB). Threat: memory exhaustion — a container is
-        // held uncompressed until it is compressed, twice with the writer thread, and a compressed-output buffer of the same size is
-        // rented (none without compression). Configurable by the CLI user and the library caller. Posture: secure by default (the
+        // Limit: container size 65 536 to 67 108 864 bytes, default 10 485 760 (10 MiB). Threat: memory exhaustion — a
+        // container is
+        // held uncompressed until it is compressed, twice with the writer thread, and a compressed-output buffer of the
+        // same size is
+        // rented (none without compression). Configurable by the CLI user and the library caller. Posture: secure by
+        // default (the
         // default bounds memory on any host; raising it compresses slightly better).
-        options.RegisterI64Setting(_ContainerSizeOption, "Container size", "", 10L * 1024 * 1024, min: 64L * 1024, max: 64L * 1024 * 1024,
+        options.RegisterI64Setting(_ContainerSizeOption, "Container size", "", 10L * 1024 * 1024, min: 64L * 1024, max: 64L * 1024
+            * 1024,
             description: "Uncompressed size in bytes at which a log container is compressed and written (65536 to 67108864, default "
                 + "10485760 = 10 MiB). A container is held in memory until it is written, and with background writing two exist; unless "
                 + "compression is none, a buffer of the same size holds the compressed output. So this limits memory. Larger containers "
@@ -71,8 +77,10 @@ internal static class BlfExporterRegistration
             return false;
         }
 
-        // The setting's own numbers (0 to 3, default 2 = "default") are not the zlib levels of BlfCompressionLevel (0, 1, 6, 9),
-        // so the enumeration is mapped by its registered name; an unlisted name cannot occur because Core settings reject it.
+        // The setting's own numbers (0 to 3, default 2 = "default") are not the zlib levels of BlfCompressionLevel (0,
+        // 1, 6, 9),
+        // so the enumeration is mapped by its registered name; an unlisted name cannot occur because Core settings
+        // reject it.
         BlfCompressionLevel level = OptionValues.GetEnumName(values, _CompressionOption) switch
         {
             "none" => BlfCompressionLevel.None,

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -82,7 +83,8 @@ internal sealed class LinuxSllLayerTests
             .Because("all 8 address bytes must be copied verbatim");
     }
 
-    /// <summary>A 9-byte address throws <see cref="ArgumentOutOfRangeException"/> naming <c>srcAddress</c> instead of truncating.</summary>
+    /// <summary>A 9-byte address throws <see cref="ArgumentOutOfRangeException"/> naming <c>srcAddress</c> instead of
+    /// truncating.</summary>
     [Test]
     public async Task ConstructorNineByteAddressThrowsNamingSrcAddress()
     {
@@ -99,7 +101,8 @@ internal sealed class LinuxSllLayerTests
 
     #region Hardware address length override
 
-    /// <summary>A hardware address length of 20 (IP over InfiniBand) is written as HaLen while the 8 stored bytes stay verbatim.</summary>
+    /// <summary>A hardware address length of 20 (IP over InfiniBand) is written as HaLen while the 8 stored bytes stay
+    /// verbatim.</summary>
     [Test]
     public async Task WriteHeaderHardwareAddressLengthWritesHaLenVerbatimWithEightStoredBytes()
     {
@@ -114,7 +117,8 @@ internal sealed class LinuxSllLayerTests
         await Assert.That(buf.Skip(6).Take(8).SequenceEqual(addr)).IsTrue();
     }
 
-    /// <summary>A hardware address length of <see cref="ushort.MaxValue"/> is written verbatim into the 16-bit HaLen field.</summary>
+    /// <summary>A hardware address length of <see cref="ushort.MaxValue"/> is written verbatim into the 16-bit HaLen
+    /// field.</summary>
     [Test]
     public async Task WriteHeaderHardwareAddressLengthMaximumWritesUInt16MaxValue()
     {
@@ -145,7 +149,8 @@ internal sealed class LinuxSllLayerTests
         await Assert.That(etherType).IsEqualTo((ushort)0x0800);
     }
 
-    /// <summary>With an auto EtherType, <c>PatchNextProtocol</c> writes the inner value 0x86DD into bytes 14–15.</summary>
+    /// <summary>With an auto EtherType, <c>PatchNextProtocol</c> writes the inner value 0x86DD into bytes
+    /// 14–15.</summary>
     [Test]
     public async Task PatchNextProtocolAutoEtherTypeWritesValueAtOffset14()
     {

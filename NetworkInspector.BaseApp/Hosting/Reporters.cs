@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>Reports a background task that failed without being awaited as one Error, and keeps the process alive.</summary>
-/// <remarks>Thread safety: the event may be raised on the finalizer thread; the hub is thread-safe and collapses repeats.</remarks>
+/// <summary>Reports a background task that failed without being awaited as one Error, and keeps the process
+/// alive.</summary>
+/// <remarks>Thread safety: the event may be raised on the finalizer thread; the hub is thread-safe and collapses
+/// repeats.</remarks>
 internal sealed class UnobservedTaskReporter : IDisposable
 {
     /// <summary>The hub.</summary>
@@ -30,15 +33,22 @@ internal sealed class UnobservedTaskReporter : IDisposable
     public void Dispose() => TaskScheduler.UnobservedTaskException -= _OnUnobserved;
 }
 
-/// <summary>Writes one Error line to standard error and the log file when an unhandled exception is about to end the process,
+/// <summary>Writes one Error line to standard error and the log file when an unhandled exception is about to end the
+/// process,
 /// naming the plugin whose code is on the failing stack.</summary>
 /// <remarks>
-/// Security: this handler cannot prevent the termination (a plugin runs in this process; .NET ends the process on an unhandled
-/// exception of any thread; a stack overflow and an out-of-memory condition never reach a handler). Mitigation: the handler runs
-/// before the runtime ends the process, writes one line, and flushes it, bounded by a wait of 2 s (the process is ending and must not
-/// hang on a stuck disk). Rejected: swallowing the exception and continuing (the state after an unhandled fault is unknown), and
-/// out-of-process plugins (a later redesign). Residual risk: the process ends; work in flight is lost; a fault that never reaches the
-/// handler leaves no line. The line carries exception text of plugin code: attacker-controlled text, so control characters are
+/// Security: this handler cannot prevent the termination (a plugin runs in this process; .NET ends the process on an
+/// unhandled
+/// exception of any thread; a stack overflow and an out-of-memory condition never reach a handler). Mitigation: the
+/// handler runs
+/// before the runtime ends the process, writes one line, and flushes it, bounded by a wait of 2 s (the process is
+/// ending and must not
+/// hang on a stuck disk). Rejected: swallowing the exception and continuing (the state after an unhandled fault is
+/// unknown), and
+/// out-of-process plugins (a later redesign). Residual risk: the process ends; work in flight is lost; a fault that
+/// never reaches the
+/// handler leaves no line. The line carries exception text of plugin code: attacker-controlled text, so control
+/// characters are
 /// replaced and the text is shortened to 2,000 characters with the count of the dropped characters named.
 /// <para>Thread safety: the handler runs on the faulting thread; it reads immutable fields; no lock.</para>
 /// </remarks>
@@ -66,8 +76,10 @@ internal sealed class UnhandledExceptionReporter : IDisposable
     /// <param name="error">Standard error of the process.</param>
     /// <param name="log">The log file, or null when none could be opened.</param>
     /// <param name="time">The clock of the log line.</param>
-    /// <param name="pluginNameOf">Maps a plugin load context to the plugin's text (<c>UI name (name)</c>), or null.</param>
-    public UnhandledExceptionReporter(TextWriter error, LogFile? log, TimeProvider time, Func<AssemblyLoadContext, string?> pluginNameOf)
+    /// <param name="pluginNameOf">Maps a plugin load context to the plugin's text (<c>UI name (name)</c>), or
+    /// null.</param>
+    public UnhandledExceptionReporter(TextWriter error, LogFile? log, TimeProvider time, Func<AssemblyLoadContext,
+        string?> pluginNameOf)
     {
         _Error = error;
         _Log = log;
@@ -102,10 +114,14 @@ internal sealed class UnhandledExceptionReporter : IDisposable
                 _ = log.TryWriteNow(_Time.GetUtcNow(), "Error", "Process", line, _Wait);
             }
         }
-        catch (Exception failure) when (failure is IOException or ObjectDisposedException or InvalidOperationException or UnauthorizedAccessException
+        catch (Exception failure) when (failure is IOException
+            or ObjectDisposedException
+            or InvalidOperationException
+            or UnauthorizedAccessException
             or ArgumentException)
         {
-            // Invariant: the process is ending and no channel is left to report a failure of the report itself; the runtime prints the
+            // Invariant: the process is ending and no channel is left to report a failure of the report itself; the
+            // runtime prints the
             // original exception next.
             _ = failure;
         }
@@ -149,21 +165,27 @@ internal sealed class UnhandledExceptionReporter : IDisposable
 /// <summary>Finds the plugin whose code is on the stack of an exception. Stateless; thread-safe.</summary>
 internal static class PluginAttribution
 {
-    /// <summary>The prefix of the name of every plugin load context. Sync: <c>PluginLoadContext</c> in NetworkInspector.Plugins.Loader
+    /// <summary>
+    /// The prefix of the name of every plugin load context. Sync: <c>PluginLoadContext</c> in
+    /// NetworkInspector.Plugins.Loader
     /// names its context <c>Plugin:{assembly file name without extension}</c>.</summary>
     internal const string ContextPrefix = "Plugin:";
 
-    /// <summary>The deepest chain walked: a hostile chain must not hang the crash handler (crash-path tuning value).</summary>
+    /// <summary>The deepest chain walked: a hostile chain must not hang the crash handler (crash-path tuning
+    /// value).</summary>
     private const int _MaxDepth = 16;
 
-    /// <summary>Walks the exception and its inner exceptions (innermost first, at most 16 levels) and the frames of each stack; the
+    /// <summary>Walks the exception and its inner exceptions (innermost first, at most 16 levels) and the frames of
+    /// each stack; the
     /// first frame whose declaring assembly lives in a plugin context identifies the plugin.</summary>
     /// <param name="exception">The fault; null finds nothing.</param>
-    /// <param name="pluginNameOf">Maps the context to the plugin text; when it returns null the text is the context name without the
+    /// <param name="pluginNameOf">Maps the context to the plugin text; when it returns null the text is the context
+    /// name without the
     /// prefix.</param>
     /// <param name="plugin">The plugin text.</param>
     /// <returns><see langword="true"/> when a plugin frame was found.</returns>
-    public static bool TryFind(Exception? exception, Func<AssemblyLoadContext, string?> pluginNameOf, [NotNullWhen(true)] out string? plugin)
+    public static bool TryFind(Exception? exception, Func<AssemblyLoadContext, string?> pluginNameOf, [NotNullWhen(
+        true)] out string? plugin)
     {
         ArgumentNullException.ThrowIfNull(pluginNameOf);
         plugin = exception is null

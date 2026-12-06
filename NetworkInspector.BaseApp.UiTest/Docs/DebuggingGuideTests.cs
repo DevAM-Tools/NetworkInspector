@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using HostSeams = NetworkInspector.BaseApp.Hosting.HostSeams;
 using IBrowserLauncher = NetworkInspector.BaseApp.Hosting.IBrowserLauncher;
@@ -9,23 +10,34 @@ using SampleApplication = Sample.Application.SampleApplication;
 
 namespace NetworkInspector.BaseApp.UiTest.Docs;
 
-/// <summary>The commands of the debugging guide, run in the guide's order against the sample with the failing-page test plugin: each
-/// answers what the guide says it answers, so a developer who follows the guide finds the cause of each fault.</summary>
+/// <summary>The commands of the debugging guide, run in the guide's order against the sample with the failing-page test
+/// plugin: each
+/// answers what the guide says it answers, so a developer who follows the guide finds the cause of each
+/// fault.</summary>
 /// <remarks>
-/// <para>No test reads Markdown (owner rule): the guide and this class hold the same commands, and each pair carries a <c>Sync:</c> line
+/// <para>
+/// No test reads Markdown (owner rule): the guide and this class hold the same commands, and each pair carries a
+/// <c>Sync:</c> line
 /// at both ends. Sync: docs/guides/debugging.md (every command block names its test and step here).</para>
-/// <para>The commands run as <c>sample run …</c> runs them: a command-line verb with origin cli, in this process, that attaches to the
-/// in-process sample through the instance record of its settings folder (the way a verb attaches to a running instance). The headless
-/// browser only opens the failing page, because a page fails only when a window renders it. Effect on the host: contained (an
+/// <para>The commands run as <c>sample run …</c> runs them: a command-line verb with origin cli, in this process, that
+/// attaches to the
+/// in-process sample through the instance record of its settings folder (the way a verb attaches to a running
+/// instance). The headless
+/// browser only opens the failing page, because a page fails only when a window renders it. Effect on the host:
+/// contained (an
 /// in-process host on a loopback port, a headless browser context, the run's own settings folder).</para>
 /// </remarks>
-[Category("Slow")] // Slow by design: a browser, an in-process sample with test plugins, and a plugin call that waits for its bound.
+// Slow by design: a browser, an in-process sample with test plugins, and a plugin call that waits for its bound.
+[Category("Slow")]
 public sealed class DebuggingGuideTests : JourneyTest
 {
     #region Configuration
 
-    /// <summary>The plugin call bound of the run: the guide's hang example answers after it. Sync: docs/guides/debugging.md, the start of
-    /// the sample before § Steps (<c>--set "plugins.callTimeout=2 s"</c>) and § Steps, A command is refused or fails (<c>within 2 s</c>).</summary>
+    /// <summary>
+    /// The plugin call bound of the run: the guide's hang example answers after it.
+    /// Sync: docs/guides/debugging.md, the start of
+    /// the sample before § Steps (<c>--set "plugins.callTimeout=2 s"</c>) and § Steps, A command is refused or fails
+    /// (<c>within 2 s</c>).</summary>
     private const string _CallTimeout = "plugins.callTimeout=2 s";
 
     /// <summary>The longest wait for a line the log file writes from its queue.</summary>
@@ -38,7 +50,8 @@ public sealed class DebuggingGuideTests : JourneyTest
     [Test, Property("Card", "TEST-DOC-DEBUGGING")]
     public async Task GuideCommandsFindEachFault()
     {
-        // The setup of the guide's worked examples: the sample with the test plugins and a short call bound, the failing page open in
+        // The setup of the guide's worked examples: the sample with the test plugins and a short call bound, the
+        // failing page open in
         // a window, so its fault card shows. Sync: docs/guides/debugging.md, the start of the sample before § Steps.
         TestPluginCopy plugins = UiSample.CopyTestPlugins("AgentTestPlugin");
         await using UiSample sample = await Shells.StartAcceptedAsync("--set", plugins.Set, "--set", _CallTimeout);
@@ -68,7 +81,8 @@ public sealed class DebuggingGuideTests : JourneyTest
             "--param", "value=warning", "--json");
         _ = await _RunJsonAsync(sample, "Diagnostic level", "run", "settings.apply", "--param", "scope=application", "--json");
 
-        // A command is refused or fails: the hanging plugin command answers Failed at the bound; the command log keeps the entry.
+        // A command is refused or fails: the hanging plugin command answers Failed at the bound; the command log keeps
+        // the entry.
         // Sync: docs/guides/debugging.md § Steps, A command is refused or fails (both commands).
         ProcessResult hang = await _RunAsync(sample, "run", "faulty.hang");
         JsonElement log = await _RunJsonAsync(sample, "Command fails", "run", "commands.log", "--param", "pageSize=20", "--json");
@@ -111,7 +125,8 @@ public sealed class DebuggingGuideTests : JourneyTest
         await Assert.That(replay.GetProperty("replayed").GetInt32()).IsEqualTo(2).Because(replay.GetRawText());
         await Assert.That(replay.GetProperty("total").GetInt32()).IsEqualTo(2);
         await Assert.That(replay.GetProperty("stoppedAtLine").ValueKind).IsEqualTo(JsonValueKind.Null);
-        await Assert.That(state.GetProperty("parts").GetProperty("ui.page").GetProperty("value").GetProperty("id").GetString()).IsEqualTo("faulty.page");
+        await Assert.That(state.GetProperty("parts").GetProperty("ui.page").GetProperty("value").GetProperty("id").GetString()).IsEqualTo(
+            "faulty.page");
         await Assert.That(faulty.GetProperty("state").GetString()).IsEqualTo("loaded");
         await Assert.That(faulty.GetProperty("faults").GetInt32()).IsEqualTo(1);
     }
@@ -120,15 +135,18 @@ public sealed class DebuggingGuideTests : JourneyTest
 
     #region Guide commands outside the card
 
-    /// <summary>The second command of the guide's step "A popup waits": a popup that an agent opened on a page nobody shows is listed by
+    /// <summary>The second command of the guide's step "A popup waits": a popup that an agent opened on a page nobody
+    /// shows is listed by
     /// <c>ui.state</c> with its page and closed by <c>ui.popup.cancel</c>.</summary>
     /// <returns>A task.</returns>
-    /// <remarks>The card names <c>ui.state</c> only; the guide also shows the cancel, so this test runs it. Opening the popup is the
+    /// <remarks>The card names <c>ui.state</c> only; the guide also shows the cancel, so this test runs it. Opening the
+    /// popup is the
     /// test's setup, not a guide command.</remarks>
     [Test]
     public async Task PopupThatWaitsIsListedAndCancelled()
     {
-        // Setup: the popup's untyped parameters object goes in a parameters file (a --param value of an untyped member stays text).
+        // Setup: the popup's untyped parameters object goes in a parameters file (a --param value of an untyped member
+        // stays text).
         await using UiSample sample = await Shells.StartAcceptedAsync();
         string open = Path.Combine(sample.SettingsPath, "popup-open.json");
         await File.WriteAllTextAsync(open, "{\"type\":\"sample.rename\",\"parameters\":{\"name\":\"A\"},\"page\":\"counter\"}");
@@ -157,23 +175,29 @@ public sealed class DebuggingGuideTests : JourneyTest
 
     #region Command line in process
 
-    /// <summary>Runs one command-line verb of the sample in this process, as <c>sample …</c> runs it: on the run's settings folder, so it
+    /// <summary>Runs one command-line verb of the sample in this process, as <c>sample …</c> runs it: on the run's
+    /// settings folder, so it
     /// attaches to the in-process sample.</summary>
     /// <param name="sample">The running sample.</param>
     /// <param name="arguments">The verb and its options, without <c>--settings-path</c>.</param>
     /// <returns>The exit code, standard output, and standard error.</returns>
-    /// <remarks>Why not the sample's executable: the default run starts no application process where the subject is not the process; the
-    /// verb's attach logic is the same in process. Sync: NetworkInspector.BaseApp.Tests/Helpers/InProcessVerb.cs (the same composition).</remarks>
+    /// <remarks>Why not the sample's executable: the default run starts no application process where the subject is not
+    /// the process; the
+    /// verb's attach logic is the same in process.
+    /// Sync: NetworkInspector.BaseApp.Tests/Helpers/InProcessVerb.cs (the same composition).
+    /// </remarks>
     private static async Task<ProcessResult> _RunAsync(UiSample sample, params string[] arguments)
     {
         BaseApplicationBuilder builder = BaseApplication.CreateBuilder([.. arguments, "--settings-path", sample.SettingsPath],
             SampleApplication.CreateIdentity());
         SampleApplication.Configure(builder);
-        builder.Core.ApplicationInventory = static () => typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+        builder.Core.ApplicationInventory = static () => typeof(SampleApplication).Assembly.GetManifestResourceStream(
+            LicenseInventory.ResourceName);
         BaseApp app = builder.Build();
         StringWriter output = new();
         StringWriter error = new();
-        HostSeams seams = new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false, PortOverride: 0,
+        HostSeams seams = new(output, error, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false,
+            PortOverride: 0,
             IPAddress.Loopback, Started: null);
         int exit = await app.RunAsync(seams, CancellationToken.None);
         return new ProcessResult(exit, output.ToString(), error.ToString());
@@ -184,14 +208,16 @@ public sealed class DebuggingGuideTests : JourneyTest
     /// <param name="step">The guide step the command belongs to: a failure names it.</param>
     /// <param name="arguments">The verb and its options.</param>
     /// <returns>The answer, detached from its document.</returns>
-    /// <exception cref="InvalidOperationException">The verb did not exit with 0; the message names the step, the command, and its
+    /// <exception cref="InvalidOperationException">The verb did not exit with 0; the message names the step, the
+    /// command, and its
     /// standard error.</exception>
     private static async Task<JsonElement> _RunJsonAsync(UiSample sample, string step, params string[] arguments)
     {
         ProcessResult result = await _RunAsync(sample, arguments);
         if (result.ExitCode != 0)
         {
-            throw new InvalidOperationException(Invariant($"Guide step '{step}': '{string.Join(' ', arguments)}' exited {result.ExitCode}: {result.Error}"));
+            throw new InvalidOperationException(Invariant(
+                $"Guide step '{step}': '{string.Join(' ', arguments)}' exited {result.ExitCode}: {result.Error}"));
         }
 
         using JsonDocument answer = JsonDocument.Parse(result.Output);
@@ -213,12 +239,14 @@ public sealed class DebuggingGuideTests : JourneyTest
 
     #region Files
 
-    /// <summary>The first line of the log file that matches, once the log's writer has written it; bounded by <see cref="_LogWait"/>.</summary>
+    /// <summary>The first line of the log file that matches, once the log's writer has written it; bounded by
+    /// <see cref="_LogWait"/>.</summary>
     /// <param name="path">The log file.</param>
     /// <param name="match">The line test.</param>
     /// <returns>The line.</returns>
     /// <exception cref="TimeoutException">No line matched within the bound; the message names the file.</exception>
-    /// <remarks>Polls: the log writes from a queue on its own task and offers no event to a reader of the file. Reads line by line with
+    /// <remarks>Polls: the log writes from a queue on its own task and offers no event to a reader of the file. Reads
+    /// line by line with
     /// sharing, because the application keeps the file open.</remarks>
     private static async Task<string> _LogLineAsync(string path, Func<string, bool> match)
     {
@@ -227,7 +255,8 @@ public sealed class DebuggingGuideTests : JourneyTest
         {
             if (File.Exists(path))
             {
-                using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare
+                    .Delete);
                 using StreamReader reader = new(stream, Encoding.UTF8);
                 while (await reader.ReadLineAsync() is { } line)
                 {
@@ -248,11 +277,14 @@ public sealed class DebuggingGuideTests : JourneyTest
         }
     }
 
-    /// <summary>One journal line from one entry of <c>commands.log</c>: its time, origin, target, and name, no confirmation, and its
+    /// <summary>One journal line from one entry of <c>commands.log</c>: its time, origin, target, and name, no
+    /// confirmation, and its
     /// logged parameters as the object <c>parameters</c>.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The line, compact JSON.</returns>
-    /// <remarks>Sync: docs/guides/debugging.md § Steps, Replay what happened (the line form); <c>CommandJournal.FormatLine</c> of
+    /// <remarks>
+    /// Sync: docs/guides/debugging.md § Steps, Replay what happened (the line form); <c>CommandJournal.FormatLine</c>
+    /// of
     /// NetworkInspector.BaseApp.Core (the members a replay reads).</remarks>
     private static string _JournalLine(JsonElement entry)
     {

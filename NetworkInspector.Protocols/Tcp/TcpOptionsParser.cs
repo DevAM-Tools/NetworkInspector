@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -27,7 +28,8 @@ namespace NetworkInspector.Protocols.Tcp;
 /// <remarks>
 /// <para>
 /// <b>Trust boundary:</b> the option bytes come from the network. Parsing is confined to the span it is given (the
-/// caller passes only the header's option area, at most 40 bytes because the data offset is 4 bits), every option length
+/// caller passes only the header's option area, at most 40 bytes because the data offset is 4 bits), every option
+/// length
 /// is validated against the remaining bytes before it is used, and a malformed option ends the walk silently instead of
 /// raising an error: the fields appended so far stay visible. Because each option advances the offset by at least 2
 /// bytes (length below 2 stops the loop), the loop always terminates and its work is bounded by the area size.
@@ -36,7 +38,8 @@ namespace NetworkInspector.Protocols.Tcp;
 /// <b>Allocation:</b> options are parsed only when the TCP container is materialized (lazy populator), not per frame
 /// during ingest. Byte-valued fields (cookies, digests, MACs, unknown data) are copied with <c>ToArray()</c> because
 /// the parser only has a span, which cannot back a stored memory value; the display text of containers is composed
-/// eagerly with <c>string.Create</c> (invariant culture, one result string). Both costs are therefore paid per displayed
+/// eagerly with <c>string.Create</c> (invariant culture, one result string). Both costs are therefore paid per
+/// displayed
 /// packet, not per captured packet.
 /// </para>
 /// <para><b>Thread safety:</b> stateless static class; safe to call concurrently.</para>
@@ -79,9 +82,11 @@ internal static class TcpOptionsParser
     /// Parses all TCP options from the options area and appends fields to the container.
     /// </summary>
     /// <remarks>
-    /// The method returns nothing on purpose: the values the stateful analysis needs from the options (the window scale of a
+    /// The method returns nothing on purpose: the values the stateful analysis needs from the options (the window scale
+    /// of a
     /// SYN) are read by a separate, field-free scan in the protocol, because they are needed at ingest time while this
-    /// parser only runs when the lazy options node is opened. Parsing never fails: truncated or malformed options simply
+    /// parser only runs when the lazy options node is opened. Parsing never fails: truncated or malformed options
+    /// simply
     /// stop the walk.
     /// </remarks>
     /// <param name="optionsData">The raw TCP options bytes (header[20..headerLen]).</param>
@@ -461,11 +466,13 @@ internal static class TcpOptionsParser
     }
 
     /// <summary>
-    /// Shared handler for the CC family (kinds 11, 12, 13): length 6 with one big-endian uint at offset 2, appended under
+    /// Shared handler for the CC family (kinds 11, 12, 13): length 6 with one big-endian uint at offset 2, appended
+    /// under
     /// the given container and value fields.
     /// </summary>
     private static void _ParseFixedU32(
-        ReadOnlySpan<byte> data, in MutField container, in TcpOptionsFieldIds ids, FieldId containerField, FieldId valueField)
+        ReadOnlySpan<byte> data, in MutField container, in TcpOptionsFieldIds ids, FieldId containerField,
+            FieldId valueField)
     {
         if (data.Length != 6)
         {
@@ -478,7 +485,8 @@ internal static class TcpOptionsParser
         node.Append(valueField, FieldValue.NewU64(value));
     }
 
-    /// <summary>SCPS capabilities (kind 20): length 4; the first data byte holds the capability bits 0x80..0x08.</summary>
+    /// <summary>SCPS capabilities (kind 20): length 4; the first data byte holds the capability bits
+    /// 0x80..0x08.</summary>
     private static void _ParseScps(ReadOnlySpan<byte> data, in MutField container, in TcpOptionsFieldIds ids)
     {
         if (data.Length != 4)
@@ -497,7 +505,8 @@ internal static class TcpOptionsParser
         scps.Append(ids.ScpsNlts, FieldValue.NewBool((caps & 0x08) != 0));
     }
 
-    /// <summary>Quick-Start (kind 27): length 8; rate request in the low nibble of byte 2, TTL difference in byte 3.</summary>
+    /// <summary>Quick-Start (kind 27): length 8; rate request in the low nibble of byte 2, TTL difference in byte
+    /// 3.</summary>
     private static void _ParseQs(ReadOnlySpan<byte> data, in MutField container, in TcpOptionsFieldIds ids)
     {
         if (data.Length != 8)
@@ -516,7 +525,8 @@ internal static class TcpOptionsParser
     /// different order (<paramref name="order0"/> = kind 0xAC: EE0B first and EE1B last; otherwise swapped), with ECEB
     /// always in the middle. Any data length other than 0, 3, 6 or 9 bytes is shown as an unknown option.
     /// </summary>
-    private static void _ParseAccEcn(ReadOnlySpan<byte> data, bool order0, in MutField container, in TcpOptionsFieldIds ids)
+    private static void _ParseAccEcn(ReadOnlySpan<byte> data, bool order0, in MutField container,
+        in TcpOptionsFieldIds ids)
     {
         int dataLen = data.Length - 2;
         if (dataLen is not (0 or 3 or 6 or 9))
@@ -570,8 +580,10 @@ internal static class TcpOptionsParser
         }
     }
 
-    /// <summary>Decodes the Accurate ECN counters of an experimental option (same layout as <see cref="_ParseAccEcn"/>).</summary>
-    private static void _ParseAccEcnCounters(ReadOnlySpan<byte> counters, bool order0, in MutField node, in TcpOptionsFieldIds ids)
+    /// <summary>Decodes the Accurate ECN counters of an experimental option (same layout as
+    /// <see cref="_ParseAccEcn"/>).</summary>
+    private static void _ParseAccEcnCounters(ReadOnlySpan<byte> counters, bool order0, in MutField node,
+        in TcpOptionsFieldIds ids)
     {
         if (counters.Length is not (0 or 3 or 6 or 9))
         {
@@ -594,7 +606,8 @@ internal static class TcpOptionsParser
         }
     }
 
-    /// <summary>Reads a big-endian 24-bit value (the span must hold at least 3 bytes; callers check the length).</summary>
+    /// <summary>Reads a big-endian 24-bit value (the span must hold at least 3 bytes; callers check the
+    /// length).</summary>
     private static uint _ReadU24(ReadOnlySpan<byte> data) =>
         (uint)((data[0] << 16) | (data[1] << 8) | data[2]);
 
@@ -621,7 +634,8 @@ internal static class TcpOptionsParser
 
     #region Display helpers
 
-    /// <summary>Returns the name of an MPTCP subtype (the subtypes 0..8 defined by RFC 8684; others as <c>Unknown (n)</c>).</summary>
+    /// <summary>Returns the name of an MPTCP subtype (the subtypes 0..8 defined by RFC 8684; others as
+    /// <c>Unknown (n)</c>).</summary>
     private static string _GetMptcpSubtypeName(byte subtype)
     {
         return subtype switch

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
-/// <summary>The closing work in a composed core: it runs once, first in the shutdown, also when no host ran it; the shutdown names
-/// each stage, the job stage with the jobs it waits for; a plugin stages its closing work through its builder.</summary>
+/// <summary>The closing work in a composed core: it runs once, first in the shutdown, also when no host ran it; the
+/// shutdown names
+/// each stage, the job stage with the jobs it waits for; a plugin stages its closing work through its
+/// builder.</summary>
 /// <remarks>Host effect: contained (each composition writes only into the test's own temporary folder).</remarks>
 [Category("Slow")] // Slow by design: composes the whole core.
 public sealed class ClosingWorkCompositionTests
@@ -15,12 +18,14 @@ public sealed class ClosingWorkCompositionTests
         int ran = 0;
         bool commandsOpen = false;
         CoreComposition? composed = null;
-        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => builder.Closing.Add("count", async cancel =>
+        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => builder.Closing.Add("count",
+            async cancel =>
         {
             ran++;
 
             // First in the shutdown: a command still runs, so the pipeline has not completed yet.
-            JsonCommandAnswer status = await Expect.NotNull(composed).Commands.RunJsonAsync("app.status", "{}"u8.ToArray(), CommandOrigin.Ui,
+            JsonCommandAnswer status = await Expect.NotNull(composed).Commands.RunJsonAsync("app.status", "{}"u8.ToArray(),
+                CommandOrigin.Ui,
                 new(), cancel);
             commandsOpen = status.Ok;
         }, "Test Owner"));
@@ -115,7 +120,8 @@ public sealed class ClosingWorkCompositionTests
         using TempFolder folder = new();
         ClosingGuardsPlugin.Reset();
         CoreComposition core = await TestComposition.BuildAsync(folder.Path,
-            static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<ClosingGuardsPlugin>()));
+            static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                .AddBuiltIn<ClosingGuardsPlugin>()));
         await TestComposition.AcceptAndLoadAsync(core);
         PluginRow row = core.Plugins.Rows().Single(static row => row.Name == "Test.ClosingGuards");
 
@@ -129,18 +135,22 @@ public sealed class ClosingWorkCompositionTests
             "ArgumentException: The closing work guards.save is added twice by Closing Guards Plugin.",
         ], CollectionOrdering.Matching);
         await Assert.That(ClosingGuardsPlugin.Ran).IsEqualTo(1);
-        await Assert.That(() => Expect.NotNull(ClosingGuardsPlugin.Builder).AddClosingWork("late", static _ => Task.CompletedTask))
+        await Assert.That(() => Expect.NotNull(ClosingGuardsPlugin.Builder).AddClosingWork("late", static _ => Task
+            .CompletedTask))
             .Throws<InvalidOperationException>();
     }
 }
 
-/// <summary>A built-in test plugin that tries every refused call of <see cref="BasePluginBuilder.AddClosingWork"/> and stages one
+/// <summary>A built-in test plugin that tries every refused call of <see cref="BasePluginBuilder.AddClosingWork"/> and
+/// stages one
 /// piece that counts its runs.</summary>
-/// <remarks>Static state: only <see cref="ClosingWorkCompositionTests.PluginStagesItsClosingWorkAndTheBuilderGuardsIt"/> loads it.</remarks>
+/// <remarks>Static state: only
+/// <see cref="ClosingWorkCompositionTests.PluginStagesItsClosingWorkAndTheBuilderGuardsIt"/> loads it.</remarks>
 [PluginEntry("Test.ClosingGuards", "Closing Guards Plugin", "Tries the refused closing work calls.")]
 public sealed class ClosingGuardsPlugin : ITestPlugin
 {
-    /// <summary>The refusals as <c>Type: message</c> (the message only for argument exceptions with a sentence of their own).</summary>
+    /// <summary>The refusals as <c>Type: message</c> (the message only for argument exceptions with a sentence of their
+    /// own).</summary>
     internal static List<string> Refusals { get; } = [];
 
     /// <summary>How often the staged piece ran.</summary>

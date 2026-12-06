@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Tests;
 
@@ -32,7 +33,8 @@ internal sealed class LimitMessagesTests
         await Assert.That(message).StartsWith("Container is 300 MiB. Limit: 128 MiB");
     }
 
-    /// <summary>Periods and white space at the end go in any order, so no ". ." stays before the sentence period.</summary>
+    /// <summary>Periods and white space at the end go in any order, so no ". ." stays before the sentence
+    /// period.</summary>
     [Test]
     [Arguments("x. .")]
     [Arguments("x .\t")]
@@ -87,6 +89,7 @@ internal sealed class LimitMessagesTests
         // null! is the input under test in each of the three calls
         await Assert.That(() => definition.HitMessage(null!, LimitValue.Of(1), _Hint)).Throws<ArgumentNullException>();
         await Assert.That(() => definition.HitMessage("Entry is 300 MiB", LimitValue.Of(1), null!)).Throws<ArgumentNullException>();
-        await Assert.That(() => LimitMessages.HitMessage(null!, "Entry is 300 MiB", LimitValue.Of(1), _Hint)).Throws<ArgumentNullException>();
+        await Assert.That(() => LimitMessages.HitMessage(null!, "Entry is 300 MiB", LimitValue.Of(1), _Hint))
+            .Throws<ArgumentNullException>();
     }
 }

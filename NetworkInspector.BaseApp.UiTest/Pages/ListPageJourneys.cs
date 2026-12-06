@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>Shared steps of the base list page journeys: open a page, read a row's cells, wait for a row count, and reach an entry's
+/// <summary>Shared steps of the base list page journeys: open a page, read a row's cells, wait for a row count, and
+/// reach an entry's
 /// actions through its menu.</summary>
-/// <remarks>Stateless; thread-safe. Sync: the data-test hooks of Components/Pages/*Page.razor, the list's data-* hooks, data-test=list-more
-/// of Lists/EntryList.razor, and the classes of Components/Shared/ContextMenu.razor (context-menu, ni-context-label, ni-context-submenu).</remarks>
+/// <remarks>
+/// Stateless; thread-safe. Sync: the data-test hooks of Components/Pages/*Page.razor, the list's data-* hooks,
+/// data-test=list-more
+/// of Lists/EntryList.razor, and the classes of Components/Shared/ContextMenu.razor (context-menu, ni-context-label,
+/// ni-context-submenu).</remarks>
 internal static class ListPageJourneys
 {
     /// <summary>The open context menu of the window.</summary>
@@ -13,7 +18,8 @@ internal static class ListPageJourneys
     /// <returns>The locator.</returns>
     internal static ILocator Menu(IPage page) => page.Locator("[data-test=context-menu]");
 
-    /// <summary>The top-level item of the open menu whose label is exactly <paramref name="label"/> (a submenu's items not included).</summary>
+    /// <summary>The top-level item of the open menu whose label is exactly <paramref name="label"/> (a submenu's items
+    /// not included).</summary>
     /// <param name="page">The page.</param>
     /// <param name="label">The label in the window language, for example <c>Details</c>.</param>
     /// <returns>The locator.</returns>
@@ -42,7 +48,8 @@ internal static class ListPageJourneys
         await Assertions.Expect(Menu(row.Page)).ToBeVisibleAsync();
     }
 
-    /// <summary>Runs one action of an entry through its menu: More, then the menu item <paramref name="label"/>.</summary>
+    /// <summary>Runs one action of an entry through its menu: More, then the menu item
+    /// <paramref name="label"/>.</summary>
     /// <param name="row">The entry's row.</param>
     /// <param name="label">The label of the action in the window language, for example <c>Delete</c>.</param>
     /// <param name="tap">Whether a finger taps (a touch context) instead of clicks.</param>
@@ -67,10 +74,12 @@ internal static class ListPageJourneys
     /// <returns>A task.</returns>
     internal static Task OpenDetailsAsync(ILocator row, bool tap = false) => RunFromMenuAsync(row, "Details", tap);
 
-    /// <summary>Copies an entry through its menu: More, the list's <c>Copy</c>, then <c>Text</c> in its submenu (in English).</summary>
+    /// <summary>Copies an entry through its menu: More, the list's <c>Copy</c>, then <c>Text</c> in its submenu (in
+    /// English).</summary>
     /// <param name="row">The entry's row.</param>
     /// <returns>A task.</returns>
-    /// <remarks>The keys open the submenu: a pointer that rests on Copy opens it, and a click then would close it again.</remarks>
+    /// <remarks>The keys open the submenu: a pointer that rests on Copy opens it, and a click then would close it
+    /// again.</remarks>
     internal static async Task CopyFromMenuAsync(ILocator row)
     {
         await OpenMenuAsync(row);

@@ -1,18 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
-/// <summary>An agent reads when a setting takes effect: <c>settings.read</c> over REST, MCP, and the command line names the same
+/// <summary>An agent reads when a setting takes effect: <c>settings.read</c> over REST, MCP, and the command line names
+/// the same
 /// activation of each row.</summary>
-/// <remarks>Host effect: Contained. The sample runs in the test process on a loopback port the system picks; the command line runs in
+/// <remarks>Host effect: Contained. The sample runs in the test process on a loopback port the system picks; the
+/// command line runs in
 /// process (<see cref="InProcessVerb"/>) and attaches to it.</remarks>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class SettingsActivationReadTests
 {
-    /// <summary>The activation of the first row of a <c>settings.read</c> result, or null when the row has none.</summary>
+    /// <summary>The activation of the first row of a <c>settings.read</c> result, or null when the row has
+    /// none.</summary>
     /// <param name="result">The result object.</param>
     /// <returns>The activation text, for example <c>restart</c>.</returns>
-    private static string? _Activation(JsonElement result) => result.GetProperty("rows")[0].TryGetProperty("activation", out JsonElement activation)
+    private static string? _Activation(JsonElement result) => result.GetProperty("rows")[0].TryGetProperty("activation",
+        out JsonElement activation)
         ? activation.GetString()
         : null;
 
@@ -44,7 +49,8 @@ public sealed class SettingsActivationReadTests
             }
 
             using JsonDocument overCli = JsonDocument.Parse(cli.Output);
-            foreach ((string surface, string? activation) in ((string, string?)[])[("REST", _Activation(rest.RootElement.GetProperty("result"))),
+            foreach ((string surface, string? activation) in ((string, string?)[])[("REST", _Activation(rest.RootElement
+                .GetProperty("result"))),
                 ("MCP", _Activation(overMcp.RootElement)), ("command line", _Activation(overCli.RootElement))])
             {
                 if (activation != expected)

@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
-/// <summary>The code of the entry list without a browser: the tone names of the stylesheet and of a toned mark, the bar value of a
-/// progress, the guarded call of the owner's entry function (one Error per list), the expansion per item, the start over on a new
-/// source, the fact tooltips written once on the list root, and the table form: its track list, its threshold, its generated rule,
+/// <summary>The code of the entry list without a browser: the tone names of the stylesheet and of a toned mark, the bar
+/// value of a
+/// progress, the guarded call of the owner's entry function (one Error per list), the expansion per item, the start
+/// over on a new
+/// source, the fact tooltips written once on the list root, and the table form: its track list, its threshold, its
+/// generated rule,
 /// and the checks of a table against the fact names.</summary>
-/// <remarks>The rendered parts of an entry (badge, mark, <c>data-fact-index</c>) need the list's browser module to place rows; the
+/// <remarks>The rendered parts of an entry (badge, mark, <c>data-fact-index</c>) need the list's browser module to
+/// place rows; the
 /// UI tests of the Messages page show them (MessagesPageTests).</remarks>
 public sealed class EntryListTests
 {
@@ -28,7 +33,8 @@ public sealed class EntryListTests
     [Arguments(EntryTone.Info, "info")]
     [Arguments(EntryTone.Failed, "failed")]
     public async Task ATonedMarkCarriesItsToneName(EntryTone tone, string name) =>
-        await Assert.That(EntryList<string>.MarkToneName(new EntryView(EntryTone.Idle, "ui", "Entry", mark: "x", markTone: tone)))
+        await Assert.That(EntryList<string>.MarkToneName(new EntryView(EntryTone.Idle, "ui", "Entry", mark: "x",
+            markTone: tone)))
             .IsEqualTo(name);
 
     [Test]
@@ -64,7 +70,8 @@ public sealed class EntryListTests
 
     [Test]
     public async Task AnEntryWithoutFactColorsColorsNoFact() =>
-        await Assert.That(EntryList<string>.FactColorValue(new EntryView(EntryTone.Done, "ok", "Entry", facts: ["a"]), 0)).IsNull();
+        await Assert.That(EntryList<string>.FactColorValue(new EntryView(EntryTone.Done, "ok", "Entry", facts: ["a"]), 0))
+            .IsNull();
 
     [Test]
     public async Task AnEntryFunctionThatAnswersIsCalledOnceAndReportsNothing()
@@ -119,7 +126,8 @@ public sealed class EntryListTests
         RecordingSink messages = new();
         bool reported = true;
 
-        EntryView? view = EntryList<string>.ViewOf(static _ => throw new InvalidOperationException("boom"), "1", ref reported, messages, "Jobs");
+        EntryView? view = EntryList<string>.ViewOf(static _ => throw new InvalidOperationException("boom"), "1",
+            ref reported, messages, "Jobs");
 
         await Assert.That(view).IsNull();
         await Assert.That(messages.Entries).IsEmpty();
@@ -197,7 +205,8 @@ public sealed class EntryListTests
         }
 
         // The checks run before the first render, so the component needs no renderer to refuse.
-        ArgumentException? refused = await Assert.That(() => list.SetParametersAsync(ParameterView.FromDictionary(parameters)))
+        ArgumentException? refused = await Assert.That(() => list.SetParametersAsync(ParameterView.FromDictionary(
+            parameters)))
             .Throws<ArgumentException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo(missing);
@@ -217,7 +226,8 @@ public sealed class EntryListTests
         string? json = EntryList<string>.FactTipsJsonOf(["<b>\"x\"</b>"], null);
 
         await Assert.That(json).IsEqualTo("[\"\\u003Cb\\u003E\\u0022x\\u0022\\u003C/b\\u003E\"]");
-        await Assert.That(JsonSerializer.Deserialize<string[]>(json!)![0]).IsEqualTo("<b>\"x\"</b>"); // Non-null: the JSON is an array.
+        await Assert.That(JsonSerializer.Deserialize<string[]>(json!)![0]).IsEqualTo(
+            "<b>\"x\"</b>"); // Non-null: the JSON is an array.
     }
 
     [Test]
@@ -333,7 +343,8 @@ public sealed class EntryListTests
     [Test]
     public async Task TheThresholdSumsColumnsGapsAndFrameInRemAndPixels()
     {
-        // Commands: 6 + 14 + 7 + 6 + 6 rem, six gaps of 0.5, 2 rem of frame; 6 px of borders and stripe and one 40 px target.
+        // Commands: 6 + 14 + 7 + 6 + 6 rem, six gaps of 0.5, 2 rem of frame; 6 px of borders and stripe and one 40 px
+        // target.
         string commands = EntryList<string>.TableMinimum(_Commands, expand: false);
         // Jobs with expand: 6 + 14 + 7 + 10 rem, six gaps, 2 rem frame; two targets.
         string jobs = EntryList<string>.TableMinimum(new EntryTable("State", "Job", [7], ProgressTitle: "Progress"), expand: true);
@@ -389,7 +400,8 @@ public sealed class EntryListTests
     [Test]
     public async Task ATableWhoseFactsDoNotMatchTheNamesIsRefusedNamingBothCounts()
     {
-        ArgumentException? refused = await Assert.That(() => EntryList<string>.CheckTable(_Commands, ["Time", "Origin"])).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => EntryList<string>.CheckTable(_Commands, ["Time", "Origin"]))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).StartsWith("The table has 3 fact widths but the list has 2 fact names; give one width per name.");
         await Assert.That(refused.ParamName).IsEqualTo("table");
@@ -398,7 +410,8 @@ public sealed class EntryListTests
     [Test]
     public async Task ATableWithoutFactNamesIsRefused()
     {
-        ArgumentNullException? refused = await Assert.That(() => EntryList<string>.CheckTable(_Commands, null)).Throws<ArgumentNullException>();
+        ArgumentNullException? refused = await Assert.That(() => EntryList<string>.CheckTable(_Commands, null))
+            .Throws<ArgumentNullException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo("FactNames");
     }
@@ -416,7 +429,8 @@ public sealed class EntryListTests
             _ => _Commands with { FactWidthsRem = null! },
         };
 
-        ArgumentNullException? refused = await Assert.That(() => EntryList<string>.CheckTable(table, _CommandNames)).Throws<ArgumentNullException>();
+        ArgumentNullException? refused = await Assert.That(() => EntryList<string>.CheckTable(table, _CommandNames))
+            .Throws<ArgumentNullException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo(part);
     }
@@ -436,7 +450,8 @@ public sealed class EntryListTests
             _ => _Commands with { FactWidthsRem = [7, width, 6] },
         };
 
-        ArgumentOutOfRangeException? refused = await Assert.That(() => EntryList<string>.CheckTable(table, _CommandNames))
+        ArgumentOutOfRangeException? refused = await Assert.That(() => EntryList<string>.CheckTable(table,
+            _CommandNames))
             .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(refused!.ParamName).IsEqualTo(part);
@@ -491,7 +506,8 @@ public sealed class EntryListTests
             ["Table"] = _Commands,
         };
 
-        ArgumentException? refused = await Assert.That(() => list.SetParametersAsync(ParameterView.FromDictionary(parameters)))
+        ArgumentException? refused = await Assert.That(() => list.SetParametersAsync(ParameterView.FromDictionary(
+            parameters)))
             .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).Contains("3 fact widths but the list has 1 fact names");
@@ -518,6 +534,7 @@ public sealed class EntryListTests
         public override long Generation => 1;
 
         /// <inheritdoc/>
-        public override ValueTask<int> ReadAsync(long first, Memory<string> buffer, CancellationToken cancellationToken) => ValueTask.FromResult(0);
+        public override ValueTask<int> ReadAsync(long first, Memory<string> buffer,
+            CancellationToken cancellationToken) => ValueTask.FromResult(0);
     }
 }

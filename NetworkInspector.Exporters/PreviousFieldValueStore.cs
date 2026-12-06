@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
@@ -19,7 +20,8 @@ namespace NetworkInspector.Exporters;
 /// unexpected ID is still compared correctly instead of failing.
 /// </para>
 /// <para>
-/// <b>Thread safety:</b> Not thread-safe; owned by one block builder and so by one thread at a time: the caller's thread compares
+/// <b>Thread safety:</b> Not thread-safe; owned by one block builder and so by one thread at a time: the caller's
+/// thread compares
 /// and updates it while it fills the block, and in background mode the writer thread resets it after the hand-off (see
 /// <see cref="IExportBatch"/>).
 /// </para>
@@ -28,25 +30,33 @@ internal sealed class PreviousFieldValueStore
 {
     #region Configuration and state
 
-    // Largest field count for which the dense array is used: 2048, a constant sizing choice, not a limit. Perf: the dense
-    // array holds one Snapshot (a few tens of bytes) per field ID for the whole export, so 2048 entries cost on the order of
-    // 100 KiB and give one array load per comparison; beyond that the dictionary holds only the IDs that occurred. The caller
+    // Largest field count for which the dense array is used: 2048, a constant sizing choice, not a limit. Perf: the
+    // dense
+    // array holds one Snapshot (a few tens of bytes) per field ID for the whole export, so 2048 entries cost on the
+    // order of
+    // 100 KiB and give one array load per comparison; beyond that the dictionary holds only the IDs that occurred. The
+    // caller
     // passes the field count of its stack, so the dense path runs for every stack up to this size.
     // PreviousFieldStore uses the same value.
     private const int _DenseThreshold = 2048;
 
     /// <summary>
-    /// Last occurrence of a field. The <see cref="FieldValueData"/> is kept by value. A string payload is an immutable object,
-    /// so sharing it with the packet is safe. A bytes payload is not: it references the array the parser sliced, which may
-    /// belong to a buffer the producer reuses once <c>OnPacket</c> has returned, and the snapshot lives until the block ends.
-    /// For bytes the snapshot therefore points into <see cref="OwnedBytes"/>, a private copy that the next occurrence of the
+    /// Last occurrence of a field. The <see cref="FieldValueData"/> is kept by value. A string payload is an immutable
+    /// object,
+    /// so sharing it with the packet is safe. A bytes payload is not: it references the array the parser sliced, which
+    /// may
+    /// belong to a buffer the producer reuses once <c>OnPacket</c> has returned, and the snapshot lives until the block
+    /// ends.
+    /// For bytes the snapshot therefore points into <see cref="OwnedBytes"/>, a private copy that the next occurrence
+    /// of the
     /// same field overwrites in place when it fits (no allocation in the steady state).
     /// </summary>
     /// <param name="Data">The payload of the occurrence.</param>
     /// <param name="CustomRepresentation">The custom representation, or null when absent.</param>
     /// <param name="CustomText">The custom text, or null when absent.</param>
     /// <param name="HasValue">Whether the occurrence carried a value (false for a container field).</param>
-    /// <param name="OwnedBytes">The private copy a bytes payload points into, or null for every other payload type.</param>
+    /// <param name="OwnedBytes">The private copy a bytes payload points into, or null for every other payload
+    /// type.</param>
     private readonly record struct Snapshot(
         FieldValueData Data,
         string? CustomRepresentation,
@@ -71,7 +81,8 @@ internal sealed class PreviousFieldValueStore
     /// <summary>Dictionary representation: the snapshot per field id; null with the dense representation.</summary>
     private readonly Dictionary<int, Snapshot>? _SparseValues;
 
-    /// <summary>Overflow of the dense representation: snapshots of field ids outside the dense array; created on first use.</summary>
+    /// <summary>Overflow of the dense representation: snapshots of field ids outside the dense array; created on first
+    /// use.</summary>
     private Dictionary<int, Snapshot>? _OverflowValues;
 
     /// <summary>Creates a store optimized for the given field count.</summary>
@@ -119,7 +130,8 @@ internal sealed class PreviousFieldValueStore
     {
         // Read the previous snapshot, compare, and only then store the current one: the caller serializes every
         // occurrence exactly once, in order, so "previous" always means the occurrence written just before. The
-        // comparison comes first because storing a bytes value overwrites the private copy the previous snapshot points to.
+        // comparison comes first because storing a bytes value overwrites the private copy the previous snapshot points
+        // to.
         Snapshot previous = _GetPrevious(fieldIdValue);
         uint flags = 0;
 
@@ -156,7 +168,8 @@ internal sealed class PreviousFieldValueStore
 
     /// <summary>
     /// Builds the snapshot to store for the current occurrence. A bytes payload is copied into the private array of the
-    /// previous snapshot of the same field (reused when it is large enough), so the stored value no longer depends on the
+    /// previous snapshot of the same field (reused when it is large enough), so the stored value no longer depends on
+    /// the
     /// buffer the packet came from; every other payload type is self-contained and stored as it is.
     /// </summary>
     /// <param name="previous">The previous snapshot of the same field; its private byte array is reused.</param>
@@ -187,7 +200,8 @@ internal sealed class PreviousFieldValueStore
             owned);
     }
 
-    /// <summary>Returns the stored snapshot for a field ID, or an empty one (<c>HasValue</c> false) when none exists.</summary>
+    /// <summary>Returns the stored snapshot for a field ID, or an empty one (<c>HasValue</c> false) when none
+    /// exists.</summary>
     /// <param name="fieldIdValue">The field ID.</param>
     /// <returns>The snapshot of the last occurrence, or the default snapshot when the field was not seen.</returns>
     private Snapshot _GetPrevious(int fieldIdValue)
@@ -217,7 +231,8 @@ internal sealed class PreviousFieldValueStore
     /// dictionary, which is created lazily because it is normally never needed.
     /// </summary>
     /// <param name="fieldIdValue">The field ID.</param>
-    /// <param name="current">The snapshot of the occurrence just written; the default snapshot for a container field.</param>
+    /// <param name="current">The snapshot of the occurrence just written; the default snapshot for a container
+    /// field.</param>
     private void _SetPrevious(int fieldIdValue, Snapshot current)
     {
         if (_DenseValues is not null)

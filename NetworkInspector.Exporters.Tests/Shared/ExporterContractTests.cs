@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Shared;
 
 /// <summary>
-/// The behaviors every exporter shares, proved once for all nine kinds: cancellation, the target count, the end of the life
+/// The behaviors every exporter shares, proved once for all nine kinds: cancellation, the target count, the end of the
+/// life
 /// cycle, the UI name and the description, and the refusal to build without an output. A new exporter adds a row to
 /// <see cref="ExporterKind"/>; a missing row is a gap this class makes visible.
 /// <para>
-/// The tests live here once and run in two derived classes, so the speed marker follows the kind: <see cref="FastExporterContractTests"/>
+/// The tests live here once and run in two derived classes, so the speed marker follows the kind:
+/// <see cref="FastExporterContractTests"/>
 /// runs the kinds that finish in well under 100 ms in the fast set, <see cref="SlowExporterContractTests"/> carries the
-/// <c>Slow</c> category for the kinds that need a writer thread or a native library. Every kind belongs to exactly one of the two.
+/// <c>Slow</c> category for the kinds that need a writer thread or a native library. Every kind belongs to exactly one
+/// of the two.
 /// </para>
 /// </summary>
 /// <seealso cref="FastExporterContractTests"/>

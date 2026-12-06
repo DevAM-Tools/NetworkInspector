@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Content;
 
 /// <summary>
-/// <see cref="FieldSelection"/>: field names from users are resolved against the stack once. Every request that cannot be
-/// served (unknown, value-less, duplicate, empty) fails the whole selection with an error that names the field, so a typo never
+/// <see cref="FieldSelection"/>: field names from users are resolved against the stack once. Every request that cannot
+/// be
+/// served (unknown, value-less, duplicate, empty) fails the whole selection with an error that names the field, so a
+/// typo never
 /// becomes a silent full export or an empty column.
 /// </summary>
 internal sealed class FieldSelectionTests
@@ -17,7 +20,8 @@ internal sealed class FieldSelectionTests
     {
         Stack stack = TestHarness.GetStack();
 
-        bool created = FieldSelection.TryCreate(stack, [new FieldRequest(name)], Occurrences.All, out FieldSelection? selection, out FieldSelectionError error);
+        bool created = FieldSelection.TryCreate(stack, [new FieldRequest(name)], Occurrences.All,
+            out FieldSelection? selection, out FieldSelectionError error);
 
         await Assert.That(created).IsFalse();
         await Assert.That(selection).IsNull();
@@ -31,7 +35,8 @@ internal sealed class FieldSelectionTests
     {
         Stack stack = TestHarness.GetStack();
 
-        bool created = FieldSelection.TryCreate(stack, [new FieldRequest("can.flags")], Occurrences.All, out _, out FieldSelectionError error);
+        bool created = FieldSelection.TryCreate(stack, [new FieldRequest("can.flags")], Occurrences.All, out _,
+            out FieldSelectionError error);
 
         await Assert.That(created).IsFalse();
         await Assert.That(error.Code).IsEqualTo(FieldSelectionErrorCode.NoValue);
@@ -57,7 +62,8 @@ internal sealed class FieldSelectionTests
     {
         Stack stack = TestHarness.GetStack();
 
-        bool created = FieldSelection.TryCreate(stack, ReadOnlySpan<FieldRequest>.Empty, Occurrences.All, out _, out FieldSelectionError error);
+        bool created = FieldSelection.TryCreate(stack, ReadOnlySpan<FieldRequest>.Empty, Occurrences.All, out _,
+            out FieldSelectionError error);
 
         await Assert.That(created).IsFalse();
         await Assert.That(error.Code).IsEqualTo(FieldSelectionErrorCode.Empty);
@@ -69,7 +75,8 @@ internal sealed class FieldSelectionTests
         Stack stack = TestHarness.GetStack();
 
         bool created = FieldSelection.TryCreate(
-            stack, [new FieldRequest("ip.src"), new FieldRequest("udp.dstport", Occurrences.Last)], Occurrences.All, out FieldSelection? selection, out _);
+            stack, [new FieldRequest("ip.src"), new FieldRequest("udp.dstport", Occurrences.Last)], Occurrences.All,
+                out FieldSelection? selection, out _);
 
         await Assert.That(created).IsTrue();
         await Assert.That(selection!.Fields.Count).IsEqualTo(2);
@@ -84,7 +91,8 @@ internal sealed class FieldSelectionTests
     {
         Stack stack = TestHarness.GetStack();
 
-        _ = FieldSelection.TryCreate(stack, [new FieldRequest("ip.src")], Occurrences.First, out FieldSelection? selection, out _);
+        _ = FieldSelection.TryCreate(stack, [new FieldRequest("ip.src")], Occurrences.First, out FieldSelection? selection,
+            out _);
 
         await Assert.That(selection!.Fields[0].Occurrences).IsEqualTo(Occurrences.First);
     }
@@ -95,9 +103,11 @@ internal sealed class FieldSelectionTests
         Stack stack = TestHarness.GetStack();
         FieldId ipSrc = stack.GetFieldId("ip.src")!.Value;
         FieldId ipDst = stack.GetFieldId("ip.dst")!.Value;
-        _ = FieldSelection.TryCreate(stack, [new FieldRequest("ip.src")], Occurrences.All, out FieldSelection? selection, out _);
+        _ = FieldSelection.TryCreate(stack, [new FieldRequest("ip.src")], Occurrences.All, out FieldSelection? selection,
+            out _);
 
-        // The extraction watch is widened to the owning protocol (so deferred containers expand); the display watch is not:
+        // The extraction watch is widened to the owning protocol (so deferred containers expand); the display watch is
+        // not:
         // texts are only built for the fields that are written.
         await Assert.That(selection!.Watch.Accepts(ipSrc)).IsTrue();
         await Assert.That(selection.Watch.Accepts(ipDst)).IsTrue();
@@ -120,7 +130,8 @@ internal sealed class FieldSelectionTests
     {
         Stack stack = TestHarness.GetStack();
 
-        await Assert.That(() => FieldSelection.TryCreate(stack, [new FieldRequest("ip.src", (Occurrences)9)], Occurrences.All, out _, out _))
+        await Assert.That(() => FieldSelection.TryCreate(stack, [new FieldRequest("ip.src", (Occurrences)9)], Occurrences.All,
+            out _, out _))
             .Throws<ArgumentOutOfRangeException>()
             .WithMessageContaining("requests");
     }
@@ -129,11 +140,15 @@ internal sealed class FieldSelectionTests
     public async Task ContentValidationRequiresASelectionExactlyForTheSelectedFieldsShape()
     {
         Stack stack = TestHarness.GetStack();
-        _ = FieldSelection.TryCreate(stack, [new FieldRequest("ip.src")], Occurrences.All, out FieldSelection? selection, out _);
+        _ = FieldSelection.TryCreate(stack, [new FieldRequest("ip.src")], Occurrences.All, out FieldSelection? selection,
+            out _);
 
-        bool selectedWithout = new ExportContent { Shape = ExportShape.SelectedFields }.TryValidateShape(out string? message1);
-        bool allWith = new ExportContent { Shape = ExportShape.AllFields, Fields = selection }.TryValidateShape(out string? message2);
-        bool selectedWith = new ExportContent { Shape = ExportShape.SelectedFields, Fields = selection }.TryValidateShape(out string? message3);
+        bool selectedWithout = new ExportContent { Shape = ExportShape.SelectedFields }.TryValidateShape(
+            out string? message1);
+        bool allWith = new ExportContent { Shape = ExportShape.AllFields, Fields = selection }.TryValidateShape(
+            out string? message2);
+        bool selectedWith = new ExportContent { Shape = ExportShape.SelectedFields, Fields = selection }
+            .TryValidateShape(out string? message3);
         bool hierarchy = new ExportContent().TryValidateShape(out string? message4);
         bool undefined = new ExportContent { Shape = (ExportShape)9 }.TryValidateShape(out string? message5);
 

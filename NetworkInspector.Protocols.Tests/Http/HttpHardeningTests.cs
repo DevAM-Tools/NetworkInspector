@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -36,7 +37,8 @@ internal sealed class HttpHardeningTests
     [Arguments("2x0")]
     public async Task StatusCodeThatIsNotAShortNumberIsNotShown(string code)
     {
-        // Content-Length: 0 keeps the framing explicit; a response without a length runs until the connection closes, and
+        // Content-Length: 0 keeps the framing explicit; a response without a length runs until the connection closes,
+        // and
         // this test is about the status code, not about framing.
         byte[] frame = _BuildHttpFrame(Invariant($"HTTP/1.1 {code} Odd\r\nContent-Length: 0\r\n\r\n"));
 
@@ -74,7 +76,8 @@ internal sealed class HttpHardeningTests
     [Arguments("ffffffff")]
     public async Task ChunkSizeAboveIntMaxIsRefused(string size)
     {
-        // 0x80000000 and above do not fit an int. They must be refused (body shown undecoded), not wrapped to a negative
+        // 0x80000000 and above do not fit an int. They must be refused (body shown undecoded), not wrapped to a
+        // negative
         // size that makes the decoder index with a negative position. Called directly: the stream detector already
         // refuses such a size, so the full stack never hands this body to the HTTP parser.
         byte[] body = Encoding.ASCII.GetBytes(Invariant($"{size}\r\nAAAA\r\n0\r\n\r\n"));

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -166,10 +167,12 @@ public sealed partial class EthernetProtocol : IProtocol
     /// </summary>
     /// <param name="parentField">Parent field that receives the decoded protocol container and child fields.</param>
     /// <param name="data">Raw frame bytes starting at the destination MAC address (no preamble).</param>
-    /// <param name="context">Parse context; records index presence and carries the stack used to dispatch the payload.</param>
+    /// <param name="context">Parse context; records index presence and carries the stack used to dispatch the
+    /// payload.</param>
     /// <returns>
     /// The whole <paramref name="data"/> length (header, payload, padding, trailer and FCS), a
-    /// <see cref="ParseError"/> when the frame is shorter than the 14-byte header, or the error of the dispatched payload.
+    /// <see cref="ParseError"/> when the frame is shorter than the 14-byte header, or the error of the dispatched
+    /// payload.
     /// </returns>
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
@@ -223,8 +226,10 @@ public sealed partial class EthernetProtocol : IProtocol
             // The alias group "eth.addr" is metadata-only (registered in _RegisterFieldsCustom).
             // CustomText combines the MAC address with its I/G+L/G annotation; the custom-text fragments defer
             // string allocation until the value is actually rendered.
-            ethContainer.AppendWithCustomText(_DstFieldId, FieldValue.NewMacAddress(dst), dst, " (", _FormatMacAddressBits(dst), ")");
-            ethContainer.AppendWithCustomText(_SrcFieldId, FieldValue.NewMacAddress(src), src, " (", _FormatMacAddressBits(src), ")");
+            ethContainer.AppendWithCustomText(_DstFieldId, FieldValue.NewMacAddress(dst), dst, " (",
+                _FormatMacAddressBits(dst), ")");
+            ethContainer.AppendWithCustomText(_SrcFieldId, FieldValue.NewMacAddress(src), src, " (",
+                _FormatMacAddressBits(src), ")");
             if (typeOrLen >= _MinEtherType)
             {
                 ethContainer.AppendWithCustomText(_TypeFieldId, FieldValue.NewU64(typeOrLen),
@@ -341,7 +346,8 @@ public sealed partial class EthernetProtocol : IProtocol
 
         int extraStart = _HeaderSize + declaredPayloadLen;
 
-        // The wire does not mark where padding ends, so this is a heuristic: the bytes needed to bring the payload up to the
+        // The wire does not mark where padding ends, so this is a heuristic: the bytes needed to bring the payload up
+        // to the
         // 46-byte minimum are classified as padding, anything beyond that as trailer.
         // Calculate how much padding is needed to reach minimum frame size (60 bytes)
         int minFramePayload = _MinPayloadSize; // 46 bytes

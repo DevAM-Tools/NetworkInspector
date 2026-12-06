@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Build;
 
@@ -10,7 +11,8 @@ namespace NetworkInspector.Licensing.Build;
 /// <param name="LicenseFile">PackageLicenseFile as a full path.</param>
 /// <param name="Holder">Copyright, else an explicitly stated Company or Authors.</param>
 /// <param name="Link">PackageProjectUrl.</param>
-internal sealed record ProjectFacts(string Path, string Name, string Version, string License, string LicenseFile, string Holder, string Link);
+internal sealed record ProjectFacts(string Path, string Name, string Version, string License, string LicenseFile,
+    string Holder, string Link);
 
 /// <summary>One declared asset (<c>NiLicenseAsset</c>); an empty string is an unknown fact.</summary>
 /// <param name="TextFile">The full path of the license text file.</param>
@@ -19,18 +21,21 @@ internal sealed record ProjectFacts(string Path, string Name, string Version, st
 /// <param name="License">The license expression.</param>
 /// <param name="Holder">The holder line.</param>
 /// <param name="Link">The link.</param>
-internal sealed record AssetFacts(string TextFile, string Name, string Version, string License, string Holder, string Link);
+internal sealed record AssetFacts(string TextFile, string Name, string Version, string License, string Holder,
+    string Link);
 
 /// <summary>The content of a facts file: the self or project lines, and the shared and ignored references.</summary>
 /// <param name="Facts">The <c>self</c> or <c>project</c> lines in file order.</param>
 /// <param name="Shared">Full paths of references with <c>Private="false"</c> (provided by the host).</param>
 /// <param name="Ignored">Full paths of references that ship nothing.</param>
-internal sealed record FactsFileContent(IReadOnlyList<ProjectFacts> Facts, IReadOnlyList<string> Shared, IReadOnlyList<string> Ignored);
+internal sealed record FactsFileContent(IReadOnlyList<ProjectFacts> Facts, IReadOnlyList<string> Shared,
+    IReadOnlyList<string> Ignored);
 
 /// <summary>Reads the TSV files that the build targets write. Stateless; thread-safe.</summary>
 /// <remarks>
-/// The files are this build's own output (not external input), so their size is not bounded here. Sync: the column order of
-/// build/NetworkInspector.Licensing.Build.targets (_NiCollectLicenseInputs) and build/NetworkInspector.Licensing.Build.Facts.targets.
+/// The files are this build's own output (not external input), so their size is not bounded here.
+/// Sync: the column order of build/NetworkInspector.Licensing.Build.targets (_NiCollectLicenseInputs) and
+/// build/NetworkInspector.Licensing.Build.Facts.targets.
 /// </remarks>
 internal static class FactsFiles
 {
@@ -43,9 +48,11 @@ internal static class FactsFiles
     /// <summary>Reads a self or projects facts file.</summary>
     /// <param name="path">The file.</param>
     /// <param name="content">The lines when the method returns <see langword="true"/>.</param>
-    /// <param name="problem"><c>{file} line {n}: {problem}</c> or <c>{file}: {problem}</c> when it returns <see langword="false"/>.</param>
+    /// <param name="problem"><c>{file} line {n}: {problem}</c> or <c>{file}: {problem}</c> when it returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> for a well-formed file.</returns>
-    internal static bool TryReadFacts(string path, [NotNullWhen(true)] out FactsFileContent? content, [NotNullWhen(false)] out string? problem)
+    internal static bool TryReadFacts(string path, [NotNullWhen(true)] out FactsFileContent? content, [NotNullWhen(
+        false)] out string? problem)
     {
         content = null;
         if (!_TryReadLines(path, _FactsHeader, out List<string>? lines, out problem))
@@ -80,7 +87,8 @@ internal static class FactsFiles
 
             if (expected == 8)
             {
-                facts.Add(new ProjectFacts(columns[1], columns[2], columns[3], columns[4], columns[5], columns[6], columns[7]));
+                facts.Add(new ProjectFacts(columns[1], columns[2], columns[3], columns[4], columns[5], columns[6],
+                    columns[7]));
             }
             else if (kind == "shared")
             {
@@ -101,7 +109,8 @@ internal static class FactsFiles
     /// <param name="assets">The assets when the method returns <see langword="true"/>.</param>
     /// <param name="problem">As <see cref="TryReadFacts"/>.</param>
     /// <returns><see langword="true"/> for a well-formed file.</returns>
-    internal static bool TryReadAssets(string path, [NotNullWhen(true)] out IReadOnlyList<AssetFacts>? assets, [NotNullWhen(false)] out string? problem)
+    internal static bool TryReadAssets(string path, [NotNullWhen(true)] out IReadOnlyList<AssetFacts>? assets,
+        [NotNullWhen(false)] out string? problem)
     {
         assets = null;
         if (!_TryReadLines(path, _AssetsHeader, out List<string>? lines, out problem))
@@ -138,7 +147,8 @@ internal static class FactsFiles
     /// <param name="lines">The lines, header first.</param>
     /// <param name="problem">The problem.</param>
     /// <returns><see langword="true"/> when the file exists and starts with the header.</returns>
-    private static bool _TryReadLines(string path, string header, [NotNullWhen(true)] out List<string>? lines, [NotNullWhen(false)] out string? problem)
+    private static bool _TryReadLines(string path, string header, [NotNullWhen(true)] out List<string>? lines,
+        [NotNullWhen(false)] out string? problem)
     {
         lines = null;
         if (!File.Exists(path))

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
-/// <summary>The list's browser entry points; every argument is untrusted and goes through <see cref="ListInput"/>.</summary>
-/// <remarks>Implemented explicitly by <see cref="VirtualList{TItem}"/>; called on the circuit's synchronization context.</remarks>
+/// <summary>The list's browser entry points; every argument is untrusted and goes through
+/// <see cref="ListInput"/>.</summary>
+/// <remarks>Implemented explicitly by <see cref="VirtualList{TItem}"/>; called on the circuit's synchronization
+/// context.</remarks>
 internal interface IListInput
 {
     /// <summary>Scrolls by pixels and reports sizes.</summary>
@@ -67,7 +70,8 @@ internal interface IListInput
     string? RowTip(string? row);
 }
 
-/// <summary>Forwards module calls to one list. Not meant for direct use: public because the JavaScript interop invokes only public
+/// <summary>Forwards module calls to one list. Not meant for direct use: public because the JavaScript interop invokes
+/// only public
 /// types; the constructor is internal. Sync: method names and argument order ↔ <c>VirtualList.razor.js</c>.</summary>
 /// <remarks>Thread safety: stateless; the interop calls it on the circuit's synchronization context.</remarks>
 public sealed class ListBridge
@@ -112,7 +116,8 @@ public sealed class ListBridge
     /// <param name="modifiers">The modifier bits.</param>
     /// <returns>A task.</returns>
     [JSInvokable]
-    public Task Press(int sequence, string? key, int times, int modifiers) => _Target.PressAsync(sequence, key, times, modifiers);
+    public Task Press(int sequence, string? key, int times, int modifiers) => _Target.PressAsync(sequence, key, times,
+        modifiers);
 
     /// <summary>A click or tap on a row.</summary>
     /// <param name="sequence">The call's sequence.</param>
@@ -137,7 +142,8 @@ public sealed class ListBridge
     /// <param name="heights">The heights in px.</param>
     /// <returns>A task.</returns>
     [JSInvokable]
-    public Task Measure(int sequence, string? firstRow, double[]? heights) => _Target.MeasureAsync(sequence, firstRow, heights);
+    public Task Measure(int sequence, string? firstRow, double[]? heights) => _Target.MeasureAsync(sequence, firstRow,
+        heights);
 
     /// <summary>A column resize by drag or keys.</summary>
     /// <param name="sequence">The call's sequence.</param>
@@ -145,9 +151,11 @@ public sealed class ListBridge
     /// <param name="widthPx">The width in px.</param>
     /// <returns>A task.</returns>
     [JSInvokable]
-    public Task ResizeColumn(int sequence, int column, double widthPx) => _Target.ResizeColumnAsync(sequence, column, widthPx);
+    public Task ResizeColumn(int sequence, int column, double widthPx) => _Target.ResizeColumnAsync(sequence, column,
+        widthPx);
 
-    /// <summary>The tooltip of a row when it shows (the tooltip layer of <c>shell.js</c> asks through the list element). It carries
+    /// <summary>The tooltip of a row when it shows (the tooltip layer of <c>shell.js</c> asks through the list
+    /// element). It carries
     /// no sequence: it reads, it changes nothing.</summary>
     /// <param name="row">The row index text.</param>
     /// <returns>The text, or null for no tooltip.</returns>

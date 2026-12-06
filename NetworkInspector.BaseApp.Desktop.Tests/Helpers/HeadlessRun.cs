@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop.Tests.Helpers;
 
@@ -33,9 +34,11 @@ internal sealed class RecordingOpener : IExternalOpener
     }
 }
 
-/// <summary>One run of the real desktop shell on the headless platform: the shell, its main window's web view, the external opener,
+/// <summary>One run of the real desktop shell on the headless platform: the shell, its main window's web view, the
+/// external opener,
 /// the log, and the page's close question, which the test answers.</summary>
-/// <remarks>Not thread-safe as a whole; one per test. The run blocks a dedicated thread, as the real loop blocks the thread that called
+/// <remarks>Not thread-safe as a whole; one per test. The run blocks a dedicated thread, as the real loop blocks the
+/// thread that called
 /// <c>BaseApp.RunAsync</c>. Disposing stops the run and waits for it (bounded, 10 s).</remarks>
 internal sealed class HeadlessRun : IAsyncDisposable
 {
@@ -83,7 +86,8 @@ internal sealed class HeadlessRun : IAsyncDisposable
     public static async Task<HeadlessRun> StartAsync()
     {
         HeadlessRun run = new();
-        run.Run = Task.Factory.StartNew(() => run.Shell.Run(StartAddress, run._ConfirmAsync, run._Stop.Token), CancellationToken.None,
+        run.Run = Task.Factory.StartNew(() => run.Shell.Run(StartAddress, run._ConfirmAsync, run._Stop.Token),
+            CancellationToken.None,
             TaskCreationOptions.LongRunning, TaskScheduler.Default);
         // A start that fails ends the run before any window: report its exception, not a timeout.
         Task<FakeShellWebView> main = run.Platform.NextWebViewAsync();

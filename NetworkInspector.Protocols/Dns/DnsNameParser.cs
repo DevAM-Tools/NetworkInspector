@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Dns;
 
@@ -27,7 +28,8 @@ internal static class DnsNameParser
     /// </summary>
     private const int _MaxPointerDepth = 64;
 
-    /// <summary>Maximum label length (63 bytes per RFC 1035: the top two bits of the length byte are the pointer flag).</summary>
+    /// <summary>Maximum label length (63 bytes per RFC 1035: the top two bits of the length byte are the pointer
+    /// flag).</summary>
     private const int _MaxLabelLength = 63;
 
     /// <summary>Pointer indicator mask (top 2 bits = 11).</summary>
@@ -134,7 +136,8 @@ internal static class DnsNameParser
 
             // Pointer (top 2 bits = 11): a 14-bit offset from the start of the message (RFC 1035 §4.1.4). A pointer
             // always ends the name at this level: the recursive call below is in return position and the loop never
-            // continues after it. The bit patterns 01 and 10 (extended label types) are rejected as invalid labels further down.
+            // continues after it. The bit patterns 01 and 10 (extended label types) are rejected as invalid labels
+            // further down.
             if ((labelLen & _PointerMask) == _PointerMask)
             {
                 if (pos + 1 >= data.Length)
@@ -142,7 +145,8 @@ internal static class DnsNameParser
                     return false;
                 }
 
-                // Record the offset past the pointer (only at the first level: a followed pointer must not move the caller)
+                // Record the offset past the pointer (only at the first level: a followed pointer must not move the
+                // caller)
                 if (firstLevel)
                 {
                     offset = pos + 2;
@@ -201,7 +205,8 @@ internal static class DnsNameParser
 
     /// <summary>
     /// Parses a DNS resource record's RDATA section for an A record (4 bytes IPv4).
-    /// Returns the IPv4 address, or the default (all-zero) address when <paramref name="rdata"/> is shorter than 4 bytes
+    /// Returns the IPv4 address, or the default (all-zero) address when <paramref name="rdata"/> is shorter than 4
+    /// bytes
     /// (callers check the length first). Extra trailing bytes are ignored.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

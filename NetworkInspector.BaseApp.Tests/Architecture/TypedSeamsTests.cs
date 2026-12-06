@@ -1,17 +1,24 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Architecture;
 
-/// <summary>The public surface of the base assemblies has no untyped seam: no <see cref="object"/>, no JSON value type, no
+/// <summary>The public surface of the base assemblies has no untyped seam: no <see cref="object"/>, no JSON value type,
+/// no
 /// string-keyed bag of strings or objects.</summary>
-/// <remarks>Scope: every public or protected member declared by an exported type of the base assemblies (constructor and method
-/// parameters and returns, properties, fields, the type arguments of event handler types). Skipped: members whose base definition is
-/// declared by <see cref="object"/>, compiler-generated members, and members inherited from framework base types (only members
-/// declared by the type itself are read). Strings that hold JSON pass the rule; the allow list names the agent JSON members and
+/// <remarks>Scope: every public or protected member declared by an exported type of the base assemblies (constructor
+/// and method
+/// parameters and returns, properties, fields, the type arguments of event handler types). Skipped: members whose base
+/// definition is
+/// declared by <see cref="object"/>, compiler-generated members, and members inherited from framework base types (only
+/// members
+/// declared by the type itself are read). Strings that hold JSON pass the rule; the allow list names the agent JSON
+/// members and
 /// fails when an entry no longer names a member.</remarks>
 public sealed class TypedSeamsTests
 {
-    /// <summary>The agent JSON readers and writers that may carry JSON, by <c>Type.FullName + "." + member</c>; a type name alone
+    /// <summary>The agent JSON readers and writers that may carry JSON, by <c>Type.FullName + "." + member</c>; a type
+    /// name alone
     /// allows all its members.</summary>
     private static readonly string[] _AllowList =
     [
@@ -23,8 +30,10 @@ public sealed class TypedSeamsTests
         "NetworkInspector.BaseApp.Core.Ui.PageRef.ParametersJson",
         "NetworkInspector.BaseApp.AppMenuEntry.ParametersJson",
 
-        // Agent wire records of commands that carry an extension's own typed value (page parameters, popup parameters and
-        // answers, widget state, status fields, the UI state parts) as JSON; the pipeline checks each against the registered
+        // Agent wire records of commands that carry an extension's own typed value (page parameters, popup parameters
+        // and
+        // answers, widget state, status fields, the UI state parts) as JSON; the pipeline checks each against the
+        // registered
         // type at the boundary (strict parameters), so the seam stays typed where the extension reads it.
         "NetworkInspector.BaseApp.Core.Commands.Base.DashboardItem",
         "NetworkInspector.BaseApp.Core.Commands.Base.NavigateParameters",
@@ -35,17 +44,21 @@ public sealed class TypedSeamsTests
         "NetworkInspector.BaseApp.Core.Commands.Base.WidgetStateParameters",
         "NetworkInspector.BaseApp.Core.Status.StatusField",
 
-        // Agent wire record whose raw value the command's validation checks against the rule, so an agent that sends a string or
+        // Agent wire record whose raw value the command's validation checks against the rule, so an agent that sends a
+        // string or
         // a fraction reads the rule sentence instead of a type sentence; no extension reads it.
         "NetworkInspector.BaseApp.Core.Commands.Base.AppearanceScaleParameters",
 
-        // Blazor's capture of unmatched HTML attributes requires a string-to-object dictionary; it carries markup attributes only.
+        // Blazor's capture of unmatched HTML attributes requires a string-to-object dictionary; it carries markup
+        // attributes only.
         "NetworkInspector.BaseApp.Components.Shared.Card.Extra",
         "NetworkInspector.BaseApp.Components.Shared.IconButton.Extra",
     ];
 
-    /// <summary>The binding of the scanned members: public and non-public (protected is filtered), static and instance, declared only.</summary>
-    private const BindingFlags _Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static
+    /// <summary>The binding of the scanned members: public and non-public (protected is filtered), static and instance,
+    /// declared only.</summary>
+    private const BindingFlags _Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance
+        | BindingFlags.Static
         | BindingFlags.DeclaredOnly;
 
     /// <summary>Scans exported types for untyped seams.</summary>
@@ -63,7 +76,8 @@ public sealed class TypedSeamsTests
 
             foreach (MemberInfo member in type.GetMembers(_Declared))
             {
-                // A delegate type exposes its signature through Invoke; its constructor and async pair are the runtime's shape.
+                // A delegate type exposes its signature through Invoke; its constructor and async pair are the
+                // runtime's shape.
                 bool delegateShape = typeof(Delegate).IsAssignableFrom(type) && member.Name != "Invoke";
                 if (delegateShape || !_IsSurface(member))
                 {
@@ -88,7 +102,8 @@ public sealed class TypedSeamsTests
     /// <returns><see langword="true"/> when it is scanned.</returns>
     private static bool _IsSurface(MemberInfo member)
     {
-        if (member.IsDefined(typeof(CompilerGeneratedAttribute), false) || member.Name.Contains('<', StringComparison.Ordinal)
+        if (member.IsDefined(typeof(CompilerGeneratedAttribute), false) || member.Name.Contains('<', StringComparison
+            .Ordinal)
             || member.Name == "EqualityContract")
         {
             return false;
@@ -96,7 +111,8 @@ public sealed class TypedSeamsTests
 
         return member switch
         {
-            MethodInfo method => !method.IsSpecialName && _Visible(method) && method.GetBaseDefinition().DeclaringType != typeof(object),
+            MethodInfo method => !method.IsSpecialName && _Visible(method) && method.GetBaseDefinition().DeclaringType
+                != typeof(object),
             ConstructorInfo constructor => _Visible(constructor),
             PropertyInfo property => property.GetAccessors(nonPublic: true).Any(_Visible),
             FieldInfo field => field.IsPublic || field.IsFamily || field.IsFamilyOrAssembly,
@@ -115,9 +131,11 @@ public sealed class TypedSeamsTests
     /// <returns>The types.</returns>
     private static IEnumerable<Type> _TypesOf(MemberInfo member) => member switch
     {
-        MethodInfo method => [method.ReturnType, .. method.GetParameters().Select(static parameter => parameter.ParameterType)],
+        MethodInfo method => [method.ReturnType, .. method.GetParameters().Select(static parameter => parameter
+            .ParameterType)],
         ConstructorInfo constructor => constructor.GetParameters().Select(static parameter => parameter.ParameterType),
-        PropertyInfo property => [property.PropertyType, .. property.GetIndexParameters().Select(static parameter => parameter.ParameterType)],
+        PropertyInfo property => [property.PropertyType, .. property.GetIndexParameters().Select(static parameter =>
+            parameter.ParameterType)],
         FieldInfo field => [field.FieldType],
 
         // The handler's own sender is the framework's object; only what the handler carries is the member's surface.
@@ -125,7 +143,8 @@ public sealed class TypedSeamsTests
         _ => [],
     };
 
-    /// <summary>The forbidden type inside <paramref name="type"/> (generic arguments, arrays, references, nullable), or null.</summary>
+    /// <summary>The forbidden type inside <paramref name="type"/> (generic arguments, arrays, references, nullable), or
+    /// null.</summary>
     /// <param name="type">The type.</param>
     /// <returns>The name of the forbidden type, or null.</returns>
     private static string? _Forbidden(Type type)
@@ -135,7 +154,8 @@ public sealed class TypedSeamsTests
             return _Forbidden(type.GetElementType()!);
         }
 
-        if (type == typeof(object) || type == typeof(JsonElement) || type == typeof(JsonDocument) || typeof(JsonNode).IsAssignableFrom(type))
+        if (type == typeof(object) || type == typeof(JsonElement) || type == typeof(JsonDocument) || typeof(JsonNode)
+            .IsAssignableFrom(type))
         {
             return type.Name;
         }
@@ -168,7 +188,8 @@ public sealed class TypedSeamsTests
     {
         Type definition = type.GetGenericTypeDefinition();
         bool dictionary = definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>)
-            || definition == typeof(Dictionary<,>) || definition == typeof(FrozenDictionary<,>) || definition == typeof(ImmutableDictionary<,>);
+            || definition == typeof(Dictionary<,>) || definition == typeof(FrozenDictionary<,>) || definition
+                == typeof(ImmutableDictionary<,>);
         if (!dictionary)
         {
             return false;
@@ -192,20 +213,23 @@ public sealed class TypedSeamsTests
     /// <returns><see langword="true"/> when it resolves.</returns>
     private static bool _Resolves(string entry)
     {
-        IEnumerable<Type> types = BaseAssemblyReferencesTests.BaseAssemblies.SelectMany(static assembly => assembly.GetExportedTypes());
+        IEnumerable<Type> types = BaseAssemblyReferencesTests.BaseAssemblies.SelectMany(static assembly => assembly
+            .GetExportedTypes());
         if (types.Any(type => type.FullName == entry))
         {
             return true;
         }
 
         int dot = entry.LastIndexOf('.');
-        return types.Any(type => type.FullName == entry[..dot] && type.GetMember(entry[(dot + 1)..], _Declared).Length > 0);
+        return types.Any(type => type.FullName == entry[..dot] && type.GetMember(entry[(dot + 1)..], _Declared).Length
+            > 0);
     }
 
     [Test, Property("Card", "TEST-BASE-TYPED-SEAMS")]
     public async Task PublicSurfaceHasNoUntypedSeams()
     {
-        List<string> found = Scan(BaseAssemblyReferencesTests.BaseAssemblies.SelectMany(static assembly => assembly.GetExportedTypes()));
+        List<string> found = Scan(BaseAssemblyReferencesTests.BaseAssemblies.SelectMany(static assembly => assembly
+            .GetExportedTypes()));
         string[] offenders = [.. found.Where(static line => !_Allowed(line))];
         string[] stale = [.. _AllowList.Where(static entry => !_Resolves(entry))];
 
@@ -221,11 +245,13 @@ public sealed class TypedSeamsTests
 
     [Test]
     public async Task ScannerFindsNestedDictionary() =>
-        await Assert.That(Scan([typeof(NestedBag)])).IsEquivalentTo(new[] { Invariant($"{typeof(NestedBag).FullName}.Values: Dictionary`2") });
+        await Assert.That(Scan([typeof(NestedBag)])).IsEquivalentTo(new[] { Invariant(
+            $"{typeof(NestedBag).FullName}.Values: Dictionary`2") });
 
     [Test]
     public async Task ScannerFindsObjectParameter() =>
-        await Assert.That(Scan([typeof(ObjectTaker)])).IsEquivalentTo(new[] { Invariant($"{typeof(ObjectTaker).FullName}.Take: Object") });
+        await Assert.That(Scan([typeof(ObjectTaker)])).IsEquivalentTo(new[] { Invariant(
+            $"{typeof(ObjectTaker).FullName}.Take: Object") });
 
     /// <summary>A fixture with a string bag inside a list.</summary>
     public sealed class NestedBag

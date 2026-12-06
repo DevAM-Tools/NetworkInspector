@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format.Headers;
 
@@ -32,8 +33,10 @@ internal readonly partial struct BlfBlockHeader
             return false;
         }
 
-        // Computed in long: object_length is an untrusted u32 that must not wrap into a negative or small int. The skip is
-        // the larger of header_size and object_length (header_size is already >= 16 here, the 16 keeps the formula the same
+        // Computed in long: object_length is an untrusted u32 that must not wrap into a negative or small int. The skip
+        // is
+        // the larger of header_size and object_length (header_size is already >= 16 here, the 16 keeps the formula the
+        // same
         // as in the other readers). The cap is checked before the int conversion, so the cast below cannot truncate.
         long distance = Math.Max(Math.Max((long)header.HeaderSize, BlfConstants.BlockHeaderSize), header.ObjectLength);
         if (distance > maxObjectSize)

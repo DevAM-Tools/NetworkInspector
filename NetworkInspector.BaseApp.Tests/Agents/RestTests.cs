@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Agents;
 
@@ -64,7 +65,8 @@ public sealed class RestAnswersTests
     }
 }
 
-/// <summary>The request checks of <c>POST /api/commands/{name}</c> and the <c>app.exit</c> command, through the host.</summary>
+/// <summary>The request checks of <c>POST /api/commands/{name}</c> and the <c>app.exit</c> command, through the
+/// host.</summary>
 [Category("Slow")] // Slow by design: starts the web host in process.
 public sealed class RestCommandsTests
 {
@@ -74,7 +76,8 @@ public sealed class RestCommandsTests
     /// <param name="body">The body, or null for none.</param>
     /// <param name="mediaType">The media type of the body.</param>
     /// <returns>The status and the body text.</returns>
-    private static async Task<(int Status, string Body)> _PostAsync(InProcessSample sample, string path, string? body, string mediaType)
+    private static async Task<(int Status, string Body)> _PostAsync(InProcessSample sample, string path, string? body,
+        string mediaType)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, new Uri(path, UriKind.Relative));
         if (body is not null)
@@ -110,7 +113,8 @@ public sealed class AppExitCommandTests
     /// <param name="answer">The answer.</param>
     /// <returns>The texts.</returns>
     private static string[] _Lines(JsonDocument answer) =>
-        [.. answer.RootElement.GetProperty("result").GetProperty("affected").EnumerateArray().Select(static line => line.GetProperty("text").GetString()!)];
+        [.. answer.RootElement.GetProperty("result").GetProperty("affected").EnumerateArray().Select(static line => line.GetProperty(
+            "text").GetString()!)];
 
     [Test]
     public async Task DryRunListsSingularAndPluralAndKeepsRunning()

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
-/// <summary>Arranging: a header drag and a divider key press are one command each and show in every window; the minimum holds.</summary>
+/// <summary>Arranging: a header drag and a divider key press are one command each and show in every window; the minimum
+/// holds.</summary>
 [Category("Slow")] // Slow by design: a browser with two windows and an in-process sample.
 [NotInParallel] // It counts the commands of its sample's log after each gesture.
 public sealed class DashboardArrangeJourneyTests : JourneyTest
@@ -16,17 +18,21 @@ public sealed class DashboardArrangeJourneyTests : JourneyTest
         IPage other = await Context.NewPageAsync();
         await other.SetViewportSizeAsync(1920, 1080);
         await DashboardJourneys.OpenAsync(other, sample);
-        await DashboardJourneys.ExpectColumnsAsync(other, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(other, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.C,
+            DashboardJourneys.D);
 
         // Drag C's header before A: many pointer moves, one command.
-        LocatorBoundingBoxResult from = (await DashboardJourneys.Frame(Page, DashboardJourneys.C).Locator(".ni-widget-title").BoundingBoxAsync())!;
+        LocatorBoundingBoxResult from = (await DashboardJourneys.Frame(Page, DashboardJourneys.C).Locator(".ni-widget-title")
+            .BoundingBoxAsync())!;
         LocatorBoundingBoxResult to = (await DashboardJourneys.Frame(Page, DashboardJourneys.A).BoundingBoxAsync())!;
         await Page.Mouse.MoveAsync(from.X + 4, from.Y + (from.Height / 2));
         await Page.Mouse.DownAsync();
         await Page.Mouse.MoveAsync(to.X + (to.Width / 4), to.Y + 40, new() { Steps = 20 });
         await Page.Mouse.UpAsync();
-        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.C, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.D);
-        await DashboardJourneys.ExpectColumnsAsync(other, DashboardJourneys.C, DashboardJourneys.A, DashboardJourneys.B, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.C, DashboardJourneys.A, DashboardJourneys.B,
+            DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(other, DashboardJourneys.C, DashboardJourneys.A, DashboardJourneys.B,
+            DashboardJourneys.D);
 
         // One ArrowLeft on the divider right of B: B narrower in both windows.
         ILocator divider = Page.Locator(Invariant($".ni-divider[data-left='{DashboardJourneys.B}']"));
@@ -34,10 +40,12 @@ public sealed class DashboardArrangeJourneyTests : JourneyTest
         await divider.FocusAsync();
         await Page.Keyboard.PressAsync("ArrowLeft");
 
-        // The other window is a background tab: animation frames do not run there, so the wait polls on an interval. The width goes as a
+        // The other window is a background tab: animation frames do not run there, so the wait polls on an interval.
+        // The width goes as a
         // double: Playwright passes a float as an object.
         _ = await other.WaitForFunctionAsync("([id, before]) => document.querySelector(`.ni-widget[data-widget-id='${id}']`).getBoundingClientRect().width < before - 1",
-            new object[] { DashboardJourneys.B.ToString(CultureInfo.InvariantCulture), (double)widthBefore }, new() { PollingInterval = 100 });
+            new object[] { DashboardJourneys.B.ToString(CultureInfo.InvariantCulture), (double)widthBefore },
+                new() { PollingInterval = 100 });
         float widthAfterOne = await _WidthAsync(Page, DashboardJourneys.B);
         (int moves, int resizes) = await _CountAsync(sample);
 
@@ -57,7 +65,8 @@ public sealed class DashboardArrangeJourneyTests : JourneyTest
 
         // A's move-right button puts A after B.
         await DashboardJourneys.Frame(Page, DashboardJourneys.A).Locator("[data-test=widget-move-right]").ClickAsync();
-        await DashboardJourneys.ExpectColumnsAsync(other, DashboardJourneys.C, DashboardJourneys.B, DashboardJourneys.A, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(other, DashboardJourneys.C, DashboardJourneys.B, DashboardJourneys.A,
+            DashboardJourneys.D);
 
         await Assert.That(widthAfterOne).IsLessThan(widthBefore);
         await Assert.That(moves).IsEqualTo(1);
@@ -70,7 +79,8 @@ public sealed class DashboardArrangeJourneyTests : JourneyTest
     /// <param name="page">The page.</param>
     /// <param name="widget">The widget.</param>
     /// <returns>The width in px.</returns>
-    private static async Task<float> _WidthAsync(IPage page, long widget) => (await DashboardJourneys.Frame(page, widget).BoundingBoxAsync())!.Width;
+    private static async Task<float> _WidthAsync(IPage page, long widget) => (await DashboardJourneys.Frame(page,
+        widget).BoundingBoxAsync())!.Width;
 
     /// <summary>Counts <c>dashboard.move</c> and <c>dashboard.resize</c> in the command log.</summary>
     /// <param name="sample">The sample.</param>
@@ -78,7 +88,8 @@ public sealed class DashboardArrangeJourneyTests : JourneyTest
     private static async Task<(int Moves, int Resizes)> _CountAsync(UiSample sample)
     {
         using JsonDocument log = JsonDocument.Parse(await Shells.RunAsync(sample, "commands.log", "{\"pageSize\":1000}"));
-        string[] names = [.. log.RootElement.GetProperty("entries").EnumerateArray().Select(static entry => entry.GetProperty("name").GetString()!)];
+        string[] names = [.. log.RootElement.GetProperty("entries").EnumerateArray().Select(static entry => entry.GetProperty(
+            "name").GetString()!)];
         return (names.Count(static name => name == "dashboard.move"), names.Count(static name => name == "dashboard.resize"));
     }
 }

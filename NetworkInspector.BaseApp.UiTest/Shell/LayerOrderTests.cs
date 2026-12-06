@@ -1,16 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using DashboardJourneys = NetworkInspector.BaseApp.UiTest.Dashboard.DashboardJourneys;
 using ListJourneys = NetworkInspector.BaseApp.UiTest.Lists.ListJourneys;
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The layer order: for each pair of layers opened over one point, the element of the higher layer is topmost there.</summary>
+/// <summary>The layer order: for each pair of layers opened over one point, the element of the higher layer is topmost
+/// there.</summary>
 /// <remarks>
-/// <para>The probe reads the paint order, not the operability: a lower layer is often inert under a higher one, and an inert element
-/// takes no hit, so the probe lifts <c>inert</c> (and the tooltip's <c>pointer-events: none</c>) for the one synchronous read and
+/// <para>The probe reads the paint order, not the operability: a lower layer is often inert under a higher one, and an
+/// inert element
+/// takes no hit, so the probe lifts <c>inert</c> (and the tooltip's <c>pointer-events: none</c>) for the one
+/// synchronous read and
 /// restores them before the browser renders again.</para>
-/// <para>A widget header popover is a popover (its layer lies above widget popups), so the frame closes it when a widget popup of the
+/// <para>A widget header popover is a popover (its layer lies above widget popups), so the frame closes it when a
+/// widget popup of the
 /// same widget opens; the pair reads the point where the popover was, after the widget popup opened.</para>
 /// </remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and a test plugin.
@@ -18,7 +23,8 @@ public sealed class LayerOrderTests : JourneyTest
 {
     #region Probe
 
-    /// <summary>Which of two layers is topmost at the center of the element, by paint order: <c>higher</c>, <c>lower</c>, or the element
+    /// <summary>Which of two layers is topmost at the center of the element, by paint order: <c>higher</c>,
+    /// <c>lower</c>, or the element
     /// hit.</summary>
     private const string _TopmostScript = """
         (at, [higher, lower]) => {
@@ -48,7 +54,8 @@ public sealed class LayerOrderTests : JourneyTest
     private static Task<string> _TopmostAsync(ILocator at, string higher, string lower) =>
         at.EvaluateAsync<string>(_TopmostScript, new[] { higher, lower });
 
-    /// <summary>Which of two layers is topmost at a point, by paint order, as <see cref="_TopmostScript"/> reads it at an element.</summary>
+    /// <summary>Which of two layers is topmost at a point, by paint order, as <see cref="_TopmostScript"/> reads it at
+    /// an element.</summary>
     private const string _TopmostAtScript = """
         ([x, y, higher, lower]) => {
           const inert = [...document.querySelectorAll('[inert]')];

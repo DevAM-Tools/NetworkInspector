@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// A session-wide fixture with realistic non-plugin DLLs: the 100 smallest managed assemblies of the runtime directory, copied
-/// into the subfolders <c>a/</c> and <c>b/</c> of one temporary folder (200 files). Tests copy the whole set into their own
+/// A session-wide fixture with realistic non-plugin DLLs: the 100 smallest managed assemblies of the runtime directory,
+/// copied
+/// into the subfolders <c>a/</c> and <c>b/</c> of one temporary folder (200 files). Tests copy the whole set into their
+/// own
 /// folder, so they never touch the shared copy. Read-only after initialization; thread-safe.
 /// </summary>
 internal sealed class RuntimeDllFolder : IAsyncInitializer, IAsyncDisposable
@@ -37,7 +40,8 @@ internal sealed class RuntimeDllFolder : IAsyncInitializer, IAsyncDisposable
             }
         }
 
-        foreach ((string path, _) in managed.OrderBy(static file => file.Length).ThenBy(static file => file.Path, StringComparer.Ordinal).Take(_FilesPerFolder))
+        foreach ((string path, _) in managed.OrderBy(static file => file.Length).ThenBy(static file => file.Path,
+            StringComparer.Ordinal).Take(_FilesPerFolder))
         {
             foreach (string folder in (string[])["a", "b"])
             {
@@ -92,7 +96,8 @@ internal sealed class RuntimeDllFolder : IAsyncInitializer, IAsyncDisposable
 
     #region Private helpers
 
-    // A managed assembly has a CLI header and an assembly manifest; native libraries and reference-only files do not qualify.
+    // A managed assembly has a CLI header and an assembly manifest; native libraries and reference-only files do not
+    // qualify.
     private static bool _IsManagedAssembly(string path)
     {
         try

@@ -1,13 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Blf;
 
 /// <summary>
-/// Low-level BLF file writer: writes the file header, compresses (zlib) and writes log containers, and builds the final header.
+/// Low-level BLF file writer: writes the file header, compresses (zlib) and writes log containers, and builds the final
+/// header.
 /// <para>
-/// The objects are collected in <see cref="BlfContainer"/>s by the exporter; this type is the <see cref="IBatchWriter{TBatch}"/>
-/// that turns a full container into a compressed log container on the stream. The 144-byte file header is written immediately
-/// on construction with placeholder values; call <see cref="Finish"/> to compute final statistics and optionally rewrite the
+/// The objects are collected in <see cref="BlfContainer"/>s by the exporter; this type is the
+/// <see cref="IBatchWriter{TBatch}"/>
+/// that turns a full container into a compressed log container on the stream. The 144-byte file header is written
+/// immediately
+/// on construction with placeholder values; call <see cref="Finish"/> to compute final statistics and optionally
+/// rewrite the
 /// header via <see cref="BlfWriterFinishResult.UpdateHeader"/>.
 /// </para>
 /// <para>
@@ -25,11 +30,15 @@ namespace NetworkInspector.Exporters.Blf;
 /// placeholders remain and the file is still valid.
 /// </para>
 /// <para>
-/// <b>Threads:</b> in background mode <see cref="Write"/> runs on the writer thread "BLF export writer"; the header, the realign
-/// before the first object, <see cref="ToRelative"/>, and <see cref="Finish"/> run on the caller's thread, before the first
+/// <b>Threads:</b> in background mode <see cref="Write"/> runs on the writer thread "BLF export writer"; the header,
+/// the realign
+/// before the first object, <see cref="ToRelative"/>, and <see cref="Finish"/> run on the caller's thread, before the
+/// first
 /// container is handed over or after the writer thread was joined, so the stream is never used by two threads at once.
-/// <see cref="BytesWritten"/> is read by the caller during the export (progress, size splitting) and written by the writer
-/// thread, so it uses <see cref="Interlocked"/>/<see cref="Volatile"/>; the other totals are read only in <see cref="Finish"/>,
+/// <see cref="BytesWritten"/> is read by the caller during the export (progress, size splitting) and written by the
+/// writer
+/// thread, so it uses <see cref="Interlocked"/>/<see cref="Volatile"/>; the other totals are read only in
+/// <see cref="Finish"/>,
 /// after the join.
 /// </para>
 /// </summary>
@@ -38,17 +47,22 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     #region Configuration and state
 
     /// <summary>
-    /// Largest compressed-output capacity rented up front: 64 MiB, the largest container the exporter accepts. The shared array
-    /// pool hands a returned array of this size (and of the smaller sizes the test pins) out again on the same thread, so the
+    /// Largest compressed-output capacity rented up front: 64 MiB, the largest container the exporter accepts. The
+    /// shared array
+    /// pool hands a returned array of this size (and of the smaller sizes the test pins) out again on the same thread,
+    /// so the
     /// rent on the caller's thread is the last allocation of the buffer in a normal export.
     /// </summary>
-    /// <remarks>Sync: <c>PooledBufferTests.TheSharedPoolReusesAnArrayOfThisSizeOnTheSameThread</c> (its largest size).</remarks>
+    /// <remarks>
+    /// Sync: <c>PooledBufferTests.TheSharedPoolReusesAnArrayOfThisSizeOnTheSameThread</c> (its largest size).
+    /// </remarks>
     private const int _PooledCapacityLimit = 64 * 1024 * 1024;
 
     /// <summary>BLF file header size in bytes.</summary>
     internal const int FileHeaderSize = 144;
 
-    /// <summary>Combined size of block header (16) + log object header V1 (16); shared with <see cref="BlfContainer"/>.</summary>
+    /// <summary>Combined size of block header (16) + log object header V1 (16); shared with
+    /// <see cref="BlfContainer"/>.</summary>
     internal const int ObjectHeaderTotalSize =
         BlfConstants.BlockHeaderSize + BlfConstants.LogObjectHeaderType1Size; // 32
 
@@ -65,20 +79,29 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     private readonly CompressionLevel _Compression;
 
     /// <summary>
-    /// Buffer for the zlib-compressed container output, reused across <see cref="Write"/> calls so that no container allocates.
+    /// Buffer for the zlib-compressed container output, reused across <see cref="Write"/> calls so that no container
+    /// allocates.
     /// <para>
-    /// <b>Why it is rented in the constructor:</b> in background mode <see cref="Write"/> runs on a fresh writer thread. A
-    /// buffer that grows there rents every doubling step (16 KiB, 32 KiB, …) from <see cref="ArrayPool{T}.Shared"/> on a thread
-    /// whose per-thread cache is empty, while the arrays of the previous exporter were returned on the caller's thread. Each
+    /// <b>Why it is rented in the constructor:</b> in background mode <see cref="Write"/> runs on a fresh writer
+    /// thread. A
+    /// buffer that grows there rents every doubling step (16 KiB, 32 KiB, …) from <see cref="ArrayPool{T}.Shared"/> on
+    /// a thread
+    /// whose per-thread cache is empty, while the arrays of the previous exporter were returned on the caller's thread.
+    /// Each
     /// of those rents misses and allocates a new array, about 0.5 MiB of garbage per exporter (measured with
-    /// <c>GC.GetAllocatedBytesForCurrentThread</c> on the writer thread: 517 KB for the first container, 264 bytes for every
-    /// later one). The caller's thread is the one that returned the arrays, so renting here hits its cache and the writer thread
+    /// <c>GC.GetAllocatedBytesForCurrentThread</c> on the writer thread: 517 KB for the first container, 264 bytes for
+    /// every
+    /// later one). The caller's thread is the one that returned the arrays, so renting here hits its cache and the
+    /// writer thread
     /// finds the buffer already large enough.
     /// </para>
     /// <para>
-    /// <b>Capacity:</b> the container size (at most <see cref="_PooledCapacityLimit"/>), because compressed data is never larger
-    /// than the container except for data that does not compress at all. The pool rounds the rent up to the next power of two
-    /// (a 10 MiB container rents a 16 MiB array). A container whose output still exceeds the capacity grows the buffer on the
+    /// <b>Capacity:</b> the container size (at most <see cref="_PooledCapacityLimit"/>), because compressed data is
+    /// never larger
+    /// than the container except for data that does not compress at all. The pool rounds the rent up to the next power
+    /// of two
+    /// (a 10 MiB container rents a 16 MiB array). A container whose output still exceeds the capacity grows the buffer
+    /// on the
     /// writer thread (correct, only allocating; rare and bounded by the container size).
     /// </para>
     /// </summary>
@@ -91,9 +114,12 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     private long _BytesWritten;
 
     /// <summary>
-    /// Total size the file would have if all containers were stored uncompressed. This is the value written to the LOGG header
-    /// <c>len_uncompressed</c> field; the compressed file size would make a reader scan past the last object. Each flushed
-    /// container contributes 16 bytes LOBJ block header, 16 bytes container header, the uncompressed content, and the 4-byte
+    /// Total size the file would have if all containers were stored uncompressed. This is the value written to the LOGG
+    /// header
+    /// <c>len_uncompressed</c> field; the compressed file size would make a reader scan past the last object. Each
+    /// flushed
+    /// container contributes 16 bytes LOBJ block header, 16 bytes container header, the uncompressed content, and the
+    /// 4-byte
     /// alignment padding.
     /// </summary>
     private long _UncompressedBytesWritten;
@@ -102,7 +128,8 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     private readonly TimeZoneInfo _TimestampTimeZone;
 
     /// <summary>
-    /// Stream position where the file header starts: 0 for a fresh stream, but a caller may hand over a seekable stream that
+    /// Stream position where the file header starts: 0 for a fresh stream, but a caller may hand over a seekable stream
+    /// that
     /// already holds other data. Header rewrites must go back to this position, not to 0, or they overwrite that data.
     /// Always 0 for a stream that cannot seek (no rewrite is possible there).
     /// </summary>
@@ -116,7 +143,8 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     /// Start timestamp in nanoseconds since Unix epoch. Floored to whole milliseconds (the header resolution).
     /// </param>
     /// <param name="maxContainerSize">
-    /// Uncompressed container size of the exporter in bytes; sizes the compressed-output buffer (see <c>_CompressedBuf</c>).
+    /// Uncompressed container size of the exporter in bytes; sizes the compressed-output buffer (see
+    /// <c>_CompressedBuf</c>).
     /// </param>
     /// <param name="compression">Compression level for container output. Use
     /// <see cref="CompressionLevel.NoCompression"/> to disable compression.</param>
@@ -141,14 +169,16 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
         _StartNs = (startNs / 1_000_000L) * 1_000_000L;
         _Compression = compression;
 
-        // Perf: the buffer is rented here, on the caller's thread, at the container size (see _CompressedBuf): the writer thread
+        // Perf: the buffer is rented here, on the caller's thread, at the container size (see _CompressedBuf): the
+        // writer thread
         // then never rents on its empty cache. An uncompressed writer never touches the buffer, so it rents nothing.
         int compressedCapacity = compression == CompressionLevel.NoCompression
             ? 0
             : Math.Min(maxContainerSize, _PooledCapacityLimit);
         _CompressedBuf = new PooledBuffer(compressedCapacity);
 
-        // Remember where the file begins before the header goes out; a stream that already holds earlier data must not have
+        // Remember where the file begins before the header goes out; a stream that already holds earlier data must not
+        // have
         // that data overwritten when the header is patched later.
         _HeaderPosition = stream.CanSeek
             ? stream.Position
@@ -160,26 +190,33 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
 
     #region File header and anchor
 
-    /// <summary>LOGG <c>start_date</c> anchor used for relative object timestamps (floored to whole milliseconds).</summary>
+    /// <summary>LOGG <c>start_date</c> anchor used for relative object timestamps (floored to whole
+    /// milliseconds).</summary>
     internal long AnchorStartNanos => _StartNs;
 
     /// <summary>
     /// If no object has been appended yet (the caller states it), the stream is seekable, and
-    /// <paramref name="earliestAbsoluteNanos"/> floor-ms is earlier than the current anchor, rewinds and rewrites only the
-    /// 144-byte file header so the anchor matches the minimum seen timestamp. The condition is "no object appended at all", so
+    /// <paramref name="earliestAbsoluteNanos"/> floor-ms is earlier than the current anchor, rewinds and rewrites only
+    /// the
+    /// 144-byte file header so the anchor matches the minimum seen timestamp. The condition is "no object appended at
+    /// all", so
     /// it only helps when the frames before the early one produced no objects, for example because they were skipped.
     /// Once an object exists, the header can no longer be moved because its relative timestamp is already encoded.
     /// <para>
-    /// Runs on the caller's thread and only before the first container is handed to the writer thread, so it never races with a
+    /// Runs on the caller's thread and only before the first container is handed to the writer thread, so it never
+    /// races with a
     /// container write (the stream is not used by two threads at once).
     /// </para>
     /// </summary>
     /// <param name="earliestAbsoluteNanos">The smallest frame timestamp seen so far.</param>
-    /// <param name="objectsAppended">Whether any object was appended to a container already (the exporter counts them).</param>
-    /// <returns><c>true</c> when the header was rewritten with the earlier anchor; <c>false</c> when nothing changed.</returns>
+    /// <param name="objectsAppended">Whether any object was appended to a container already (the exporter counts
+    /// them).</param>
+    /// <returns><c>true</c> when the header was rewritten with the earlier anchor; <c>false</c> when nothing
+    /// changed.</returns>
     internal bool TryRealignStartEarlier(long earliestAbsoluteNanos, bool objectsAppended)
     {
-        // Called once per frame by the exporter, so the common case (no earlier timestamp, or an object already appended)
+        // Called once per frame by the exporter, so the common case (no earlier timestamp, or an object already
+        // appended)
         // must be a few integer compares: the stream is not touched before these checks pass.
         long newStart = (earliestAbsoluteNanos / 1_000_000L) * 1_000_000L;
         if (newStart >= _StartNs || objectsAppended)
@@ -210,8 +247,10 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     }
 
     /// <summary>
-    /// Converts an absolute timestamp to the object field: nanoseconds relative to the millisecond <c>start_date</c> anchor. A
-    /// negative delta is not representable in the unsigned object field, so it clamps to 0 (the exporter reports the first
+    /// Converts an absolute timestamp to the object field: nanoseconds relative to the millisecond <c>start_date</c>
+    /// anchor. A
+    /// negative delta is not representable in the unsigned object field, so it clamps to 0 (the exporter reports the
+    /// first
     /// clamp once per export). Runs on the caller's thread.
     /// </summary>
     /// <param name="timestampNs">Absolute timestamp in nanoseconds since the Unix epoch.</param>
@@ -224,7 +263,8 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     }
 
     /// <summary>Writes the initial 144-byte BLF file header with placeholder values.</summary>
-    /// <param name="startNs">Anchor in nanoseconds since the Unix epoch; written as the header <c>start_date</c>.</param>
+    /// <param name="startNs">Anchor in nanoseconds since the Unix epoch; written as the header
+    /// <c>start_date</c>.</param>
     private void _WriteFileHeader(long startNs)
     {
         Span<byte> header = stackalloc byte[FileHeaderSize];
@@ -252,7 +292,8 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     /// </para>
     /// </summary>
     /// <param name="dest">The 16 bytes of the date field; overwritten completely.</param>
-    /// <param name="unixNanos">Absolute time in nanoseconds since the Unix epoch; 0 or less writes an all-zero date.</param>
+    /// <param name="unixNanos">Absolute time in nanoseconds since the Unix epoch; 0 or less writes an all-zero
+    /// date.</param>
     private void _WriteBlfDate(Span<byte> dest, long unixNanos)
     {
         if (unixNanos <= 0)
@@ -281,14 +322,17 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     #region Container writing
 
     /// <summary>
-    /// Bytes of containers written to the stream after the file header (padded, as stored). Safe to read while the writer
+    /// Bytes of containers written to the stream after the file header (padded, as stored). Safe to read while the
+    /// writer
     /// thread runs; the exporter adds the header and the pending container for its size estimate.
     /// </summary>
     internal long BytesWritten => Interlocked.Read(ref _BytesWritten);
 
     /// <summary>
-    /// Compresses one container with zlib if compression is enabled, then writes it (block header + container header + data).
-    /// Called on the writer thread in background mode and on the caller's thread in synchronous mode, never concurrently.
+    /// Compresses one container with zlib if compression is enabled, then writes it (block header + container header +
+    /// data).
+    /// Called on the writer thread in background mode and on the caller's thread in synchronous mode, never
+    /// concurrently.
     /// <para>
     /// Padding policy: <c>object_length</c> is the unpadded total
     /// (16-byte block header + 16-byte container header + compressed payload). 0–3 zero
@@ -320,7 +364,8 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
         }
         else
         {
-            // Perf: compress into the reused _CompressedBuf. A MemoryStream plus ToArray would allocate twice per container
+            // Perf: compress into the reused _CompressedBuf. A MemoryStream plus ToArray would allocate twice per
+            // container
             // (its buffer and the copy).
             compressionMethod = BlfConstants.CompressionZlib;
             _CompressWithZlib(content, _CompressedBuf);
@@ -345,9 +390,11 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
 
         // Block header for the container object
         BinaryPrimitives.WriteUInt32LittleEndian(headerBuf, BlfConstants.ObjectMagic);               // "LOBJ"
-        BinaryPrimitives.WriteUInt16LittleEndian(headerBuf.Slice(4), (ushort)blockHeaderSize);    // header_length = 16 (block header only)
+        BinaryPrimitives.WriteUInt16LittleEndian(headerBuf.Slice(4),
+            (ushort)blockHeaderSize);    // header_length = 16 (block header only)
         BinaryPrimitives.WriteUInt16LittleEndian(headerBuf.Slice(6), 1);                            // header_type = V1
-        BinaryPrimitives.WriteUInt32LittleEndian(headerBuf.Slice(8), (uint)totalLength); // object_length: unpadded 32+compressedLen
+        BinaryPrimitives.WriteUInt32LittleEndian(headerBuf.Slice(8),
+            (uint)totalLength); // object_length: unpadded 32+compressedLen
         BinaryPrimitives.WriteUInt32LittleEndian(headerBuf.Slice(12), BlfConstants.ObjTypeLogContainer);
 
         // Container header at offset 16
@@ -404,7 +451,8 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     {
         // The zlib stream is declared after (so disposed before) the destination stream: disposing it writes the final
         // deflate block and the zlib trailer, so the destination holds the complete container only after this method
-        // returns. leaveOpen keeps destStream usable until its own disposal; the PooledBuffer is never owned by the stream.
+        // returns. leaveOpen keeps destStream usable until its own disposal; the PooledBuffer is never owned by the
+        // stream.
         destination.Reset();
         using PooledBufferWriteStream destStream = new(destination);
         using ZLibStream zlib = new(destStream, _Compression, leaveOpen: true);
@@ -416,8 +464,10 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     #region Finish
 
     /// <summary>
-    /// Finalizes the BLF file: computes the final statistics and returns a result that can update the file header. All containers
-    /// must have been written (the writer thread joined, lost containers accounted) before this call; it flushes the stream.
+    /// Finalizes the BLF file: computes the final statistics and returns a result that can update the file header. All
+    /// containers
+    /// must have been written (the writer thread joined, lost containers accounted) before this call; it flushes the
+    /// stream.
     /// </summary>
     /// <param name="endNs">End timestamp in nanoseconds since Unix epoch.
     /// Used for the file header end date.</param>
@@ -465,7 +515,8 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     /// Corresponds to the zlib compression level (0=off, 1=fast, 6=default, 9=best).
     /// </summary>
     /// <param name="level">The compression level of the containers.</param>
-    /// <returns>The zlib level byte for the header's <c>compression_level</c> field; 6 for a level without a preset.</returns>
+    /// <returns>The zlib level byte for the header's <c>compression_level</c> field; 6 for a level without a
+    /// preset.</returns>
     private static byte _CompressionLevelToByte(CompressionLevel level) => level switch
     {
         CompressionLevel.NoCompression => 0,
@@ -490,13 +541,15 @@ internal sealed class BlfWriterFinishResult
     /// <summary>The complete 144-byte finalized file header that <see cref="UpdateHeader"/> writes.</summary>
     private readonly byte[] _FinalizedHeader;
 
-    /// <summary>Stream position where the file header was written; <see cref="UpdateHeader"/> rewrites it there.</summary>
+    /// <summary>Stream position where the file header was written; <see cref="UpdateHeader"/> rewrites it
+    /// there.</summary>
     private readonly long _HeaderPosition;
 
     /// <summary>Creates a new finish result.</summary>
     /// <param name="finalizedHeader">The complete 144-byte finalized file header.</param>
     /// <param name="objectCount">Total number of objects written.</param>
-    /// <param name="headerPosition">Stream position where the file (and its header) starts; 0 for a fresh stream.</param>
+    /// <param name="headerPosition">Stream position where the file (and its header) starts; 0 for a fresh
+    /// stream.</param>
     internal BlfWriterFinishResult(byte[] finalizedHeader, int objectCount, long headerPosition = 0)
     {
         _FinalizedHeader = finalizedHeader;

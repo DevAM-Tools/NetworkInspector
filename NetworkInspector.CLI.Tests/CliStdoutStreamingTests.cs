@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
 /// Integration tests for <c>ni export</c> and <c>ni convert</c> streaming to standard output (<c>-o -</c> and omitted
-/// <c>-o</c> on <c>export</c>), per-record flushing, <c>text:level=line</c>, <c>json:style=lines</c>, broken-pipe handling,
+/// <c>-o</c> on <c>export</c>), per-record flushing, <c>text:level=line</c>, <c>json:style=lines</c>, broken-pipe
+/// handling,
 /// and upfront refusals of file-only formats and options.
 /// </summary>
 internal sealed class CliStdoutStreamingTests
@@ -12,7 +14,8 @@ internal sealed class CliStdoutStreamingTests
     #region Observing and failing stream doubles
 
     /// <summary>
-    /// Forward-only non-seekable <see cref="Stream"/> recording every written byte and counting <see cref="Flush"/> calls,
+    /// Forward-only non-seekable <see cref="Stream"/> recording every written byte and counting <see cref="Flush"/>
+    /// calls,
     /// optionally throwing <see cref="IOException"/> once <paramref name="failAfterWrites"/> writes have completed.
     /// </summary>
     private sealed class ObservingStdoutStream(int failAfterWrites = 0) : Stream
@@ -83,7 +86,8 @@ internal sealed class CliStdoutStreamingTests
     }
 
     /// <summary>
-    /// Test plugin contributing a file-only exporter (<c>FileOnlyFmt</c>) and a source probe (<c>ProbeSrc</c>) that records
+    /// Test plugin contributing a file-only exporter (<c>FileOnlyFmt</c>) and a source probe (<c>ProbeSrc</c>) that
+    /// records
     /// whether <c>OpenSources</c> was ever reached.
     /// </summary>
     [PluginEntry("Test.StdoutRefusalProbe", "Stdout refusal probe", "Tracks source opens and registers a file-only format.")]
@@ -102,7 +106,8 @@ internal sealed class CliStdoutStreamingTests
                 FileExtensions: [],
                 AllowsMultipleFiles: false,
                 RegisterOptions: static _ => { },
-                Create: (SourceRequest unusedRequest, [NotNullWhen(true)] out IFrameSource? src, [NotNullWhen(false)] out PluginError? err) =>
+                Create: (SourceRequest unusedRequest, [NotNullWhen(true)] out IFrameSource? src, [NotNullWhen(
+                    false)] out PluginError? err) =>
                 {
                     _ = unusedRequest;
                     if (SourceOpened.Value is { } box)
@@ -110,7 +115,8 @@ internal sealed class CliStdoutStreamingTests
                         _ = Interlocked.Increment(ref box.Value);
                     }
 
-                    src = new RandomFrameSource(new RandomSourceOptions { FrameCount = 1, Seed = 1, Mode = RandomFrameMode.UdpIPv4 }, "probe");
+                    src = new RandomFrameSource(new RandomSourceOptions { FrameCount = 1, Seed = 1, Mode =
+                        RandomFrameMode.UdpIPv4 }, "probe");
                     err = null;
                     return true;
                 }));
@@ -121,7 +127,8 @@ internal sealed class CliStdoutStreamingTests
                 FileExtension: ".fop",
                 RegisterOptions: static _ => { },
                 Creation: ExporterCreation.ForFile<IPacketListener>(
-                    static (FileExportRequest _, [NotNullWhen(true)] out IPacketListener? l, [NotNullWhen(false)] out PluginError? e) =>
+                    static (FileExportRequest _, [NotNullWhen(true)] out IPacketListener? l, [NotNullWhen(
+                        false)] out PluginError? e) =>
                     {
                         l = null;
                         e = new PluginError(PluginErrorCode.Failed, "Unused");
@@ -134,7 +141,8 @@ internal sealed class CliStdoutStreamingTests
                 FileExtension: ".fof",
                 RegisterOptions: static _ => { },
                 Creation: ExporterCreation.ForFile<IFrameListener>(
-                    static (FileExportRequest _, [NotNullWhen(true)] out IFrameListener? l, [NotNullWhen(false)] out PluginError? e) =>
+                    static (FileExportRequest _, [NotNullWhen(true)] out IFrameListener? l, [NotNullWhen(
+                        false)] out PluginError? e) =>
                     {
                         l = null;
                         e = new PluginError(PluginErrorCode.Failed, "Unused");
@@ -158,9 +166,12 @@ internal sealed class CliStdoutStreamingTests
     #region ni export stdout streaming
 
     /// <summary>
-    /// Verifies <c>ni export</c> streaming to standard output when <c>-o</c> is omitted (defaulting to <c>text:level=line</c>)
-    /// or <c>-o -</c> is passed (honoring explicit <c>-f</c> defaults), per-packet flushing across <c>text</c>, <c>json</c>,
-    /// <c>csv</c>, <c>pbf</c>, and <c>SampleText</c>, zero bytes on zero matches, diagnostic isolation on <c>stderr</c>, and
+    /// Verifies <c>ni export</c> streaming to standard output when <c>-o</c> is omitted (defaulting to
+    /// <c>text:level=line</c>)
+    /// or <c>-o -</c> is passed (honoring explicit <c>-f</c> defaults), per-packet flushing across <c>text</c>,
+    /// <c>json</c>,
+    /// <c>csv</c>, <c>pbf</c>, and <c>SampleText</c>, zero bytes on zero matches, diagnostic isolation on
+    /// <c>stderr</c>, and
     /// exit code <c>3</c> without a stack trace when <c>stdout</c> breaks mid-stream.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -178,7 +189,8 @@ internal sealed class CliStdoutStreamingTests
             typeof(ExportersPlugin),
         ];
 
-        // 1. Omitted -o and omitted -f defaults to text:level=line, flushes per packet, keeps --verbose & --progress on stderr!
+        // 1. Omitted -o and omitted -f defaults to text:level=line, flushes per packet, keeps --verbose & --progress
+        // on stderr!
         using (ObservingStdoutStream defaultOut = new())
         {
             CliResult res = await sandbox.RunAsync(
@@ -226,7 +238,8 @@ internal sealed class CliStdoutStreamingTests
                 io => io with { OutStream = csvOut });
             await Assert.That(res.Exit).IsEqualTo(0).Because(res.Error);
             await Assert.That(csvOut.FlushCount).IsGreaterThanOrEqualTo(3);
-            string[] csvLines = Encoding.UTF8.GetString(csvOut.ToArray()).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            string[] csvLines = Encoding.UTF8.GetString(csvOut.ToArray()).Split(['\r', '\n'], StringSplitOptions
+                .RemoveEmptyEntries);
             await Assert.That(csvLines.Length).IsEqualTo(4);
             await Assert.That(csvLines[0]).IsEqualTo("No.,Time,ip.src,ip.src.repr,ip.src.text,udp.dstport,udp.dstport.repr,udp.dstport.text");
         }
@@ -249,7 +262,8 @@ internal sealed class CliStdoutStreamingTests
                 io => io with { OutStream = pluginOut });
             await Assert.That(res.Exit).IsEqualTo(0).Because(res.Error);
             await Assert.That(pluginOut.FlushCount).IsGreaterThanOrEqualTo(3);
-            string[] sampleLines = Encoding.UTF8.GetString(pluginOut.ToArray()).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            string[] sampleLines = Encoding.UTF8.GetString(pluginOut.ToArray()).Split(['\r', '\n'], StringSplitOptions
+                .RemoveEmptyEntries);
             await Assert.That(sampleLines.Length).IsEqualTo(4);
         }
 
@@ -281,8 +295,10 @@ internal sealed class CliStdoutStreamingTests
     #region ni convert stdout streaming
 
     /// <summary>
-    /// Verifies <c>ni convert -o -</c> across <c>pcapng</c>, <c>blf</c>, and <c>asc</c> with per-frame flushing, preserved
-    /// PCAPNG interface metadata, zero bytes on zero matching frames, exit code <c>3</c> on broken pipe, and exit code <c>1</c>
+    /// Verifies <c>ni convert -o -</c> across <c>pcapng</c>, <c>blf</c>, and <c>asc</c> with per-frame flushing,
+    /// preserved
+    /// PCAPNG interface metadata, zero bytes on zero matching frames, exit code <c>3</c> on broken pipe, and exit code
+    /// <c>1</c>
     /// when <c>-o</c> is omitted.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -306,7 +322,8 @@ internal sealed class CliStdoutStreamingTests
         await Assert.That(missingOut.Exit).IsEqualTo(1);
         await Assert.That(missingOut.Error).Contains("-o");
 
-        // 2. Default pcapng on -o - streams valid PCAPNG readable as 3 frames with interface metadata, flushing per frame.
+        // 2. Default pcapng on -o - streams valid PCAPNG readable as 3 frames with interface metadata, flushing per
+        // frame.
         using (ObservingStdoutStream pcapngOut = new())
         {
             CliResult res = await sandbox.RunAsync(
@@ -368,7 +385,8 @@ internal sealed class CliStdoutStreamingTests
     #region CLI text:level=line and json:style=lines
 
     /// <summary>
-    /// Verifies CLI <c>-f text:level=line --verbose</c> logs tree-free parsing, escapes control characters, truncates at 256 by
+    /// Verifies CLI <c>-f text:level=line --verbose</c> logs tree-free parsing, escapes control characters, truncates
+    /// at 256 by
     /// default while honoring <c>truncate=0</c>, and appends hex blocks when <c>frames=true</c>.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -389,7 +407,8 @@ internal sealed class CliStdoutStreamingTests
     }
 
     /// <summary>
-    /// Verifies CLI <c>-o - -f "json:style=lines,fields=ip.src;udp.dstport"</c> across bounded and 1st-signal-stopped runs emits
+    /// Verifies CLI <c>-o - -f "json:style=lines,fields=ip.src;udp.dstport"</c> across bounded and 1st-signal-stopped
+    /// runs emits
     /// standalone JSON objects per line with zero outer array brackets.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -419,7 +438,8 @@ internal sealed class CliStdoutStreamingTests
             }
         }
 
-        // 2. Unbounded 100-packet run stopped after 2 packets by 1st stop signal -> 2 valid standalone JSON lines, no ']' suffix.
+        // 2. Unbounded 100-packet run stopped after 2 packets by 1st stop signal -> 2 valid standalone JSON lines,
+        // no ']' suffix.
         using (ObservingStdoutStream stoppedOut = new())
         {
             CliStop? stopRef = null;
@@ -432,7 +452,8 @@ internal sealed class CliStdoutStreamingTests
                     OnStopCreated = stop => stopRef = stop,
                 });
             await Assert.That(stoppedRes.Exit).IsEqualTo(0).Because(stoppedRes.Error);
-            string[] stoppedLines = Encoding.UTF8.GetString(stoppedOut.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            string[] stoppedLines = Encoding.UTF8.GetString(stoppedOut.ToArray()).Split('\n', StringSplitOptions
+                .RemoveEmptyEntries);
             await Assert.That(stoppedLines.Length).IsEqualTo(2);
             foreach (string line in stoppedLines)
             {
@@ -447,8 +468,10 @@ internal sealed class CliStdoutStreamingTests
     #region Upfront stdout refusals
 
     /// <summary>
-    /// Verifies that <c>duckdb</c>, <c>parquet</c>, file-only plugin formats, <c>--split-size</c>, <c>--split-count</c>, and
-    /// <c>--overwrite</c> on <c>stdout</c> exit <c>1</c> before opening any source, naming the incompatible format or option.
+    /// Verifies that <c>duckdb</c>, <c>parquet</c>, file-only plugin formats, <c>--split-size</c>,
+    /// <c>--split-count</c>, and
+    /// <c>--overwrite</c> on <c>stdout</c> exit <c>1</c> before opening any source, naming the incompatible format or
+    /// option.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
     [Test, Property("Card", "TEST-CLI-STDOUT-REFUSALS")]
@@ -477,13 +500,16 @@ internal sealed class CliStdoutStreamingTests
             CliResult res = await sandbox.RunAsync(args, io => io with { BuiltInPlugins = plugins });
             await Assert.That(res.Exit).IsEqualTo(1).Because(string.Join(' ', args) + " -> " + res.Error);
             await Assert.That(opened.Value).IsEqualTo(0);
-            await Assert.That(res.Error.Contains(expectedToken, StringComparison.OrdinalIgnoreCase)).IsTrue().Because(res.Error);
+            await Assert.That(res.Error.Contains(expectedToken, StringComparison.OrdinalIgnoreCase)).IsTrue().Because(
+                res.Error);
         }
     }
 
     /// <summary>
-    /// Exercises <see cref="CliStdoutTarget"/>, <see cref="FormatSpec.TryCreateToStdout{TListener}"/>, <see cref="CliIo.FromConsole"/>,
-    /// <see cref="CliCommandSupport.CheckStdoutFlags"/>, <c>TextWriter</c> UTF-8 fallback when <c>OutStream</c> is <see langword="null"/>,
+    /// Exercises <see cref="CliStdoutTarget"/>, <see cref="FormatSpec.TryCreateToStdout{TListener}"/>,
+    /// <see cref="CliIo.FromConsole"/>,
+    /// <see cref="CliCommandSupport.CheckStdoutFlags"/>, <c>TextWriter</c> UTF-8 fallback when <c>OutStream</c> is
+    /// <see langword="null"/>,
     /// stream parameter guards, and explicit <c>PBF</c>/<c>BLF</c> option overrides on standard output.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -501,7 +527,8 @@ internal sealed class CliStdoutStreamingTests
         await Assert.That(CliCommandSupport.CheckStdoutFlags(0, 1, false)).Contains("--split-count");
         await Assert.That(CliCommandSupport.CheckStdoutFlags(0, 0, true)).Contains("--overwrite");
 
-        // 1. OutStream == null bridges UTF-8 bytes directly onto CliIo.Out; WriteByte, guards, and duplicate/non-Main entries are checked.
+        // 1. OutStream == null bridges UTF-8 bytes directly onto CliIo.Out; WriteByte, guards, and duplicate/non-Main
+        // entries are checked.
         StringWriter bridgedText = new();
         using CliStdoutTarget bridgeTarget = new(new CliIo(bridgedText, TextWriter.Null));
         _ = ExportEntryName.TryCreate("sidecar.idx", out ExportEntryName sidecarEntry, out _);
@@ -571,7 +598,8 @@ internal sealed class CliStdoutStreamingTests
         await Assert.That(explicitBlf.ToArray().Length).IsGreaterThan(0);
     }
 
-    /// <summary>Triggers <paramref name="onTrigger"/> once a line containing <paramref name="needle"/> is written.</summary>
+    /// <summary>Triggers <paramref name="onTrigger"/> once a line containing <paramref name="needle"/> is
+    /// written.</summary>
     private sealed class StopTriggerWriter(TextWriter inner, string needle, Action onTrigger) : TextWriter
     {
         private int _Fired;
@@ -583,7 +611,8 @@ internal sealed class CliStdoutStreamingTests
         public override void WriteLine(string? value)
         {
             inner.WriteLine(value);
-            if (value is not null && value.Contains(needle, StringComparison.Ordinal) && Interlocked.Exchange(ref _Fired, 1) == 0)
+            if (value is not null && value.Contains(needle, StringComparison.Ordinal) && Interlocked.Exchange(
+                ref _Fired, 1) == 0)
             {
                 onTrigger();
             }

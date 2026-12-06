@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
 /// <summary>
-/// Tests for <see cref="FieldPresence"/>: the guard of its size, the first-occurrence answer of <see cref="FieldPresence.Mark"/>,
+/// Tests for <see cref="FieldPresence"/>: the guard of its size, the first-occurrence answer of
+/// <see cref="FieldPresence.Mark"/>,
 /// the undo of a mark, and the merge into the trailer bitmap.
 /// </summary>
 internal sealed class FieldPresenceTests

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -46,7 +47,8 @@ internal sealed class BlfObjectLayoutTests
         await Assert.That(channel).IsEqualTo((ushort)2);
         await Assert.That(frame.Length).IsEqualTo(16);
         await Assert.That(frame[4]).IsEqualTo((byte)8);
-        await Assert.That(frame.AsSpan(8, 8).ToArray()).IsEquivalentTo(new byte[] { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11 });
+        await Assert.That(frame.AsSpan(8, 8).ToArray()).IsEquivalentTo(new byte[] { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+            0x11, 0x11 });
     }
 
     [Test]

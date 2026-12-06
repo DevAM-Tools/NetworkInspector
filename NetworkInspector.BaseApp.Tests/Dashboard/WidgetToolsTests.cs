@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Dashboard;
 
-/// <summary>The header tools of a widget: the view hands its tools to the frame's context after each render and still runs its own
-/// after-render hooks, and the header's host draws the tools as a row and as header menu entries, following the context.</summary>
-/// <remarks>Renders with the static HTML renderer; the host reports failing tools to the composition of an in-process sample.</remarks>
+/// <summary>The header tools of a widget: the view hands its tools to the frame's context after each render and still
+/// runs its own
+/// after-render hooks, and the header's host draws the tools as a row and as header menu entries, following the
+/// context.</summary>
+/// <remarks>Renders with the static HTML renderer; the host reports failing tools to the composition of an in-process
+/// sample.</remarks>
 [Category("Slow")] // Slow by design: composes the sample in process once for the class (the host's messages).
 public sealed class WidgetToolsTests
 {
@@ -199,16 +203,20 @@ public sealed class WidgetToolsTests
 
     #endregion
 
-    /// <summary>The Errors written for one tool id in the class's sample (equal Errors merge into one entry with a count).</summary>
+    /// <summary>The Errors written for one tool id in the class's sample (equal Errors merge into one entry with a
+    /// count).</summary>
     /// <param name="id">The tool id.</param>
     /// <returns>The count.</returns>
-    private static long _Errors(string id) => MessageReads.ReadAll(_Sample!.Composition.Messages) // Non-null: the class start ran.
-        .Where(entry => entry.Type == MessageType.Error && entry.Text.StartsWith(Invariant($"Tool {id} of Sample failed"), StringComparison.Ordinal))
+    private static long _Errors(string id) => MessageReads.ReadAll(_Sample!.Composition
+        .Messages) // Non-null: the class start ran.
+        .Where(entry => entry.Type == MessageType.Error && entry.Text.StartsWith(Invariant($"Tool {id} of Sample failed"), StringComparison
+            .Ordinal))
         .Sum(static entry => entry.Count);
 
     /// <summary>A frame context whose callbacks do nothing.</summary>
     /// <returns>The context.</returns>
-    private static WidgetFrameContext _Context() => new(static _ => Task.CompletedTask, static _ => { }, static () => { },
+    private static WidgetFrameContext _Context() => new(static _ => Task.CompletedTask, static _ => { }, static () =>
+        { },
         static (_, _, _) => Task.FromResult(new PopupAnswer(default, false, null, null)));
 
     /// <summary>The header host of a context.</summary>
@@ -306,8 +314,10 @@ public sealed class WidgetToolsTests
             Rendered rendered = new();
             try
             {
-                ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(Host.Content)] = content });
-                rendered._Root = await rendered._Renderer.Dispatcher.InvokeAsync(() => rendered._Renderer.RenderComponentAsync<Host>(parameters));
+                ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(Host
+                    .Content)] = content });
+                rendered._Root = await rendered._Renderer.Dispatcher.InvokeAsync(() => rendered._Renderer
+                    .RenderComponentAsync<Host>(parameters));
                 return rendered;
             }
             catch (Exception)
@@ -365,7 +375,8 @@ public sealed class WidgetToolsTests
             throw new InvalidOperationException("No interop expected.");
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             throw new InvalidOperationException("No interop expected.");
     }
 }

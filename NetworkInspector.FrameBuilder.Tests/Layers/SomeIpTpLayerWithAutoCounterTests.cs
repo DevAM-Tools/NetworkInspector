@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
 using AutoTpStack = FB.Stack<
-    FB.SomeIpTpLayerWithAutoCounter, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
+    FB.SomeIpTpLayerWithAutoCounter, FB.StatelessStack<FB.UdpLayer, FB.StatelessStack<FB.IPv4Layer,
+        FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>>;
 
 /// <summary>
 /// Proves <see cref="SomeIpTpLayerWithAutoCounter"/>: the header of a typical and a fully specified construction with
@@ -42,7 +44,8 @@ internal sealed class SomeIpTpLayerWithAutoCounterTests
     /// <summary>SOME/IP header plus the 4-byte TP word.</summary>
     private const int _TpHeaderBytes = WireSizes.SomeIp + 4;
 
-    /// <summary>Initializes a fresh session state from <paramref name="layer"/> and writes one header with it.</summary>
+    /// <summary>Initializes a fresh session state from <paramref name="layer"/> and writes one header with
+    /// it.</summary>
     /// <param name="layer">Layer under test.</param>
     /// <returns>The 20 header bytes and the state after the write.</returns>
     private static (byte[] Header, SessionState State) _WriteFirst(SomeIpTpLayerWithAutoCounter layer)
@@ -63,7 +66,8 @@ internal sealed class SomeIpTpLayerWithAutoCounterTests
             FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac, maxFrameSize: _MtuFrameBytes))
                 .Then(new IPv4Layer(_SrcIp, _DstIp))
                 .Then(new UdpLayer(30490, 30490))
-                .Then(new SomeIpTpLayerWithAutoCounter(serviceId: 0x1234, methodId: 0x0001, initialSessionId: initialSessionId)));
+                .Then(new SomeIpTpLayerWithAutoCounter(serviceId: 0x1234, methodId: 0x0001,
+                    initialSessionId: initialSessionId)));
         return stack.OpenSession();
     }
 
@@ -96,7 +100,8 @@ internal sealed class SomeIpTpLayerWithAutoCounterTests
     [Test]
     public async Task TypicalConstructionWritesRequestWithTpFlag()
     {
-        (byte[] header, SessionState state) = _WriteFirst(new SomeIpTpLayerWithAutoCounter(serviceId: 0x1234, methodId: 0x0001));
+        (byte[] header, SessionState state) = _WriteFirst(new SomeIpTpLayerWithAutoCounter(serviceId: 0x1234,
+            methodId: 0x0001));
 
         await Assert.That(header.Length).IsEqualTo(SomeIpTpLayerWithAutoCounter.HeaderBytes);
         await Assert.That(header.Length).IsEqualTo(20);
@@ -177,7 +182,8 @@ internal sealed class SomeIpTpLayerWithAutoCounterTests
     }
 
     /// <summary>
-    /// The TP word holds the segment offset in its upper 28 bits (a multiple of 16) and the More Segments flag in bit 0:
+    /// The TP word holds the segment offset in its upper 28 bits (a multiple of 16) and the More Segments flag in bit
+    /// 0:
     /// a single message, the first, a middle and the last segment.
     /// </summary>
     /// <param name="payloadOffset">Segment offset in bytes, a multiple of 16.</param>
@@ -188,7 +194,8 @@ internal sealed class SomeIpTpLayerWithAutoCounterTests
     [Arguments(0, true, "00000001")]
     [Arguments(1392, true, "00000571")]
     [Arguments(2784, false, "00000AE0")]
-    public async Task PatchFragmentHeaderWritesOffsetAndMoreFlag(int payloadOffset, bool moreSegments, string expectedHex)
+    public async Task PatchFragmentHeaderWritesOffsetAndMoreFlag(int payloadOffset, bool moreSegments,
+        string expectedHex)
     {
         SomeIpTpLayerWithAutoCounter layer = new(1, 1);
         (byte[] header, _) = _WriteFirst(layer);
@@ -211,7 +218,8 @@ internal sealed class SomeIpTpLayerWithAutoCounterTests
     {
         using Session<AutoTpStack, NoTrailer, NoInterceptor> session = _OpenSession(initialSessionId: 5);
 
-        (List<byte[]> first, BuildStatus firstStatus) = FrameTestHelpers.CollectPacketFrames(session, [1, 2, 3, 4], _MtuFrameBytes);
+        (List<byte[]> first, BuildStatus firstStatus) = FrameTestHelpers.CollectPacketFrames(session, [1, 2, 3, 4],
+            _MtuFrameBytes);
         (List<byte[]> second, _) = FrameTestHelpers.CollectPacketFrames(session, [5, 6], _MtuFrameBytes);
 
         await Assert.That(firstStatus).IsEqualTo(BuildStatus.Success);
@@ -235,7 +243,8 @@ internal sealed class SomeIpTpLayerWithAutoCounterTests
     {
         using Session<AutoTpStack, NoTrailer, NoInterceptor> session = _OpenSession(initialSessionId: 1);
 
-        (List<byte[]> segments, BuildStatus status) = FrameTestHelpers.CollectPacketFrames(session, new byte[3000], _MtuFrameBytes);
+        (List<byte[]> segments, BuildStatus status) = FrameTestHelpers.CollectPacketFrames(session, new byte[3000],
+            _MtuFrameBytes);
         (List<byte[]> next, _) = FrameTestHelpers.CollectPacketFrames(session, [1], _MtuFrameBytes);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);
@@ -252,7 +261,8 @@ internal sealed class SomeIpTpLayerWithAutoCounterTests
             await Assert.That(_ReadSessionId(segments[i])).IsEqualTo((ushort)1).Because(Invariant($"segment {i}"));
             await Assert.That(tpWord & ~0xFu).IsEqualTo((uint)expectedOffset).Because(Invariant($"segment {i} offset"));
             await Assert.That(tpWord & 1u).IsEqualTo(expectedMore).Because(Invariant($"segment {i} More Segments"));
-            await Assert.That(_ReadLength(segments[i])).IsEqualTo((uint)(8 + 4 + segmentPayload)).Because(Invariant($"segment {i} Length"));
+            await Assert.That(_ReadLength(segments[i])).IsEqualTo((uint)(8 + 4 + segmentPayload)).Because(Invariant(
+                $"segment {i} Length"));
             expectedOffset += segmentPayload;
         }
 

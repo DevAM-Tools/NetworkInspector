@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>The guide of the Settings page: the hint under the search, the count of each group, one row per setting with its full
-/// description in a tooltip, the limits split by owner, the sentence of a search without a hit, the marks of tabs that hold edits in
+/// <summary>The guide of the Settings page: the hint under the search, the count of each group, one row per setting
+/// with its full
+/// description in a tooltip, the limits split by owner, the sentence of a search without a hit, the marks of tabs that
+/// hold edits in
 /// every window, and the refusal line that says what Apply does.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; a second window is a page of
-/// a new browser context, never a second page of the same context. Sync: the hooks of Components/Pages/Settings/SettingsPage.razor
-/// (settings-hint, settings-no-match, group-count, limit-owner, tab-edited, ni-field-description, state-chip, ni-problem), the tooltip
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; a second
+/// window is a page of
+/// a new browser context, never a second page of the same context.
+/// Sync: the hooks of Components/Pages/Settings/SettingsPage.razor
+/// (settings-hint, settings-no-match, group-count, limit-owner, tab-edited, ni-field-description, state-chip,
+/// ni-problem), the tooltip
 /// element of the shell (<c>#ni-tip</c>), and the texts of BaseTexts named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class SettingsGuideTests : JourneyTest
@@ -42,7 +48,8 @@ public sealed class SettingsGuideTests : JourneyTest
     /// <param name="count">The count.</param>
     /// <param name="one">The singular noun, for example <c>group</c>.</param>
     /// <param name="many">The plural noun, for example <c>groups</c>.</param>
-    /// <returns>The text, for example <c>3 groups</c>. Sync: <c>BaseTexts.SettingsGroupsHint</c>, <c>SettingsHitsHint</c>,
+    /// <returns>
+    /// The text, for example <c>3 groups</c>. Sync: <c>BaseTexts.SettingsGroupsHint</c>, <c>SettingsHitsHint</c>,
     /// <c>SettingCount</c>.</returns>
     private static string _Count(int count, string one, string many) => count == 1
         ? Invariant($"{count} {one}")
@@ -61,8 +68,10 @@ public sealed class SettingsGuideTests : JourneyTest
 
     #region Hint, counts, rows, tooltip, limit owners
 
-    /// <summary>The hint names the groups and, while searching, the hits; each group counts its settings; each setting takes a row of
-    /// its own with a one-line description whose tooltip holds the full text, the default, and the range; the limits show one
+    /// <summary>The hint names the groups and, while searching, the hits; each group counts its settings; each setting
+    /// takes a row of
+    /// its own with a one-line description whose tooltip holds the full text, the default, and the range; the limits
+    /// show one
     /// sub-group per owner.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-PAGE-GUIDE")]
@@ -89,7 +98,8 @@ public sealed class SettingsGuideTests : JourneyTest
             + " for (let i = 0; i < boxes.length; i++) { for (let j = i + 1; j < boxes.length; j++) {"
             + " if (boxes[i].top < boxes[j].bottom - 1 && boxes[j].top < boxes[i].bottom - 1) { shared++; } } } return shared; }");
 
-        // The row of sample.counter.startValue: name, key and type, control, Restore default, and a description of one line.
+        // The row of sample.counter.startValue: name, key and type, control, Restore default, and a description of one
+        // line.
         ILocator row = SettingsJourneys.Row(Page, "sample.counter.startValue");
         string name = await row.Locator(".ni-field-label").InnerTextAsync();
         string key = await row.Locator(".ni-settings-key").InnerTextAsync();
@@ -107,7 +117,8 @@ public sealed class SettingsGuideTests : JourneyTest
         await Assertions.Expect(tip).ToContainTextAsync("Default: 0");
         await Assertions.Expect(tip).ToContainTextAsync(new Regex(@"Range: 0 to 1[ ,.  ]?000[ ,.  ]?000"));
 
-        // The search sample: the hint names the hits and the groups they are in (the hint and the rows render in one batch). The word
+        // The search sample: the hint names the hits and the groups they are in (the hint and the rows render in one
+        // batch). The word
         // hits several settings in several groups on this tab, so the hint's numbers are proven above one.
         await _Search(Page).FillAsync("sample");
         await Assertions.Expect(_Hint(Page)).ToHaveTextAsync(new Regex(@"^\d+ hits? in \d+ groups?$"));
@@ -141,7 +152,8 @@ public sealed class SettingsGuideTests : JourneyTest
 
     #region No hit, literal search
 
-    /// <summary>A search without a hit shows no group, a sentence that names the search, and a hint of zero hits; markup in the search
+    /// <summary>A search without a hit shows no group, a sentence that names the search, and a hint of zero hits;
+    /// markup in the search
     /// shows as text.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-GUIDE-NO-HIT")]
@@ -168,7 +180,8 @@ public sealed class SettingsGuideTests : JourneyTest
 
     #region Tab marks in every window
 
-    /// <summary>Every tab with edits carries a mark whose tooltip counts them, in every window; Apply and Discard remove only the
+    /// <summary>Every tab with edits carries a mark whose tooltip counts them, in every window; Apply and Discard
+    /// remove only the
     /// mark of their own tab.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-GUIDE-TAB-MARK")]
@@ -194,14 +207,16 @@ public sealed class SettingsGuideTests : JourneyTest
         int applicationMarks = await _Mark(Page, "application").CountAsync();
 
         // A second window (its own context) shows the same marks.
-        await using IBrowserContext secondContext = await Browser.NewContextAsync(new() { ViewportSize = new() { Width = 1280, Height = 900 } });
+        await using IBrowserContext secondContext = await Browser.NewContextAsync(new() { ViewportSize = new() { Width =
+            1280, Height = 900 } });
         secondContext.SetDefaultTimeout(60_000);
         IPage second = await secondContext.NewPageAsync();
         await SettingsJourneys.OpenAsync(second, sample);
         await Assertions.Expect(_Mark(second, "counter:1")).ToHaveCountAsync(1);
         await Assertions.Expect(_Mark(second, "profile")).ToHaveCountAsync(1);
 
-        // The second window's address is a deep link every window follows (the shared open page): the first window must have
+        // The second window's address is a deep link every window follows (the shared open page): the first window must
+        // have
         // followed it before the test picks a tab there, or its late follow switches back to Application.
         await Page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("tab=application"));
 
@@ -232,7 +247,8 @@ public sealed class SettingsGuideTests : JourneyTest
 
     #region Refusal line
 
-    /// <summary>A refused text shows <c>invalid</c> and the refusal sentence ending with what Apply does; Apply stores nothing for that
+    /// <summary>A refused text shows <c>invalid</c> and the refusal sentence ending with what Apply does; Apply stores
+    /// nothing for that
     /// row.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-PAGE-INVALID-LINE")]

@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using TestLimits = NetworkInspector.BaseApp.Tests.Agents.TestLimits;
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The entry logic of the Messages page: tone by type, the arrival fact, the instance of the badge, the entry's parts and
-/// guards, the copy line, and the text of Copy all over a hub's view (empty, one, two, more than one read step, a view the ring
+/// <summary>The entry logic of the Messages page: tone by type, the arrival fact, the instance of the badge, the
+/// entry's parts and
+/// guards, the copy line, and the text of Copy all over a hub's view (empty, one, two, more than one read step, a view
+/// the ring
 /// overwrote since).</summary>
 /// <remarks>Host effect: Contained (in-process hub, no browser).</remarks>
 public sealed class MessagesPageTests
@@ -28,13 +31,15 @@ public sealed class MessagesPageTests
     /// <returns>The entry.</returns>
     private static MessageEntry _Entry(MessageType type = MessageType.Error, string text = "Sample failed", string source = "plugin Sample: disk",
         DateTimeOffset? last = null, string? instance = null, bool returned = false) =>
-        new(new MessageId(7), type, source, text, false, null, 5, _First, last ?? _First.AddSeconds(3), instance, returned);
+        new(new MessageId(7), type, source, text, false, null, 5, _First, last ?? _First.AddSeconds(3), instance,
+            returned);
 
     /// <summary>A hub with the given <c>messages.entries</c> text and the default text size.</summary>
     /// <param name="entries">The value of messages.entries.</param>
     /// <returns>The hub.</returns>
     private static MessageHub _Hub(string entries = "10000") =>
-        new(TimeProvider.System, TestLimits.Set(BaseAppLimits.MessagesEntries, entries).Limit, new LimitWriter(BaseAppLimits.MessagesTextSize).Limit,
+        new(TimeProvider.System, TestLimits.Set(BaseAppLimits.MessagesEntries, entries).Limit, new LimitWriter(
+            BaseAppLimits.MessagesTextSize).Limit,
             null);
 
     /// <summary>Emits the distinct Infos <c>m0</c> to <c>m{count - 1}</c> in that order.</summary>
@@ -172,7 +177,8 @@ public sealed class MessagesPageTests
     [Test]
     public async Task EntryWordsFollowTheLanguage()
     {
-        EntryView view = MessagesPage.EntryOf(_Entry(MessageType.Warning, returned: true), new BaseTextsGerman(), TimeZoneInfo.Utc, []);
+        EntryView view = MessagesPage.EntryOf(_Entry(MessageType.Warning, returned: true), new BaseTextsGerman(),
+            TimeZoneInfo.Utc, []);
 
         await Assert.That(view.StateWord).IsEqualTo(new BaseTextsGerman().Word("warning"));
         await Assert.That(view.Mark).IsEqualTo("neu");
@@ -181,10 +187,13 @@ public sealed class MessagesPageTests
     [Test]
     public async Task EntryRefusesMissingArguments()
     {
-        await Assert.That(() => MessagesPage.EntryOf(null!, new(), TimeZoneInfo.Utc, [])).Throws<ArgumentNullException>();
-        await Assert.That(() => MessagesPage.EntryOf(_Entry(), null!, TimeZoneInfo.Utc, [])).Throws<ArgumentNullException>();
+        await Assert.That(() => MessagesPage.EntryOf(null!, new(), TimeZoneInfo.Utc, []))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => MessagesPage.EntryOf(_Entry(), null!, TimeZoneInfo.Utc, []))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => MessagesPage.EntryOf(_Entry(), new(), null!, [])).Throws<ArgumentNullException>();
-        await Assert.That(() => MessagesPage.EntryOf(_Entry(), new(), TimeZoneInfo.Utc, null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => MessagesPage.EntryOf(_Entry(), new(), TimeZoneInfo.Utc, null!))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion
@@ -202,8 +211,10 @@ public sealed class MessagesPageTests
     [Test]
     public async Task CopyLineRefusesMissingArguments()
     {
-        await Assert.That(() => MessagesPage.CopyLineOf(null!, new(), TimeZoneInfo.Utc)).Throws<ArgumentNullException>();
-        await Assert.That(() => MessagesPage.CopyLineOf(_Entry(), null!, TimeZoneInfo.Utc)).Throws<ArgumentNullException>();
+        await Assert.That(() => MessagesPage.CopyLineOf(null!, new(), TimeZoneInfo.Utc))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => MessagesPage.CopyLineOf(_Entry(), null!, TimeZoneInfo.Utc))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => MessagesPage.CopyLineOf(_Entry(), new(), null!)).Throws<ArgumentNullException>();
     }
 
@@ -238,7 +249,8 @@ public sealed class MessagesPageTests
         string[] split = MessagesPage.CopyAllOf(hub.View(), new(), TimeZoneInfo.Utc, out long lines).Split('\n');
 
         await Assert.That(lines).IsEqualTo(2);
-        await Assert.That(split.Select(static line => line.Split('\t')[^1])).IsEquivalentTo(["m1", "m0"], CollectionOrdering.Matching);
+        await Assert.That(split.Select(static line => line.Split('\t')[^1])).IsEquivalentTo(["m1", "m0"], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -260,8 +272,10 @@ public sealed class MessagesPageTests
     [Test]
     public async Task CopyAllStopsAtTheRowsTheRingReplacedSinceTheView()
     {
-        // A full ring of 64 (the hub's first array length) overwrites its oldest positions in place: the view taken before the
-        // five new messages loses its oldest rows (how many the trim takes is the hub's rule), and the copy ends at the oldest row
+        // A full ring of 64 (the hub's first array length) overwrites its oldest positions in place: the view taken
+        // before the
+        // five new messages loses its oldest rows (how many the trim takes is the hub's rule), and the copy ends at the
+        // oldest row
         // still there.
         MessageHub hub = _Hub("64");
         _Emit(hub, 64);
@@ -281,7 +295,8 @@ public sealed class MessagesPageTests
     {
         MessageView view = _Hub().View();
 
-        await Assert.That(() => MessagesPage.CopyAllOf(view, null!, TimeZoneInfo.Utc, out _)).Throws<ArgumentNullException>();
+        await Assert.That(() => MessagesPage.CopyAllOf(view, null!, TimeZoneInfo.Utc, out _))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => MessagesPage.CopyAllOf(view, new(), null!, out _)).Throws<ArgumentNullException>();
     }
 

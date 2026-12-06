@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Icmpv6;
 
 /// <summary>
 /// Groups all registered field IDs for ICMPv6 Multicast Listener Discovery (MLD) sub-fields.
-/// Populated once in <see cref="Icmpv6Protocol"/> (its start hook) and read-only afterwards, so concurrent parses may share
+/// Populated once in <see cref="Icmpv6Protocol"/> (its start hook) and read-only afterwards, so concurrent parses may
+/// share
 /// it. The same reasoning as for <see cref="Icmpv6NdpFieldIds"/> applies: one struct passed by <see langword="in"/>
 /// reference keeps the parser signatures short and creates no per-packet object.
 /// </summary>

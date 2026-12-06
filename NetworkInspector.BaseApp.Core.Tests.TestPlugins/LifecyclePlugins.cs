@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.TestPlugins;
 
@@ -95,7 +96,8 @@ public sealed class LifecycleBPlugin : ITestPlugin
     }
 }
 
-/// <summary>Declares the profile setting <c>settingsplugin.level</c> in its own group and records the context it got.</summary>
+/// <summary>Declares the profile setting <c>settingsplugin.level</c> in its own group and records the context it
+/// got.</summary>
 [PluginEntry("Test.SettingsPlugin", "Settings Plugin", "Declares a profile setting.")]
 public sealed class SettingsPlugin : ITestPlugin
 {

@@ -1,17 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Pages;
 
-/// <summary>Shows the open page of a window: its component with its typed parameters inside an error boundary, following the shared
-/// open page; a deep link (<c>/counter?instance=2</c>) becomes <c>ui.navigate</c>, so every window follows it. Not meant for direct
+/// <summary>Shows the open page of a window: its component with its typed parameters inside an error boundary,
+/// following the shared
+/// open page; a deep link (<c>/counter?instance=2</c>) becomes <c>ui.navigate</c>, so every window follows it. Not
+/// meant for direct
 /// use: the shell renders it.</summary>
 /// <remarks>Flow: the prerender shows the shared open page, or a deep-linked page; the interactive start runs
-/// <c>ui.navigate</c> for a deep link that differs from the shared page (a refusal keeps the shared page and adds a notice, except a
-/// Settings tab no scope has: Settings then opens without the tab in every window, and this window shows the link's parameters, so
-/// the page shows its first tab, Profile, and names the tab); every later change of the shared page moves the address too. The address
-/// <c>/licenses</c> is an alias and reads as <c>/about?part=licenses</c>. Subscriptions start after the first interactive render.
-/// <para>Invariant: the host exists only after the licenses are accepted (the shell renders it then, see <c>Shell._ShowPage</c>), and
-/// the gate never closes again (<see cref="LicenseGate"/> changes its state only away from Closed), so every page it shows is
+/// <c>ui.navigate</c> for a deep link that differs from the shared page (a refusal keeps the shared page and adds a
+/// notice, except a
+/// Settings tab no scope has: Settings then opens without the tab in every window, and this window shows the link's
+/// parameters, so
+/// the page shows its first tab, Profile, and names the tab); every later change of the shared page moves the address
+/// too. The address
+/// <c>/licenses</c> is an alias and reads as <c>/about?part=licenses</c>. Subscriptions start after the first
+/// interactive render.
+/// <para>Invariant: the host exists only after the licenses are accepted (the shell renders it then, see
+/// <c>Shell._ShowPage</c>), and
+/// the gate never closes again (<see cref="LicenseGate"/> changes its state only away from Closed), so every page it
+/// shows is
 /// reachable and it keeps no gate state of its own.</para></remarks>
 public partial class PageHost : IDisposable
 {
@@ -75,16 +84,22 @@ public partial class PageHost : IDisposable
     /// <summary>A deep link waiting for its <c>ui.navigate</c>, or null.</summary>
     private (string Id, string? Json, string Query)? _DeepLink;
 
-    /// <summary>The id of the base page Settings. Sync: the declaration of the page in <c>BasePages.All</c> (NetworkInspector.BaseApp.Core),
+    /// <summary>
+    /// The id of the base page Settings. Sync: the declaration of the page in <c>BasePages.All</c>
+    /// (NetworkInspector.BaseApp.Core),
     /// which names it by this literal.</summary>
     private const string _SettingsPageId = "settings";
 
     /// <summary>The query the address <c>/licenses</c> stands for: About at its licenses part.</summary>
-    /// <remarks>Sync: <c>PageRegistry.TryResolveAlias</c> and <c>PageRegistry.LicensesPart</c> (NetworkInspector.BaseApp.Core, internal),
-    /// which resolve the same alias for <c>ui.navigate</c>; <see cref="AboutPage.LicensesPart"/>; <see cref="AboutPageParameters.Part"/>.</remarks>
+    /// <remarks>
+    /// Sync: <c>PageRegistry.TryResolveAlias</c> and <c>PageRegistry.LicensesPart</c> (NetworkInspector.BaseApp.Core,
+    /// internal),
+    /// which resolve the same alias for <c>ui.navigate</c>; <see cref="AboutPage.LicensesPart"/>;
+    /// <see cref="AboutPageParameters.Part"/>.</remarks>
     private const string _LicensesPartQuery = "?part=licenses";
 
-    /// <summary>A deep link to Settings whose tab <c>ui.navigate</c> refused: the parameters the shared page got without the tab, and
+    /// <summary>A deep link to Settings whose tab <c>ui.navigate</c> refused: the parameters the shared page got
+    /// without the tab, and
     /// the link's parameters this window shows instead while the shared page stays that; null otherwise.</summary>
     private (string? Shared, string? Shown)? _KeptLink;
 
@@ -97,7 +112,8 @@ public partial class PageHost : IDisposable
     /// <summary>The coalescer of page-list events.</summary>
     private RefreshCoalescer? _Refresh;
 
-    /// <summary>The key of the boundary: a new boundary per page and parameters, so a new page starts without a fault.</summary>
+    /// <summary>The key of the boundary: a new boundary per page and parameters, so a new page starts without a
+    /// fault.</summary>
     private string _ShownKey => _ShownId + "?" + _ShownJson;
 
     /// <summary>The shown page's title in the window language.</summary>
@@ -105,7 +121,8 @@ public partial class PageHost : IDisposable
         ? page.Title.Resolve(_Composition.Texts, _Appearance.Language)
         : _ShownId;
 
-    /// <summary>Who the shown page belongs to, as people read it: a plugin's UI name, else the declared owner.</summary>
+    /// <summary>Who the shown page belongs to, as people read it: a plugin's UI name, else the declared
+    /// owner.</summary>
     private string _ShownOwner
     {
         get
@@ -115,7 +132,8 @@ public partial class PageHost : IDisposable
                 return WebMessages.Source;
             }
 
-            PluginRow? row = _Composition.Plugins.Rows().FirstOrDefault(row => string.Equals(row.Name, page.Owner, StringComparison.Ordinal));
+            PluginRow? row = _Composition.Plugins.Rows().FirstOrDefault(row => string.Equals(row.Name, page.Owner,
+                StringComparison.Ordinal));
             return row is { } plugin
                 ? plugin.UiName
                 : page.Owner;
@@ -134,7 +152,8 @@ public partial class PageHost : IDisposable
         _Handled = (Address, query);
         PageRef shared = _Composition.Pages.OpenPage.Value;
 
-        // The address /licenses is the alias of About's licenses part: it shows and navigates like the deep link /about?part=licenses.
+        // The address /licenses is the alias of About's licenses part: it shows and navigates like the deep link
+        // /about?part=licenses.
         if (!TryResolveAddress(Address, query, out string? address, out query, out string? aliasProblem))
         {
             _RefuseLink(shared, aliasProblem);
@@ -143,7 +162,8 @@ public partial class PageHost : IDisposable
 
         if (address is null || _Visible(address) is not { } page)
         {
-            // "/" or an address that names no visible page (for example /favicon.ico): the shared page; no state changes.
+            // "/" or an address that names no visible page (for example /favicon.ico): the shared page; no state
+            // changes.
             _Show(shared);
             return;
         }
@@ -154,7 +174,8 @@ public partial class PageHost : IDisposable
             return;
         }
 
-        bool same = string.Equals(page.Id, shared.Id, StringComparison.Ordinal) && (query.Length <= 1 || json == shared.ParametersJson);
+        bool same = string.Equals(page.Id, shared.Id, StringComparison.Ordinal) && (query.Length <= 1 || json == shared
+            .ParametersJson);
         if (same)
         {
             _Show(shared);
@@ -172,11 +193,14 @@ public partial class PageHost : IDisposable
     /// <param name="address">The page id of the address, or null at <c>/</c>.</param>
     /// <param name="query">The query of the address with its <c>?</c>, or empty.</param>
     /// <param name="resolved">The page id to read: <c>about</c> for the alias, else <paramref name="address"/>.</param>
-    /// <param name="resolvedQuery">The query to read: <c>?part=licenses</c> for the alias, else <paramref name="query"/>.</param>
-    /// <param name="problem">For the alias with a query of its own: <c>Page licenses: query parameter {query} is not valid.</c> (the
+    /// <param name="resolvedQuery">The query to read: <c>?part=licenses</c> for the alias, else
+    /// <paramref name="query"/>.</param>
+    /// <param name="problem">For the alias with a query of its own:
+    /// <c>Page licenses: query parameter {query} is not valid.</c> (the
     /// sentence of a page without parameters, because the alias takes none).</param>
     /// <returns><see langword="false"/> only for the alias with a query.</returns>
-    internal static bool TryResolveAddress(string? address, string query, out string? resolved, out string resolvedQuery,
+    internal static bool TryResolveAddress(string? address, string query, out string? resolved,
+        out string resolvedQuery,
         [NotNullWhen(false)] out string? problem)
     {
         resolved = address;
@@ -198,7 +222,8 @@ public partial class PageHost : IDisposable
         return true;
     }
 
-    /// <summary>Refuses a deep link whose query does not read: shows the shared page, drops the link, and in an interactive window
+    /// <summary>Refuses a deep link whose query does not read: shows the shared page, drops the link, and in an
+    /// interactive window
     /// adds a notice with the sentence (the prerender has no notices).</summary>
     /// <param name="shared">The shared open page.</param>
     /// <param name="problem">The sentence of <see cref="PageQuery.TryToJson"/>.</param>
@@ -212,7 +237,8 @@ public partial class PageHost : IDisposable
         }
     }
 
-    /// <summary>Subscribes after the first interactive render, reconciles a deep link, and moves the address to the shared page.</summary>
+    /// <summary>Subscribes after the first interactive render, reconciles a deep link, and moves the address to the
+    /// shared page.</summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     /// <returns>A task.</returns>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -224,9 +250,11 @@ public partial class PageHost : IDisposable
 
         if (_Watch is null)
         {
-            _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnSourceRefresh), 10, _Session, _Composition.Messages);
+            _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnSourceRefresh), 10, _Session,
+                _Composition.Messages);
             _Composition.Pages.PagesChanged += _OnSourceChanged;
-            _Watch = _Composition.UiState.Watch(_Composition.Pages.OpenPage, page => _ = InvokeAsync(() => _FollowShared(page)));
+            _Watch = _Composition.UiState.Watch(_Composition.Pages.OpenPage, page => _ = InvokeAsync(() =>
+                _FollowShared(page)));
             if (_DeepLink is null)
             {
                 _FollowShared(_Composition.Pages.OpenPage.Value);
@@ -240,27 +268,34 @@ public partial class PageHost : IDisposable
         }
     }
 
-    /// <summary>Runs <c>ui.navigate</c> for a deep link; a refusal keeps the shared page and adds a notice with the sentence, except
-    /// the Settings page's refusal of its tab (<see cref="IsRefusedSettingsTab"/>): Settings opens without the tab and this window
-    /// keeps the link's parameters (<see cref="_KeptLink"/>); when that second call is refused too, the notice path runs.</summary>
+    /// <summary>Runs <c>ui.navigate</c> for a deep link; a refusal keeps the shared page and adds a notice with the
+    /// sentence, except
+    /// the Settings page's refusal of its tab (<see cref="IsRefusedSettingsTab"/>): Settings opens without the tab and
+    /// this window
+    /// keeps the link's parameters (<see cref="_KeptLink"/>); when that second call is refused too, the notice path
+    /// runs.</summary>
     /// <param name="id">The page id.</param>
     /// <param name="json">The parameters, or null.</param>
     /// <returns>A task.</returns>
     private async Task _NavigateAsync(string id, string? json)
     {
-        JsonCommandAnswer answer = await _Commands.RunAsync("ui.navigate", _NavigateJson(id, json), toastOnRefusal: false).ConfigureAwait(true);
+        JsonCommandAnswer answer = await _Commands.RunAsync("ui.navigate", _NavigateJson(id, json), toastOnRefusal: false)
+            .ConfigureAwait(true);
         if (answer.Ok)
         {
             return;
         }
 
-        // The Settings page names an unknown tab itself: open Settings without the tab in every window and keep showing the link's
-        // parameters here, so the page shows its first tab (Profile) and its sentence. An agent's ui.navigate keeps its refusal.
+        // The Settings page names an unknown tab itself: open Settings without the tab in every window and keep showing
+        // the link's
+        // parameters here, so the page shows its first tab (Profile) and its sentence. An agent's ui.navigate keeps its
+        // refusal.
         if (IsRefusedSettingsTab(id, answer.Error))
         {
             string? shared = WithoutTab(json);
             _KeptLink = (shared, json);
-            JsonCommandAnswer opened = await _Commands.RunAsync("ui.navigate", _NavigateJson(id, shared), toastOnRefusal: false).ConfigureAwait(true);
+            JsonCommandAnswer opened = await _Commands.RunAsync("ui.navigate", _NavigateJson(id, shared), toastOnRefusal: false)
+                .ConfigureAwait(true);
             if (opened.Ok)
             {
                 return;
@@ -288,10 +323,12 @@ public partial class PageHost : IDisposable
         return parameters.ToJsonString();
     }
 
-    /// <summary>Whether a refusal of <c>ui.navigate</c> is the Settings page's refusal of its tab, which the page shows itself.</summary>
+    /// <summary>Whether a refusal of <c>ui.navigate</c> is the Settings page's refusal of its tab, which the page shows
+    /// itself.</summary>
     /// <param name="id">The page id of the deep link.</param>
     /// <param name="error">The refusal, or null.</param>
-    /// <returns><see langword="true"/> for <c>InvalidParameters</c> naming <c>tab</c> on the Settings page: a tab no scope has
+    /// <returns><see langword="true"/> for <c>InvalidParameters</c> naming <c>tab</c> on the Settings page: a tab no
+    /// scope has
     /// (<c>PageRegistry.CheckSettingsParameters</c>) or one the strict read refused.</returns>
     /// <remarks>Sync: the page id <c>settings</c> of <c>BasePages.All</c> and the parameter name <c>tab</c> of
     /// <see cref="SettingsPageParameters"/>.</remarks>
@@ -327,15 +364,18 @@ public partial class PageHost : IDisposable
         }
     }
 
-    /// <summary>The shared page changed: show it, note a removed page, and move the address so it names the shown page.</summary>
+    /// <summary>The shared page changed: show it, note a removed page, and move the address so it names the shown
+    /// page.</summary>
     /// <param name="page">The shared open page.</param>
     private void _FollowShared(PageRef page)
     {
         // A page that left the visible list while shown here: one notice in this window.
-        if (_Declaration is { } previous && !string.Equals(previous.Id, page.Id, StringComparison.Ordinal) && _Visible(previous.Id) is null)
+        if (_Declaration is { } previous && !string.Equals(previous.Id, page.Id, StringComparison.Ordinal) && _Visible(
+            previous.Id) is null)
         {
             string title = previous.Title.Resolve(_Composition.Texts, _Appearance.Language);
-            _Session.AddNotice(new ShellNotice(Invariant($"page-removed-{previous.Id}"), _Texts.Current.PageRemoved(title), null, null));
+            _Session.AddNotice(new ShellNotice(Invariant($"page-removed-{previous.Id}"), _Texts.Current.PageRemoved(title), null,
+                null));
         }
 
         _Show(page);
@@ -350,11 +390,13 @@ public partial class PageHost : IDisposable
         StateHasChanged();
     }
 
-    /// <summary>Whether two parameter texts say the same: equal JSON, with members whose value is null left out and no parameters
+    /// <summary>Whether two parameter texts say the same: equal JSON, with members whose value is null left out and no
+    /// parameters
     /// equal to an empty object.</summary>
     /// <param name="left">The one text, or null.</param>
     /// <param name="right">The other text, or null.</param>
-    /// <returns><see langword="true"/> when they mean the same parameters; false for text that is no JSON object.</returns>
+    /// <returns><see langword="true"/> when they mean the same parameters; false for text that is no JSON
+    /// object.</returns>
     internal static bool SameParameters(string? left, string? right)
     {
         if (string.Equals(left, right, StringComparison.Ordinal))
@@ -382,7 +424,8 @@ public partial class PageHost : IDisposable
                 return null;
             }
 
-            foreach (string name in parsed.Where(static member => member.Value is null).Select(static member => member.Key).ToArray())
+            foreach (string name in parsed.Where(static member => member.Value is null).Select(static member => member
+                .Key).ToArray())
             {
                 _ = parsed.Remove(name);
             }
@@ -399,11 +442,13 @@ public partial class PageHost : IDisposable
     /// <param name="page">The page.</param>
     private void _Show(PageRef page)
     {
-        // Settings opened without the link's unknown tab: this window keeps showing the link's parameters, so the page names the
+        // Settings opened without the link's unknown tab: this window keeps showing the link's parameters, so the page
+        // names the
         // tab. Any other shared page ends that.
         if (_KeptLink is { } kept)
         {
-            if (string.Equals(page.Id, _SettingsPageId, StringComparison.Ordinal) && SameParameters(page.ParametersJson, kept.Shared))
+            if (string.Equals(page.Id, _SettingsPageId, StringComparison.Ordinal) && SameParameters(page.ParametersJson,
+                kept.Shared))
             {
                 page = page with { ParametersJson = kept.Shown };
             }
@@ -413,9 +458,12 @@ public partial class PageHost : IDisposable
             }
         }
 
-        // The shared page after a deep link carries the same parameters in the core's normalized form (for example with null
-        // members): keep the shown form, so the page keeps its key and is not built again (a rebuild drops what the person typed).
-        if (string.Equals(page.Id, _ShownId, StringComparison.Ordinal) && SameParameters(_ShownJson, page.ParametersJson))
+        // The shared page after a deep link carries the same parameters in the core's normalized form (for example with
+        // null
+        // members): keep the shown form, so the page keeps its key and is not built again (a rebuild drops what the
+        // person typed).
+        if (string.Equals(page.Id, _ShownId, StringComparison.Ordinal) && SameParameters(_ShownJson, page
+            .ParametersJson))
         {
             page = page with { ParametersJson = _ShownJson };
         }
@@ -432,7 +480,8 @@ public partial class PageHost : IDisposable
             _Component = component;
             if (declaration?.ParametersType is { } type)
             {
-                _Parameters = new Dictionary<string, object?>(StringComparer.Ordinal) { ["Parameters"] = _Read(type, page.ParametersJson) };
+                _Parameters = new Dictionary<string, object?>(StringComparer.Ordinal) { ["Parameters"] = _Read(type, page
+                    .ParametersJson) };
             }
         }
         else if (_Missing.Add(page.Id))
@@ -446,7 +495,8 @@ public partial class PageHost : IDisposable
         }
     }
 
-    /// <summary>Reads typed parameters; the stored JSON passed the strict reading of <c>ui.navigate</c> or of the deep link.</summary>
+    /// <summary>Reads typed parameters; the stored JSON passed the strict reading of <c>ui.navigate</c> or of the deep
+    /// link.</summary>
     /// <param name="type">The parameters type.</param>
     /// <param name="json">The JSON, or null for the defaults.</param>
     /// <returns>The parameters, or null when they do not read (the page shows its defaults).</returns>
@@ -478,8 +528,10 @@ public partial class PageHost : IDisposable
         return null;
     }
 
-    /// <summary>The page list changed: show the shared page again (its declaration, its component). A shown page that left
-    /// the list stays until the start page follows by command, so <see cref="_FollowShared"/> still knows its title for the notice.</summary>
+    /// <summary>The page list changed: show the shared page again (its declaration, its component). A shown page that
+    /// left
+    /// the list stays until the start page follows by command, so <see cref="_FollowShared"/> still knows its title for
+    /// the notice.</summary>
     private void _OnSourceRefresh()
     {
         PageRef shared = _Composition.Pages.OpenPage.Value;
@@ -513,7 +565,8 @@ public partial class PageHost : IDisposable
     }
 }
 
-/// <summary>The boundary around one page: a throwing page shows the fault card and becomes one Error on the Messages page.</summary>
+/// <summary>The boundary around one page: a throwing page shows the fault card and becomes one Error on the Messages
+/// page.</summary>
 /// <remarks>Not meant for direct use: the page host renders it.</remarks>
 public class PageErrorBoundary : ErrorBoundary
 {

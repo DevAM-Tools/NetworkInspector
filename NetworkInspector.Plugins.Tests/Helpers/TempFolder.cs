@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -16,7 +17,8 @@ internal sealed class TempFolder : IDisposable
         Path = TestRunTemp.CreateFolder("ni-" + topic + "-").FullName;
     }
 
-    /// <summary>Deletes the folder with everything in it; a failure leaves the folder to the next run's sweep (<see cref="TestRunTemp"/>).</summary>
+    /// <summary>Deletes the folder with everything in it; a failure leaves the folder to the next run's sweep
+    /// (<see cref="TestRunTemp"/>).</summary>
     public void Dispose()
     {
         try
@@ -25,7 +27,8 @@ internal sealed class TempFolder : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A loaded assembly or a scanner may still hold a file: the next run's sweep (TestRunTemp) removes what stays.
+            // A loaded assembly or a scanner may still hold a file: the next run's sweep (TestRunTemp) removes what
+            // stays.
         }
     }
 

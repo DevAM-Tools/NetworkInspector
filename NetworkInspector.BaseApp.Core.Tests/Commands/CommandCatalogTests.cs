@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -38,7 +39,8 @@ internal sealed class CommandCatalogTests
         await Assert.That(all.Select(static descriptor => descriptor.Name).ToArray()).IsEquivalentTo(
             catalog.All.Select(static descriptor => descriptor.Name).ToArray(), CollectionOrdering.Matching);
         await Assert.That(catalog.All.Select(static descriptor => descriptor.Name).ToArray())
-            .IsEquivalentTo(catalog.All.Select(static descriptor => descriptor.Name).Order(StringComparer.Ordinal).ToArray(), CollectionOrdering.Matching);
+            .IsEquivalentTo(catalog.All.Select(static descriptor => descriptor.Name).Order(StringComparer.Ordinal)
+                .ToArray(), CollectionOrdering.Matching);
         await Assert.That(catalog.TryGet("nope.none", out _)).IsFalse();
     }
 

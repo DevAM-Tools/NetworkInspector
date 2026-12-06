@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The Welcome agent card lists the connected agent clients with surface, name, connected since, and last request; it
+/// <summary>The Welcome agent card lists the connected agent clients with surface, name, connected since, and last
+/// request; it
 /// follows connects and closes and says when no agent is connected.</summary>
-/// <remarks>Sync: the data-test hooks of NetworkInspector.BaseApp/Components/Pages/WelcomePage.razor (agent-card, agent-empty,
+/// <remarks>
+/// Sync: the data-test hooks of NetworkInspector.BaseApp/Components/Pages/WelcomePage.razor (agent-card, agent-empty,
 /// agent-row, agent-surface, agent-name, agent-since, agent-last).</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and HTTP clients.
 public sealed class AgentClientsWelcomeTests : JourneyTest
@@ -21,7 +24,8 @@ public sealed class AgentClientsWelcomeTests : JourneyTest
         ILocator rows = card.Locator("[data-test=agent-row]");
         ILocator empty = card.Locator("[data-test=agent-empty]");
 
-        // The harness's own REST connection (start, license accept) is an agent too: closed, the card says no agent is connected.
+        // The harness's own REST connection (start, license accept) is an agent too: closed, the card says no agent is
+        // connected.
         sample.CloseConnections();
         await Assertions.Expect(empty).ToHaveTextAsync("No agent is connected.");
         await Assertions.Expect(rows).ToHaveCountAsync(0);
@@ -64,8 +68,10 @@ public sealed class AgentClientsWelcomeTests : JourneyTest
             await Assert.That(surfaces).IsEquivalentTo(["REST", "REST"]);
             await Assert.That(names[0]).IsEqualTo("first-agent/1.0");
             await Assert.That(longName).StartsWith(names[1]);
-            await Assert.That(since.All(static text => Regex.IsMatch(text, @"\d{2}:\d{2}:\d{2}"))).IsTrue().Because(string.Join(" | ", since));
-            await Assert.That(last.All(static text => Regex.IsMatch(text, @"\d{2}:\d{2}:\d{2}"))).IsTrue().Because(string.Join(" | ", last));
+            await Assert.That(since.All(static text => Regex.IsMatch(text, @"\d{2}:\d{2}:\d{2}"))).IsTrue().Because(string.Join(" | ",
+                since));
+            await Assert.That(last.All(static text => Regex.IsMatch(text, @"\d{2}:\d{2}:\d{2}"))).IsTrue().Because(string.Join(" | ",
+                last));
             await Assert.That(emptyShown).IsFalse();
             await Assert.That(isCut).IsTrue();
             await Assert.That(tipText).IsEqualTo(names[1]);

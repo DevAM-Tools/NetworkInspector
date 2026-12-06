@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// An application protocol for tests that only counts how often TCP hands it data and how many bytes each call carried. It
+/// An application protocol for tests that only counts how often TCP hands it data and how many bytes each call carried.
+/// It
 /// consumes everything it is given and appends no fields.
 /// </summary>
 /// <remarks>
 /// Registered on a TCP port without a reassembly configuration it stands for a message-oriented protocol on the plain
-/// per-segment path, which is where "this retransmitted segment must not be dispatched again" is observable: the number of
-/// calls says how often the protocol saw data. Thread safety: the counters are plain fields; the tests that use them parse
+/// per-segment path, which is where "this retransmitted segment must not be dispatched again" is observable: the number
+/// of
+/// calls says how often the protocol saw data. Thread safety: the counters are plain fields; the tests that use them
+/// parse
 /// on one thread.
 /// </remarks>
 internal sealed class CountingProbeProtocol : IProtocol
@@ -40,8 +44,10 @@ internal sealed class CountingProbeProtocol : IProtocol
     /// </summary>
     /// <param name="port">TCP port of the probe.</param>
     /// <param name="probe">The probe instance registered in the stack.</param>
-    /// <param name="reassembly">Optional reassembly configuration for the probe; without it TCP dispatches every segment on its own.</param>
-    internal static Stack BuildStack(ushort port, out CountingProbeProtocol probe, StreamReassemblyConfig? reassembly = null)
+    /// <param name="reassembly">Optional reassembly configuration for the probe; without it TCP dispatches every
+    /// segment on its own.</param>
+    internal static Stack BuildStack(ushort port, out CountingProbeProtocol probe, StreamReassemblyConfig? reassembly =
+        null)
     {
 #pragma warning disable CA2000 // SettingsManager ownership transfers to Stack via StackBuilder.
         StackBuilder builder = new(new SettingsManager(), new FrameInterfaceRegistry());

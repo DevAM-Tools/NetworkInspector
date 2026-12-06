@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -210,16 +211,20 @@ internal sealed class RedissectIdentityTests
     }
 
     /// <summary>
-    /// A UDP re-parse whose first parse recorded no stream effect for the layer shows the stream as unknown and keeps the
-    /// layer and its payload: no <c>udp.stream</c>, the named <c>udp.error.stream_unknown</c>, DNS above it decoded, and no
-    /// packet error. Packet 0 was first parsed as TCP, and packet 1 moved the UDP watermark past it, so the UDP parse of
+    /// A UDP re-parse whose first parse recorded no stream effect for the layer shows the stream as unknown and keeps
+    /// the
+    /// layer and its payload: no <c>udp.stream</c>, the named <c>udp.error.stream_unknown</c>, DNS above it decoded,
+    /// and no
+    /// packet error. Packet 0 was first parsed as TCP, and packet 1 moved the UDP watermark past it, so the UDP parse
+    /// of
     /// packet 0 is a replay without a record.
     /// </summary>
     [Test]
     public async Task UdpReparseWithoutRecordedEffectShowsTheStreamAsUnknownAndKeepsThePayload()
     {
         using Stack stack = _BuildStack();
-        byte[] tcpFrame = _BuildTcpFrame(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002), 40000, 80, 1, 0, TcpFlags.Syn);
+        byte[] tcpFrame = _BuildTcpFrame(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002), 40000, 80, 1, 0,
+            TcpFlags.Syn);
         byte[] dnsQuery = _BuildDnsTcpPdu(0x1234)[2..];
         _ = _ParseExpected(stack, _CreateFrame(stack, tcpFrame, 0), 0);
         _ = _ParseExpected(stack, _CreateFrame(stack, _BuildUdpFrame(srcPort: 12345, dstPort: 9), 1), 1);
@@ -234,8 +239,10 @@ internal sealed class RedissectIdentityTests
     }
 
     /// <summary>
-    /// The TCP counterpart of <see cref="UdpReparseWithoutRecordedEffectShowsTheStreamAsUnknownAndKeepsThePayload"/>: the
-    /// same unknown-stream field instead of a guessed <c>tcp.stream</c> 0, no analysis fields (there is no connection state),
+    /// The TCP counterpart of <see cref="UdpReparseWithoutRecordedEffectShowsTheStreamAsUnknownAndKeepsThePayload"/>:
+    /// the
+    /// same unknown-stream field instead of a guessed <c>tcp.stream</c> 0, no analysis fields (there is no connection
+    /// state),
     /// and the payload still reaches DNS through the stateless port dispatch.
     /// </summary>
     [Test]
@@ -244,9 +251,11 @@ internal sealed class RedissectIdentityTests
         using Stack stack = _BuildStack();
         IPv4Address client = new(0x0A000001);
         IPv4Address server = new(0x0A000002);
-        byte[] dnsSegment = _BuildTcpFrame(client, server, 40000, 53, 1, 1, TcpFlags.Psh | TcpFlags.Ack, _BuildDnsTcpPdu(0x1234));
+        byte[] dnsSegment = _BuildTcpFrame(client, server, 40000, 53, 1, 1, TcpFlags.Psh | TcpFlags.Ack,
+            _BuildDnsTcpPdu(0x1234));
         _ = _ParseExpected(stack, _CreateFrame(stack, _BuildUdpFrame(srcPort: 12345, dstPort: 9), 0), 0);
-        _ = _ParseExpected(stack, _CreateFrame(stack, _BuildTcpFrame(client, server, 40001, 80, 1, 0, TcpFlags.Syn), 1), 1);
+        _ = _ParseExpected(stack, _CreateFrame(stack, _BuildTcpFrame(client, server, 40001, 80, 1, 0, TcpFlags.Syn), 1),
+            1);
 
         Packet reparse = _ParseExpected(stack, _CreateFrame(stack, dnsSegment, 0), 0);
 
@@ -259,7 +268,8 @@ internal sealed class RedissectIdentityTests
     }
 
     /// <summary>
-    /// TCP and UDP without an enclosing IP layer show the same thing: the named <c>{proto}.error.no_ip</c> and no stream
+    /// TCP and UDP without an enclosing IP layer show the same thing: the named <c>{proto}.error.no_ip</c> and no
+    /// stream
     /// index, never a guessed stream 0. The transport is parsed as the first protocol of a frame cut behind IPv4.
     /// </summary>
     /// <param name="transport">The transport protocol name: <c>tcp</c> or <c>udp</c>.</param>

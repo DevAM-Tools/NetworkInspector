@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing;
 
@@ -35,7 +36,8 @@ public enum LicenseEntryKind : byte
 public sealed class LicenseEntryKindConverter : JsonConverter<LicenseEntryKind>
 {
     /// <inheritdoc/>
-    public override LicenseEntryKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+    public override LicenseEntryKind Read(ref Utf8JsonReader reader, Type typeToConvert,
+        JsonSerializerOptions options) =>
         reader.TokenType == JsonTokenType.String ? reader.GetString() switch
         {
             "application" => LicenseEntryKind.Application,
@@ -56,11 +58,15 @@ public sealed class LicenseEntryKindConverter : JsonConverter<LicenseEntryKind>
 /// <param name="Kind">What it stands for.</param>
 /// <param name="Name">Package id, project name, framework name, or asset name; 1 to 256 characters.</param>
 /// <param name="Version">The shipped version; 1 to 128 characters.</param>
-/// <param name="License">SPDX expression, or <c>custom</c> for a license file without expression; 1 to 1,024 characters.</param>
-/// <param name="Holder">The copyright holder line, for example <c>Copyright (c) AvaloniaUI OÜ</c>; 1 to 1,024 characters.</param>
+/// <param name="License">SPDX expression, or <c>custom</c> for a license file without expression; 1 to 1,024
+/// characters.</param>
+/// <param name="Holder">The copyright holder line, for example <c>Copyright (c) AvaloniaUI OÜ</c>; 1 to 1,024
+/// characters.</param>
 /// <param name="Text">The full license text; not empty.</param>
-/// <param name="Link">Project or license page (absolute http or https URI, at most 2,048 characters), or <see langword="null"/>; not hashed.</param>
-/// <param name="RequiredBy">The direct reference through which the build reached it (1 to 256 characters), or <see langword="null"/>; not hashed.</param>
+/// <param name="Link">Project or license page (absolute http or https URI, at most 2,048 characters), or
+/// <see langword="null"/>; not hashed.</param>
+/// <param name="RequiredBy">The direct reference through which the build reached it (1 to 256 characters), or
+/// <see langword="null"/>; not hashed.</param>
 /// <remarks>Sync: LicenseEntryDocument in LicenseJson.cs (same members, same order).</remarks>
 public sealed record LicenseEntry(LicenseEntryKind Kind, string Name, string Version, string License, string Holder,
     string Text, string? Link, string? RequiredBy);

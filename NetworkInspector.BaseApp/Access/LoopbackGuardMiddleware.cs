@@ -1,18 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Access;
 
-/// <summary>Refuses every request that did not come from this machine's own pages or from a local client, before any body read.</summary>
+/// <summary>Refuses every request that did not come from this machine's own pages or from a local client, before any
+/// body read.</summary>
 /// <remarks>
-/// Security: a web page in the user's browser can send requests to 127.0.0.1 (cross-site request) and a DNS name that resolves to
+/// Security: a web page in the user's browser can send requests to 127.0.0.1 (cross-site request) and a DNS name that
+/// resolves to
 /// 127.0.0.1 can carry a foreign Host (DNS rebinding). Mitigation: Host must be exactly <c>127.0.0.1:{port}</c> or
-/// <c>localhost:{port}</c> with the port of this connection (400 otherwise, also when Host is missing or repeated); every Origin
-/// value, when present, must be <c>http://127.0.0.1:{port}</c> or <c>http://localhost:{port}</c> (403 otherwise; <c>null</c> is
-/// refused). The answers carry no body, close the connection, and log nothing (the header values are attacker text). Rejected:
-/// ASP.NET HostFiltering (cannot match a port chosen at run time). Residual risk: any local process can connect; the optional access
+/// <c>localhost:{port}</c> with the port of this connection (400 otherwise, also when Host is missing or repeated);
+/// every Origin
+/// value, when present, must be <c>http://127.0.0.1:{port}</c> or <c>http://localhost:{port}</c> (403 otherwise;
+/// <c>null</c> is
+/// refused). The answers carry no body, close the connection, and log nothing (the header values are attacker text).
+/// Rejected:
+/// ASP.NET HostFiltering (cannot match a port chosen at run time). Residual risk: any local process can connect; the
+/// optional access
 /// token covers that.
 /// <para>Perf: no allocation per request; the accepted authorities are cached per local port.</para>
-/// <para>Thread safety: the cache is one immutable object swapped with <c>Volatile.Write</c>; a race builds it twice, which is harmless.</para>
+/// <para>Thread safety: the cache is one immutable object swapped with <c>Volatile.Write</c>; a race builds it twice,
+/// which is harmless.</para>
 /// </remarks>
 /// <param name="next">The next middleware.</param>
 internal sealed class LoopbackGuardMiddleware(RequestDelegate next)
@@ -29,7 +37,8 @@ internal sealed class LoopbackGuardMiddleware(RequestDelegate next)
 
         // Host: exactly one value, our IP authority (ordinal) or localhost authority (host part ignoring case).
         StringValues host = context.Request.Headers.Host;
-        if (host.Count != 1 || !_IsOwn(host[0], own.Ip, own.Localhost) || !_IsLoopbackPeer(context.Connection.RemoteIpAddress))
+        if (host.Count != 1 || !_IsOwn(host[0], own.Ip, own.Localhost) || !_IsLoopbackPeer(context.Connection
+            .RemoteIpAddress))
         {
             return _RefuseAsync(context, StatusCodes.Status400BadRequest);
         }
@@ -70,7 +79,8 @@ internal sealed class LoopbackGuardMiddleware(RequestDelegate next)
     /// <param name="localhost">The localhost form.</param>
     /// <returns><see langword="true"/> when it is one of them.</returns>
     private static bool _IsOwn(string? value, string ip, string localhost) =>
-        string.Equals(value, ip, StringComparison.Ordinal) || string.Equals(value, localhost, StringComparison.OrdinalIgnoreCase);
+        string.Equals(value, ip, StringComparison.Ordinal) || string.Equals(value, localhost, StringComparison
+            .OrdinalIgnoreCase);
 
     /// <summary>Whether the peer is a loopback address (defense in depth: Kestrel binds loopback only).</summary>
     /// <param name="peer">The peer address.</param>

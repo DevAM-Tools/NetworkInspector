@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix by plan and writes every value field of every packet to compressed PBF (Columnar) in the all-fields shape.
+/// Parses the export mix by plan and writes every value field of every packet to compressed PBF (Columnar) in the
+/// all-fields shape.
 /// <para>
-/// <b>Why:</b> the flat shape with no selection. The parse is tree-free (an observer for all fields), so it shows what the
-/// topology and the node bookkeeping of the hierarchy shape cost. The reference is the hierarchy scenario of the same format.
+/// <b>Why:</b> the flat shape with no selection. The parse is tree-free (an observer for all fields), so it shows what
+/// the
+/// topology and the node bookkeeping of the hierarchy shape cost. The reference is the hierarchy scenario of the same
+/// format.
 /// </para>
 /// </summary>
 [SuppressMessage("Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Instantiated via reflection in ScenarioDiscovery.Discover.")]

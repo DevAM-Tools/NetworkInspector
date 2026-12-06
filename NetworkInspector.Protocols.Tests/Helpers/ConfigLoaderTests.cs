@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using ConfigLoader = NetworkInspector.Protocols.Helpers.ConfigLoader;
 
@@ -25,7 +26,8 @@ internal sealed class ConfigLoaderTests
     [Test]
     public async Task LoadMissingFileReturnsNotFoundError()
     {
-        string path = Path.Combine(TestRunTemp.Root, "ni-config-loader-missing-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".json");
+        string path = Path.Combine(TestRunTemp.Root, "ni-config-loader-missing-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)
+            + ".json");
 
         CanConfig? config = ConfigLoader.Load(path, CanConfigContext.Default.CanConfig, out string? error);
 

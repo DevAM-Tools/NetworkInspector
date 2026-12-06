@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Parquet;
 
 /// <summary>
-/// The three export shapes of the Parquet exporter, fed by a tree-free parse with the exporter's own observer: the layout of each
-/// shape (position column, shape marker, topology, catalog), the occurrence choice on the tunnel packet, and the rule that a
+/// The three export shapes of the Parquet exporter, fed by a tree-free parse with the exporter's own observer: the
+/// layout of each
+/// shape (position column, shape marker, topology, catalog), the occurrence choice on the tunnel packet, and the rule
+/// that a
 /// selected field no packet had has no file ("no file = never present").
 /// </summary>
 [Category("Slow")]
@@ -17,7 +20,8 @@ internal sealed class ParquetExportShapeTests
     /// <param name="content">What the export contains, including its shape.</param>
     /// <returns>The exporter; the caller disposes it.</returns>
     private static ParquetExporter _Build(MemoryExportTarget target, ExportContent content) =>
-        ParquetExporter.CreateBuilder().ToTarget(target).WithContent(content).WithWriteMode(ExportWriteMode.Synchronous).Build();
+        ParquetExporter.CreateBuilder().ToTarget(target).WithContent(content).WithWriteMode(ExportWriteMode.Synchronous)
+            .Build();
 
     /// <summary>Looks up the id of a field in the test stack.</summary>
     /// <param name="name">The field name, for example <c>ip.src</c>.</param>
@@ -111,7 +115,8 @@ internal sealed class ParquetExportShapeTests
         using MemoryStream stream = new(target.Bytes(_FieldEntry("ip.src")));
         await using ParquetReader reader = await ParquetReader.CreateAsync(stream);
         DataField value = reader.Schema.FindDataField("value");
-        // An IPv4 address is a UINT32 column: the address as a number, whose four bytes (most significant first) are the dotted form.
+        // An IPv4 address is a UINT32 column: the address as a number, whose four bytes (most significant first) are
+        // the dotted form.
         List<uint> addresses = [];
         for (int i = 0; i < reader.RowGroupCount; i++)
         {
@@ -136,15 +141,18 @@ internal sealed class ParquetExportShapeTests
     #region Layout of the shapes
 
     /// <summary>
-    /// A selected-fields export fed without a field tree writes one occurrence-keyed file per field that a packet had, the shape
-    /// marker, the field list and occurrence choice in the export info, and no topology; a selected field no packet had has no file.
+    /// A selected-fields export fed without a field tree writes one occurrence-keyed file per field that a packet had,
+    /// the shape
+    /// marker, the field list and occurrence choice in the export info, and no topology; a selected field no packet had
+    /// has no file.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task SelectedFieldsWriteOccurrenceFilesTheShapeMarkerAndNoTopology()
     {
         MemoryExportTarget target = new(seekable: true);
-        ExportContent content = ExportContents.Selected(new FieldRequest("ip.src"), new FieldRequest("udp.dstport"), new FieldRequest("dns.qry.name"));
+        ExportContent content = ExportContents.Selected(new FieldRequest("ip.src"), new FieldRequest("udp.dstport"), new FieldRequest(
+            "dns.qry.name"));
 
         using (ParquetExporter exporter = _Build(target, content))
         {
@@ -165,7 +173,8 @@ internal sealed class ParquetExportShapeTests
         string[] columns = await _ColumnNames(target, _FieldEntry("ip.src"));
         await Assert.That(string.Join(',', columns)).IsEqualTo("packet_id,occurrence,value,custom_repr,custom_text");
 
-        // The catalog lists all three selected fields; the one no packet had has no file (documented: an empty Parquet file
+        // The catalog lists all three selected fields; the one no packet had has no file (documented: an empty Parquet
+        // file
         // would need a row group to be useful to readers).
         string[] catalogNames = await _ReadStrings(target, "catalog.parquet", "name");
         await Assert.That(catalogNames.Length).IsEqualTo(3);
@@ -191,7 +200,8 @@ internal sealed class ParquetExportShapeTests
             exporter.OnFinish();
         }
 
-        // A library user who ignores the parse demand passes ordinary tree packets: the exporter reads the selected fields
+        // A library user who ignores the parse demand passes ordinary tree packets: the exporter reads the selected
+        // fields
         // straight from the tree and must write what the tree-free feed wrote.
         using (ParquetExporter exporter = _Build(withTree, content))
         {
@@ -207,13 +217,15 @@ internal sealed class ParquetExportShapeTests
 
         await Assert.That(await _IpSrcRows(withTree)).IsEquivalentTo(await _IpSrcRows(treeFree));
 
-        // The packet ids are not compared: the tree-free feed numbers its packets itself, the parse helper numbers them by frame.
+        // The packet ids are not compared: the tree-free feed numbers its packets itself, the parse helper numbers them
+        // by frame.
         await Assert.That(await _ReadInts(withTree, _FieldEntry("udp.dstport"), "occurrence"))
             .IsEquivalentTo(await _ReadInts(treeFree, _FieldEntry("udp.dstport"), "occurrence"));
     }
 
     /// <summary>
-    /// The all-fields shape writes one file per cataloged value field, marks the export as <c>all_fields</c>, and writes no topology.
+    /// The all-fields shape writes one file per cataloged value field, marks the export as <c>all_fields</c>, and
+    /// writes no topology.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
@@ -232,11 +244,13 @@ internal sealed class ParquetExportShapeTests
         await Assert.That((await _ExportInfo(target))["shape"]).IsEqualTo("all_fields");
         await Assert.That(target.EntryNames.Contains("topology.parquet")).IsFalse();
         await Assert.That(catalogNames.Length).IsGreaterThan(10);
-        await Assert.That(target.EntryNames.Count(static name => name.StartsWith("fields/", StringComparison.Ordinal))).IsEqualTo(catalogNames.Length);
+        await Assert.That(target.EntryNames.Count(static name => name.StartsWith("fields/", StringComparison.Ordinal)))
+            .IsEqualTo(catalogNames.Length);
     }
 
     /// <summary>
-    /// The hierarchy shape keys the field rows by node id, writes the topology file, and marks the export as <c>hierarchy</c>.
+    /// The hierarchy shape keys the field rows by node id, writes the topology file, and marks the export as
+    /// <c>hierarchy</c>.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
@@ -261,7 +275,8 @@ internal sealed class ParquetExportShapeTests
 
     #region Occurrence choice
 
-    /// <summary>The tunnel packet exports the occurrences of <c>ip.src</c> that the choice names: the first, the last, or both.</summary>
+    /// <summary>The tunnel packet exports the occurrences of <c>ip.src</c> that the choice names: the first, the last,
+    /// or both.</summary>
     /// <param name="choice">The occurrence choice of the field request.</param>
     /// <param name="expected">The expected rows of the form <c>occurrence=address</c>.</param>
     /// <returns>The task that completes when the assertion is done.</returns>
@@ -269,7 +284,8 @@ internal sealed class ParquetExportShapeTests
     [Arguments(Occurrences.First, new[] { "0=10.0.0.1" })]
     [Arguments(Occurrences.Last, new[] { "0=192.168.0.1" })]
     [Arguments(Occurrences.All, new[] { "0=10.0.0.1", "1=192.168.0.1" })]
-    public async Task TheTunnelPacketExportsTheChosenOccurrencesOfTheSourceAddress(Occurrences choice, string[] expected)
+    public async Task TheTunnelPacketExportsTheChosenOccurrencesOfTheSourceAddress(Occurrences choice,
+        string[] expected)
     {
         MemoryExportTarget target = new(seekable: true);
 
@@ -286,13 +302,15 @@ internal sealed class ParquetExportShapeTests
 
     #region Commit rule
 
-    /// <summary>A packet that the filter rejected leaves no row in the packets file and no row in the field file.</summary>
+    /// <summary>A packet that the filter rejected leaves no row in the packets file and no row in the field
+    /// file.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task APacketTheFilterRejectedLeavesNoRows()
     {
         MemoryExportTarget target = new(seekable: true);
-        List<Frame> frames = [ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1]];
+        List<Frame> frames = [ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[
+            1]];
 
         using (ParquetExporter exporter = _Build(target, ExportContents.Selected(new FieldRequest("udp.dstport"))))
         {
@@ -315,7 +333,8 @@ internal sealed class ParquetExportShapeTests
     #region Packets without a field tree
 
     /// <summary>
-    /// The hierarchy shape cannot write a packet parsed without a field tree: it is skipped and counted, with the error kind and
+    /// The hierarchy shape cannot write a packet parsed without a field tree: it is skipped and counted, with the error
+    /// kind and
     /// message that all columnar exporters use, and no exception reaches the caller.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>

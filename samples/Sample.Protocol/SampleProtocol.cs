@@ -1,17 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
-/// The <c>sample</c> protocol: a 14-byte payload (magic <c>NIS1</c>, counter, gear, speed) that the stack finds by UDP port
-/// 40000 or, over TCP, through the <see cref="SampleHeuristicParser"/>. It is a hand-written <see cref="IProtocol"/> to show
+/// The <c>sample</c> protocol: a 14-byte payload (magic <c>NIS1</c>, counter, gear, speed) that the stack finds by UDP
+/// port
+/// 40000 or, over TCP, through the <see cref="SampleHeuristicParser"/>. It is a hand-written <see cref="IProtocol"/> to
+/// show
 /// the plain contract; protocols inside NetworkInspector use generated registration.
 /// <para>
 /// Field tree: <c>sample</c> with the children <c>sample.counter</c>, <c>sample.gear</c>, and <c>sample.speed</c> (all
 /// unsigned 64-bit integers).
 /// </para>
 /// <para>
-/// Thread safety: the protocol is stateless after <see cref="RegisterFields"/>; the field ids are written once while the
+/// Thread safety: the protocol is stateless after <see cref="RegisterFields"/>; the field ids are written once while
+/// the
 /// stack is built and only read afterwards, so a stack may parse on any thread and re-parse the same bytes at any time.
 /// </para>
 /// </summary>
@@ -49,10 +53,12 @@ internal sealed class SampleProtocol : IProtocol
         ReadOnlySpan<byte> span = data.Span;
         if (span.Length < SampleWire.PayloadLength)
         {
-            return ParseError.InsufficientDataWithInfo(SampleWire.ProtocolName, SampleWire.PayloadLength, (ulong)span.Length);
+            return ParseError.InsufficientDataWithInfo(SampleWire.ProtocolName, SampleWire.PayloadLength, (ulong)span
+                .Length);
         }
 
-        // A port registration cannot tell a sample payload from other traffic on the port, so the magic is checked here.
+        // A port registration cannot tell a sample payload from other traffic on the port, so the magic is checked
+        // here.
         if (!span[..SampleWire.CounterOffset].SequenceEqual(SampleWire.MagicBytes))
         {
             return ParseError.InvalidData(SampleWire.ProtocolName, "Magic is not NIS1.");
@@ -70,7 +76,8 @@ internal sealed class SampleProtocol : IProtocol
         container.Append(_GearFieldId, FieldValue.NewU64(gear));
         container.Append(_SpeedFieldId, FieldValue.NewU64(speed));
 
-        // The text is formatted when somebody reads it, not while parsing: nothing is allocated per packet for the info.
+        // The text is formatted when somebody reads it, not while parsing: nothing is allocated per packet for the
+        // info.
         container.SetPacketInfo(LazyString.FormatLazy(
             (counter, gear, speed),
             static s => string.Create(CultureInfo.InvariantCulture, $"Sample counter={s.counter} gear={s.gear} speed={s.speed}")));
@@ -81,7 +88,8 @@ internal sealed class SampleProtocol : IProtocol
 
     #region Internal API
 
-    /// <summary>Registers the fields of the protocol and keeps their ids; called once, right after the protocol registration.</summary>
+    /// <summary>Registers the fields of the protocol and keeps their ids; called once, right after the protocol
+    /// registration.</summary>
     /// <param name="stack">The builder that registered this protocol.</param>
     /// <param name="protocolId">The id the builder assigned to this protocol.</param>
     internal void RegisterFields(IStackBuilder stack, ProtocolId protocolId)

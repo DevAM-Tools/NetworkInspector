@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Dashboard;
 
-/// <summary>The error boundary of a widget's view: renders its content, or after a failure the failure panel with Retry.</summary>
-/// <remarks>Each failure calls <see cref="OnFailure"/> once (the frame emits one Error). Not meant for direct use: <see cref="WidgetFrame"/> renders it
+/// <summary>The error boundary of a widget's view: renders its content, or after a failure the failure panel with
+/// Retry.</summary>
+/// <remarks>Each failure calls <see cref="OnFailure"/> once (the frame emits one Error). Not meant for direct use:
+/// <see cref="WidgetFrame"/> renders it
 /// (public because Razor finds only public components).</remarks>
 public sealed class WidgetErrorBoundary : ErrorBoundaryBase
 {

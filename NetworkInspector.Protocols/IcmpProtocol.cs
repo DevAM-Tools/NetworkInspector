@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -55,10 +56,13 @@ namespace NetworkInspector.Protocols;
 /// packets that were never on the wire at that position. The stack has no "this is a quote" notion, so the parser
 /// reads the few fields that matter (addresses, protocol, TTL, the two ports or the echo identifier and sequence)
 /// itself, without state and without dispatch.</para>
-/// <para><b>Truncated captures:</b> the checksum covers the whole message, so a message cut by the capture length cannot be
+/// <para><b>Truncated captures:</b> the checksum covers the whole message, so a message cut by the capture length
+/// cannot be
 /// verified and would read <c>[Bad]</c> although the sender did nothing wrong. <c>Parse</c> compares the payload length
-/// declared by the enclosing IP layer (<see cref="EnclosingIp"/>, Parse only) with the message length, passes the interned
-/// <see cref="EnclosingIpFacts"/> through <see cref="LazyContext.Shared"/>, and the populator reports <c>[Unverified]</c> for a
+/// declared by the enclosing IP layer (<see cref="EnclosingIp"/>, Parse only) with the message length, passes the
+/// interned
+/// <see cref="EnclosingIpFacts"/> through <see cref="LazyContext.Shared"/>, and the populator reports
+/// <c>[Unverified]</c> for a
 /// cut message in Build and Skip modes alike.</para>
 /// </remarks>
 [Protocol("icmp", "Internet Control Message Protocol", Description = "ICMP (RFC 792)")]
@@ -73,7 +77,8 @@ public sealed partial class IcmpProtocol : IProtocol
     /// <summary>ICMP header size in bytes (always 8).</summary>
     private const int _HeaderSize = 8;
 
-    /// <summary>Size of the smallest IPv4 header (no options) in bytes; the quoted header of an error message needs at least this much.</summary>
+    /// <summary>Size of the smallest IPv4 header (no options) in bytes; the quoted header of an error message needs at
+    /// least this much.</summary>
     private const int _MinEmbeddedIpHeaderSize = 20;
 
     /// <summary>Index group for always-present ICMP fields.</summary>
@@ -100,7 +105,8 @@ public sealed partial class IcmpProtocol : IProtocol
     /// <summary>ICMP type: Address Mask Reply (RFC 950).</summary>
     private const byte _TypeAddressMaskReply = 18;
 
-    /// <summary>Entry size, in 32-bit words, of a Router Advertisement entry that RFC 1256 defines: an address and a preference.</summary>
+    /// <summary>Entry size, in 32-bit words, of a Router Advertisement entry that RFC 1256 defines: an address and a
+    /// preference.</summary>
     private const byte _RouterEntryWords = 2;
 
     /// <summary>Bytes of one Router Advertisement entry (<see cref="_RouterEntryWords"/> words).</summary>
@@ -127,7 +133,8 @@ public sealed partial class IcmpProtocol : IProtocol
     /// <summary>ICMP type: Parameter Problem.</summary>
     private const byte _TypeParamProblem = 12;
 
-    /// <summary>ICMP code of Destination Unreachable that carries the next-hop MTU: Fragmentation Needed (RFC 1191).</summary>
+    /// <summary>ICMP code of Destination Unreachable that carries the next-hop MTU: Fragmentation Needed (RFC
+    /// 1191).</summary>
     private const byte _CodeFragNeeded = 4;
 
     /// <summary>IP protocol number of TCP.</summary>
@@ -177,8 +184,10 @@ public sealed partial class IcmpProtocol : IProtocol
     [U64Field("icmp.seq_le", "Sequence Number (LE)", IndexGroup = "icmp.echo")]
     private FieldId _SeqLeFieldId;
 
-    // Optional: Router Advertisement (type 9, RFC 1256). The count, the entry size and the lifetime lie in the second word, so
-    // they are always present; the entries are present as far as the message reaches and the entry size is the defined one.
+    // Optional: Router Advertisement (type 9, RFC 1256). The count, the entry size and the lifetime lie in the second
+    // word, so
+    // they are always present; the entries are present as far as the message reaches and the entry size is the defined
+    // one.
     [U64Field("icmp.num_addrs", "Number of addresses", IndexGroup = "icmp.router_adv")]
     private FieldId _NumAddrsFieldId;
 
@@ -264,7 +273,8 @@ public sealed partial class IcmpProtocol : IProtocol
     private FieldId _OrigIpSeqFieldId;
 
     // Settings. Loaded once when the stack starts and constant while it runs; Parse and the lazy populator both read
-    // it and must therefore agree (the index groups recorded in Parse mirror what the populator emits). The status field
+    // it and must therefore agree (the index groups recorded in Parse mirror what the populator emits). The status
+    // field
     // is emitted whenever the setting is on, so its index group follows the setting alone.
     [BoolSetting("icmp.verify_checksum", "Verify Checksum", "icmp", Default = false,
         Description = "Verifies the ICMP checksum over the whole message and shows [Good] or [Bad]. A message that the capture "
@@ -274,14 +284,16 @@ public sealed partial class IcmpProtocol : IProtocol
     // Pre-allocated populator delegate: one instance for all packets, so Parse does not allocate a closure per packet.
     private LazyPopulator _Populator = null!;
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
     }
 
     /// <summary>
-    /// Creates the shared populator delegate. Runs once, single-threaded, before any packet is parsed; the delegate is only
+    /// Creates the shared populator delegate. Runs once, single-threaded, before any packet is parsed; the delegate is
+    /// only
     /// read afterwards.
     /// </summary>
     partial void _OnStartCustom(Stack stack) => _Populator = _PopulateIcmpFields;
@@ -333,7 +345,8 @@ public sealed partial class IcmpProtocol : IProtocol
         type is _TypeDestUnreach or _TypeSourceQuench or _TypeRedirect or _TypeTimeExceeded or _TypeParamProblem;
 
     /// <summary>
-    /// Tells whether the second word of a type is an identifier and a sequence number (bytes 4-7): Echo, Timestamp and Address
+    /// Tells whether the second word of a type is an identifier and a sequence number (bytes 4-7): Echo, Timestamp and
+    /// Address
     /// Mask, requests and replies. The single definition for Parse and the populator.
     /// </summary>
     /// <param name="type">The ICMP type byte.</param>
@@ -342,7 +355,8 @@ public sealed partial class IcmpProtocol : IProtocol
             or _TypeAddressMaskRequest or _TypeAddressMaskReply;
 
     /// <summary>
-    /// Counts the timestamps of a Timestamp message that the received bytes hold completely. A message the capture cut short
+    /// Counts the timestamps of a Timestamp message that the received bytes hold completely. A message the capture cut
+    /// short
     /// shows the timestamps up to the last complete one; the rest is shown as data.
     /// </summary>
     /// <param name="type">The ICMP type byte.</param>
@@ -361,9 +375,11 @@ public sealed partial class IcmpProtocol : IProtocol
         && messageLength >= _HeaderSize + _WordSize;
 
     /// <summary>
-    /// Counts the entries of a Router Advertisement that the received bytes hold completely. Only the entry size that RFC 1256
+    /// Counts the entries of a Router Advertisement that the received bytes hold completely. Only the entry size that
+    /// RFC 1256
     /// defines (two words) is decoded; another size leaves the entries as data, because guessing at a layout would show
-    /// values that are not there. The count is bounded by the received length, never by the count field alone, so a hostile
+    /// values that are not there. The count is bounded by the received length, never by the count field alone, so a
+    /// hostile
     /// count cannot make the parser read beyond the message or emit more fields than bytes.
     /// </summary>
     /// <param name="type">The ICMP type byte.</param>
@@ -375,9 +391,12 @@ public sealed partial class IcmpProtocol : IProtocol
             : 0;
 
     /// <summary>
-    /// The offset behind the last field that is decoded for a message that is not an error message: the header for every
-    /// type without a body layout, otherwise the end of the last complete timestamp, mask or router entry. What lies behind
-    /// is shown as <c>icmp.data</c>, so no byte of the message is missing from the tree. The single decision for the index
+    /// The offset behind the last field that is decoded for a message that is not an error message: the header for
+    /// every
+    /// type without a body layout, otherwise the end of the last complete timestamp, mask or router entry. What lies
+    /// behind
+    /// is shown as <c>icmp.data</c>, so no byte of the message is missing from the tree. The single decision for the
+    /// index
     /// group of the data field and for the populator.
     /// </summary>
     /// <param name="type">The ICMP type byte.</param>
@@ -452,7 +471,8 @@ public sealed partial class IcmpProtocol : IProtocol
     /// Decides which transport fields of the quoted datagram can be read. The single place for the rule: Parse records
     /// the index groups from it and the populator emits exactly what it announces.
     /// </summary>
-    /// <param name="embeddedData">Bytes after the 8-byte ICMP header; must satisfy <see cref="_HasEmbeddedIpv4Header"/>.</param>
+    /// <param name="embeddedData">Bytes after the 8-byte ICMP header; must satisfy
+    /// <see cref="_HasEmbeddedIpv4Header"/>.</param>
     private static QuotedTransport _QuotedTransportKind(ReadOnlySpan<byte> embeddedData)
     {
         // The transport header starts after the quoted IPv4 header, whose length the IHL nibble gives (in 32-bit
@@ -477,7 +497,8 @@ public sealed partial class IcmpProtocol : IProtocol
         return embeddedData[9] switch
         {
             _ProtocolTcp or _ProtocolUdp when transport.Length >= _QuotedPortsLength => QuotedTransport.Ports,
-            _ProtocolIcmp when transport.Length >= _HeaderSize && transport[0] is _TypeEchoRequest or _TypeEchoReply => QuotedTransport.Echo,
+            _ProtocolIcmp when transport.Length >= _HeaderSize && transport[0] is _TypeEchoRequest or _TypeEchoReply =>
+                QuotedTransport.Echo,
             _ => QuotedTransport.None,
         };
     }
@@ -517,17 +538,22 @@ public sealed partial class IcmpProtocol : IProtocol
         // string argument would bind to the generic AppendWithCustomText<T0> overload, which boxes the string into a
         // lazy-format object per field and copies it again on first read. The LazyString struct only holds the
         // reference to the shared table string.
-        container.AppendWithCustomText(_TypeFieldId, FieldValue.NewU64(type), new LazyString(DisplayTables.GetIcmpTypeDisplayText(type)));
-        container.AppendWithCustomText(_CodeFieldId, FieldValue.NewU64(code), new LazyString(DisplayTables.GetIcmpCodeDisplayText(type, code)));
-        container.AppendWithCustomText(_ChecksumFieldId, FieldValue.NewU64(checksum), new LazyString(DisplayTables.FormatHexU16(checksum)));
+        container.AppendWithCustomText(_TypeFieldId, FieldValue.NewU64(type), new LazyString(DisplayTables
+            .GetIcmpTypeDisplayText(type)));
+        container.AppendWithCustomText(_CodeFieldId, FieldValue.NewU64(code), new LazyString(DisplayTables
+            .GetIcmpCodeDisplayText(type, code)));
+        container.AppendWithCustomText(_ChecksumFieldId, FieldValue.NewU64(checksum), new LazyString(DisplayTables
+            .FormatHexU16(checksum)));
 
         // Checksum validation
         if (_VerifyChecksum)
         {
             // ICMP checksum covers the entire ICMP message (header + data), unlike ICMPv6 there is no pseudo header.
             // Summing the message including the transmitted checksum yields 0 for a valid message (RFC 1071).
-            // A message that the capture length cut cannot be verified (the missing bytes are part of the sum), so it is
-            // "unverified" instead of "bad". Parse decided the cut status while the dispatching IPv4 cache was active, so
+            // A message that the capture length cut cannot be verified (the missing bytes are part of the sum), so it
+            // is
+            // "unverified" instead of "bad". Parse decided the cut status while the dispatching IPv4 cache was active,
+            // so
             // Build and Skip modes report the same status.
             string statusText;
             if (context.Shared is EnclosingIpFacts { Cut: true })
@@ -546,13 +572,15 @@ public sealed partial class IcmpProtocol : IProtocol
             container.Append(_ChecksumStatusFieldId, FieldValue.NewString(statusText));
         }
 
-        // Echo, Timestamp and Address Mask: identifier and sequence number in both byte orders (see the field declarations).
+        // Echo, Timestamp and Address Mask: identifier and sequence number in both byte orders (see the field
+        // declarations).
         if (_HasIdentifierAndSequence(type))
         {
             _AppendIdentifierAndSequence(in container, span);
         }
 
-        // The fixed layouts behind the second word of the types without a quote. Each one stops at the last complete field.
+        // The fixed layouts behind the second word of the types without a quote. Each one stops at the last complete
+        // field.
         _AppendBody(in container, type, span);
 
         // Redirect (type 5): gateway IP address at bytes 4-7
@@ -600,7 +628,8 @@ public sealed partial class IcmpProtocol : IProtocol
             }
             else
             {
-                // Payload data (the bytes behind the fields decoded above, for non-error types); the same offset as the index group.
+                // Payload data (the bytes behind the fields decoded above, for non-error types); the same offset as the
+                // index group.
                 int bodyStart = _BodyStart(type, span);
                 if (icmpData.Length > bodyStart)
                 {
@@ -618,17 +647,21 @@ public sealed partial class IcmpProtocol : IProtocol
     private void _AppendIdentifierAndSequence(in MutField container, ReadOnlySpan<byte> span)
     {
         ushort ident = BinaryPrimitives.ReadUInt16BigEndian(span[4..6]);
-        container.AppendWithCustomText(_IdentFieldId, FieldValue.NewU64(ident), new LazyString(DisplayTables.FormatHexU16(ident)));
+        container.AppendWithCustomText(_IdentFieldId, FieldValue.NewU64(ident), new LazyString(DisplayTables
+            .FormatHexU16(ident)));
         ushort identLe = BinaryPrimitives.ReadUInt16LittleEndian(span[4..6]);
-        container.AppendWithCustomText(_IdentLeFieldId, FieldValue.NewU64(identLe), new LazyString(DisplayTables.FormatHexU16(identLe)));
+        container.AppendWithCustomText(_IdentLeFieldId, FieldValue.NewU64(identLe), new LazyString(DisplayTables
+            .FormatHexU16(identLe)));
         container.Append(_SeqFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(span[6..8])));
         container.Append(_SeqLeFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16LittleEndian(span[6..8])));
     }
 
     /// <summary>
     /// Appends the fields of the fixed layouts that follow the header: the Router Advertisement (RFC 1256), the three
-    /// timestamps of a Timestamp message (RFC 792) and the mask of an Address Mask message (RFC 950). Every read is bounded by
-    /// the received length through the shared counting functions, so a truncated or hostile message ends at its last complete
+    /// timestamps of a Timestamp message (RFC 792) and the mask of an Address Mask message (RFC 950). Every read is
+    /// bounded by
+    /// the received length through the shared counting functions, so a truncated or hostile message ends at its last
+    /// complete
     /// field and never reads beyond the bytes.
     /// </summary>
     /// <param name="container">The ICMP container.</param>
@@ -638,7 +671,8 @@ public sealed partial class IcmpProtocol : IProtocol
     {
         if (type == _TypeRouterAdvertisement)
         {
-            // Count, entry size (in 32-bit words) and lifetime lie in the second word; the entries follow as address and preference.
+            // Count, entry size (in 32-bit words) and lifetime lie in the second word; the entries follow as address
+            // and preference.
             container.Append(_NumAddrsFieldId, FieldValue.NewU64(span[4]));
             container.Append(_AddrEntrySizeFieldId, FieldValue.NewU64(span[5]));
             ushort lifetime = BinaryPrimitives.ReadUInt16BigEndian(span[6..8]);
@@ -702,7 +736,8 @@ public sealed partial class IcmpProtocol : IProtocol
 
         ipContainer.Append(_OrigIpSrcFieldId, FieldValue.NewIPv4(srcAddr));
         ipContainer.Append(_OrigIpDstFieldId, FieldValue.NewIPv4(dstAddr));
-        ipContainer.AppendWithCustomText(_OrigIpProtoFieldId, FieldValue.NewU64(protocol), new LazyString(DisplayTables.GetIpProtocolDisplayText(protocol)));
+        ipContainer.AppendWithCustomText(_OrigIpProtoFieldId, FieldValue.NewU64(protocol), new LazyString(DisplayTables
+            .GetIpProtocolDisplayText(protocol)));
         ipContainer.Append(_OrigIpTtlFieldId, FieldValue.NewU64(ttl));
 
         // The transport header starts after the quoted IP header; its offset moves with IPv4 options (IHL > 5).
@@ -716,17 +751,22 @@ public sealed partial class IcmpProtocol : IProtocol
         ReadOnlySpan<byte> transport = embeddedData[((embeddedData[0] & 0x0F) * 4)..];
         if (transportKind == QuotedTransport.Ports)
         {
-            ipContainer.Append(_OrigIpSrcPortFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(transport[..2])));
-            ipContainer.Append(_OrigIpDstPortFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(transport[2..4])));
+            ipContainer.Append(_OrigIpSrcPortFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(transport[
+                ..2])));
+            ipContainer.Append(_OrigIpDstPortFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(transport[
+                2..4])));
         }
         else
         {
             // A traceroute or a failed ping quotes the echo request: its identifier and sequence number match the
             // error to the probe that caused it.
             ipContainer.AppendWithCustomText(
-                _OrigIpIcmpTypeFieldId, FieldValue.NewU64(transport[0]), new LazyString(DisplayTables.GetIcmpTypeDisplayText(transport[0])));
-            ipContainer.Append(_OrigIpIdentFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(transport[4..6])));
-            ipContainer.Append(_OrigIpSeqFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(transport[6..8])));
+                _OrigIpIcmpTypeFieldId, FieldValue.NewU64(transport[0]), new LazyString(DisplayTables
+                    .GetIcmpTypeDisplayText(transport[0])));
+            ipContainer.Append(_OrigIpIdentFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(transport[
+                4..6])));
+            ipContainer.Append(_OrigIpSeqFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(transport[
+                6..8])));
         }
     }
 
@@ -842,10 +882,14 @@ public sealed partial class IcmpProtocol : IProtocol
 
         _SetPacketInfo(in parentField, type, code, isEcho, isErrorType, span);
 
-        // Invariant: the populator reads the enclosing header only through these facts. It may run later on any thread, or
-        // in a Skip parse without a tree, where the per-thread IP state describes another packet. The innermost active IP
-        // parse holds the header now, in both modes (EnclosingIp, the rule TCP, UDP and ICMPv6 use too). The ICMP checksum
-        // has no pseudo header, so the populator verifies it from its input; the facts only say whether the capture cut it.
+        // Invariant: the populator reads the enclosing header only through these facts. It may run later on any thread,
+        // or
+        // in a Skip parse without a tree, where the per-thread IP state describes another packet. The innermost active
+        // IP
+        // parse holds the header now, in both modes (EnclosingIp, the rule TCP, UDP and ICMPv6 use too). The ICMP
+        // checksum
+        // has no pseudo header, so the populator verifies it from its input; the facts only say whether the capture cut
+        // it.
         bool ipFound = EnclosingIp.TryGetActive(parentField.Packet, out EnclosingIpLayer ipLayer);
         EnclosingIpFacts facts = EnclosingIpFacts.From(ipFound, in ipLayer, data.Length, TransportChecksum.NotChecked);
 
@@ -887,7 +931,8 @@ public sealed partial class IcmpProtocol : IProtocol
                 (type, ident, seq),
                 static s => string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{DisplayTables.GetIcmpTypeDisplayText(s.type)} id=0x{s.ident:x4}, seq={s.seq}/{BinaryPrimitives.ReverseEndianness(s.seq)}")));
+                    $"{DisplayTables.GetIcmpTypeDisplayText(s.type)} "
+                    + $"id=0x{s.ident:x4}, seq={s.seq}/{BinaryPrimitives.ReverseEndianness(s.seq)}")));
         }
         else if (isErrorType)
         {
@@ -895,7 +940,8 @@ public sealed partial class IcmpProtocol : IProtocol
                 (type, code),
                 static s => string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{DisplayTables.GetIcmpTypeDisplayText(s.type)}: {DisplayTables.GetIcmpCodeDisplayText(s.type, s.code)}")));
+                    $"{DisplayTables.GetIcmpTypeDisplayText(s.type)}: "
+                    + $"{DisplayTables.GetIcmpCodeDisplayText(s.type, s.code)}")));
         }
         else
         {

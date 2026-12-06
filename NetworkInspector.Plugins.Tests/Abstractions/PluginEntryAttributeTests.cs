@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The entry attribute keeps its three values as written; the loader, not the attribute, judges them.</summary>
+/// <summary>The entry attribute keeps its three values as written; the loader, not the attribute, judges
+/// them.</summary>
 internal sealed class PluginEntryAttributeTests
 {
     [Test]

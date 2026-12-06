@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
 /// <summary>
-/// What the handlers of the base command families read: the parts of the composition, plus the pipeline and the plugin seam,
-/// which are bound once after the registry is frozen. Thread-safe: the bound members are published with compare-exchange.
+/// What the handlers of the base command families read: the parts of the composition, plus the pipeline and the plugin
+/// seam,
+/// which are bound once after the registry is frozen. Thread-safe: the bound members are published with
+/// compare-exchange.
 /// </summary>
 /// <param name="identity">Who the application is.</param>
 /// <param name="mode">How it runs.</param>
@@ -15,8 +18,10 @@ namespace NetworkInspector.BaseApp.Core.Commands.Base;
 /// <param name="registry">The command registry.</param>
 /// <param name="paging">The pager of the list reads.</param>
 /// <param name="jobTextLength">The live <c>jobs.textLength</c>: the longest job text an answer carries.</param>
-/// <param name="filterPatternSize">The live <c>ui.filterPatternSize</c>: the longest filter pattern an agent read accepts.</param>
-internal sealed class BaseServices(ApplicationIdentity identity, StartMode mode, MessageHub messages, JobManager jobs, TextRegistry texts,
+/// <param name="filterPatternSize">The live <c>ui.filterPatternSize</c>: the longest filter pattern an agent read
+/// accepts.</param>
+internal sealed class BaseServices(ApplicationIdentity identity, StartMode mode, MessageHub messages, JobManager jobs,
+    TextRegistry texts,
     StatusRegistry status, CommandRegistry registry, ReadPaging paging, Limit jobTextLength, Limit filterPatternSize)
 {
     /// <summary>The pipeline, once bound.</summary>
@@ -52,11 +57,13 @@ internal sealed class BaseServices(ApplicationIdentity identity, StartMode mode,
     /// <summary>The pager of the list reads (agent.pageRows, agent.pageDataSize, tamper-proof cursors).</summary>
     internal ReadPaging Paging { get; } = paging;
 
-    /// <summary>The live <c>jobs.textLength</c> (<see cref="BaseAppLimits.JobsTextLength"/>): the job answers cut a longer status text or
+    /// <summary>The live <c>jobs.textLength</c> (<see cref="BaseAppLimits.JobsTextLength"/>): the job answers cut a
+    /// longer status text or
     /// failure reason to it.</summary>
     internal Limit JobTextLength { get; } = jobTextLength;
 
-    /// <summary>The live <c>ui.filterPatternSize</c> (<see cref="BaseAppLimits.UiFilterPatternSize"/>): the list reads refuse a longer
+    /// <summary>The live <c>ui.filterPatternSize</c> (<see cref="BaseAppLimits.UiFilterPatternSize"/>): the list reads
+    /// refuse a longer
     /// filter pattern (<see cref="TextMatcher.TryCreate"/>).</summary>
     internal Limit FilterPatternSize { get; } = filterPatternSize;
 
@@ -100,10 +107,12 @@ internal sealed class BaseServices(ApplicationIdentity identity, StartMode mode,
         set => _BindOnce(ref _Ui, value, "UI");
     }
 
-    /// <summary>The agent file access rule when <see cref="Ui"/> is bound (every composed run), or null in bare pipeline harnesses.</summary>
+    /// <summary>The agent file access rule when <see cref="Ui"/> is bound (every composed run), or null in bare
+    /// pipeline harnesses.</summary>
     internal AgentFileAccess? FilesOrNull => Volatile.Read(ref _Ui)?.Popups.Files;
 
-    /// <summary>The target instances with their faces; built after the registry is frozen, because it needs the target kinds.</summary>
+    /// <summary>The target instances with their faces; built after the registry is frozen, because it needs the target
+    /// kinds.</summary>
     /// <exception cref="InvalidOperationException">Read before it was bound; set twice.</exception>
     internal TargetRegistry Targets
     {
@@ -111,7 +120,8 @@ internal sealed class BaseServices(ApplicationIdentity identity, StartMode mode,
         set => _BindOnce(ref _Targets, value, "target registry");
     }
 
-    /// <summary>The actions and subject kinds; bound after the registry is frozen, because the freeze of the actions needs the
+    /// <summary>The actions and subject kinds; bound after the registry is frozen, because the freeze of the actions
+    /// needs the
     /// commands and the target kinds.</summary>
     /// <exception cref="InvalidOperationException">Read before it was bound; set twice.</exception>
     internal ActionRegistry Actions
@@ -155,7 +165,8 @@ internal sealed class BaseServices(ApplicationIdentity identity, StartMode mode,
     internal StatusRegistry Status { get; } = status;
 
     /// <summary>The pipeline the commands run through.</summary>
-    /// <exception cref="InvalidOperationException">Read before it was bound (a command can only run through a bound pipeline, so
+    /// <exception cref="InvalidOperationException">Read before it was bound (a command can only run through a bound
+    /// pipeline, so
     /// this is a composition bug); set twice.</exception>
     internal CommandPipeline Pipeline
     {
@@ -215,7 +226,8 @@ internal static class BaseCommandSet
     /// <summary>The owner text of every base command.</summary>
     internal const string Owner = "Base";
 
-    /// <summary>Registers the families of the core: messages, jobs, catalog, journal, application status, texts, licenses,
+    /// <summary>Registers the families of the core: messages, jobs, catalog, journal, application status, texts,
+    /// licenses,
     /// plugins, settings, profiles, instances, actions, UI, popups, dashboard, widgets.</summary>
     /// <param name="registry">The registry, not frozen yet.</param>
     /// <param name="services">What the handlers read.</param>
@@ -326,26 +338,33 @@ internal static class BaseCommandSet
     /// <summary>The refusal of an instance filter that is not of the form <c>kind:instance</c>.</summary>
     /// <param name="instance">The filter, or null for none.</param>
     /// <returns><c>InvalidParameters</c> naming <c>instance</c>, or null for none and for a well-formed text.</returns>
-    internal static CommandError? CheckInstance(string? instance) => instance is null || TargetInstanceId.TryParse(instance, out _, out _)
+    internal static CommandError? CheckInstance(string? instance) => instance is null || TargetInstanceId.TryParse(
+        instance, out _, out _)
         ? null
         : new CommandError(CommandErrorCode.InvalidParameters,
             Invariant($"The instance '{StrictParameters.Clip(instance)}' is not of the form kind:instance."), "instance");
 
     /// <summary>The list name of a narrowed paged read, so a cursor belongs to its narrowing.</summary>
     /// <param name="list">The list, for example <c>jobs</c>.</param>
-    /// <param name="key">Every filter value of the read joined by <see cref="ListKey"/>, or null without a filter.</param>
+    /// <param name="key">Every filter value of the read joined by <see cref="ListKey"/>, or null without a
+    /// filter.</param>
     /// <returns><paramref name="list"/>, or <c>{list}.{hash}</c> with the per-process hash of the key.</returns>
-    /// <remarks>The hash keeps the name under the 64 characters of a list name (an instance text alone may have 193); cursors live
-    /// in one process only, and a collision only lets a cursor through whose position and version must still fit.</remarks>
+    /// <remarks>The hash keeps the name under the 64 characters of a list name (an instance text alone may have 193);
+    /// cursors live
+    /// in one process only, and a collision only lets a cursor through whose position and version must still
+    /// fit.</remarks>
     /// <seealso cref="ListKey"/>
     internal static string ListName(string list, string? key) => key is null
         ? list
         : Invariant($"{list}.{StringComparer.Ordinal.GetHashCode(key):x8}");
 
-    /// <summary>The key of a narrowing for <see cref="ListName"/>: the filter values joined with the unit separator U+001F.</summary>
-    /// <param name="parts">The filter values in a fixed order per list; null or empty for a filter that is not set.</param>
+    /// <summary>The key of a narrowing for <see cref="ListName"/>: the filter values joined with the unit separator
+    /// U+001F.</summary>
+    /// <param name="parts">The filter values in a fixed order per list; null or empty for a filter that is not
+    /// set.</param>
     /// <returns>The joined values, or null when no part is set (the read is not narrowed).</returns>
-    /// <remarks>Cost: one string per call, none without a filter. The separator cannot be typed in a filter a page offers, so
+    /// <remarks>Cost: one string per call, none without a filter. The separator cannot be typed in a filter a page
+    /// offers, so
     /// two narrowings differ in their key unless their values are equal.</remarks>
     internal static string? ListKey(params ReadOnlySpan<string?> parts)
     {
@@ -360,7 +379,8 @@ internal static class BaseCommandSet
             : null;
     }
 
-    /// <summary>The filter values of an enum list as one key part: the names joined with commas, in the caller's order.</summary>
+    /// <summary>The filter values of an enum list as one key part: the names joined with commas, in the caller's
+    /// order.</summary>
     /// <typeparam name="TEnum">The enum.</typeparam>
     /// <param name="values">The values, or null.</param>
     /// <returns>The joined names, or null for null and for an empty list.</returns>
@@ -375,7 +395,8 @@ internal static class BaseCommandSet
     /// <param name="instance">The instance text, or null.</param>
     /// <returns>The display name, or null for none and for an instance that ended (or never existed).</returns>
     internal static string? InstanceNameOf(TargetRegistry targets, string? instance) =>
-        instance is not null && TargetInstanceId.TryParse(instance, out TargetInstanceId id, out _) && targets.TryGetFace(id, out InstanceFace? face)
+        instance is not null && TargetInstanceId.TryParse(instance, out TargetInstanceId id, out _) && targets
+            .TryGetFace(id, out InstanceFace? face)
             ? face.Name
             : null;
 
@@ -384,19 +405,24 @@ internal static class BaseCommandSet
     /// <param name="maxLength">The most characters.</param>
     /// <param name="parameter">The parameter name.</param>
     /// <returns>The refusal, or null.</returns>
-    internal static CommandError? CheckLength(string? text, int maxLength, string parameter) => text is null || text.Length <= maxLength
+    internal static CommandError? CheckLength(string? text, int maxLength, string parameter) => text is null || text
+        .Length <= maxLength
         ? null
         : new CommandError(CommandErrorCode.InvalidParameters,
             Invariant($"The parameter {parameter} holds {text.Length} characters; the most is {maxLength}."), parameter);
 
-    /// <summary>The static check of the text filter of a list read: the mode name, and the display bound of the literal modes.</summary>
+    /// <summary>The static check of the text filter of a list read: the mode name, and the display bound of the literal
+    /// modes.</summary>
     /// <param name="text">The filter text, or null for none.</param>
-    /// <param name="match">The mode name (<c>contains</c>, <c>startsWith</c>, <c>endsWith</c>, <c>pattern</c>), or null for
+    /// <param name="match">The mode name (<c>contains</c>, <c>startsWith</c>, <c>endsWith</c>, <c>pattern</c>), or null
+    /// for
     /// Contains.</param>
     /// <returns><c>InvalidParameters</c> naming <c>match</c> with the allowed names, or naming <c>text</c> above
     /// <see cref="TextMatcher.MaxTextLength"/> in a literal mode; null otherwise.</returns>
-    /// <remarks>A pattern is checked in the handler (<see cref="TryFilter"/>): its bound is a live limit, which a static check
-    /// cannot read. The refusal of <c>match</c> uses the words of a refused enum value (<see cref="StrictParameters"/>).</remarks>
+    /// <remarks>A pattern is checked in the handler (<see cref="TryFilter"/>): its bound is a live limit, which a
+    /// static check
+    /// cannot read. The refusal of <c>match</c> uses the words of a refused enum value
+    /// (<see cref="StrictParameters"/>).</remarks>
     internal static CommandError? CheckFilter(string? text, string? match)
     {
         if (!TextMatcher.TryParseMode(match, out TextMatchMode mode))
@@ -414,10 +440,12 @@ internal static class BaseCommandSet
     /// <param name="match">The mode name, or null for Contains.</param>
     /// <param name="patternSize">The live <c>ui.filterPatternSize</c>.</param>
     /// <param name="matcher">The matcher; null when the read has no text filter.</param>
-    /// <param name="error">When the method returns <see langword="false"/>: <c>InvalidParameters</c> naming <c>match</c> for an
+    /// <param name="error">When the method returns <see langword="false"/>: <c>InvalidParameters</c> naming
+    /// <c>match</c> for an
     /// unknown mode, or naming <c>text</c> with the sentence of <see cref="TextMatcher.TryCreate"/>.</param>
     /// <returns><see langword="true"/> when the read may run.</returns>
-    internal static bool TryFilter(string? text, string? match, Limit patternSize, out TextMatcher? matcher, [NotNullWhen(false)] out CommandError? error)
+    internal static bool TryFilter(string? text, string? match, Limit patternSize, out TextMatcher? matcher,
+        [NotNullWhen(false)] out CommandError? error)
     {
         matcher = null;
         error = null;
@@ -442,9 +470,11 @@ internal static class BaseCommandSet
         return true;
     }
 
-    /// <summary>The key part of the filter mode for <see cref="ListKey"/>, so a cursor of one mode is refused in another.</summary>
+    /// <summary>The key part of the filter mode for <see cref="ListKey"/>, so a cursor of one mode is refused in
+    /// another.</summary>
     /// <param name="matcher">The matcher of the read, or null without a text filter.</param>
-    /// <returns>The mode name, or null without a matcher and for Contains (the default, the same key as an omitted mode).</returns>
+    /// <returns>The mode name, or null without a matcher and for Contains (the default, the same key as an omitted
+    /// mode).</returns>
     internal static string? MatchKey(TextMatcher? matcher) => matcher is null || matcher.Mode == TextMatchMode.Contains
         ? null
         : TextMatcher.NameOf(matcher.Mode);

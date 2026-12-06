@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
@@ -37,7 +38,8 @@ internal sealed class SnapshotList<T>
     #region Nested types
 
     /// <summary>
-    /// A snapshot array together with its read-only wrapper. Immutable; thread safety is not applicable. The array is kept
+    /// A snapshot array together with its read-only wrapper. Immutable; thread safety is not applicable. The array is
+    /// kept
     /// only to tell whether the view still belongs to the current snapshot.
     /// </summary>
     private sealed class SnapshotView(T[] items)
@@ -64,13 +66,17 @@ internal sealed class SnapshotList<T>
     internal T[] CurrentSnapshot => _Snapshot;
 
     /// <summary>
-    /// The current snapshot as a read-only list that is not the array. One view object per snapshot: the first call after a
+    /// The current snapshot as a read-only list that is not the array. One view object per snapshot: the first call
+    /// after a
     /// write wraps the new array, every later call returns that same object (no allocation per call).
     /// </summary>
     /// <remarks>
-    /// Why not hand out the array as <c>IReadOnlyList&lt;T&gt;</c>: a caller could cast it back to <c>T[]</c> and overwrite
-    /// elements that every other reader (including the per-frame notify loops) shares. The wrapper exposes no setter and no
-    /// way back to the array. Two threads that miss the cached view at once each build one; both wrap the same array, the
+    /// Why not hand out the array as <c>IReadOnlyList&lt;T&gt;</c>: a caller could cast it back to <c>T[]</c> and
+    /// overwrite
+    /// elements that every other reader (including the per-frame notify loops) shares. The wrapper exposes no setter
+    /// and no
+    /// way back to the array. Two threads that miss the cached view at once each build one; both wrap the same array,
+    /// the
     /// last store wins, and no caller can tell them apart, so no lock is needed.
     /// </remarks>
     internal IReadOnlyList<T> ReadOnlyView

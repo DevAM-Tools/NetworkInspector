@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Plugin names and host requirements at the scan and the load: broken identities, host bounds, and no requirement.</summary>
+/// <summary>Plugin names and host requirements at the scan and the load: broken identities, host bounds, and no
+/// requirement.</summary>
 [ClassDataSource<KindContracts>(Shared = SharedType.PerTestSession)]
 [Category("Slow")] // Slow by design: every test compiles plugin assemblies (Roslyn).
 internal sealed class PluginHostVersionTests(KindContracts contracts)
@@ -27,12 +29,14 @@ internal sealed class PluginHostVersionTests(KindContracts contracts)
         string folder = harness.Folder.FilePath("plugins");
         string badName = VersionedPlugins.Write(folder, "Bad Name", "1.0.0", fileName: "bad-name");
         string tabUi = VersionedPlugins.Write(folder, "Test.TabUi", "1.0.0", "a\tb", fileName: "tab-ui");
-        string longDescription = VersionedPlugins.Write(folder, "Test.LongDescription", "1.0.0", description: new string('x', 1_001), fileName: "long");
+        string longDescription = VersionedPlugins.Write(folder, "Test.LongDescription", "1.0.0", description: new string('x', 1_001),
+            fileName: "long");
         _ = VersionedPlugins.Write(folder, "Test.Same.A", "1.0.0", "Same UI name", "Same description", fileName: "same-a");
         _ = VersionedPlugins.Write(folder, "Test.Same.B", "1.0.0", "Same UI name", "Same description", fileName: "same-b");
 
         PluginLoadReport report = await harness.LoadAsync([folder], extraKinds: [KindContracts.SampleKind()]);
-        PluginRecord Row(string path) => report.Plugins.Single(record => string.Equals(record.Identity.Path, path, StringComparison.OrdinalIgnoreCase));
+        PluginRecord Row(string path) => report.Plugins.Single(record => string.Equals(record.Identity.Path, path,
+            StringComparison.OrdinalIgnoreCase));
 
         await Assert.That(Row(badName).Reason!).Contains("the name 'Bad Name'");
         await Assert.That(Row(tabUi).Reason!).Contains("the UI name");
@@ -61,7 +65,8 @@ internal sealed class PluginHostVersionTests(KindContracts contracts)
         using ScanHarness scanHarness = new("host-version-scan");
 
         PluginScan scan = scanHarness.Scan([folder], [KindContracts.SampleKind()], "Sample Application", _V("1.4.0"));
-        PluginLoadReport report = await harness.LoadAsync([folder], extraKinds: [KindContracts.SampleKind()], applicationName: "Sample Application",
+        PluginLoadReport report = await harness.LoadAsync([folder], extraKinds: [KindContracts.SampleKind()],
+            applicationName: "Sample Application",
             hostVersion: _V("1.4.0"));
 
         await Assert.That(scan.Plugins[0].State).IsEqualTo(PluginState.Skipped);

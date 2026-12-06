@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Licenses;
 
@@ -28,9 +29,11 @@ public sealed class NoEarlyCodeTests : JourneyTest
     }
 }
 
-/// <summary>A plugin's licenses are listed before acceptance without running it, its dependencies under it; a plugin without
+/// <summary>A plugin's licenses are listed before acceptance without running it, its dependencies under it; a plugin
+/// without
 /// inventory shows "not stated" and one Warning.</summary>
-/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks: <see cref="LicenseHooks"/>. The list read
+/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks: <see cref="LicenseHooks"/>.
+/// The list read
 /// before acceptance is the license popup's: no page opens until then, and the popup shows About's list.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with two plugins.
 public sealed class PluginInventoryTests : JourneyTest
@@ -47,7 +50,8 @@ public sealed class PluginInventoryTests : JourneyTest
         ILocator part = Page.Locator("[data-test=license-popup] [data-test=license-list]");
         await Assertions.Expect(part).ToBeVisibleAsync();
 
-        // Under Plugins: the sample plugin, its private library right below it as its dependency, and the plugin without inventory.
+        // Under Plugins: the sample plugin, its private library right below it as its dependency, and the plugin
+        // without inventory.
         ILocator group = LicenseHooks.Group(part, "plugins");
         IReadOnlyList<string> names = await LicenseHooks.NamesAsync(group);
         int pluginAt = names.ToList().IndexOf("Sample plugin");
@@ -105,19 +109,23 @@ public sealed class AcceptEffectTests : JourneyTest
     }
 }
 
-/// <summary>The license popup: Accept as its one button, a list that scrolls to its end, no way past it but Accept (Escape, a click
+/// <summary>The license popup: Accept as its one button, a list that scrolls to its end, no way past it but Accept
+/// (Escape, a click
 /// outside, the rail), acceptance in every window; and its summary line above the entries in About's form.</summary>
-/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks: <see cref="LicenseHooks"/>.</remarks>
+/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks:
+/// <see cref="LicenseHooks"/>.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class LicensePopupTests : JourneyTest
 {
-    /// <summary>Whether an ancestor of the element up to the popup scrolls vertically and holds more than it shows: the person can
+    /// <summary>Whether an ancestor of the element up to the popup scrolls vertically and holds more than it shows: the
+    /// person can
     /// scroll the list to its end.</summary>
     private const string _ScrollsScript = "e => { for (let n = e.parentElement; n; n = n.parentElement) { const s = getComputedStyle(n);"
         + " if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && n.scrollHeight > n.clientHeight) { return true; }"
         + " if (n.dataset.test === 'license-popup') { break; } } return false; }";
 
-    /// <summary>The popup's own text without its entries (title, summary, statement, hash, buttons): what it promises.</summary>
+    /// <summary>The popup's own text without its entries (title, summary, statement, hash, buttons): what it
+    /// promises.</summary>
     private const string _OwnTextScript = "p => [...p.children].filter(c => c.dataset.test !== 'license-list').map(c => c.innerText).join('\\n')";
 
     [Test, Property("Card", "TEST-LICENSE-POPUP")]
@@ -132,7 +140,8 @@ public sealed class LicensePopupTests : JourneyTest
         await Assertions.Expect(accept).ToBeFocusedAsync();
         await ShotAsync(Page, "shell-1280-license-popup");
 
-        // One button, Accept; the popup's own text promises no page before acceptance; the hash: sha256 once, before the short hash.
+        // One button, Accept; the popup's own text promises no page before acceptance; the hash: sha256 once, before
+        // the short hash.
         IReadOnlyList<string> buttons = await popup.EvaluateAsync<string[]>(
             "p => [...p.querySelectorAll('button')].filter(b => !b.closest('[data-test=license-list]')).map(b => b.innerText.trim())");
         string ownText = await popup.EvaluateAsync<string>(_OwnTextScript);
@@ -145,8 +154,10 @@ public sealed class LicensePopupTests : JourneyTest
         await Assertions.Expect(last).ToBeInViewportAsync();
         IPage other = await OpenWindowAsync(sample.Root.AbsoluteUri);
 
-        // Escape, a click outside the popup (on the layer left of it), and a click on About in the rail: the popup stays, no page
-        // opens. The rail lies under the layer, so the click is forced past the actionability check and lands where the rail is.
+        // Escape, a click outside the popup (on the layer left of it), and a click on About in the rail: the popup
+        // stays, no page
+        // opens. The rail lies under the layer, so the click is forced past the actionability check and lands where the
+        // rail is.
         await Page.Keyboard.PressAsync("Escape");
         await Page.Mouse.ClickAsync(8, 450);
         await Shells.Entry(Page, "about").ClickAsync(new() { Force = true });
@@ -191,7 +202,8 @@ public sealed class LicensePopupTests : JourneyTest
             .EvaluateAllAsync<string[]>("all => all.map(e => e.textContent.trim())");
         (int Entries, IReadOnlyList<(string License, int Count)> Counts) parsed = _Parse(summary);
 
-        // The entries in About's form: the heading row of the table, and per entry a line of name, version, license, holder, and link.
+        // The entries in About's form: the heading row of the table, and per entry a line of name, version, license,
+        // holder, and link.
         await Assertions.Expect(popup.Locator("[data-test=license-headrow]")).ToBeVisibleAsync();
         string[] headings = await popup.Locator("[data-test=license-headrow] [role=columnheader]").EvaluateAllAsync<string[]>(
             "all => all.map(h => h.innerText.trim()).filter(t => t.length > 0)");
@@ -219,8 +231,10 @@ public sealed class LicensePopupTests : JourneyTest
         await Assert.That(parsed.Entries).IsEqualTo(entries).Because(summary);
         await Assert.That(parsed.Counts.Count).IsGreaterThan(0).Because(summary);
         await Assert.That(parsed.Counts[0].License).IsEqualTo("MIT").Because(summary);
-        await Assert.That(parsed.Counts[0].Count).IsEqualTo(licenses.Count(static license => license == "MIT")).Because(summary);
-        await Assert.That(parsed.Counts.Zip(parsed.Counts.Skip(1)).All(static pair => pair.First.Count >= pair.Second.Count)).IsTrue().Because(summary);
+        await Assert.That(parsed.Counts[0].Count).IsEqualTo(licenses.Count(static license => license == "MIT")).Because(
+            summary);
+        await Assert.That(parsed.Counts.Zip(parsed.Counts.Skip(1)).All(static pair => pair.First.Count >= pair.Second
+            .Count)).IsTrue().Because(summary);
         await Assert.That(headings).IsEquivalentTo(["Name", "Version", "License", "Copyright holder", "Link"], CollectionOrdering.Matching);
         await Assert.That(withoutFields).IsEqualTo(0);
         await Assert.That(holder.Trim()).IsEqualTo(expectedHolder);
@@ -229,10 +243,12 @@ public sealed class LicensePopupTests : JourneyTest
         await Assert.That(popupFits).IsTrue();
     }
 
-    /// <summary>Reads the summary line <c>{n} entries · {license} {count} · …</c>: the number of entries and each license with its
+    /// <summary>Reads the summary line <c>{n} entries · {license} {count} · …</c>: the number of entries and each
+    /// license with its
     /// count in the order shown; a closing <c>…</c> (more licenses than shown) is left out.</summary>
     /// <param name="summary">The line.</param>
-    /// <returns>The number of entries (-1 when the first part is no count of entries) and the licenses with their counts.</returns>
+    /// <returns>The number of entries (-1 when the first part is no count of entries) and the licenses with their
+    /// counts.</returns>
     private static (int Entries, IReadOnlyList<(string License, int Count)> Counts) _Parse(string summary)
     {
         string[] parts = summary.Split(" · ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -245,7 +261,8 @@ public sealed class LicensePopupTests : JourneyTest
         {
             // The count is the last word: a license expression may hold spaces (MIT OR Apache-2.0).
             int space = part.LastIndexOf(' ');
-            if (space > 0 && int.TryParse(part.AsSpan(space + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
+            if (space > 0 && int.TryParse(part.AsSpan(space + 1), NumberStyles.Integer, CultureInfo.InvariantCulture,
+                out int count))
             {
                 counts.Add((part[..space], count));
             }
@@ -259,9 +276,11 @@ public sealed class LicensePopupTests : JourneyTest
     }
 }
 
-/// <summary>The components on About group the inventory and open each entry in place; after acceptance About lists what the license
+/// <summary>The components on About group the inventory and open each entry in place; after acceptance About lists what
+/// the license
 /// popup listed before it.</summary>
-/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks: <see cref="LicenseHooks"/>.</remarks>
+/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks:
+/// <see cref="LicenseHooks"/>.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class LicensesPageTests : JourneyTest
 {
@@ -288,7 +307,8 @@ public sealed class LicensesPageTests : JourneyTest
         IReadOnlyList<string> plugins = await LicenseHooks.NamesAsync(LicenseHooks.Group(part, "plugins"));
         int pluginAt = plugins.ToList().IndexOf("Sample plugin");
 
-        // Avalonia among the components (the desktop package ships it) opens in place: its holder and its MIT text wrapped to the width.
+        // Avalonia among the components (the desktop package ships it) opens in place: its holder and its MIT text
+        // wrapped to the width.
         ILocator avalonia = LicenseHooks.AvaloniaMit(Page, LicenseHooks.Group(part, "components"));
         await LicenseHooks.OpenAsync(avalonia);
         string holder = await avalonia.Locator("[data-field=holder]").InnerTextAsync();
@@ -310,20 +330,25 @@ public sealed class LicensesPageTests : JourneyTest
     }
 }
 
-/// <summary>The component filter on About and the address <c>licenses</c>, which opens About at its components.</summary>
-/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks: <see cref="LicenseHooks"/>.</remarks>
+/// <summary>The component filter on About and the address <c>licenses</c>, which opens About at its
+/// components.</summary>
+/// <remarks>Host effect: Contained (the sample in the test process, headless Edge). Hooks:
+/// <see cref="LicenseHooks"/>.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class LicenseComponentsTests : JourneyTest
 {
-    /// <summary>A component whose name holds <c>mit</c> under another license: the filter <c>mit</c> must find it by its name.</summary>
-    private static readonly NetworkInspector.Licensing.LicenseEntry _Summit = new(NetworkInspector.Licensing.LicenseEntryKind.Component,
+    /// <summary>A component whose name holds <c>mit</c> under another license: the filter <c>mit</c> must find it by
+    /// its name.</summary>
+    private static readonly NetworkInspector.Licensing.LicenseEntry _Summit = new(NetworkInspector.Licensing
+        .LicenseEntryKind.Component,
         "Summit.Tools", "2.1.0", "Apache-2.0", "Copyright (c) Peak Works", "Apache License text.", "https://example.org/summit", null);
 
     [Test, Property("Card", "TEST-LICENSE-COMPONENTS-NARROW")]
     public async Task FilterCountsNoMatchClearsAndMatchesByLicenseAndName()
     {
         await using UiSample sample = await UiSample.StartAsync(static builder =>
-            builder.Core.ApplicationInventory = static () => LicenseHooks.Stream(LicenseHooks.SampleInventoryWith(_Summit)));
+            builder.Core.ApplicationInventory = static () => LicenseHooks.Stream(LicenseHooks.SampleInventoryWith(
+                _Summit)));
         await sample.AcceptLicensesAsync();
         IReadOnlyList<JsonElement> inventory = await LicenseHooks.ReadEntriesAsync(sample);
         // A name none of whose entries matches mit: it must leave the list under that filter.
@@ -416,7 +441,8 @@ public sealed class LicenseComponentsTests : JourneyTest
 
 /// <summary>A damaged inventory disables Accept with its reason and refuses an agent's acceptance.</summary>
 [Category("Slow")] // Slow by design: a browser and a test application process.
-[ParallelLimiter<ProcessTestLimit>] // Process test: the broken inventory is embedded in another application's executable.
+// Process test: the broken inventory is embedded in another application's executable.
+[ParallelLimiter<ProcessTestLimit>]
 public sealed class BrokenInventoryTests : JourneyTest
 {
     [Test, Property("Card", "TEST-LICENSE-INVENTORY-BROKEN")]
@@ -429,15 +455,18 @@ public sealed class BrokenInventoryTests : JourneyTest
         ILocator accept = Page.Locator("[data-test=license-accept]");
         string? disabled = await accept.GetAttributeAsync("aria-disabled");
         string? tip = await accept.GetAttributeAsync("data-tip");
-        // aria-disabled keeps the button focusable with its reason; a click (forced past the actionability check) does nothing.
+        // aria-disabled keeps the button focusable with its reason; a click (forced past the actionability check) does
+        // nothing.
         await accept.ClickAsync(new() { Force = true });
         bool stillAsks = await Page.Locator("[data-test=license-popup]").IsVisibleAsync();
 
         using JsonDocument read = JsonDocument.Parse(await Shells.RunAsync(app, "license.read"));
         string hash = read.RootElement.GetProperty("hash").GetString()!;
-        using JsonDocument refused = await app.PostCommandAsync("license.accept", JsonSerializer.Serialize(new Dictionary<string, string> { ["hash"] = hash }));
+        using JsonDocument refused = await app.PostCommandAsync("license.accept", JsonSerializer.Serialize(new Dictionary<string,
+            string> { ["hash"] = hash }));
 
-        // The Messages list opens only after acceptance, which a broken inventory prevents: its one Error is read from the log file
+        // The Messages list opens only after acceptance, which a broken inventory prevents: its one Error is read from
+        // the log file
         // the hub writes every message to.
         IReadOnlyList<string> errors = await _ErrorLinesAsync(Path.Combine(app.SettingsPath, "logs"), problem);
 
@@ -451,7 +480,8 @@ public sealed class BrokenInventoryTests : JourneyTest
         await Assert.That(refused.RootElement.GetProperty("error").GetProperty("code").GetString()).IsEqualTo("InvalidState");
     }
 
-    /// <summary>The log lines that hold <paramref name="text"/>; waits (bounded, 10 s) until at least one was written.</summary>
+    /// <summary>The log lines that hold <paramref name="text"/>; waits (bounded, 10 s) until at least one was
+    /// written.</summary>
     /// <param name="folder">The log folder.</param>
     /// <param name="text">The text.</param>
     /// <returns>The lines.</returns>
@@ -461,9 +491,12 @@ public sealed class BrokenInventoryTests : JourneyTest
         while (true)
         {
             List<string> lines = [];
-            foreach (string file in Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.log", SearchOption.AllDirectories) : [])
+            foreach (string file in Directory.Exists(folder)
+                ? Directory.EnumerateFiles(folder, "*.log", SearchOption.AllDirectories)
+                : [])
             {
-                using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare
+                    .Delete);
                 using StreamReader reader = new(stream, Encoding.UTF8);
                 while (await reader.ReadLineAsync() is { } line)
                 {

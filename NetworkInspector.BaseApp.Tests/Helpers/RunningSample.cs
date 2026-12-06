@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
@@ -13,10 +14,15 @@ internal sealed record ProcessResult(int ExitCode, string Output, string Error);
 /// <param name="Folders">The copy of each named folder.</param>
 internal sealed record TestPluginCopy(string Set, IReadOnlyDictionary<string, string> Folders);
 
-/// <summary>One started sample process with its own settings folder; disposing stops it and deletes the folder.</summary>
-/// <remarks>Not thread-safe; one per test. Slow (a process): tests that use it carry the slow marker. Names no type of a
-/// NetworkInspector assembly: it starts the sample as a process and reads text (it is compiled into the UI test project too).
-/// Sync: the token line starts with the constants of WebMessages (<c>Access token: </c>, <c>Access token rotated: </c>).</remarks>
+/// <summary>One started sample process with its own settings folder; disposing stops it and deletes the
+/// folder.</summary>
+/// <remarks>Not thread-safe; one per test. Slow (a process): tests that use it carry the slow marker. Names no type of
+/// a
+/// NetworkInspector assembly: it starts the sample as a process and reads text (it is compiled into the UI test project
+/// too).
+/// Sync: the token line starts with the constants of WebMessages (<c>Access token: </c>,
+/// <c>Access token rotated: </c>).
+/// </remarks>
 internal sealed class RunningSample : ISampleRun
 {
     #region State
@@ -117,7 +123,8 @@ internal sealed class RunningSample : ISampleRun
     /// <summary>A client with base address <see cref="Root"/> that sends the bearer token once it is known.</summary>
     public HttpClient Http { get; private set; }
 
-    /// <summary>Closes the open connections of <see cref="Http"/> (a fresh client takes its place), so the application lists no
+    /// <summary>Closes the open connections of <see cref="Http"/> (a fresh client takes its place), so the application
+    /// lists no
     /// agent connection of the harness. Not thread-safe: call it while no request of this helper runs.</summary>
     public void CloseConnections()
     {
@@ -139,12 +146,14 @@ internal sealed class RunningSample : ISampleRun
     /// <returns>The path.</returns>
     internal static string AppPath(string pathKey)
     {
-        string dll = typeof(RunningSample).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+        string dll = typeof(RunningSample).Assembly.GetCustomAttributes(
+            typeof(System.Reflection.AssemblyMetadataAttribute), false)
             .Cast<System.Reflection.AssemblyMetadataAttribute>().First(attribute => attribute.Key == pathKey).Value!;
         return Path.ChangeExtension(Path.GetFullPath(dll), OperatingSystem.IsWindows() ? ".exe" : null);
     }
 
-    /// <summary>Copies the named plugin folders of the build (<c>TestPlugins/&lt;name&gt;</c>) into one new temporary folder each, so a
+    /// <summary>Copies the named plugin folders of the build (<c>TestPlugins/&lt;name&gt;</c>) into one new temporary
+    /// folder each, so a
     /// test owns its copy (a plugin may write next to its assembly), and returns the <c>--set</c> text that points
     /// <c>plugins.paths</c> at exactly those folders.</summary>
     /// <param name="names">The folder names, for example <c>Marker</c>, <c>SamplePlugin</c>.</param>
@@ -172,7 +181,8 @@ internal sealed class RunningSample : ISampleRun
         return new TestPluginCopy("plugins.paths=" + JsonSerializer.Serialize(folders.Values.ToArray()), folders);
     }
 
-    /// <summary>Starts the sample with <paramref name="arguments"/> plus <c>--settings-path</c> and <c>--no-browser</c>; returns once the
+    /// <summary>Starts the sample with <paramref name="arguments"/> plus <c>--settings-path</c> and
+    /// <c>--no-browser</c>; returns once the
     /// address line was read (bounded wait, 30 s).</summary>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The running sample.</returns>
@@ -185,17 +195,21 @@ internal sealed class RunningSample : ISampleRun
     /// <param name="environment">Extra environment variables.</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The running application.</returns>
-    public static Task<RunningSample> StartAppAsync(string pathKey, IReadOnlyList<KeyValuePair<string, string>> environment,
-        params string[] arguments) => _StartAsync(TestRunTemp.CreateFolder("ni-app-").FullName, arguments, pathKey, environment);
+    public static Task<RunningSample> StartAppAsync(string pathKey, IReadOnlyList<KeyValuePair<string,
+        string>> environment,
+        params string[] arguments) => _StartAsync(TestRunTemp.CreateFolder("ni-app-").FullName, arguments, pathKey,
+            environment);
 
-    /// <summary>As <see cref="StartAppAsync"/>, with the child's working directory set, so a test can prove the application writes
+    /// <summary>As <see cref="StartAppAsync"/>, with the child's working directory set, so a test can prove the
+    /// application writes
     /// nothing there.</summary>
     /// <param name="pathKey">The metadata key of the apphost path.</param>
     /// <param name="environment">Extra environment variables.</param>
     /// <param name="workingDirectory">The working directory of the child.</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The running application.</returns>
-    public static Task<RunningSample> StartAppInAsync(string pathKey, IReadOnlyList<KeyValuePair<string, string>> environment,
+    public static Task<RunningSample> StartAppInAsync(string pathKey, IReadOnlyList<KeyValuePair<string,
+        string>> environment,
         string workingDirectory, params string[] arguments) =>
         _StartAsync(TestRunTemp.CreateFolder("ni-app-").FullName, arguments, pathKey, environment, workingDirectory);
 
@@ -203,10 +217,12 @@ internal sealed class RunningSample : ISampleRun
     /// <param name="environment">Extra environment variables.</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The running sample.</returns>
-    public static Task<RunningSample> StartSampleAsync(IReadOnlyList<KeyValuePair<string, string>> environment, params string[] arguments) =>
+    public static Task<RunningSample> StartSampleAsync(IReadOnlyList<KeyValuePair<string, string>> environment,
+        params string[] arguments) =>
         StartAppAsync("SampleApplicationPath", environment, arguments);
 
-    /// <summary>Starts the sample on a folder the caller owns (the sample never deletes it); otherwise as <see cref="StartAsync"/>.</summary>
+    /// <summary>Starts the sample on a folder the caller owns (the sample never deletes it); otherwise as
+    /// <see cref="StartAsync"/>.</summary>
     /// <param name="folder">The settings folder.</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The running sample.</returns>
@@ -227,9 +243,11 @@ internal sealed class RunningSample : ISampleRun
     private static async Task<RunningSample> _StartAsync(string folder, string[] arguments, string pathKey = "SampleApplicationPath",
         IReadOnlyList<KeyValuePair<string, string>>? environment = null, string? workingDirectory = null)
     {
-        // Every instance prefers a free port of its own (kept for its restarts): with the default port, a page of an ended instance
+        // Every instance prefers a free port of its own (kept for its restarts): with the default port, a page of an
+        // ended instance
         // reconnects to the next instance on that port and reloads, which aborts the next navigation of another test.
-        if (!arguments.Contains("--port") && !arguments.Any(static argument => argument.StartsWith("app.port=", StringComparison.Ordinal)))
+        if (!arguments.Contains("--port") && !arguments.Any(static argument => argument.StartsWith("app.port=", StringComparison
+            .Ordinal)))
         {
             arguments = [.. arguments, "--port", _FreePort()];
         }
@@ -254,7 +272,8 @@ internal sealed class RunningSample : ISampleRun
         process.BeginErrorReadLine();
         process.StandardInput.Close();
         Task exited = process.WaitForExitAsync();
-        Task first = await Task.WhenAny(sample._Address.Task, exited, Task.Delay(TimeSpan.FromSeconds(30))).ConfigureAwait(false);
+        Task first = await Task.WhenAny(sample._Address.Task, exited, Task.Delay(TimeSpan.FromSeconds(30)))
+            .ConfigureAwait(false);
         if (first != sample._Address.Task)
         {
             string text = Invariant($"The sample did not print its address. Output: {sample.StandardOutput} Error: {sample.StandardError}");
@@ -296,7 +315,8 @@ internal sealed class RunningSample : ISampleRun
     /// <param name="withBrowserOption">Whether to add <c>--no-browser</c>.</param>
     /// <param name="pathKey">The metadata key of the apphost path.</param>
     /// <returns>The start info.</returns>
-    private static ProcessStartInfo _StartInfo(string folder, string[] arguments, bool withBrowserOption, string pathKey = "SampleApplicationPath")
+    private static ProcessStartInfo _StartInfo(string folder, string[] arguments, bool withBrowserOption,
+        string pathKey = "SampleApplicationPath")
     {
         ProcessStartInfo start = new(AppPath(pathKey))
         {
@@ -307,7 +327,8 @@ internal sealed class RunningSample : ISampleRun
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
 
-            // Its own hidden console and process group: the stop signal (Ctrl+Break, StopSignal) can target this child's group alone and
+            // Its own hidden console and process group: the stop signal (Ctrl+Break, StopSignal) can target this
+            // child's group alone and
             // reaches no other process of the test run.
             CreateNoWindow = true,
         };
@@ -345,7 +366,8 @@ internal sealed class RunningSample : ISampleRun
         lock (_Lock)
         {
             _ = _Output.AppendLine(line);
-            if (line.StartsWith(_TokenLine, StringComparison.Ordinal) || line.StartsWith(_RotatedLine, StringComparison.Ordinal))
+            if (line.StartsWith(_TokenLine, StringComparison.Ordinal) || line.StartsWith(_RotatedLine, StringComparison
+                .Ordinal))
             {
                 value = line[(line.IndexOf(':', StringComparison.Ordinal) + 2)..];
                 _Token = value;
@@ -422,7 +444,8 @@ internal sealed class RunningSample : ISampleRun
         return _Process.ExitCode;
     }
 
-    /// <summary>Ends this process with <c>app.exit?confirm=true</c> and starts a new one on the same folder with the same arguments.</summary>
+    /// <summary>Ends this process with <c>app.exit?confirm=true</c> and starts a new one on the same folder with the
+    /// same arguments.</summary>
     /// <returns>The new sample, which owns the folder.</returns>
     public async Task<RunningSample> RestartAsync()
     {
@@ -432,7 +455,8 @@ internal sealed class RunningSample : ISampleRun
         return await _StartAsync(SettingsPath, _Arguments).ConfigureAwait(false);
     }
 
-    /// <summary>Runs one command-line call of the same executable to the end, arguments plus <c>--settings-path</c> of this run.</summary>
+    /// <summary>Runs one command-line call of the same executable to the end, arguments plus <c>--settings-path</c> of
+    /// this run.</summary>
     /// <param name="standardInput">Piped to standard input, or null (closed).</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The result.</returns>
@@ -444,7 +468,8 @@ internal sealed class RunningSample : ISampleRun
     /// <param name="environment">The variables.</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The result.</returns>
-    public Task<ProcessResult> RunVerbWithEnvironmentAsync(string? standardInput, IReadOnlyList<KeyValuePair<string, string>> environment,
+    public Task<ProcessResult> RunVerbWithEnvironmentAsync(string? standardInput, IReadOnlyList<KeyValuePair<string,
+        string>> environment,
         params string[] arguments) => RunToEndAsync(SettingsPath, standardInput, environment, arguments);
 
     /// <summary>Runs the sample to the end on a folder.</summary>
@@ -453,10 +478,12 @@ internal sealed class RunningSample : ISampleRun
     /// <param name="environment">Extra variables.</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The result.</returns>
-    internal static async Task<ProcessResult> RunToEndAsync(string folder, string? standardInput, IReadOnlyList<KeyValuePair<string, string>> environment,
+    internal static async Task<ProcessResult> RunToEndAsync(string folder, string? standardInput,
+        IReadOnlyList<KeyValuePair<string, string>> environment,
         params string[] arguments)
     {
-        // A start that should fail gets --no-browser too: if a regression lets it succeed, the browser would open in the person's
+        // A start that should fail gets --no-browser too: if a regression lets it succeed, the browser would open in
+        // the person's
         // own browser, which is no child of the run, so the run guard would not see it.
         ProcessStartInfo start = _StartInfo(folder, arguments, withBrowserOption: IsStart(arguments));
         foreach (KeyValuePair<string, string> variable in environment)
@@ -474,13 +501,16 @@ internal sealed class RunningSample : ISampleRun
 
         process.StandardInput.Close();
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(false);
-        return new ProcessResult(process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
+        return new ProcessResult(process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(
+            false));
     }
 
-    /// <summary>Waits until every plugin of this process settled (<c>app.status</c> field <c>plugins.settled</c>); bounded, 20 s.</summary>
+    /// <summary>Waits until every plugin of this process settled (<c>app.status</c> field <c>plugins.settled</c>);
+    /// bounded, 20 s.</summary>
     /// <returns>A task.</returns>
     /// <exception cref="TimeoutException">The plugins did not settle within 20 s.</exception>
-    /// <remarks>Polls: a process that starts on accepted licenses loads its plugins after its port answers, and REST offers no
+    /// <remarks>Polls: a process that starts on accepted licenses loads its plugins after its port answers, and REST
+    /// offers no
     /// change event a test could wait on.</remarks>
     public async Task WaitPluginsSettledAsync()
     {
@@ -490,7 +520,8 @@ internal sealed class RunningSample : ISampleRun
             using JsonDocument status = await PostCommandAsync("app.status", "{}").ConfigureAwait(false);
             ThrowUnlessOk(status);
             bool settled = status.RootElement.GetProperty("result").GetProperty("fields").EnumerateArray()
-                .Any(static field => field.GetProperty("name").GetString() == "plugins.settled" && field.GetProperty("value").ValueKind == JsonValueKind.True);
+                .Any(static field => field.GetProperty("name").GetString() == "plugins.settled" && field.GetProperty("value").ValueKind
+                    == JsonValueKind.True);
             if (settled)
             {
                 return;
@@ -509,7 +540,8 @@ internal sealed class RunningSample : ISampleRun
     {
         using JsonDocument read = await PostCommandAsync("license.read", "{}").ConfigureAwait(false);
         string hash = read.RootElement.GetProperty("result").GetProperty("hash").GetString()!;
-        using JsonDocument accepted = await PostCommandAsync("license.accept", JsonSerializer.Serialize(new Dictionary<string, string> { ["hash"] = hash }))
+        using JsonDocument accepted = await PostCommandAsync("license.accept", JsonSerializer.Serialize(new Dictionary<string,
+            string> { ["hash"] = hash }))
             .ConfigureAwait(false);
         if (!accepted.RootElement.GetProperty("ok").GetBoolean())
         {
@@ -517,7 +549,8 @@ internal sealed class RunningSample : ISampleRun
         }
     }
 
-    /// <summary>POSTs <paramref name="json"/> to <c>/api/commands/{name}?{query}</c>; returns the answer body.</summary>
+    /// <summary>POSTs <paramref name="json"/> to <c>/api/commands/{name}?{query}</c>; returns the answer
+    /// body.</summary>
     /// <param name="name">The command.</param>
     /// <param name="json">The parameters.</param>
     /// <param name="query">The query, or null.</param>
@@ -528,12 +561,14 @@ internal sealed class RunningSample : ISampleRun
             ? Invariant($"api/commands/{name}")
             : Invariant($"api/commands/{name}?{query}");
         using StringContent content = new(json, Encoding.UTF8, "application/json");
-        using HttpResponseMessage response = await Http.PostAsync(new Uri(path, UriKind.Relative), content).ConfigureAwait(false);
+        using HttpResponseMessage response = await Http.PostAsync(new Uri(path, UriKind.Relative), content)
+            .ConfigureAwait(false);
         string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         return JsonDocument.Parse(body.Length == 0 ? "{}" : body);
     }
 
-    /// <summary>Runs <c>settings.set</c> and <c>settings.apply</c> of one key; throws with the answer when either is refused.</summary>
+    /// <summary>Runs <c>settings.set</c> and <c>settings.apply</c> of one key; throws with the answer when either is
+    /// refused.</summary>
     /// <param name="key">The key.</param>
     /// <param name="value">The value text.</param>
     /// <param name="scope"><c>profile</c> or <c>application</c>.</param>
@@ -541,7 +576,8 @@ internal sealed class RunningSample : ISampleRun
     public async Task SetSettingAsync(string key, string value, string scope = "profile")
     {
         using JsonDocument set = await PostCommandAsync("settings.set",
-            JsonSerializer.Serialize(new Dictionary<string, string> { ["scope"] = scope, ["key"] = key, ["value"] = value })).ConfigureAwait(false);
+            JsonSerializer.Serialize(new Dictionary<string, string> { ["scope"] = scope, ["key"] = key, ["value"] = value }))
+                .ConfigureAwait(false);
         ThrowUnlessOk(set);
         using JsonDocument applied = await PostCommandAsync("settings.apply",
             JsonSerializer.Serialize(new Dictionary<string, string> { ["scope"] = scope })).ConfigureAwait(false);
@@ -574,7 +610,8 @@ internal sealed class RunningSample : ISampleRun
 
     #region End
 
-    /// <summary>Stops the process (app.exit; a kill when it is refused or after 10 s) and deletes the folder it owns.</summary>
+    /// <summary>Stops the process (app.exit; a kill when it is refused or after 10 s) and deletes the folder it
+    /// owns.</summary>
     /// <returns>A task.</returns>
     public async ValueTask DisposeAsync()
     {
@@ -591,7 +628,10 @@ internal sealed class RunningSample : ISampleRun
 
                 _ = await WaitForExitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is HttpRequestException or TimeoutException or InvalidOperationException or JsonException)
+            catch (Exception exception) when (exception is HttpRequestException
+                or TimeoutException
+                or InvalidOperationException
+                or JsonException)
             {
                 _Process.Kill(entireProcessTree: true);
             }
@@ -617,7 +657,8 @@ internal sealed class RunningSample : ISampleRun
     private sealed class TokenHandler(RunningSample sample) : DelegatingHandler(new HttpClientHandler())
     {
         /// <inheritdoc/>
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
         {
             if (sample.Token is { } token)
             {

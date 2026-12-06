@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
 /// <summary>
-/// The block prefetch is a hint that must stay inside the file: <see cref="DataBackend.PrefetchLength"/> bounds it by the
+/// The block prefetch is a hint that must stay inside the file: <see cref="DataBackend.PrefetchLength"/> bounds it by
+/// the
 /// end bound, the file end, and <see cref="CachePrefetch.MaxBytes"/>, and <see cref="DataBackend.PrefetchBlock"/> never
 /// throws or touches memory outside the data (a touch load past a mapped view is an access violation on ARM64).
 /// </summary>
@@ -73,7 +75,8 @@ internal sealed class DataBackendPrefetchTests
                     }
                     catch (Exception exception)
                     {
-                        failures.Add(Invariant($"{(backend.IsInMemory ? "memory" : "mapped")} offset {offset} bound {bound}: {exception.GetType().Name}"));
+                        failures.Add(Invariant(
+                            $"{(backend.IsInMemory ? "memory" : "mapped")} offset {offset} bound {bound}: {exception.GetType().Name}"));
                     }
                 }
             }
@@ -113,7 +116,8 @@ internal sealed class DataBackendPrefetchTests
             }
         }
 
-        await Assert.That(data).IsEquivalentTo(new byte[] { 1, 2, 3, 4 }, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(data).IsEquivalentTo(new byte[] { 1, 2, 3, 4 }, TUnit.Assertions.Enums.CollectionOrdering
+            .Matching);
     }
 
     [Test]

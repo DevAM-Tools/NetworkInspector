@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -412,7 +413,8 @@ internal sealed class ParseContextDispatchTests
         /// <summary>The <see cref="ProtocolId"/> received via <c>context.SelfProtocolId</c> on last parse.</summary>
         public ProtocolId ReceivedSelfProtocolId { get; private set; } = ProtocolId.Invalid;
 
-        /// <summary>The <see cref="ProtocolId"/> received via <c>context.Dispatch.CallerProtocolId</c> on last parse.</summary>
+        /// <summary>The <see cref="ProtocolId"/> received via <c>context.Dispatch.CallerProtocolId</c> on last
+        /// parse.</summary>
         public ProtocolId ReceivedCallerProtocolId { get; private set; } = ProtocolId.Invalid;
 
         /// <summary>Whether <c>context.Dispatch.HasDispatch</c> was true on last parse.</summary>

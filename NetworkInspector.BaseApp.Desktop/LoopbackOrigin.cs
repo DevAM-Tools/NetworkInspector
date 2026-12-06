@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
 /// <summary>The application's own address as an origin: http, a loopback host, one port.</summary>
-/// <remarks>Both host names the loopback guard of the web package accepts count as the same origin. Immutable; thread-safe.
-/// Sync: the host guard of NetworkInspector.BaseApp (accepted Host values 127.0.0.1:&lt;port&gt; and localhost:&lt;port&gt;).</remarks>
+/// <remarks>Both host names the loopback guard of the web package accepts count as the same origin. Immutable;
+/// thread-safe.
+/// Sync: the host guard of NetworkInspector.BaseApp (accepted Host values 127.0.0.1:&lt;port&gt; and
+/// localhost:&lt;port&gt;).
+/// </remarks>
 /// <param name="Port">The port of the application's address; 0 (the default) matches nothing.</param>
 internal readonly record struct LoopbackOrigin(int Port)
 {

@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CoreField = NetworkInspector.Core.Fields.Field;
 
 namespace NetworkInspector.Exporters.Tests.Text;
 
 /// <summary>
-/// The Text export writes display lines: a set custom text is the whole line (never prefixed with the UI name), a field without a
-/// value shows its UI name, every other field shows UI name, <c>": "</c>, and the value's default string (upper-case hex for bytes).
-/// The lines equal <c>Field.ToString()</c>, the same in the tree and the flat shapes, and a switched-off text or representation
+/// The Text export writes display lines: a set custom text is the whole line (never prefixed with the UI name), a field
+/// without a
+/// value shows its UI name, every other field shows UI name, <c>": "</c>, and the value's default string (upper-case
+/// hex for bytes).
+/// The lines equal <c>Field.ToString()</c>, the same in the tree and the flat shapes, and a switched-off text or
+/// representation
 /// is left out of the line.
 /// </summary>
 internal sealed class TextDisplayLineTests
@@ -22,10 +26,12 @@ internal sealed class TextDisplayLineTests
     /// <returns>The lines of the output.</returns>
     /// <exception cref="InvalidOperationException">The exporter refused the packet.</exception>
     private static string[] _Export(
-        Packet packet, ExportContent? content = null, TextDetailLevel level = TextDetailLevel.Full, int maxTextLength = 256)
+        Packet packet, ExportContent? content = null, TextDetailLevel level = TextDetailLevel.Full, int maxTextLength =
+            256)
     {
         using MemoryStream stream = new();
-        TextExporter.Builder builder = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(level).WithMaxTextLength(maxTextLength);
+        TextExporter.Builder builder = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(level)
+            .WithMaxTextLength(maxTextLength);
         if (content is not null)
         {
             builder = builder.WithContent(content);
@@ -44,7 +50,8 @@ internal sealed class TextDisplayLineTests
         return Encoding.UTF8.GetString(stream.ToArray()).Split('\n');
     }
 
-    /// <summary>The expected tree lines of a packet: indentation, then <c>Field.ToString()</c>, for every field in depth-first order.</summary>
+    /// <summary>The expected tree lines of a packet: indentation, then <c>Field.ToString()</c>, for every field in
+    /// depth-first order.</summary>
     /// <param name="packet">The packet.</param>
     /// <returns>One line per field.</returns>
     private static List<string> _FieldLines(Packet packet)
@@ -71,7 +78,8 @@ internal sealed class TextDisplayLineTests
 
     #region The rule in the tree
 
-    /// <summary>Proves that a TCP SYN with an MSS option shows the option's custom text once as the whole line, without the field label before it.</summary>
+    /// <summary>Proves that a TCP SYN with an MSS option shows the option's custom text once as the whole line, without
+    /// the field label before it.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ATcpSynWithAnMssOptionShowsTheCustomTextOnceAndWithoutAPrefix()
@@ -80,12 +88,14 @@ internal sealed class TextDisplayLineTests
 
         string[] lines = _Export(packet);
 
-        // The text of the option is the whole line: "Maximum Segment Size: 1460 bytes" once, not after a second prefix with the label.
+        // The text of the option is the whole line: "Maximum Segment Size: 1460 bytes" once, not after a second prefix
+        // with the label.
         await Assert.That(lines.Count(static line => line.Trim() == "Maximum Segment Size: 1460 bytes")).IsEqualTo(1);
         await Assert.That(lines.Any(static line => line.Contains("Maximum Segment Size: Maximum Segment Size", StringComparison.Ordinal))).IsFalse();
     }
 
-    /// <summary>Proves that a protocol layer's line is its custom text alone, not prefixed with the layer's UI name.</summary>
+    /// <summary>Proves that a protocol layer's line is its custom text alone, not prefixed with the layer's UI
+    /// name.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AProtocolLayerShowsItsCustomTextAloneAsItsLine()
@@ -98,12 +108,14 @@ internal sealed class TextDisplayLineTests
         await Assert.That(lines.Any(static line => line.StartsWith("Ethernet: ", StringComparison.Ordinal))).IsFalse();
     }
 
-    /// <summary>Proves that every tree line of a real packet equals the default string of its field, with no line dropped or added.</summary>
+    /// <summary>Proves that every tree line of a real packet equals the default string of its field, with no line
+    /// dropped or added.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task EveryLineOfARealPacketEqualsTheDefaultStringOfItsField()
     {
-        // The exporter and Core state the same rule; this compares them on every field of a real packet, at the unlimited text
+        // The exporter and Core state the same rule; this compares them on every field of a real packet, at the
+        // unlimited text
         // length, so a drift of either side fails here. Bytes fields are in the list at the Full level.
         foreach (Packet packet in new[]
         {
@@ -114,7 +126,8 @@ internal sealed class TextDisplayLineTests
             List<string> expected = _FieldLines(packet);
             string[] lines = _Export(packet, maxTextLength: 0);
 
-            // Skip the "Packet N  [timestamp]" header; the lines of the tree follow up to the blank separator line. The whole range is
+            // Skip the "Packet N  [timestamp]" header; the lines of the tree follow up to the blank separator line. The
+            // whole range is
             // compared, so a line that the export drops or adds fails the count, not only a different text.
             int end = Array.IndexOf(lines, string.Empty, 1);
             string[] tree = lines[1..end];
@@ -123,7 +136,8 @@ internal sealed class TextDisplayLineTests
         }
     }
 
-    /// <summary>Proves that each probe field shows the line of the display rule at every detail level that lists it; the level only selects lines.</summary>
+    /// <summary>Proves that each probe field shows the line of the display rule at every detail level that lists it;
+    /// the level only selects lines.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheProbeFieldsShowTheLineOfTheRuleAtEveryDetailLevelThatListsThem()
@@ -146,7 +160,8 @@ internal sealed class TextDisplayLineTests
         await Assert.That(full).Contains("  Raw: 0A FF 00");
         await Assert.That(full).Contains("  Nine: nine");
 
-        // The detail level selects lines, it never changes one: Standard leaves the raw byte leaf out, Summary keeps only containers.
+        // The detail level selects lines, it never changes one: Standard leaves the raw byte leaf out, Summary keeps
+        // only containers.
         await Assert.That(standard).Contains("  Plain Value: 5");
         await Assert.That(standard.Contains("  Raw: 0A FF 00")).IsFalse();
         await Assert.That(standard).Contains("  Group");
@@ -155,7 +170,8 @@ internal sealed class TextDisplayLineTests
         await Assert.That(summary.Contains("  Plain Value: 5")).IsFalse();
     }
 
-    /// <summary>Proves that a layer that holds bytes and has no custom text shows its UI name and the upper-case hex of its bytes.</summary>
+    /// <summary>Proves that a layer that holds bytes and has no custom text shows its UI name and the upper-case hex of
+    /// its bytes.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ALayerThatHoldsBytesAndHasNoCustomTextShowsItsBytesLikeAnyBytesField()
@@ -166,7 +182,8 @@ internal sealed class TextDisplayLineTests
         string[] standard = _Export(packet, level: TextDetailLevel.Standard);
         string[] summary = _Export(packet, level: TextDetailLevel.Summary);
 
-        // The detail level lists the container, the rule writes its line: UI name, ": ", and the upper-case hex of its bytes. A
+        // The detail level lists the container, the rule writes its line: UI name, ": ", and the upper-case hex of its
+        // bytes. A
         // childless bytes field is a raw buffer that Standard leaves out; a container with a child is listed.
         await Assert.That(standard).Contains("  Bytes Layer: 0A FF 00");
         await Assert.That(standard).Contains("    Leaf: 1");
@@ -174,7 +191,8 @@ internal sealed class TextDisplayLineTests
         await Assert.That(summary.Contains("  Bytes Layer: 0A FF 00")).IsFalse();
     }
 
-    /// <summary>Proves that a custom text longer than the limit is cut after the limit and ends with an ellipsis that the limit does not count.</summary>
+    /// <summary>Proves that a custom text longer than the limit is cut after the limit and ends with an ellipsis that
+    /// the limit does not count.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ACustomTextLongerThanTheLimitIsCutAfterTheLimitWithTheEllipsis()
@@ -188,7 +206,8 @@ internal sealed class TextDisplayLineTests
         await Assert.That(lines).Contains("abcdefghij…");
     }
 
-    /// <summary>Proves that control characters in a custom text are written as escape sequences, so no raw control character reaches the output.</summary>
+    /// <summary>Proves that control characters in a custom text are written as escape sequences, so no raw control
+    /// character reaches the output.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ACustomTextWithControlCharactersIsWrittenEscapedAsTheWholeLine()
@@ -203,8 +222,10 @@ internal sealed class TextDisplayLineTests
     }
 
     /// <summary>
-    /// Proves that at every detail level each line is the default string of a field of the packet, at the depth of that field, and that
-    /// the levels only select lines: Summary is a subset of Standard, Standard a subset of Full, and Full lists every field once.
+    /// Proves that at every detail level each line is the default string of a field of the packet, at the depth of that
+    /// field, and that
+    /// the levels only select lines: Summary is a subset of Standard, Standard a subset of Full, and Full lists every
+    /// field once.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -221,7 +242,8 @@ internal sealed class TextDisplayLineTests
         // Full lists every field once, in depth-first order, with exactly the line of Field.ToString().
         await Assert.That(full).IsEquivalentTo(everyField, CollectionOrdering.Matching);
 
-        // The lower levels select lines of that list; a level never changes a line (a changed line would be missing from the list).
+        // The lower levels select lines of that list; a level never changes a line (a changed line would be missing
+        // from the list).
         await Assert.That(_LinesMissingFrom(standard, full)).IsEmpty();
         await Assert.That(_LinesMissingFrom(summary, standard)).IsEmpty();
         await Assert.That(standard.Length).IsLessThan(full.Length);
@@ -229,8 +251,10 @@ internal sealed class TextDisplayLineTests
     }
 
     /// <summary>
-    /// Proves that a field id that the stack does not know has no label in the Text export: its line is the value alone (no label, no
-    /// separator), the empty line without a value, and the custom text when one is set, each equal to <c>Field.ToString()</c>.
+    /// Proves that a field id that the stack does not know has no label in the Text export: its line is the value alone
+    /// (no label, no
+    /// separator), the empty line without a value, and the custom text when one is set, each equal to
+    /// <c>Field.ToString()</c>.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -243,11 +267,13 @@ internal sealed class TextDisplayLineTests
         string[] full = _TreeLines(_Export(packet, level: TextDetailLevel.Full, maxTextLength: 0));
 
         await Assert.That(full).IsEquivalentTo(everyField, CollectionOrdering.Matching);
-        await Assert.That(everyField.TakeLast(TextProbePacketFactory.UnknownIdsLines.Count).Select(static line => line.Trim()))
+        await Assert.That(everyField.TakeLast(TextProbePacketFactory.UnknownIdsLines.Count).Select(static line => line
+            .Trim()))
             .IsEquivalentTo(TextProbePacketFactory.UnknownIdsLines, CollectionOrdering.Matching);
     }
 
-    /// <summary>The tree lines of an export: the lines after the packet header up to the blank separator line.</summary>
+    /// <summary>The tree lines of an export: the lines after the packet header up to the blank separator
+    /// line.</summary>
     /// <param name="exportLines">All lines of the export of one packet.</param>
     /// <returns>The lines of the field tree.</returns>
     private static string[] _TreeLines(string[] exportLines)
@@ -256,10 +282,12 @@ internal sealed class TextDisplayLineTests
         return exportLines[1..end];
     }
 
-    /// <summary>Lists the lines of <paramref name="lines"/> that <paramref name="allowed"/> does not contain, counting duplicates.</summary>
+    /// <summary>Lists the lines of <paramref name="lines"/> that <paramref name="allowed"/> does not contain, counting
+    /// duplicates.</summary>
     /// <param name="lines">The lines to check.</param>
     /// <param name="allowed">The lines that may occur, each as often as it is listed.</param>
-    /// <returns>The lines that have no counterpart in <paramref name="allowed"/>; empty when every line is allowed.</returns>
+    /// <returns>The lines that have no counterpart in <paramref name="allowed"/>; empty when every line is
+    /// allowed.</returns>
     private static List<string> _LinesMissingFrom(string[] lines, string[] allowed)
     {
         Dictionary<string, int> remaining = [];
@@ -288,7 +316,8 @@ internal sealed class TextDisplayLineTests
 
     #region Switches
 
-    /// <summary>Proves that a switched-off custom text or custom representation is left out of the line and the default text shows instead.</summary>
+    /// <summary>Proves that a switched-off custom text or custom representation is left out of the line and the default
+    /// text shows instead.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ASwitchedOffTextOrRepresentationIsLeftOutOfTheLine()
@@ -310,7 +339,8 @@ internal sealed class TextDisplayLineTests
         await Assert.That(withoutText).Contains("Probe");
         await Assert.That(withoutText).Contains("  Echo Field: Echo");
 
-        // Representation off: the custom text still wins where set; where only a representation was set, the default text shows.
+        // Representation off: the custom text still wins where set; where only a representation was set, the default
+        // text shows.
         await Assert.That(withoutRepresentation).Contains("  Echo Field: e");
         await Assert.That(withoutRepresentation).Contains("  Length: 8 bytes");
         await Assert.That(withoutRepresentation).Contains("  Nine: nine");
@@ -329,7 +359,8 @@ internal sealed class TextDisplayLineTests
 
     #region Flat shapes
 
-    /// <summary>Proves that the flat shapes write the same line for a field as the tree and as its default string, for both feeds.</summary>
+    /// <summary>Proves that the flat shapes write the same line for a field as the tree and as its default string, for
+    /// both feeds.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheFlatShapesWriteTheSameLineForAFieldAsTheTreeAndAsFieldToString()
@@ -352,7 +383,8 @@ internal sealed class TextDisplayLineTests
             string[] selected;
             using (MemoryStream stream = new())
             {
-                using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithContent(probe.FlatContent(ExportShape.AllFields)).Build())
+                using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithContent(probe
+                    .FlatContent(ExportShape.AllFields)).Build())
                 {
                     probe.Feed(exporter, treeFree);
                     exporter.OnFinish();

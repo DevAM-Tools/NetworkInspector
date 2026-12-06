@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Columnar;
 
 /// <summary>
-/// Test capture for the catalog rule of the columnar exporters: a dedicated stack with one test protocol that appends the same
-/// field once with a value and once as a node without a value (a structure node), chosen by the first frame byte. Two batches
+/// Test capture for the catalog rule of the columnar exporters: a dedicated stack with one test protocol that appends
+/// the same
+/// field once with a value and once as a node without a value (a structure node), chosen by the first frame byte. Two
+/// batches
 /// that each saw the id in one of the two forms disagree about its catalog row, which is the case the rule must settle.
 /// <para>
-/// The stack stays alive until <see cref="Dispose"/>, because exporters read <see cref="Packet.Stack"/> while exporting.
+/// The stack stays alive until <see cref="Dispose"/>, because exporters read <see cref="Packet.Stack"/> while
+/// exporting.
 /// </para>
 /// <para><b>Thread safety:</b> not shared between tests; each test creates and disposes its own capture.</para>
 /// </summary>
@@ -39,7 +43,8 @@ internal sealed class ValueOrStructureFieldCapture : IDisposable
     internal Stack Stack { get; }
 
     /// <summary>
-    /// Two fully materialized packets: the first carries <see cref="FieldName"/> with a value, the second carries the same
+    /// Two fully materialized packets: the first carries <see cref="FieldName"/> with a value, the second carries the
+    /// same
     /// field without a value.
     /// </summary>
     internal Packet[] Packets { get; }
@@ -52,7 +57,8 @@ internal sealed class ValueOrStructureFieldCapture : IDisposable
     /// <returns>The capture; dispose it after the export finished.</returns>
     internal static ValueOrStructureFieldCapture Create()
     {
-        // The standard protocols provide the frame dispatch table; the test protocol is mapped to LinkType.Null, which no
+        // The standard protocols provide the frame dispatch table; the test protocol is mapped to LinkType.Null, which
+        // no
         // standard protocol uses.
         SettingsManager? settingsManager = new();
         Stack stack;
@@ -127,7 +133,8 @@ internal sealed class ValueOrStructureFieldCapture : IDisposable
 
     /// <summary>
     /// Appends <see cref="FieldName"/> with the value 7 when the first frame byte is 1 and without a value otherwise.
-    /// <para><b>Thread safety:</b> immutable after <see cref="OnStart"/>; <see cref="Parse"/> may run concurrently.</para>
+    /// <para><b>Thread safety:</b> immutable after <see cref="OnStart"/>; <see cref="Parse"/> may run
+    /// concurrently.</para>
     /// </summary>
     private sealed class ValueOrStructureProtocol : IProtocol
     {

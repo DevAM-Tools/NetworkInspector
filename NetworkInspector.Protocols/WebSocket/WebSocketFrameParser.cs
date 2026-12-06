@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -13,10 +14,13 @@ public sealed partial class WebSocketProtocol
     /// <param name="Rsv">The three RSV bits (RSV1 is 0x04, RSV2 0x02, RSV3 0x01).</param>
     /// <param name="Opcode">The 4-bit opcode.</param>
     /// <param name="Masked">The MASK bit.</param>
-    /// <param name="PayloadLength">The declared payload length. May be larger than the bytes present; it is only displayed and is
+    /// <param name="PayloadLength">The declared payload length. May be larger than the bytes present; it is only
+    /// displayed and is
     /// clamped to the available bytes before any slicing.</param>
-    /// <param name="MaskingKey">The masking key as read big-endian (byte 0 in the high bits); 0 for an unmasked frame.</param>
-    private readonly record struct FrameHeader(bool Fin, byte Rsv, byte Opcode, bool Masked, ulong PayloadLength, uint MaskingKey)
+    /// <param name="MaskingKey">The masking key as read big-endian (byte 0 in the high bits); 0 for an unmasked
+    /// frame.</param>
+    private readonly record struct FrameHeader(bool Fin, byte Rsv, byte Opcode, bool Masked, ulong PayloadLength,
+        uint MaskingKey)
     {
         /// <summary>RSV1 is set: per-message compressed (RFC 7692).</summary>
         public bool IsCompressed => (Rsv & 0x04) != 0;
@@ -26,14 +30,19 @@ public sealed partial class WebSocketProtocol
     /// Reads one frame header at <paramref name="offset"/> (2 to 14 octets: base header, extended length, masking key).
     /// </summary>
     /// <param name="span">The whole TCP payload.</param>
-    /// <param name="offset">Read position; advanced to the first payload octet on success, left unchanged on failure.</param>
+    /// <param name="offset">Read position; advanced to the first payload octet on success, left unchanged on
+    /// failure.</param>
     /// <param name="header">The decoded header; <see langword="default"/> on failure.</param>
-    /// <returns><see langword="false"/> when the header is cut by the end of the data (the frame walk ends there).</returns>
+    /// <returns><see langword="false"/> when the header is cut by the end of the data (the frame walk ends
+    /// there).</returns>
     /// <remarks>
     /// The eager dispatch walk and the populator both read headers through this method, so they visit exactly the same
-    /// frames and the eager index groups can mirror the populator's fields. Every length is bounds-checked before any octet
-    /// is read. RFC 6455 requires the most significant bit of a 64-bit length to be 0, but the value is not rejected: it is
-    /// only displayed and is clamped to the available bytes before any slicing, so a huge declared length cannot cause an
+    /// frames and the eager index groups can mirror the populator's fields. Every length is bounds-checked before any
+    /// octet
+    /// is read. RFC 6455 requires the most significant bit of a 64-bit length to be 0, but the value is not rejected:
+    /// it is
+    /// only displayed and is clamped to the available bytes before any slicing, so a huge declared length cannot cause
+    /// an
     /// oversized slice or an int overflow.
     /// </remarks>
     private static bool _TryReadFrameHeader(ReadOnlySpan<byte> span, ref int offset, out FrameHeader header)
@@ -107,8 +116,10 @@ public sealed partial class WebSocketProtocol
     }
 
     /// <summary>
-    /// Clamps a declared payload length to the bytes present, so the result is a safe slice length. The minimum with the
-    /// available count makes the (int) cast safe (the second operand is at most <see cref="int.MaxValue"/>) and implements
+    /// Clamps a declared payload length to the bytes present, so the result is a safe slice length. The minimum with
+    /// the
+    /// available count makes the (int) cast safe (the second operand is at most <see cref="int.MaxValue"/>) and
+    /// implements
     /// the "show what was captured" behaviour for a frame cut by the end of the TCP segment.
     /// </summary>
     internal static PduBoundaryResult FrameBoundary(ReadOnlySpan<byte> data)
@@ -137,7 +148,8 @@ public sealed partial class WebSocketProtocol
 
     #region Frame-field population (_PopulateWebSocketFields + _ParseClosePayload)
 
-    private ParseResult _PopulateFrame(in MutField frameContainer, FrameHeader header, ReadOnlyMemory<byte> raw, FrameMessage message)
+    private ParseResult _PopulateFrame(in MutField frameContainer, FrameHeader header, ReadOnlyMemory<byte> raw,
+        FrameMessage message)
     {
         string opcodeText = WebSocketDisplayTables.GetOpcodeDisplayText(header.Opcode);
         frameContainer.Append(_FinFieldId, FieldValue.NewBool(header.Fin));
@@ -194,7 +206,8 @@ public sealed partial class WebSocketProtocol
         }
         if (message.Opcode == 1)
         {
-            frameContainer.Append(_PayloadTextField, FieldValue.NewString(Encoding.UTF8.GetString(message.Payload.Span)));
+            frameContainer.Append(_PayloadTextField, FieldValue.NewString(Encoding.UTF8.GetString(message.Payload
+                .Span)));
         }
         return 0;
     }

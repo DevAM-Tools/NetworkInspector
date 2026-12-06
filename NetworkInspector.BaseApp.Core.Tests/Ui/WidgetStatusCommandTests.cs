@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using NotNullWhenAttribute = System.Diagnostics.CodeAnalysis.NotNullWhenAttribute;
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
-/// <summary>The status line in the core: <c>widget.setStatus</c> checks its parameters and goes through the web package's route,
+/// <summary>The status line in the core: <c>widget.setStatus</c> checks its parameters and goes through the web
+/// package's route,
 /// <c>dashboard.read</c> answers <c>status</c> per widget, and a widget type may declare no status line.</summary>
 public sealed class WidgetStatusCommandTests
 {
@@ -60,7 +62,8 @@ public sealed class WidgetStatusCommandTests
         RecordingRoute route = new();
         core.Widgets.StatusRoute = route;
         _ = await WidgetCommandTests.CreateCounter(core);
-        _ = core.Widgets.TryAdd(new WidgetType<NoParameters>("test.without", LocalText.Fixed("Without"), 8, new(), "Test", hasStatusLine: false),
+        _ = core.Widgets.TryAdd(new WidgetType<NoParameters>("test.without", LocalText.Fixed("Without"), 8, new(), "Test",
+            hasStatusLine: false),
             out _);
         bool created = (await core.Commands.Run("widget.create", "{\"type\":\"test.without\"}")).Ok;
 
@@ -74,7 +77,8 @@ public sealed class WidgetStatusCommandTests
         await Assert.That(set).IsTrue();
         await Assert.That(noParts).IsTrue();
         await Assert.That(route.First?.State).IsEqualTo("busy");
-        await Assert.That(route.First?.Parts.Select(static part => part.Text + "|" + part.Tooltip)).IsEquivalentTo(["counting|", "3 of 10|Steps"],
+        await Assert.That(route.First?.Parts.Select(static part => part.Text + "|" + part.Tooltip)).IsEquivalentTo(["counting|",
+            "3 of 10|Steps"],
             CollectionOrdering.Matching);
         await Assert.That(route.Last?.Parts).IsEmpty();
         await Assert.That(refused.Code).IsEqualTo(CommandErrorCode.NotFound);
@@ -117,9 +121,11 @@ public sealed class WidgetStatusCommandTests
     /// <param name="answer">The answer.</param>
     /// <returns>The dashboard.</returns>
     private static DashboardReadResult _Read(JsonCommandAnswer answer) =>
-        Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull(answer.ResultJson), BaseJson.Options));
+        Expect.NotNull(JsonSerializer.Deserialize<DashboardReadResult>(Expect.NotNull(answer.ResultJson), BaseJson
+            .Options));
 
-    /// <summary>A route that keeps every set and answers the last one for every widget, or refuses with <see cref="Refusal"/>. Not
+    /// <summary>A route that keeps every set and answers the last one for every widget, or refuses with
+    /// <see cref="Refusal"/>. Not
     /// thread-safe: one test at a time.</summary>
     private sealed class RecordingRoute : IWidgetStatusRoute
     {

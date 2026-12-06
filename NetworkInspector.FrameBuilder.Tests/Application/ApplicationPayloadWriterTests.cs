@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
@@ -12,7 +13,8 @@ internal sealed class ApplicationPayloadWriterTests
         yield return static () => ("TlsRecordLayer.WriteRecord", static w => TlsRecordLayer.WriteRecord(w, 22, TlsRecordLayer.Tls12, []));
         yield return static () => ("TlsRecordLayer.WriteHandshakeMessage", static w => TlsRecordLayer.WriteHandshakeMessage(w, 1, []));
         yield return static () => ("TlsRecordLayer.WriteClientHelloBody",
-            static w => TlsRecordLayer.WriteClientHelloBody(w, TlsRecordLayer.Tls12, new byte[32], [], [0x1301], [0], []));
+            static w => TlsRecordLayer.WriteClientHelloBody(w, TlsRecordLayer.Tls12, new byte[32], [], [0x1301], [0],
+                []));
         yield return static () => ("TlsRecordLayer.WriteServerHelloBody",
             static w => TlsRecordLayer.WriteServerHelloBody(w, TlsRecordLayer.Tls12, new byte[32], [], 0x1301, 0, []));
         yield return static () => ("TlsRecordLayer.WriteExtension", static w => TlsRecordLayer.WriteExtension(w, 0, []));
@@ -20,7 +22,8 @@ internal sealed class ApplicationPayloadWriterTests
         yield return static () => ("TlsRecordLayer.WriteAlpnExtension", static w => TlsRecordLayer.WriteAlpnExtension(w, "h2"));
         yield return static () => ("TlsRecordLayer.WriteSupportedVersionsExtension",
             static w => TlsRecordLayer.WriteSupportedVersionsExtension(w, TlsRecordLayer.Tls13));
-        yield return static () => ("DtlsRecordLayer.WriteRecord", static w => DtlsRecordLayer.WriteRecord(w, 22, DtlsRecordLayer.Dtls12, 0, 0, []));
+        yield return static () => ("DtlsRecordLayer.WriteRecord", static w => DtlsRecordLayer.WriteRecord(w, 22, DtlsRecordLayer.Dtls12, 0, 0,
+            []));
         yield return static () => ("DtlsRecordLayer.WriteHandshakeMessage", static w => DtlsRecordLayer.WriteHandshakeMessage(w, 1, 0, []));
         yield return static () => ("DnsLayer.WriteQuery", static w => DnsLayer.WriteQuery(w, 1, "a", 1));
         yield return static () => ("DnsLayer.WriteResponseSingleRR", static w => DnsLayer.WriteResponseSingleRR(w, 1, "a", 1, [], 0));

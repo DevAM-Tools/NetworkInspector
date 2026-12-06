@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng;
 
@@ -67,8 +68,10 @@ internal sealed class DataBackend : IDisposable
     internal static DataBackend FromMemory(byte[] data) => new(data);
 
     /// <summary>
-    /// Creates a memory-mapped backend from a file path (one read-only view for all readers). A zero-length file cannot be
-    /// mapped, so it gets an empty in-memory backend: the format check then reports it exactly like a preloaded empty file
+    /// Creates a memory-mapped backend from a file path (one read-only view for all readers). A zero-length file cannot
+    /// be
+    /// mapped, so it gets an empty in-memory backend: the format check then reports it exactly like a preloaded empty
+    /// file
     /// (an unrecognized or truncated capture), not as an unrelated mapping error.
     /// </summary>
     internal static DataBackend FromMmap(CaptureFileGuard guard) =>
@@ -111,7 +114,8 @@ internal sealed class DataBackend : IDisposable
     /// Starts one step that reads through <see cref="GetScanSpan"/> or <see cref="CopyFrameDataSequential"/> (a
     /// sequential step, or one random-access re-read of an indexed block): the mapped backend takes a reference on its
     /// view so a concurrent <see cref="Dispose"/> cannot unmap it mid-read. Safe from any thread; leases do not exclude
-    /// each other. In-memory data needs no lease (always true). False means the backend is being disposed: read nothing.
+    /// each other. In-memory data needs no lease (always true). False means the backend is being disposed: read
+    /// nothing.
     /// Every true result needs exactly one <see cref="ReleaseScanLease"/>.
     /// </summary>
     internal bool TryAcquireScanLease() => _MmapPool is null || _MmapPool.TryAcquireScanLease();
@@ -121,7 +125,8 @@ internal sealed class DataBackend : IDisposable
 
     /// <summary>
     /// Reads the bytes of one frame for random access while the caller holds a lease of
-    /// <see cref="TryAcquireScanLease"/> or is inside the source's reader-gate section, so the view stays mapped without
+    /// <see cref="TryAcquireScanLease"/> or is inside the source's reader-gate section, so the view stays mapped
+    /// without
     /// a second reference count.
     /// For in-memory: returns a memory slice (zero-copy; the frame aliases the loaded file).
     /// For mmap: copies the bytes out of the mapping into a new exact-size array.
@@ -188,8 +193,10 @@ internal sealed class DataBackend : IDisposable
     /// <summary>
     /// Reads the bytes of one frame on the sequential (scanning) thread.
     /// For in-memory: returns a memory slice (zero-copy). For mmap: copies from the pinned view the scanner reads
-    /// (<see cref="GetScanSpan"/>, no per-frame reference counting), into a slab region when <paramref name="slabs"/> is
-    /// set, otherwise into a new array. Must only run on the thread that scans; the owning source keeps scan and dispose
+    /// (<see cref="GetScanSpan"/>, no per-frame reference counting), into a slab region when <paramref name="slabs"/>
+    /// is
+    /// set, otherwise into a new array. Must only run on the thread that scans; the owning source keeps scan and
+    /// dispose
     /// apart exactly as for <see cref="GetScanSpan"/>.
     /// </summary>
     /// <param name="fileOffset">File offset of the first frame byte.</param>
@@ -198,7 +205,8 @@ internal sealed class DataBackend : IDisposable
     /// Frame slab allocator of the sequential reader, or null (per-frame array). Ignored for in-memory data: the frame
     /// aliases the loaded array, so there is nothing to copy into a slab.
     /// </param>
-    internal ReadOnlyMemory<byte> CopyFrameDataSequential(long fileOffset, int capturedLength, FrameSlabAllocator? slabs)
+    internal ReadOnlyMemory<byte> CopyFrameDataSequential(long fileOffset, int capturedLength,
+        FrameSlabAllocator? slabs)
     {
         if (_InMemoryData != null)
         {

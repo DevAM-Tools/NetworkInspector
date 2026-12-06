@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>What the details fields render: label and value pairs keyed by id, a long value as preformatted text with a Copy tool
-/// (only a long one), a name's tooltip with its keyboard stop, texts as text, an empty list, and the required parameter.</summary>
-/// <remarks>Renders with the static HTML renderer in the test process (Contained); the clipboard is never written, because a static
+/// <summary>What the details fields render: label and value pairs keyed by id, a long value as preformatted text with a
+/// Copy tool
+/// (only a long one), a name's tooltip with its keyboard stop, texts as text, an empty list, and the required
+/// parameter.</summary>
+/// <remarks>Renders with the static HTML renderer in the test process (Contained); the clipboard is never written,
+/// because a static
 /// render dispatches no click.</remarks>
 public sealed class DetailsFieldsRenderTests
 {
@@ -84,7 +88,8 @@ public sealed class DetailsFieldsRenderTests
         _ = services.AddSingleton(new ToastService(script));
         _ = services.AddSingleton<ITexts<BaseTexts>>(new EnglishTexts());
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
         Dictionary<string, object?> parameters = [];
         if (fields is not null)
         {
@@ -114,7 +119,8 @@ public sealed class DetailsFieldsRenderTests
             throw new InvalidOperationException("No interop expected.");
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             throw new InvalidOperationException("No interop expected.");
     }
 }

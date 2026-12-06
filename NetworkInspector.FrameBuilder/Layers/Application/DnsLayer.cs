@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -63,7 +64,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <param name="anCount">Answer count.</param>
     /// <param name="nsCount">Authority count.</param>
     /// <param name="arCount">Additional count.</param>
-    private static void _WriteDnsHeader(Span<byte> dst, ushort id, ushort flags, ushort qdCount, ushort anCount, ushort nsCount, ushort arCount)
+    private static void _WriteDnsHeader(Span<byte> dst, ushort id, ushort flags, ushort qdCount, ushort anCount,
+        ushort nsCount, ushort arCount)
     {
         BinaryPrimitives.WriteUInt16BigEndian(dst[0..2], id);
         BinaryPrimitives.WriteUInt16BigEndian(dst[2..4], flags);
@@ -100,7 +102,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <param name="queryName">Fully-qualified domain name; see <see cref="EncodeName"/>.</param>
     /// <param name="qtype">Query type (see <see cref="DnsType"/>).</param>
     /// <param name="flags">DNS flags (default 0x0100 = standard query with recursion desired).</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="queryName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="queryName"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="queryName"/> breaks an RFC 1035 name rule.</exception>
     /// <example>
     /// <code>
@@ -108,7 +111,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// DnsLayer.WriteQuery(writer, 0x1234, "example.com", DnsLayer.DnsType.A);
     /// </code>
     /// </example>
-    public static void WriteQuery(IBufferWriter<byte> writer, ushort id, string queryName, ushort qtype, ushort flags = 0x0100)
+    public static void WriteQuery(IBufferWriter<byte> writer, ushort id, string queryName, ushort qtype, ushort flags =
+        0x0100)
     {
         ArgumentNullException.ThrowIfNull(writer);
         int length = _QueryLength(queryName);
@@ -170,7 +174,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
         return new DnsLayer(payload);
     }
 
-    /// <summary>Appends a DNS response with one question and one answer RR (the bytes of <see cref="BuildResponseSingleRR"/>).</summary>
+    /// <summary>Appends a DNS response with one question and one answer RR (the bytes of
+    /// <see cref="BuildResponseSingleRR"/>).</summary>
     /// <param name="writer">Destination; advanced by the message length. Unchanged when the call throws.</param>
     /// <param name="id">DNS transaction identifier.</param>
     /// <param name="queryName">Fully-qualified domain name; see <see cref="EncodeName"/>.</param>
@@ -178,7 +183,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <param name="rdata">Resource data bytes.</param>
     /// <param name="ttlSeconds">Time-to-live in seconds.</param>
     /// <param name="flags">DNS flags (default 0x8180 = standard response, recursion available).</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="queryName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="queryName"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="queryName"/> breaks an RFC 1035 name rule.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rdata"/> exceeds 65535 bytes.</exception>
     public static void WriteResponseSingleRR(
@@ -225,7 +231,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <param name="ttlSeconds">Time-to-live in seconds.</param>
     /// <param name="flags">DNS flags.</param>
     private static void _WriteResponse(
-        Span<byte> dst, ushort id, string queryName, ushort rrType, ReadOnlySpan<byte> rdata, uint ttlSeconds, ushort flags)
+        Span<byte> dst, ushort id, string queryName, ushort rrType, ReadOnlySpan<byte> rdata, uint ttlSeconds,
+            ushort flags)
     {
         // Header and question.
         _WriteDnsHeader(dst, id, flags, qdCount: 1, anCount: 1, nsCount: 0, arCount: 0);
@@ -253,12 +260,15 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
 
     #region Names
 
-    /// <summary>Longest domain name on the wire, length octets and root terminator included (RFC 1035 §2.3.4).</summary>
+    /// <summary>Longest domain name on the wire, length octets and root terminator included (RFC 1035
+    /// §2.3.4).</summary>
     /// <remarks>FACT: the RFC 1035 name size limit; a longer name is not a valid DNS name.</remarks>
     private const int _MaxWireNameLength = 255;
 
-    /// <summary>Longest label (RFC 1035 §2.3.4); a longer one would collide with the compression pointer bits.</summary>
-    /// <remarks>FACT: the length octet keeps its top two bits for the compression pointer, so 63 is the largest label.</remarks>
+    /// <summary>Longest label (RFC 1035 §2.3.4); a longer one would collide with the compression pointer
+    /// bits.</summary>
+    /// <remarks>FACT: the length octet keeps its top two bits for the compression pointer, so 63 is the largest
+    /// label.</remarks>
     private const int _MaxLabelLength = 63;
 
     /// <summary>
@@ -281,10 +291,12 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
         return buf;
     }
 
-    /// <summary>Appends an encoded domain name (the bytes of <see cref="EncodeName"/>) to <paramref name="writer"/>.</summary>
+    /// <summary>Appends an encoded domain name (the bytes of <see cref="EncodeName"/>) to
+    /// <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination; advanced by the encoded length. Unchanged when the call throws.</param>
     /// <param name="name">Domain name; see <see cref="EncodeName"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="name"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="name"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="name"/> breaks an RFC 1035 name rule.</exception>
     public static void WriteName(IBufferWriter<byte> writer, string name)
     {
@@ -294,7 +306,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
         writer.Advance(length);
     }
 
-    /// <summary>Returns the part of <paramref name="name"/> that holds labels: a trailing root dot is dropped.</summary>
+    /// <summary>Returns the part of <paramref name="name"/> that holds labels: a trailing root dot is
+    /// dropped.</summary>
     /// <param name="name">Non-null domain name.</param>
     /// <returns>The labels separated by dots; empty for the root name.</returns>
     private static ReadOnlySpan<char> _Labels(string name)
@@ -308,9 +321,11 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <summary>Validates a domain name against RFC 1035 §2.3.4 and returns its encoded length.</summary>
     /// <param name="name">Domain name.</param>
     /// <param name="paramName">Parameter name reported in an exception.</param>
-    /// <returns>1 for the root name, else the label text length + 2 (one length octet per label and the terminator).</returns>
+    /// <returns>1 for the root name, else the label text length + 2 (one length octet per label and the
+    /// terminator).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">A non-ASCII character, an empty label, a label over 63 or a name over 255 octets.</exception>
+    /// <exception cref="ArgumentException">A non-ASCII character, an empty label, a label over 63 or a name over 255
+    /// octets.</exception>
     private static int _NameLength(string name, string paramName)
     {
         ArgumentNullException.ThrowIfNull(name, paramName);
@@ -449,7 +464,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <param name="writer">Destination. Unchanged when the call throws.</param>
     /// <param name="preference">Preference; lower values are preferred.</param>
     /// <param name="exchange">Mail exchange host name; see <see cref="EncodeName"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="exchange"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="exchange"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="exchange"/> breaks an RFC 1035 name rule.</exception>
     public static void WriteMxRdata(IBufferWriter<byte> writer, ushort preference, string exchange)
     {
@@ -490,9 +506,11 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <param name="weight">Relative weight among targets of the same priority.</param>
     /// <param name="port">Service port.</param>
     /// <param name="target">Target host name; see <see cref="EncodeName"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="target"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="target"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="target"/> breaks an RFC 1035 name rule.</exception>
-    public static void WriteSrvRdata(IBufferWriter<byte> writer, ushort priority, ushort weight, ushort port, string target)
+    public static void WriteSrvRdata(IBufferWriter<byte> writer, ushort priority, ushort weight, ushort port,
+        string target)
     {
         ArgumentNullException.ThrowIfNull(writer);
         int length = 6 + _NameLength(target, nameof(target));
@@ -517,8 +535,10 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <summary>Builds the RDATA for a TXT record: one or more length-prefixed character strings.</summary>
     /// <param name="strings">ASCII character strings (U+0000 to U+007F) of at most 255 characters each.</param>
     /// <returns>The RDATA in one array.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="strings"/> or one of its strings is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">A string contains a character above U+007F; the message names it and its index.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="strings"/> or one of its strings is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">A string contains a character above U+007F; the message names it and its
+    /// index.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any string's byte length exceeds 255 (TXT character-string 1-byte length prefix), or the RDATA
     /// exceeds 65535 bytes.
@@ -534,9 +554,11 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <summary>Appends TXT RDATA (the bytes of <see cref="BuildTxtRdata"/>) to <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination. Unchanged when the call throws.</param>
     /// <param name="strings">ASCII character strings (U+0000 to U+007F) of at most 255 characters each.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or a string is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or a string is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A string contains a character above U+007F.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A string exceeds 255 bytes, or the RDATA exceeds 65535 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A string exceeds 255 bytes, or the RDATA exceeds 65535
+    /// bytes.</exception>
     public static void WriteTxtRdata(IBufferWriter<byte> writer, params ReadOnlySpan<string> strings)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -550,7 +572,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <returns>The sum of (1 + byte length) over the strings.</returns>
     /// <exception cref="ArgumentNullException">A string is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A string contains a character above U+007F.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A string exceeds 255 bytes, or the RDATA exceeds 65535 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A string exceeds 255 bytes, or the RDATA exceeds 65535
+    /// bytes.</exception>
     private static int _TxtLength(ReadOnlySpan<string> strings)
     {
         int total = 0;
@@ -681,7 +704,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     public void WriteHeader(scoped Span<byte> dst)
         => _Message.Span.CopyTo(dst);
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -689,7 +713,8 @@ public readonly struct DnsLayer : IFixPhaseParticipant, IStatelessLayer, IPayloa
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed.
     }

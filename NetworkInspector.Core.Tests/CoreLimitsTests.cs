@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// The limits of Core: the catalog, the registration as settings, the live holders of a stack, and the owners that read them
+/// The limits of Core: the catalog, the registration as settings, the live holders of a stack, and the owners that read
+/// them
 /// (stream, fragment, lazy depth, value cache, interface registry).
 /// </summary>
 internal sealed class CoreLimitsTests
@@ -31,9 +33,11 @@ internal sealed class CoreLimitsTests
             int packetId = 0;
             foreach (FieldTreeMode mode in new[] { FieldTreeMode.Build, FieldTreeMode.Skip })
             {
-                ValueCache cache = new(stack, [], options: new ValueCacheBuildOptions { RecordAllFields = true, RecordContainerPresence = true });
+                ValueCache cache = new(stack, [], options: new ValueCacheBuildOptions { RecordAllFields = true,
+                    RecordContainerPresence = true });
                 ParseOptions options = new(mode, cache, firstProtocol: id);
-                bool parsed = Packet.TryParse(packetId, stack, _Frame(stack, packetId), in options, out _, out ParseFailure _);
+                bool parsed = Packet.TryParse(packetId, stack, _Frame(stack, packetId), in options, out _,
+                    out ParseFailure _);
                 await Assert.That(parsed).IsTrue();
                 await Assert.That(cache.GetSeries<byte>(stack.RootFieldId).Count).IsEqualTo(1);
                 await Assert.That(cache.GetSeries<byte>(stack.RootFieldId)[0].PacketId).IsEqualTo(packetId);
@@ -57,7 +61,8 @@ internal sealed class CoreLimitsTests
             ParseOptions options = new(FieldTreeMode.Build, cache, firstProtocol: id);
             for (int i = 0; i < 3; i++)
             {
-                await Assert.That(Packet.TryParse(i, stack, _Frame(stack, i), in options, out _, out ParseFailure _)).IsTrue();
+                await Assert.That(Packet.TryParse(i, stack, _Frame(stack, i), in options, out _, out ParseFailure _))
+                    .IsTrue();
             }
 
             await Assert.That(view.IsRecordingIncomplete).IsTrue();
@@ -65,7 +70,8 @@ internal sealed class CoreLimitsTests
             await Assert.That(firstHit).IsNotNull();
             await Assert.That(cache.GetSeries<ulong>(protocol.Item).Count).IsEqualTo(2);
             _SetLimit(manager, CoreLimits.MaxValueCacheRows, LimitValue.Off);
-            await Assert.That(Packet.TryParse(3, stack, _Frame(stack, 3), in options, out _, out ParseFailure _)).IsTrue();
+            await Assert.That(Packet.TryParse(3, stack, _Frame(stack, 3), in options, out _, out ParseFailure _))
+                .IsTrue();
             await Assert.That(view.RecordingLimitMessage).IsEqualTo(firstHit);
             await Assert.That(cache.GetSeries<ulong>(protocol.Item).Count).IsEqualTo(3);
         }
@@ -198,7 +204,8 @@ internal sealed class CoreLimitsTests
         _ = registry.Register(sourceId, "eth0");
         _ = registry.Register(sourceId, "eth1");
         _ = registry.Register(sourceId, "eth2");
-        InvalidOperationException refused = Assert.Throws<InvalidOperationException>(() => registry.Register(sourceId, "eth3"));
+        InvalidOperationException refused = Assert.Throws<InvalidOperationException>(() => registry.Register(sourceId,
+            "eth3"));
 
         await Assert.That(refused.Message).Contains("frames.maxInterfaces");
         await Assert.That(refused.Message).Contains("Maximum frame interface count exceeded");
@@ -222,7 +229,8 @@ internal sealed class CoreLimitsTests
             protocol.Appends = 10;
             ParseOptions options = new(FieldTreeMode.Build, cache, firstProtocol: id);
 
-            bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out ParseFailure _);
+            bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet,
+                out ParseFailure _);
 
             // Only the rows up to the limit were recorded, the flag is set for good, and the message names the limit.
             ValueCacheSeries<ulong> item = cache.GetSeries<ulong>(protocol.Item);
@@ -283,10 +291,12 @@ internal sealed class CoreLimitsTests
             _SetLimit(manager, CoreLimits.MaxLazyDepth, LimitValue.Of(4));
             protocol.NestedLazyLevels = 10;
             ParseOptions options = new(FieldTreeMode.Build, firstProtocol: id);
-            bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out ParseFailure _);
+            bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet,
+                out ParseFailure _);
             Packet found = packet ?? throw new InvalidOperationException("The parse failed.");
 
-            // The item sits at the tenth level, so reaching it would require ten simultaneous callbacks; the limit allows four.
+            // The item sits at the tenth level, so reaching it would require ten simultaneous callbacks; the limit
+            // allows four.
             FieldLookupCookie first = FieldLookupCookie.Start;
             bool foundFirst = found.TryGetNextField(protocol.Item, ref first, out _, materialize: true);
             FieldLookupCookie second = FieldLookupCookie.Start;
@@ -329,7 +339,8 @@ internal sealed class CoreLimitsTests
             _SetLimit(manager, CoreLimits.MaxLazyDepth, LimitValue.Off);
             protocol.NestedLazyLevels = 10;
             ParseOptions options = new(FieldTreeMode.Build, firstProtocol: id);
-            Packet found = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out ParseFailure _)
+            Packet found = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet,
+                out ParseFailure _)
                 ? packet ?? throw new InvalidOperationException("The parse failed.")
                 : throw new InvalidOperationException("The parse failed.");
 
@@ -392,9 +403,11 @@ internal sealed class CoreLimitsTests
         ParseDelegate entry = stack.ResolveParseDelegate(id)!;
         protocol.Invoke = cached
             ? entry
-            : (in MutField field, ReadOnlyMemory<byte> data, in ParseContext context) => stack.CallProtocol(id, in field, data, in context);
+            : (in MutField field, ReadOnlyMemory<byte> data, in ParseContext context) => stack.CallProtocol(id,
+                in field, data, in context);
 
-        // Use a bounded sequence of fixture calls. Passing a fresh context to each hop also covers external dispatch caches.
+        // Use a bounded sequence of fixture calls. Passing a fresh context to each hop also covers external dispatch
+        // caches.
         _SetLimit(manager, CoreLimits.MaxProtocolDepth, LimitValue.Of(4));
         ParseResult result = entry(default, new byte[5], default);
         bool refused = result.TryGetError(out ParseError error);
@@ -461,7 +474,8 @@ internal sealed class CoreLimitsTests
         return (builder.Build(), protocol, id);
     }
 
-    /// <summary>Appends a number of items, or nested lazy containers, so the tests can reach the limits of one packet.</summary>
+    /// <summary>Appends a number of items, or nested lazy containers, so the tests can reach the limits of one
+    /// packet.</summary>
     private sealed class LimitTestProtocol : IProtocol
     {
         public FieldId Item { get; private set; }

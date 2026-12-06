@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Content;
 
 /// <summary>
-/// The promise that makes the shapes interchangeable: for each selected field and packet, the hierarchy output, the selected-fields
-/// output fed tree-free, and the selected-fields output fed from tree packets hold the same values, custom representations, and
-/// custom texts (the hierarchy rows are numbered by node order to get their occurrence). Checked on DuckDB, whose SQL makes the
+/// The promise that makes the shapes interchangeable: for each selected field and packet, the hierarchy output, the
+/// selected-fields
+/// output fed tree-free, and the selected-fields output fed from tree packets hold the same values, custom
+/// representations, and
+/// custom texts (the hierarchy rows are numbered by node order to get their occurrence). Checked on DuckDB, whose SQL
+/// makes the
 /// comparison direct; the other formats share the batch that is compared here.
 /// </summary>
 [Category("Slow")]
@@ -23,13 +27,15 @@ internal sealed class ExportShapeEquivalenceTests
     ];
 
     private static DuckDbExporter _Selected(string path) =>
-        DuckDbExporter.CreateBuilder().ToFile(path).WithContent(_Selection()).WithWriteMode(ExportWriteMode.Synchronous).Build();
+        DuckDbExporter.CreateBuilder().ToFile(path).WithContent(_Selection()).WithWriteMode(ExportWriteMode.Synchronous)
+            .Build();
 
     private static ExportContent _Selection() =>
         ExportContents.Selected(_Names.Select(static name => new FieldRequest(name)).ToArray());
 
     /// <summary>
-    /// All rows of the named fields as comparable lines, numbered by packet ordinal (the packet ids differ between the runs because
+    /// All rows of the named fields as comparable lines, numbered by packet ordinal (the packet ids differ between the
+    /// runs because
     /// the harness hands out dense ids per thread) and by occurrence within the packet.
     /// </summary>
     private static List<string> _Rows(string path, bool hierarchy)
@@ -49,7 +55,8 @@ internal sealed class ExportShapeEquivalenceTests
             using DuckDBDataReader reader = command.ExecuteReader();
             while (reader.Read())
             {
-                lines.Add(string.Join('|', name, reader.GetInt64(0), reader.GetInt64(1), reader.GetString(2), _Cell(reader, 3), _Cell(reader, 4)));
+                lines.Add(string.Join('|', name, reader.GetInt64(0), reader.GetInt64(1), reader.GetString(2), _Cell(
+                    reader, 3), _Cell(reader, 4)));
             }
         }
 
@@ -75,7 +82,8 @@ internal sealed class ExportShapeEquivalenceTests
         string treePath = dir.FilePath("tree.duckdb");
 
         // Hierarchy: the field tree of every packet, then the rows of the selected fields are read back.
-        using (DuckDbExporter exporter = DuckDbExporter.CreateBuilder().ToFile(hierarchyPath).WithWriteMode(ExportWriteMode.Synchronous).Build())
+        using (DuckDbExporter exporter = DuckDbExporter.CreateBuilder().ToFile(hierarchyPath).WithWriteMode(
+            ExportWriteMode.Synchronous).Build())
         {
             foreach (Frame frame in _Frames())
             {
@@ -107,7 +115,8 @@ internal sealed class ExportShapeEquivalenceTests
         List<string> fromTreeFree = _Rows(freePath, hierarchy: false);
         List<string> fromTree = _Rows(treePath, hierarchy: false);
 
-        // The mix has values for every field (the tunnel packet holds ip.src twice, a DNS query has a name, CAN an id), so the
+        // The mix has values for every field (the tunnel packet holds ip.src twice, a DNS query has a name, CAN an id),
+        // so the
         // comparison is not vacuous.
         await Assert.That(string.Join(';', fromTreeFree)).IsEqualTo(string.Join(';', fromHierarchy));
         await Assert.That(string.Join(';', fromTree)).IsEqualTo(string.Join(';', fromHierarchy));

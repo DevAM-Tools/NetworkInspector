@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Infos;
 
@@ -7,16 +8,19 @@ public sealed record FrameInterfaceInfo
 {
     /// <summary>Creates interface metadata; freezes optional property bags.</summary>
     /// <param name="id">The unique interface identifier.</param>
-    /// <param name="sourceId">The owning frame source, or <see cref="FrameSourceId.Invalid"/> if none was specified.</param>
+    /// <param name="sourceId">The owning frame source, or <see cref="FrameSourceId.Invalid"/> if none was
+    /// specified.</param>
     /// <param name="uiName">Human-readable interface name; must be non-empty and free of control characters.</param>
     /// <param name="description">Optional description text.</param>
     /// <param name="linkType">Optional link-layer header type.</param>
     /// <param name="properties">
-    /// Optional source-specific metadata. Copied into a <see cref="FrozenDictionary{TKey, TValue}"/>, so later changes to
+    /// Optional source-specific metadata. Copied into a <see cref="FrozenDictionary{TKey, TValue}"/>, so later changes
+    /// to
     /// the caller's dictionary do not show up here; the values themselves are not copied.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="uiName"/> is null.</exception>
-    /// <exception cref="InvalidUiNameRegistrationException"><paramref name="uiName"/> is empty or contains control characters.</exception>
+    /// <exception cref="InvalidUiNameRegistrationException"><paramref name="uiName"/> is empty or contains control
+    /// characters.</exception>
     public FrameInterfaceInfo(
         FrameInterfaceId id,
         FrameSourceId sourceId,

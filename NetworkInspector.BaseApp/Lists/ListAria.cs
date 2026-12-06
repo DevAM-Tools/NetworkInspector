@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
-/// <summary>The pure text forms a list writes into attributes: ARIA row count and index and invariant pixel values.</summary>
-/// <remarks>Stateless; thread-safe. Browsers keep <c>aria-rowcount</c> and <c>aria-rowindex</c> as 32-bit integers, so a value
-/// above <see cref="int.MaxValue"/> is unknown (<c>-1</c>) or left out; the exact count stays in <c>data-count</c>.</remarks>
+/// <summary>The pure text forms a list writes into attributes: ARIA row count and index and invariant pixel
+/// values.</summary>
+/// <remarks>Stateless; thread-safe. Browsers keep <c>aria-rowcount</c> and <c>aria-rowindex</c> as 32-bit integers, so
+/// a value
+/// above <see cref="int.MaxValue"/> is unknown (<c>-1</c>) or left out; the exact count stays in
+/// <c>data-count</c>.</remarks>
 internal static class ListAria
 {
     /// <summary>The <c>aria-rowcount</c> of a list.</summary>
@@ -16,7 +20,8 @@ internal static class ListAria
 
     /// <summary>The <c>aria-rowindex</c> of a row (1-based).</summary>
     /// <param name="row">The 0-based row.</param>
-    /// <returns>The decimal of <c>row + 1</c>, or null above the 32-bit range (the attribute is left out rather than wrong).</returns>
+    /// <returns>The decimal of <c>row + 1</c>, or null above the 32-bit range (the attribute is left out rather than
+    /// wrong).</returns>
     internal static string? RowIndex(long row) => row < int.MaxValue
         ? (row + 1).ToString(CultureInfo.InvariantCulture)
         : null;

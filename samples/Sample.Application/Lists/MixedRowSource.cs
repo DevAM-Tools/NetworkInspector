@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Lists;
 
-/// <summary>A computed source of rows that show one, two, or three text lines (<c>1 + row % 3</c>): the mixed-height list.</summary>
+/// <summary>A computed source of rows that show one, two, or three text lines (<c>1 + row % 3</c>): the mixed-height
+/// list.</summary>
 /// <remarks>Thread safety: immutable after construction; reads compute rows and complete synchronously.</remarks>
 public sealed class MixedRowSource : RowSource<long>
 {

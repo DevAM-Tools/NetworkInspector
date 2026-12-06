@@ -1,13 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp.Payload;
 
 /// <summary>
-/// The ids of the fixed payload fields: the nodes the decoder appends that belong to no configured usage site (diagnostics,
-/// metadata, the raw remainder) and the typed fallback fields a site decodes into when its own field could not be registered.
+/// The ids of the fixed payload fields: the nodes the decoder appends that belong to no configured usage site
+/// (diagnostics,
+/// metadata, the raw remainder) and the typed fallback fields a site decodes into when its own field could not be
+/// registered.
 /// <para>
-/// The protocol declares these fields with attributes, so the generator registers them and assigns the ids; the decoder lives
-/// outside the protocol class and cannot read the protocol's private fields, so the protocol copies the ids into one instance
+/// The protocol declares these fields with attributes, so the generator registers them and assigns the ids; the decoder
+/// lives
+/// outside the protocol class and cannot read the protocol's private fields, so the protocol copies the ids into one
+/// instance
 /// after registration and hands it to every decode. One reference instead of a dozen parameters.
 /// </para>
 /// <para><b>Thread-safety:</b> immutable after construction; safe to read from any thread.</para>
@@ -50,7 +55,8 @@ internal sealed class SomeIpPayloadFieldIds
     /// <summary>The fallback field of a UUID site.</summary>
     internal required FieldId ValueUuid { get; init; }
 
-    /// <summary>The fallback field of a container site, a site of an unavailable type, and a dangling reference.</summary>
+    /// <summary>The fallback field of a container site, a site of an unavailable type, and a dangling
+    /// reference.</summary>
     internal required FieldId ValueNone { get; init; }
 
     /// <summary>The tag of a TLV member (metadata view).</summary>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -155,7 +156,8 @@ internal sealed class HttpBasicTests
             innerParsed = Packet.TryParse(0, inner, response, in nested, out innerPacket, out _);
         });
         ParseObserver watch = new() { Observer = observer, Watch = FieldWatch.Only(outer, outerDetails) };
-        ParseOptions options = new(FieldTreeMode.Skip, outerCache, firstProtocol: outer.GetProtocolId("http"), observers: new[] { watch });
+        ParseOptions options = new(FieldTreeMode.Skip, outerCache, firstProtocol: outer.GetProtocolId("http"),
+            observers: new[] { watch });
         bool outerParsed = Packet.TryParse(0, outer, request, in options, out Packet? outerPacket, out _);
 
         await Assert.That(outerParsed && innerParsed).IsTrue();
@@ -198,7 +200,8 @@ internal sealed class HttpBasicTests
         RecordingFailure observer = new(method);
         ParseObserver selection = new() { Observer = observer, Watch = FieldWatch.ForExtraction(stack, method) };
         byte[] bytes = "POST / HTTP/1.1\r\nContent-Type: application/example\r\nContent-Length: 1\r\n\r\nx"u8.ToArray();
-        Frame frame = Frame.Create(0, Timestamp.FromMillis(0), bytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromMillis(0), bytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+            .FrameInterfaceRegistry).Value;
         ParseOptions options = new(firstProtocol: stack.GetProtocolId("http"), observers: new[] { selection });
         bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _);
         await Assert.That(parsed).IsTrue();
@@ -238,7 +241,8 @@ internal sealed class HttpBasicTests
         using Stack stack = ProtocolTestHelper.BuildStack();
         const string message = "POST / HTTP/1.0\r\nContent-Type: text/plain\r\ncOnTeNt-TyPe: Application/Json; Charset=UTF-8\r\n"
             + "Content-Length: 2\r\ncontent-length: invalid\r\nX-Custom: AbC\r\n\r\n{}";
-        Frame frame = Frame.Create(0, Timestamp.FromMillis(0), Encoding.ASCII.GetBytes(message), LinkType.Ethernet, FrameInterfaceId.Invalid,
+        Frame frame = Frame.Create(0, Timestamp.FromMillis(0), Encoding.ASCII.GetBytes(message), LinkType.Ethernet,
+            FrameInterfaceId.Invalid,
             stack.FrameInterfaceRegistry).Value;
         PacketIndex index = new(stack);
         ParseOptions options = new(firstProtocol: stack.GetProtocolId("http"), index: index);
@@ -281,7 +285,8 @@ internal sealed class HttpBasicTests
         {
             await LazyRegistrationProbe.Check(packet, typeof(HttpProtocol), LazyRegistrationProbe.State.None);
             FieldLookupCookie cookie = default;
-            bool found = packet.TryGetNextField(stack.GetFieldId("http")!.Value, ref cookie, out Field http, materialize: false);
+            bool found = packet.TryGetNextField(stack.GetFieldId("http")!.Value, ref cookie, out Field http,
+                materialize: false);
             await Assert.That(found).IsTrue();
             await Assert.That(http.ChildCount(materialize: false)).IsEqualTo((ushort)2);
             bool hasBody = http.TryGetFirstChild(out Field json, materialize: false);
@@ -316,7 +321,8 @@ internal sealed class HttpBasicTests
         ProtocolId outer = builder.RegisterProtocol(transport, (b, id, _) =>
             transport.Group = b.RegisterField(id, "lazytransport.group", "Payload", FieldType.None));
         using Stack stack = builder.Build();
-        Frame frame = Frame.Create(0, Timestamp.FromMillis(0), Encoding.ASCII.GetBytes(_HttpPostRequest), LinkType.Ethernet, FrameInterfaceId.Invalid,
+        Frame frame = Frame.Create(0, Timestamp.FromMillis(0), Encoding.ASCII.GetBytes(_HttpPostRequest), LinkType
+            .Ethernet, FrameInterfaceId.Invalid,
             stack.FrameInterfaceRegistry).Value;
         ParseOptions options = new(firstProtocol: outer);
         bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _);
@@ -325,7 +331,8 @@ internal sealed class HttpBasicTests
         foreach (string name in new[] { "http.details", "json" })
         {
             FieldLookupCookie cookie = default;
-            bool found = packet.TryGetNextField(stack.GetFieldId(name)!.Value, ref cookie, out Field group, materialize: false);
+            bool found = packet.TryGetNextField(stack.GetFieldId(name)!.Value, ref cookie, out Field group,
+                materialize: false);
             await Assert.That(found).IsTrue();
             await Assert.That(group.ChildCount(materialize: true)).IsGreaterThan((ushort)0);
         }
@@ -369,7 +376,8 @@ internal sealed class HttpBasicTests
         FieldId error = stack.GetFieldId("packet.error")!.Value;
         ValueCache cache = new(stack, [new ValueCacheFieldConfig(method, ValueCaptureMode.AllOccurrences),
             new ValueCacheFieldConfig(error, ValueCaptureMode.AllOccurrences)]);
-        Frame frame = Frame.Create(0, Timestamp.FromMillis(0), Encoding.ASCII.GetBytes(_HttpGetRequest), LinkType.Ethernet, FrameInterfaceId.Invalid,
+        Frame frame = Frame.Create(0, Timestamp.FromMillis(0), Encoding.ASCII.GetBytes(_HttpGetRequest), LinkType
+            .Ethernet, FrameInterfaceId.Invalid,
             stack.FrameInterfaceRegistry).Value;
         ParseOptions options = new(mode, cache, firstProtocol: outer);
         bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out _);
@@ -383,7 +391,8 @@ internal sealed class HttpBasicTests
         }
     }
 
-    /// <summary>Invokes a cached HTTP parser while each outer populator is still on the ingest thread's call stack.</summary>
+    /// <summary>Invokes a cached HTTP parser while each outer populator is still on the ingest thread's call
+    /// stack.</summary>
     private sealed class NestedHttpTransport(int levels) : IProtocol
     {
         public string Name => "nestedhttp";
@@ -421,7 +430,8 @@ internal sealed class HttpBasicTests
         using (stack)
         {
             FieldLookupCookie cookie = default;
-            bool found = packet.TryGetNextField(stack.GetFieldId("http")!.Value, ref cookie, out Field http, materialize: false);
+            bool found = packet.TryGetNextField(stack.GetFieldId("http")!.Value, ref cookie, out Field http,
+                materialize: false);
             await Assert.That(found).IsTrue();
             await Assert.That(http.ChildCount(materialize: false)).IsEqualTo((ushort)1);
             bool hasDetails = http.TryGetFirstChild(out Field details, materialize: false);

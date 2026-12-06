@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests.Eval;
 
@@ -121,7 +122,8 @@ internal sealed class ValueAccessorTests
     [Arguments(FieldType.Uuid, 7, 9, "0708")]
     [Arguments(FieldType.Eui64, 0, 2, "0011")]
     [Arguments(FieldType.IPv4Address, 0, 2, "0102")]
-    public async Task Slice_OnFixedWidthValues_UsesBigEndianBytes(FieldType type, int start, int end, string expectedHex)
+    public async Task Slice_OnFixedWidthValues_UsesBigEndianBytes(FieldType type, int start, int end,
+        string expectedHex)
     {
         ValueAccessor accessor = ValueAccessor.Slice([new FieldId(1)], start, end);
 

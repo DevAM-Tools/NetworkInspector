@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.ValueCaches;
 
@@ -78,7 +79,8 @@ public interface IValueCacheListener
 
     // ── Job lifecycle ────────────────────────────────────────────────────────
 
-    /// <summary>Jobs changed (added, changed status, or removed). Query via <see cref="ISessionReader.GetJobs"/>.</summary>
+    /// <summary>Jobs changed (added, changed status, or removed). Query via
+    /// <see cref="ISessionReader.GetJobs"/>.</summary>
     void OnJobsChanged(ISessionReader session)
     {
     }

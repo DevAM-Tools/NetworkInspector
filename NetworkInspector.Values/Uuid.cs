@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values;
 
@@ -28,7 +29,8 @@ public readonly record struct Uuid :
         Low = low;
     }
 
-    /// <summary>Creates a UUID from its 128-bit value; the most significant byte is the first byte of the text.</summary>
+    /// <summary>Creates a UUID from its 128-bit value; the most significant byte is the first byte of the
+    /// text.</summary>
     /// <param name="value">The 128-bit value.</param>
     public Uuid(UInt128 value)
         // The casts keep 64 bits each on purpose: the upper and the lower half of the value.
@@ -57,7 +59,8 @@ public readonly record struct Uuid :
 
     /// <summary>Creates a UUID from a 16-byte big-endian span.</summary>
     /// <param name="bytes">At least 16 bytes in text order; further bytes are ignored.</param>
-    /// <param name="uuid">The UUID when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="uuid">The UUID when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when fewer than 16 bytes are available.</returns>
     public static bool TryFromBytes(ReadOnlySpan<byte> bytes, out Uuid uuid)
     {
@@ -88,7 +91,8 @@ public readonly record struct Uuid :
     }
 
     /// <summary>
-    /// Parses a UUID from canonical form "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" (case-insensitive); space, tab, CR, and LF
+    /// Parses a UUID from canonical form "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" (case-insensitive); space, tab, CR, and
+    /// LF
     /// around the text are ignored.
     /// </summary>
     /// <param name="text">Input to parse; exactly 36 characters after the surrounding whitespace.</param>
@@ -224,7 +228,8 @@ public readonly record struct Uuid :
     /// </summary>
     /// <param name="destination">Target buffer of at least 16 bytes.</param>
     /// <param name="bytesWritten">16 when the method returns <see langword="true"/>; 0 otherwise.</param>
-    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 16 bytes; nothing is written then.</returns>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 16 bytes; nothing is
+    /// written then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -321,7 +326,8 @@ public readonly record struct Uuid :
     /// Character count of the default text (always 36, exact); lets a caller size a buffer once. Kept without an
     /// interface because every caller names the concrete type.
     /// </summary>
-    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks
+    /// it.</param>
     /// <param name="provider">Not read: the text does not depend on a culture.</param>
     /// <param name="size">The exact character count of the text.</param>
     /// <returns>Always <see langword="true"/>.</returns>
@@ -339,7 +345,8 @@ public readonly record struct Uuid :
     /// <summary>Writes the formatted UUID into the destination span.</summary>
     /// <param name="destination">Target buffer of at least <see cref="FormattedLength"/> characters.</param>
     /// <param name="hexCase">Letter case of the hex digits; <see cref="HexCase.Upper"/> by default.</param>
-    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written
+    /// then.</returns>
     public int FormatInto(Span<char> destination, HexCase hexCase = HexCase.Upper)
     {
         TryFormat(destination, out int written, _Specifier(hexCase), null);
@@ -349,10 +356,12 @@ public readonly record struct Uuid :
     /// <summary>Returns the formatted UUID as a new string.</summary>
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
-    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a
+    /// buffer.
     /// </remarks>
     /// <param name="hexCase">
-    /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of <c>ToString</c> and of
+    /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of
+    /// <c>ToString</c> and of
     /// interpolation selects <see cref="HexCase.Lower"/>.
     /// </param>
     /// <returns>The 36-character text, such as <c>01020304-0506-0708-090A-0B0C0D0E0F10</c>.</returns>
@@ -406,22 +415,26 @@ public readonly record struct Uuid :
 
     #region Operators
 
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <(Uuid left, Uuid right) => left.CompareTo(right) < 0;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator >(Uuid left, Uuid right) => left.CompareTo(right) > 0;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <=(Uuid left, Uuid right) => left.CompareTo(right) <= 0;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>

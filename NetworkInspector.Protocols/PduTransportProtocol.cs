@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -204,7 +205,8 @@ public sealed partial class PduTransportProtocol : IProtocol
     /// so the caller can decide how to surface them; nothing is discarded here.
     /// </summary>
     /// <param name="warnings">Destination list. Caller guarantees non-null.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="warnings"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="warnings"/> is
+    /// <see langword="null"/>.</exception>
     public void AppendRegistrationWarnings(ICollection<SettingsLoadWarning> warnings)
     {
         ArgumentNullException.ThrowIfNull(warnings);
@@ -246,7 +248,8 @@ public sealed partial class PduTransportProtocol : IProtocol
     /// <param name="stream">Readable stream positioned at the JSON payload. Not closed.</param>
     /// <param name="warning">Set when deserialization fails; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> when the JSON was deserialized successfully.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">Thrown when fields have already been registered.</exception>
     public bool TryLoadConfigFromStream(Stream stream, out SettingsLoadWarning? warning)
     {
@@ -275,7 +278,8 @@ public sealed partial class PduTransportProtocol : IProtocol
     /// Must be called before field registration. Replaces any previous additional load.
     /// </summary>
     /// <param name="config">Deserialized PDU Transport configuration.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="config"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="config"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">Thrown when fields have already been registered.</exception>
     public void ApplyConfig(PduTransportConfig config)
     {
@@ -359,7 +363,8 @@ public sealed partial class PduTransportProtocol : IProtocol
     /// Keeps unique UDP ports in 1–65535. Out-of-range values produce one
     /// <see cref="SettingsLoadWarningKind.OutOfRange"/> warning and are not bound.
     /// </summary>
-    /// <param name="raw">Loaded setting elements; <see langword="null"/> or empty yields no ports and no warning.</param>
+    /// <param name="raw">Loaded setting elements; <see langword="null"/> or empty yields no ports and no
+    /// warning.</param>
     /// <param name="warning">Set when any element is outside 1–65535; otherwise <see langword="null"/>.</param>
     /// <returns>Distinct ports in 1–65535, in first-seen order.</returns>
     private static ulong[] _FilterUdpDispatchPorts(ulong[] raw, out SettingsLoadWarning? warning)
@@ -487,7 +492,8 @@ public sealed partial class PduTransportProtocol : IProtocol
     /// reads state fixed at registration; may be called concurrently.
     /// </para>
     /// </summary>
-    /// <param name="parentField">Parent field that receives the container; dispatched sub-protocols become siblings.</param>
+    /// <param name="parentField">Parent field that receives the container; dispatched sub-protocols become
+    /// siblings.</param>
     /// <param name="data">The UDP payload: concatenated PDUs.</param>
     /// <param name="context">Parse context used to record index groups and dispatch the PDU payloads.</param>
     /// <returns>The number of bytes consumed (all of <paramref name="data"/>), or a <see cref="ParseError"/>.</returns>

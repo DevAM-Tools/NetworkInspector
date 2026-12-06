@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
@@ -74,7 +75,8 @@ internal sealed class PcapngRandomAccessEquivalenceTests
     [Test]
     public async Task FramesAtGroupEdgesAreIdenticalForEveryBackendAndScanMode()
     {
-        // 129 frames: lane 63 of group 0 (id 63), the first lane of group 1 (id 64), lane 63 of group 1 (id 127), and the
+        // 129 frames: lane 63 of group 0 (id 63), the first lane of group 1 (id 64), lane 63 of group 1 (id 127), and
+        // the
         // single frame of the open last group (id 128). These are the ids where the block span reads the next group.
         byte[] data = _Capture(129);
         int[] ids = [62, 63, 64, 127, 128];
@@ -105,10 +107,12 @@ internal sealed class PcapngRandomAccessEquivalenceTests
     [Test]
     public async Task FramesByIdWhileTheLastGroupIsStillOpenEqualTheSequentialFrames()
     {
-        // A lazy scan stopped inside a group: the newest frames sit in the open staging group of the index, where the next
+        // A lazy scan stopped inside a group: the newest frames sit in the open staging group of the index, where the
+        // next
         // block start is not published yet (the prefetch then bounds by the file end).
         using TempCaptureFile file = new(_Capture(300), ".pcapng");
-        using PcapngSource source = PcapngSource.Open(file.Path, new PcapngSourceOptions { PreloadBudget = null, ScanMode = ScanMode.Lazy });
+        using PcapngSource source = PcapngSource.Open(file.Path, new PcapngSourceOptions { PreloadBudget = null,
+            ScanMode = ScanMode.Lazy });
         _ = SourceTestFixture.InitializeAndStartSource(source);
         List<Frame> sequential = [];
         List<string> mismatches = [];
@@ -187,7 +191,8 @@ internal sealed class PcapngRandomAccessEquivalenceTests
         // Arrange: 50 000 IMIX frames, memory-mapped, lazy scan.
         const int count = 50_000;
         using TempCaptureFile file = new(_Imix(count), ".pcapng");
-        using PcapngSource source = PcapngSource.Open(file.Path, new PcapngSourceOptions { PreloadBudget = null, ScanMode = ScanMode.Lazy });
+        using PcapngSource source = PcapngSource.Open(file.Path, new PcapngSourceOptions { PreloadBudget = null,
+            ScanMode = ScanMode.Lazy });
         _ = SourceTestFixture.InitializeAndStartSource(source);
 
         Frame[] expected = new Frame[count];
@@ -272,7 +277,8 @@ internal sealed class PcapngRandomAccessEquivalenceTests
 
     #region Builders
 
-    /// <summary>Ethernet frame of <paramref name="size"/> bytes (at least 18) whose payload starts with <paramref name="index"/>.</summary>
+    /// <summary>Ethernet frame of <paramref name="size"/> bytes (at least 18) whose payload starts with
+    /// <paramref name="index"/>.</summary>
     private static byte[] _Frame(int index, int size)
     {
         byte[] payload = new byte[size - 14];
@@ -358,7 +364,8 @@ internal sealed class PcapngRandomAccessEquivalenceTests
         return writer.Build();
     }
 
-    /// <summary>A 1 MiB block of an unknown type between frame 5 and frame 6: the next-block bound is far, the 4 KiB cap applies.</summary>
+    /// <summary>A 1 MiB block of an unknown type between frame 5 and frame 6: the next-block bound is far, the 4 KiB
+    /// cap applies.</summary>
     private static byte[] _UnknownBigBlockBetweenPackets()
     {
         const int blockLength = 1024 * 1024;
@@ -476,7 +483,8 @@ internal sealed class PcapngRandomAccessEquivalenceTests
         return block;
     }
 
-    /// <summary>A big-endian section: SHB, one Ethernet IDB (if_tsresol 6), and <paramref name="count"/> EPBs.</summary>
+    /// <summary>A big-endian section: SHB, one Ethernet IDB (if_tsresol 6), and <paramref name="count"/>
+    /// EPBs.</summary>
     private static byte[] _BigEndianSection(int count)
     {
         List<byte> bytes = [];

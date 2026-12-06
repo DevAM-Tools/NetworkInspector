@@ -1,20 +1,25 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Protocol;
 
 /// <summary>
-/// Builds Ethernet frames that carry the sample payload, and defines the generated speed pattern. Used by the sample source,
-/// by tests, and by the trace kit's own copy of the layout. Stateless; every member is thread-safe and allocates only the
+/// Builds Ethernet frames that carry the sample payload, and defines the generated speed pattern. Used by the sample
+/// source,
+/// by tests, and by the trace kit's own copy of the layout. Stateless; every member is thread-safe and allocates only
+/// the
 /// returned frame.
 /// </summary>
 public static class SampleFrameWriter
 {
     #region Constants
 
-    /// <summary>Length of an Ethernet frame with a UDP datagram that carries the sample payload (14 + 20 + 8 + 14 bytes).</summary>
+    /// <summary>Length of an Ethernet frame with a UDP datagram that carries the sample payload (14 + 20 + 8 + 14
+    /// bytes).</summary>
     public const int UdpFrameLength = 56;
 
-    /// <summary>Length of an Ethernet frame with a TCP segment that carries the sample payload (14 + 20 + 20 + 14 bytes).</summary>
+    /// <summary>Length of an Ethernet frame with a TCP segment that carries the sample payload (14 + 20 + 20 + 14
+    /// bytes).</summary>
     public const int TcpFrameLength = 68;
 
     /// <summary>Source port used for UDP frames and, by default, for TCP frames.</summary>
@@ -71,15 +76,19 @@ public static class SampleFrameWriter
         return frame;
     }
 
-    /// <summary>Builds a 68-byte Ethernet/IPv4/TCP frame (one PSH|ACK segment, no handshake) that carries the sample payload.</summary>
+    /// <summary>
+    /// Builds a 68-byte Ethernet/IPv4/TCP frame (one PSH|ACK segment, no handshake) that carries the sample payload.
+    /// </summary>
     /// <param name="counter">Frame counter written big endian into the payload.</param>
     /// <param name="gear">Gear byte of the payload.</param>
     /// <param name="speed">Speed byte of the payload.</param>
     /// <param name="tcpPort">TCP destination port; any port works because the heuristic parser finds the magic.</param>
     /// <param name="sequence">TCP sequence number of the segment.</param>
-    /// <param name="sourcePort">TCP source port; one source port is one connection, which matters because TCP caches a heuristic match per connection.</param>
+    /// <param name="sourcePort">TCP source port; one source port is one connection, which matters because TCP caches a
+    /// heuristic match per connection.</param>
     /// <returns>A new array of <see cref="TcpFrameLength"/> bytes; the magic starts at offset 54.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tcpPort"/> or <paramref name="sourcePort"/> is 0.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tcpPort"/> or <paramref name="sourcePort"/> is
+    /// 0.</exception>
     public static byte[] WriteTcp(ulong counter, byte gear, byte speed, ushort tcpPort, uint sequence,
         ushort sourcePort = DefaultSourcePort)
     {
@@ -101,13 +110,16 @@ public static class SampleFrameWriter
         BinaryPrimitives.WriteUInt16BigEndian(tcp[14..], 65535);
 
         _WritePayload(tcp[_TcpHeaderLength..], counter, gear, speed);
-        BinaryPrimitives.WriteUInt16BigEndian(tcp[16..], _TcpChecksum(tcp[..(_TcpHeaderLength + SampleWire.PayloadLength)]));
+        BinaryPrimitives.WriteUInt16BigEndian(tcp[16..], _TcpChecksum(tcp[..(_TcpHeaderLength + SampleWire
+            .PayloadLength)]));
         return frame;
     }
 
     /// <summary>
-    /// Generated speed of frame <paramref name="index"/>: 254 (error) when <c>index % 50 == 0</c>, 255 (signal not available)
-    /// when <c>index % 100</c> is 70–76, otherwise <c>index % 200</c>. The special values give value-text and chart tests a
+    /// Generated speed of frame <paramref name="index"/>: 254 (error) when <c>index % 50 == 0</c>, 255 (signal not
+    /// available)
+    /// when <c>index % 100</c> is 70–76, otherwise <c>index % 200</c>. The special values give value-text and chart
+    /// tests a
     /// protocol-free fixture; the pattern never produces a value in 200–253.
     /// </summary>
     /// <param name="index">Zero-based frame index.</param>
@@ -117,7 +129,8 @@ public static class SampleFrameWriter
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
 
-        // The error window wins over the not-available window at index % 50 == 0 (they cannot overlap: 70-76 is not a multiple of 50).
+        // The error window wins over the not-available window at index % 50 == 0 (they cannot overlap: 70-76 is not a
+        // multiple of 50).
         if (index % 50 == 0)
         {
             return SpeedError;
@@ -174,7 +187,8 @@ public static class SampleFrameWriter
         return _OnesComplementChecksum(segment, pseudo);
     }
 
-    // Internet checksum: sum of 16-bit big-endian words (a trailing odd byte is the high byte of a word) plus the seed, carries
+    // Internet checksum: sum of 16-bit big-endian words (a trailing odd byte is the high byte of a word) plus the seed,
+    // carries
     // folded back in, then inverted. Seed and sums stay far below uint overflow for headers and segments of this size.
     private static ushort _OnesComplementChecksum(ReadOnlySpan<byte> data, uint seed)
     {

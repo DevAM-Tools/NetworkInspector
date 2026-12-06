@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing;
 
 /// <summary>
-/// A set of license entries in one fixed order: ordinal by kind name, name, version, license, holder, text, link, required-by
+/// A set of license entries in one fixed order: ordinal by kind name, name, version, license, holder, text, link,
+/// required-by
 /// (null first), each equal entry once. Immutable; thread-safe.
 /// </summary>
 /// <remarks>
-/// Architecture: docs/architecture.md § Licensing. The fixed order makes <see cref="Write"/> byte-identical for equal sets, so
+/// Architecture: docs/architecture.md § Licensing. The fixed order makes <see cref="Write"/> byte-identical for equal
+/// sets, so
 /// a build's output is deterministic.
 /// </remarks>
 /// <example>See README.md § Quickstart.</example>
@@ -17,7 +20,10 @@ public sealed class LicenseInventory
 {
     #region Form
 
-    /// <summary>The logical name of the embedded resource. Sync: NetworkInspector.Licensing.Build.targets (_NiEmbedLicenses LogicalName).</summary>
+    /// <summary>
+    /// The logical name of the embedded resource.
+    /// Sync: NetworkInspector.Licensing.Build.targets (_NiEmbedLicenses LogicalName).
+    /// </summary>
     public const string ResourceName = "NetworkInspector.Licenses.json";
 
     /// <summary>The JSON format this version writes and reads.</summary>
@@ -31,9 +37,12 @@ public sealed class LicenseInventory
     public static LicenseInventory Empty { get; } = new([]);
 
     /// <summary>Creates an inventory: copies, validates, sorts, and removes duplicates.</summary>
-    /// <param name="entries">The entries; none null; each valid by the rules in the parameter docs of <see cref="LicenseEntry"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="entries"/> or an element is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">An entry breaks a rule; the message is <c>Entry {index}: {rule}</c>.</exception>
+    /// <param name="entries">The entries; none null; each valid by the rules in the parameter docs of
+    /// <see cref="LicenseEntry"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entries"/> or an element is
+    /// <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">An entry breaks a rule; the message is
+    /// <c>Entry {index}: {rule}</c>.</exception>
     public LicenseInventory(IReadOnlyList<LicenseEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
@@ -43,7 +52,8 @@ public sealed class LicenseInventory
             LicenseEntry entry = entries[index] ?? throw new ArgumentNullException(nameof(entries));
             if (!LicenseEntryRules.TryValidate(entry, out string? problem))
             {
-                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Entry {index}: {problem}"), nameof(entries));
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Entry {index}: {problem}"), nameof(
+                    entries));
             }
 
             sorted.Add(entry);
@@ -66,7 +76,8 @@ public sealed class LicenseInventory
         return new LicenseInventory([.. Entries, .. other.Entries]);
     }
 
-    /// <summary>The fixed order: kind name, name, version, license, holder, text, link, required-by; ordinal; null first.</summary>
+    /// <summary>The fixed order: kind name, name, version, license, holder, text, link, required-by; ordinal; null
+    /// first.</summary>
     /// <param name="left">The first entry.</param>
     /// <param name="right">The second entry.</param>
     /// <returns>Negative, zero, or positive.</returns>
@@ -121,25 +132,29 @@ public sealed class LicenseInventory
 
     /// <summary>Reads an inventory from UTF-8 JSON of at most <paramref name="maxBytes"/> bytes.</summary>
     /// <param name="utf8Json">The stream; read from its position to its end; not disposed.</param>
-    /// <param name="maxBytes">The largest accepted document, at least 1 byte. A stream of unknown length may consume one extra byte to detect overflow.
+    /// <param name="maxBytes">The largest accepted document, at least 1 byte. A stream of unknown length may consume
+    /// one extra byte to detect overflow.
     /// The caller passes its limit (the base: <c>licenses.inventorySize</c>
     /// for the application, <c>plugins.metadataSize</c> for a plugin).</param>
     /// <param name="inventory">The inventory when the method returns <see langword="true"/>.</param>
     /// <param name="problem">One English sentence when it returns <see langword="false"/>:
     /// <c>The license inventory is larger than {maxBytes} bytes.</c>,
-    /// <c>The license inventory is not valid JSON: {reader message}</c> (the reader message may quote a member name: untrusted),
+    /// <c>The license inventory is not valid JSON: {reader message}</c> (the reader message may quote a member name:
+    /// untrusted),
     /// <c>The license inventory has format version {n}; this version reads 1.</c>, or <c>Entry {i}: {rule}</c>.</param>
     /// <returns><see langword="true"/> when the stream held a valid inventory.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="utf8Json"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxBytes"/> is below 1.</exception>
-    /// <exception cref="IOException">The stream fails; a failing device is not a content problem, the caller's I/O boundary handles it.</exception>
+    /// <exception cref="IOException">The stream fails; a failing device is not a content problem, the caller's I/O
+    /// boundary handles it.</exception>
     public static bool TryRead(Stream utf8Json, long maxBytes,
         [NotNullWhen(true)] out LicenseInventory? inventory, [NotNullWhen(false)] out string? problem)
     {
         ArgumentNullException.ThrowIfNull(utf8Json);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, 1);
 
-        // A document larger than the bound is rejected. A seekable stream is refused before reading; any other stream is read into a pooled
+        // A document larger than the bound is rejected. A seekable stream is refused before reading; any other stream
+        // is read into a pooled
         // buffer of at most maxBytes + 1 bytes, and the one byte beyond the bound refuses it. Never truncated.
         if (!TryReadBounded(utf8Json, maxBytes, ArrayPool<byte>.Shared, out byte[]? rented, out int length))
         {
@@ -162,10 +177,12 @@ public sealed class LicenseInventory
     /// <param name="assembly">The assembly.</param>
     /// <param name="maxBytes">As <see cref="TryRead"/>.</param>
     /// <param name="inventory">The inventory when the method returns <see langword="true"/>.</param>
-    /// <param name="problem"><c>The assembly {name} has no embedded license inventory.</c> or a problem of <see cref="TryRead"/>.</param>
+    /// <param name="problem"><c>The assembly {name} has no embedded license inventory.</c> or a problem of
+    /// <see cref="TryRead"/>.</param>
     /// <returns><see langword="true"/> when the assembly holds a valid inventory.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="assembly"/> is <see langword="null"/>.</exception>
-    /// <remarks>The plugin scan reads unloaded plugin files with System.Reflection.Metadata and passes the resource bytes to <see cref="TryRead"/>.</remarks>
+    /// <remarks>The plugin scan reads unloaded plugin files with System.Reflection.Metadata and passes the resource
+    /// bytes to <see cref="TryRead"/>.</remarks>
     public static bool TryReadEmbedded(Assembly assembly, long maxBytes,
         [NotNullWhen(true)] out LicenseInventory? inventory, [NotNullWhen(false)] out string? problem)
     {
@@ -182,8 +199,10 @@ public sealed class LicenseInventory
     }
 
     /// <summary>
-    /// Deserializes and validates. A <see cref="JsonException"/> (the only exception the reader throws for content) becomes the
-    /// "not valid JSON" problem; then the format version, then each entry by <see cref="LicenseEntryRules.TryValidate"/>.
+    /// Deserializes and validates. A <see cref="JsonException"/> (the only exception the reader throws for content)
+    /// becomes the
+    /// "not valid JSON" problem; then the format version, then each entry by
+    /// <see cref="LicenseEntryRules.TryValidate"/>.
     /// </summary>
     /// <param name="json">The UTF-8 bytes.</param>
     /// <param name="inventory">The inventory when the method returns <see langword="true"/>.</param>
@@ -200,7 +219,8 @@ public sealed class LicenseInventory
         }
         catch (JsonException exception)
         {
-            // Trust boundary: the reader's message names the place in the document (path, line, byte) and may quote a member name
+            // Trust boundary: the reader's message names the place in the document (path, line, byte) and may quote a
+            // member name
             // of the document; callers show the problem as untrusted text, as they do every fact of an inventory.
             problem = string.Concat("The license inventory is not valid JSON: ", exception.Message);
             return false;
@@ -230,7 +250,8 @@ public sealed class LicenseInventory
                 return false;
             }
 
-            LicenseEntry entry = new(item.Kind, item.Name, item.Version, item.License, item.Holder, item.Text, item.Link, item.RequiredBy);
+            LicenseEntry entry = new(item.Kind, item.Name, item.Version, item.License, item.Holder, item.Text, item
+                .Link, item.RequiredBy);
             if (!LicenseEntryRules.TryValidate(entry, out string? rule))
             {
                 problem = string.Create(CultureInfo.InvariantCulture, $"Entry {index}: {rule}");
@@ -248,16 +269,21 @@ public sealed class LicenseInventory
     /// <summary>Reads at most <paramref name="maxBytes"/> + 1 bytes into a pooled buffer.</summary>
     /// <param name="stream">The stream.</param>
     /// <param name="maxBytes">The most bytes accepted.</param>
-    /// <param name="rented">The pooled buffer when the method returns <see langword="true"/>; the caller returns it.</param>
+    /// <param name="rented">The pooled buffer when the method returns <see langword="true"/>; the caller returns
+    /// it.</param>
     /// <param name="length">The bytes read.</param>
-    /// <returns><see langword="false"/> when the stream holds more than <paramref name="maxBytes"/> bytes (the buffer is then returned already).</returns>
+    /// <returns><see langword="false"/> when the stream holds more than <paramref name="maxBytes"/> bytes (the buffer
+    /// is then returned already).</returns>
     /// <remarks>
     /// A seekable stream with <c>Length - Position</c> above the bound is refused without reading. The buffer is
-    /// <c>Math.Min(maxBytes + 1, Array.MaxLength)</c> bytes: one JSON span cannot be larger than one array, so a bound above it is
-    /// the array bound (FACT of the runtime). The loop reads until 0 or until the buffer is full; full means one byte too many.
+    /// <c>Math.Min(maxBytes + 1, Array.MaxLength)</c> bytes: one JSON span cannot be larger than one array, so a bound
+    /// above it is
+    /// the array bound (FACT of the runtime). The loop reads until 0 or until the buffer is full; full means one byte
+    /// too many.
     /// </remarks>
     /// <param name="pool">Supplies the scratch buffer. Its ownership transfers to the caller on success.</param>
-    internal static bool TryReadBounded(Stream stream, long maxBytes, ArrayPool<byte> pool, [NotNullWhen(true)] out byte[]? rented, out int length)
+    internal static bool TryReadBounded(Stream stream, long maxBytes, ArrayPool<byte> pool, [NotNullWhen(
+        true)] out byte[]? rented, out int length)
     {
         // A seekable stream tells its size: refuse before reading anything.
         if (stream.CanSeek && stream.Length - stream.Position > maxBytes)
@@ -339,10 +365,12 @@ public sealed class LicenseInventory
         {
             LicenseEntry entry = Entries[index];
             documents[index] = new LicenseEntryDocument(
-                entry.Kind, entry.Name, entry.Version, entry.License, entry.Holder, entry.Text, entry.Link, entry.RequiredBy);
+                entry.Kind, entry.Name, entry.Version, entry.License, entry.Holder, entry.Text, entry.Link, entry
+                    .RequiredBy);
         }
 
-        JsonSerializer.Serialize(utf8Json, new LicenseInventoryDocument(FormatVersion, documents), LicenseJsonContext.Default.LicenseInventoryDocument);
+        JsonSerializer.Serialize(utf8Json, new LicenseInventoryDocument(FormatVersion, documents), LicenseJsonContext
+            .Default.LicenseInventoryDocument);
     }
 
     #endregion

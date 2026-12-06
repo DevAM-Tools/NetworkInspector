@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class ValueCacheConcurrencyTests
 {
     /// <summary>
-    /// Stresses live Count vs writer. Must not run in parallel with other tests that share process-wide timing assumptions.
+    /// Stresses live Count vs writer. Must not run in parallel with other tests that share process-wide timing
+    /// assumptions.
     /// </summary>
     [Test]
     [NotInParallel]
@@ -193,7 +195,8 @@ internal sealed class ValueCacheConcurrencyTests
     }
 
     /// <summary>
-    /// A reader that asks for the wrong element type while the writer creates the payload series of a first-seen field must
+    /// A reader that asks for the wrong element type while the writer creates the payload series of a first-seen field
+    /// must
     /// never get a series: a stale payload type paired with a new series would pass the type check and reinterpret the
     /// series as another type. The interleaving is not controllable, so the test repeats the first-seen race on fresh
     /// caches; it can only fail, never hang.
@@ -218,13 +221,15 @@ internal sealed class ValueCacheConcurrencyTests
             stack.FrameInterfaceRegistry).Value;
         proto.ResetParseState();
         ParseOptions options = new(firstProtocol: protoId);
-        if (!Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure failure) || packet is null)
+        if (!Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure failure)
+            || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
         }
 
         // None of these fields stores byte elements, so TryGetSeries<byte> must always fail for them.
-        FieldId[] wideFields = [proto.NumberId, proto.I64Id, proto.F64Id, proto.Ipv6Id, proto.UuidId, proto.StringId, proto.BytesId];
+        FieldId[] wideFields = [proto.NumberId, proto.I64Id, proto.F64Id, proto.Ipv6Id, proto.UuidId, proto.StringId,
+            proto.BytesId];
         ValueCache?[] current = new ValueCache?[1];
         using CancellationTokenSource cts = new();
         int wrongTypeHits = 0;

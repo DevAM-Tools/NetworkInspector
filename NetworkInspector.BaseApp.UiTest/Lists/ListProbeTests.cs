@@ -1,10 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>The list's probe output (the <c>data-pending</c> attribute and the <c>ni-list-ack</c> event) appears only when the host
+/// <summary>The list's probe output (the <c>data-pending</c> attribute and the <c>ni-list-ack</c> event) appears only
+/// when the host
 /// turned it on in code.</summary>
-/// <remarks>Sync: <c>data-pending</c> and <c>ni-list-ack</c> of <c>VirtualList.razor.js</c>; <c>WebRegistrations.ListProbes</c>.</remarks>
+/// <remarks>
+/// Sync: <c>data-pending</c> and <c>ni-list-ack</c> of <c>VirtualList.razor.js</c>;
+/// <c>WebRegistrations.ListProbes</c>.
+/// </remarks>
 [Category("Slow")] // Slow by design: a browser and two in-process samples.
 public sealed class ListProbeTests : JourneyTest
 {
@@ -38,7 +43,8 @@ public sealed class ListProbeTests : JourneyTest
         await Assert.That(on.Acks).IsGreaterThan(0);
     }
 
-    /// <summary>Opens the Lists page, turns the wheel over the list until the server answered a scroll, and reads the probe output
+    /// <summary>Opens the Lists page, turns the wheel over the list until the server answered a scroll, and reads the
+    /// probe output
     /// after the next two frames (the module handles an answer in the frame after the render).</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>What the scroll showed.</returns>

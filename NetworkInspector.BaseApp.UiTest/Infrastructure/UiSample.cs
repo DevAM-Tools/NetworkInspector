@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using HostSeams = NetworkInspector.BaseApp.Hosting.HostSeams;
 using IBrowserLauncher = NetworkInspector.BaseApp.Hosting.IBrowserLauncher;
@@ -8,14 +9,20 @@ using SampleApplication = Sample.Application.SampleApplication;
 
 namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 
-/// <summary>The sample hosted in the UI test process: a real web host on a loopback port of its own (kept for restarts), the
-/// sample's static web assets, a fresh settings folder, and a browser launcher that records instead of opening. Disposing ends the
+/// <summary>The sample hosted in the UI test process: a real web host on a loopback port of its own (kept for
+/// restarts), the
+/// sample's static web assets, a fresh settings folder, and a browser launcher that records instead of opening.
+/// Disposing ends the
 /// run and deletes the folder.</summary>
 /// <remarks>
-/// <para>Why in process: a journey then costs a browser context instead of a process with its own runtime, JIT, and memory (the
-/// test-isolation decision D3). Only tests whose subject is the process boundary start the executable (<see cref="RunningSample"/>).</para>
-/// <para>Members mirror the ones the journeys use on <see cref="RunningSample"/>, so a journey changes only its start line. Output
-/// lines are parsed as <see cref="RunningSample"/> parses the child's output. Not thread-safe as a whole; one per test. The collected
+/// <para>Why in process: a journey then costs a browser context instead of a process with its own runtime, JIT, and
+/// memory (the
+/// test-isolation decision D3). Only tests whose subject is the process boundary start the executable
+/// (<see cref="RunningSample"/>).</para>
+/// <para>Members mirror the ones the journeys use on <see cref="RunningSample"/>, so a journey changes only its start
+/// line. Output
+/// lines are parsed as <see cref="RunningSample"/> parses the child's output. Not thread-safe as a whole; one per test.
+/// The collected
 /// output and the token are guarded by one lock because the host writes from its own threads.</para>
 /// <para>Sync: RunningSample._OnOutput (the token and address line prefixes); the UI test project file
 /// (<c>_CopySampleAssetManifests</c>, <see cref="ApplicationName"/>).</para>
@@ -36,8 +43,10 @@ internal sealed class UiSample : ISampleRun
     /// <summary>The longest wait for the start of a run.</summary>
     private static readonly TimeSpan _RunWait = TimeSpan.FromSeconds(30);
 
-    /// <summary>The longest wait for the end of a run: the host's stop waits up to <c>agent.requestTime</c> (30 s by default) for a
-    /// request still in flight, for example of a page the journey just closed, and the core shuts down after it.</summary>
+    /// <summary>The longest wait for the end of a run: the host's stop waits up to <c>agent.requestTime</c> (30 s by
+    /// default) for a
+    /// request still in flight, for example of a page the journey just closed, and the core shuts down after
+    /// it.</summary>
     private static readonly TimeSpan _EndWait = TimeSpan.FromSeconds(60);
 
     /// <summary>Guards the collected text, the token, and the token waiter.</summary>
@@ -148,24 +157,28 @@ internal sealed class UiSample : ISampleRun
 
     #region Start
 
-    /// <summary>Copies the named test plugin folders of the build into fresh folders (<see cref="RunningSample.CopyTestPlugins"/>).</summary>
+    /// <summary>Copies the named test plugin folders of the build into fresh folders
+    /// (<see cref="RunningSample.CopyTestPlugins"/>).</summary>
     /// <param name="names">The folder names.</param>
     /// <returns>The copies and the <c>--set</c> text.</returns>
     internal static TestPluginCopy CopyTestPlugins(params string[] names) => RunningSample.CopyTestPlugins(names);
 
-    /// <summary>Throws with the whole answer unless it is <c>ok</c> (<see cref="RunningSample.ThrowUnlessOk"/>).</summary>
+    /// <summary>Throws with the whole answer unless it is <c>ok</c>
+    /// (<see cref="RunningSample.ThrowUnlessOk"/>).</summary>
     /// <param name="answer">The answer.</param>
     internal static void ThrowUnlessOk(JsonDocument answer) => RunningSample.ThrowUnlessOk(answer);
 
     /// <summary>The process that hosts the run: the test process (attach records are named after it).</summary>
     public int ProcessId { get; } = Environment.ProcessId;
 
-    /// <summary>Starts the sample with <paramref name="arguments"/> on a new folder; returns once the address line was written.</summary>
+    /// <summary>Starts the sample with <paramref name="arguments"/> on a new folder; returns once the address line was
+    /// written.</summary>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The running sample.</returns>
     public static Task<UiSample> StartAsync(params string[] arguments) => StartAsync(null, arguments);
 
-    /// <summary>Starts the sample with extra configuration after <see cref="SampleApplication.Configure"/> (a later registration
+    /// <summary>Starts the sample with extra configuration after <see cref="SampleApplication.Configure"/> (a later
+    /// registration
     /// replaces the sample's own).</summary>
     /// <param name="configure">The extra configuration, or null.</param>
     /// <param name="arguments">The arguments.</param>
@@ -173,7 +186,8 @@ internal sealed class UiSample : ISampleRun
     public static Task<UiSample> StartAsync(Action<BaseApplicationBuilder>? configure, params string[] arguments) =>
         _StartAsync(TestRunTemp.CreateFolder("ni-uisample-").FullName, _WithPort(arguments), configure, ownsFolder: true);
 
-    /// <summary>Starts the sample as a normal run does it: without the list probes that every other in-process start turns on.</summary>
+    /// <summary>Starts the sample as a normal run does it: without the list probes that every other in-process start
+    /// turns on.</summary>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The running sample; a restart keeps the probes off.</returns>
     public static Task<UiSample> StartWithoutListProbesAsync(params string[] arguments) =>
@@ -186,7 +200,8 @@ internal sealed class UiSample : ISampleRun
     public static Task<UiSample> StartInAsync(string folder, params string[] arguments) =>
         _StartAsync(folder, _WithPort(arguments), null, ownsFolder: false);
 
-    /// <summary>Starts the sample with <c>--desktop</c> and <paramref name="shell"/> as its desktop shell; returns once the run handed
+    /// <summary>Starts the sample with <c>--desktop</c> and <paramref name="shell"/> as its desktop shell; returns once
+    /// the run handed
     /// the shell its start address.</summary>
     /// <param name="shell">The recording shell.</param>
     /// <param name="arguments">More arguments.</param>
@@ -194,18 +209,21 @@ internal sealed class UiSample : ISampleRun
     public static async Task<UiSample> StartDesktopAsync(RecordingDesktopShell shell, params string[] arguments)
     {
         ArgumentNullException.ThrowIfNull(shell);
-        UiSample sample = await StartAsync(builder => builder.Services.AddSingleton<IDesktopShell>(shell), ["--desktop", .. arguments]);
+        UiSample sample = await StartAsync(builder => builder.Services.AddSingleton<IDesktopShell>(shell), ["--desktop",
+            .. arguments]);
         _ = await shell.Started.WaitAsync(_RunWait);
         return sample;
     }
 
-    /// <summary>The arguments with a free port of their own unless they name one (a page of an ended run would otherwise reconnect to
+    /// <summary>The arguments with a free port of their own unless they name one (a page of an ended run would
+    /// otherwise reconnect to
     /// the next run on a shared port and reload, which aborts the next navigation of another test).</summary>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The arguments with <c>--port</c>.</returns>
     private static string[] _WithPort(string[] arguments)
     {
-        if (arguments.Contains("--port") || arguments.Any(static argument => argument.StartsWith("app.port=", StringComparison.Ordinal)))
+        if (arguments.Contains("--port") || arguments.Any(static argument => argument.StartsWith("app.port=", StringComparison
+            .Ordinal)))
         {
             return arguments;
         }
@@ -224,24 +242,32 @@ internal sealed class UiSample : ISampleRun
     /// <param name="ownsFolder">Whether disposing deletes the folder.</param>
     /// <returns>The running sample.</returns>
     /// <exception cref="InvalidOperationException">The run ended or did not write its address within 30 s.</exception>
-    private static async Task<UiSample> _StartAsync(string folder, string[] arguments, Action<BaseApplicationBuilder>? configure, bool ownsFolder)
+    private static async Task<UiSample> _StartAsync(string folder, string[] arguments,
+        Action<BaseApplicationBuilder>? configure, bool ownsFolder)
     {
         UiSample sample = new(folder, arguments, configure, ownsFolder);
-        BaseApplicationBuilder builder = BaseApplication.CreateBuilder([.. arguments, "--settings-path", folder], SampleApplication.CreateIdentity());
+        BaseApplicationBuilder builder = BaseApplication.CreateBuilder([.. arguments, "--settings-path", folder], SampleApplication
+            .CreateIdentity());
         SampleApplication.Configure(builder);
 
         // The test process has no inventory of its own: the sample's embedded one, as in the sample's process.
-        builder.Core.ApplicationInventory = static () => typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+        builder.Core.ApplicationInventory = static () => typeof(SampleApplication).Assembly.GetManifestResourceStream(
+            LicenseInventory.ResourceName);
 
-        // The list probes (data-pending, ni-list-ack) carry the load-robust waits of the journeys; they are off in a normal run, so
-        // every in-process run turns them on before the extra configuration (StartWithoutListProbesAsync turns them off again).
+        // The list probes (data-pending, ni-list-ack) carry the load-robust waits of the journeys; they are off in a
+        // normal run, so
+        // every in-process run turns them on before the extra configuration (StartWithoutListProbesAsync turns them off
+        // again).
         builder.Web.ListProbes = true;
         configure?.Invoke(builder);
         BaseApp app = builder.Build();
-        HostSeams seams = new(new LineWriter(sample._OnOutput), new LineWriter(sample._OnError), TextReader.Null, sample._Browser,
-            TimeProvider.System, OwnsProcess: false, PortOverride: null, IPAddress.Loopback, Started: null, ApplicationName: ApplicationName);
+        HostSeams seams = new(new LineWriter(sample._OnOutput), new LineWriter(sample._OnError), TextReader.Null, sample
+            ._Browser,
+            TimeProvider.System, OwnsProcess: false, PortOverride: null, IPAddress.Loopback, Started: null,
+                ApplicationName: ApplicationName);
 
-        // A dedicated thread: with --desktop the run blocks its calling thread until it ends, as the desktop loop does in a process.
+        // A dedicated thread: with --desktop the run blocks its calling thread until it ends, as the desktop loop does
+        // in a process.
         sample._Run = Task.Factory.StartNew(() => app.RunAsync(seams, sample._Stop.Token), CancellationToken.None,
             TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
         Task first = await Task.WhenAny(sample._Address.Task, sample._Run, Task.Delay(_RunWait));
@@ -267,7 +293,8 @@ internal sealed class UiSample : ISampleRun
         lock (_Lock)
         {
             _ = _Output.AppendLine(line);
-            if (line.StartsWith(_TokenLine, StringComparison.Ordinal) || line.StartsWith(_RotatedLine, StringComparison.Ordinal))
+            if (line.StartsWith(_TokenLine, StringComparison.Ordinal) || line.StartsWith(_RotatedLine, StringComparison
+                .Ordinal))
             {
                 value = line[(line.IndexOf(':', StringComparison.Ordinal) + 2)..];
                 _Token = value;
@@ -297,7 +324,8 @@ internal sealed class UiSample : ISampleRun
 
     #region Calls
 
-    /// <summary>Closes the open connections of <see cref="Http"/> (a fresh client takes its place), so the application lists no agent
+    /// <summary>Closes the open connections of <see cref="Http"/> (a fresh client takes its place), so the application
+    /// lists no agent
     /// connection of the harness. Call it while no request of this helper runs.</summary>
     public void CloseConnections()
     {
@@ -343,7 +371,8 @@ internal sealed class UiSample : ISampleRun
         }
     }
 
-    /// <summary>Runs one command-line call of the sample executable to the end against this run's settings folder (a verb process
+    /// <summary>Runs one command-line call of the sample executable to the end against this run's settings folder (a
+    /// verb process
     /// attaches to this in-process run like to a process).</summary>
     /// <param name="standardInput">Piped to standard input, or null (closed).</param>
     /// <param name="arguments">The arguments.</param>
@@ -351,7 +380,8 @@ internal sealed class UiSample : ISampleRun
     public Task<ProcessResult> RunVerbAsync(string? standardInput, params string[] arguments) =>
         RunningSample.RunToEndAsync(SettingsPath, standardInput, [], arguments);
 
-    /// <summary>Ends this run with <c>app.exit?confirm=true</c> and starts a new one on the same folder, arguments (port included), and
+    /// <summary>Ends this run with <c>app.exit?confirm=true</c> and starts a new one on the same folder, arguments
+    /// (port included), and
     /// configuration.</summary>
     /// <returns>The new sample, which owns the folder when this one did.</returns>
     public async Task<UiSample> RestartAsync()
@@ -372,15 +402,18 @@ internal sealed class UiSample : ISampleRun
     public async Task AcceptLicensesAsync()
     {
         using JsonDocument read = await PostCommandAsync("license.read", "{}");
-        string hash = read.RootElement.GetProperty("result").GetProperty("hash").GetString()!; // license.read always answers a hash
-        using JsonDocument accepted = await PostCommandAsync("license.accept", JsonSerializer.Serialize(new Dictionary<string, string> { ["hash"] = hash }));
+        string hash = read.RootElement.GetProperty("result").GetProperty("hash")
+            .GetString()!; // license.read always answers a hash
+        using JsonDocument accepted = await PostCommandAsync("license.accept", JsonSerializer.Serialize(new Dictionary<string,
+            string> { ["hash"] = hash }));
         if (!accepted.RootElement.GetProperty("ok").GetBoolean())
         {
             throw new InvalidOperationException(accepted.RootElement.GetRawText());
         }
     }
 
-    /// <summary>POSTs <paramref name="json"/> to <c>/api/commands/{name}?{query}</c>; returns the answer body.</summary>
+    /// <summary>POSTs <paramref name="json"/> to <c>/api/commands/{name}?{query}</c>; returns the answer
+    /// body.</summary>
     /// <param name="name">The command.</param>
     /// <param name="json">The parameters.</param>
     /// <param name="query">The query, or null.</param>
@@ -396,7 +429,8 @@ internal sealed class UiSample : ISampleRun
         return JsonDocument.Parse(body.Length == 0 ? "{}" : body);
     }
 
-    /// <summary>Runs <c>settings.set</c> and <c>settings.apply</c> of one key; throws with the answer when either is refused.</summary>
+    /// <summary>Runs <c>settings.set</c> and <c>settings.apply</c> of one key; throws with the answer when either is
+    /// refused.</summary>
     /// <param name="key">The key.</param>
     /// <param name="value">The value text.</param>
     /// <param name="scope"><c>profile</c> or <c>application</c>.</param>
@@ -406,7 +440,8 @@ internal sealed class UiSample : ISampleRun
         using JsonDocument set = await PostCommandAsync("settings.set",
             JsonSerializer.Serialize(new Dictionary<string, string> { ["scope"] = scope, ["key"] = key, ["value"] = value }));
         RunningSample.ThrowUnlessOk(set);
-        using JsonDocument applied = await PostCommandAsync("settings.apply", JsonSerializer.Serialize(new Dictionary<string, string> { ["scope"] = scope }));
+        using JsonDocument applied = await PostCommandAsync("settings.apply", JsonSerializer.Serialize(new Dictionary<string,
+            string> { ["scope"] = scope }));
         RunningSample.ThrowUnlessOk(applied);
     }
 
@@ -424,7 +459,8 @@ internal sealed class UiSample : ISampleRun
 
     #region End
 
-    /// <summary>Ends the run (the stop of the run, as Ctrl+C does) and waits for it, bounded 60 s, without deleting the folder.</summary>
+    /// <summary>Ends the run (the stop of the run, as Ctrl+C does) and waits for it, bounded 60 s, without deleting the
+    /// folder.</summary>
     /// <returns>The exit code.</returns>
     public async Task<int> StopAsync()
     {
@@ -448,7 +484,9 @@ internal sealed class UiSample : ISampleRun
                     await _Stop.CancelAsync();
                 }
             }
-            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+            catch (Exception exception) when (exception is HttpRequestException
+                or InvalidOperationException
+                or JsonException)
             {
                 await _Stop.CancelAsync();
             }
@@ -502,7 +540,8 @@ internal sealed class UiSample : ISampleRun
     private sealed class TokenHandler(UiSample sample) : DelegatingHandler(new HttpClientHandler())
     {
         /// <inheritdoc/>
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
         {
             if (sample.Token is { } token)
             {

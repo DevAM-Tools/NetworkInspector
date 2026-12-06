@@ -1,21 +1,28 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
 /// <summary>Parameters of <c>messages.list</c>.</summary>
 /// <param name="Types">Only entries of any of these types; all types when null or empty.</param>
 /// <param name="Source">Only entries of exactly this source (ordinal); all when null.</param>
-/// <param name="PageSize">The most rows of this page, 1 to the ceiling of <c>agent.pageRows</c>; that ceiling when omitted.</param>
-/// <param name="Cursor">The cursor of the previous page of the same narrowing (types, source, instance, and text); the newest
+/// <param name="PageSize">The most rows of this page, 1 to the ceiling of <c>agent.pageRows</c>; that ceiling when
+/// omitted.</param>
+/// <param name="Cursor">The cursor of the previous page of the same narrowing (types, source, instance, and text); the
+/// newest
 /// entries when omitted.</param>
 /// <param name="Instance">Only entries of exactly this instance, <c>kind:instance</c> (ordinal); all when null.</param>
-/// <param name="Text">Only entries whose text, source, or exception text matches this text in the mode <paramref name="Match"/>,
-/// ignoring case; at most 1,000 characters in the literal modes (<see cref="TextMatcher.MaxTextLength"/>) and the ceiling of
+/// <param name="Text">Only entries whose text, source, or exception text matches this text in the mode
+/// <paramref name="Match"/>,
+/// ignoring case; at most 1,000 characters in the literal modes (<see cref="TextMatcher.MaxTextLength"/>) and the
+/// ceiling of
 /// <c>ui.filterPatternSize</c> as a pattern; all when null or empty.</param>
-/// <param name="Match">How <paramref name="Text"/> matches: <c>contains</c> (when omitted), <c>startsWith</c>, <c>endsWith</c>, or
+/// <param name="Match">How <paramref name="Text"/> matches: <c>contains</c> (when omitted), <c>startsWith</c>,
+/// <c>endsWith</c>, or
 /// <c>pattern</c> (a regular expression matched in linear time) (<see cref="TextMatcher.TryParseMode"/>).</param>
 /// <remarks>Sync: docs/agents.md § Status and connected agents (the narrowing table: names and example).</remarks>
-public sealed record MessageListParameters(IReadOnlyList<MessageType>? Types = null, string? Source = null, int? PageSize = null,
+public sealed record MessageListParameters(IReadOnlyList<MessageType>? Types = null, string? Source = null,
+    int? PageSize = null,
     string? Cursor = null, string? Instance = null, string? Text = null, string? Match = null);
 
 /// <summary>Parameters of a command on one message.</summary>
@@ -32,15 +39,22 @@ public sealed record MessageIdParameters(long Id);
 /// <param name="Count">How often it arrived.</param>
 /// <param name="First">The first arrival.</param>
 /// <param name="Last">The last arrival.</param>
-/// <param name="Instance">The instance the message belongs to, <c>kind:instance</c>, or null; kept after the instance ended.</param>
-/// <param name="InstanceName">The instance's display name at the read, or null for none and after the instance ended; another
+/// <param name="Instance">The instance the message belongs to, <c>kind:instance</c>, or null; kept after the instance
+/// ended.</param>
+/// <param name="InstanceName">The instance's display name at the read, or null for none and after the instance ended;
+/// another
 /// client may have typed it.</param>
-/// <param name="Returned">Whether the entry started because its message arrived again after a person or an agent deleted the
+/// <param name="Returned">Whether the entry started because its message arrived again after a person or an agent
+/// deleted the
 /// previous entry (<see cref="MessageEntry.Returned"/>).</param>
-/// <param name="StackTrace">The stack frames of the exception chain, shortened like the text, or null without an exception, without
-/// frames, or while <c>messages.stackTraces</c> was off at the arrival (<see cref="MessageEntry.StackTrace"/>); may come from a plugin.</param>
-public sealed record MessageItem(long Id, MessageType Type, [property: UntrustedText] string Source, [property: UntrustedText] string Text,
-    bool Shortened, [property: UntrustedText] string? ExceptionText, long Count, DateTimeOffset First, DateTimeOffset Last, string? Instance,
+/// <param name="StackTrace">The stack frames of the exception chain, shortened like the text, or null without an
+/// exception, without
+/// frames, or while <c>messages.stackTraces</c> was off at the arrival (<see cref="MessageEntry.StackTrace"/>); may
+/// come from a plugin.</param>
+public sealed record MessageItem(long Id, MessageType Type, [property: UntrustedText] string Source,
+    [property: UntrustedText] string Text,
+    bool Shortened, [property: UntrustedText] string? ExceptionText, long Count, DateTimeOffset First,
+        DateTimeOffset Last, string? Instance,
     [property: UntrustedText] string? InstanceName, bool Returned, [property: UntrustedText] string? StackTrace);
 
 /// <summary>The commands of the message list.</summary>
@@ -50,7 +64,8 @@ public static class MessageCommands
     public static CommandDefinition<MessageListParameters, ReadPage<MessageItem>> List { get; } = new("messages.list",
         "Lists the messages, newest first, filtered by types, source, instance (kind:instance), and a text in the message, its source, "
         + "or its exception, matched as contains (default), startsWith, endsWith, or pattern (match), one page at a time.", CommandKind.Read,
-        validate: static parameters => BaseCommandSet.CheckLength(parameters.Source, 200, "source") ?? BaseCommandSet.CheckInstance(parameters.Instance)
+        validate: static parameters => BaseCommandSet.CheckLength(parameters.Source, 200, "source") ?? BaseCommandSet
+            .CheckInstance(parameters.Instance)
             ?? BaseCommandSet.CheckFilter(parameters.Text, parameters.Match));
 
     /// <summary><c>messages.delete</c>: deletes one entry.</summary>
@@ -75,24 +90,32 @@ internal sealed class MessageCommandHandlers(BaseServices services)
     /// <summary>Lists one page of the entries.</summary>
     /// <param name="parameters">The filter and the page.</param>
     /// <param name="context">The call.</param>
-    /// <returns>The page, or the refusal of the filter text (a pattern that is invalid or over <c>ui.filterPatternSize</c>), the page
+    /// <returns>The page, or the refusal of the filter text (a pattern that is invalid or over
+    /// <c>ui.filterPatternSize</c>), the page
     /// size, or the cursor.</returns>
-    /// <remarks>Paged by key (the message id): a flood of new messages at the front never invalidates an agent's cursor, and
-    /// the call reads the rows of one page plus the rows the filter skips, never the whole ring. The list name carries every filter
-    /// (instance, source, types, text, mode), so a cursor of another narrowing is refused. The matcher is built once per call.</remarks>
-    internal ValueTask<CommandResult<ReadPage<MessageItem>>> ListAsync(MessageListParameters parameters, CommandContext context)
+    /// <remarks>Paged by key (the message id): a flood of new messages at the front never invalidates an agent's
+    /// cursor, and
+    /// the call reads the rows of one page plus the rows the filter skips, never the whole ring. The list name carries
+    /// every filter
+    /// (instance, source, types, text, mode), so a cursor of another narrowing is refused. The matcher is built once
+    /// per call.</remarks>
+    internal ValueTask<CommandResult<ReadPage<MessageItem>>> ListAsync(MessageListParameters parameters,
+        CommandContext context)
     {
-        if (!BaseCommandSet.TryFilter(parameters.Text, parameters.Match, services.FilterPatternSize, out TextMatcher? matcher, out CommandError? refusal))
+        if (!BaseCommandSet.TryFilter(parameters.Text, parameters.Match, services.FilterPatternSize,
+            out TextMatcher? matcher, out CommandError? refusal))
         {
             return ValueTask.FromResult(CommandResult.Fail<ReadPage<MessageItem>>(refusal.Value));
         }
 
         MessageView view = services.Messages.View();
         TargetRegistry targets = services.Targets;
-        string? key = BaseCommandSet.ListKey(parameters.Instance, parameters.Source, BaseCommandSet.KeyOf(parameters.Types),
+        string? key = BaseCommandSet.ListKey(parameters.Instance, parameters.Source, BaseCommandSet.KeyOf(parameters
+            .Types),
             parameters.Text, BaseCommandSet.MatchKey(matcher));
         return ValueTask.FromResult(services.Paging.TryPageByKey(BaseCommandSet.ListName("messages", key),
-            below => _Rows(view, below, parameters, matcher, targets), parameters.PageSize, parameters.Cursor, out ReadPage<MessageItem>? page,
+            below => _Rows(view, below, parameters, matcher, targets), parameters.PageSize, parameters.Cursor,
+                out ReadPage<MessageItem>? page,
             out CommandError? error)
             ? CommandResult.Ok(page)
             : CommandResult.Fail<ReadPage<MessageItem>>(error.Value));
@@ -106,10 +129,13 @@ internal sealed class MessageCommandHandlers(BaseServices services)
     /// <param name="targets">The registry that names the instances at this read.</param>
     /// <returns>The rows with their ids, read lazily.</returns>
     /// <remarks>Perf: the filter reads the type, the source, and the instance of each row in place
-    /// (<see cref="MessageView.TryPeek"/>); only a row that passes is copied into the one-slot batch (a reference, no allocation),
-    /// matched against the text, and only a row that passes that too becomes an item, so a filter that matches rarely scans the
+    /// (<see cref="MessageView.TryPeek"/>); only a row that passes is copied into the one-slot batch (a reference, no
+    /// allocation),
+    /// matched against the text, and only a row that passes that too becomes an item, so a filter that matches rarely
+    /// scans the
     /// ring without allocating per row. Without a filter the rows are copied in batches.</remarks>
-    private static IEnumerable<(long Key, MessageItem Entry)> _Rows(MessageView view, long? below, MessageListParameters filter,
+    private static IEnumerable<(long Key, MessageItem Entry)> _Rows(MessageView view, long? below,
+        MessageListParameters filter,
         TextMatcher? matcher, TargetRegistry targets)
     {
         long row = below is { } key
@@ -130,7 +156,8 @@ internal sealed class MessageCommandHandlers(BaseServices services)
 
                 bool typeOk = filter.Types is not { Count: > 0 } types || types.Contains(type);
                 bool sourceOk = filter.Source is null || string.Equals(source, filter.Source, StringComparison.Ordinal);
-                bool instanceOk = filter.Instance is null || string.Equals(instance, filter.Instance, StringComparison.Ordinal);
+                bool instanceOk = filter.Instance is null || string.Equals(instance, filter.Instance, StringComparison
+                    .Ordinal);
                 if (typeOk && sourceOk && instanceOk)
                 {
                     if (view.Read(row, batch) == 0)
@@ -138,10 +165,12 @@ internal sealed class MessageCommandHandlers(BaseServices services)
                         yield break;
                     }
 
-                    // The text is matched on the shown texts of the row (the text, the source, the exception), after the cheap
+                    // The text is matched on the shown texts of the row (the text, the source, the exception), after
+                    // the cheap
                     // in-place checks, so only rows that pass them are read whole.
                     MessageEntry entry = batch[0];
-                    if (matcher is null || matcher.Matches(entry.Text) || matcher.Matches(entry.Source) || matcher.Matches(entry.ExceptionText))
+                    if (matcher is null || matcher.Matches(entry.Text) || matcher.Matches(entry.Source) || matcher
+                        .Matches(entry.ExceptionText))
                     {
                         yield return (entry.Id.Value, ToItem(entry, targets));
                     }
@@ -197,9 +226,12 @@ internal sealed class MessageCommandHandlers(BaseServices services)
     /// <summary>The item of one entry, with the display name of its instance as the registry holds it now.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="targets">The target registry.</param>
-    /// <returns>The item; <see cref="MessageItem.InstanceName"/> is null without an instance and after the instance ended.</returns>
+    /// <returns>The item; <see cref="MessageItem.InstanceName"/> is null without an instance and after the instance
+    /// ended.</returns>
     /// <remarks>Perf: one dictionary read per row that carries an instance.</remarks>
-    internal static MessageItem ToItem(MessageEntry entry, TargetRegistry targets) => new(entry.Id.Value, entry.Type, entry.Source, entry.Text,
-        entry.Shortened, entry.ExceptionText, entry.Count, entry.First, entry.Last, entry.Instance, BaseCommandSet.InstanceNameOf(targets, entry.Instance),
+    internal static MessageItem ToItem(MessageEntry entry, TargetRegistry targets) => new(entry.Id.Value, entry.Type,
+        entry.Source, entry.Text,
+        entry.Shortened, entry.ExceptionText, entry.Count, entry.First, entry.Last, entry.Instance, BaseCommandSet
+            .InstanceNameOf(targets, entry.Instance),
         entry.Returned, entry.StackTrace);
 }

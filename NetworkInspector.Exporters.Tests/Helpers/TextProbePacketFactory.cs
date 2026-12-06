@@ -1,18 +1,24 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
 /// <summary>
-/// Builds packets whose fields cover every text case an export has to tell apart, on a private stack that holds one test
-/// protocol: a field without texts, a field with a custom text, a field with only a custom representation, a field with an empty
-/// custom text and an empty custom representation, a bytes field without texts, and a field with both texts. The standard
+/// Builds packets whose fields cover every text case an export has to tell apart, on a private stack that holds one
+/// test
+/// protocol: a field without texts, a field with a custom text, a field with only a custom representation, a field with
+/// an empty
+/// custom text and an empty custom representation, a bytes field without texts, and a field with both texts. The
+/// standard
 /// protocols cannot produce an empty text or a representation-only field, which the presence tests need.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The same packet is available as a tree packet (<see cref="CreateTreePacket"/>) and through a tree-free parse
-/// (<see cref="Feed"/> with <c>treeFree</c>), so a test can compare the two feeds of an exporter on exactly the same fields.
-/// The fields are appended eagerly (no lazy populator), like the UDP dissector does, so both parses deliver every field.
+/// (<see cref="Feed"/> with <c>treeFree</c>), so a test can compare the two feeds of an exporter on exactly the same
+/// fields.
+/// The fields are appended eagerly (no lazy populator), like the UDP dissector does, so both parses deliver every
+/// field.
 /// </para>
 /// <para>Thread safety: not thread-safe; one test owns one factory.</para>
 /// </remarks>
@@ -20,7 +26,8 @@ internal sealed class TextProbePacketFactory : IDisposable
 {
     #region Probe fields and expected texts
 
-    /// <summary>The texts a probe field carries:<see langword="null"/> is absent, the empty string is set but empty.</summary>
+    /// <summary>The texts a probe field carries:<see langword="null"/> is absent, the empty string is set but
+    /// empty.</summary>
     /// <param name="Representation">The custom representation of the value.</param>
     /// <param name="Text">The custom text of the field.</param>
     internal readonly record struct Texts(string? Representation, string? Text);
@@ -41,13 +48,15 @@ internal sealed class TextProbePacketFactory : IDisposable
     };
 
     /// <summary>
-    /// The field that occurs twice in the probe packet: the first occurrence has an empty custom text, the second has no text.
+    /// The field that occurs twice in the probe packet: the first occurrence has an empty custom text, the second has
+    /// no text.
     /// It is not one of <see cref="FieldNames"/>; the wide CSV layout joins its two occurrences into one cell.
     /// </summary>
     internal const string DuplicateFieldName = "txp.dup";
 
     /// <summary>
-    /// The probe field that holds bytes and has a child (<c>txp.leaf</c>) and no custom text, like a protocol layer without a
+    /// The probe field that holds bytes and has a child (<c>txp.leaf</c>) and no custom text, like a protocol layer
+    /// without a
     /// display text. It is not one of <see cref="FieldNames"/>.
     /// </summary>
     internal const string BytesLayerName = "txp.blayer";
@@ -56,12 +65,14 @@ internal sealed class TextProbePacketFactory : IDisposable
     internal const string LayerText = "Probe: a layer";
 
     /// <summary>
-    /// The lines of the three fields with an id that the stack does not know, in append order: a value (the value alone, no label and
+    /// The lines of the three fields with an id that the stack does not know, in append order: a value (the value
+    /// alone, no label and
     /// no separator), a container (the empty line), and a value with a custom text (the text alone).
     /// </summary>
     internal static IReadOnlyList<string> UnknownIdsLines { get; } = ["7", string.Empty, "Own text"];
 
-    /// <summary>The first id that no probe field uses; the three unknown-id fields use it and the two ids after it.</summary>
+    /// <summary>The first id that no probe field uses; the three unknown-id fields use it and the two ids after
+    /// it.</summary>
     private const int _UnknownIdBase = 900_000;
 
     /// <summary>The three payload bytes of the bytes field.</summary>
@@ -94,7 +105,8 @@ internal sealed class TextProbePacketFactory : IDisposable
         _Stack = builder.Build();
     }
 
-    /// <summary>The factory's own stack: a field selection for the factory's packets must be resolved against it.</summary>
+    /// <summary>The factory's own stack: a field selection for the factory's packets must be resolved against
+    /// it.</summary>
     internal Stack Stack => _Stack;
 
     /// <summary>The id of a probe field in the factory's stack.</summary>
@@ -119,8 +131,10 @@ internal sealed class TextProbePacketFactory : IDisposable
 
     #region Building packets
 
-    /// <summary>The selected-fields content for the named probe fields (all occurrences), with the given text switches.</summary>
-    /// <param name="shape">The shape; <see cref="ExportShape.SelectedFields"/> selects the fields of <paramref name="names"/>.</param>
+    /// <summary>The selected-fields content for the named probe fields (all occurrences), with the given text
+    /// switches.</summary>
+    /// <param name="shape">The shape; <see cref="ExportShape.SelectedFields"/> selects the fields of
+    /// <paramref name="names"/>.</param>
     /// <param name="text">Whether custom texts are written.</param>
     /// <param name="representation">Whether custom representations are written.</param>
     /// <param name="names">The selected fields; the six probe value fields when <see langword="null"/>.</param>
@@ -135,7 +149,8 @@ internal sealed class TextProbePacketFactory : IDisposable
             IReadOnlyList<string> selected = names
                 ?? FieldNames;
             FieldRequest[] requests = [.. selected.Select(static name => new FieldRequest(name))];
-            if (!FieldSelection.TryCreate(_Stack, requests, Occurrences.All, out selection, out FieldSelectionError error))
+            if (!FieldSelection.TryCreate(_Stack, requests, Occurrences.All, out selection,
+                out FieldSelectionError error))
             {
                 throw new InvalidOperationException(error.Message);
             }
@@ -154,11 +169,13 @@ internal sealed class TextProbePacketFactory : IDisposable
 
     /// <summary>Parses the probe packet with a field tree (the packet carries every field and text).</summary>
     /// <param name="omitTexts">
-    /// <see langword="true"/> for a variant of the packet in which <c>txp.text</c>, <c>txp.empty</c>, and <c>txp.both</c> carry
+    /// <see langword="true"/> for a variant of the packet in which <c>txp.text</c>, <c>txp.empty</c>, and
+    /// <c>txp.both</c> carry
     /// no text and no representation, so a column of several packets has rows with and rows without a text.
     /// </param>
     /// <param name="withUnknownIds">
-    /// <see langword="true"/> to append three more fields whose ids the stack does not know (see <see cref="UnknownIdsLines"/>), so a
+    /// <see langword="true"/> to append three more fields whose ids the stack does not know (see
+    /// <see cref="UnknownIdsLines"/>), so a
     /// test can check the lines of fields that have no label.
     /// </param>
     /// <returns>The parsed tree packet.</returns>
@@ -171,13 +188,16 @@ internal sealed class TextProbePacketFactory : IDisposable
     }
 
     /// <summary>
-    /// Offers the probe packet to an exporter: parsed with a field tree, or tree-free with the exporter's own parse demand (the
+    /// Offers the probe packet to an exporter: parsed with a field tree, or tree-free with the exporter's own parse
+    /// demand (the
     /// pipeline of the exporter guide), so the exporter's observer stages the fields.
     /// </summary>
     /// <typeparam name="TExporter">An exporter that states its parse need.</typeparam>
     /// <param name="exporter">The exporter; <see cref="IPacketListener.OnFinish"/> is not called.</param>
-    /// <param name="treeFree"><see langword="true"/> to parse with the exporter's demand, <see langword="false"/> for a tree packet.</param>
-    /// <exception cref="InvalidOperationException">The exporter refused the packet, or the parse plan could not be created.</exception>
+    /// <param name="treeFree"><see langword="true"/> to parse with the exporter's demand, <see langword="false"/> for a
+    /// tree packet.</param>
+    /// <exception cref="InvalidOperationException">The exporter refused the packet, or the parse plan could not be
+    /// created.</exception>
     internal void Feed<TExporter>(TExporter exporter, bool treeFree)
         where TExporter : IPacketListener, IParseDemandSource
     {
@@ -194,7 +214,8 @@ internal sealed class TextProbePacketFactory : IDisposable
                 throw new InvalidOperationException(error.Message);
             }
 
-            // CreateTreePacket(omitTexts: true) leaves the flag set; a tree-free feed always parses the packet with its texts.
+            // CreateTreePacket(omitTexts: true) leaves the flag set; a tree-free feed always parses the packet with its
+            // texts.
             _Protocol.OmitTexts = false;
             _Protocol.AppendUnknownIds = false;
             ParseOptions options = plan.Options with { FirstProtocol = _ProtocolId };
@@ -222,7 +243,8 @@ internal sealed class TextProbePacketFactory : IDisposable
             LinkType.Ethernet,
             FrameInterfaceId.Invalid,
             _Stack.FrameInterfaceRegistry).Value;
-        if (!Packet.TryParse(id, _Stack, frame, in options, out Packet? packet, out ParseFailure failure) || packet is null)
+        if (!Packet.TryParse(id, _Stack, frame, in options, out Packet? packet, out ParseFailure failure)
+            || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
         }
@@ -270,10 +292,12 @@ internal sealed class TextProbePacketFactory : IDisposable
         /// <summary>The id of the child of the bytes layer.</summary>
         private FieldId _LeafId;
 
-        /// <summary>Whether the next parse leaves the texts and representations out of the three fields that carry them.</summary>
+        /// <summary>Whether the next parse leaves the texts and representations out of the three fields that carry
+        /// them.</summary>
         internal bool OmitTexts { get; set; }
 
-        /// <summary>Whether the next parse appends the three fields of <see cref="UnknownIdsLines"/> after the probe fields.</summary>
+        /// <summary>Whether the next parse appends the three fields of <see cref="UnknownIdsLines"/> after the probe
+        /// fields.</summary>
         internal bool AppendUnknownIds { get; set; }
 
         /// <inheritdoc/>
@@ -326,7 +350,8 @@ internal sealed class TextProbePacketFactory : IDisposable
             _ = layer.AppendWithCustomText(_DupId, FieldValue.NewU64(1), LazyString.Empty);
             _ = layer.Append(_DupId, FieldValue.NewU64(2));
 
-            // A container that holds bytes (like a protocol layer that keeps its raw bytes) and has a child, with no custom text.
+            // A container that holds bytes (like a protocol layer that keeps its raw bytes) and has a child, with no
+            // custom text.
             MutField bytesLayer = layer.Append(_BytesLayerId, FieldValue.NewBytes(RawBytes));
             _ = bytesLayer.Append(_LeafId, FieldValue.NewU64(1));
 
@@ -335,7 +360,8 @@ internal sealed class TextProbePacketFactory : IDisposable
             {
                 _ = layer.Append(new FieldId(_UnknownIdBase), FieldValue.NewU64(7));
                 _ = layer.Append(new FieldId(_UnknownIdBase + 1), FieldValue.None);
-                _ = layer.AppendWithCustomText(new FieldId(_UnknownIdBase + 2), FieldValue.NewU64(7), new LazyString("Own text"));
+                _ = layer.AppendWithCustomText(new FieldId(_UnknownIdBase + 2), FieldValue.NewU64(7), new LazyString(
+                    "Own text"));
             }
 
             return data.Length;

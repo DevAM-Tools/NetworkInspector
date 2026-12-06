@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
@@ -64,7 +65,8 @@ internal sealed class StatefulSessionSmokeTests
 
     #region Automatic IPv4 Identification
 
-    /// <summary>Three packets of one session seeded with 100 carry the IPv4 Identification values 100, 101 and 102.</summary>
+    /// <summary>Three packets of one session seeded with 100 carry the IPv4 Identification values 100, 101 and
+    /// 102.</summary>
     [Test]
     public async Task AutoIpIdIncrementsByOnePerFrame()
     {
@@ -89,7 +91,8 @@ internal sealed class StatefulSessionSmokeTests
         ushort[] ids = new ushort[3];
         for (int i = 0; i < 3; i++)
         {
-            StatefulFrameSequence<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            StatefulFrameSequence<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+                StackEnd>>>,
                 NoTrailer, NoInterceptor> seq = session.NextPacket(payload);
             bool wrote = seq.MoveNext(buffer, out int n);
             await Assert.That(wrote).IsTrue();
@@ -102,7 +105,8 @@ internal sealed class StatefulSessionSmokeTests
         await Assert.That(ids[2]).IsEqualTo<ushort>(102);
     }
 
-    /// <summary>A session seeded with 0xFFFF writes 0xFFFF into the first packet and wraps to 0 in the second.</summary>
+    /// <summary>A session seeded with 0xFFFF writes 0xFFFF into the first packet and wraps to 0 in the
+    /// second.</summary>
     [Test]
     public async Task AutoIpIdWrapsAroundAtUshortMax()
     {
@@ -138,7 +142,8 @@ internal sealed class StatefulSessionSmokeTests
         await Assert.That(id2).IsEqualTo<ushort>(0);
     }
 
-    /// <summary>A second session opened from the same stack restarts at the seed Identification 42, independent of the first.</summary>
+    /// <summary>A second session opened from the same stack restarts at the seed Identification 42, independent of the
+    /// first.</summary>
     [Test]
     public async Task AutoIpIdDistinctSessionsHaveIndependentCounters()
     {
@@ -177,7 +182,8 @@ internal sealed class StatefulSessionSmokeTests
 
     #region Automatic TCP sequence numbers
 
-    /// <summary>The TCP sequence number of each packet of a session advances by the previous packet's payload length.</summary>
+    /// <summary>The TCP sequence number of each packet of a session advances by the previous packet's payload
+    /// length.</summary>
     [Test]
     public async Task AutoTcpSeqAdvancesByPayloadLengthPerFrame()
     {
@@ -200,7 +206,8 @@ internal sealed class StatefulSessionSmokeTests
         byte[] p3 = new byte[200];
 
         byte[] buf = new byte[stack.HeaderSize + 256];
-        using Session<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>,
+        using Session<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> session = stack.OpenSession();
 
         // Frame 1 — seq = 1000, advances by 100 → next 1100.
@@ -290,7 +297,8 @@ internal sealed class StatefulSessionSmokeTests
         return seqs;
     }
 
-    /// <summary>A SYN with empty payload carries sequence 4242 and the next packet 4243: SYN consumes one sequence number.</summary>
+    /// <summary>A SYN with empty payload carries sequence 4242 and the next packet 4243: SYN consumes one sequence
+    /// number.</summary>
     [Test]
     public async Task AutoTcpSeqSynConsumesOneSequenceNumber()
     {
@@ -308,7 +316,8 @@ internal sealed class StatefulSessionSmokeTests
                 FrameStack.Start(eth).Then(ip).Then(tcp));
 
         byte[] buf = new byte[stack.HeaderSize];
-        using Session<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>,
+        using Session<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> session = stack.OpenSession();
 
         // SYN frame — empty payload, but +1 advance.
@@ -350,7 +359,8 @@ internal sealed class StatefulSessionSmokeTests
         byte[] payload = new byte[10];
         byte[] buf = new byte[stack.HeaderSize + payload.Length];
 
-        using Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+        using Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+            StackEnd>>>,
             NoTrailer, NoInterceptor> session = stack.OpenSession();
 
         session.NextPacket(payload).MoveNext(buf, out int n1);
@@ -381,7 +391,8 @@ internal sealed class StatefulSessionSmokeTests
         IPv6Address src = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
         IPv6Address dst = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
         StatefulCreatedStack<
-            Stack<UdpLayer, Stack<IPv6FragmentExtensionLayerWithAutoId, StatelessStack<IPv6Layer, StatelessStack<EthernetLayer, StackEnd>>>>,
+            Stack<UdpLayer, Stack<IPv6FragmentExtensionLayerWithAutoId, StatelessStack<IPv6Layer,
+                StatelessStack<EthernetLayer, StackEnd>>>>,
             NoTrailer,
             NoInterceptor> stack = StatefulFrameStack.CreateForSession(
                 FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
@@ -391,7 +402,8 @@ internal sealed class StatefulSessionSmokeTests
         byte[] buffer = new byte[stack.HeaderSize + 4];
 
         using Session<
-            Stack<UdpLayer, Stack<IPv6FragmentExtensionLayerWithAutoId, StatelessStack<IPv6Layer, StatelessStack<EthernetLayer, StackEnd>>>>,
+            Stack<UdpLayer, Stack<IPv6FragmentExtensionLayerWithAutoId, StatelessStack<IPv6Layer,
+                StatelessStack<EthernetLayer, StackEnd>>>>,
             NoTrailer,
             NoInterceptor> session = stack.OpenSession();
 
@@ -404,7 +416,8 @@ internal sealed class StatefulSessionSmokeTests
 
     /// <summary>
     /// A 70,000-byte payload over a raw IPv4/TCP stack fails with <see cref="BuildStatus.InvalidLayerState"/>
-    /// (Total Length cannot hold it), and the next packet still starts at sequence 1000: the failed packet moved no counter.
+    /// (Total Length cannot hold it), and the next packet still starts at sequence 1000: the failed packet moved no
+    /// counter.
     /// </summary>
     [Test]
     public async Task StatefulOversizePayloadReturnsInvalidLayerStateAndKeepsCounters()
@@ -412,14 +425,17 @@ internal sealed class StatefulSessionSmokeTests
         // Raw-IP root without IProvidesMtu: the single-frame path runs, the IPv4
         // TotalLength cannot represent the frame, and the TCP sequence must not
         // advance for a packet that was never emitted.
-        StatefulCreatedStack<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StackEnd>>, NoTrailer, NoInterceptor> stack =
+        StatefulCreatedStack<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StackEnd>>, NoTrailer,
+            NoInterceptor> stack =
             StatefulFrameStack.CreateForSession(
                 FrameStack.Start(new IPv4Layer(_SrcIp4, _DstIp4))
-                    .Then(new TcpLayerWithAutoSequence(srcPort: 1, dstPort: 2, initialSequence: 1000, flags: TcpFlags.Ack)));
+                    .Then(new TcpLayerWithAutoSequence(srcPort: 1, dstPort: 2, initialSequence: 1000, flags: TcpFlags
+                        .Ack)));
         byte[] oversize = new byte[70_000];
         byte[] buffer = new byte[stack.HeaderSize + oversize.Length];
 
-        using Session<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StackEnd>>, NoTrailer, NoInterceptor> session = stack.OpenSession();
+        using Session<Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StackEnd>>, NoTrailer,
+            NoInterceptor> session = stack.OpenSession();
 
         (bool wroteOversize, int writtenOversize, BuildStatus oversizeStatus) = _EmitFirst(session, oversize, buffer);
         (bool wroteNext, int writtenNext, BuildStatus nextStatus) = _EmitFirst(session, [1, 2], buffer);
@@ -515,7 +531,8 @@ internal sealed class StatefulSessionSmokeTests
             NoInterceptor> stack = StatefulFrameStack.CreateForSession(
                 FrameStack.Start(eth).Then(ip).Then(udp));
 
-        Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, NoInterceptor> session = stack.OpenSession();
+        Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer,
+            NoInterceptor> session = stack.OpenSession();
         session.Dispose();
         session.Dispose(); // must not throw — second Dispose is a no-op.
         // Reaching this line implies no exception was thrown.
@@ -531,7 +548,8 @@ internal sealed class StatefulSessionSmokeTests
     {
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct, IProtocolLayer
+        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct,
+            IProtocolLayer
         {
         }
 
@@ -578,7 +596,8 @@ internal sealed class StatefulSessionSmokeTests
     {
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct, IProtocolLayer
+        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct,
+            IProtocolLayer
         {
         }
 
@@ -616,7 +635,8 @@ internal sealed class StatefulSessionSmokeTests
                 new());
 
         // Lease A: open and immediately dispose.
-        Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, StaleHandleMarkerInterceptor> disposedA =
+        Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer,
+            StaleHandleMarkerInterceptor> disposedA =
             stack.OpenSession();
         disposedA.Dispose();
 
@@ -633,12 +653,14 @@ internal sealed class StatefulSessionSmokeTests
         await Assert.That(threwBeforeReuse).IsTrue();
 
         // Lease B: opens a new lease (may reuse the same pooled internals).
-        using (Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, StaleHandleMarkerInterceptor> b =
+        using (Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer, StaleHandleMarkerInterceptor> b =
             stack.OpenSession())
         {
             // B must be fully functional.
             byte[] buf = new byte[b.HeaderSize + 4];
-            StatefulFrameSequence<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            StatefulFrameSequence<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer,
+                StackEnd>>>,
                 NoTrailer, StaleHandleMarkerInterceptor> seq =
                 b.NextPacket([0x01, 0x02, 0x03, 0x04]);
             bool hasFrame = seq.MoveNext(buf, out int n);
@@ -666,7 +688,8 @@ internal sealed class StatefulSessionSmokeTests
     {
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct, IProtocolLayer
+        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct,
+            IProtocolLayer
         {
         }
 
@@ -715,7 +738,8 @@ internal sealed class StatefulSessionSmokeTests
             StaleSequenceMarkerInterceptor> stack)
     {
         byte[] buffer = new byte[stack.HeaderSize + 2];
-        Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, StaleSequenceMarkerInterceptor> a =
+        Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer,
+            StaleSequenceMarkerInterceptor> a =
             stack.OpenSession();
         using StatefulFrameSequence<
             Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
@@ -723,7 +747,8 @@ internal sealed class StatefulSessionSmokeTests
             StaleSequenceMarkerInterceptor> stale = a.NextPacket([1, 2]);
         a.Dispose();
 
-        using Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, StaleSequenceMarkerInterceptor> b =
+        using Session<Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer,
+            StaleSequenceMarkerInterceptor> b =
             stack.OpenSession();
         bool staleWrote = stale.MoveNext(buffer, out _);
         BuildStatus staleStatus = stale.Status;

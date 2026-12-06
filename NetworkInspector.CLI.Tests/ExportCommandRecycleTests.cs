@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
@@ -204,8 +205,10 @@ internal sealed class ExportCommandRecycleTests
     }
 
     /// <summary>
-    /// An exporter that returns <see langword="false"/> stopped taking packets: the loop still ends early without an exception,
-    /// and now also tells the caller, which reports a failure. A complete run and a run cut by <c>maxPackets</c> do not.
+    /// An exporter that returns <see langword="false"/> stopped taking packets: the loop still ends early without an
+    /// exception,
+    /// and now also tells the caller, which reports a failure. A complete run and a run cut by <c>maxPackets</c> do
+    /// not.
     /// </summary>
     [Test]
     public async Task RunExportLoop_ExporterSignalsStop_ReportsTheStoppedListener()
@@ -216,11 +219,15 @@ internal sealed class ExportCommandRecycleTests
         using RandomFrameSource complete = _CreateAndStartSource(count: 4, registry);
         int counter = 0;
 
-        _ = ExportCommand.RunExportLoop([stopped], _ => new CapturingExporter(stopAfter: 3), new SplitOutputManager("c.json", 0, 0), stack,
-            filter: null, maxPackets: 0, progressInterval: 0, tolerant: false, TextWriter.Null, ref counter, CancellationToken.None,
+        _ = ExportCommand.RunExportLoop([stopped], _ => new CapturingExporter(stopAfter: 3), new SplitOutputManager("c.json",
+            0, 0), stack,
+            filter: null, maxPackets: 0, progressInterval: 0, tolerant: false, TextWriter.Null, ref counter,
+                CancellationToken.None,
             out _, out bool stoppedByListener);
-        _ = ExportCommand.RunExportLoop([complete], _ => new CapturingExporter(), new SplitOutputManager("c.json", 0, 0), stack,
-            filter: null, maxPackets: 0, progressInterval: 0, tolerant: false, TextWriter.Null, ref counter, CancellationToken.None,
+        _ = ExportCommand.RunExportLoop([complete], _ => new CapturingExporter(), new SplitOutputManager("c.json", 0, 0),
+            stack,
+            filter: null, maxPackets: 0, progressInterval: 0, tolerant: false, TextWriter.Null, ref counter,
+                CancellationToken.None,
             out _, out bool stoppedAfterCompleteRun);
 
         await Assert.That(stoppedByListener).IsTrue();
@@ -228,7 +235,8 @@ internal sealed class ExportCommandRecycleTests
     }
 
     /// <summary>
-    /// A source that fails on every read is dropped in tolerant mode when it fails again before it delivered a frame, so the
+    /// A source that fails on every read is dropped in tolerant mode when it fails again before it delivered a frame,
+    /// so the
     /// loop ends; the other source is exported completely and the warnings name the dropped one.
     /// </summary>
     [Test]
@@ -242,8 +250,10 @@ internal sealed class ExportCommandRecycleTests
         StringWriter error = new();
         int counter = 0;
 
-        int result = ExportCommand.RunExportLoop([broken, random], _ => exporter, new SplitOutputManager("c.json", 0, 0), stack,
-            filter: null, maxPackets: 0, progressInterval: 0, tolerant: true, error, ref counter, CancellationToken.None, out _, out _);
+        int result = ExportCommand.RunExportLoop([broken, random], _ => exporter, new SplitOutputManager("c.json", 0, 0),
+            stack,
+            filter: null, maxPackets: 0, progressInterval: 0, tolerant: true, error, ref counter, CancellationToken
+                .None, out _, out _);
 
         await Assert.That(result).IsEqualTo(5);
         await Assert.That(broken.Reads).IsEqualTo(2);
@@ -251,7 +261,8 @@ internal sealed class ExportCommandRecycleTests
         await Assert.That(error.ToString()).Contains("Giving up on failing-source: it failed again without delivering a frame: read failed");
     }
 
-    /// <summary>A source that fails once and then reads again keeps its place in the rotation; only the failed read is lost.</summary>
+    /// <summary>A source that fails once and then reads again keeps its place in the rotation; only the failed read is
+    /// lost.</summary>
     [Test]
     public async Task RunExportLoop_TolerantKeepsASourceThatFailsOnce()
     {
@@ -264,7 +275,8 @@ internal sealed class ExportCommandRecycleTests
         int counter = 0;
 
         int result = ExportCommand.RunExportLoop([source], _ => exporter, new SplitOutputManager("c.json", 0, 0), stack,
-            filter: null, maxPackets: 0, progressInterval: 0, tolerant: true, error, ref counter, CancellationToken.None, out _, out _);
+            filter: null, maxPackets: 0, progressInterval: 0, tolerant: true, error, ref counter, CancellationToken
+                .None, out _, out _);
 
         await Assert.That(result).IsEqualTo(5);
         await Assert.That(error.ToString()).DoesNotContain("Giving up");

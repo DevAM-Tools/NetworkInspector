@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -7,7 +8,8 @@ public sealed class UiStateStoreTests
 {
     #region Helpers
 
-    /// <summary>Runs an action as if inside a changing command handler (the async-local scope of the pipeline).</summary>
+    /// <summary>Runs an action as if inside a changing command handler (the async-local scope of the
+    /// pipeline).</summary>
     /// <param name="action">The action.</param>
     private static void _InHandler(Action action)
     {
@@ -48,7 +50,8 @@ public sealed class UiStateStoreTests
         UiStatePart<SampleFilterPart> filter = Expect.NotNull(sample.Filter);
 
         // Outside a handler: refused, nothing changes.
-        InvalidOperationException? refused = Assert.Throws<InvalidOperationException>(() => core.UiState.Set(filter, new SampleFilterPart("x")));
+        InvalidOperationException? refused = Assert.Throws<InvalidOperationException>(() => core.UiState.Set(filter,
+            new SampleFilterPart("x")));
         await Assert.That(refused?.Message).IsEqualTo("UI state changes only inside a command handler; submit a command instead.");
         await Assert.That(filter.Value.Filter).IsEqualTo(string.Empty);
         await Assert.That(filter.Version).IsEqualTo(0);
@@ -66,7 +69,8 @@ public sealed class UiStateStoreTests
     {
         ManualTimeProvider time = new();
         UiStateStore store = _Store(time, out UiStatePart<SampleFilterPart> part);
-        UiStatePart<SampleFilterPart> other = store.AddPart<SampleFilterPart>("sample.other", new SampleFilterPart(string.Empty), "Test");
+        UiStatePart<SampleFilterPart> other = store.AddPart<SampleFilterPart>("sample.other", new SampleFilterPart(string.Empty),
+            "Test");
         List<string> delivered = [];
         IDisposable watch = store.Watch(part, value => delivered.Add(value.Filter));
         await Assert.That(time.ArmedTimers).IsEqualTo(0);
@@ -105,7 +109,8 @@ public sealed class UiStateStoreTests
         UiStateStore first = _Store(TimeProvider.System, out _);
         _ = _Store(TimeProvider.System, out UiStatePart<SampleFilterPart> foreign);
         ArgumentException? refused = null;
-        _InHandler(() => refused = Assert.Throws<ArgumentException>(() => first.Set(foreign, new SampleFilterPart("x"))));
+        _InHandler(() => refused = Assert.Throws<ArgumentException>(() => first.Set(foreign, new SampleFilterPart(
+            "x"))));
         await Assert.That(refused).IsNotNull();
     }
 
@@ -122,11 +127,14 @@ public sealed class UiStateStoreTests
     public async Task ReservedPrefixRefused()
     {
         UiStateStore store = new(TimeProvider.System);
-        ArgumentException? reserved = Assert.Throws<ArgumentException>(() => store.AddPart<SampleFilterPart>("ui.mine", new SampleFilterPart(string.Empty), "Test"));
+        ArgumentException? reserved = Assert.Throws<ArgumentException>(() => store.AddPart<SampleFilterPart>("ui.mine",
+            new SampleFilterPart(string.Empty), "Test"));
         await Assert.That(reserved?.Message).Contains("reserved");
-        _ = Assert.Throws<ArgumentException>(() => store.AddPart<SampleFilterPart>("Bad Name", new SampleFilterPart(string.Empty), "Test"));
+        _ = Assert.Throws<ArgumentException>(() => store.AddPart<SampleFilterPart>("Bad Name", new SampleFilterPart(string
+            .Empty), "Test"));
         _ = store.AddPart<SampleFilterPart>("sample.a", new SampleFilterPart(string.Empty), "Test");
-        _ = Assert.Throws<ArgumentException>(() => store.AddPart<SampleFilterPart>("sample.a", new SampleFilterPart(string.Empty), "Test"));
+        _ = Assert.Throws<ArgumentException>(() => store.AddPart<SampleFilterPart>("sample.a", new SampleFilterPart(string
+            .Empty), "Test"));
     }
 
     [Test]
@@ -134,7 +142,8 @@ public sealed class UiStateStoreTests
     {
         ManualTimeProvider time = new();
         UiStateStore store = _Store(time, out UiStatePart<SampleFilterPart> part);
-        MessageHub hub = new(time, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        MessageHub hub = new(time, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits
+            .MessagesTextSize), null);
         store.AttachMessages(hub);
         int calls = 0;
         using IDisposable watch = store.Watch(part, _ =>
@@ -150,7 +159,8 @@ public sealed class UiStateStoreTests
         }
 
         await Assert.That(calls).IsEqualTo(3);
-        await Assert.That(hub.Read().Count(static entry => entry.Type == MessageType.Error && entry.Source == "ui")).IsEqualTo(1);
+        await Assert.That(hub.Read().Count(static entry => entry.Type == MessageType.Error && entry.Source == "ui"))
+            .IsEqualTo(1);
     }
 
     [Test]

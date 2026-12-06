@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests.Helpers;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.Filter.Tests.Helpers;
 /// <see cref="UseSecond"/>. Lets a test change a reader's answers between two queries, which a cache for foreign reader
 /// types would hide.
 /// </summary>
-internal sealed class SwitchingPacketIndexReader(IPacketIndexReader first, IPacketIndexReader second) : IPacketIndexReader
+internal sealed class SwitchingPacketIndexReader(IPacketIndexReader first, IPacketIndexReader second)
+    : IPacketIndexReader
 {
     #region Properties
 

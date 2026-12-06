@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -52,9 +53,11 @@ public readonly record struct WebSocketFrameOptions(
 
     /// <summary>
     /// Opt-in for a deliberately malformed control frame (opcode 0x8 to 0xF): when <see langword="true"/>,
-    /// <see cref="WebSocketLayer"/> accepts a control frame without <see cref="Fin"/> or with a payload above 125 bytes,
+    /// <see cref="WebSocketLayer"/> accepts a control frame without <see cref="Fin"/> or with a payload above 125
+    /// bytes,
     /// which RFC 6455 §5.5 forbids. Default <see langword="false"/>: such a frame is rejected at construction.
     /// </summary>
-    /// <remarks>Lets a parser test build the malformed frame on purpose while a slip in ordinary code still fails.</remarks>
+    /// <remarks>Lets a parser test build the malformed frame on purpose while a slip in ordinary code still
+    /// fails.</remarks>
     public bool AllowMalformedControlFrame { get; init; }
 }

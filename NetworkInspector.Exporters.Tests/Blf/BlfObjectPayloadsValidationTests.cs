@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Blf;
 
 /// <summary>
-/// Boundary tests for <see cref="BlfObjectPayloads"/>: oversized trailing data, declared lengths beyond the bytes present, and the
+/// Boundary tests for <see cref="BlfObjectPayloads"/>: oversized trailing data, declared lengths beyond the bytes
+/// present, and the
 /// LIN DLC limit.
 /// </summary>
 internal sealed class BlfObjectPayloadsValidationTests
 {
-    /// <summary>Builds a SocketCAN FD frame whose buffer carries <paramref name="trailingBytes"/> bytes after the 8-byte header.</summary>
+    /// <summary>Builds a SocketCAN FD frame whose buffer carries <paramref name="trailingBytes"/> bytes after the
+    /// 8-byte header.</summary>
     private static byte[] _BuildFdFrameWithTrailingBytes(int trailingBytes, byte declaredCount)
     {
         byte[] frame = new byte[8 + trailingBytes];

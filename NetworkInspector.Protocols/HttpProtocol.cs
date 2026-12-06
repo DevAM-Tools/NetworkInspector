@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using IO = System.IO;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Protocols;
 /// Parses HTTP request and response messages from TCP stream data.
 /// <para>
 /// HTTP scans its headers during ingest to record presence and dispatch a decoded body with the active parse context.
-/// Each valid message has an ordinary <c>http</c> field and a value-less <c>http.details</c> child. A dispatched decoder
+/// Each valid message has an ordinary <c>http</c> field and a value-less <c>http.details</c> child. A dispatched
+/// decoder
 /// is attached before the details as their sibling. Opening either subtree leaves the other deferred, unless HTTP
 /// itself was parsed below a lazy field, where the packet fills both subtrees immediately.
 /// </para>
@@ -61,8 +63,10 @@ public sealed partial class HttpProtocol : IProtocol
     /// Maximum number of headers to parse (DoS protection).
     /// Value: 256. Threat: a header flood making the eager scan and the field tree arbitrarily large. Constant, not
     /// configurable (a protocol-sized safety bound, no host dependence); secure by default (fixed), because the input
-    /// comes from untrusted peers. Applies identically to the eager scan and the populator, which share one header walk.
-    /// Exceeding it is an expected failure: the walk stops, the remaining header lines are shown as payload bytes, and the
+    /// comes from untrusted peers. Applies identically to the eager scan and the populator, which share one header
+    /// walk.
+    /// Exceeding it is an expected failure: the walk stops, the remaining header lines are shown as payload bytes, and
+    /// the
     /// <c>http.error.header_limit</c> field names the limit.
     /// </summary>
     private const int _MaxHeaders = 256;
@@ -98,7 +102,8 @@ public sealed partial class HttpProtocol : IProtocol
 
     #region Protocol container
 
-    /// <summary>Id of the <c>http</c> field ("Hypertext Transfer Protocol", bytes); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http</c> field ("Hypertext Transfer Protocol", bytes); set by the generated
+    /// registration.</summary>
     [BytesField("http", "Hypertext Transfer Protocol", IndexGroup = _HttpIndexGroup)]
     private FieldId _ProtocolFieldId;
 
@@ -107,7 +112,8 @@ public sealed partial class HttpProtocol : IProtocol
     #region Dispatch table — dispatches by Content-Type to sub-protocols (JSON, Text, etc.)
 
     /// <summary>
-    /// Id of the string-keyed table <c>http.content_type</c> ("HTTP Content-Type"): the body is dispatched to the protocol
+    /// Id of the string-keyed table <c>http.content_type</c> ("HTTP Content-Type"): the body is dispatched to the
+    /// protocol
     /// registered for its media type.
     /// </summary>
     [ProtocolTableString(ContentTypeTableName, "HTTP Content-Type")]
@@ -118,7 +124,8 @@ public sealed partial class HttpProtocol : IProtocol
     #region Dispatch table — dispatches by Upgrade header value (e.g., "websocket")
 
     /// <summary>
-    /// Id of the string-keyed table <c>http.upgrade</c> ("HTTP Upgrade"): the data behind a 101 response is dispatched to the
+    /// Id of the string-keyed table <c>http.upgrade</c> ("HTTP Upgrade"): the data behind a 101 response is dispatched
+    /// to the
     /// protocol registered for the Upgrade value.
     /// </summary>
     [ProtocolTableString(UpgradeTableName, "HTTP Upgrade")]
@@ -128,11 +135,13 @@ public sealed partial class HttpProtocol : IProtocol
 
     #region Request fields
 
-    /// <summary>Id of the <c>http.request</c> field ("Request", a boolean); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.request</c> field ("Request", a boolean); set by the generated
+    /// registration.</summary>
     [BoolField("http.request", "Request", IndexGroup = "http.request")]
     private FieldId _RequestFieldId;
 
-    /// <summary>Id of the <c>http.request.method</c> field ("Method", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.request.method</c> field ("Method", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.request.method", "Method", IndexGroup = "http.request")]
     private FieldId _RequestMethodFieldId;
 
@@ -140,7 +149,8 @@ public sealed partial class HttpProtocol : IProtocol
     [StringField("http.request.uri", "URI", IndexGroup = "http.request")]
     private FieldId _RequestUriFieldId;
 
-    /// <summary>Id of the <c>http.request.version</c> field ("Version", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.request.version</c> field ("Version", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.request.version", "Version", IndexGroup = "http.request")]
     private FieldId _RequestVersionFieldId;
 
@@ -148,19 +158,23 @@ public sealed partial class HttpProtocol : IProtocol
 
     #region Response fields
 
-    /// <summary>Id of the <c>http.response</c> field ("Response", a boolean); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.response</c> field ("Response", a boolean); set by the generated
+    /// registration.</summary>
     [BoolField("http.response", "Response", IndexGroup = "http.response")]
     private FieldId _ResponseFieldId;
 
-    /// <summary>Id of the <c>http.response.code</c> field ("Status Code", an unsigned integer); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.response.code</c> field ("Status Code", an unsigned integer); set by the generated
+    /// registration.</summary>
     [U64Field("http.response.code", "Status Code", IndexGroup = "http.response")]
     private FieldId _ResponseCodeFieldId;
 
-    /// <summary>Id of the <c>http.response.phrase</c> field ("Reason Phrase", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.response.phrase</c> field ("Reason Phrase", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.response.phrase", "Reason Phrase", IndexGroup = "http.response")]
     private FieldId _ResponsePhraseFieldId;
 
-    /// <summary>Id of the <c>http.response.version</c> field ("Version", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.response.version</c> field ("Version", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.response.version", "Version", IndexGroup = "http.response")]
     private FieldId _ResponseVersionFieldId;
 
@@ -168,15 +182,18 @@ public sealed partial class HttpProtocol : IProtocol
 
     #region Header fields
 
-    /// <summary>Id of the <c>http.header</c> field ("Header", a container without a value); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.header</c> field ("Header", a container without a value); set by the generated
+    /// registration.</summary>
     [NoneField("http.header", "Header", IndexGroup = _HttpIndexGroup)]
     private FieldId _HeaderFieldId;
 
-    /// <summary>Id of the <c>http.header.name</c> field ("Name", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.header.name</c> field ("Name", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.header.name", "Name", IndexGroup = _HttpIndexGroup)]
     private FieldId _HeaderNameFieldId;
 
-    /// <summary>Id of the <c>http.header.value</c> field ("Value", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.header.value</c> field ("Value", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.header.value", "Value", IndexGroup = _HttpIndexGroup)]
     private FieldId _HeaderValueFieldId;
 
@@ -184,11 +201,13 @@ public sealed partial class HttpProtocol : IProtocol
 
     #region Well-known header value fields
 
-    /// <summary>Id of the <c>http.content_type_value</c> field ("Content-Type", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.content_type_value</c> field ("Content-Type", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.content_type_value", "Content-Type", IndexGroup = "http.content_type")]
     private FieldId _ContentTypeFieldId;
 
-    /// <summary>Id of the <c>http.content_length</c> field ("Content-Length", an unsigned integer); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.content_length</c> field ("Content-Length", an unsigned integer); set by the
+    /// generated registration.</summary>
     [U64Field("http.content_length", "Content-Length", IndexGroup = "http.content_length")]
     private FieldId _ContentLengthFieldId;
 
@@ -196,15 +215,18 @@ public sealed partial class HttpProtocol : IProtocol
     [StringField("http.host", "Host", IndexGroup = "http.host")]
     private FieldId _HostFieldId;
 
-    /// <summary>Id of the <c>http.user_agent</c> field ("User-Agent", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.user_agent</c> field ("User-Agent", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.user_agent", "User-Agent", IndexGroup = "http.user_agent")]
     private FieldId _UserAgentFieldId;
 
-    /// <summary>Id of the <c>http.transfer_encoding</c> field ("Transfer-Encoding", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.transfer_encoding</c> field ("Transfer-Encoding", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.transfer_encoding", "Transfer-Encoding", IndexGroup = "http.transfer_encoding")]
     private FieldId _TransferEncodingFieldId;
 
-    /// <summary>Id of the <c>http.content_encoding</c> field ("Content-Encoding", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.content_encoding</c> field ("Content-Encoding", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.content_encoding", "Content-Encoding", IndexGroup = "http.content_encoding")]
     private FieldId _ContentEncodingFieldId;
 
@@ -212,7 +234,8 @@ public sealed partial class HttpProtocol : IProtocol
     [StringField("http.upgrade", "Upgrade", IndexGroup = "http.upgrade")]
     private FieldId _UpgradeFieldId;
 
-    /// <summary>Id of the <c>http.connection</c> field ("Connection", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.connection</c> field ("Connection", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.connection", "Connection", IndexGroup = "http.connection")]
     private FieldId _ConnectionFieldId;
 
@@ -224,11 +247,13 @@ public sealed partial class HttpProtocol : IProtocol
     [BytesField("http.payload", "Payload", IndexGroup = "http.payload")]
     private FieldId _PayloadFieldId;
 
-    /// <summary>Id of the <c>http.payload.decoded</c> field ("Decoded Payload", bytes); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.payload.decoded</c> field ("Decoded Payload", bytes); set by the generated
+    /// registration.</summary>
     [BytesField("http.payload.decoded", "Decoded Payload", IndexGroup = "http.payload.decoded")]
     private FieldId _DecodedPayloadFieldId;
 
-    /// <summary>Id of the <c>http.error.not_http</c> field ("Not HTTP", a string); set by the generated registration.</summary>
+    /// <summary>Id of the <c>http.error.not_http</c> field ("Not HTTP", a string); set by the generated
+    /// registration.</summary>
     [StringField("http.error.not_http", "Not HTTP", IndexGroup = "http.error")]
     private FieldId _NotHttpFieldId;
 
@@ -240,7 +265,8 @@ public sealed partial class HttpProtocol : IProtocol
     [StringField("http.error.decompress_limit", "Decompression Limit Reached", IndexGroup = "http.error")]
     private FieldId _DecompressLimitFieldId;
 
-    /// <summary>Owns the deferred HTTP start line, header, payload and limit fields. Its parent already holds the message bytes.</summary>
+    /// <summary>Owns the deferred HTTP start line, header, payload and limit fields. Its parent already holds the
+    /// message bytes.</summary>
     [NoneField("http.details", "HTTP Details", IndexGroup = _HttpIndexGroup)]
     private FieldId _DetailsFieldId;
 
@@ -249,38 +275,61 @@ public sealed partial class HttpProtocol : IProtocol
     #region Settings
 
     // Limit: largest decompressed HTTP body in bytes (Content-Encoding gzip, deflate, br).
-    // Value: default 67108864 (64 MiB), allowed 1024 (1 KiB) to 137438953472 (128 GiB); a value outside the range is rejected by
-    // the settings layer and the default stays. Threat: decompression bomb, a few kilobytes expanding to gigabytes of memory.
-    // Configurable (setting, changed by the operator or user), not a constant, because the right size depends on the host and
-    // on the traffic; it is not a protocol fact. Posture: secure by default, because HTTP bodies come from untrusted peers;
+    // Value: default 67108864 (64 MiB), allowed 1024 (1 KiB) to 137438953472 (128 GiB); a value outside the range is
+    // rejected by
+    // the settings layer and the default stays. Threat: decompression bomb, a few kilobytes expanding to gigabytes of
+    // memory.
+    // Configurable (setting, changed by the operator or user), not a constant, because the right size depends on the
+    // host and
+    // on the traffic; it is not a protocol fact. Posture: secure by default, because HTTP bodies come from untrusted
+    // peers;
     // raising it is opt-in. Rejected alternative: a fixed constant (cripples hosts that inspect large downloads).
-    // Exceeding it is an expected failure: inflating stops at the limit, the body stays undecoded (never truncated) and the
-    // http.error.decompress_limit field names this setting. Residual risk: a value near the maximum lets one body use that
-    // much memory (and time); in addition one array holds the result, so about 2 GiB is the hard bound whatever is configured.
+    // Exceeding it is an expected failure: inflating stops at the limit, the body stays undecoded (never truncated) and
+    // the
+    // http.error.decompress_limit field names this setting. Residual risk: a value near the maximum lets one body use
+    // that
+    // much memory (and time); in addition one array holds the result, so about 2 GiB is the hard bound whatever is
+    // configured.
     [U64Setting("http.max_decompressed_bytes", "Maximum decompressed HTTP body size (bytes)", "http",
         Default = 67108864, HasMin = true, Min = 1024, HasMax = true, Max = 137438953472,
         Description = "Upper bound for a decompressed HTTP body in bytes (1 KiB to 128 GiB). A larger body is left undecoded and flagged. "
             + "Raising the value lets a small hostile body use more memory.")]
     private ulong _MaxDecompressedBytes;
 
-    // Limit: most bytes bound to ONE packet in total when HTTP binds a decoded (dechunked and/or inflated) body, all messages of
-    // the packet together; the per-body limit above bounds one body only. The packet keeps one sum for all protocols, so the bytes
-    // that another protocol or the TCP transport bound count too (accepted: the total bounds the memory the packet pins).
-    // Value: default 268435456 (256 MiB, four times the per-body default), allowed 2048 (2 KiB) to 137438953472 (128 GiB), the range
-    // of DerivedBytesLimit; a value outside the range is rejected by the settings layer and the default stays. Threat: the bound
-    // bodies stay referenced until the packet is recycled, and one TCP segment can complete many messages (a burst of reordered
-    // gzip responses released by one packet), so without a total one packet pins up to 255 bodies of the per-body limit (16 GiB
+    // Limit: most bytes bound to ONE packet in total when HTTP binds a decoded (dechunked and/or inflated) body, all
+    // messages of
+    // the packet together; the per-body limit above bounds one body only. The packet keeps one sum for all protocols,
+    // so the bytes
+    // that another protocol or the TCP transport bound count too (accepted: the total bounds the memory the packet
+    // pins).
+    // Value: default 268435456 (256 MiB, four times the per-body default), allowed 2048 (2 KiB) to 137438953472 (128
+    // GiB), the range
+    // of DerivedBytesLimit; a value outside the range is rejected by the settings layer and the default stays. Threat:
+    // the bound
+    // bodies stay referenced until the packet is recycled, and one TCP segment can complete many messages (a burst of
+    // reordered
+    // gzip responses released by one packet), so without a total one packet pins up to 255 bodies of the per-body limit
+    // (16 GiB
     // at the defaults, deflate expands about 1000 to 1).
-    // Configurable (setting, changed by the operator or user), not a constant, because the right size depends on the host and
-    // the traffic. Posture: secure by default, because the bodies come from untrusted peers, but relaxed on purpose (owner
-    // decision): four per-body maxima fit in one packet, far above what real traffic completes in one segment, and the worst
-    // case is 4 times the per-body limit instead of 255 times. Raising it is opt-in. Rejected alternatives: a total equal to the
-    // per-body limit (refuses the second of two ordinary large bodies in one segment), a fixed constant (cripples hosts that
+    // Configurable (setting, changed by the operator or user), not a constant, because the right size depends on the
+    // host and
+    // the traffic. Posture: secure by default, because the bodies come from untrusted peers, but relaxed on purpose
+    // (owner
+    // decision): four per-body maxima fit in one packet, far above what real traffic completes in one segment, and the
+    // worst
+    // case is 4 times the per-body limit instead of 255 times. Raising it is opt-in. Rejected alternatives: a total
+    // equal to the
+    // per-body limit (refuses the second of two ordinary large bodies in one segment), a fixed constant (cripples hosts
+    // that
     // inspect large downloads), no total (the exposure above).
-    // Exceeding it is an expected failure, not a truncation: the body that would pass the total is not bound or parsed, the
-    // packet reports a parse error that names this setting and the total (like the 255-buffer limit), and the bodies bound before
-    // it stay parsed. The HTTP fields of the message are still shown. Residual risk: the body that fails the check was already
-    // inflated (at most the per-body limit, freed at once), so the peak is the total plus one body; a value near the maximum lets
+    // Exceeding it is an expected failure, not a truncation: the body that would pass the total is not bound or parsed,
+    // the
+    // packet reports a parse error that names this setting and the total (like the 255-buffer limit), and the bodies
+    // bound before
+    // it stay parsed. The HTTP fields of the message are still shown. Residual risk: the body that fails the check was
+    // already
+    // inflated (at most the per-body limit, freed at once), so the peak is the total plus one body; a value near the
+    // maximum lets
     // one packet pin that much memory.
     [U64Setting("http.max_derived_bytes_per_packet", "Maximum decoded HTTP bytes per packet (bytes)", "http",
         Default = 268435456, HasMin = true, Min = 2048, HasMax = true, Max = 137438953472,
@@ -302,7 +351,8 @@ public sealed partial class HttpProtocol : IProtocol
     private LazyPopulator _Populator = null!;
 
     /// <summary>
-    /// Per-packet decoded body state passed through <see cref="LazyContext.Shared"/> when <see cref="Parse"/> decoded the body
+    /// Per-packet decoded body state passed through <see cref="LazyContext.Shared"/> when <see cref="Parse"/> decoded
+    /// the body
     /// or hit the decompression limit. Absent for a body that has nothing to show (plain, failed, or refused).
     /// </summary>
     /// <param name="Decoding">Admitted decoded body bytes and limit flags.</param>
@@ -317,7 +367,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// <summary>Cached protocol ID for Text sub-protocol (resolved at startup).</summary>
     private ProtocolId _TextProtocolId;
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_DetailsFieldId);
@@ -336,8 +387,10 @@ public sealed partial class HttpProtocol : IProtocol
     /// <summary>
     /// Parses an HTTP/1.x message from TCP stream data.
     /// Uses lazy population for the header/body field tree. Eagerly it parses the first line for the summary,
-    /// scans the headers for index groups and dispatch values, and decodes and binds the body on every parse, whatever the
-    /// parse mode, so the effect layer keys of later layers in the same packet do not depend on it. Sub-protocol dispatch
+    /// scans the headers for index groups and dispatch values, and decodes and binds the body on every parse, whatever
+    /// the
+    /// parse mode, so the effect layer keys of later layers in the same packet do not depend on it. Sub-protocol
+    /// dispatch
     /// (content-type, JSON/Text fallback and the HTTP Upgrade table) is performed <b>eagerly</b> here with the real
     /// index-carrying <see cref="ParseContext"/> so dispatched sub-protocols record their index groups during
     /// the capture/index phase (the lazy populator no longer dispatches).
@@ -348,7 +401,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// <returns>
     /// The number of bytes consumed (all of <paramref name="data"/>); an insufficient-data error when the buffer
     /// has no complete first line but could still become an HTTP start line; a dispatch error from a sub-protocol; or a
-    /// parse error that names the limit (255 buffers, or <c>http.max_derived_bytes_per_packet</c> in total) when a decoded body
+    /// parse error that names the limit (255 buffers, or <c>http.max_derived_bytes_per_packet</c> in total) when a
+    /// decoded body
     /// cannot be bound to the packet (nothing is dispatched then).
     /// A payload that is not HTTP is consumed whole and flagged with the <c>http.error.not_http</c> field.
     /// </returns>
@@ -356,7 +410,8 @@ public sealed partial class HttpProtocol : IProtocol
     {
         ReadOnlySpan<byte> span = data.Span;
 
-        bool tracked = TcpProtocol.TryGetCurrentStream(parentField.Packet.Id, out uint stream, out bool forward, out bool replay);
+        bool tracked = TcpProtocol.TryGetCurrentStream(parentField.Packet.Id, out uint stream, out bool forward,
+            out bool replay);
         if (tracked && parentField.TryGetEffectLayerKey(data, out int key))
         {
             int packetId = parentField.Packet.Id.Value;
@@ -435,7 +490,8 @@ public sealed partial class HttpProtocol : IProtocol
         bool upgrade = isResponse && scan.Upgrade is not null
             && _ParseStatusCodeFromLine(firstLine) == _SwitchingProtocolsCode
             && scan.ConnectionUpgrade;
-        if (tracked && !replay && upgrade && string.Equals(scan.Upgrade?.Trim(), "websocket", StringComparison.OrdinalIgnoreCase))
+        if (tracked && !replay && upgrade && string.Equals(scan.Upgrade?.Trim(), "websocket", StringComparison
+            .OrdinalIgnoreCase))
         {
             _UpgradedStreams.Add(stream);
             if (scan.WebSocketExtensions is { } extensions && context.Stack is { } stack)
@@ -452,15 +508,22 @@ public sealed partial class HttpProtocol : IProtocol
         }
 
         // Invariant: the body is decoded, and its decoded bytes are bound to the packet, on every parse of the message,
-        // whatever the parse mode (field tree, skip, index, consumers). Bound buffers number the effect layer keys of every
-        // layer parsed after this message in the same packet (TCP binds the next reassembled PDU behind it), so a bind that
-        // depended on the mode would shift those keys between the first parse and a replay: a later HTTP or WebSocket layer
-        // would then miss its own record or find another layer's. TcpProtocol replays PDUs in recorded order and relies on it.
-        // Perf: an unindexed Skip parse without body dispatch or http.details consumers decodes too, bounded per body by
+        // whatever the parse mode (field tree, skip, index, consumers). Bound buffers number the effect layer keys of
+        // every
+        // layer parsed after this message in the same packet (TCP binds the next reassembled PDU behind it), so a bind
+        // that
+        // depended on the mode would shift those keys between the first parse and a replay: a later HTTP or WebSocket
+        // layer
+        // would then miss its own record or find another layer's. TcpProtocol replays PDUs in recorded order and relies
+        // on it.
+        // Perf: an unindexed Skip parse without body dispatch or http.details consumers decodes too, bounded per body
+        // by
         // http.max_decompressed_bytes. Rejected: decoding only when someone wants the body (mode-dependent layer keys).
         // Security: threat — a single TCP segment carrying many pipelined compressed responses could exceed
-        // http.max_derived_bytes_per_packet if bodies were decoded after Packet.Seal (post-seal cursors cannot bind buffers).
-        // Mitigation — every decoded body is bound here, before seal, under that per-packet total, and the populator never
+        // http.max_derived_bytes_per_packet if bodies were decoded after Packet.Seal (post-seal cursors cannot bind
+        // buffers).
+        // Mitigation — every decoded body is bound here, before seal, under that per-packet total, and the populator
+        // never
         // decodes: it shows only what this parse admitted. Rejected: deferring DerivedBytesLimit to _PopulateHttpFields
         // (impossible after seal). Residual risk: none beyond the two limits.
         ProtocolId bodyFallback = _GetBodyFallback(baseType);
@@ -484,7 +547,8 @@ public sealed partial class HttpProtocol : IProtocol
             }
         }
 
-        // The details show what this parse admitted: a decoded body, or the decompression limit. A body that was not decoded
+        // The details show what this parse admitted: a decoded body, or the decompression limit. A body that was not
+        // decoded
         // (plain, failed, or refused by the per-packet total) has nothing to show, so no state is allocated for it.
         if (container.HasFieldConsumers)
         {
@@ -502,11 +566,13 @@ public sealed partial class HttpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Scans headers to select a body decoder and collect header presence flags without recording index groups or building fields.
+    /// Scans headers to select a body decoder and collect header presence flags without recording index groups or
+    /// building fields.
     /// </summary>
     /// <param name="span">The complete HTTP message.</param>
     /// <param name="offset">First header on entry and first body byte on return.</param>
-    /// <param name="hasIndex">Whether header-derived presence flags needed only by <see cref="PacketIndex"/> must be evaluated.</param>
+    /// <param name="hasIndex">Whether header-derived presence flags needed only by <see cref="PacketIndex"/> must be
+    /// evaluated.</param>
     /// <returns>The header values and stop reason gathered in one pass.</returns>
     private static HttpDispatchScan _ScanHeadersCore(ReadOnlySpan<byte> span, ref int offset, bool hasIndex = false)
     {
@@ -532,12 +598,14 @@ public sealed partial class HttpProtocol : IProtocol
         }
 
         // This loop must stop at exactly the same header as the loop in _AppendHttpFields. Both take their steps from
-        // _NextHeaderStep, so the limits and the end-of-headers test cannot drift apart (the recorded index groups and the
+        // _NextHeaderStep, so the limits and the end-of-headers test cannot drift apart (the recorded index groups and
+        // the
         // materialized fields would diverge). When a limit stops the walk, offset stays inside the header block and the
         // remaining bytes count as body.
         int headerCount = 0;
         _HeaderStep step;
-        while ((step = _NextHeaderStep(span, ref offset, headerCount, out ReadOnlySpan<byte> headerLine)) == _HeaderStep.Line)
+        while ((step = _NextHeaderStep(span, ref offset, headerCount, out ReadOnlySpan<byte> headerLine)) == _HeaderStep
+            .Line)
         {
             _ScanHeaderLineForDispatch(headerLine, ref scan, hasIndex);
             headerCount++;
@@ -595,7 +663,8 @@ public sealed partial class HttpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Returns whether <paramref name="baseType"/> resolves to a built-in fallback dissector or a protocol registered in the
+    /// Returns whether <paramref name="baseType"/> resolves to a built-in fallback dissector or a protocol registered
+    /// in the
     /// <c>http.content_type</c> dispatch table.
     /// </summary>
     /// <param name="baseType">Normalized media type without parameters, or <see langword="null"/>.</param>
@@ -621,7 +690,8 @@ public sealed partial class HttpProtocol : IProtocol
 
     /// <summary>
     /// Decodes an HTTP body during every parse and binds the decoded bytes to the packet under
-    /// <c>http.max_derived_bytes_per_packet</c>, independent of the parse mode, so the buffer list (and with it the effect
+    /// <c>http.max_derived_bytes_per_packet</c>, independent of the parse mode, so the buffer list (and with it the
+    /// effect
     /// layer keys of later layers) is the same on a first parse and on every replay.
     /// </summary>
     /// <param name="parent">Parent cursor whose packet receives bound decoded buffers.</param>
@@ -656,11 +726,14 @@ public sealed partial class HttpProtocol : IProtocol
             return null;
         }
 
-        // A decoded empty body has a display field and no bytes to dispatch. Every non-empty decoded representation is bound,
-        // in every parse mode, so the effect layer keys of later layers do not depend on the mode (see Parse) and the total
+        // A decoded empty body has a display field and no bytes to dispatch. Every non-empty decoded representation is
+        // bound,
+        // in every parse mode, so the effect layer keys of later layers do not depend on the mode (see Parse) and the
+        // total
         // retained data stays within the packet's derived-byte budget.
         if (!decoding.Bytes.IsEmpty
-            && !DerivedBytesLimit.TryBind(in parent, decoding.Bytes, _MaxDerivedBytesPerPacket, out _, out DerivedBytesFailure failure))
+            && !DerivedBytesLimit.TryBind(in parent, decoding.Bytes, _MaxDerivedBytesPerPacket, out _,
+                out DerivedBytesFailure failure))
         {
             decoding = new BodyDecoding(default, false, decoding.LimitExceeded, Refused: true);
             string errorMessage = failure == DerivedBytesFailure.TotalExceeded
@@ -672,9 +745,11 @@ public sealed partial class HttpProtocol : IProtocol
         return null;
     }
 
-    /// <summary>Dispatches the admitted packet slice by media type, built-in JSON/text fallback or negotiated upgrade.</summary>
+    /// <summary>Dispatches the admitted packet slice by media type, built-in JSON/text fallback or negotiated
+    /// upgrade.</summary>
     private ParseResult _DispatchHttpBody(
-        in MutField container, ReadOnlyMemory<byte> dispatchBody, string? baseType, ProtocolId fallback, string? upgrade, in ParseContext context)
+        in MutField container, ReadOnlyMemory<byte> dispatchBody, string? baseType, ProtocolId fallback,
+            string? upgrade, in ParseContext context)
     {
         bool dispatched = false;
         if (baseType is not null)
@@ -687,8 +762,10 @@ public sealed partial class HttpProtocol : IProtocol
             }
             dispatched = dispatchResult.TryGetConsumed(out int consumed) && consumed > 0;
 
-            // Fallback: dispatch known content types to built-in protocols. An error of the built-in protocol leaves like the
-            // error of the content-type table above, so it reaches packet.error and the upgrade branch below never runs on a
+            // Fallback: dispatch known content types to built-in protocols. An error of the built-in protocol leaves
+            // like the
+            // error of the content-type table above, so it reaches packet.error and the upgrade branch below never runs
+            // on a
             // body that failed.
             if (!dispatched && fallback.IsValid)
             {
@@ -762,7 +839,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// / .content_encoding / .upgrade / .connection exactly when the populator emits the field.
     /// </summary>
     /// <param name="line">One header line without its line ending.</param>
-    /// <param name="scan">The scratch that collects the values; a later header of the same name overwrites an earlier one.</param>
+    /// <param name="scan">The scratch that collects the values; a later header of the same name overwrites an earlier
+    /// one.</param>
     /// <param name="indexed">Whether valid Content-Length presence is needed before materialization.</param>
     /// <remarks>
     /// Must stay in step with <c>_ParseHeaderLine</c>. Content-Length is read by the same helper
@@ -811,7 +889,8 @@ public sealed partial class HttpProtocol : IProtocol
         }
     }
 
-    /// <summary>Recognizes the protocol's fixed vocabulary without allocating or interning input from the capture.</summary>
+    /// <summary>Recognizes the protocol's fixed vocabulary without allocating or interning input from the
+    /// capture.</summary>
     private static string? _KnownHeaderName(ReadOnlySpan<byte> name) => name.Length switch
     {
         24 when System.Text.Ascii.EqualsIgnoreCase(name, "Sec-WebSocket-Extensions"u8) => "Sec-WebSocket-Extensions",
@@ -826,7 +905,8 @@ public sealed partial class HttpProtocol : IProtocol
         _ => null
     };
 
-    /// <summary>Reuses the exact spelling of common media types. Parameters and other spellings remain visible as sent.</summary>
+    /// <summary>Reuses the exact spelling of common media types. Parameters and other spellings remain visible as
+    /// sent.</summary>
     /// <param name="value">Trimmed <c>Content-Type</c> header value bytes.</param>
     /// <returns>Shared literal for common media types, or a newly decoded ASCII string.</returns>
     private static string _ReadContentType(ReadOnlySpan<byte> value) => value.Length switch
@@ -840,7 +920,8 @@ public sealed partial class HttpProtocol : IProtocol
 
     /// <summary>Reuses canonical literals for standard content codings so unindexed scans allocate no string.</summary>
     /// <param name="value">Trimmed <c>Content-Encoding</c> header value bytes.</param>
-    /// <returns>Shared literal for <c>br</c>, <c>gzip</c>, or <c>deflate</c>, or a newly decoded ASCII string.</returns>
+    /// <returns>Shared literal for <c>br</c>, <c>gzip</c>, or <c>deflate</c>, or a newly decoded ASCII
+    /// string.</returns>
     private static string _ReadContentEncoding(ReadOnlySpan<byte> value) => value.Length switch
     {
         2 when Ascii.EqualsIgnoreCase(value, "br"u8) => "br",
@@ -854,15 +935,18 @@ public sealed partial class HttpProtocol : IProtocol
     /// Carries both the values that drive sub-protocol dispatch and decoding (content type, transfer/content
     /// encoding, upgrade, connection) and the presence flags used to record header-derived index
     /// groups, so the scan decides both in a single header walk.
-    /// A mutable struct passed by <see langword="ref"/>: it lives on the stack of <see cref="_ScanHeadersCore"/>, so the scan
+    /// A mutable struct passed by <see langword="ref"/>: it lives on the stack of <see cref="_ScanHeadersCore"/>, so
+    /// the scan
     /// allocates no scratch object; it must never be copied while it is being filled.
     /// </summary>
     private struct HttpDispatchScan
     {
-        /// <summary>Value of the last <c>Content-Type</c> header (parameters included); <see langword="null"/> when none was seen.</summary>
+        /// <summary>Value of the last <c>Content-Type</c> header (parameters included); <see langword="null"/> when
+        /// none was seen.</summary>
         public string? ContentType;
 
-        /// <summary>Whether a <c>Content-Length</c> header with a valid non-negative number was seen (the field is emitted only then).</summary>
+        /// <summary>Whether a <c>Content-Length</c> header with a valid non-negative number was seen (the field is
+        /// emitted only then).</summary>
         public bool HasContentLength;
 
         /// <summary>Whether a <c>Host</c> header was seen.</summary>
@@ -874,16 +958,20 @@ public sealed partial class HttpProtocol : IProtocol
         /// <summary>Whether a <c>Transfer-Encoding</c> header was seen.</summary>
         public bool HasTransferEncoding;
 
-        /// <summary>Whether the <c>Transfer-Encoding</c> value contains <c>chunked</c> (case-insensitive); the body is then dechunked.</summary>
+        /// <summary>Whether the <c>Transfer-Encoding</c> value contains <c>chunked</c> (case-insensitive); the body is
+        /// then dechunked.</summary>
         public bool IsChunked;
 
-        /// <summary>Value of the last <c>Content-Encoding</c> header; <see langword="null"/> when none was seen.</summary>
+        /// <summary>Value of the last <c>Content-Encoding</c> header; <see langword="null"/> when none was
+        /// seen.</summary>
         public string? ContentEncoding;
 
-        /// <summary>Value of the last <c>Upgrade</c> header, the key of the upgrade dispatch table; <see langword="null"/> when none was seen.</summary>
+        /// <summary>Value of the last <c>Upgrade</c> header, the key of the upgrade dispatch table;
+        /// <see langword="null"/> when none was seen.</summary>
         public string? Upgrade;
 
-        /// <summary>Value of the last <c>Sec-WebSocket-Extensions</c> header; <see langword="null"/> when none was seen.</summary>
+        /// <summary>Value of the last <c>Sec-WebSocket-Extensions</c> header; <see langword="null"/> when none was
+        /// seen.</summary>
         public string? WebSocketExtensions;
 
         /// <summary>Whether at least one <c>Connection</c> header was seen.</summary>
@@ -892,12 +980,15 @@ public sealed partial class HttpProtocol : IProtocol
         /// <summary>Whether a <c>Connection</c> header carried the <c>upgrade</c> token.</summary>
         public bool ConnectionUpgrade;
 
-        /// <summary>Step that ended the header walk (<see cref="_HeaderStep.End"/> or a header limit/unterminated stop).</summary>
+        /// <summary>Step that ended the header walk (<see cref="_HeaderStep.End"/> or a header limit/unterminated
+        /// stop).</summary>
         public _HeaderStep StopStep;
     }
 
-    /// <summary>Builds details from the original message and the body state <see cref="Parse"/> admitted; it never decodes.</summary>
-    /// <param name="context">Lazy expansion context holding the container, raw HTTP message bytes, and optional shared body state.</param>
+    /// <summary>Builds details from the original message and the body state <see cref="Parse"/> admitted; it never
+    /// decodes.</summary>
+    /// <param name="context">Lazy expansion context holding the container, raw HTTP message bytes, and optional shared
+    /// body state.</param>
     /// <returns>Zero on success, or a parse error when the input does not hold HTTP message bytes.</returns>
     private ParseResult _PopulateHttpFields(in LazyContext context)
     {
@@ -906,7 +997,8 @@ public sealed partial class HttpProtocol : IProtocol
             return ParseError.InvalidData(ProtocolName, "HTTP details require message bytes");
         }
 
-        // Invariant: Parse decodes every body (see Parse), so an absent state means "nothing to show", never "not decoded yet".
+        // Invariant: Parse decodes every body (see Parse), so an absent state means "nothing to show", never "not
+        // decoded yet".
         BodyDecoding decoding = context.Shared is HttpBodyState state
             ? state.Decoding
             : default;
@@ -945,7 +1037,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// <param name="isResponse">Whether the first line is an HTTP status line.</param>
     /// <param name="method">The recognized HTTP method for a request, which can be shared with its field.</param>
     private void _AppendHttpFields(
-        in MutField container, ReadOnlyMemory<byte> httpData, BodyDecoding decoding, int firstLineEnd, bool isResponse, string? method)
+        in MutField container, ReadOnlyMemory<byte> httpData, BodyDecoding decoding, int firstLineEnd, bool isResponse,
+            string? method)
     {
         ReadOnlySpan<byte> span = httpData.Span;
         ReadOnlySpan<byte> firstLine = span[..firstLineEnd];
@@ -969,7 +1062,8 @@ public sealed partial class HttpProtocol : IProtocol
 
         int headerCount = 0;
         _HeaderStep step;
-        while ((step = _NextHeaderStep(span, ref offset, headerCount, out ReadOnlySpan<byte> headerLine)) == _HeaderStep.Line)
+        while ((step = _NextHeaderStep(span, ref offset, headerCount, out ReadOnlySpan<byte> headerLine)) == _HeaderStep
+            .Line)
         {
             _ParseHeaderLine(in container, headerLine, ref contentType, ref contentLength);
             headerCount++;
@@ -1167,7 +1261,8 @@ public sealed partial class HttpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Selects the built-in body decoder once. A registered media-type parser always gets the first opportunity to consume the body.
+    /// Selects the built-in body decoder once. A registered media-type parser always gets the first opportunity to
+    /// consume the body.
     /// </summary>
     private ProtocolId _GetBodyFallback(string? baseType)
     {
@@ -1190,7 +1285,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// Returns -1 if no line ending is found.
     /// </summary>
     /// <remarks>
-    /// Unlike the stream detector, this stops at the first CR or LF, so a bare CR also ends a line. The detector and this
+    /// Unlike the stream detector, this stops at the first CR or LF, so a bare CR also ends a line. The detector and
+    /// this
     /// parser agree on every well-formed message; they can differ on a message with a bare CR.
     /// </remarks>
     private static int _FindLineEnd(ReadOnlySpan<byte> data) => data.IndexOfAny((byte)'\r', (byte)'\n');
@@ -1267,8 +1363,10 @@ public sealed partial class HttpProtocol : IProtocol
         code = 0;
         if (data.Length != 3)
         {
-            // A non-standard code such as "20" or "1000": digits only, at most 5 of them (the longest ushort, "65535"). A
-            // longer token is rejected as a whole; cutting it to its first 5 digits would show a code that is not on the
+            // A non-standard code such as "20" or "1000": digits only, at most 5 of them (the longest ushort, "65535").
+            // A
+            // longer token is rejected as a whole; cutting it to its first 5 digits would show a code that is not on
+            // the
             // wire. Parsed by hand, so there is no buffer and no sign or blank handling that a text parser would add.
             if (data.Length == 0 || data.Length > 5)
             {
@@ -1440,7 +1538,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// <summary>
     /// Parses a hexadecimal chunk size from ASCII bytes.
     /// </summary>
-    /// <param name="hex">The size text of a chunk-size line (without extensions). Spaces and tabs anywhere in it are skipped.</param>
+    /// <param name="hex">The size text of a chunk-size line (without extensions). Spaces and tabs anywhere in it are
+    /// skipped.</param>
     /// <param name="size">The parsed size, or 0 on failure.</param>
     /// <returns>
     /// <see langword="true"/> when the text has 1 to 8 characters, all hex digits or blanks, and the value fits an
@@ -1482,7 +1581,8 @@ public sealed partial class HttpProtocol : IProtocol
                 return false;
             }
 
-            // Reject before shifting: eight digits can reach 0xFFFFFFFF, which does not fit the int result. Written without
+            // Reject before shifting: eight digits can reach 0xFFFFFFFF, which does not fit the int result. Written
+            // without
             // performing the overflowing operation.
             if (size > (int.MaxValue - digit) / 16)
             {
@@ -1500,7 +1600,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// </summary>
     /// <param name="value">The header value after the colon (leading blanks may already be removed).</param>
     /// <param name="length">The parsed length, or 0 on failure.</param>
-    /// <returns><see langword="true"/> when the whole value (blanks aside) is a non-negative number that fits a <see cref="long"/>.</returns>
+    /// <returns><see langword="true"/> when the whole value (blanks aside) is a non-negative number that fits a
+    /// <see cref="long"/>.</returns>
     /// <remarks>
     /// One definition for the eager scan and the populator. Surrounding spaces and tabs (the optional whitespace of
     /// RFC 9110 section 5.6.3) are ignored; any other trailing byte makes the value invalid, never partially accepted.
@@ -1543,11 +1644,14 @@ public sealed partial class HttpProtocol : IProtocol
     /// method, so they stop at exactly the same line.
     /// </summary>
     /// <param name="span">The whole message.</param>
-    /// <param name="offset">The position of the next header line; advanced past the line (or past the empty line that ends the block).</param>
+    /// <param name="offset">The position of the next header line; advanced past the line (or past the empty line that
+    /// ends the block).</param>
     /// <param name="headerCount">How many header lines were read so far.</param>
     /// <param name="line">The header line without its line ending, for <see cref="_HeaderStep.Line"/>.</param>
-    /// <returns>What was found at <paramref name="offset"/>; <paramref name="offset"/> is unchanged for the limit and unterminated results.</returns>
-    private static _HeaderStep _NextHeaderStep(ReadOnlySpan<byte> span, ref int offset, int headerCount, out ReadOnlySpan<byte> line)
+    /// <returns>What was found at <paramref name="offset"/>; <paramref name="offset"/> is unchanged for the limit and
+    /// unterminated results.</returns>
+    private static _HeaderStep _NextHeaderStep(ReadOnlySpan<byte> span, ref int offset, int headerCount,
+        out ReadOnlySpan<byte> line)
     {
         line = default;
         if (offset >= span.Length)
@@ -1591,16 +1695,19 @@ public sealed partial class HttpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Final body bytes, whether a representation was decoded, whether inflation reached <c>http.max_decompressed_bytes</c>,
+    /// Final body bytes, whether a representation was decoded, whether inflation reached
+    /// <c>http.max_decompressed_bytes</c>,
     /// and whether binding was refused by the packet's derived-byte budget.
     /// </summary>
     /// <param name="Bytes">Decoded or raw body bytes.</param>
     /// <param name="Decoded">Whether dechunking or decompression produced a decoded body.</param>
     /// <param name="LimitExceeded">Whether decompression stopped at <c>http.max_decompressed_bytes</c>.</param>
     /// <param name="Refused">Whether packet buffer binding refused the decoded bytes.</param>
-    private readonly record struct BodyDecoding(ReadOnlyMemory<byte> Bytes, bool Decoded, bool LimitExceeded, bool Refused = false);
+    private readonly record struct BodyDecoding(ReadOnlyMemory<byte> Bytes, bool Decoded, bool LimitExceeded,
+        bool Refused = false);
 
-    /// <summary>Removes the transfer coding first, then the content coding. A failed inflation preserves successful dechunking.</summary>
+    /// <summary>Removes the transfer coding first, then the content coding. A failed inflation preserves successful
+    /// dechunking.</summary>
     private BodyDecoding _DecodeBody(ReadOnlyMemory<byte> body, bool chunked, string? encoding)
     {
         ReadOnlyMemory<byte>? dechunked = chunked ? DechunkBody(body) : null;
@@ -1620,19 +1727,25 @@ public sealed partial class HttpProtocol : IProtocol
     /// Supports gzip, deflate, and br (Brotli).
     /// </summary>
     /// <param name="body">The (dechunked) compressed body.</param>
-    /// <param name="encoding">The Content-Encoding value; a single coding, matched case-insensitively. A list such as "gzip, br" is unsupported.</param>
+    /// <param name="encoding">The Content-Encoding value; a single coding, matched case-insensitively. A list such as
+    /// "gzip, br" is unsupported.</param>
     /// <param name="decompressed">The decompressed bytes on success; empty otherwise.</param>
     /// <returns>
-    /// <see cref="DecompressionStatus.Succeeded"/>; <see cref="DecompressionStatus.LimitExceeded"/> when the decompressed
+    /// <see cref="DecompressionStatus.Succeeded"/>; <see cref="DecompressionStatus.LimitExceeded"/> when the
+    /// decompressed
     /// size is above <c>http.max_decompressed_bytes</c> (inflating stopped there, nothing is truncated or returned);
     /// <see cref="DecompressionStatus.Failed"/> for an empty body, an unsupported coding or corrupt data.
     /// </returns>
     /// <remarks>
-    /// Security: the decompressed size is bounded by the setting (see <see cref="_MaxDecompressedBytes"/> for the full limit
-    /// record) and inflated through a bounded read buffer, so a decompression bomb costs at most the limit. A decoder reads an
-    /// array-backed input in place. Dispatch and later display share the admitted result, including a lazy HTTP display.
+    /// Security: the decompressed size is bounded by the setting (see <see cref="_MaxDecompressedBytes"/> for the full
+    /// limit
+    /// record) and inflated through a bounded read buffer, so a decompression bomb costs at most the limit. A decoder
+    /// reads an
+    /// array-backed input in place. Dispatch and later display share the admitted result, including a lazy HTTP
+    /// display.
     /// </remarks>
-    private DecompressionStatus _DecompressBody(ReadOnlyMemory<byte> body, string encoding, out ReadOnlyMemory<byte> decompressed)
+    private DecompressionStatus _DecompressBody(ReadOnlyMemory<byte> body, string encoding,
+        out ReadOnlyMemory<byte> decompressed)
     {
         decompressed = default;
         if (body.Length == 0)

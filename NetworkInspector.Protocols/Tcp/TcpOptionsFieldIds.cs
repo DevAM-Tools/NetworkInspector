@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -253,7 +254,8 @@ internal readonly struct TcpOptionsFieldIds
     internal FieldId Echo { get; init; }
 
     /// <summary>
-    /// 32-bit value of the Echo and the Echo Reply option. One field serves both containers: the two options carry the same
+    /// 32-bit value of the Echo and the Echo Reply option. One field serves both containers: the two options carry the
+    /// same
     /// value, and a filter on the value should match either, as the shared field name does in other analyzers.
     /// </summary>
     internal FieldId EchoValue { get; init; }

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Formatting of field values and settings is allocation-lean and re-entrant: no per-thread scratch buffer, an exact-size
+/// Formatting of field values and settings is allocation-lean and re-entrant: no per-thread scratch buffer, an
+/// exact-size
 /// string for large byte values, and nothing special when a lazy text factory formats other values while it runs.
 /// </summary>
 internal sealed class FieldValueFormattingTests
@@ -21,7 +23,8 @@ internal sealed class FieldValueFormattingTests
         return bytes;
     }
 
-    /// <summary>Formats a value that mixes every scalar type with a hot-path-sized stack buffer; returns the result length.</summary>
+    /// <summary>Formats a value that mixes every scalar type with a hot-path-sized stack buffer; returns the result
+    /// length.</summary>
     private static int _FormatMixed(int index)
     {
         FieldValueData value = (index % 9) switch
@@ -73,8 +76,10 @@ internal sealed class FieldValueFormattingTests
     {
         IPv6Address address = new(0x20010DB800010002UL, 0x0003000400050006UL);
         SettingValue setting = SettingValue.String("setting-label");
-        LazyString warmUp = LazyString.Lazy(() => FieldValue.NewIPv6(address).ToString(null, CultureInfo.InvariantCulture) + "|" + setting.Format());
-        LazyString measured = LazyString.Lazy(() => FieldValue.NewIPv6(address).ToString(null, CultureInfo.InvariantCulture) + "|" + setting.Format());
+        LazyString warmUp = LazyString.Lazy(() => FieldValue.NewIPv6(address).ToString(null, CultureInfo
+            .InvariantCulture) + "|" + setting.Format());
+        LazyString measured = LazyString.Lazy(() => FieldValue.NewIPv6(address).ToString(null, CultureInfo
+            .InvariantCulture) + "|" + setting.Format());
         _ = warmUp.AsString; // JIT and static initialisation outside the measured window
 
         long before = GC.GetAllocatedBytesForCurrentThread();
@@ -82,7 +87,8 @@ internal sealed class FieldValueFormattingTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         await Assert.That(text).IsEqualTo("2001:DB8:1:2:3:4:5:6|setting-label");
-        // Only the IPv6 text, the concatenation, and the cache publication; the former scratch buffer cost 4 MiB per nesting level.
+        // Only the IPv6 text, the concatenation, and the cache publication; the former scratch buffer cost 4 MiB per
+        // nesting level.
         await Assert.That(allocated).IsLessThan(1024L);
     }
 
@@ -106,7 +112,8 @@ internal sealed class FieldValueFormattingTests
             maxSingleCall = Math.Max(maxSingleCall, delta);
         }
 
-        // The result string of the longest scalar (39 chars) is about 100 bytes and the 16-byte Bytes value adds its array;
+        // The result string of the longest scalar (39 chars) is about 100 bytes and the 16-byte Bytes value adds its
+        // array;
         // a million-char scratch array would show up as one call far above this bound and as a total above 4 MB.
         await Assert.That(maxSingleCall).IsLessThan(1024L);
         await Assert.That(total).IsLessThan(10_000L * 512);

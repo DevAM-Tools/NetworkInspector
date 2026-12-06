@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
-using StaleStack = FB.Stack<FB.UdpLayer, FB.Stack<FB.IPv4LayerWithAutoIpId, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+using StaleStack = FB.Stack<FB.UdpLayer, FB.Stack<FB.IPv4LayerWithAutoIpId, FB.StatelessStack<FB.EthernetLayer,
+    FB.StackEnd>>>;
 
 /// <summary>
 /// Multi-thread stress test for the lock-free
@@ -256,7 +258,8 @@ internal sealed class SessionPoolStressTests
     /// Returns <c>true</c> when <paramref name="read"/> throws <see cref="ObjectDisposedException"/>.
     /// </summary>
     /// <param name="read">The property read to probe.</param>
-    /// <returns><c>true</c> when the read throws <see cref="ObjectDisposedException"/>; <c>false</c> when it returns.</returns>
+    /// <returns><c>true</c> when the read throws <see cref="ObjectDisposedException"/>; <c>false</c> when it
+    /// returns.</returns>
     private static bool _ThrowsDisposed(Action read)
     {
         try
@@ -290,7 +293,8 @@ internal sealed class SessionPoolStressTests
     }
 
     /// <summary>
-    /// Sixteen workers on <see cref="Parallel.For(int, int, ParallelOptions, Action{int})"/> (at most eight at once) each
+    /// Sixteen workers on <see cref="Parallel.For(int, int, ParallelOptions, Action{int})"/> (at most eight at once)
+    /// each
     /// own a stack of the same shape with their own IPv4 Identification seed, UDP source port and payload, and
     /// repeatedly rent a session from the shared pool, emit three packets and dispose it.  Every packet carries exactly
     /// its worker's bytes (Identification seed, seed + 1, seed + 2; source port; payload), so a session that started
@@ -324,13 +328,16 @@ internal sealed class SessionPoolStressTests
                 for (int k = 0; k < PacketsPerSession; k++)
                 {
                     byte[] payload = [(byte)worker, (byte)i, (byte)k];
-                    using StatefulFrameSequence<StaleStack, NoTrailer, CrossTalkStressMarker> seq = session.NextPacket(payload);
+                    using StatefulFrameSequence<StaleStack, NoTrailer, CrossTalkStressMarker> seq = session.NextPacket(
+                        payload);
                     bool wrote = seq.MoveNext(frame, out int written);
                     bool exact = wrote
                         && written == FrameLength
                         && seq.Status == BuildStatus.Success
-                        && BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(_EthHeaderSize + 4, 2)) == (ushort)(seed + k)
-                        && BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(_EthHeaderSize + _IPv4HeaderSize, 2)) == srcPort
+                        && BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(_EthHeaderSize + 4, 2)) == (ushort)(seed
+                            + k)
+                        && BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(_EthHeaderSize + _IPv4HeaderSize, 2))
+                            == srcPort
                         && frame.AsSpan(_EthHeaderSize + _IPv4HeaderSize + _UdpHeaderSize).SequenceEqual(payload);
                     if (!exact)
                     {

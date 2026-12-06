@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Roundtrip;
 
@@ -11,7 +12,8 @@ internal sealed class InProcessRoundtripTests
 {
     #region Constants
 
-    /// <summary>Whole-second anchor (April 2026) so header dates at second resolution do not shift the frames.</summary>
+    /// <summary>Whole-second anchor (April 2026) so header dates at second resolution do not shift the
+    /// frames.</summary>
     private const long _EpochBaseNs = 1_777_000_000_000_000_000L;
 
     #endregion
@@ -92,7 +94,8 @@ internal sealed class InProcessRoundtripTests
         RoundtripFrameFactory factory = new();
         FrameInterfaceId ifId = factory.AddInterface(
             "CAN 3", LinkType.CanSocketcan, new Dictionary<string, object> { [AscInterfacePropertyKeys.Channel] = 3 });
-        Frame[] frames = [factory.Create(ifId, LinkType.CanSocketcan, _EpochBaseNs, SocketCanGenerators.BuildCanClassic(0x10, [1]))];
+        Frame[] frames = [factory.Create(ifId, LinkType.CanSocketcan, _EpochBaseNs, SocketCanGenerators.BuildCanClassic(
+            0x10, [1]))];
 
         Frame back = _Single(_ReadBlf(_ExportBlf(frames)));
 
@@ -110,8 +113,10 @@ internal sealed class InProcessRoundtripTests
         Frame[] frames =
         [
             factory.Create(named, LinkType.CanSocketcan, _EpochBaseNs, SocketCanGenerators.BuildCanClassic(0x10, [1])),
-            factory.Create(plain, LinkType.CanSocketcan, _EpochBaseNs + 1_000, SocketCanGenerators.BuildCanClassic(0x11, [2])),
-            factory.Create(named, LinkType.CanSocketcan, _EpochBaseNs + 2_000, SocketCanGenerators.BuildCanClassic(0x12, [3])),
+            factory.Create(plain, LinkType.CanSocketcan, _EpochBaseNs + 1_000, SocketCanGenerators.BuildCanClassic(0x11,
+                [2])),
+            factory.Create(named, LinkType.CanSocketcan, _EpochBaseNs + 2_000, SocketCanGenerators.BuildCanClassic(0x12,
+                [3])),
         ];
 
         List<Frame> back = _ReadBlf(_ExportBlf(frames));
@@ -213,7 +218,8 @@ internal sealed class InProcessRoundtripTests
                 [PcapInterfacePropertyKeys.TxSpeed] = 100_000_000UL,
                 [PcapInterfacePropertyKeys.RxSpeed] = 200_000_000UL,
             });
-        Frame[] frames = [factory.Create(ifId, LinkType.Ethernet, _EpochBaseNs, FrameGenerators.BuildEthernetIpv4UdpFrame(64))];
+        Frame[] frames = [factory.Create(ifId, LinkType.Ethernet, _EpochBaseNs, FrameGenerators
+            .BuildEthernetIpv4UdpFrame(64))];
 
         FrameInterfaceInfo back = _Interface(_Single(_ReadPcapng(_ExportPcapng(frames))));
 
@@ -280,7 +286,8 @@ internal sealed class InProcessRoundtripTests
         Frame[] frames = new Frame[timestampsNs.Length];
         for (int i = 0; i < frames.Length; i++)
         {
-            frames[i] = factory.Create(ifId, LinkType.CanSocketcan, timestampsNs[i], SocketCanGenerators.BuildCanClassic(0x100u + (uint)i, [(byte)i]));
+            frames[i] = factory.Create(ifId, LinkType.CanSocketcan, timestampsNs[i], SocketCanGenerators
+                .BuildCanClassic(0x100u + (uint)i, [(byte)i]));
         }
 
         return frames;
@@ -311,10 +318,12 @@ internal sealed class InProcessRoundtripTests
         return ms.ToArray();
     }
 
-    private static byte[] _ExportAsc(IReadOnlyList<Frame> frames, int timestampDecimals = AscExporter.MinTimestampDecimals)
+    private static byte[] _ExportAsc(IReadOnlyList<Frame> frames, int timestampDecimals = AscExporter
+        .MinTimestampDecimals)
     {
         using MemoryStream ms = new();
-        using (AscExporter exporter = AscExporter.CreateBuilder().ToStream(ms).WithTimestampDecimals(timestampDecimals).Build())
+        using (AscExporter exporter = AscExporter.CreateBuilder().ToStream(ms).WithTimestampDecimals(timestampDecimals)
+            .Build())
         {
             _ExportAll(exporter, frames);
         }
@@ -369,7 +378,8 @@ internal sealed class InProcessRoundtripTests
         // A round trip must read back cleanly: any skip event fails the test with the reader's own message.
         if (source is IErrorTolerantFrameSource tolerant)
         {
-            tolerant.FrameSkipped += static (_, e) => throw new InvalidOperationException(Invariant($"Reader skipped a frame: {e.Kind}: {e.Message}"));
+            tolerant.FrameSkipped += static (_, e) => throw new InvalidOperationException(Invariant(
+                $"Reader skipped a frame: {e.Kind}: {e.Message}"));
         }
 
         FrameInterfaceRegistry registry = new();

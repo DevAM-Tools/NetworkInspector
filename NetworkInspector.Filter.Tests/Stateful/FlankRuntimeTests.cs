@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests.Stateful;
 
@@ -221,7 +222,8 @@ internal sealed class FlankRuntimeTests
     public async Task C1_PairwiseExact()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.Equal, 2), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.Equal, 2), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         await Assert.That(_RunSeq(runtime, 1, 3, 5, 7))
             .IsEquivalentTo(new List<bool> { false, true, true, true });
@@ -231,7 +233,8 @@ internal sealed class FlankRuntimeTests
     public async Task C2_PairwiseAtLeast()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         await Assert.That(_RunSeq(runtime, 1, 2, 4, 5))
             .IsEquivalentTo(new List<bool> { false, false, true, false });
@@ -241,7 +244,8 @@ internal sealed class FlankRuntimeTests
     public async Task C3_PairwiseAtMostNegative()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _By(CompareOp.LessEqual, -3), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _By(CompareOp.LessEqual, -3), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         await Assert.That(_RunSeq(runtime, 10, 8, 5, 4))
             .IsEquivalentTo(new List<bool> { false, false, true, false });
@@ -251,7 +255,8 @@ internal sealed class FlankRuntimeTests
     public async Task C4_PairwiseNotEqualZero()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.NotEqual, 0), isAnyChange: false, FlankWindow.FromNanoseconds(1_000_000_000L));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.NotEqual, 0), isAnyChange: false, FlankWindow
+                .FromNanoseconds(1_000_000_000L));
 
         await Assert.That(_RunSeq(runtime, 4, 4, 5, 5))
             .IsEquivalentTo(new List<bool> { false, false, true, false });
@@ -261,7 +266,8 @@ internal sealed class FlankRuntimeTests
     public async Task C5_ArmedExactBy()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, _Eq(1), to: null, _ByU64(CompareOp.Equal, 2), isAnyChange: false, FlankWindow.FromPackets(10));
+            _DummyAccessor, _Eq(1), to: null, _ByU64(CompareOp.Equal, 2), isAnyChange: false, FlankWindow.FromPackets(
+                10));
 
         await Assert.That(_RunSeq(runtime, 1, 3, 3, 2))
             .IsEquivalentTo(new List<bool> { false, true, false, false });
@@ -271,7 +277,8 @@ internal sealed class FlankRuntimeTests
     public async Task C6_ArmedAtLeast()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, _Eq(0), to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow.FromPackets(10));
+            _DummyAccessor, _Eq(0), to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow
+                .FromPackets(10));
 
         await Assert.That(_RunSeq(runtime, 0, 1, 4, 10))
             .IsEquivalentTo(new List<bool> { false, false, true, false });
@@ -281,7 +288,8 @@ internal sealed class FlankRuntimeTests
     public async Task C7_ArmedAtLeastAcrossIntermediates()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, _Eq(1), to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow.FromPackets(10));
+            _DummyAccessor, _Eq(1), to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow
+                .FromPackets(10));
 
         await Assert.That(_RunSeq(runtime, 1, 2, 5))
             .IsEquivalentTo(new List<bool> { false, false, true });
@@ -321,7 +329,8 @@ internal sealed class FlankRuntimeTests
     public async Task C9_ArmedDeltaExpiry()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, _Eq(0), to: null, _ByU64(CompareOp.GreaterEqual, 5), isAnyChange: false, FlankWindow.FromPackets(2));
+            _DummyAccessor, _Eq(0), to: null, _ByU64(CompareOp.GreaterEqual, 5), isAnyChange: false, FlankWindow
+                .FromPackets(2));
 
         await Assert.That(_RunSeq(runtime, 0, 2, 3, 10))
             .IsEquivalentTo(new List<bool> { false, false, false, false });
@@ -331,7 +340,8 @@ internal sealed class FlankRuntimeTests
     public async Task C10_PairwiseExactNegative()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _By(CompareOp.Equal, -2), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _By(CompareOp.Equal, -2), isAnyChange: false, FlankWindow.FromPackets(
+                5));
 
         await Assert.That(_RunSeq(runtime, 8, 6, 4))
             .IsEquivalentTo(new List<bool> { false, true, true });
@@ -341,7 +351,8 @@ internal sealed class FlankRuntimeTests
     public async Task C11_LessEqualIncludesZero()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.LessEqual, 2), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.LessEqual, 2), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         await Assert.That(_RunSeq(runtime, 5, 5, 8))
             .IsEquivalentTo(new List<bool> { false, true, false });
@@ -351,7 +362,8 @@ internal sealed class FlankRuntimeTests
     public async Task C12_PairwiseWindowAdjacent()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow.FromPackets(1));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow
+                .FromPackets(1));
 
         await Assert.That(_RunSeq(runtime, 1, 5, 10))
             .IsEquivalentTo(new List<bool> { false, true, true });
@@ -361,7 +373,8 @@ internal sealed class FlankRuntimeTests
     public async Task C13_PairwiseWindowMiss()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow.FromPackets(1));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.GreaterEqual, 2), isAnyChange: false, FlankWindow
+                .FromPackets(1));
 
         await Assert.That(_Run(runtime, (1, 0, 0), (5, 2, 0)))
             .IsEquivalentTo(new List<bool> { false, false });
@@ -371,7 +384,8 @@ internal sealed class FlankRuntimeTests
     public async Task C14_GreaterThanZero()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.GreaterThan, 0), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.GreaterThan, 0), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         await Assert.That(_RunSeq(runtime, 3, 3, 4))
             .IsEquivalentTo(new List<bool> { false, false, true });
@@ -381,7 +395,8 @@ internal sealed class FlankRuntimeTests
     public async Task C14_LessThanZero()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.LessThan, 0), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.LessThan, 0), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         await Assert.That(_RunSeq(runtime, 4, 4, 3))
             .IsEquivalentTo(new List<bool> { false, false, true });
@@ -435,7 +450,8 @@ internal sealed class FlankRuntimeTests
     public async Task D3_Departure()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, _Eq(64), to: null, by: null, isAnyChange: false, FlankWindow.FromNanoseconds(1_000_000_000L));
+            _DummyAccessor, _Eq(64), to: null, by: null, isAnyChange: false, FlankWindow.FromNanoseconds(
+                1_000_000_000L));
 
         await Assert.That(_RunSeq(runtime, 64, 63, 62, 64))
             .IsEquivalentTo(new List<bool> { false, true, false, false });
@@ -445,7 +461,8 @@ internal sealed class FlankRuntimeTests
     public async Task D4_AnyChange()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, by: null, isAnyChange: true, FlankWindow.FromNanoseconds(1_000_000_000L));
+            _DummyAccessor, from: null, to: null, by: null, isAnyChange: true, FlankWindow.FromNanoseconds(
+                1_000_000_000L));
 
         await Assert.That(_RunSeq(runtime, 64, 64, 63, 63, 62))
             .IsEquivalentTo(new List<bool> { false, false, true, false, true });
@@ -573,7 +590,8 @@ internal sealed class FlankRuntimeTests
     public async Task PairwiseBy_ValueTooLargeForI64_DoesNotFire()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.Equal, 1), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.Equal, 1), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         bool first = runtime.Advance(FieldValueData.NewU64(ulong.MaxValue), 0, 0);
         bool second = runtime.Advance(FieldValueData.NewU64(0), 1_000_000L, 1);
@@ -586,7 +604,8 @@ internal sealed class FlankRuntimeTests
     public async Task PairwiseBy_NonIntegerSample_DoesNotFire()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.Equal, 1), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.Equal, 1), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         bool first = runtime.Advance(FieldValueData.NewF64(1.0), 0, 0);
         bool second = runtime.Advance(FieldValueData.NewF64(2.0), 1_000_000L, 1);
@@ -599,7 +618,8 @@ internal sealed class FlankRuntimeTests
     public async Task PairwiseBy_CheckedSubtractOverflow_DoesNotFire()
     {
         FlankRuntime runtime = new(
-            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.Equal, 0), isAnyChange: false, FlankWindow.FromPackets(5));
+            _DummyAccessor, from: null, to: null, _ByU64(CompareOp.Equal, 0), isAnyChange: false, FlankWindow
+                .FromPackets(5));
 
         bool first = runtime.Advance(FieldValueData.NewI64(1), 0, 0);
         bool second = runtime.Advance(FieldValueData.NewI64(long.MinValue), 1_000_000L, 1);

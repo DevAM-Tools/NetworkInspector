@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>Holds the plugin start task, so an agent that accepted the licenses waits until the plugins settled.</summary>
+/// <summary>Holds the plugin start task, so an agent that accepted the licenses waits until the plugins
+/// settled.</summary>
 /// <remarks>Thread safety: the task is published once with <c>Volatile.Write</c>.</remarks>
 internal sealed class PluginStartup
 {
@@ -41,10 +43,13 @@ internal sealed class PluginStartup
 }
 
 /// <summary>
-/// The parts of one web session that live as long as the run: the access token, sessions, start links, logging, the exception
-/// reporters, the live web settings, the plugin start, and the agent runner. Opened after the composition, disposed before it.
+/// The parts of one web session that live as long as the run: the access token, sessions, start links, logging, the
+/// exception
+/// reporters, the live web settings, the plugin start, and the agent runner. Opened after the composition, disposed
+/// before it.
 /// </summary>
-/// <remarks>Thread safety: built on the run's thread; the parts are thread-safe themselves; the settings handler runs outside locks.</remarks>
+/// <remarks>Thread safety: built on the run's thread; the parts are thread-safe themselves; the settings handler runs
+/// outside locks.</remarks>
 internal sealed class WebSessionParts : IAsyncDisposable
 {
     #region State
@@ -78,14 +83,18 @@ internal sealed class WebSessionParts : IAsyncDisposable
         LoggerProvider.Attach(composition.Log);
         LoggerProvider.SetLevel(WebSettings.ReadLogLevel(composition));
         _Unobserved = new UnobservedTaskReporter(composition.Messages);
-        _Unhandled = new UnhandledExceptionReporter(seams.Error, composition.Log, seams.Time, context => _PluginNameOf(composition, context));
+        _Unhandled = new UnhandledExceptionReporter(seams.Error, composition.Log, seams.Time, context => _PluginNameOf(
+            composition, context));
         AgentRunner = new AgentCommandRunner(composition, PluginStartup);
 
         // Agent parts of both transports: the client list, the request slots, the HTTP limits, and the MCP tool set.
-        PageRows = composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.AgentPageRows.Key)!; // Non-null: core limit.
+        PageRows = composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.AgentPageRows
+            .Key)!; // Non-null: core limit.
         AgentLimits limits = AgentLimits.Of(composition);
-        Limit listed = composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.AgentClientsListed.Key)!; // Non-null: core limit.
-        Agents = new AgentParts(new AgentClients(seams.Time, composition.Messages, listed), new AgentSlots(limits.Connections, limits.ConnectionWait,
+        Limit listed = composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits
+            .AgentClientsListed.Key)!; // Non-null: core limit.
+        Agents = new AgentParts(new AgentClients(seams.Time, composition.Messages, listed), new AgentSlots(limits
+            .Connections, limits.ConnectionWait,
             seams.Time), limits, seams.Time);
         web.Agents = Agents;
         Tools = new AgentTools(AgentRunner, PageRows);
@@ -95,7 +104,8 @@ internal sealed class WebSessionParts : IAsyncDisposable
         {
             AccessToken token = new(seams.Output, web.Redactor, composition.Messages);
             AccessSessions sessions = new();
-            StartLinks links = new(seams.Time, composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.AccessStartLinkLifetime.Key)!,
+            StartLinks links = new(seams.Time, composition.Settings.View(SettingScopeId.Application).GetLiveLimit(
+                BaseAppLimits.AccessStartLinkLifetime.Key)!,
                 web.Redactor);
             _OnReplaced = OnTokenReplaced(sessions, links);
             token.Replaced += _OnReplaced;
@@ -123,16 +133,21 @@ internal sealed class WebSessionParts : IAsyncDisposable
     /// <param name="seams">The seams.</param>
     /// <param name="listens">Whether the run has an HTTP listener.</param>
     /// <returns>The parts.</returns>
-    public static WebSessionParts Open(CoreComposition composition, WebRegistrations web, HostSeams seams, bool listens) =>
+    public static WebSessionParts Open(CoreComposition composition, WebRegistrations web, HostSeams seams,
+        bool listens) =>
         new(composition, web, seams, listens);
 
-    /// <summary>What a token change does to the sessions and start links: a rotation ends every session except the one the
-    /// rotating window reserved (<see cref="AccessSessions.ReserveKeep"/>); a switch-off ends all; both drop every start link.</summary>
+    /// <summary>What a token change does to the sessions and start links: a rotation ends every session except the one
+    /// the
+    /// rotating window reserved (<see cref="AccessSessions.ReserveKeep"/>); a switch-off ends all; both drop every
+    /// start link.</summary>
     /// <param name="sessions">The sessions.</param>
     /// <param name="links">The start links.</param>
     /// <returns>The handler of <see cref="AccessToken.Replaced"/>.</returns>
-    /// <remarks>Security: an old token must not keep a browser in. Threat: a session opened with a leaked token survives the
-    /// rotation that was meant to cut it off. Mitigation: every other session ends. Residual risk: an open Blazor circuit needs no
+    /// <remarks>Security: an old token must not keep a browser in. Threat: a session opened with a leaked token
+    /// survives the
+    /// rotation that was meant to cut it off. Mitigation: every other session ends. Residual risk: an open Blazor
+    /// circuit needs no
     /// further HTTP request, so a window already connected keeps working until it reloads.</remarks>
     internal static Action<bool> OnTokenReplaced(AccessSessions sessions, StartLinks links) => rotated =>
     {
@@ -173,7 +188,8 @@ internal sealed class WebSessionParts : IAsyncDisposable
 
     #region Run
 
-    /// <summary>The address the run prints: the root without the check, else a start link with a one-time key (never the token).</summary>
+    /// <summary>The address the run prints: the root without the check, else a start link with a one-time key (never
+    /// the token).</summary>
     /// <param name="port">The bound port.</param>
     /// <returns>The address.</returns>
     public Uri EntryAddress(int port) => Registrations.Token is { IsOn: true } && Registrations.StartLinks is { } links
@@ -184,7 +200,8 @@ internal sealed class WebSessionParts : IAsyncDisposable
     /// <returns>The wait.</returns>
     public TimeSpan ShutdownWait()
     {
-        Limit wait = _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.AgentRequestTime.Key)!;
+        Limit wait = _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.AgentRequestTime
+            .Key)!;
         return wait.Value.IsOff
             ? Timeout.InfiniteTimeSpan
             : TimeSpan.FromMilliseconds(wait.Ceiling);
@@ -234,7 +251,8 @@ internal sealed class WebSessionParts : IAsyncDisposable
 
         foreach (PluginRecord record in report.Plugins)
         {
-            if (record.Instance is { } instance && AssemblyLoadContext.GetLoadContext(instance.GetType().Assembly) == context)
+            if (record.Instance is { } instance && AssemblyLoadContext.GetLoadContext(instance.GetType().Assembly)
+                == context)
             {
                 return Invariant($"{record.Identity.UiName} ({record.Identity.Name})");
             }

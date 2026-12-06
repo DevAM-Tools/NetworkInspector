@@ -1,15 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
-/// The context of one plugin that the loader offers (used by the CLI). It forwards the <c>SettingsApplied</c> events of the application
-/// and the profile settings manager; each handler runs in its own try block and a throwing handler becomes one error entry
-/// <c>SettingsApplied handler failed: …</c> in the plugin's log, never an exception for the caller that applied the settings.
+/// The context of one plugin that the loader offers (used by the CLI). It forwards the <c>SettingsApplied</c> events of
+/// the application
+/// and the profile settings manager; each handler runs in its own try block and a throwing handler becomes one error
+/// entry
+/// <c>SettingsApplied handler failed: …</c> in the plugin's log, never an exception for the caller that applied the
+/// settings.
 /// An application may implement its own context deriving from <see cref="IPluginContext"/>.
 /// <para>
 /// Thread safety: members are thread-safe. The event keeps an immutable handler array that is swapped with
-/// <see cref="Interlocked.CompareExchange{T}(ref T, T, T)"/>, so subscribing, unsubscribing, and raising never block each other;
+/// <see cref="Interlocked.CompareExchange{T}(ref T, T, T)"/>, so subscribing, unsubscribing, and raising never block
+/// each other;
 /// a raise runs on the thread that applied the settings.
 /// </para>
 /// </summary>
@@ -18,34 +23,41 @@ public sealed class PluginContext : IPluginContext, IDisposable
     #region Configuration and state
 
     /// <summary>
-    /// The application's writable settings manager, kept only to subscribe and unsubscribe; plugins get the read-only view
+    /// The application's writable settings manager, kept only to subscribe and unsubscribe; plugins get the read-only
+    /// view
     /// (see the properties).
     /// </summary>
     private readonly SettingsManager _ApplicationManager;
 
-    /// <summary>The profile's writable settings manager, kept only to subscribe and unsubscribe; plugins get the read-only view.</summary>
+    /// <summary>The profile's writable settings manager, kept only to subscribe and unsubscribe; plugins get the
+    /// read-only view.</summary>
     private readonly SettingsManager _ProfileManager;
 
     /// <summary>The plugin's own data folder, as handed out by <see cref="DataDirectory"/>.</summary>
     private readonly string _DataDirectory;
 
-    /// <summary>Set when the data folder could not be created; the read of DataDirectory reports it. Assigned only in the constructor.</summary>
+    /// <summary>Set when the data folder could not be created; the read of DataDirectory reports it. Assigned only in
+    /// the constructor.</summary>
     private readonly string? _DataDirectoryProblem;
 
     /// <summary>
-    /// Backs Stopping. Cancelled by hand in SignalStopping, inside a try, and never by a timer: callbacks that the plugin
+    /// Backs Stopping. Cancelled by hand in SignalStopping, inside a try, and never by a timer: callbacks that the
+    /// plugin
     /// registered on the token run inside Cancel, and on a timer thread a throwing callback would end the process.
     /// </summary>
     private readonly CancellationTokenSource _StoppingSource = new();
 
     /// <summary>
-    /// Copy on write: the array is never changed after it is published. Subscribe and unsubscribe swap it with a CAS loop; a
-    /// raise reads it once, so it iterates a stable snapshot. An array (not a multicast delegate) so that the raise can run
+    /// Copy on write: the array is never changed after it is published. Subscribe and unsubscribe swap it with a CAS
+    /// loop; a
+    /// raise reads it once, so it iterates a stable snapshot. An array (not a multicast delegate) so that the raise can
+    /// run
     /// every handler in its own try; invoking a delegate list directly would stop at the first handler that throws.
     /// </summary>
     private EventHandler<SettingsAppliedEventArgs>[] _Handlers = [];
 
-    /// <summary>0 = live, 1 = disposed. Interlocked/Volatile only; makes Dispose idempotent and SignalStopping a no-op afterwards.</summary>
+    /// <summary>0 = live, 1 = disposed. Interlocked/Volatile only; makes Dispose idempotent and SignalStopping a no-op
+    /// afterwards.</summary>
     private int _Disposed;
 
     #endregion
@@ -53,23 +65,28 @@ public sealed class PluginContext : IPluginContext, IDisposable
     #region Lifecycle
 
     /// <summary>
-    /// Creates the context, creates the data directory when possible, and subscribes to both settings managers. A data folder
-    /// that cannot be created is logged once as a warning and reported by <see cref="DataDirectory"/> when a plugin reads it.
+    /// Creates the context, creates the data directory when possible, and subscribes to both settings managers. A data
+    /// folder
+    /// that cannot be created is logged once as a warning and reported by <see cref="DataDirectory"/> when a plugin
+    /// reads it.
     /// </summary>
     /// <param name="pluginName">Name of the plugin.</param>
     /// <param name="log">Log of the plugin.</param>
-    /// <param name="dataDirectory">Fully qualified path of the plugin's data folder; it is created when missing.</param>
+    /// <param name="dataDirectory">Fully qualified path of the plugin's data folder; it is created when
+    /// missing.</param>
     /// <param name="applicationSettings">The application settings manager.</param>
     /// <param name="profileSettings">The settings manager of the active profile.</param>
     /// <exception cref="ArgumentException">
-    /// The name or the data directory is <see langword="null"/>, empty, or white space, or the data directory is not fully
+    /// The name or the data directory is <see langword="null"/>, empty, or white space, or the data directory is not
+    /// fully
     /// qualified.
     /// </exception>
     /// <exception cref="ArgumentNullException">A log or manager is <see langword="null"/>.</exception>
     public PluginContext(string pluginName, IPluginLog log, string dataDirectory, SettingsManager applicationSettings,
         SettingsManager profileSettings)
     {
-        // Arguments first, state afterwards: nothing is subscribed or created before every argument is known to be valid.
+        // Arguments first, state afterwards: nothing is subscribed or created before every argument is known to be
+        // valid.
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginName);
         ArgumentNullException.ThrowIfNull(log);
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
@@ -80,7 +97,8 @@ public sealed class PluginContext : IPluginContext, IDisposable
             throw new ArgumentException("The data directory must be a fully qualified path.", nameof(dataDirectory));
         }
 
-        // Plugins receive read-only views, so they can read settings but cannot write them through the context. Only the token
+        // Plugins receive read-only views, so they can read settings but cannot write them through the context. Only
+        // the token
         // leaves this class; the source that can cancel it stays private.
         PluginName = pluginName;
         Log = log;
@@ -91,7 +109,8 @@ public sealed class PluginContext : IPluginContext, IDisposable
         ProfileSettings = profileSettings.ReadOnly;
         Stopping = _StoppingSource.Token;
 
-        // The folder is created when possible. A plugin that never reads DataDirectory (all built-ins) must not stop the
+        // The folder is created when possible. A plugin that never reads DataDirectory (all built-ins) must not stop
+        // the
         // application because of it; a plugin that does read it gets the problem as an IOException from that call.
         try
         {
@@ -151,7 +170,8 @@ public sealed class PluginContext : IPluginContext, IDisposable
     /// <inheritdoc/>
     public CancellationToken Stopping { get; }
 
-    // Subscribing and unsubscribing are rare (typically once per plugin), raising happens for every applied settings change:
+    // Subscribing and unsubscribing are rare (typically once per plugin), raising happens for every applied settings
+    // change:
     // so the write side copies the whole array and the raise side only reads it, without any lock.
     /// <inheritdoc/>
     public event EventHandler<SettingsAppliedEventArgs>? SettingsApplied
@@ -163,7 +183,8 @@ public sealed class PluginContext : IPluginContext, IDisposable
                 return;
             }
 
-            // CAS loop: when another thread swapped the array between the read and the exchange, rebuild from the new array,
+            // CAS loop: when another thread swapped the array between the read and the exchange, rebuild from the new
+            // array,
             // so no concurrent subscription is lost.
             EventHandler<SettingsAppliedEventArgs>[] current;
             EventHandler<SettingsAppliedEventArgs>[] updated;
@@ -204,8 +225,10 @@ public sealed class PluginContext : IPluginContext, IDisposable
     #region Stopping signal
 
     /// <summary>
-    /// Cancels <see cref="Stopping"/>; idempotent and a no-op after <see cref="Dispose"/>. A callback of the plugin that throws
-    /// becomes one error entry in the plugin's log and never an exception for the caller; when the log fails too, the entry is
+    /// Cancels <see cref="Stopping"/>; idempotent and a no-op after <see cref="Dispose"/>. A callback of the plugin
+    /// that throws
+    /// becomes one error entry in the plugin's log and never an exception for the caller; when the log fails too, the
+    /// entry is
     /// lost and the call still returns normally.
     /// </summary>
     public void SignalStopping()
@@ -226,8 +249,10 @@ public sealed class PluginContext : IPluginContext, IDisposable
         }
         catch (AggregateException ex)
         {
-            // Plugin code: callbacks registered on Stopping run inside Cancel, which runs all of them and then throws the failures
-            // together. One failing callback must not stop the shutdown of the other plugins. Each failure gets its own log
+            // Plugin code: callbacks registered on Stopping run inside Cancel, which runs all of them and then throws
+            // the failures
+            // together. One failing callback must not stop the shutdown of the other plugins. Each failure gets its own
+            // log
             // entry in the log of this plugin, so the author can see which callback failed.
             foreach (Exception inner in ex.InnerExceptions)
             {
@@ -241,8 +266,10 @@ public sealed class PluginContext : IPluginContext, IDisposable
     #region Settings events and error logging
 
     /// <summary>
-    /// Forwards the event of either manager. A handler that throws is reported once and does not stop the others or the caller.
-    /// It runs on the thread that applied the settings, which belongs to the application and must not be broken by plugin code.
+    /// Forwards the event of either manager. A handler that throws is reported once and does not stop the others or the
+    /// caller.
+    /// It runs on the thread that applied the settings, which belongs to the application and must not be broken by
+    /// plugin code.
     /// </summary>
     /// <param name="sender">The settings manager that raised the event; not passed on.</param>
     /// <param name="args">The event arguments, passed on unchanged.</param>
@@ -253,7 +280,8 @@ public sealed class PluginContext : IPluginContext, IDisposable
         {
             try
             {
-                // The sender is this context, not the manager that raised the event: the manager is writable and plugins only
+                // The sender is this context, not the manager that raised the event: the manager is writable and
+                // plugins only
                 // get the read-only views of it.
                 handler(this, args);
             }
@@ -266,8 +294,10 @@ public sealed class PluginContext : IPluginContext, IDisposable
     }
 
     /// <summary>
-    /// Writes one error entry to the plugin's log. The log is supplied by the application and can fail (a full disk, a closed
-    /// file); the caller is the shutdown loop or the thread that applies settings, and a failing log must not end either of them,
+    /// Writes one error entry to the plugin's log. The log is supplied by the application and can fail (a full disk, a
+    /// closed
+    /// file); the caller is the shutdown loop or the thread that applies settings, and a failing log must not end
+    /// either of them,
     /// so the entry is lost instead. The failure of the log itself is not reported again: it would go to the same log.
     /// </summary>
     /// <param name="text">The entry text.</param>

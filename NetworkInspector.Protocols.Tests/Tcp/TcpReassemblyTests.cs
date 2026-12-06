@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -44,7 +45,8 @@ internal sealed class TcpReassemblyTests
         HandshakeObserved = true,
     };
 
-    /// <summary>Appends a segment the way the engine does, with the default context and an arbitrary packet id.</summary>
+    /// <summary>Appends a segment the way the engine does, with the default context and an arbitrary packet
+    /// id.</summary>
     private static bool _Append(SegmentBuffer buffer, uint sequence, ReadOnlyMemory<byte> payload)
     {
         StreamDetectionContext context = _DefaultContext();

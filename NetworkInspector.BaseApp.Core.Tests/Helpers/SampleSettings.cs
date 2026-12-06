@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Helpers;
 
-/// <summary>The settings a sample application declares: the scope kind <c>counter</c> with <c>counter.step</c>, and the application
-/// settings <c>sample.greeting</c> (at once), <c>sample.reset</c> (after a reset), and <c>sample.restart</c> (after a restart).</summary>
+/// <summary>The settings a sample application declares: the scope kind <c>counter</c> with <c>counter.step</c>, and the
+/// application
+/// settings <c>sample.greeting</c> (at once), <c>sample.reset</c> (after a reset), and <c>sample.restart</c> (after a
+/// restart).</summary>
 internal static class SampleSettings
 {
     /// <summary>The owner of the sample declarations.</summary>
@@ -41,7 +44,8 @@ internal static class SampleSettings
     /// <param name="folder">The settings folder.</param>
     /// <param name="overrides">The run overrides, or none.</param>
     /// <returns>The composition.</returns>
-    internal static ValueTask<CoreComposition> BuildAsync(string folder, IReadOnlyList<RunOverride>? overrides = null) =>
+    internal static ValueTask<CoreComposition> BuildAsync(string folder, IReadOnlyList<RunOverride>? overrides =
+        null) =>
         TestComposition.BuildAsync(folder, Declare, overrides: overrides);
 
     /// <summary>Starts a counter instance.</summary>

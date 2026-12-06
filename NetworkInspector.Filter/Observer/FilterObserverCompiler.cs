@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter;
 
@@ -22,7 +23,8 @@ internal static class FilterObserverCompiler
     /// match cache, so nothing else of <see cref="FilterCompileOptions"/> applies here.
     /// </remarks>
     /// <param name="expression">The source text, kept on the observer for diagnostics. Not re-parsed.</param>
-    /// <param name="program">The parsed program. Must not be <see langword="null"/>; not validated (internal caller).</param>
+    /// <param name="program">The parsed program. Must not be <see langword="null"/>; not validated (internal
+    /// caller).</param>
     /// <param name="stack">The stack the field names are resolved against. Not validated (internal caller).</param>
     /// <returns>
     /// The observer, or an error: <see cref="FilterErrorKind.NeedsFieldTree"/> for a scope or a protocol-presence
@@ -104,7 +106,8 @@ internal static class FilterObserverCompiler
         /// </summary>
         private readonly List<FieldId> _FieldOrder = [];
 
-        /// <summary>Raw <c>FieldId.Value</c> → indexes of the leaves that must be tested when that field is delivered.</summary>
+        /// <summary>Raw <c>FieldId.Value</c> → indexes of the leaves that must be tested when that field is
+        /// delivered.</summary>
         private readonly Dictionary<int, List<int>> _ByField = [];
         private FlankRuntime? _Flank;
         private int _FlankCount;
@@ -188,7 +191,9 @@ internal static class FilterObserverCompiler
             {
                 BoolConstantNode constant => (FilterResult<int>)_Const(constant.Value),
                 NotNode not => _Unary(BitOp.Not, not.Operand),
-                LogicalNode logical => _Binary(logical.Op == LogicalOp.And ? BitOp.And : BitOp.Or, logical.Left, logical.Right),
+                LogicalNode logical => _Binary(logical.Op == LogicalOp.And
+                    ? BitOp.And
+                    : BitOp.Or, logical.Left, logical.Right),
                 CompareNode compare => _Compare(compare),
                 InSetNode set => _Set(set),
                 InRangeNode range => _Range(range),

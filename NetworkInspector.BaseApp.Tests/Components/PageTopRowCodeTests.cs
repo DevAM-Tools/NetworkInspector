@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The page top row: the default form with the page title, a given title, the custom form, the last of two rows; and the
+/// <summary>The page top row: the default form with the page title, a given title, the custom form, the last of two
+/// rows; and the
 /// mapping of a page's menu bar.</summary>
 public sealed class PageTopRowCodeTests
 {
@@ -61,7 +63,8 @@ public sealed class PageTopRowCodeTests
         MenuNode file = roots[0];
         MenuNode leaf = file.Children.Single();
 
-        await Assert.That(roots.Select(static node => node.Role)).IsEquivalentTo([MenuItemRole.Submenu, MenuItemRole.Item, MenuItemRole.Item],
+        await Assert.That(roots.Select(static node => node.Role)).IsEquivalentTo([MenuItemRole.Submenu, MenuItemRole
+            .Item, MenuItemRole.Item],
             CollectionOrdering.Matching);
         await Assert.That(file.CommandName).IsNull();
         await Assert.That(leaf.Key).IsEqualTo("file/new");
@@ -114,7 +117,8 @@ public sealed class PageTopRowCodeTests
         builder.CloseComponent();
     };
 
-    /// <summary>Renders the rows in a host with the shell's outlet and a view whose page title is <c>Messages</c>.</summary>
+    /// <summary>Renders the rows in a host with the shell's outlet and a view whose page title is
+    /// <c>Messages</c>.</summary>
     /// <param name="rows">The page content.</param>
     /// <returns>The HTML of the outlet's header.</returns>
     private static async Task<string> _RenderAsync(RenderFragment rows)
@@ -122,15 +126,19 @@ public sealed class PageTopRowCodeTests
         ServiceCollection services = new();
         _ = services.AddLogging();
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
-        ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(Host.Rows)] = rows });
-        string html = await renderer.Dispatcher.InvokeAsync(async () => (await renderer.RenderComponentAsync<Host>(parameters)).ToHtmlString());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
+        ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(Host.Rows)] =
+            rows });
+        string html = await renderer.Dispatcher.InvokeAsync(async () => (await renderer.RenderComponentAsync<Host>(
+            parameters)).ToHtmlString());
         int start = html.IndexOf("<header>", StringComparison.Ordinal);
         int end = html.IndexOf("</header>", StringComparison.Ordinal);
         return html[start..end];
     }
 
-    /// <summary>The shell's part: a header with the outlet of the page top row, the cascaded view, and the page content.</summary>
+    /// <summary>The shell's part: a header with the outlet of the page top row, the cascaded view, and the page
+    /// content.</summary>
     private sealed class Host : ComponentBase
     {
         /// <summary>The page content.</summary>

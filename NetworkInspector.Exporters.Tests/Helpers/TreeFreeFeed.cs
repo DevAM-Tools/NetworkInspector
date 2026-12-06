@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
 /// <summary>
 /// Drives an exporter the way the parse pipeline of the guide does: one <see cref="ParsePlan"/> from the exporter's
-/// <see cref="IParseDemandSource.ParseDemand"/>, every frame parsed once with the plan's options, and the finished packet handed
+/// <see cref="IParseDemandSource.ParseDemand"/>, every frame parsed once with the plan's options, and the finished
+/// packet handed
 /// to <see cref="IPacketListener.OnPacket"/>. The test-side counterpart of the CLI and session loops.
 /// </summary>
 internal static class TreeFreeFeed
@@ -13,9 +15,12 @@ internal static class TreeFreeFeed
     /// <typeparam name="TExporter">An exporter that states its parse need.</typeparam>
     /// <param name="exporter">The exporter; <see cref="IPacketListener.OnFinish"/> is not called.</param>
     /// <param name="frames">The frames to parse, in order.</param>
-    /// <param name="offer">Decides per packet whether the exporter is offered it (the stand-in for a filter); null offers all.</param>
-    /// <returns>For each frame, whether the parsed packet carried a field tree (it must not for a flat shape).</returns>
-    internal static List<bool> Run<TExporter>(TExporter exporter, IReadOnlyList<Frame> frames, Func<Packet, bool>? offer = null)
+    /// <param name="offer">Decides per packet whether the exporter is offered it (the stand-in for a filter); null
+    /// offers all.</param>
+    /// <returns>For each frame, whether the parsed packet carried a field tree (it must not for a flat
+    /// shape).</returns>
+    internal static List<bool> Run<TExporter>(TExporter exporter, IReadOnlyList<Frame> frames, Func<Packet,
+        bool>? offer = null)
         where TExporter : IPacketListener, IParseDemandSource
     {
         ParseOptions options = CreateOptions(exporter.ParseDemand);

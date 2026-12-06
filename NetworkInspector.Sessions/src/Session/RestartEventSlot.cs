@@ -1,34 +1,48 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
 /// <summary>
-/// One subscription of <see cref="ISession.Restarted"/>: its handler, its own queue of <see cref="RestartNotification"/>s,
-/// and its own thread (a session job), so that handlers never influence each other and never run on the restarting thread
+/// One subscription of <see cref="ISession.Restarted"/>: its handler, its own queue of
+/// <see cref="RestartNotification"/>s,
+/// and its own thread (a session job), so that handlers never influence each other and never run on the restarting
+/// thread
 /// or under a session lock.
 ///
 /// <para>
-/// <b>Why a slot per handler, not one dispatcher:</b> a handler that blocks (a host that waits for its UI) would delay every
-/// other handler on a shared thread, and a handler that throws must fail only itself. A thread per subscription is the model
+/// <b>Why a slot per handler, not one dispatcher:</b> a handler that blocks (a host that waits for its UI) would delay
+/// every
+/// other handler on a shared thread, and a handler that throws must fail only itself. A thread per subscription is the
+/// model
 /// <see cref="ListenerSlot"/> already uses; its cost is one idle thread per subscription, visible as the job
-/// <c>restart-event</c> in <c>GetJobs()</c> so a host can count it. Why a queue and not a single slot: two restarts before the
+/// <c>restart-event</c> in <c>GetJobs()</c> so a host can count it. Why a queue and not a single slot: two restarts
+/// before the
 /// handler ran must both be seen (a host that compares generations needs each report). Rejected: the thread pool (a
-/// long-blocking host handler would occupy pool threads, and ordering per handler would need a serial executor anyway) and a
+/// long-blocking host handler would occupy pool threads, and ordering per handler would need a serial executor anyway)
+/// and a
 /// bounded queue that drops (a dropped notification is a generation the host never learns about).
 /// </para>
 ///
 /// <para>
-/// <b>Queue limit (Section 4.2):</b> unbounded, one entry per restart the handler has not consumed. Threat: a handler that
-/// never returns accumulates its own notifications. Class TUNE, changeable only in code; posture n/a: the growth is bounded
-/// by the number of restarts, which are rare and serialized (one at a time, each re-parses the whole capture), and no peer can
-/// raise it faster than a restart takes. Shutdown drains the queue within its time budget and counts what was not delivered.
+/// <b>Queue limit (Section 4.2):</b> unbounded, one entry per restart the handler has not consumed. Threat: a handler
+/// that
+/// never returns accumulates its own notifications. Class TUNE, changeable only in code; posture n/a: the growth is
+/// bounded
+/// by the number of restarts, which are rare and serialized (one at a time, each re-parses the whole capture), and no
+/// peer can
+/// raise it faster than a restart takes. Shutdown drains the queue within its time budget and counts what was not
+/// delivered.
 /// Residual risk: a handler blocked for ever holds a few hundred bytes per restart until the session ends.
 /// </para>
 ///
 /// <para>
-/// <b>Thread-safety:</b> <see cref="Post"/> may be called from any thread (a lock-guarded enqueue, then a wake); the handler
-/// runs on this slot's job thread only, one notification at a time, in generation order. A handler exception ends the job
-/// <see cref="JobStatus.Failed"/> with the exception (the top-level boundary of a dedicated thread, the same contract as a
+/// <b>Thread-safety:</b> <see cref="Post"/> may be called from any thread (a lock-guarded enqueue, then a wake); the
+/// handler
+/// runs on this slot's job thread only, one notification at a time, in generation order. A handler exception ends the
+/// job
+/// <see cref="JobStatus.Failed"/> with the exception (the top-level boundary of a dedicated thread, the same contract
+/// as a
 /// listener callback) and the slot stops receiving; other slots are untouched.
 /// </para>
 /// </summary>
@@ -53,7 +67,8 @@ internal sealed class RestartEventSlot : IDisposable
     /// </summary>
     /// <param name="jobId">The job id of the slot's thread.</param>
     /// <param name="handler">The subscriber; runs on the slot's thread.</param>
-    /// <param name="onStatusChanged">Told after every status change of the slot's job (the session raises <c>JobStatusChanged</c>).</param>
+    /// <param name="onStatusChanged">Told after every status change of the slot's job (the session raises
+    /// <c>JobStatusChanged</c>).</param>
     /// <param name="jobs">The session's job manager; runs the slot's thread.</param>
     internal RestartEventSlot(JobId jobId, Action<RestartNotification> handler, Action<Job, JobStatus> onStatusChanged,
         GenericJobManager jobs)
@@ -80,10 +95,12 @@ internal sealed class RestartEventSlot : IDisposable
 
     #region Identity
 
-    /// <summary>Public read-only view of the slot's job; the same reference is registered in the session's job list.</summary>
+    /// <summary>Public read-only view of the slot's job; the same reference is registered in the session's job
+    /// list.</summary>
     internal JobInfo Info { get; }
 
-    /// <summary>Whether this slot was created for <paramref name="handler"/> (delegate equality, as <c>-=</c> uses).</summary>
+    /// <summary>Whether this slot was created for <paramref name="handler"/> (delegate equality, as <c>-=</c>
+    /// uses).</summary>
     internal bool Handles(Action<RestartNotification> handler) => _Handler.Equals(handler);
 
     /// <summary>Whether <paramref name="job"/> is this slot's job.</summary>
@@ -112,12 +129,14 @@ internal sealed class RestartEventSlot : IDisposable
     #region Public API
 
     /// <summary>
-    /// Queues <paramref name="notification"/> and wakes the handler's thread. Never blocks on the handler; ignored once the
+    /// Queues <paramref name="notification"/> and wakes the handler's thread. Never blocks on the handler; ignored once
+    /// the
     /// handler's job has ended (a failed or cancelled subscription receives nothing more).
     /// </summary>
     internal void Post(RestartNotification notification)
     {
-        // A slot whose job already ended (the handler threw, or it was cancelled) would only grow a queue nobody drains.
+        // A slot whose job already ended (the handler threw, or it was cancelled) would only grow a queue nobody
+        // drains.
         if (_Job.Status is JobStatus.Completed or JobStatus.Cancelled or JobStatus.Failed)
         {
             return;
@@ -128,13 +147,15 @@ internal sealed class RestartEventSlot : IDisposable
             _Pending.Enqueue(notification);
         }
 
-        // Set after the enqueue, outside the lock: the loop re-checks the queue after it resets the event, so a wake that
+        // Set after the enqueue, outside the lock: the loop re-checks the queue after it resets the event, so a wake
+        // that
         // races with the loop's last check is not lost (see _RunLoop). Safe on a disposed slot: Set on a disposed
         // ManualResetEventSlim does not throw, and nobody waits on it any more.
         _Wake.Set();
     }
 
-    /// <summary>Starts the slot's thread. A failed start is recorded on the job (<see cref="JobStatus.Failed"/>) and returned.</summary>
+    /// <summary>Starts the slot's thread. A failed start is recorded on the job (<see cref="JobStatus.Failed"/>) and
+    /// returned.</summary>
     internal bool TryStart([NotNullWhen(false)] out Exception? failure) => _Job.TryStart(out failure);
 
     /// <summary>
@@ -155,7 +176,8 @@ internal sealed class RestartEventSlot : IDisposable
     internal void Join() => _Job.Join();
 
     /// <inheritdoc/>
-    /// <remarks>The session disposes a slot only after its thread reached a terminal state, or after the shutdown budget ran out.</remarks>
+    /// <remarks>The session disposes a slot only after its thread reached a terminal state, or after the shutdown
+    /// budget ran out.</remarks>
     public void Dispose()
     {
         _Wake.Dispose();
@@ -170,11 +192,15 @@ internal sealed class RestartEventSlot : IDisposable
     /// The work of the slot's job: deliver queued notifications one by one, then wait for the next one.
     /// </summary>
     /// <remarks>
-    /// Lost-wakeup safe, like <c>ListenerSlot</c>: the event is reset BEFORE the final queue check, so a producer that enqueued
-    /// after the drain but set the event before the reset is seen by the check, and one that acts after the check sets the
+    /// Lost-wakeup safe, like <c>ListenerSlot</c>: the event is reset BEFORE the final queue check, so a producer that
+    /// enqueued
+    /// after the drain but set the event before the reset is seen by the check, and one that acts after the check sets
+    /// the
     /// event again and the wait returns at once. Cancellation is observed between notifications: a drain in progress
-    /// completes (shutdown delivers what is queued within its budget); a handler that never returns keeps the job Running,
-    /// like a listener that ignores cancellation. The loop never touches the event after it saw the cancellation, because the
+    /// completes (shutdown delivers what is queued within its budget); a handler that never returns keeps the job
+    /// Running,
+    /// like a listener that ignores cancellation. The loop never touches the event after it saw the cancellation,
+    /// because the
     /// session may dispose the slot while a stuck handler is still running (shutdown with a spent budget).
     /// </remarks>
     private void _RunLoop(CancellationToken cancellationToken)
@@ -183,7 +209,8 @@ internal sealed class RestartEventSlot : IDisposable
         {
             while (_MayDeliver(cancellationToken) && _TryDequeue(out RestartNotification? notification))
             {
-                // A handler exception is not caught here: it ends this job as Failed (the session job manager is the top-level
+                // A handler exception is not caught here: it ends this job as Failed (the session job manager is the
+                // top-level
                 // boundary of the thread) and leaves every other slot and the session untouched.
                 _Handler(notification);
             }
@@ -214,8 +241,10 @@ internal sealed class RestartEventSlot : IDisposable
     }
 
     /// <summary>
-    /// Whether the loop may hand another queued notification to the handler. Always before the cancellation; after it only
-    /// for a session shutdown, which promises to deliver what is queued within its budget. A subscriber that was removed
+    /// Whether the loop may hand another queued notification to the handler. Always before the cancellation; after it
+    /// only
+    /// for a session shutdown, which promises to deliver what is queued within its budget. A subscriber that was
+    /// removed
     /// (<see cref="JobEndReason.UserCancelled"/>) asked for no more calls, so the rest of its queue is dropped.
     /// </summary>
     private bool _MayDeliver(CancellationToken cancellationToken)

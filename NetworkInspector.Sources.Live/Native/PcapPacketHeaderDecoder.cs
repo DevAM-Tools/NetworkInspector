@@ -1,21 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Native;
 
 /// <summary>Binary layout of <c>struct pcap_pkthdr</c> on the active 64-bit operating system.</summary>
 internal enum PcapHeaderLayout : byte
 {
-    /// <summary>Windows LLP64: 32-bit <c>tv_sec</c> (0), 32-bit <c>tv_usec</c> (4), 32-bit <c>caplen</c> (8), 32-bit <c>len</c> (12).</summary>
+    /// <summary>Windows LLP64: 32-bit <c>tv_sec</c> (0), 32-bit <c>tv_usec</c> (4), 32-bit <c>caplen</c> (8), 32-bit
+    /// <c>len</c> (12).</summary>
     WindowsLlp64,
 
-    /// <summary>Linux LP64: 64-bit <c>tv_sec</c> (0), 64-bit <c>tv_usec</c> (8), 32-bit <c>caplen</c> (16), 32-bit <c>len</c> (20).</summary>
+    /// <summary>Linux LP64: 64-bit <c>tv_sec</c> (0), 64-bit <c>tv_usec</c> (8), 32-bit <c>caplen</c> (16), 32-bit
+    /// <c>len</c> (20).</summary>
     LinuxLp64,
 
-    /// <summary>macOS LP64: 64-bit <c>tv_sec</c> (0), 32-bit <c>tv_usec</c> (8), 4-byte pad (12), 32-bit <c>caplen</c> (16), 32-bit <c>len</c> (20).</summary>
+    /// <summary>macOS LP64: 64-bit <c>tv_sec</c> (0), 32-bit <c>tv_usec</c> (8), 4-byte pad (12), 32-bit <c>caplen</c>
+    /// (16), 32-bit <c>len</c> (20).</summary>
     MacOsDarwinLp64,
 }
 
-/// <summary>Decodes native <c>pcap_pkthdr</c> records without heap allocation or padding-byte reads. Stateless; thread-safe.</summary>
+/// <summary>Decodes native <c>pcap_pkthdr</c> records without heap allocation or padding-byte reads. Stateless;
+/// thread-safe.</summary>
 /// <remarks>Domain rules: <c>docs/domain/live-capture.md</c> § pcap_pkthdr binary layout.</remarks>
 internal static class PcapPacketHeaderDecoder
 {
@@ -45,11 +50,13 @@ internal static class PcapPacketHeaderDecoder
     /// <summary>Decodes one native <c>pcap_pkthdr</c> buffer into UTC nanoseconds and byte lengths.</summary>
     /// <param name="headerBytes">Raw bytes pointed to by <c>pcap_next_ex</c>.</param>
     /// <param name="layout">OS C ABI layout of <c>struct pcap_pkthdr</c>.</param>
-    /// <param name="nanoPrecision">Whether <c>tv_usec</c> holds nanoseconds (<c>0..999_999_999</c>) instead of microseconds (<c>0..999_999</c>).</param>
+    /// <param name="nanoPrecision">Whether <c>tv_usec</c> holds nanoseconds (<c>0..999_999_999</c>) instead of
+    /// microseconds (<c>0..999_999</c>).</param>
     /// <param name="timestamp">Decoded UTC timestamp when returning <see langword="true"/>.</param>
     /// <param name="capturedLength">Captured byte length (<c>caplen</c>) when returning <see langword="true"/>.</param>
     /// <param name="originalLength">On-wire original length (<c>len</c>) when returning <see langword="true"/>.</param>
-    /// <returns><see langword="true"/> when the header is valid and fits in <see cref="Timestamp"/>; <see langword="false"/> otherwise.</returns>
+    /// <returns><see langword="true"/> when the header is valid and fits in <see cref="Timestamp"/>;
+    /// <see langword="false"/> otherwise.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryDecode(
         ReadOnlySpan<byte> headerBytes,
@@ -91,7 +98,8 @@ internal static class PcapPacketHeaderDecoder
             seconds = MemoryMarshal.Read<long>(headerBytes);
             // Security: Threat = reading 64-bit tv_usec on macOS Darwin LP64 ingests 4 uninitialized padding bytes at
             // offset 12..15, corrupting every timestamp. Mitigation = read exact int32 at offset 8 for MacOsDarwinLp64.
-            // Rejected alternative = Marshal.PtrToStructure<Timeval> (allocates and fails across OS ABIs). Residual risk = none.
+            // Rejected alternative = Marshal.PtrToStructure<Timeval> (allocates and fails across OS ABIs). Residual
+            // risk = none.
             subseconds = layout == PcapHeaderLayout.MacOsDarwinLp64
                 ? MemoryMarshal.Read<int>(headerBytes[8..])
                 : MemoryMarshal.Read<long>(headerBytes[8..]);

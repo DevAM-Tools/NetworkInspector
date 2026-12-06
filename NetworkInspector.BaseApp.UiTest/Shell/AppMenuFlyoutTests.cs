@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>Where the app menu's fly-out submenus stand when the window lacks room: on the left of their item where the right side
-/// is too narrow, moved up where they would leave the bottom, and capped with their own scrolling where they are taller than the
+/// <summary>Where the app menu's fly-out submenus stand when the window lacks room: on the left of their item where the
+/// right side
+/// is too narrow, moved up where they would leave the bottom, and capped with their own scrolling where they are taller
+/// than the
 /// window; always inside the window.</summary>
-/// <remarks>Code tests of the fly-out placement (wwwroot/shell.js placeSubmenu with Styles/shell.css .ni-menu-flyout). Contained: a
+/// <remarks>Code tests of the fly-out placement (wwwroot/shell.js placeSubmenu with Styles/shell.css .ni-menu-flyout).
+/// Contained: a
 /// headless browser and the in-process sample with its own settings folder. Sync: the node keys of
 /// NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs, the sample's Demo chain and its Counters branch.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
@@ -16,9 +20,12 @@ public sealed class AppMenuFlyoutTests : JourneyTest
     /// <summary>The key of the live branch Sample ▸ Counters.</summary>
     private const string _Counters = "app/sample/counters";
 
-    /// <summary>For one branch of the rail's menu: <c>[side, inside, item top, list top, list height, list scroll height]</c>, where
-    /// side is <c>right</c> (the list starts at the item's right edge or later), <c>left</c> (it ends at the item's left edge or
-    /// earlier), or <c>over</c>, and inside is <c>yes</c> when the list lies in the window, 6 px margins kept.</summary>
+    /// <summary>For one branch of the rail's menu:
+    /// <c>[side, inside, item top, list top, list height, list scroll height]</c>, where
+    /// side is <c>right</c> (the list starts at the item's right edge or later), <c>left</c> (it ends at the item's
+    /// left edge or
+    /// earlier), or <c>over</c>, and inside is <c>yes</c> when the list lies in the window, 6 px margins
+    /// kept.</summary>
     private const string _PlaceScript = """
         (key) => {
           const item = document.querySelector(`.ni-rail [data-menu="${key}"]`);
@@ -45,7 +52,8 @@ public sealed class AppMenuFlyoutTests : JourneyTest
         return sample;
     }
 
-    /// <summary>Opens the menu with its button and then Sample ▸ Counters with clicks, and waits for the last counter entry.</summary>
+    /// <summary>Opens the menu with its button and then Sample ▸ Counters with clicks, and waits for the last counter
+    /// entry.</summary>
     /// <param name="count">How many counters the branch holds.</param>
     /// <returns>A task.</returns>
     private async Task _OpenCountersAsync(int count)

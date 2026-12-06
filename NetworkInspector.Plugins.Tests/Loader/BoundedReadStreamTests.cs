@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The read window over a plugin file: exactly N bytes, read-only, forward-only, and the inner stream stays open.</summary>
+/// <summary>The read window over a plugin file: exactly N bytes, read-only, forward-only, and the inner stream stays
+/// open.</summary>
 internal sealed class BoundedReadStreamTests
 {
     [Test]

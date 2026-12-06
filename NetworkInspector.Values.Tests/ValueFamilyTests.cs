@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
@@ -10,7 +11,8 @@ internal sealed class ValueFamilyTests
 {
     #region Delegates
 
-    /// <summary>The non-throwing byte reader of one value type, such as <see cref="MacAddress.TryFromBytes"/>.</summary>
+    /// <summary>The non-throwing byte reader of one value type, such as
+    /// <see cref="MacAddress.TryFromBytes"/>.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="bytes">The bytes to read in network order.</param>
     /// <param name="value">The value read, or the default on failure.</param>
@@ -122,7 +124,8 @@ internal sealed class ValueFamilyTests
 
         System.Collections.Generic.List<string> writable = [];
         System.Reflection.FieldInfo[] fields = type.GetFields(
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection
+                .BindingFlags.NonPublic);
         foreach (System.Reflection.FieldInfo field in fields)
         {
             if (!field.IsInitOnly)
@@ -195,13 +198,18 @@ internal sealed class ValueFamilyTests
     [Test, Property("Card", "TEST-VALUES-FROM-BYTES")]
     public async Task EachTypeReadsItsFirstBytesAndRefusesFewer()
     {
-        await _AssertReadsFirstBytes<MacAddress>(6, MacAddress.TryFromBytes, MacAddress.FromBytes, new MacAddress(0x010203040506UL));
+        await _AssertReadsFirstBytes<MacAddress>(6, MacAddress.TryFromBytes, MacAddress.FromBytes, new MacAddress(
+            0x010203040506UL));
         await _AssertReadsFirstBytes<Eui64>(8, Eui64.TryFromBytes, Eui64.FromBytes, new Eui64(0x0102030405060708UL));
-        await _AssertReadsFirstBytes<IPv4Address>(4, IPv4Address.TryFromBytes, IPv4Address.FromBytes, new IPv4Address(0x01020304u));
+        await _AssertReadsFirstBytes<IPv4Address>(4, IPv4Address.TryFromBytes, IPv4Address.FromBytes, new IPv4Address(
+            0x01020304u));
         await _AssertReadsFirstBytes<IPv6Address>(
-            16, IPv6Address.TryFromBytes, IPv6Address.FromBytes, new IPv6Address(0x0102030405060708UL, 0x090A0B0C0D0E0F10UL));
-        await _AssertReadsFirstBytes<Uuid>(16, Uuid.TryFromBytes, Uuid.FromBytes, new Uuid(0x0102030405060708UL, 0x090A0B0C0D0E0F10UL));
-        await _AssertReadsFirstBytes<Timestamp>(8, Timestamp.TryFromBytes, Timestamp.FromBytes, new Timestamp(0x0102030405060708L));
+            16, IPv6Address.TryFromBytes, IPv6Address.FromBytes, new IPv6Address(0x0102030405060708UL,
+                0x090A0B0C0D0E0F10UL));
+        await _AssertReadsFirstBytes<Uuid>(16, Uuid.TryFromBytes, Uuid.FromBytes, new Uuid(0x0102030405060708UL,
+            0x090A0B0C0D0E0F10UL));
+        await _AssertReadsFirstBytes<Timestamp>(8, Timestamp.TryFromBytes, Timestamp.FromBytes, new Timestamp(
+            0x0102030405060708L));
     }
 
     [Test, Property("Card", "TEST-VALUES-TO-BYTES")]
@@ -255,7 +263,8 @@ internal sealed class ValueFamilyTests
     }
 
     /// <summary>
-    /// Asserts that a reader takes the first <paramref name="count"/> of <paramref name="count"/> + 1 bytes (1, 2, 3, …) and
+    /// Asserts that a reader takes the first <paramref name="count"/> of <paramref name="count"/> + 1 bytes (1, 2, 3,
+    /// …) and
     /// refuses <paramref name="count"/> − 1 bytes in both variants.
     /// </summary>
     /// <typeparam name="T">The value type.</typeparam>
@@ -287,7 +296,8 @@ internal sealed class ValueFamilyTests
         }).Throws<ArgumentException>();
     }
 
-    /// <summary>Asserts that a writer refuses a buffer one byte short, writes 0 bytes, and leaves the buffer unchanged.</summary>
+    /// <summary>Asserts that a writer refuses a buffer one byte short, writes 0 bytes, and leaves the buffer
+    /// unchanged.</summary>
     /// <param name="count">The byte count of the type.</param>
     /// <param name="tryWrite">The writer of one value.</param>
     /// <returns>A task that completes when every assertion has run.</returns>

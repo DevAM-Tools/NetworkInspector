@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
@@ -56,7 +57,8 @@ public sealed class DetachLauncherDesktopTests
         }
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args)
         {
             Calls++;
             throw new InvalidOperationException("No script in this test.");
@@ -69,7 +71,8 @@ public sealed class DetachLauncherDesktopTests
     /// <param name="shell">The shell.</param>
     /// <param name="script">The script runtime.</param>
     /// <returns>The launcher.</returns>
-    private static DetachLauncher _Launcher(CommandErrorCode? returnAnswer, List<string> warnings, RecordingShell shell, FailingScript script)
+    private static DetachLauncher _Launcher(CommandErrorCode? returnAnswer, List<string> warnings, RecordingShell shell,
+        FailingScript script)
     {
         DesktopHostState state = new();
         state.MarkDesktopRun(shell, new Uri("http://127.0.0.1:5100/start?key=x"));
@@ -94,10 +97,12 @@ public sealed class DetachLauncherDesktopTests
     public async Task WebRunKeepsBrowserPath()
     {
         FailingScript script = new();
-        DetachLauncher launcher = new(script, static _ => Task.CompletedTask, static _ => { }, new FixedTexts(), new DesktopHostState(),
+        DetachLauncher launcher = new(script, static _ => Task.CompletedTask, static _ => { }, new FixedTexts(),
+            new DesktopHostState(),
             static _ => Task.FromResult<CommandErrorCode?>(null), static _ => { }, "Sample Application");
 
-        await Assert.That(async () => await launcher.OpenAsync(new WidgetId(3), CancellationToken.None)).Throws<InvalidOperationException>();
+        await Assert.That(async () => await launcher.OpenAsync(new WidgetId(3), CancellationToken.None))
+            .Throws<InvalidOperationException>();
         await Assert.That(script.Calls).IsEqualTo(1);
     }
 
@@ -109,7 +114,8 @@ public sealed class DetachLauncherDesktopTests
         TaskCompletionSource<WidgetId> returned = new(TaskCreationOptions.RunContinuationsAsynchronously);
         DesktopHostState state = new();
         state.MarkDesktopRun(shell, new Uri("http://127.0.0.1:5100/"));
-        DetachLauncher launcher = new(new FailingScript(), static _ => Task.CompletedTask, static _ => { }, new FixedTexts(), state, widget =>
+        DetachLauncher launcher = new(new FailingScript(), static _ => Task.CompletedTask, static _ => { },
+            new FixedTexts(), state, widget =>
         {
             returned.TrySetResult(widget);
             return Task.FromResult<CommandErrorCode?>(null);
@@ -126,10 +132,12 @@ public sealed class DetachLauncherDesktopTests
     {
         RecordingShell shell = new();
         List<string> warnings = [];
-        _ = await _Launcher(CommandErrorCode.InvalidState, warnings, shell, new()).OpenAsync(new WidgetId(5), CancellationToken.None);
+        _ = await _Launcher(CommandErrorCode.InvalidState, warnings, shell, new()).OpenAsync(new WidgetId(5),
+            CancellationToken.None);
         shell.Opened.Single().Closed();
 
-        // The return runs on the pool; a quiet answer leaves nothing to wait for, so give the pool a moment by awaiting a yield loop.
+        // The return runs on the pool; a quiet answer leaves nothing to wait for, so give the pool a moment by awaiting
+        // a yield loop.
         for (int i = 0; i < 20; i++)
         {
             await Task.Yield();
@@ -146,7 +154,8 @@ public sealed class DetachLauncherDesktopTests
         TaskCompletionSource warned = new(TaskCreationOptions.RunContinuationsAsynchronously);
         DesktopHostState state = new();
         state.MarkDesktopRun(shell, new Uri("http://127.0.0.1:5100/"));
-        DetachLauncher launcher = new(new FailingScript(), static _ => Task.CompletedTask, static _ => { }, new FixedTexts(), state,
+        DetachLauncher launcher = new(new FailingScript(), static _ => Task.CompletedTask, static _ => { },
+            new FixedTexts(), state,
             static _ => Task.FromResult<CommandErrorCode?>(CommandErrorCode.Failed), text =>
             {
                 warnings.Add(text);

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Access;
 
-/// <summary>The fixed page that asks for the access token: no script, no external resource. Stateless; thread-safe.</summary>
+/// <summary>The fixed page that asks for the access token: no script, no external resource. Stateless;
+/// thread-safe.</summary>
 internal static class AccessPage
 {
     /// <summary>Writes the page with status 401.</summary>

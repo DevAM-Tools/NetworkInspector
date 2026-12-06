@@ -1,20 +1,25 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using Numbers = NetworkInspector.Exporters.Tests.Helpers.TextPresenceReaders.PbfNumbers;
 
 namespace NetworkInspector.Exporters.Tests.Content;
 
 /// <summary>
-/// The frame bytes are an opt-in of every packet exporter: no format writes them by default, and with the member on every format
-/// and shape writes the exact frame of every packet (an empty frame is an empty value, not an absent one). Each format is read
-/// back with its own reader, which never shares code with the writer, so a change of the writer fails a test instead of the
+/// The frame bytes are an opt-in of every packet exporter: no format writes them by default, and with the member on
+/// every format
+/// and shape writes the exact frame of every packet (an empty frame is an empty value, not an absent one). Each format
+/// is read
+/// back with its own reader, which never shares code with the writer, so a change of the writer fails a test instead of
+/// the
 /// reader following it.
 /// </summary>
 internal sealed class FramesOptInTests
 {
     #region Scenarios
 
-    /// <summary>One exporter configuration of the matrix: a format with a shape (and a JSON style or a CSV layout).</summary>
+    /// <summary>One exporter configuration of the matrix: a format with a shape (and a JSON style or a CSV
+    /// layout).</summary>
     public enum Scenario
     {
         /// <summary>A DuckDB database with the hierarchy shape.</summary>
@@ -87,20 +92,23 @@ internal sealed class FramesOptInTests
     /// <summary>How the frame member of the content is set for an export.</summary>
     private enum FrameMode
     {
-        /// <summary>The member is never mentioned: a plain builder where the shape allows it, otherwise a content that leaves it at its default.</summary>
+        /// <summary>The member is never mentioned: a plain builder where the shape allows it, otherwise a content that
+        /// leaves it at its default.</summary>
         Default,
 
         /// <summary>The member is on (CSV: the column).</summary>
         On,
     }
 
-    /// <summary>The shape of a scenario (the CSV packet rows have no content; they report the hierarchy shape).</summary>
+    /// <summary>The shape of a scenario (the CSV packet rows have no content; they report the hierarchy
+    /// shape).</summary>
     /// <param name="scenario">The exporter configuration.</param>
     /// <returns>The export shape the scenario uses.</returns>
     private static ExportShape _ShapeOf(Scenario scenario) =>
         scenario switch
         {
-            Scenario.DuckDbAllFields or Scenario.ParquetAllFields or Scenario.PbfStandardAllFields or Scenario.PbfColumnarAllFields
+            Scenario.DuckDbAllFields or Scenario.ParquetAllFields or Scenario.PbfStandardAllFields or Scenario
+                .PbfColumnarAllFields
                 or Scenario.JsonAllFields or Scenario.TextAllFields => ExportShape.AllFields,
             Scenario.DuckDbSelectedFields or Scenario.ParquetSelectedFields or Scenario.PbfStandardSelectedFields
                 or Scenario.PbfColumnarSelectedFields or Scenario.JsonSelectedFields or Scenario.CsvWide
@@ -109,7 +117,8 @@ internal sealed class FramesOptInTests
         };
 
     /// <summary>
-    /// The three frames of the matrix: 60 bytes, 1514 bytes (a full Ethernet frame), and 0 bytes. The last one is the boundary: a
+    /// The three frames of the matrix: 60 bytes, 1514 bytes (a full Ethernet frame), and 0 bytes. The last one is the
+    /// boundary: a
     /// packet whose frame is empty must be written, with an empty value.
     /// </summary>
     /// <returns>The three frames.</returns>
@@ -120,7 +129,8 @@ internal sealed class FramesOptInTests
         TestHarness.CreateFrame(2, 3_000_000, []),
     ];
 
-    /// <summary>The content of a scenario with a field selection where the shape needs one; the frame member is left at its default.</summary>
+    /// <summary>The content of a scenario with a field selection where the shape needs one; the frame member is left at
+    /// its default.</summary>
     /// <param name="scenario">The exporter configuration.</param>
     /// <returns>The content for the scenario's shape.</returns>
     private static ExportContent _ContentOf(Scenario scenario)
@@ -136,25 +146,30 @@ internal sealed class FramesOptInTests
     #region Export
 
     /// <summary>
-    /// What an export left behind: its path (DuckDB file or a Parquet directory on disk), its text (stream formats), its bytes (PBF),
+    /// What an export left behind: its path (DuckDB file or a Parquet directory on disk), its text (stream formats),
+    /// its bytes (PBF),
     /// or its Parquet target.
     /// </summary>
     /// <param name="Path">The output file or directory; empty for the stream formats and the in-memory outputs.</param>
     /// <param name="Text">The text a stream format wrote; empty for the others.</param>
     /// <param name="Bytes">The bytes a PBF export wrote; <see langword="null"/> for the others.</param>
-    /// <param name="Target">The in-memory target a Parquet export wrote to; <see langword="null"/> for the others.</param>
+    /// <param name="Target">The in-memory target a Parquet export wrote to; <see langword="null"/> for the
+    /// others.</param>
     private sealed record Output(string Path, string Text, byte[]? Bytes = null, MemoryExportTarget? Target = null);
 
     /// <summary>
-    /// Exports the frames with the scenario's exporter, finishes it, and returns what it wrote: a path for the file formats, a text
+    /// Exports the frames with the scenario's exporter, finishes it, and returns what it wrote: a path for the file
+    /// formats, a text
     /// for the stream formats.
     /// </summary>
     /// <param name="scenario">The exporter configuration.</param>
     /// <param name="frames">The frames to export.</param>
     /// <param name="mode">Whether the frame member is on.</param>
-    /// <param name="dir">The directory for file outputs; DuckDB needs it. Parquet writes there when it is given and to memory when it
+    /// <param name="dir">The directory for file outputs; DuckDB needs it. Parquet writes there when it is given and to
+    /// memory when it
     /// is <see langword="null"/>.</param>
-    /// <returns>What the export wrote: a path (DuckDB), a text (stream formats), bytes (PBF), or a Parquet target.</returns>
+    /// <returns>What the export wrote: a path (DuckDB), a text (stream formats), bytes (PBF), or a Parquet
+    /// target.</returns>
     private static Output _Export(Scenario scenario, IReadOnlyList<Frame> frames, FrameMode mode, TestDir? dir)
     {
         bool on = mode == FrameMode.On;
@@ -173,7 +188,8 @@ internal sealed class FramesOptInTests
             case Scenario.DuckDbSelectedFields:
             {
                 string path = _Require(dir).FilePath(name + ".duckdb");
-                DuckDbExporter.Builder builder = DuckDbExporter.CreateBuilder().ToFile(path).WithWriteMode(ExportWriteMode.Synchronous);
+                DuckDbExporter.Builder builder = DuckDbExporter.CreateBuilder().ToFile(path).WithWriteMode(
+                    ExportWriteMode.Synchronous);
                 using DuckDbExporter exporter = (plain
                     ? builder
                     : builder.WithContent(content)).Build();
@@ -191,7 +207,8 @@ internal sealed class FramesOptInTests
                     ? new MemoryExportTarget(seekable: true)
                     : null;
                 string path = dir?.FilePath(name) ?? string.Empty;
-                ParquetExporter.Builder builder = ParquetExporter.CreateBuilder().WithWriteMode(ExportWriteMode.Synchronous);
+                ParquetExporter.Builder builder = ParquetExporter.CreateBuilder().WithWriteMode(ExportWriteMode
+                    .Synchronous);
                 builder = target is null
                     ? builder.ToDirectory(path)
                     : builder.ToTarget(target);
@@ -211,10 +228,12 @@ internal sealed class FramesOptInTests
             case Scenario.PbfColumnarSelectedFields:
             {
                 using MemoryStream stream = new();
-                PbfExportFormat format = scenario is Scenario.PbfStandardHierarchy or Scenario.PbfStandardAllFields or Scenario.PbfStandardSelectedFields
+                PbfExportFormat format = scenario is Scenario.PbfStandardHierarchy or Scenario
+                    .PbfStandardAllFields or Scenario.PbfStandardSelectedFields
                     ? PbfExportFormat.Standard
                     : PbfExportFormat.Columnar;
-                PbfExporter.Builder builder = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(format).WithCompressed(false)
+                PbfExporter.Builder builder = PbfExporter.CreateBuilder().ToStream(stream).WithFormat(format)
+                    .WithCompressed(false)
                     .WithWriteMode(ExportWriteMode.Synchronous);
                 using PbfExporter exporter = (plain
                     ? builder
@@ -231,7 +250,8 @@ internal sealed class FramesOptInTests
                 CsvExporter.Builder builder = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false);
                 if (scenario == Scenario.CsvWide)
                 {
-                    // CSV keeps packet-level data in columns: its content has neither info nor frame bytes, and the frame is the
+                    // CSV keeps packet-level data in columns: its content has neither info nor frame bytes, and the
+                    // frame is the
                     // column added below.
                     builder.WithContent(content with { Info = false, FrameBytes = false })
                         .WithColumn(CsvColumnKind.PacketNumber).WithColumn(CsvColumnKind.Timestamp);
@@ -319,7 +339,8 @@ internal sealed class FramesOptInTests
     /// <param name="scenario">The exporter configuration that wrote the output.</param>
     /// <param name="output">What the export wrote.</param>
     /// <returns>
-    /// <see langword="null"/> when the output has no frame content at all (no column, key, field, record, or block); otherwise one
+    /// <see langword="null"/> when the output has no frame content at all (no column, key, field, record, or block);
+    /// otherwise one
     /// entry per packet: its frame, or <see langword="null"/> for a packet whose frame is missing or NULL.
     /// </returns>
     private static async Task<List<byte[]?>?> _ReadAsync(Scenario scenario, Output output)
@@ -354,7 +375,8 @@ internal sealed class FramesOptInTests
         }
     }
 
-    /// <summary>The BLOB of the first column of every row of a query, in row order; a NULL is <see langword="null"/>.</summary>
+    /// <summary>The BLOB of the first column of every row of a query, in row order; a NULL is
+    /// <see langword="null"/>.</summary>
     /// <param name="connection">The open DuckDB connection.</param>
     /// <param name="sql">The query whose first column is a BLOB.</param>
     /// <returns>One entry per row: the bytes, or <see langword="null"/> for a NULL.</returns>
@@ -381,9 +403,11 @@ internal sealed class FramesOptInTests
         return rows;
     }
 
-    /// <summary>Reads <c>packets.frame_bytes</c> of a DuckDB export; <see langword="null"/> when the table has no such column.</summary>
+    /// <summary>Reads <c>packets.frame_bytes</c> of a DuckDB export; <see langword="null"/> when the table has no such
+    /// column.</summary>
     /// <param name="path">The DuckDB database file.</param>
-    /// <returns>One entry per packet in packet-id order, or <see langword="null"/> when there is no frame column.</returns>
+    /// <returns>One entry per packet in packet-id order, or <see langword="null"/> when there is no frame
+    /// column.</returns>
     private static List<byte[]?>? _ReadDuckDb(string path)
     {
         if (!TextPresenceReaders.DuckDbHasColumn(path, "packets", "frame_bytes"))
@@ -396,9 +420,11 @@ internal sealed class FramesOptInTests
         return _ReadBlobs(connection, "SELECT frame_bytes FROM packets ORDER BY packet_id");
     }
 
-    /// <summary>Reads <c>frame_bytes</c> of <c>packets.parquet</c> of an in-memory dataset; <see langword="null"/> without the column.</summary>
+    /// <summary>Reads <c>frame_bytes</c> of <c>packets.parquet</c> of an in-memory dataset; <see langword="null"/>
+    /// without the column.</summary>
     /// <param name="target">The target after the export.</param>
-    /// <returns>One entry per packet in packet-id order, or <see langword="null"/> when there is no frame column.</returns>
+    /// <returns>One entry per packet in packet-id order, or <see langword="null"/> when there is no frame
+    /// column.</returns>
     private static async Task<List<byte[]?>?> _ReadParquetAsync(MemoryExportTarget target)
     {
         byte[] file = target.Bytes("packets.parquet");
@@ -434,7 +460,8 @@ internal sealed class FramesOptInTests
         return packets;
     }
 
-    /// <summary>Reads the packet field 6 of every packet of a standard PBF file; <see langword="null"/> when no packet has it.</summary>
+    /// <summary>Reads the packet field 6 of every packet of a standard PBF file; <see langword="null"/> when no packet
+    /// has it.</summary>
     /// <param name="file">The bytes of the PBF file.</param>
     /// <returns>One entry per packet, or <see langword="null"/> when no packet has a frame field.</returns>
     private static List<byte[]?>? _ReadPbfStandard(byte[] file)
@@ -461,9 +488,11 @@ internal sealed class FramesOptInTests
             : null;
     }
 
-    /// <summary>Reads the frame column (13) of every columnar block of a PBF file; <see langword="null"/> when no block has it.</summary>
+    /// <summary>Reads the frame column (13) of every columnar block of a PBF file; <see langword="null"/> when no block
+    /// has it.</summary>
     /// <param name="file">The bytes of the PBF file.</param>
-    /// <returns>One entry per packet in block order, or <see langword="null"/> when no block has a frame column.</returns>
+    /// <returns>One entry per packet in block order, or <see langword="null"/> when no block has a frame
+    /// column.</returns>
     private static List<byte[]?>? _ReadPbfColumnar(byte[] file)
     {
         (_, List<List<PbfField>> blocks) = PbfFileScanner.FromBytes(file);
@@ -491,7 +520,8 @@ internal sealed class FramesOptInTests
             : null;
     }
 
-    /// <summary>Reads the <c>frame_bytes</c> key of every packet object; <see langword="null"/> when no packet has it.</summary>
+    /// <summary>Reads the <c>frame_bytes</c> key of every packet object; <see langword="null"/> when no packet has
+    /// it.</summary>
     /// <param name="text">The JSON export, an array of packet objects.</param>
     /// <returns>One entry per packet, or <see langword="null"/> when no packet has the key.</returns>
     private static List<byte[]?>? _ReadJson(string text)
@@ -518,7 +548,8 @@ internal sealed class FramesOptInTests
     }
 
     /// <summary>
-    /// Reads the <c>frame_bytes</c> cell of every row of a CSV text written with the packet columns <c>No.</c>, <c>Time</c> (wide only),
+    /// Reads the <c>frame_bytes</c> cell of every row of a CSV text written with the packet columns <c>No.</c>,
+    /// <c>Time</c> (wide only),
     /// and <c>frame_bytes</c> first; <see langword="null"/> when the header has no such column.
     /// </summary>
     /// <param name="text">The CSV export.</param>
@@ -533,7 +564,8 @@ internal sealed class FramesOptInTests
             return null;
         }
 
-        // The packet columns come first and hold no comma, so the cells up to the frame column split safely; the field columns
+        // The packet columns come first and hold no comma, so the cells up to the frame column split safely; the field
+        // columns
         // after them (texts) may hold commas and are not read.
         List<byte[]?> frames = [];
         foreach (string row in rows.Skip(1))
@@ -545,12 +577,14 @@ internal sealed class FramesOptInTests
     }
 
     /// <summary>
-    /// Reads the <c>Frame bytes (n):</c> block that follows the lines of every packet: the title line, then one line per 16 bytes
+    /// Reads the <c>Frame bytes (n):</c> block that follows the lines of every packet: the title line, then one line
+    /// per 16 bytes
     /// (offset, two spaces, hex pairs). Checks the count in the title against the bytes it read.
     /// </summary>
     /// <param name="text">The Text export.</param>
     /// <returns>The frames in packet order; <see langword="null"/> when the text has no such block.</returns>
-    /// <exception cref="InvalidOperationException">The count in a title differs from the number of bytes the dump holds.</exception>
+    /// <exception cref="InvalidOperationException">The count in a title differs from the number of bytes the dump
+    /// holds.</exception>
     private static List<byte[]?>? _ReadText(string text)
     {
         string[] lines = text.Split('\n');
@@ -562,15 +596,19 @@ internal sealed class FramesOptInTests
                 continue;
             }
 
-            int declared = int.Parse(lines[i].AsSpan("Frame bytes (".Length, lines[i].IndexOf(')', StringComparison.Ordinal) - "Frame bytes (".Length),
+            int declared = int.Parse(lines[i].AsSpan("Frame bytes (".Length, lines[i].IndexOf(')', StringComparison.Ordinal) - "Frame bytes ("
+                .Length),
                 CultureInfo.InvariantCulture);
             List<byte> bytes = [];
-            while (i + 1 < lines.Length && lines[i + 1].Length > 6 && lines[i + 1].IndexOf("  ", StringComparison.Ordinal) >= 4
-                && lines[i + 1].IndexOf("  ", StringComparison.Ordinal) <= 8 && !lines[i + 1].StartsWith("Packet ", StringComparison.Ordinal))
+            while (i + 1 < lines.Length && lines[i + 1].Length > 6 && lines[i + 1].IndexOf("  ", StringComparison.Ordinal)
+                >= 4
+                && lines[i + 1].IndexOf("  ", StringComparison.Ordinal) <= 8 && !lines[i + 1].StartsWith("Packet ",
+                    StringComparison.Ordinal))
             {
                 i++;
                 int split = lines[i].IndexOf("  ", StringComparison.Ordinal);
-                bytes.AddRange(Convert.FromHexString(lines[i][(split + 2)..].Replace(" ", string.Empty, StringComparison.Ordinal)));
+                bytes.AddRange(Convert.FromHexString(lines[i][(split + 2)..].Replace(" ", string.Empty, StringComparison
+                    .Ordinal)));
             }
 
             if (declared != bytes.Count)
@@ -590,7 +628,8 @@ internal sealed class FramesOptInTests
 
     #region Defaults
 
-    /// <summary>Proves that the frame member is off in a plain content and in the default content of every exporter.</summary>
+    /// <summary>Proves that the frame member is off in a plain content and in the default content of every
+    /// exporter.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheFrameMemberIsOffInEveryContentAndEveryExporterDefault()
@@ -644,7 +683,8 @@ internal sealed class FramesOptInTests
     [Arguments(Scenario.ParquetSelectedFields)]
     public async Task NoFrameBytesAreWrittenByDefaultInDuckDbAndParquet(Scenario scenario)
     {
-        using TestDir? dir = scenario is Scenario.DuckDbHierarchy or Scenario.DuckDbAllFields or Scenario.DuckDbSelectedFields
+        using TestDir? dir = scenario is Scenario.DuckDbHierarchy or Scenario.DuckDbAllFields or Scenario
+            .DuckDbSelectedFields
             ? new("frames_default_db")
             : null;
 
@@ -673,7 +713,8 @@ internal sealed class FramesOptInTests
         }
     }
 
-    /// <summary>Proves that PBF, JSON, CSV, and Text with the frame member on write the exact frame of every packet, even an empty one.</summary>
+    /// <summary>Proves that PBF, JSON, CSV, and Text with the frame member on write the exact frame of every packet,
+    /// even an empty one.</summary>
     /// <param name="scenario">The format and shape under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -702,7 +743,8 @@ internal sealed class FramesOptInTests
         await _AssertFramesAsync(read, frames);
     }
 
-    /// <summary>Proves that DuckDB and Parquet with the frame member on write the exact frame of every packet, even an empty one.</summary>
+    /// <summary>Proves that DuckDB and Parquet with the frame member on write the exact frame of every packet, even an
+    /// empty one.</summary>
     /// <param name="scenario">The format and shape under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -715,7 +757,8 @@ internal sealed class FramesOptInTests
     [Arguments(Scenario.ParquetSelectedFields)]
     public async Task FrameBytesOnWriteTheExactFrameOfEveryPacketInDuckDbAndParquet(Scenario scenario)
     {
-        using TestDir? dir = scenario is Scenario.DuckDbHierarchy or Scenario.DuckDbAllFields or Scenario.DuckDbSelectedFields
+        using TestDir? dir = scenario is Scenario.DuckDbHierarchy or Scenario.DuckDbAllFields or Scenario
+            .DuckDbSelectedFields
             ? new("frames_on_db")
             : null;
         List<Frame> frames = _Frames();
@@ -726,7 +769,8 @@ internal sealed class FramesOptInTests
     }
 
     /// <summary>
-    /// The formats that compress against the previous packet (the compact JSON style and the PBF standard layout) must write
+    /// The formats that compress against the previous packet (the compact JSON style and the PBF standard layout) must
+    /// write
     /// every frame in full: a frame is never "same as the previous one".
     /// </summary>
     /// <param name="scenario">The format and shape under test.</param>
@@ -750,7 +794,8 @@ internal sealed class FramesOptInTests
         await _AssertFramesAsync(read, frames);
     }
 
-    /// <summary>Proves that the JSON frame is written as standard Base64 with padding, not the URL-safe alphabet.</summary>
+    /// <summary>Proves that the JSON frame is written as standard Base64 with padding, not the URL-safe
+    /// alphabet.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task TheJsonFrameIsStandardBase64WithPadding()
@@ -761,7 +806,8 @@ internal sealed class FramesOptInTests
         string json = _Export(Scenario.JsonArrayTree, frames, FrameMode.On, dir: null).Text;
         using JsonDocument document = JsonDocument.Parse(json);
 
-        // "+/" are the standard alphabet's 62nd and 63rd characters (the URL-safe form would write "-_"), and four bytes need "=" padding.
+        // "+/" are the standard alphabet's 62nd and 63rd characters (the URL-safe form would write "-_"), and four
+        // bytes need "=" padding.
         await Assert.That(document.RootElement[0].GetProperty("frame_bytes").GetString()).IsEqualTo("+/8AAQ==");
     }
 
@@ -774,7 +820,8 @@ internal sealed class FramesOptInTests
 
         string csv = _Export(Scenario.CsvPacketRows, frames, FrameMode.On, dir: null).Text;
 
-        // The packet number is the dense id of the test thread's parse, so only the header and the end of the row are fixed.
+        // The packet number is the dense id of the test thread's parse, so only the header and the end of the row are
+        // fixed.
         string[] lines = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
         await Assert.That(lines.Length).IsEqualTo(2);

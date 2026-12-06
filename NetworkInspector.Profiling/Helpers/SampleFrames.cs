@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Helpers;
 
@@ -217,7 +218,8 @@ internal static class SampleFrames
         ReadOnlyMemory<byte> small = GenerateStaticUdpIpv6Frame(64);
         ReadOnlyMemory<byte> medium = GenerateStaticUdpIpv6Frame(594);
         ReadOnlyMemory<byte> large = GenerateStaticUdpIpv6Frame(1518);
-        ReadOnlyMemory<byte>[] pattern = [small, small, medium, small, small, medium, small, large, small, medium, small, medium];
+        ReadOnlyMemory<byte>[] pattern = [small, small, medium, small, small, medium, small, large, small, medium,
+            small, medium];
 
         Frame[] frames = new Frame[count];
         for (int i = 0; i < count; i++)
@@ -245,7 +247,8 @@ internal static class SampleFrames
             BinaryPrimitives.WriteUInt32BigEndian(frame, CanId(i));
             frame[4] = 8;
             BinaryPrimitives.WriteInt64LittleEndian(frame[8..], i);
-            frames[i] = _CreateFrame(i, backing.AsMemory(i * _SocketCanSize, _SocketCanSize), LinkType.CanSocketcan, stack);
+            frames[i] = _CreateFrame(i, backing.AsMemory(i * _SocketCanSize, _SocketCanSize), LinkType.CanSocketcan,
+                stack);
         }
 
         return frames;
@@ -272,7 +275,8 @@ internal static class SampleFrames
             frame[4] = 64;
             frame[5] = _CanFdFlags;
             BinaryPrimitives.WriteInt64LittleEndian(frame[8..], i);
-            frames[i] = _CreateFrame(i, backing.AsMemory(i * _SocketCanFdSize, _SocketCanFdSize), LinkType.CanSocketcan, stack);
+            frames[i] = _CreateFrame(i, backing.AsMemory(i * _SocketCanFdSize, _SocketCanFdSize), LinkType.CanSocketcan,
+                stack);
         }
 
         return frames;
@@ -326,20 +330,28 @@ internal static class SampleFrames
     /// <summary>Source port of the export-mix UDP frames that the filtered export scenarios match.</summary>
     internal const ushort ExportMixMatchPort = 53;
 
-    /// <summary>Filter expression of the filtered export scenarios; it matches 2 of every 8 export-mix frames (25 %).</summary>
+    /// <summary>Filter expression of the filtered export scenarios; it matches 2 of every 8 export-mix frames (25
+    /// %).</summary>
     internal const string ExportMixFilter = "udp.srcport == 53";
 
     /// <summary>
-    /// The export workload of the exporter-rework scenarios: a fixed repeating group of 8 frames — Ethernet/IPv6/UDP of 64 bytes
-    /// (port 12345), 594 bytes (port 53), 1518 bytes (port 12345), 64 bytes (port 53), three SocketCAN classic frames and one
-    /// SocketCAN FD frame. It mixes small and large frames and two link types so the scenarios cover tree size, frame copy cost,
-    /// and dispatch to two protocol families. SOME/IP is not part of the mix: it needs a service description, which would
+    /// The export workload of the exporter-rework scenarios: a fixed repeating group of 8 frames — Ethernet/IPv6/UDP of
+    /// 64 bytes
+    /// (port 12345), 594 bytes (port 53), 1518 bytes (port 12345), 64 bytes (port 53), three SocketCAN classic frames
+    /// and one
+    /// SocketCAN FD frame. It mixes small and large frames and two link types so the scenarios cover tree size, frame
+    /// copy cost,
+    /// and dispatch to two protocol families. SOME/IP is not part of the mix: it needs a service description, which
+    /// would
     /// make the workload depend on configuration files.
     /// </summary>
     /// <remarks>
-    /// The group is fixed (index modulo 8), so every run is byte-identical and the filtered scenarios always match exactly
-    /// <see cref="ExportMixFilter"/> on frames 1 and 5 of each group. Payload arrays exist once per kind and are shared by all
-    /// frames of that kind: Setup allocates a handful of arrays instead of one array per frame, and the measured iterations see
+    /// The group is fixed (index modulo 8), so every run is byte-identical and the filtered scenarios always match
+    /// exactly
+    /// <see cref="ExportMixFilter"/> on frames 1 and 5 of each group. Payload arrays exist once per kind and are shared
+    /// by all
+    /// frames of that kind: Setup allocates a handful of arrays instead of one array per frame, and the measured
+    /// iterations see
     /// the same memory layout on every run.
     /// </remarks>
     /// <param name="count">Number of frames.</param>
@@ -406,7 +418,8 @@ internal static class SampleFrames
 
     #region Private helpers
 
-    /// <summary>Creates frame <paramref name="index"/> with the workload timestamp; throws when the frame is rejected.</summary>
+    /// <summary>Creates frame <paramref name="index"/> with the workload timestamp; throws when the frame is
+    /// rejected.</summary>
     private static Frame _CreateFrame(int index, ReadOnlyMemory<byte> data, LinkType linkType, Stack stack)
     {
         ParseResult<Frame> result = Frame.Create(

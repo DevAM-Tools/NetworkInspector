@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Helpers;
 
@@ -24,7 +25,8 @@ public sealed record ProbeParameters(string Label);
 public sealed record LoginParameters(string User, [property: CommandSecret] string Password);
 
 /// <summary>
-/// The fixture commands of the pipeline tests and their state: a counter, a gate for the slow command, a gate a plugin handler
+/// The fixture commands of the pipeline tests and their state: a counter, a gate for the slow command, a gate a plugin
+/// handler
 /// blocks on, and the order of starts and ends. Thread-safe: the counter is Interlocked, the order list is locked.
 /// </summary>
 internal sealed class TestCommands
@@ -118,7 +120,8 @@ internal sealed class TestCommands
     /// <summary>Set when a slow command started.</summary>
     internal SemaphoreSlim SlowStarted { get; } = new(0);
 
-    /// <summary>Released when a never-answering plugin handler started, so a test can act while it holds its queue.</summary>
+    /// <summary>Released when a never-answering plugin handler started, so a test can act while it holds its
+    /// queue.</summary>
     internal SemaphoreSlim NeverStarted { get; } = new(0);
 
     /// <summary>The gate a blocking plugin handler waits on; the test releases it at its end.</summary>
@@ -160,7 +163,8 @@ internal sealed class TestCommands
     internal void RegisterBase(CommandRegistry registry)
     {
         registry.AddTargetKind("counter", LocalText.Fixed("Counter"), "Test Owner");
-        registry.Add(Add, (parameters, _) => ValueTask.FromResult(CommandResult.Ok<CounterValue>(new(Interlocked.Add(ref _Counter, parameters.Amount)))),
+        registry.Add(Add, (parameters, _) => ValueTask.FromResult(CommandResult.Ok<CounterValue>(new(Interlocked.Add(
+            ref _Counter, parameters.Amount)))),
             "Test Owner");
         registry.Add(Fail, static (_, _) => throw new InvalidOperationException("boom"), "Test Owner");
         registry.Add(Slow, _SlowAsync, "Test Owner");
@@ -176,8 +180,10 @@ internal sealed class TestCommands
     /// <param name="registry">The registry.</param>
     internal void RegisterPlugin(CommandRegistry registry)
     {
-        registry.Add(RegisteredCommand.ForPlugin(PluginFail, static (_, _) => throw new InvalidOperationException("boom"), "Test Faulty", Plugin));
-        registry.Add(RegisteredCommand.ForPlugin(PluginInvalid, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())), "Test Faulty", Plugin));
+        registry.Add(RegisteredCommand.ForPlugin(PluginFail, static (_, _) => throw new InvalidOperationException("boom"),
+            "Test Faulty", Plugin));
+        registry.Add(RegisteredCommand.ForPlugin(PluginInvalid, static (_, _) => ValueTask.FromResult(CommandResult
+            .Ok<Done>(new())), "Test Faulty", Plugin));
         registry.Add(RegisteredCommand.ForPlugin(PluginNever, _NeverAsync, "Test Faulty", Plugin));
         registry.Add(RegisteredCommand.ForPlugin(PluginBlock, _Block, "Test Faulty", Plugin));
         registry.Add(RegisteredCommand.ForPlugin(PluginOk, _PluginOk, "Test Faulty", Plugin));

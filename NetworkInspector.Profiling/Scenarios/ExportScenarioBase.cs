@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -20,13 +21,16 @@ namespace NetworkInspector.Profiling.Scenarios;
 /// any call to <see cref="Run"/>. Calling <see cref="Run"/> before <see cref="Setup"/> or
 /// after <see cref="Cleanup"/> is undefined behaviour.</para>
 /// </remarks>
-/// <typeparam name="TItem">The item type exported per iteration: <see cref="Frame"/> or <see cref="Packet"/>.</typeparam>
+/// <typeparam name="TItem">The item type exported per iteration: <see cref="Frame"/> or
+/// <see cref="Packet"/>.</typeparam>
 internal abstract class ExportScenarioBase<TItem> : IProfilingScenario, IDisposable
 {
-    /// <summary>The stack used to generate frames; allocated in <see cref="Setup"/>, disposed in <see cref="Dispose"/>.</summary>
+    /// <summary>The stack used to generate frames; allocated in <see cref="Setup"/>, disposed in
+    /// <see cref="Dispose"/>.</summary>
     protected Stack? _Stack;
 
-    /// <summary>Pre-generated export items; allocated in <see cref="Setup"/>, cleared in <see cref="Dispose"/>.</summary>
+    /// <summary>Pre-generated export items; allocated in <see cref="Setup"/>, cleared in
+    /// <see cref="Dispose"/>.</summary>
     protected TItem[]? _Items;
 
     /// <summary>Reusable output stream; allocated in <see cref="Setup"/>, disposed in <see cref="Dispose"/>.</summary>

@@ -1,28 +1,35 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application;
 
-/// <summary>The sample application: one item for each extension point of the base, so a developer sees each in a running
+/// <summary>The sample application: one item for each extension point of the base, so a developer sees each in a
+/// running
 /// application and the UI tests find each.</summary>
-/// <remarks>The registrations live in one public method so the in-process tests configure the same application. Stateless.
+/// <remarks>The registrations live in one public method so the in-process tests configure the same application.
+/// Stateless.
 /// Sync: docs/guides/base-app.md § Extension points (one row per extension point below);
-/// NetworkInspector.BaseApp.UiTest SampleExtensionPointsTests.SampleExtensionPointsShowUp (one assert per extension point below).</remarks>
+/// NetworkInspector.BaseApp.UiTest SampleExtensionPointsTests.SampleExtensionPointsShowUp (one assert per extension
+/// point below).</remarks>
 public static class SampleApplication
 {
     /// <summary>The sample's application plugin folder, relative to its base directory.</summary>
     internal const string SamplePluginFolder = "plugins/sample";
 
-    /// <summary>The web address of the repository that holds the sample and its documents; a document's address is this plus
+    /// <summary>The web address of the repository that holds the sample and its documents; a document's address is this
+    /// plus
     /// <c>/blob/main/</c> and its path.</summary>
     /// <remarks>Sync: <c>RepositoryUrl</c> of Directory.Build.props (the same repository).</remarks>
     internal const string RepositoryLink = "https://github.com/DevAM-Tools/NetworkInspector";
 
-    /// <summary>The sample's identity: name Sample.Application, display name Sample Application, folder SampleApplication.</summary>
+    /// <summary>The sample's identity: name Sample.Application, display name Sample Application, folder
+    /// SampleApplication.</summary>
     /// <returns>The identity.</returns>
     public static ApplicationIdentity CreateIdentity() =>
         ApplicationIdentity.FromEntryAssembly("Sample.Application", "Sample Application", "SampleApplication");
 
-    /// <summary>Adds the sample's texts, settings, commands, actions, pages, services, plugin kind, and plugin folder to
+    /// <summary>Adds the sample's texts, settings, commands, actions, pages, services, plugin kind, and plugin folder
+    /// to
     /// <paramref name="builder"/>.</summary>
     /// <param name="builder">The builder.</param>
     /// <exception cref="ArgumentNullException"><paramref name="builder"/> is null.</exception>
@@ -40,11 +47,13 @@ public static class SampleApplication
         builder.Core.Texts.Add(english, SampleOwner.Name);
         builder.Core.Texts.AddTranslation<SampleTexts>("de", german, SampleOwner.Name);
 
-        // The sample adopts the base look, changes one token, and adds its own unlayered sheet: the base look is optional.
+        // The sample adopts the base look, changes one token, and adds its own unlayered sheet: the base look is
+        // optional.
         builder.Shell.Style.Override("accent", "#2e7d32", "#1b5e20");
         builder.Shell.Style.AddStylesheet("sample.css");
 
-        // The sample's own icon, the flask of its counters: the Counter page, New counter, the Counters submenu, and a Gallery tool
+        // The sample's own icon, the flask of its counters: the Counter page, New counter, the Counters submenu, and a
+        // Gallery tool
         // name it like a bundled icon.
         builder.Shell.AddIcon(SampleIcons.FlaskName, SampleIcons.Flask);
         builder.Core.Settings.Add(SettingScopeId.Application, SampleOwner.Name, SampleSettings.Register);
@@ -56,7 +65,8 @@ public static class SampleApplication
         builder.Core.Commands.Add(SampleExtraCommands.JobFail, demo.FailAsync, SampleOwner.Name);
         builder.Core.Status.AddField("sampleCounter", counter.Read, SampleOwner.Name);
 
-        // The log file of this run as a status field: no base command names it, and the debugging guide reads it from app.status.
+        // The log file of this run as a status field: no base command names it, and the debugging guide reads it from
+        // app.status.
         SampleLogFile logFile = new();
         builder.Core.Composed += logFile.Attach;
         builder.Core.Status.AddField("sampleLogFile", logFile.Read, SampleOwner.Name);
@@ -64,7 +74,8 @@ public static class SampleApplication
         // The close-confirmation line: what closing the application loses (the close question and app.exit list it).
         builder.Core.CloseImpact.Add(counter.CloseImpact, SampleOwner.Name);
 
-        // Closing work: runs first on every exit (Exit, app.exit, the window's close, Ctrl+C), while the jobs and the UI state are still
+        // Closing work: runs first on every exit (Exit, app.exit, the window's close, Ctrl+C), while the jobs and the
+        // UI state are still
         // there, and writes "closed cleanly" to the log.
         SampleClosing closing = new();
         builder.Core.Composed += closing.Attach;
@@ -72,14 +83,17 @@ public static class SampleApplication
         builder.Core.Commands.Add(SampleCommands.CounterReset, counter.ResetAsync, SampleOwner.Name);
         builder.Core.Composed += counter.Attach;
 
-        // The action Reset to 0 of the subject kind counter (a target kind, declared below): the reset above for the counter of the
+        // The action Reset to 0 of the subject kind counter (a target kind, declared below): the reset above for the
+        // counter of the
         // subject, disabled at 0 with its reason. The sample plugin adds its own action for counters.
         builder.Actions.AddAction(counter.ResetAction());
         builder.Core.Commands.Add(SampleCommands.CounterBurst, counter.BurstAsync, SampleOwner.Name);
         builder.AddPluginKind<ISamplePlugin, SamplePluginBuilder>("sample", SamplePluginBuilder.Create);
 
-        // The sample's own plugin folder next to the executable: its demo plugin loads by default, before plugins.paths.
-        // Sync: the target _CopySamplePluginFolder of Sample.Application.csproj (and the copies of the test project files).
+        // The sample's own plugin folder next to the executable: its demo plugin loads by default, before
+        // plugins.paths.
+        // Sync: the target _CopySamplePluginFolder of Sample.Application.csproj
+        // (and the copies of the test project files).
         builder.Core.PluginKinds.AddApplicationFolder(SamplePluginFolder);
         builder.Pages.Add<CounterPage>(SamplePages.Counter);
         builder.Pages.Add<ListsPage>(SamplePages.Lists);
@@ -88,7 +102,8 @@ public static class SampleApplication
         builder.Services.AddSingleton<GrowingFeed>();
         builder.Services.AddSingleton<TenFeeds>();
 
-        // Run-time pages: their views exist from the start; sample.page.add and sample.page.remove add and remove the pages.
+        // Run-time pages: their views exist from the start; sample.page.add and sample.page.remove add and remove the
+        // pages.
         SampleRuntimePages runtimePages = new(builder.Core.Pages);
         foreach (string id in SampleRuntimePages.Ids)
         {
@@ -102,7 +117,8 @@ public static class SampleApplication
         SamplePopups popups = new(builder);
         builder.Services.AddSingleton(popups);
 
-        // Where the import's file browser starts: its own start folder (null) unless a test registers another record after this one.
+        // Where the import's file browser starts: its own start folder (null) unless a test registers another record
+        // after this one.
         builder.Services.AddSingleton(new SampleImportStart(null));
         builder.Core.Composed += popups.Attach;
         builder.Popups.Add<RenamePopup, RenameParameters, RenameResult>(SamplePopups.Rename);
@@ -115,7 +131,8 @@ public static class SampleApplication
         builder.Core.Commands.Add(SamplePopupCommands.CounterRemove, popups.RemoveAsync, SampleOwner.Name);
 
         // The live app menu branch Sample ▸ Counters: one entry per named counter, added and removed with the counters.
-        builder.Services.AddHostedService(provider => new SampleCountersMenu(provider.GetRequiredService<AppMenuEntries>(), builder.Core.UiState,
+        builder.Services.AddHostedService(provider => new SampleCountersMenu(provider
+            .GetRequiredService<AppMenuEntries>(), builder.Core.UiState,
             popups.View));
         builder.Core.Commands.Add(SamplePopupCommands.Import, popups.ImportAsync, SampleOwner.Name);
         builder.Core.Commands.Add(SamplePopupCommands.JobCount, popups.CountAsync, SampleOwner.Name);
@@ -126,43 +143,54 @@ public static class SampleApplication
         builder.Core.Commands.Add(SampleExtraCommands.MessagesEmit, extras.EmitAsync, SampleOwner.Name);
         builder.Core.Commands.Add(SampleExtraCommands.SecretSet, SampleExtras.SecretAsync, SampleOwner.Name);
 
-        // Instances: target kind and scope kind counter (UI name Counter), instances counter:1 and counter:2 with display names
-        // and colors, each with sample.counter.step and sample.counter.resetValue (counter 2 in a manager of the sample's own). The
-        // kind's reset is sample.counter.restart: after it answers ok, the counter's values that wait for a reset take effect.
+        // Instances: target kind and scope kind counter (UI name Counter), instances counter:1 and counter:2 with
+        // display names
+        // and colors, each with sample.counter.step and sample.counter.resetValue (counter 2 in a manager of the
+        // sample's own). The
+        // kind's reset is sample.counter.restart: after it answers ok, the counter's values that wait for a reset take
+        // effect.
         // Sync: SampleCounter.Restart (the command must stay targeted at counter, or the start is refused).
         SampleInstances instances = new();
-        builder.Core.Commands.AddTargetKind(SampleInstances.Kind, LocalText.Of<SampleTexts>(static t => t.CounterKind), SampleOwner.Name,
+        builder.Core.Commands.AddTargetKind(SampleInstances.Kind, LocalText.Of<SampleTexts>(static t => t.CounterKind),
+            SampleOwner.Name,
             resetCommand: SampleCounter.Restart.Name);
         builder.Core.Commands.Add(SampleCounter.Restart, counter.RestartAsync, SampleOwner.Name);
         builder.Core.Settings.AddScopeKind(SampleInstances.Kind, SampleOwner.Name);
-        builder.Core.Settings.Add(new SettingScopeId(SampleInstances.Kind, null), SampleOwner.Name, SampleInstances.RegisterCounterScope);
+        builder.Core.Settings.Add(new SettingScopeId(SampleInstances.Kind, null), SampleOwner.Name, SampleInstances
+            .RegisterCounterScope);
         builder.Core.Composed += instances.Attach;
         builder.Services.AddHostedService(_ => instances);
         builder.Core.Commands.Add(SampleCommands.InstanceEnd, instances.EndAsync, SampleOwner.Name);
         builder.Core.Commands.Add(SampleCommands.InstanceStep, instances.StepAsync, SampleOwner.Name);
 
         // The Gallery's entry list: target kind entry; the tools of an entry run these demo commands on entry:<number>.
-        builder.Core.Commands.AddTargetKind(SampleEntryCommands.Kind, LocalText.Of<SampleTexts>(static t => t.EntryKind), SampleOwner.Name);
-        builder.Core.Commands.Add(SampleEntryCommands.Restart, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())), SampleOwner.Name);
-        builder.Core.Commands.Add(SampleEntryCommands.Remove, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())), SampleOwner.Name);
+        builder.Core.Commands.AddTargetKind(SampleEntryCommands.Kind, LocalText.Of<SampleTexts>(static t => t
+            .EntryKind), SampleOwner.Name);
+        builder.Core.Commands.Add(SampleEntryCommands.Restart, static (_, _) => ValueTask.FromResult(CommandResult
+            .Ok<Done>(new())), SampleOwner.Name);
+        builder.Core.Commands.Add(SampleEntryCommands.Remove, static (_, _) => ValueTask.FromResult(CommandResult
+            .Ok<Done>(new())), SampleOwner.Name);
 
         // The shell: a status item, app menu entries in the branch Sample, and the sample's parts of Welcome and About.
         new SampleCounterStatus(counter).Declare(builder);
         builder.Shell.AddMenuEntry(new AppMenuEntry("Sample/Sample counter", LocalText.Of<SampleTexts>(static t => t.SampleCounterEntry),
             SampleCommands.CounterAdd.Name, "{\"amount\":1}", SampleOwner.Name));
 
-        // The New counter form from any page (the dashboard has no button of its own): ui.popup.open with the declared defaults.
+        // The New counter form from any page (the dashboard has no button of its own): ui.popup.open with the declared
+        // defaults.
         builder.Shell.AddMenuEntry(new AppMenuEntry("Sample/New counter", LocalText.Of<SampleTexts>(static t => t.NewCounter), "ui.popup.open",
             NewCounterParametersJson(), SampleOwner.Name)
         {
             Icon = SampleIcons.FlaskName,
         });
 
-        // An entry four submenu levels below the branch: the nesting a person walks level by level in the menu and in the drawer.
+        // An entry four submenu levels below the branch: the nesting a person walks level by level in the menu and in
+        // the drawer.
         builder.Shell.AddMenuEntry(new AppMenuEntry("Sample/Demo/Level 2/Level 3/Level 4/Deep entry", LocalText.Of<SampleTexts>(static t => t.DeepEntry),
             SampleCommands.CounterAdd.Name, "{\"amount\":1}", SampleOwner.Name));
 
-        // The parts of the live submenu Sample ▸ Counters (SampleCountersMenu adds its entries): an icon and a tooltip. It shows only
+        // The parts of the live submenu Sample ▸ Counters (SampleCountersMenu adds its entries): an icon and a tooltip.
+        // It shows only
         // while a named counter exists.
         builder.Shell.AddMenuSubmenu(new AppMenuSubmenu("Sample/Counters", LocalText.Of<SampleTexts>(static t => t.Counters))
         {
@@ -170,31 +198,37 @@ public static class SampleApplication
             Tooltip = LocalText.Of<SampleTexts>(static t => t.CountersTip),
         });
 
-        // Entries with parts read at each opening: Reset counter 1 (disabled at 0 with its reason) and, in a second group, Count on
+        // Entries with parts read at each opening: Reset counter 1 (disabled at 0 with its reason) and, in a second
+        // group, Count on
         // start (an icon, a tooltip, and a check mark that follows the setting sample.countOnStart).
         new SampleMenu(counter).Declare(builder);
         builder.Shell.SetWelcomeContent<SampleWelcome>();
         builder.Shell.SetAboutContent<SampleAbout>();
 
-        // The Demo page: one page whose sections let a person try messages, jobs, and popups from the UI (each runs commands with
+        // The Demo page: one page whose sections let a person try messages, jobs, and popups from the UI (each runs
+        // commands with
         // origin ui), and the job with a very long status it starts.
         builder.Pages.Add<DemoPage>(SamplePages.Demo);
         builder.Core.Commands.Add(SamplePopupCommands.JobLongStatus, popups.LongStatusAsync, SampleOwner.Name);
 
-        // The Gallery: a page that draws its own top row with a classic menu bar, one card per base component, and the guide under
+        // The Gallery: a page that draws its own top row with a classic menu bar, one card per base component, and the
+        // guide under
         // Help that opens it.
         builder.Pages.Add<GalleryPage>(SamplePages.Gallery);
 
-        // The developer page: what an agent reads (UI state, log, Errors, command log with replay, plugin faults), only in the sample.
+        // The developer page: what an agent reads (UI state, log, Errors, command log with replay, plugin faults), only
+        // in the sample.
         builder.Pages.Add<DeveloperPage>(SamplePages.Developer);
         builder.Shell.AddGuide("tour", LocalText.Of<SampleTexts>(static t => t.GalleryTour), "ui.navigate", "{\"page\":\"gallery\"}");
 
-        // Help ▸ Debugging guide opens the developer page, which links the guide: the base has no command that opens an external
+        // Help ▸ Debugging guide opens the developer page, which links the guide: the base has no command that opens an
+        // external
         // address, and the page's link leaves through a new tab (web) or the external opener (desktop).
         builder.Shell.AddGuide("debugging", LocalText.Of<SampleTexts>(static t => t.DebuggingGuide), "ui.navigate", "{\"page\":\"developer\"}");
     }
 
-    /// <summary>The parameters of <c>ui.popup.open</c> that open the New counter form with its declared defaults.</summary>
+    /// <summary>The parameters of <c>ui.popup.open</c> that open the New counter form with its declared
+    /// defaults.</summary>
     /// <returns>The JSON text.</returns>
     /// <remarks>One home for the app menu entry and the Gallery's File ▸ New counter.</remarks>
     internal static string NewCounterParametersJson()
@@ -208,9 +242,12 @@ public static class SampleApplication
     }
 }
 
-/// <summary>The sample's status field <c>sampleLogFile</c>: the newest log file of the settings folder, which is the file of this run.</summary>
-/// <remarks>Why the newest file: the base writes one file per start and names it by start time and process id, but no command answers
-/// its path; the developer page finds it the same way (<see cref="DeveloperPage.NewestLog"/>). Thread safety: the composition is
+/// <summary>The sample's status field <c>sampleLogFile</c>: the newest log file of the settings folder, which is the
+/// file of this run.</summary>
+/// <remarks>Why the newest file: the base writes one file per start and names it by start time and process id, but no
+/// command answers
+/// its path; the developer page finds it the same way (<see cref="DeveloperPage.NewestLog"/>). Thread safety: the
+/// composition is
 /// published once with <see cref="Volatile"/>; <see cref="Read"/> runs on any thread.
 /// Sync: docs/guides/debugging.md § Steps, A page fails (the field name).</remarks>
 internal sealed class SampleLogFile
@@ -225,7 +262,8 @@ internal sealed class SampleLogFile
     /// <summary>The full path of the newest <c>*.log</c> file in the log folder of the settings folder.</summary>
     /// <returns>The path; empty before the composition exists or while the folder holds no log file (for example with
     /// <c>log.fileEnabled</c> off from the start).</returns>
-    /// <remarks>Cost: one listing of the log folder, which holds at most <c>log.files</c> files of the application.</remarks>
+    /// <remarks>Cost: one listing of the log folder, which holds at most <c>log.files</c> files of the
+    /// application.</remarks>
     public string Read()
     {
         if (Volatile.Read(ref _Composition) is not { } composition)
@@ -243,40 +281,55 @@ internal sealed class SampleLogFile
 internal static class SamplePages
 {
     /// <summary>The counter page.</summary>
-    internal static PageDeclaration Counter { get; } = new("counter", LocalText.Of<SampleTexts>(static t => t.CounterTitle), SampleIcons.FlaskName,
-        MenuPlace.Application, 100, ReachableBeforeAcceptance: false, ParametersType: typeof(CounterPageParameters), SampleOwner.Name);
+    internal static PageDeclaration Counter { get; } = new("counter", LocalText.Of<SampleTexts>(static t => t.CounterTitle),
+        SampleIcons.FlaskName,
+        MenuPlace.Application, 100, ReachableBeforeAcceptance: false, ParametersType: typeof(CounterPageParameters),
+            SampleOwner.Name);
 
-    /// <summary>The rail group of the pages that show the base's lists, components, and agent facts; Counter, the Demo page (and the
+    /// <summary>The rail group of the pages that show the base's lists, components, and agent facts; Counter, the Demo
+    /// page (and the
     /// dashboard) stay above it, ungrouped.</summary>
     internal static LocalText DemoGroup { get; } = LocalText.Of<SampleTexts>(static t => t.DemoGroup);
 
-    /// <summary>The Demo page: messages, jobs, and popups in one page, after Counter and above the Demo group.</summary>
-    /// <remarks>Every icon of the sample's pages is a Lucide name no base page uses and no other sample page uses, so a person tells
-    /// the pages apart in the collapsed rail. Sync: SampleIconsTests (the UI test that reads every rail entry's icon).</remarks>
+    /// <summary>The Demo page: messages, jobs, and popups in one page, after Counter and above the Demo
+    /// group.</summary>
+    /// <remarks>Every icon of the sample's pages is a Lucide name no base page uses and no other sample page uses, so a
+    /// person tells
+    /// the pages apart in the collapsed rail.
+    /// Sync: SampleIconsTests (the UI test that reads every rail entry's icon).
+    /// </remarks>
     internal static PageDeclaration Demo { get; } = new("demo", LocalText.Of<SampleTexts>(static t => t.DemoTitle), "flask-conical",
         MenuPlace.Application, 200, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name);
 
     /// <summary>The lists page, first of the Demo group.</summary>
     internal static PageDeclaration Lists { get; } = new("lists", LocalText.Of<SampleTexts>(static t => t.ListsTitle), "rows-3",
-        MenuPlace.Application, 250, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name, Group: DemoGroup);
+        MenuPlace.Application, 250, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name,
+            Group: DemoGroup);
 
     /// <summary>The Ten lists page.</summary>
-    internal static PageDeclaration TenLists { get; } = new("ten-lists", LocalText.Of<SampleTexts>(static t => t.TenListsTitle), "layout-list",
-        MenuPlace.Application, 260, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name, Group: DemoGroup);
+    internal static PageDeclaration TenLists { get; } = new("ten-lists", LocalText.Of<SampleTexts>(static t => t.TenListsTitle),
+        "layout-list",
+        MenuPlace.Application, 260, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name,
+            Group: DemoGroup);
 
     /// <summary>The Gallery page, after Ten lists.</summary>
-    internal static PageDeclaration Gallery { get; } = new("gallery", LocalText.Of<SampleTexts>(static t => t.GalleryTitle), "layout-grid",
-        MenuPlace.Application, 270, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name, Group: DemoGroup);
+    internal static PageDeclaration Gallery { get; } = new("gallery", LocalText.Of<SampleTexts>(static t => t.GalleryTitle),
+        "layout-grid",
+        MenuPlace.Application, 270, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name,
+            Group: DemoGroup);
 
     /// <summary>The developer page, last of the Demo group.</summary>
-    internal static PageDeclaration Developer { get; } = new("developer", LocalText.Of<SampleTexts>(static t => t.DeveloperTitle), "bug",
-        MenuPlace.Application, 290, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name, Group: DemoGroup);
+    internal static PageDeclaration Developer { get; } = new("developer", LocalText.Of<SampleTexts>(static t => t
+        .DeveloperTitle), "bug",
+        MenuPlace.Application, 290, ReachableBeforeAcceptance: false, ParametersType: null, SampleOwner.Name,
+            Group: DemoGroup);
 }
 
 /// <summary>The sample's settings.</summary>
 internal static class SampleSettings
 {
-    /// <summary>Registers <c>sample.greeting</c>, <c>sample.countOnStart</c>, and <c>sample.counter.startValue</c>.</summary>
+    /// <summary>Registers <c>sample.greeting</c>, <c>sample.countOnStart</c>, and
+    /// <c>sample.counter.startValue</c>.</summary>
     /// <param name="registrar">The registrar of the application scope.</param>
     public static void Register(SettingsRegistrar registrar)
     {
@@ -289,7 +342,8 @@ internal static class SampleSettings
         DeclareStartValue(registrar);
     }
 
-    /// <summary>Declares the fields of the <c>New counter</c> form: <c>sample.counter.name</c> and <c>sample.counter.startValue</c>.
+    /// <summary>Declares the fields of the <c>New counter</c> form: <c>sample.counter.name</c> and
+    /// <c>sample.counter.startValue</c>.
     /// Sync: the properties of <see cref="NewCounterResult"/> (a key's last segment is the property).</summary>
     /// <param name="registrar">The registrar of the form's in-memory manager.</param>
     public static void DeclareNewCounter(SettingsRegistrar registrar)
@@ -299,7 +353,8 @@ internal static class SampleSettings
         DeclareStartValue(registrar);
     }
 
-    /// <summary>Declares <c>sample.counter.startValue</c> (0 to 1,000,000): the form and the application settings share this one
+    /// <summary>Declares <c>sample.counter.startValue</c> (0 to 1,000,000): the form and the application settings share
+    /// this one
     /// declaration, so the Settings page and the form give the same sentence.</summary>
     /// <param name="registrar">The registrar.</param>
     public static void DeclareStartValue(SettingsRegistrar registrar)
@@ -318,7 +373,8 @@ public class SampleTexts : TextSet
     /// <summary>The add button.</summary>
     public virtual string AddOne => "Add one";
 
-    /// <summary>The counter value line (the status item); the German set leaves it untranslated on purpose (the fallback demo).</summary>
+    /// <summary>The counter value line (the status item); the German set leaves it untranslated on purpose (the
+    /// fallback demo).</summary>
     /// <param name="value">The value.</param>
     /// <returns>The text.</returns>
     public virtual string CounterValue(long value) => Invariant($"Counter {value}");
@@ -331,7 +387,8 @@ public class SampleTexts : TextSet
     /// <returns>The text.</returns>
     public virtual string CounterHeading(int instance) => Invariant($"Counter {instance}");
 
-    /// <summary>The UI name of the instance kind <c>counter</c>: the kind a person reads next to an instance's id.</summary>
+    /// <summary>The UI name of the instance kind <c>counter</c>: the kind a person reads next to an instance's
+    /// id.</summary>
     public virtual string CounterKind => "Counter";
 
     /// <summary>A row of the counter list and the header line of its menu.</summary>
@@ -489,7 +546,8 @@ public class SampleTexts : TextSet
     /// <summary>The Info column.</summary>
     public virtual string ColumnInfo => "Info";
 
-    /// <summary>The Description column: a title long enough to be cut at the column's default width, so the list shows a cut column
+    /// <summary>The Description column: a title long enough to be cut at the column's default width, so the list shows
+    /// a cut column
     /// title with its tooltip.</summary>
     public virtual string ColumnDescription => "Description of the frame";
 
@@ -541,7 +599,8 @@ public class SampleTexts : TextSet
     /// <returns>The text.</returns>
     public virtual string StepsOf(int step, int steps) => Invariant($"{step} of {steps}");
 
-    /// <summary>The status text of the demo job <c>sample.job.count</c> after each step (the Jobs page shows it on the job's
+    /// <summary>The status text of the demo job <c>sample.job.count</c> after each step (the Jobs page shows it on the
+    /// job's
     /// entry).</summary>
     /// <param name="done">The steps done, from 1.</param>
     /// <param name="total">The steps in all.</param>
@@ -558,7 +617,8 @@ public class SampleTexts : TextSet
     public virtual string DemoGroup => "Demo";
 
     /// <summary>The title of the Demo page.</summary>
-    /// <remarks>Not <c>Demo</c>: the app menu's submenu Sample ▸ Demo and the rail group Demo already carry that label, and a page
+    /// <remarks>Not <c>Demo</c>: the app menu's submenu Sample ▸ Demo and the rail group Demo already carry that label,
+    /// and a page
     /// title never repeats a menu label (one home per label).</remarks>
     public virtual string DemoTitle => "Demos";
 
@@ -878,7 +938,8 @@ public class SampleTexts : TextSet
     /// <summary>The tooltip of <see cref="CountOnStart"/>.</summary>
     public virtual string CountOnStartTip => "Add one to the counter each time the sample starts";
 
-    /// <summary>The app menu entry four submenu levels deep (Sample ▸ Demo ▸ Level 2 ▸ Level 3 ▸ Level 4); it adds one to the counter.</summary>
+    /// <summary>The app menu entry four submenu levels deep (Sample ▸ Demo ▸ Level 2 ▸ Level 3 ▸ Level 4); it adds one
+    /// to the counter.</summary>
     public virtual string DeepEntry => "Deep entry";
 
     /// <summary>The app menu submenu Sample ▸ Counters, which holds one entry per named counter.</summary>
@@ -930,7 +991,8 @@ public class SampleTexts : TextSet
     public virtual string ResetThisCounterTip => "Reset this counter to 0";
 }
 
-/// <summary>The German texts of the sample. Immutable. <see cref="SampleTexts.CounterValue"/> stays English on purpose.</summary>
+/// <summary>The German texts of the sample. Immutable. <see cref="SampleTexts.CounterValue"/> stays English on
+/// purpose.</summary>
 public class SampleTextsGerman : SampleTexts
 {
     /// <inheritdoc/>

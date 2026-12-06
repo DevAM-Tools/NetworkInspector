@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests.FieldModel;
 
@@ -22,7 +23,8 @@ internal sealed class RandomScriptTests
         ProtocolId id = builder.RegisterProtocol(protocol);
         protocol.RegisterFields(builder, id);
         using Stack stack = builder.Build();
-        Frame frame = Frame.Create(0, Timestamp.FromSecs(1), new byte[1], LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromSecs(1), new byte[1], LinkType.Ethernet, FrameInterfaceId.Invalid,
+            stack.FrameInterfaceRegistry).Value;
         ParseOptions options = new(firstProtocol: id);
         if (!Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure failure))
         {
@@ -76,7 +78,8 @@ internal sealed class RandomScriptTests
             throw new InvalidOperationException("Missing script field value or parent.");
         }
 
-        int parentToken = Array.IndexOf(protocol.Ids, parent.FieldId) >= 0 && parent.Value.Data.TryGetAsU64(out ulong value)
+        int parentToken = Array.IndexOf(protocol.Ids, parent.FieldId) >= 0 && parent.Value.Data.TryGetAsU64(
+            out ulong value)
             ? (int)value
             : 0;
         string? customText = field.CustomText.IsNull

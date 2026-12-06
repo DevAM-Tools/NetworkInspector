@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The Jobs page's code: what an entry shows (<see cref="JobsPage.EntryOf"/> and its parts), the row menu with its states and tooltips, the order, the
+/// <summary>The Jobs page's code: what an entry shows (<see cref="JobsPage.EntryOf"/> and its parts), the row menu with
+/// its states and tooltips, the order, the
 /// copy line, the details' count and rate, and the texts of Clear ended.</summary>
 /// <remarks>Host effect: Contained (in-process values, no browser).</remarks>
 public sealed class JobsPageEntryTests
@@ -24,7 +26,8 @@ public sealed class JobsPageEntryTests
     /// <param name="created">The creation instant, or null for <see cref="_At"/>.</param>
     /// <param name="ended">The end instant of an ended job, or null for <see cref="_At"/> plus one minute.</param>
     /// <returns>The snapshot; started at <see cref="_At"/> unless pending.</returns>
-    internal static JobSnapshot Job(long id, JobState state, JobProgressSnapshot? progress = null, string? instance = null,
+    internal static JobSnapshot Job(long id, JobState state, JobProgressSnapshot? progress = null, string? instance =
+        null,
         string? failure = null, DateTimeOffset? created = null, DateTimeOffset? ended = null)
     {
         bool active = state is JobState.Pending or JobState.Running;
@@ -35,7 +38,8 @@ public sealed class JobsPageEntryTests
             ? null
             : ended ?? _At.AddMinutes(1);
         return new JobSnapshot(new JobId(id), new JobRequest("Count to 3", "Counts.", "sample.count", "Sample", "steps") { Instance = instance },
-            state, JobEndReason.None, created ?? _At, started, end, failure, progress ?? new JobProgressSnapshot(null, null, 0, -1, 0));
+            state, JobEndReason.None, created ?? _At, started, end, failure, progress ?? new JobProgressSnapshot(null,
+                null, 0, -1, 0));
     }
 
     #endregion
@@ -48,7 +52,9 @@ public sealed class JobsPageEntryTests
     /// <summary>The tooltip of Remove in a job's menu, in English. Sync: <c>BaseTexts.JobRemoveTip</c>.</summary>
     private const string _RemoveTip = "Remove this job from the list";
 
-    /// <summary>The tooltip of Details in an entry's menu, in English. Sync: <c>BaseTexts.ShowEntryDetails</c>.</summary>
+    /// <summary>
+    /// The tooltip of Details in an entry's menu, in English. Sync: <c>BaseTexts.ShowEntryDetails</c>.
+    /// </summary>
     private const string _DetailsTip = "Show the details of this entry";
 
     /// <summary>A registry with the English base texts, to resolve the menu's labels and reasons.</summary>
@@ -60,12 +66,14 @@ public sealed class JobsPageEntryTests
         return texts;
     }
 
-    /// <summary>One menu entry as <c>label|command|parameters|reason|tooltip</c> in English (an empty reason for an enabled entry).</summary>
+    /// <summary>One menu entry as <c>label|command|parameters|reason|tooltip</c> in English (an empty reason for an
+    /// enabled entry).</summary>
     /// <param name="texts">The registry.</param>
     /// <param name="entry">The entry.</param>
     /// <returns>The line.</returns>
     private static string _Line(TextRegistry texts, ContextMenuEntry entry) =>
-        string.Join('|', entry.Label.Resolve(texts, "en"), entry.CommandName, entry.ParametersJson, entry.DisabledReason?.Resolve(texts, "en"),
+        string.Join('|', entry.Label.Resolve(texts, "en"), entry.CommandName, entry.ParametersJson, entry.DisabledReason
+            ?.Resolve(texts, "en"),
             entry.Tooltip?.Resolve(texts, "en"));
 
     [Test]
@@ -120,7 +128,8 @@ public sealed class JobsPageEntryTests
     {
         JobSnapshot job = Job(1, JobState.Running);
 
-        await Assert.That(() => JobsPage.RowMenuOf(null!, static () => ValueTask.CompletedTask)).Throws<ArgumentNullException>();
+        await Assert.That(() => JobsPage.RowMenuOf(null!, static () => ValueTask.CompletedTask))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => JobsPage.RowMenuOf(job, null!)).Throws<ArgumentNullException>();
     }
 
@@ -140,7 +149,8 @@ public sealed class JobsPageEntryTests
         await Assert.That(view.Title).IsEqualTo("sample.count · Count to 3");
         await Assert.That(view.Detail).IsEqualTo("Counting 1 of 3");
         await Assert.That(view.Instance).IsEqualTo(new TargetInstanceId("counter", "1"));
-        await Assert.That(view.Facts).IsEquivalentTo([DisplayFormat.Duration(TimeSpan.FromSeconds(5))], CollectionOrdering.Matching);
+        await Assert.That(view.Facts).IsEquivalentTo([DisplayFormat.Duration(TimeSpan.FromSeconds(5))],
+            CollectionOrdering.Matching);
         await Assert.That(view.Progress).IsEqualTo(new EntryProgress(0.33, "33 %"));
         await Assert.That(view.Mark).IsNull();
     }
@@ -155,7 +165,8 @@ public sealed class JobsPageEntryTests
         await Assert.That(view.Tone).IsEqualTo(EntryTone.Failed);
         await Assert.That(view.StateWord).IsEqualTo("failed");
         await Assert.That(view.Detail).IsEqualTo("IOException: disk full");
-        await Assert.That(view.Facts).IsEquivalentTo([DisplayFormat.Duration(TimeSpan.FromMinutes(1))], CollectionOrdering.Matching);
+        await Assert.That(view.Facts).IsEquivalentTo([DisplayFormat.Duration(TimeSpan.FromMinutes(1))],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -325,7 +336,8 @@ public sealed class JobsPageEntryTests
 
         Array.Sort(jobs, JobsPage.CompareOrder);
 
-        await Assert.That(jobs.Select(static job => job.Id.Value)).IsEquivalentTo([3L, 4L, 2L, 1L], CollectionOrdering.Matching);
+        await Assert.That(jobs.Select(static job => job.Id.Value)).IsEquivalentTo([3L, 4L, 2L, 1L], CollectionOrdering
+            .Matching);
     }
 
     [Test]
@@ -337,8 +349,10 @@ public sealed class JobsPageEntryTests
         Array.Sort(active, JobsPage.CompareOrder);
         Array.Sort(ended, JobsPage.CompareOrder);
 
-        await Assert.That(active.Select(static job => job.Id.Value)).IsEquivalentTo([5L, 6L], CollectionOrdering.Matching);
-        await Assert.That(ended.Select(static job => job.Id.Value)).IsEquivalentTo([8L, 7L], CollectionOrdering.Matching);
+        await Assert.That(active.Select(static job => job.Id.Value)).IsEquivalentTo([5L, 6L], CollectionOrdering
+            .Matching);
+        await Assert.That(ended.Select(static job => job.Id.Value)).IsEquivalentTo([8L, 7L], CollectionOrdering
+            .Matching);
         await Assert.That(JobsPage.CompareOrder(active[0], active[0])).IsEqualTo(0);
     }
 
@@ -411,7 +425,8 @@ public sealed class JobsPageEntryTests
     #endregion
 }
 
-/// <summary>The narrowing of the Jobs page: the bar's state as a narrowing (<see cref="JobsPage.NarrowingOf"/>, <see cref="JobNarrowing"/>),
+/// <summary>The narrowing of the Jobs page: the bar's state as a narrowing (<see cref="JobsPage.NarrowingOf"/>,
+/// <see cref="JobNarrowing"/>),
 /// the chip counts (<see cref="JobsPage.CountsOf"/>), and the chip groups (<see cref="JobsPage.FacetsOf"/>).</summary>
 /// <remarks>Host effect: Contained (in-process values, no browser).</remarks>
 public sealed class JobsPageNarrowTests
@@ -456,7 +471,8 @@ public sealed class JobsPageNarrowTests
     /// <param name="status">The status text, or null.</param>
     /// <param name="failure">The failure reason, or null.</param>
     /// <returns>The snapshot.</returns>
-    private static JobSnapshot _Job(long id, JobState state, string? instance = null, string name = "Count", string? status = null,
+    private static JobSnapshot _Job(long id, JobState state, string? instance = null, string name = "Count", string? status =
+        null,
         string? failure = null) =>
         JobsPageEntryTests.Job(id, state, new JobProgressSnapshot(status, null, 0, -1, 0), instance, failure) with
         {

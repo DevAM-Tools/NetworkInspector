@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs;
 
 /// <summary>
-/// The id of a job within one <see cref="JobManager"/>: 1 for the first job, then counting up; never reused within the manager.
+/// The id of a job within one <see cref="JobManager"/>: 1 for the first job, then counting up; never reused within the
+/// manager.
 /// </summary>
 /// <param name="Value">The number; at least 1 for an id the manager issued.</param>
 public readonly record struct JobId(long Value) : IComparable<JobId>

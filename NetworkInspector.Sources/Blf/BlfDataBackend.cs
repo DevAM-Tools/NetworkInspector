@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf;
 
@@ -81,7 +82,8 @@ internal sealed class BlfDataBackend : IDisposable
     internal static BlfDataBackend FromMemory(byte[] data) => new(data);
 
     /// <summary>
-    /// Creates a memory-mapped backend for the given file (one read-only view). A zero-length file cannot be mapped, so it
+    /// Creates a memory-mapped backend for the given file (one read-only view). A zero-length file cannot be mapped, so
+    /// it
     /// gets an empty in-memory backend: the header check then reports it exactly like a preloaded empty file.
     /// </summary>
     /// <param name="guard">Open capture file.</param>
@@ -154,8 +156,10 @@ internal sealed class BlfDataBackend : IDisposable
 
     /// <summary>
     /// Starts one sequential step (<see cref="BlfSource"/>.NextFrame) that reads through <see cref="GetSpan"/> without
-    /// the lifetime lock: the mapped backend takes a reference on its view, so a concurrent <see cref="Dispose"/> defers
-    /// the unmap until <see cref="ReleaseScanLease"/>. In-memory data needs no lease (always true). False means disposal
+    /// the lifetime lock: the mapped backend takes a reference on its view, so a concurrent <see cref="Dispose"/>
+    /// defers
+    /// the unmap until <see cref="ReleaseScanLease"/>. In-memory data needs no lease (always true). False means
+    /// disposal
     /// started: read nothing. Every true result needs exactly one <see cref="ReleaseScanLease"/>.
     /// </summary>
     internal bool TryAcquireScanLease() => _MmapPool is null || _MmapPool.TryAcquireScanLease();

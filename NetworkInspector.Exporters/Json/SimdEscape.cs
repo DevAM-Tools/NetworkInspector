@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Json;
 
@@ -132,7 +133,8 @@ internal static class SimdEscape
     /// <summary>
     /// Processes 16 bytes at a time using 128-bit vectors.
     /// Same algorithm as <see cref="_EscapeVector256"/> but with half the width: it serves hardware without 256-bit
-    /// vectors (SSE2, AdvSimd) and inputs of 16 to 31 bytes. See the 256-bit variant for the reasoning behind each step.
+    /// vectors (SSE2, AdvSimd) and inputs of 16 to 31 bytes. See the 256-bit variant for the reasoning behind each
+    /// step.
     /// </summary>
     /// <param name="buffer">The buffer to append escaped bytes to.</param>
     /// <param name="input">UTF-8 encoded input bytes; at least 16 bytes.</param>

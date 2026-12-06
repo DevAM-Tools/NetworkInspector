@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -19,7 +20,8 @@ internal sealed class IcmpBasicTests
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ip = new(new IPv4Address(0xC0A80101), new IPv4Address(0xC0A80102));
-        return FrameStack.Start(eth).Then(ip).Then(new IcmpV4Layer(type, code, secondWord)).CreateWithFixedValues().EmitFrame(payload);
+        return FrameStack.Start(eth).Then(ip).Then(new IcmpV4Layer(type, code, secondWord)).CreateWithFixedValues()
+            .EmitFrame(payload);
     }
 
     /// <summary>Builds an echo request or reply with the given identifier, sequence number and payload.</summary>
@@ -130,7 +132,8 @@ internal sealed class IcmpBasicTests
         // cannot be the right sum for this message, so the corrupted frame must be reported bad.
         BinaryPrimitives.WriteUInt16BigEndian(bad.AsSpan(14 + 20 + 2, 2), 0xFFFF);
 
-        (Stack stack, Packet goodPacket) = ProtocolTestHelper.BuildAndParse(good, static s => s.PreloadValue("icmp.verify_checksum", SettingValue.Bool(true)));
+        (Stack stack, Packet goodPacket) = ProtocolTestHelper.BuildAndParse(good, static s => s.PreloadValue("icmp.verify_checksum",
+            SettingValue.Bool(true)));
         using (stack)
         {
             Packet badPacket = ProtocolTestHelper.ParseFrame(stack, bad, packetIndex: 1, Timestamp.FromMillis(1));
@@ -157,20 +160,23 @@ internal sealed class IcmpBasicTests
     {
         byte[] frame = _BuildEchoFrame(isReply: false, identifier: 1, sequence: 1, [1, 2, 3, 4]);
 
-        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame, ("icmp.verify_checksum", SettingValue.Bool(true))).ConfigureAwait(false);
+        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame, ("icmp.verify_checksum", SettingValue.Bool(true)))
+            .ConfigureAwait(false);
     }
 
     [Test]
     public async Task MessageCutByTheCaptureLengthIsUnverified()
     {
-        // The IPv4 header declares 16 payload bytes more than the frame holds: the capture length cut the message, so the
+        // The IPv4 header declares 16 payload bytes more than the frame holds: the capture length cut the message, so
+        // the
         // sum cannot be checked and the status must not blame the sender.
         byte[] frame = _BuildEchoFrame(isReply: false, identifier: 1, sequence: 1, new byte[32]);
         BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(14 + 2, 2), (ushort)(20 + 8 + 32 + 16));
         byte[] cut = frame[..^16];
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(cut, ("icmp.verify_checksum", SettingValue.Bool(true)));
-        (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(cut, static s => s.PreloadValue("icmp.verify_checksum", SettingValue.Bool(true)));
+        (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(cut, static s => s.PreloadValue("icmp.verify_checksum", SettingValue
+            .Bool(true)));
         using (stack)
         {
             await ProtocolTestHelper.AssertStringField(stack, packet, "icmp.checksum.status", "[Unverified]");
@@ -184,7 +190,8 @@ internal sealed class IcmpBasicTests
         byte[] frame = _BuildEchoFrame(isReply: false, identifier: 1, sequence: 1, [1, 2, 3, 4]);
         byte[] padded = [.. frame, .. new byte[10]];
 
-        (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(padded, static s => s.PreloadValue("icmp.verify_checksum", SettingValue.Bool(true)));
+        (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(padded, static s => s.PreloadValue("icmp.verify_checksum",
+            SettingValue.Bool(true)));
         using (stack)
         {
             await ProtocolTestHelper.AssertStringField(stack, packet, "icmp.checksum.status", "[Good]");
@@ -226,7 +233,8 @@ internal sealed class IcmpBasicTests
     [Test]
     public async Task ParameterProblemShowsThePointer()
     {
-        byte[] frame = BuildIcmpFrame(type: 12, code: 0, secondWord: 0x14000000, IcmpHardeningTests.QuotedIpv4Datagram(0x45));
+        byte[] frame = BuildIcmpFrame(type: 12, code: 0, secondWord: 0x14000000, IcmpHardeningTests.QuotedIpv4Datagram(
+            0x45));
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
@@ -241,7 +249,8 @@ internal sealed class IcmpBasicTests
     public async Task TimeExceededWithRfc4884LengthShowsTheLengthInBytes()
     {
         // Byte 5 of the header is the length in 32-bit words: 5 words are 20 bytes.
-        byte[] frame = BuildIcmpFrame(type: 11, code: 0, secondWord: 0x00050000, IcmpHardeningTests.QuotedIpv4Datagram(0x45));
+        byte[] frame = BuildIcmpFrame(type: 11, code: 0, secondWord: 0x00050000, IcmpHardeningTests.QuotedIpv4Datagram(
+            0x45));
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
@@ -270,7 +279,8 @@ internal sealed class IcmpBasicTests
     [Test]
     public async Task RedirectShowsTheGatewayAndTheQuotedHeader()
     {
-        byte[] frame = BuildIcmpFrame(type: 5, code: 1, secondWord: 0x0A000001, IcmpHardeningTests.QuotedIpv4Datagram(0x45));
+        byte[] frame = BuildIcmpFrame(type: 5, code: 1, secondWord: 0x0A000001, IcmpHardeningTests.QuotedIpv4Datagram(
+            0x45));
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
@@ -323,7 +333,8 @@ internal sealed class IcmpBasicTests
     [Test]
     public async Task ATimestampMessageCutInsideTheSecondTimestampStopsAtTheLastCompleteOneAndKeepsTheRestAsData()
     {
-        // Originate is complete, receive has two of four bytes: the partial value is not shown, its bytes stay visible as data.
+        // Originate is complete, receive has two of four bytes: the partial value is not shown, its bytes stay visible
+        // as data.
         byte[] frame = BuildIcmpFrame(type: 13, code: 0, secondWord: 0, [0, 0, 0, 7, 0xAA, 0xBB]);
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
@@ -371,7 +382,8 @@ internal sealed class IcmpBasicTests
     [Test]
     public async Task ARouterAdvertisementShowsTheCountTheEntrySizeTheLifetimeAndEveryEntry()
     {
-        // Two entries of two words: 10.0.0.1 with preference 0 and 10.0.0.2 with preference -1 (0xFFFFFFFF), lifetime 1800 s.
+        // Two entries of two words: 10.0.0.1 with preference 0 and 10.0.0.2 with preference -1 (0xFFFFFFFF), lifetime
+        // 1800 s.
         byte[] entries = [10, 0, 0, 1, 0, 0, 0, 0, 10, 0, 0, 2, 0xFF, 0xFF, 0xFF, 0xFF];
         byte[] frame = BuildIcmpFrame(type: 9, code: 0, secondWord: 0x02020708, entries);
 
@@ -392,7 +404,8 @@ internal sealed class IcmpBasicTests
     [Test]
     public async Task ARouterAdvertisementWithMoreEntriesAnnouncedThanPresentShowsOnlyTheCompleteOnes()
     {
-        // The count says 3, one whole entry and four more bytes are present: the entry is shown, the four bytes stay as data.
+        // The count says 3, one whole entry and four more bytes are present: the entry is shown, the four bytes stay as
+        // data.
         byte[] frame = BuildIcmpFrame(type: 9, code: 0, secondWord: 0x03020708, [10, 0, 0, 1, 0, 0, 0, 5, 10, 0, 0, 2]);
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
@@ -409,7 +422,8 @@ internal sealed class IcmpBasicTests
     [Test]
     public async Task ARouterAdvertisementWithAnotherEntrySizeLeavesTheEntriesAsData()
     {
-        byte[] frame = BuildIcmpFrame(type: 9, code: 0, secondWord: 0x01030708, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        byte[] frame = BuildIcmpFrame(type: 9, code: 0, secondWord: 0x01030708, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+            12]);
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
@@ -417,7 +431,8 @@ internal sealed class IcmpBasicTests
         {
             await ProtocolTestHelper.AssertU64Field(stack, packet, "icmp.addr_entry_size", 3).ConfigureAwait(false);
             await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, "icmp.router_address").ConfigureAwait(false);
-            await ProtocolTestHelper.AssertBytesField(stack, packet, "icmp.data", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).ConfigureAwait(false);
+            await ProtocolTestHelper.AssertBytesField(stack, packet, "icmp.data", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+                .ConfigureAwait(false);
         }
     }
 
@@ -528,7 +543,8 @@ internal sealed class IcmpBasicTests
         using (stack)
         {
             await ProtocolTestHelper.AssertDisplayText(stack, packet, "icmp", "Internet Control Message Protocol, Echo (ping) request (8)");
-            await Assert.That(ReferenceEquals(DisplayTables.GetIcmpContainerTitle(8), DisplayTables.GetIcmpContainerTitle(8))).IsTrue();
+            await Assert.That(ReferenceEquals(DisplayTables.GetIcmpContainerTitle(8), DisplayTables
+                .GetIcmpContainerTitle(8))).IsTrue();
         }
     }
 
@@ -561,7 +577,8 @@ internal sealed class IcmpBasicTests
 
     [Test]
     public async Task ByteCountTextInsideTheTableIsAShared​String() =>
-        await Assert.That(ReferenceEquals(DisplayTables.GetByteCountDisplayText(64), DisplayTables.GetByteCountDisplayText(64))).IsTrue();
+        await Assert.That(ReferenceEquals(DisplayTables.GetByteCountDisplayText(64), DisplayTables
+            .GetByteCountDisplayText(64))).IsTrue();
 
     #endregion
 
@@ -608,7 +625,8 @@ internal sealed class IcmpBasicTests
         using Stack stack = ProtocolTestHelper.BuildStack();
         NetworkInspector.Core.Index.PacketIndex index = new(stack);
         Frame parsedFrame = Frame.Create(
-            0, Timestamp.FromSecs(0), frame, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), frame, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry)
+                .Value;
         ParseOptions options = new(index: index);
         bool parsed = Packet.TryParse(0, stack, parsedFrame, in options, out Packet? packet, out _);
 

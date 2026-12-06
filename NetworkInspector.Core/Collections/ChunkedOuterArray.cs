@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Collections;
 
@@ -39,7 +40,8 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
     #region Configuration and state
 
     /// <summary>
-    /// Smallest allowed chunk shift (16 slots per chunk). The allowed range is 4 to 20, i.e. 16 to 1 048 576 slots per chunk.
+    /// Smallest allowed chunk shift (16 slots per chunk). The allowed range is 4 to 20, i.e. 16 to 1 048 576 slots per
+    /// chunk.
     /// Constant, not configurable: these are fixed limits of this type (a caller tunes the shift, not the limits); the
     /// constructor rejects anything outside.
     /// </summary>
@@ -60,7 +62,8 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
     /// </summary>
     private volatile TChunk?[] _Chunks;
 
-    /// <summary>Single-allocator gate: 1 while an allocating call or <see cref="Clear"/> runs. A misuse detector, not a lock.</summary>
+    /// <summary>Single-allocator gate: 1 while an allocating call or <see cref="Clear"/> runs. A misuse detector, not a
+    /// lock.</summary>
     private volatile int _AllocationGate;
 
     /// <summary>
@@ -103,13 +106,16 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
     /// Splits a dense index into outer chunk index and inner slot index with one shift and one mask (the chunk size is
     /// a power of two, which is why no division is needed).
     /// </summary>
-    /// <param name="index">Non-negative dense index; not validated (hot path, callers check the index range first).</param>
+    /// <param name="index">Non-negative dense index; not validated (hot path, callers check the index range
+    /// first).</param>
     /// <returns>The outer chunk index and the slot index inside that chunk.</returns>
     public (int ChunkIndex, int SlotIndex) DecomposeIndex(int index) =>
         (index >> ChunkShift, index & ChunkMask);
 
-    /// <summary>Returns the inner chunk at <paramref name="chunkIndex"/>, or <see langword="null"/> when unallocated.</summary>
-    /// <param name="chunkIndex">Outer index; a negative or beyond-the-current-array value is simply "unallocated".</param>
+    /// <summary>Returns the inner chunk at <paramref name="chunkIndex"/>, or <see langword="null"/> when
+    /// unallocated.</summary>
+    /// <param name="chunkIndex">Outer index; a negative or beyond-the-current-array value is simply
+    /// "unallocated".</param>
     /// <returns>The installed chunk, or <see langword="null"/>.</returns>
     public TChunk? GetChunk(int chunkIndex)
     {
@@ -130,7 +136,8 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
     /// <paramref name="factory"/> when absent.
     /// </summary>
     /// <param name="chunkIndex">Outer index of the chunk.</param>
-    /// <param name="factory">Creates a new chunk; called at most once per call and only when the chunk is absent.</param>
+    /// <param name="factory">Creates a new chunk; called at most once per call and only when the chunk is
+    /// absent.</param>
     /// <remarks>
     /// An installed chunk is returned without calling the factory and without touching the allocation gate; this is
     /// the per-item path of the stores and may run on any thread. Otherwise the call allocates: it takes the gate,
@@ -166,7 +173,8 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
     }
 
     /// <summary>Drops all chunk references.</summary>
-    /// <exception cref="InvalidOperationException">An allocating <see cref="GetOrAllocateChunk"/> call runs at the same time.</exception>
+    /// <exception cref="InvalidOperationException">An allocating <see cref="GetOrAllocateChunk"/> call runs at the same
+    /// time.</exception>
     public void Clear()
     {
         _EnterAllocationGate();
@@ -191,7 +199,8 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
     /// <param name="chunkIndex">Outer index of the chunk; already range-checked by the caller.</param>
     /// <param name="factory">Creates the chunk.</param>
     /// <returns>The chunk now installed at <paramref name="chunkIndex"/>.</returns>
-    /// <exception cref="InvalidOperationException">Another allocating call or <see cref="Clear"/> runs at the same time.</exception>
+    /// <exception cref="InvalidOperationException">Another allocating call or <see cref="Clear"/> runs at the same
+    /// time.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private TChunk _AllocateChunk(int chunkIndex, Func<TChunk> factory)
     {
@@ -225,7 +234,8 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
 
     /// <summary>
     /// Copies <paramref name="chunks"/> into an outer array long enough for <paramref name="chunkIndex"/> (at least
-    /// doubled, at most <see cref="_MaxOuterChunks"/>) and publishes it. Caller holds the allocation gate, so no install
+    /// doubled, at most <see cref="_MaxOuterChunks"/>) and publishes it. Caller holds the allocation gate, so no
+    /// install
     /// can land in <paramref name="chunks"/> between the copy and the publish.
     /// </summary>
     /// <param name="chunks">The live outer array.</param>
@@ -259,7 +269,8 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
         }
     }
 
-    /// <summary>Throws the misuse error of the allocation gate; kept out of line so the inlined gate check stays small.</summary>
+    /// <summary>Throws the misuse error of the allocation gate; kept out of line so the inlined gate check stays
+    /// small.</summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -267,7 +278,8 @@ public sealed class ChunkedOuterArray<TChunk> where TChunk : class
         throw new InvalidOperationException(
             "Concurrent allocation is not supported: allocating GetOrAllocateChunk calls and Clear must not overlap.");
 
-    /// <summary>Throws the range error of <see cref="GetOrAllocateChunk"/>; kept out of line like the other throw helper.</summary>
+    /// <summary>Throws the range error of <see cref="GetOrAllocateChunk"/>; kept out of line like the other throw
+    /// helper.</summary>
     /// <param name="chunkIndex">The rejected chunk index.</param>
     /// <exception cref="ArgumentOutOfRangeException">Always; the message names the valid range.</exception>
     [DoesNotReturn]

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
-/// <summary>A running sample as a journey uses it, whether it runs as a process (<see cref="RunningSample"/>) or in the test process
+/// <summary>A running sample as a journey uses it, whether it runs as a process (<see cref="RunningSample"/>) or in the
+/// test process
 /// (the UI tests' <c>UiSample</c>): its addresses, its folder, its output, and its REST calls.</summary>
-/// <remarks>Names no type of a NetworkInspector assembly, so the UI test project compiles it in too. Implementations are not
+/// <remarks>Names no type of a NetworkInspector assembly, so the UI test project compiles it in too. Implementations
+/// are not
 /// thread-safe as a whole; one per test.</remarks>
 internal interface ISampleRun : IAsyncDisposable
 {
@@ -40,14 +43,16 @@ internal interface ISampleRun : IAsyncDisposable
     /// <returns>A task.</returns>
     Task AcceptLicensesAsync();
 
-    /// <summary>POSTs <paramref name="json"/> to <c>/api/commands/{name}?{query}</c>; returns the answer body.</summary>
+    /// <summary>POSTs <paramref name="json"/> to <c>/api/commands/{name}?{query}</c>; returns the answer
+    /// body.</summary>
     /// <param name="name">The command.</param>
     /// <param name="json">The parameters.</param>
     /// <param name="query">The query, or null.</param>
     /// <returns>The answer.</returns>
     Task<JsonDocument> PostCommandAsync(string name, string json, string? query = null);
 
-    /// <summary>Runs <c>settings.set</c> and <c>settings.apply</c> of one key; throws with the answer when either is refused.</summary>
+    /// <summary>Runs <c>settings.set</c> and <c>settings.apply</c> of one key; throws with the answer when either is
+    /// refused.</summary>
     /// <param name="key">The key.</param>
     /// <param name="value">The value text.</param>
     /// <param name="scope"><c>profile</c> or <c>application</c>.</param>

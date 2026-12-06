@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
@@ -149,7 +150,8 @@ public sealed class EditorsTests : JourneyTest
         await browser.Locator("[data-test=file-path]").PressAsync("Tab");
         await browser.Locator("[data-test=file-choose]").ClickAsync();
         await Assertions.Expect(paths.Locator(".ni-list-editor-row")).ToHaveCountAsync(1);
-        // The shell lifts inert from the page area with its next coalesced refresh (at most 100 ms) after the page popup closed.
+        // The shell lifts inert from the page area with its next coalesced refresh (at most 100 ms) after the page
+        // popup closed.
         _ = await Page.WaitForFunctionAsync("() => !document.querySelector('.ni-page-area').inert");
         await paths.Locator(".ni-list-editor-add input").FillAsync(folderB);
         await paths.Locator(".ni-list-editor-add input").PressAsync("Enter");
@@ -168,7 +170,8 @@ public sealed class EditorsTests : JourneyTest
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(textType).IsEqualTo("text");
         await Assert.That(entries).IsEqualTo(2);
-        await Assert.That(row.GetProperty("valueText").GetString()).IsEqualTo(JsonSerializer.Serialize(new[] { folderA, folderB }));
+        await Assert.That(row.GetProperty("valueText").GetString()).IsEqualTo(JsonSerializer.Serialize(new[] { folderA,
+            folderB }));
     }
 }
 
@@ -230,7 +233,8 @@ public sealed class ScopeTabsTests : JourneyTest
         page.EvaluateAsync<string[]>("() => [...document.querySelectorAll('.ni-tab')].map((tab) => tab.dataset.scope)");
 }
 
-/// <summary>A second declaration of a key fails its plugin naming both owners; plugin settings sit in the plugin's group.</summary>
+/// <summary>A second declaration of a key fails its plugin naming both owners; plugin settings sit in the plugin's
+/// group.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample with test plugins.
 public sealed class DeclaredSettingsTests : JourneyTest
 {

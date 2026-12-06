@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// <c>ni plugins list [--json]</c>: the plugins of this run (built-in and from <c>plugins.paths</c>) with their state, path,
-/// license, load time, and what they contribute, preceded by the pre-scan summary. Text goes to the output writer as lines;
-/// <c>--json</c> writes one indented JSON document. The plugins are really loaded and started (the command opens the same session as
-/// <c>convert</c> and <c>export</c>), so the state column shows what a run would get, including plugins that failed to start.
-/// The list is the result of the command and goes to the output writer; load problems go to the error writer through the session.
+/// <c>ni plugins list [--json]</c>: the plugins of this run (built-in and from <c>plugins.paths</c>) with their state,
+/// path,
+/// license, load time, and what they contribute, preceded by the pre-scan summary. Text goes to the output writer as
+/// lines;
+/// <c>--json</c> writes one indented JSON document. The plugins are really loaded and started (the command opens the
+/// same session as
+/// <c>convert</c> and <c>export</c>), so the state column shows what a run would get, including plugins that failed to
+/// start.
+/// The list is the result of the command and goes to the output writer; load problems go to the error writer through
+/// the session.
 /// Stateless; thread-safe.
 /// </summary>
 internal static class PluginsCommand
@@ -58,7 +64,8 @@ internal static class PluginsCommand
             return (int)ExitCode.ArgumentError;
         }
 
-        // Options after "list": the settings options, --json, or help. Anything else is refused with exit code 1 (an unknown
+        // Options after "list": the settings options, --json, or help. Anything else is refused with exit code 1 (an
+        // unknown
         // option is never ignored).
         bool json = false;
         CliSettingsOptionsBuilder settings = new();
@@ -84,12 +91,14 @@ internal static class PluginsCommand
             throw new ArgumentException(Invariant($"Unknown option '{args[i]}' for 'plugins list'."));
         }
 
-        // Open the session (settings, plugin load, plugin start) under two-stage stop handling and print the report it holds.
+        // Open the session (settings, plugin load, plugin start) under two-stage stop handling and print the report it
+        // holds.
         CliSettingsOptions builtSettings = settings.Build();
         return await CliCommandSupport.RunWithStopAsync(io, async stop =>
         {
             stop.SetStep("starting plugins");
-            (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(builtSettings, io, stop.InputStopToken)
+            (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(builtSettings, io, stop
+                .InputStopToken)
                 .ConfigureAwait(false);
             if (session is null)
             {
@@ -121,7 +130,8 @@ internal static class PluginsCommand
     }
 
     /// <summary>
-    /// Writes the summary line and one line per plugin: the columns are separated by two spaces and every free text goes through
+    /// Writes the summary line and one line per plugin: the columns are separated by two spaces and every free text
+    /// goes through
     /// <see cref="Cell"/> so that a plugin line stays one line. Numbers use the invariant culture.
     /// </summary>
     /// <param name="report">The load report of the session.</param>
@@ -137,15 +147,19 @@ internal static class PluginsCommand
             PluginIdentity identity = record.Identity;
             string kinds = string.Join(',', identity.Kinds);
             output.WriteLine(
-                Invariant($"{Cell(identity.Name)}  {Cell(identity.Version)}  {Cell(identity.RequiresHost)}  {Cell(kinds)}  ") +
-                Invariant($"{record.State}  {Cell(record.Reason)}  ") +
-                Invariant($"{Cell(identity.Path)}  {Cell(_License(record))}  load {record.LoadTime.TotalMilliseconds:0.0} ms  {Cell(_Counts(record))}"));
+                Invariant(
+                    $"{Cell(identity.Name)}  {Cell(identity.Version)}  "
+                    + $"{Cell(identity.RequiresHost)}  {Cell(kinds)}  {record.State}  "
+                    + $"{Cell(record.Reason)}  {Cell(identity.Path)}  {Cell(_License(record))}  "
+                    + $"load {record.LoadTime.TotalMilliseconds:0.0} ms  {Cell(_Counts(record))}"));
         }
     }
 
     /// <summary>
-    /// Writes the report as one indented JSON document. Every value is written through the JSON writer, which escapes control
-    /// characters and quotes, so text that a plugin controls (name, reason, descriptions) cannot break the document. Durations are
+    /// Writes the report as one indented JSON document. Every value is written through the JSON writer, which escapes
+    /// control
+    /// characters and quotes, so text that a plugin controls (name, reason, descriptions) cannot break the document.
+    /// Durations are
     /// rounded to 0.1 ms like in the text form.
     /// </summary>
     /// <param name="report">The load report of the session.</param>
@@ -176,7 +190,8 @@ internal static class PluginsCommand
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>Writes one plugin object: identity, state, dependencies, and the contributions grouped by kind (empty kinds are left out).</summary>
+    /// <summary>Writes one plugin object: identity, state, dependencies, and the contributions grouped by kind (empty
+    /// kinds are left out).</summary>
     /// <param name="writer">The JSON writer positioned inside the <c>plugins</c> array.</param>
     /// <param name="record">The plugin record.</param>
     private static void _WriteRecord(Utf8JsonWriter writer, PluginRecord record)
@@ -244,7 +259,8 @@ internal static class PluginsCommand
         writer.WriteEndObject();
     }
 
-    /// <summary>The plugin's own license: the first inventory entry of kind <see cref="LicenseEntryKind.Plugin"/>.</summary>
+    /// <summary>The plugin's own license: the first inventory entry of kind
+    /// <see cref="LicenseEntryKind.Plugin"/>.</summary>
     /// <param name="record">The plugin record.</param>
     /// <returns>The license name; <c>not stated</c> without an inventory or without an own entry.</returns>
     private static string _License(PluginRecord record)
@@ -260,7 +276,8 @@ internal static class PluginsCommand
         return "not stated";
     }
 
-    /// <summary>The contribution counts: <c>&lt;Kind&gt; &lt;n&gt;</c> joined by <c>, </c>, in the order of <see cref="_KindsInOrder"/>.</summary>
+    /// <summary>The contribution counts: <c>&lt;Kind&gt; &lt;n&gt;</c> joined by <c>, </c>, in the order of
+    /// <see cref="_KindsInOrder"/>.</summary>
     /// <param name="record">The plugin record.</param>
     /// <returns>The counts; empty without contributions.</returns>
     private static string _Counts(PluginRecord record) =>
@@ -268,7 +285,8 @@ internal static class PluginsCommand
             Invariant($"{kind.Name} {record.Contributions.Count(entry => entry.Kind == kind)}")));
 
     /// <summary>
-    /// The kinds a record holds: the Network Inspector kinds in their print order first (the words and order of earlier releases),
+    /// The kinds a record holds: the Network Inspector kinds in their print order first (the words and order of earlier
+    /// releases),
     /// then any other kind name in ordinal order.
     /// </summary>
     /// <param name="record">The plugin record.</param>
@@ -292,8 +310,10 @@ internal static class PluginsCommand
     }
 
     /// <summary>
-    /// The text of one column of a plugin line: a dash for an empty or missing text, so the columns never collapse, and no
-    /// control characters, because the reason of a failed plugin can be a multi-line exception message and the row must stay
+    /// The text of one column of a plugin line: a dash for an empty or missing text, so the columns never collapse, and
+    /// no
+    /// control characters, because the reason of a failed plugin can be a multi-line exception message and the row must
+    /// stay
     /// one line (the JSON form escapes them itself). Internal so that the tests can pin the exact cleaning.
     /// </summary>
     /// <param name="text">The text of the column; may be <see langword="null"/>.</param>

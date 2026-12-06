@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Ids;
 
@@ -14,7 +15,8 @@ namespace NetworkInspector.Sessions.Ids;
 /// <para>Immutable value type; thread safety is not applicable.</para>
 /// </summary>
 /// <param name="value">The raw id; <c>-1</c> or an index in <c>0 … ArrayIndexIdRange.MaxValue</c>.</param>
-/// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative but not <c>-1</c>, or above the maximum index.</exception>
+/// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative but not <c>-1</c>, or above the
+/// maximum index.</exception>
 [StructLayout(LayoutKind.Sequential)]
 [method: MethodImpl(MethodImplOptions.AggressiveInlining)]
 public readonly struct JobId(int value) : IEquatable<JobId>, IComparable<JobId>
@@ -82,7 +84,8 @@ public readonly struct JobId(int value) : IEquatable<JobId>, IComparable<JobId>
     public static bool operator >=(JobId left, JobId right) => left.Value >= right.Value;
 
     /// <summary>
-    /// Constructor guard: lets the <see cref="Invalid"/> sentinel through and rejects every other out-of-range value, so
+    /// Constructor guard: lets the <see cref="Invalid"/> sentinel through and rejects every other out-of-range value,
+    /// so
     /// an id that exists is always either the sentinel or a usable array index. Inlined because it runs on every
     /// construction; the throw path is out of line in <see cref="Core.Ids.ArrayIndexIdRange"/>.
     /// </summary>

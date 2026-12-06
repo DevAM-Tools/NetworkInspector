@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// <c>ni</c> and its plugins on the generic plugin system: the built-ins and the sample are listed with their licenses, and the
+/// <c>ni</c> and its plugins on the generic plugin system: the built-ins and the sample are listed with their licenses,
+/// and the
 /// sample's capture converts and exports byte for byte as the baseline recorded before the plugin system changed.
 /// </summary>
 [Category("Slow")] // Slow by design: runs ni in process four times.
@@ -42,9 +44,11 @@ internal sealed class CliPluginsSameSystemTests
         await Assert.That(convert.Exit).IsEqualTo(0);
         await Assert.That(export.Exit).IsEqualTo(0);
         string expected = Path.Combine(AppContext.BaseDirectory, "Expected", "sample-protocol");
-        await Assert.That(await File.ReadAllBytesAsync(capture)).IsEquivalentTo(await File.ReadAllBytesAsync(Path.Combine(expected, "sample.pcapng")),
+        await Assert.That(await File.ReadAllBytesAsync(capture)).IsEquivalentTo(await File.ReadAllBytesAsync(Path
+            .Combine(expected, "sample.pcapng")),
             CollectionOrdering.Matching);
-        await Assert.That(await File.ReadAllBytesAsync(text)).IsEquivalentTo(await File.ReadAllBytesAsync(Path.Combine(expected, "sample.txt")),
+        await Assert.That(await File.ReadAllBytesAsync(text)).IsEquivalentTo(await File.ReadAllBytesAsync(Path.Combine(
+            expected, "sample.txt")),
             CollectionOrdering.Matching);
     }
 }

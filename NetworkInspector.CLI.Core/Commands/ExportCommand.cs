@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.CLI.Commands;
 /// Parse and export command.
 /// Reads frames from sources, parses them into packets with the full protocol stack, and exports to an analysis format
 /// (CSV, JSON, PBF, text, Parquet, DuckDB, or a plugin's format). Sources and formats come from the plugin registry.
-/// Unlike <see cref="ConvertCommand"/> every frame is parsed, because the exporters write packets. Stateless; each run owns its
+/// Unlike <see cref="ConvertCommand"/> every frame is parsed, because the exporters write packets. Stateless; each run
+/// owns its
 /// sources, listener, and plugin session, and its packet loop is single-threaded.
 /// </summary>
 internal static class ExportCommand
@@ -14,8 +16,10 @@ internal static class ExportCommand
     #region Types
 
     /// <summary>
-    /// The parsed arguments of one run. Units: <c>MaxPackets</c> and <c>SplitCount</c> count packets and <c>ProgressInterval</c>
-    /// is a packet interval (zero disables each); <c>SplitSizeBytes</c> and <c>BlfCacheBudgetBytes</c> are bytes, already
+    /// The parsed arguments of one run. Units: <c>MaxPackets</c> and <c>SplitCount</c> count packets and
+    /// <c>ProgressInterval</c>
+    /// is a packet interval (zero disables each); <c>SplitSizeBytes</c> and <c>BlfCacheBudgetBytes</c> are bytes,
+    /// already
     /// converted from the MiB the user typed (zero disables the split / leaves the BLF default).
     /// </summary>
     private sealed record ExportArguments(
@@ -33,7 +37,8 @@ internal static class ExportCommand
         bool Overwrite,
         bool Verbose = false)
     {
-        /// <summary>Whether parsed packets are streamed to standard output (<c>-o -</c> or omitted <c>-o</c>).</summary>
+        /// <summary>Whether parsed packets are streamed to standard output (<c>-o -</c> or omitted
+        /// <c>-o</c>).</summary>
         internal bool IsStdout => OutputPath == "-";
     }
 
@@ -63,13 +68,20 @@ internal static class ExportCommand
     /// rotating outputs when <paramref name="splitManager"/> requests a split.
     /// </summary>
     /// <remarks>
-    /// Performance: the loop parses every frame into one reused <see cref="Packet"/> (a recycle), which keeps the field storage
-    /// and the packet object out of the allocator for the whole run; a new packet is created only when a recycle is refused.
-    /// The assumption is that a listener is finished with the packet when <c>OnPacket</c> returns (it must copy what it keeps),
-    /// because the next iteration overwrites it in place. The parse follows a <see cref="ParsePlan"/> built from the demands of the
-    /// filter and the exporter, so a tree-free exporter and a tree-free filter share one parse without a field tree. The exporter
-    /// is created before the parse of the first frame (its observer is part of the plan), and an output that received no packet
-    /// is discarded when it ends, so a filter that matches nothing still leaves no file behind. Thread safety: single-threaded;
+    /// Performance: the loop parses every frame into one reused <see cref="Packet"/> (a recycle), which keeps the field
+    /// storage
+    /// and the packet object out of the allocator for the whole run; a new packet is created only when a recycle is
+    /// refused.
+    /// The assumption is that a listener is finished with the packet when <c>OnPacket</c> returns (it must copy what it
+    /// keeps),
+    /// because the next iteration overwrites it in place. The parse follows a <see cref="ParsePlan"/> built from the
+    /// demands of the
+    /// filter and the exporter, so a tree-free exporter and a tree-free filter share one parse without a field tree.
+    /// The exporter
+    /// is created before the parse of the first frame (its observer is part of the plan), and an output that received
+    /// no packet
+    /// is discarded when it ends, so a filter that matches nothing still leaves no file behind. Thread safety:
+    /// single-threaded;
     /// the sources, the filter, the recycled packet, and the listeners are driven from the calling thread only.
     /// </remarks>
     /// <param name="sources">Active, already-started frame sources in round-robin order.</param>
@@ -77,8 +89,10 @@ internal static class ExportCommand
     /// <param name="splitManager">Split policy (size and/or packet count); may disable splitting.</param>
     /// <param name="stack">Protocol stack that owns parsed packets.</param>
     /// <param name="filter">
-    /// Optional run filter (an observer form that judges during a tree-free parse, or the tree form as a fallback). When set,
-    /// packets it rejects consume a packet id (every parsed frame does) but are never handed to the exporter and do not count towards
+    /// Optional run filter (an observer form that judges during a tree-free parse, or the tree form as a fallback).
+    /// When set,
+    /// packets it rejects consume a packet id (every parsed frame does) but are never handed to the exporter and do not
+    /// count towards
     /// <paramref name="maxPackets"/>;
     /// an evaluation failure aborts the loop with an
     /// <see cref="InvalidOperationException"/> because a filter that cannot decide must not
@@ -87,45 +101,60 @@ internal static class ExportCommand
     /// <param name="maxPackets">Stop after this many packets were handed to the exporter (0 = unlimited).</param>
     /// <param name="progressInterval">Print progress every N exported packets to the error writer (0 = silent).</param>
     /// <param name="tolerant">
-    /// When <see langword="true"/>, an exception from reading a frame is reported as a warning and the loop moves on to the next
-    /// source. A source that fails again before it delivered a frame is dropped with a warning that names it, so a source that
-    /// fails on every read cannot keep the loop running forever. It does not cover parse or filter errors, and a failing exporter
+    /// When <see langword="true"/>, an exception from reading a frame is reported as a warning and the loop moves on to
+    /// the next
+    /// source. A source that fails again before it delivered a frame is dropped with a warning that names it, so a
+    /// source that
+    /// fails on every read cannot keep the loop running forever. It does not cover parse or filter errors, and a
+    /// failing exporter
     /// always aborts.
     /// </param>
     /// <param name="error">Receives progress lines and warnings (the error writer of the command).</param>
     /// <param name="planLog">
-    /// Receives the one <c>parse: …</c> line (<c>--verbose</c>) before the first frame is parsed; <see langword="null"/> prints
+    /// Receives the one <c>parse: …</c> line (<c>--verbose</c>) before the first frame is parsed;
+    /// <see langword="null"/> prints
     /// nothing.
     /// </param>
     /// <param name="packetIdCounter">
     /// Monotonic packet-id allocator. Pass 0 for a fresh loop; each frame consumes the current
-    /// value and then increments, so first-parse ids are dense <c>0, 1, 2, …</c>. Ids must be dense and in order because the
+    /// value and then increments, so first-parse ids are dense <c>0, 1, 2, …</c>. Ids must be dense and in order
+    /// because the
     /// stack accepts a first parse of an id only when it does not jump past the next expected one.
     /// </param>
     /// <param name="cancellationToken">
-    /// Cooperative input-stop token: stops reading frames at the earliest boundary while keeping exporter finalization uncancelled
+    /// Cooperative input-stop token: stops reading frames at the earliest boundary while keeping exporter finalization
+    /// uncancelled
     /// so any open output with at least one packet is finalized and published.
     /// </param>
-    /// <param name="outputsWritten">Number of output files, dataset directories, or standard-output streams finalized.</param>
+    /// <param name="outputsWritten">Number of output files, dataset directories, or standard-output streams
+    /// finalized.</param>
     /// <param name="listenerStopped">
-    /// <see langword="true"/> when the loop ended early because a listener returned <see langword="false"/> from <c>OnPacket</c>
-    /// (it unsubscribed itself, for example after an error); the unpublished split is discarded when publishing to disk. The input was not
+    /// <see langword="true"/> when the loop ended early because a listener returned <see langword="false"/> from
+    /// <c>OnPacket</c>
+    /// (it unsubscribed itself, for example after an error); the unpublished split is discarded when publishing to
+    /// disk. The input was not
     /// exported completely. A listener that stops because of a cancellation is not reported here.
     /// </param>
     /// <param name="publication">Publishes completed splits from their staging paths.</param>
-    /// <param name="stdoutTarget">Optional standard-output stream target when <c>-o -</c> or omitted <c>-o</c> is active.</param>
+    /// <param name="stdoutTarget">Optional standard-output stream target when <c>-o -</c> or omitted <c>-o</c> is
+    /// active.</param>
     /// <param name="stop">Optional two-stage stop coordinator tracking shutdown steps and forced abort.</param>
     /// <returns>
-    /// Number of packets handed to the exporter. The loop also ends early, without an exception, when a listener returns
-    /// <see langword="false"/> from <c>OnPacket</c> (it unsubscribed itself); <paramref name="listenerStopped"/> tells the caller,
+    /// Number of packets handed to the exporter. The loop also ends early, without an exception, when a listener
+    /// returns
+    /// <see langword="false"/> from <c>OnPacket</c> (it unsubscribed itself); <paramref name="listenerStopped"/> tells
+    /// the caller,
     /// which reports it as a failure.
     /// </returns>
     /// <exception cref="InvalidOperationException">
-    /// A parse or the filter failed, size splitting is requested for an exporter without byte progress, or an output could not be
+    /// A parse or the filter failed, size splitting is requested for an exporter without byte progress, or an output
+    /// could not be
     /// prepared; the unfinished output was discarded.
     /// </exception>
-    /// <exception cref="CliUsageException"><paramref name="createExporter"/> found an invalid option text; the unfinished output was discarded.</exception>
-    /// <exception cref="OperationCanceledException">A forced second stop signal aborted finalization; the unfinished output was discarded.</exception>
+    /// <exception cref="CliUsageException"><paramref name="createExporter"/> found an invalid option text; the
+    /// unfinished output was discarded.</exception>
+    /// <exception cref="OperationCanceledException">A forced second stop signal aborted finalization; the unfinished
+    /// output was discarded.</exception>
     internal static int RunExportLoop(
         List<IFrameSource> sources,
         Func<string, IPacketListener> createExporter,
@@ -145,7 +174,8 @@ internal static class ExportCommand
         CliStdoutTarget? stdoutTarget = null,
         CliStop? stop = null)
     {
-        // Loop state. exporter and currentPath describe the output that is open right now (and only that one): they are cleared
+        // Loop state. exporter and currentPath describe the output that is open right now (and only that one): they are
+        // cleared
         // as soon as an output is finished, so the cleanup in the catch block can never delete a finished output.
         // recyclePacket is the one packet object that every frame is parsed into (see the remarks).
         int packetCount = 0;
@@ -157,13 +187,16 @@ internal static class ExportCommand
         string? currentPath = null;
         IExportByteProgress? byteProgress = null;
 
-        // The plan of the open output: the filter's demand, the exporter's demand, and a packet-depth demand. It is rebuilt for
+        // The plan of the open output: the filter's demand, the exporter's demand, and a packet-depth demand. It is
+        // rebuilt for
         // every output because each exporter instance brings its own observer.
         ParsePlan? plan = null;
         bool planLogged = false;
 
-        // A rotation is decided after the packet that reached the split threshold (the counters after packet k are the counters
-        // that were checked before packet k + 1) and carried out right before the next frame is parsed, because the next output's
+        // A rotation is decided after the packet that reached the split threshold (the counters after packet k are the
+        // counters
+        // that were checked before packet k + 1) and carried out right before the next frame is parsed, because the
+        // next output's
         // observer must be in the plan of that parse. Nothing is opened when no further frame follows.
         bool rotatePending = false;
 
@@ -172,7 +205,8 @@ internal static class ExportCommand
 
         try
         {
-            // The cancellation token is checked here and not only inside the sources: a source that ignores the token must not
+            // The cancellation token is checked here and not only inside the sources: a source that ignores the token
+            // must not
             // be able to keep the loop running after Ctrl+C.
             while (iterator.HasActive
                 && !cancellationToken.IsCancellationRequested
@@ -219,7 +253,8 @@ internal static class ExportCommand
                     idleLivePolls = 0;
                     if (tolerant)
                     {
-                        // A source that fails again before it delivered a frame cannot move past the problem: it is dropped, so
+                        // A source that fails again before it delivered a frame cannot move past the problem: it is
+                        // dropped, so
                         // that a source which throws on every read cannot keep the run alive forever.
                         bool dropped = iterator.RecordReadFailureAndAdvance();
                         error.WriteLine(dropped
@@ -242,12 +277,16 @@ internal static class ExportCommand
 
                 iterator.RecordFrameRead();
 
-                // The exporter must exist before the parse, because its observer is part of the plan. It is created only when a
-                // frame is there to parse, so an empty input still creates nothing. A rotation decided after the previous packet
-                // happens here, so this frame's fields are staged by the new output's observer and never land in the old output.
+                // The exporter must exist before the parse, because its observer is part of the plan. It is created
+                // only when a
+                // frame is there to parse, so an empty input still creates nothing. A rotation decided after the
+                // previous packet
+                // happens here, so this frame's fields are staged by the new output's observer and never land in the
+                // old output.
                 if (exporter is null || rotatePending)
                 {
-                    // Finish the previous output first (an output without a packet is discarded instead, see _FinishOutput).
+                    // Finish the previous output first (an output without a packet is discarded instead, see
+                    // _FinishOutput).
                     if (exporter is not null)
                     {
                         _FinishOutput(
@@ -262,7 +301,8 @@ internal static class ExportCommand
                             stop);
                     }
 
-                    // currentPath is set only after the factory returned, so a factory that fails leaves nothing to discard here
+                    // currentPath is set only after the factory returned, so a factory that fails leaves nothing to
+                    // discard here
                     // (the factory used by the command removes what its own attempt left behind).
                     string nextPath = stdoutTarget is not null
                         ? "-"
@@ -277,7 +317,8 @@ internal static class ExportCommand
                         ? null
                         : nextPath;
 
-                    // Size splitting reads the exporter's live byte counter; an exporter without one cannot be split by size, which
+                    // Size splitting reads the exporter's live byte counter; an exporter without one cannot be split by
+                    // size, which
                     // is refused here instead of silently never splitting.
                     byteProgress = exporter as IExportByteProgress;
                     if (splitManager.IsSizeSplitting && byteProgress is null)
@@ -298,20 +339,23 @@ internal static class ExportCommand
                     rotatePending = false;
                 }
 
-                // Parse the frame with the plan: one parse for the filter and the exporter, with exactly the depth their demands
+                // Parse the frame with the plan: one parse for the filter and the exporter, with exactly the depth
+                // their demands
                 // need.
                 int idValue = packetIdCounter++;
                 ArrayIndexIdRange.ThrowIfInvalidNextIndex(idValue, "packet");
 
                 PacketId pid = idValue;
-                ParseOptions exportOptions = plan!.Options; // Invariant: the plan is built together with the first exporter.
+                ParseOptions exportOptions = plan!
+                    .Options; // Invariant: the plan is built together with the first exporter.
                 Packet packet;
                 if (recyclePacket is not null
                     && Packet.TryParse(recyclePacket, pid, stack, frame.Value, in exportOptions, out _))
                 {
                     packet = recyclePacket;
                 }
-                else if (!Packet.TryParse(pid, stack, frame.Value, in exportOptions, out Packet? created, out ParseFailure exportFailure))
+                else if (!Packet.TryParse(pid, stack, frame.Value, in exportOptions, out Packet? created,
+                    out ParseFailure exportFailure))
                 {
                     throw new InvalidOperationException(exportFailure.ToString());
                 }
@@ -322,8 +366,10 @@ internal static class ExportCommand
 
                 recyclePacket = packet;
 
-                // A rejected packet consumes the source's turn, so a selective filter does not let one source starve the others.
-                // Its staged fields (a tree-free exporter stages while the packet is parsed) are dropped by the next BeginPacket,
+                // A rejected packet consumes the source's turn, so a selective filter does not let one source starve
+                // the others.
+                // Its staged fields (a tree-free exporter stages while the packet is parsed) are dropped by the next
+                // BeginPacket,
                 // so a rejected packet never reaches an output.
                 if (filter is not null)
                 {
@@ -340,8 +386,10 @@ internal static class ExportCommand
                     }
                 }
 
-                // Hand the packet over. false means the listener unsubscribed itself (for example an exporter in strict mode after
-                // its first recoverable error): the loop ends after this packet and the output is finished normally below.
+                // Hand the packet over. false means the listener unsubscribed itself (for example an exporter in strict
+                // mode after
+                // its first recoverable error): the loop ends after this packet and the output is finished normally
+                // below.
                 stdoutTarget?.Activate();
                 bool continueExport = exporter.OnPacket(packet);
                 stdoutTarget?.AfterRecord();
@@ -353,7 +401,8 @@ internal static class ExportCommand
                     error.WriteLine(Invariant($"Progress: {packetCount} packets exported"));
                 }
 
-                // The split decision for the next frame. The size comes from an in-memory counter of the exporter (no file-system
+                // The split decision for the next frame. The size comes from an in-memory counter of the exporter (no
+                // file-system
                 // probe), which is cheap enough to read for every packet.
                 rotatePending = splitManager.IsSplitting
                     && splitManager.NeedsSplit(byteProgress?.EstimatedOutputBytes ?? 0, filePackets);
@@ -374,11 +423,14 @@ internal static class ExportCommand
 
             stop?.AbortToken.ThrowIfCancellationRequested();
 
-            // Only an exporter that unsubscribed itself in strict mode discards its unpublished staging split; a first stop
-            // signal finishes and publishes the open output whenever at least one packet was written (_FinishOutput discards 0).
+            // Only an exporter that unsubscribed itself in strict mode discards its unpublished staging split; a first
+            // stop
+            // signal finishes and publishes the open output whenever at least one packet was written (_FinishOutput
+            // discards 0).
             if (listenerStopped && publication is not null && exporter is not null)
             {
-                CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput, error);
+                CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput,
+                    error);
                 return packetCount;
             }
 
@@ -412,7 +464,8 @@ internal static class ExportCommand
     }
 
     /// <summary>
-    /// The loop for callers that hold a compiled tree filter and want no plan line: the filter is wrapped in its tree form.
+    /// The loop for callers that hold a compiled tree filter and want no plan line: the filter is wrapped in its tree
+    /// form.
     /// </summary>
     /// <param name="sources">Active, already-started frame sources in round-robin order.</param>
     /// <param name="createExporter">Factory that opens a new file/directory exporter for a path.</param>
@@ -450,7 +503,8 @@ internal static class ExportCommand
         }
 
         return RunExportLoop(
-            sources, createExporter, splitManager, stack, runFilter, maxPackets, progressInterval, tolerant, error, planLog: null,
+            sources, createExporter, splitManager, stack, runFilter, maxPackets, progressInterval, tolerant, error,
+                planLog: null,
             ref packetIdCounter, cancellationToken, out outputsWritten, out listenerStopped);
     }
 
@@ -459,9 +513,12 @@ internal static class ExportCommand
     #region Private Helpers
 
     /// <summary>
-    /// Builds the parse plan for one output: the filter's demand first, then the exporter's (a packet listener that does not state
-    /// one gets a field tree, today's behavior), then a minimal packet-depth demand because the export loop always needs a parsed
-    /// packet object to hand to <c>OnPacket</c>. The plan is rebuilt for every output because each exporter instance brings its
+    /// Builds the parse plan for one output: the filter's demand first, then the exporter's (a packet listener that
+    /// does not state
+    /// one gets a field tree, today's behavior), then a minimal packet-depth demand because the export loop always
+    /// needs a parsed
+    /// packet object to hand to <c>OnPacket</c>. The plan is rebuilt for every output because each exporter instance
+    /// brings its
     /// own observer.
     /// </summary>
     /// <param name="stack">The stack that parses the frames.</param>
@@ -508,9 +565,12 @@ internal static class ExportCommand
     }
 
     /// <summary>
-    /// Finishes the open output, or discards it when it received no packet: an exporter that is created before the first parse
-    /// may end up without packets (every frame filtered out, or a rotation followed only by rejected frames), and such an output
-    /// must not appear (JSON would otherwise write an empty array file, a dataset folder would stay behind, or stdout would emit headers).
+    /// Finishes the open output, or discards it when it received no packet: an exporter that is created before the
+    /// first parse
+    /// may end up without packets (every frame filtered out, or a rotation followed only by rejected frames), and such
+    /// an output
+    /// must not appear (JSON would otherwise write an empty array file, a dataset folder would stay behind, or stdout
+    /// would emit headers).
     /// </summary>
     private static void _FinishOutput(
         ref IPacketListener? exporter,
@@ -547,7 +607,8 @@ internal static class ExportCommand
     }
 
     /// <summary>
-    /// Parses arguments and executes export; throws <see cref="ArgumentException"/> on bad args (the caller maps it to exit
+    /// Parses arguments and executes export; throws <see cref="ArgumentException"/> on bad args (the caller maps it to
+    /// exit
     /// code 1).
     /// </summary>
     /// <param name="args">The arguments after the command name.</param>
@@ -582,9 +643,12 @@ internal static class ExportCommand
         bool overwrite = false;
         bool verbose = false;
 
-        // One pass over the arguments. Settings options are offered first so that they behave the same in every command; a
-        // value-taking option consumes the next argument (GetNextArg advances i). Everything that is not an option is a source
-        // spec, including a mistyped option such as "--outptu": it is then rejected by the source parsing with its own message.
+        // One pass over the arguments. Settings options are offered first so that they behave the same in every
+        // command; a
+        // value-taking option consumes the next argument (GetNextArg advances i). Everything that is not an option is a
+        // source
+        // spec, including a mistyped option such as "--outptu": it is then rejected by the source parsing with its own
+        // message.
         for (int i = 0; i < args.Length; i++)
         {
             if (CliArgumentParsing.ParseSettingsOption(args, ref i, settings))
@@ -641,7 +705,8 @@ internal static class ExportCommand
             }
         }
 
-        // Required parts, checked before anything is opened. Omitting -o or passing "-o -" streams packets to standard output
+        // Required parts, checked before anything is opened. Omitting -o or passing "-o -" streams packets to standard
+        // output
         // (defaulting to text:level=line when -f is omitted) unless file-only options were given.
         if (sourceSpecs.Count == 0)
         {
@@ -660,7 +725,8 @@ internal static class ExportCommand
             ? "-"
             : outputPath!; // Invariant: !isStdout guarantees outputPath is non-empty.
 
-        // MiB to bytes with overflow checks, so a typo such as 99999999999 is a usage error here and not a wrapped negative size.
+        // MiB to bytes with overflow checks, so a typo such as 99999999999 is a usage error here and not a wrapped
+        // negative size.
         int blfCacheBudgetBytes = 0;
         if (blfCacheSize > 0)
         {
@@ -671,14 +737,16 @@ internal static class ExportCommand
         long splitSizeBytes = CliArgumentParsing.MiBToSplitSizeBytes(splitSize, "--split-size");
 
         return await _ExecuteAsync(
-            new ExportArguments(sourceSpecs, effectiveOutputPath, formatSpec, filterExpression, settings.Build(), maxPackets,
+            new ExportArguments(sourceSpecs, effectiveOutputPath, formatSpec, filterExpression, settings.Build(),
+                maxPackets,
                 splitSizeBytes, splitCount, progressInterval, blfCacheBudgetBytes, tolerant, overwrite, verbose),
             io,
             cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Executes the export pipeline inside a plugin session under two-stage stop-signal handling (<see cref="CliStop"/>).
+    /// Executes the export pipeline inside a plugin session under two-stage stop-signal handling
+    /// (<see cref="CliStop"/>).
     /// </summary>
     /// <param name="arguments">The parsed arguments.</param>
     /// <param name="io">Output and error writers.</param>
@@ -763,7 +831,8 @@ internal static class ExportCommand
                 arguments.SplitCount,
                 format.IsDirectoryOutput);
             string firstPath = firstPathManager.NextPath();
-            if (!ExportTargets.TryCheck(firstPath, format.IsDirectoryOutput, arguments.Overwrite, out _, out PluginError? targetError))
+            if (!ExportTargets.TryCheck(firstPath, format.IsDirectoryOutput, arguments.Overwrite, out _,
+                out PluginError? targetError))
             {
                 io.Error.WriteLine("Error: " + CliCommandSupport.TargetText(targetError, firstPath));
                 return (int)ExitCode.ArgumentError;
@@ -788,12 +857,14 @@ internal static class ExportCommand
 
                 if (stop.InputStopToken.IsCancellationRequested && !stop.AbortToken.IsCancellationRequested)
                 {
-                    _WriteSummary(io.Error, packetCount: 0, outputsWritten: 0, format.IsDirectoryOutput, arguments.IsStdout, stopped: true);
+                    _WriteSummary(io.Error, packetCount: 0, outputsWritten: 0, format.IsDirectoryOutput, arguments
+                        .IsStdout, stopped: true);
                     return (int)ExitCode.Success;
                 }
 
                 stop.SetStep("opening sources");
-                int sourceExit = CliCommandSupport.OpenSources(configs, stack, session.StoredLimit, frames, sources, io);
+                int sourceExit = CliCommandSupport.OpenSources(configs, stack, session.StoredLimit, frames, sources,
+                    io);
                 if (sourceExit != (int)ExitCode.Success)
                 {
                     return sourceExit;
@@ -812,7 +883,8 @@ internal static class ExportCommand
     /// <summary>
     /// Runs the export loop and prints the summary on the error writer.
     /// </summary>
-    private static int _RunLoop(ExportArguments arguments, PacketFormatConfig format, List<IFrameSource> sources, Stack stack,
+    private static int _RunLoop(ExportArguments arguments, PacketFormatConfig format, List<IFrameSource> sources,
+        Stack stack,
         Func<string, LimitValue?> storedLimit, CliRunFilter? filter, CliIo io, CliStop stop)
     {
         using CliOutputPublication? publication = arguments.IsStdout
@@ -860,13 +932,15 @@ internal static class ExportCommand
                 return (int)ExitCode.RuntimeError;
             }
 
-            _WriteSummary(io.Error, packetCount, outputsWritten, format.IsDirectoryOutput, arguments.IsStdout, stop.IsStopSignaled);
+            _WriteSummary(io.Error, packetCount, outputsWritten, format.IsDirectoryOutput, arguments.IsStdout, stop
+                .IsStopSignaled);
             CliCommandSupport.WriteLiveLosses(io.Error, sources);
             return (int)ExitCode.Success;
         }
         catch (OperationCanceledException) when (!stop.AbortToken.IsCancellationRequested)
         {
-            _WriteSummary(io.Error, packetCount: 0, outputsWritten: 0, format.IsDirectoryOutput, arguments.IsStdout, stopped: true);
+            _WriteSummary(io.Error, packetCount: 0, outputsWritten: 0, format.IsDirectoryOutput, arguments.IsStdout,
+                stopped: true);
             CliCommandSupport.WriteLiveLosses(io.Error, sources);
             return (int)ExitCode.Success;
         }
@@ -942,7 +1016,8 @@ internal static class ExportCommand
             if (markProblem is not null)
             {
                 (listener as IDisposable)?.Dispose();
-                throw new InvalidOperationException(CliCommandSupport.AbandonTarget(fullPath, isDirectory: true, markProblem));
+                throw new InvalidOperationException(CliCommandSupport.AbandonTarget(fullPath, isDirectory: true,
+                    markProblem));
             }
         }
 
@@ -950,7 +1025,8 @@ internal static class ExportCommand
     }
 
     /// <summary>Creates a stream packet listener writing to <paramref name="stdoutTarget"/>.</summary>
-    private static IPacketListener _CreateStdoutListener(PacketFormatConfig format, CliStdoutTarget stdoutTarget, Stack stack,
+    private static IPacketListener _CreateStdoutListener(PacketFormatConfig format, CliStdoutTarget stdoutTarget,
+        Stack stack,
         Func<string, LimitValue?> storedLimit, CliIo io, CancellationToken token)
     {
         if (!format.TryCreateToStdout(

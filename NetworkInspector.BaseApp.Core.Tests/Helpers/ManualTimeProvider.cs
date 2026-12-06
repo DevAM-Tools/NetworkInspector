@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Helpers;
 
 /// <summary>
-/// A clock that moves only when a test moves it: the wall time and the timestamp advance together, and timers created through
-/// <see cref="CreateTimer"/> fire inside <see cref="Advance"/> when their due time is reached. Thread-safe: the time is read and
+/// A clock that moves only when a test moves it: the wall time and the timestamp advance together, and timers created
+/// through
+/// <see cref="CreateTimer"/> fire inside <see cref="Advance"/> when their due time is reached. Thread-safe: the time is
+/// read and
 /// written with Interlocked, the timer list under a lock; callbacks run on the thread that advances, outside the lock.
 /// </summary>
 internal sealed class ManualTimeProvider : TimeProvider
@@ -55,7 +58,8 @@ internal sealed class ManualTimeProvider : TimeProvider
             ManualTimer? due;
             lock (_Lock)
             {
-                due = _Timers.Where(timer => timer.IsArmed && timer.DueTicks <= now).OrderBy(static timer => timer.DueTicks).FirstOrDefault();
+                due = _Timers.Where(timer => timer.IsArmed && timer.DueTicks <= now).OrderBy(static timer => timer
+                    .DueTicks).FirstOrDefault();
                 due?.Reschedule();
             }
 
@@ -112,7 +116,8 @@ internal sealed class ManualTimeProvider : TimeProvider
             return true;
         }
 
-        /// <summary>Moves the due time to the next period, or disarms a one-shot timer. Called under the clock lock.</summary>
+        /// <summary>Moves the due time to the next period, or disarms a one-shot timer. Called under the clock
+        /// lock.</summary>
         internal void Reschedule()
         {
             DueTicks = _PeriodTicks > 0

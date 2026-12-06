@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SignalMessage;
 
@@ -21,7 +22,8 @@ namespace NetworkInspector.Protocols.SignalMessage;
 /// 0 as the least significant bit and the byte index is <c>StartBit / 8</c>, as in DBC files.
 /// </param>
 /// <param name="BitLength">Number of bits to extract (1–64; 32 or 64 for <see cref="SignalValueType.Float"/>).</param>
-/// <param name="BigEndian"><see langword="true"/> for Motorola (big-endian) order; otherwise Intel (little-endian).</param>
+/// <param name="BigEndian"><see langword="true"/> for Motorola (big-endian) order; otherwise Intel
+/// (little-endian).</param>
 /// <param name="ValueType">How the bit pattern is read as a number (JSON <c>value_type</c>).</param>
 /// <param name="Factor">Linear scaling factor: physical = value × factor + offset.</param>
 /// <param name="Offset">Linear scaling offset.</param>
@@ -37,7 +39,8 @@ namespace NetworkInspector.Protocols.SignalMessage;
 /// <param name="SignalFieldId">Signal field id under the message container.</param>
 /// <param name="RawFieldId">Optional raw child field; <see cref="FieldId.Invalid"/> when disabled.</param>
 /// <param name="EnumFieldId">Optional enum child field; <see cref="FieldId.Invalid"/> when disabled.</param>
-/// <param name="Name">Registered field name (JSON <c>name</c>; optional <c>.raw</c>/<c>.enum</c> suffixes are appended by the protocol).</param>
+/// <param name="Name">Registered field name (JSON <c>name</c>; optional <c>.raw</c>/<c>.enum</c> suffixes are appended
+/// by the protocol).</param>
 /// <param name="UiName">Human-readable signal name for CustomText.</param>
 /// <param name="Unit">Physical unit string (may be empty).</param>
 /// <param name="Enums">Discrete value-name table for this signal, keyed by bit pattern.</param>
@@ -64,7 +67,8 @@ internal readonly record struct SignalInfo(
     string[]? CustomTextByRaw)
 {
     /// <summary>
-    /// Value of <see cref="ResolutionDecimals"/> for a signal without a decimal step: a float signal, or a scaling whose
+    /// Value of <see cref="ResolutionDecimals"/> for a signal without a decimal step: a float signal, or a scaling
+    /// whose
     /// decimals do not end within 15 places (factor 1/3). Its physical value is formatted without rounding to a step.
     /// </summary>
     internal const byte NoResolution = byte.MaxValue;

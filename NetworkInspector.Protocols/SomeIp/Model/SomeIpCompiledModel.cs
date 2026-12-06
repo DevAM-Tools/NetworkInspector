@@ -1,19 +1,26 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp.Model;
 
 /// <summary>
-/// The immutable result of compiling a SOME/IP service description: services, members, types, usage sites, client names and
+/// The immutable result of compiling a SOME/IP service description: services, members, types, usage sites, client names
+/// and
 /// ports. Built once at registration by the compiler and read by every parse thread afterwards.
 /// <para>
-/// Lookups on the parse path are one frozen-dictionary probe for the service and one for the member; the payload decoder walks
-/// the arrays by index. Frozen dictionaries are built once and are faster to read than a regular dictionary at the cost of a
+/// Lookups on the parse path are one frozen-dictionary probe for the service and one for the member; the payload
+/// decoder walks
+/// the arrays by index. Frozen dictionaries are built once and are faster to read than a regular dictionary at the cost
+/// of a
 /// slower build, which is the right trade for a table that is written once and read for every packet.
 /// </para>
 /// <para>
-/// <b>Thread-safety:</b> immutable and safe to share, with one exception that is part of the registration protocol: the field
-/// and group ids of the sites and members are assigned exactly once while the stack is built on a single thread, before any
-/// packet is parsed. Rejected alternative: a second mutable "registration result" structure next to the model, which every
+/// <b>Thread-safety:</b> immutable and safe to share, with one exception that is part of the registration protocol: the
+/// field
+/// and group ids of the sites and members are assigned exactly once while the stack is built on a single thread, before
+/// any
+/// packet is parsed. Rejected alternative: a second mutable "registration result" structure next to the model, which
+/// every
 /// parse would have to consult in addition.
 /// </para>
 /// </summary>
@@ -21,10 +28,12 @@ public sealed class SomeIpCompiledModel
 {
     #region Fields
 
-    /// <summary>Key of a (service id, major version) pair: <c>serviceId &lt;&lt; 8 | major</c>, which fits an unsigned 24-bit value.</summary>
+    /// <summary>Key of a (service id, major version) pair: <c>serviceId &lt;&lt; 8 | major</c>, which fits an unsigned
+    /// 24-bit value.</summary>
     private readonly FrozenDictionary<uint, int> _ServiceByKey;
 
-    /// <summary>Service id to the first service with that id, for name resolution when the version has no definition.</summary>
+    /// <summary>Service id to the first service with that id, for name resolution when the version has no
+    /// definition.</summary>
     private readonly FrozenDictionary<ushort, int> _FirstServiceById;
 
     /// <summary>Client id to display name.</summary>
@@ -67,7 +76,8 @@ public sealed class SomeIpCompiledModel
         DtlsPorts = dtlsPorts;
         _ClientNames = clients.ToFrozenDictionary();
 
-        // The first definition of a (service, major) pair wins; the compiler already removed duplicates with a warning, so the
+        // The first definition of a (service, major) pair wins; the compiler already removed duplicates with a warning,
+        // so the
         // key is unique here. The id-only table keeps the first version in file order for the name fallback.
         Dictionary<uint, int> byKey = new(services.Length);
         Dictionary<ushort, int> firstById = new(services.Length);
@@ -85,7 +95,8 @@ public sealed class SomeIpCompiledModel
 
     #region Properties
 
-    /// <summary>A model without services, types, names or ports: the state of a stack without a configuration.</summary>
+    /// <summary>A model without services, types, names or ports: the state of a stack without a
+    /// configuration.</summary>
     public static SomeIpCompiledModel Empty { get; } = new();
 
     /// <summary>The services (one entry per service id and major version).</summary>

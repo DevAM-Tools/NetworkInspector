@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -19,7 +20,8 @@ internal sealed class LlcLayerTests
         await Assert.That(layer.HeaderSize).IsEqualTo(3);
     }
 
-    /// <summary>A SNAP layer from <see cref="LlcLayer.CreateSnap"/> reports an 8-byte header (LLC + OUI + EtherType).</summary>
+    /// <summary>A SNAP layer from <see cref="LlcLayer.CreateSnap"/> reports an 8-byte header (LLC + OUI +
+    /// EtherType).</summary>
     [Test]
     public async Task HeaderSizeSnapLlcIs8()
     {
@@ -64,7 +66,8 @@ internal sealed class LlcLayerTests
 
     #region SNAP LLC header layout
 
-    /// <summary>A SNAP header writes <see cref="LlcLayer.SnapSap"/> as DSAP and SSAP and <see cref="LlcLayer.SnapControl"/> as Control.</summary>
+    /// <summary>A SNAP header writes <see cref="LlcLayer.SnapSap"/> as DSAP and SSAP and
+    /// <see cref="LlcLayer.SnapControl"/> as Control.</summary>
     [Test]
     public async Task WriteHeaderSnapLlcDsapAndSsapAreSnapSap()
     {
@@ -95,7 +98,8 @@ internal sealed class LlcLayerTests
         await Assert.That(buf[5]).IsEqualTo((byte)0x2C).Because("OUI byte 2 at offset 5");
     }
 
-    /// <summary>An OUI with a bit above bit 23 throws <see cref="ArgumentOutOfRangeException"/> naming <c>oui</c> instead of masking it.</summary>
+    /// <summary>An OUI with a bit above bit 23 throws <see cref="ArgumentOutOfRangeException"/> naming <c>oui</c>
+    /// instead of masking it.</summary>
     [Test]
     public async Task CreateSnapOuiAbove24BitsThrowsNamingOui()
     {
@@ -141,7 +145,8 @@ internal sealed class LlcLayerTests
 
     #region EtherType patching
 
-    /// <summary>With an auto EtherType, <c>PatchNextProtocol</c> on a SNAP layer writes the inner value into bytes 6–7.</summary>
+    /// <summary>With an auto EtherType, <c>PatchNextProtocol</c> on a SNAP layer writes the inner value into bytes
+    /// 6–7.</summary>
     [Test]
     public async Task PatchNextProtocolSnapAutoEtherTypePatchesOffset6InFrame()
     {
@@ -172,7 +177,8 @@ internal sealed class LlcLayerTests
             .Because("explicit EtherType must never be patched over");
     }
 
-    /// <summary>A plain LLC layer has no EtherType field: <c>PatchNextProtocol</c> leaves the whole frame zero.</summary>
+    /// <summary>A plain LLC layer has no EtherType field: <c>PatchNextProtocol</c> leaves the whole frame
+    /// zero.</summary>
     [Test]
     public async Task PatchNextProtocolPlainLlcNeverPatches()
     {

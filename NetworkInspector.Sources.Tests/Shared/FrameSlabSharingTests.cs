@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Shared;
 
@@ -135,7 +136,8 @@ internal sealed class FrameSlabSharingTests
 
     #region Helpers
 
-    /// <summary>Asserts the frame count and that all frames share one array (slabs) or no two frames do (default).</summary>
+    /// <summary>Asserts the frame count and that all frames share one array (slabs) or no two frames do
+    /// (default).</summary>
     private static async Task _AssertSharedArrays(List<Frame> frames, bool expectedShared)
     {
         await Assert.That(frames.Count).IsEqualTo(_FrameCount);

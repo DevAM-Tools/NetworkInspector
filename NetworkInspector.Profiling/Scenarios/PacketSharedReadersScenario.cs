@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
-/// <summary>Compares simultaneous materializing walks of one sealed packet with a serial walk of the same replay.</summary>
+/// <summary>Compares simultaneous materializing walks of one sealed packet with a serial walk of the same
+/// replay.</summary>
 internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingScenario, IDisposable
 {
     #region Corpus and workers
 
-    /// <summary>The source frame, top-level child ordinals with deferred children, and the serial checksum for this replay.</summary>
+    /// <summary>The source frame, top-level child ordinals with deferred children, and the serial checksum for this
+    /// replay.</summary>
     private sealed record Sample(int Id, Frame Frame, int[] Deferred, int Checksum);
 
     /// <summary>Pre-screened replay frames that each contain at least two deferred top-level containers.</summary>
@@ -17,10 +20,12 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
     private readonly PacketLatency _Latency = new();
 
     /// <summary>Per-worker latency histograms for the first materializing open step.</summary>
-    private readonly PacketLatency[] _OpenLatency = [.. Enumerable.Range(0, readerCount).Select(static _ => new PacketLatency())];
+    private readonly PacketLatency[] _OpenLatency = [.. Enumerable.Range(0, readerCount).Select(static _ =>
+        new PacketLatency())];
 
     /// <summary>Per-worker latency histograms for the steady post-materialization DFS walk.</summary>
-    private readonly PacketLatency[] _WalkLatency = [.. Enumerable.Range(0, readerCount).Select(static _ => new PacketLatency())];
+    private readonly PacketLatency[] _WalkLatency = [.. Enumerable.Range(0, readerCount).Select(static _ =>
+        new PacketLatency())];
 
     /// <summary>Dedicated reader worker threads synchronized via <see cref="_Barrier"/>.</summary>
     private Thread[] _Workers = [];
@@ -127,7 +132,9 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
         _Sample = _Samples[_Index];
         _Index = (_Index + 1) % _Samples.Count;
         _Packet = _Parse(_Sample.Id, _Sample.Frame);
-        _Barrier!.SignalAndWait(); // Invariant: Setup initializes _Barrier before Run; releases readers after publishing packet and checksum.
+        _Barrier!
+            // Releases readers after publishing packet and checksum.
+            .SignalAndWait(); // Invariant: Setup initializes _Barrier before Run.
         _Barrier.SignalAndWait();
         _Latency.Record(Stopwatch.GetTimestamp() - start);
         if (_Failure is not null)
@@ -136,7 +143,8 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
         }
     }
 
-    /// <summary>Reads the writer's published packet at the start barrier and reports any failure at the completion barrier.</summary>
+    /// <summary>Reads the writer's published packet at the start barrier and reports any failure at the completion
+    /// barrier.</summary>
     private void _Read(int index)
     {
         Barrier barrier = _Barrier!; // Invariant: Setup assigns _Barrier before starting worker threads.
@@ -191,7 +199,8 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
         }
     }
 
-    /// <summary>Hashes field identity and contents in walk order, independent of physical slot allocation order.</summary>
+    /// <summary>Hashes field identity and contents in walk order, independent of physical slot allocation
+    /// order.</summary>
     private static int _Checksum(Packet packet)
     {
         HashCode hash = new();
@@ -207,7 +216,8 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
     /// <summary>Creates a fresh sealed Build packet with its original dense packet id.</summary>
     private Packet _Parse(int id, Frame frame)
     {
-        if (!Packet.TryParse(id, _Stack!, frame, new(), out Packet? packet, out ParseFailure failure)) // Invariant: Setup initializes _Stack before _Parse.
+        if (!Packet.TryParse(id, _Stack!, frame, new(), out Packet? packet,
+            out ParseFailure failure)) // Invariant: Setup initializes _Stack before _Parse.
         {
             throw new InvalidOperationException(failure.ToString());
         }
@@ -223,7 +233,8 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
             Console.WriteLine(Invariant($"Latency packet (us): p95={_Latency.Percentile(0.95):F2}, p99={_Latency.Percentile(0.99):F2}."));
             for (int i = 0; i < readerCount; i++)
             {
-                Console.WriteLine(Invariant($"Latency reader {i} open p95/p99 us={_OpenLatency[i].Percentile(0.95):F2}/{_OpenLatency[i].Percentile(0.99):F2}, ")
+                Console.WriteLine(Invariant(
+                    $"Latency reader {i} open p95/p99 us={_OpenLatency[i].Percentile(0.95):F2}/{_OpenLatency[i].Percentile(0.99):F2}, ")
                     + Invariant($"steady walk p95/p99 us={_WalkLatency[i].Percentile(0.95):F2}/{_WalkLatency[i].Percentile(0.99):F2}."));
             }
 

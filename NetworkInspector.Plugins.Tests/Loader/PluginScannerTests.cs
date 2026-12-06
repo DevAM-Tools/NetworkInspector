@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// The scanner end to end on compiled plugins: rows and their order, built-ins, the identity, version, and host rules, the cache
-/// (hits, and a lowered limit against cached sizes), the folder enumeration, and the merged licenses of the admitted plugins.
+/// The scanner end to end on compiled plugins: rows and their order, built-ins, the identity, version, and host rules,
+/// the cache
+/// (hits, and a lowered limit against cached sizes), the folder enumeration, and the merged licenses of the admitted
+/// plugins.
 /// </summary>
 [ClassDataSource<KindContracts>(Shared = SharedType.PerTestSession)]
 [Category("Slow")] // Slow by design: every test compiles or copies plugin assemblies (Roslyn, 0.1–0.5 s each).
@@ -19,8 +22,10 @@ internal sealed class PluginScannerTests(KindContracts contracts)
     private const string _Body = " : Sample.Application.Contract.ISamplePlugin { public void Configure(Sample.Application.Contract.SamplePluginBuilder builder) { } }";
 
     /// <summary>Scans with the sample kind.</summary>
-    private static PluginScan _Scan(ScanHarness harness, IReadOnlyList<string> paths, IReadOnlyList<Type>? builtIns = null, Limit? metadataSize = null) =>
-        harness.Scan(paths, [KindContracts.SampleKind(), ScanHarness.NetworkInspectorKind()], metadataSize: metadataSize, builtIns: builtIns);
+    private static PluginScan _Scan(ScanHarness harness, IReadOnlyList<string> paths, IReadOnlyList<Type>? builtIns =
+        null, Limit? metadataSize = null) =>
+        harness.Scan(paths, [KindContracts.SampleKind(), ScanHarness.NetworkInspectorKind()],
+            metadataSize: metadataSize, builtIns: builtIns);
 
     /// <summary>The only row of a scan.</summary>
     private static ScannedPlugin _Only(PluginScan scan) => scan.Plugins.Single();
@@ -52,7 +57,8 @@ internal sealed class PluginScannerTests(KindContracts contracts)
     private static void _EditCache(ScanHarness harness, Action<System.Text.Json.Nodes.JsonNode> edit)
     {
         string file = harness.Folder.FilePath("scan-cache.json");
-        System.Text.Json.Nodes.JsonNode document = Expect.NotNull(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)));
+        System.Text.Json.Nodes.JsonNode document = Expect.NotNull(System.Text.Json.Nodes.JsonNode.Parse(File
+            .ReadAllText(file)));
         edit(document);
         File.WriteAllText(file, document.ToJsonString());
     }
@@ -131,7 +137,8 @@ internal sealed class PluginScannerTests(KindContracts contracts)
 
         PluginScan scan = _Scan(harness, [folder]);
 
-        await Assert.That(scan.Plugins.Select(static row => row.State)).IsEquivalentTo([PluginState.Skipped, PluginState.Waiting]);
+        await Assert.That(scan.Plugins.Select(static row => row.State)).IsEquivalentTo([PluginState.Skipped, PluginState
+            .Waiting]);
         await Assert.That(scan.Plugins[0].Reason).IsEqualTo("superseded by Test.Same 2.0.0 at " + newer);
     }
 
@@ -141,10 +148,12 @@ internal sealed class PluginScannerTests(KindContracts contracts)
         using ScanHarness harness = new("scanner-cancel");
         using CancellationTokenSource cancel = new();
         cancel.Cancel();
-        PluginScanner scanner = new(harness.Folder.FilePath("scan-cache.json"), "Test Application", LoaderHarness.DefaultHostVersion, [KindContracts.SampleKind()],
+        PluginScanner scanner = new(harness.Folder.FilePath("scan-cache.json"), "Test Application", LoaderHarness.DefaultHostVersion, [KindContracts
+            .SampleKind()],
             new LimitWriter(PluginLimits.MetadataSize).Limit, ScanHarness.Texts);
 
-        await Assert.That(() => scanner.Scan([], [harness.Folder.Path], cancel.Token)).Throws<OperationCanceledException>();
+        await Assert.That(() => scanner.Scan([], [harness.Folder.Path], cancel.Token))
+            .Throws<OperationCanceledException>();
     }
 
     #endregion
@@ -173,7 +182,8 @@ internal sealed class PluginScannerTests(KindContracts contracts)
     {
         using ScanHarness harness = new("scanner-built-in-no-entry");
 
-        await Assert.That(() => _Scan(harness, [], [typeof(KindMatcherTests.WidgetPlugin)])).Throws<ArgumentException>();
+        await Assert.That(() => _Scan(harness, [], [typeof(KindMatcherTests.WidgetPlugin)]))
+            .Throws<ArgumentException>();
     }
 
     [Test]
@@ -294,7 +304,8 @@ internal sealed class PluginScannerTests(KindContracts contracts)
         _ = VersionedPlugins.Write(folder, "Test.Blob", "1.0.0");
         _ = _Scan(harness, [folder]);
 
-        // The reader's verdict on a damaged blob, stored in the cache: the scanner decides from it without reading the file.
+        // The reader's verdict on a damaged blob, stored in the cache: the scanner decides from it without reading the
+        // file.
         _EditCache(harness, document => document["files"]![0]!["types"]![0]!["entryProblem"] = "the [PluginEntry] arguments cannot be read");
         PluginScan scan = _Scan(harness, [folder]);
 
@@ -330,8 +341,10 @@ internal sealed class PluginScannerTests(KindContracts contracts)
     [Arguments("files", "licenseSize")]
     public async Task ALoweredMetadataLimitRefusesACachedRow(string level, string field)
     {
-        // The limit's minimum is 64 KiB and a valid identity cannot reach it, so the cached size is raised to 200,000 bytes: the
-        // first scan admits it under the default 4 MiB from the cache, the second refuses it under 64 KiB, both reading no file.
+        // The limit's minimum is 64 KiB and a valid identity cannot reach it, so the cached size is raised to 200,000
+        // bytes: the
+        // first scan admits it under the default 4 MiB from the cache, the second refuses it under 64 KiB, both reading
+        // no file.
         using ScanHarness harness = new("scanner-cache-limit");
         string folder = harness.Folder.FilePath("plugins");
         _ = VersionedPlugins.Write(folder, "Test.Sized", "1.0.0");
@@ -433,7 +446,8 @@ internal sealed class PluginScannerTests(KindContracts contracts)
         await Assert.That(entry.Version).IsEqualTo("1.2.0");
         await Assert.That(entry.License).IsEqualTo("not stated");
         await Assert.That(entry.Holder).IsEqualTo("not stated");
-        await Assert.That(LicenseHash.Compute(merged.Entries)).IsNotEqualTo(LicenseHash.Compute(LicenseInventory.Empty.Entries));
+        await Assert.That(LicenseHash.Compute(merged.Entries)).IsNotEqualTo(LicenseHash.Compute(LicenseInventory.Empty
+            .Entries));
     }
 
     [Test]
@@ -446,8 +460,10 @@ internal sealed class PluginScannerTests(KindContracts contracts)
 
         LicenseInventory merged = _Scan(harness, [folder]).AdmittedLicenses();
 
-        await Assert.That(merged.Entries.Select(static entry => entry.Kind)).IsEquivalentTo([LicenseEntryKind.Component, LicenseEntryKind.Plugin]);
-        await Assert.That(merged.Entries.Single(static entry => entry.Kind == LicenseEntryKind.Plugin).Name).IsEqualTo("Test.Component");
+        await Assert.That(merged.Entries.Select(static entry => entry.Kind)).IsEquivalentTo([LicenseEntryKind.Component,
+            LicenseEntryKind.Plugin]);
+        await Assert.That(merged.Entries.Single(static entry => entry.Kind == LicenseEntryKind.Plugin).Name).IsEqualTo(
+            "Test.Component");
     }
 
     [Test]

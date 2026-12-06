@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -46,7 +47,8 @@ internal static class ConcurrentWriterProbe
     }
 
     /// <summary>One round: both writers start together; the second runs until the first is done or rejected.</summary>
-    private static async Task<bool> _RunRoundAsync<TStore>(TStore store, Action<TStore, int> first, Action<TStore, int> second, int burst)
+    private static async Task<bool> _RunRoundAsync<TStore>(TStore store, Action<TStore, int> first, Action<TStore,
+        int> second, int burst)
     {
         using Barrier start = new(2);
         int firstDone = 0;
@@ -104,7 +106,8 @@ internal static class ConcurrentWriterProbe
     }
 
     /// <summary>
-    /// Runs <paramref name="body"/> on a dedicated thread: both writers block in <see cref="Barrier.SignalAndWait()"/>, which on
+    /// Runs <paramref name="body"/> on a dedicated thread: both writers block in <see cref="Barrier.SignalAndWait()"/>,
+    /// which on
     /// pool threads could stall a busy test run until the pool injects a thread.
     /// </summary>
     private static Task _StartDedicated(Action body) =>

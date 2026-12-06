@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Two compiled plugin kind contracts of applications that are not Network Inspector: <c>Sample.Application.Contract</c>
-/// (<c>ISamplePlugin</c>, <c>SamplePluginBuilder</c>) and <c>Other.Contract</c> (<c>IOtherPlugin</c>, <c>OtherPluginBuilder</c>,
-/// <c>OtherCalls</c>). Compiled once per test run into a temporary folder and loaded into the default context, so a scanned
-/// plugin's reference to them matches the kinds by assembly name. Thread-safe: the state is built once (a thread-safe lazy).
+/// Two compiled plugin kind contracts of applications that are not Network Inspector:
+/// <c>Sample.Application.Contract</c>
+/// (<c>ISamplePlugin</c>, <c>SamplePluginBuilder</c>) and <c>Other.Contract</c> (<c>IOtherPlugin</c>,
+/// <c>OtherPluginBuilder</c>,
+/// <c>OtherCalls</c>). Compiled once per test run into a temporary folder and loaded into the default context, so a
+/// scanned
+/// plugin's reference to them matches the kinds by assembly name. Thread-safe: the state is built once (a thread-safe
+/// lazy).
 /// </summary>
 /// <remarks>
-/// A session fixture (<see cref="IAsyncInitializer"/>) and static accessors over the same lazy state: <c>VersionedPlugins</c>
+/// A session fixture (<see cref="IAsyncInitializer"/>) and static accessors over the same lazy state:
+/// <c>VersionedPlugins</c>
 /// compiles plugins against the contracts without a fixture instance.
 /// </remarks>
 internal sealed class KindContracts : IAsyncInitializer
@@ -68,7 +74,8 @@ internal sealed class KindContracts : IAsyncInitializer
     /// <param name="OtherPath">The other contract assembly.</param>
     /// <param name="Sample">The loaded sample contract.</param>
     /// <param name="Other">The loaded other contract.</param>
-    private sealed record State(string Folder, string SamplePath, string OtherPath, System.Reflection.Assembly Sample, System.Reflection.Assembly Other);
+    private sealed record State(string Folder, string SamplePath, string OtherPath, System.Reflection.Assembly Sample,
+        System.Reflection.Assembly Other);
 
     /// <summary>Built once on first use; thread-safe.</summary>
     private static readonly Lazy<State> _State = new(_Build, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -80,7 +87,8 @@ internal sealed class KindContracts : IAsyncInitializer
         string folder = TestRunTemp.CreateFolder("ni-kind-contracts-").FullName;
         string sample = TestAssemblyCompiler.Compile(Path.Combine(folder, "Sample.Application.Contract.dll"), "Sample.Application.Contract", _SampleSource);
         string other = TestAssemblyCompiler.Compile(Path.Combine(folder, "Other.Contract.dll"), "Other.Contract", _OtherSource);
-        return new State(folder, sample, other, System.Reflection.Assembly.LoadFrom(sample), System.Reflection.Assembly.LoadFrom(other));
+        return new State(folder, sample, other, System.Reflection.Assembly.LoadFrom(sample), System.Reflection.Assembly
+            .LoadFrom(other));
     }
 
     /// <summary>Paths of the two contract assemblies, for compiling plugins against them.</summary>
@@ -119,12 +127,15 @@ internal sealed class KindContracts : IAsyncInitializer
     /// <param name="pluginInterface">The interface's full name.</param>
     /// <param name="builder">The builder's full name.</param>
     /// <returns>The kind.</returns>
-    private static PluginKind _Kind(string name, System.Reflection.Assembly contract, string pluginInterface, string builder)
+    private static PluginKind _Kind(string name, System.Reflection.Assembly contract, string pluginInterface,
+        string builder)
     {
         Type plugin = contract.GetType(pluginInterface, throwOnError: true)!; // Non-null: throwOnError.
         Type builderType = contract.GetType(builder, throwOnError: true)!; // Non-null: throwOnError.
-        MethodInfo create = typeof(KindContracts).GetMethod(nameof(_CreateKind), BindingFlags.NonPublic | BindingFlags.Static)!; // Non-null: declared below.
-        return (PluginKind)create.MakeGenericMethod(plugin, builderType).Invoke(null, [name])!; // Non-null: the helper returns a kind.
+        MethodInfo create = typeof(KindContracts).GetMethod(nameof(_CreateKind), BindingFlags.NonPublic | BindingFlags
+            .Static)!; // Non-null: declared below.
+        return (PluginKind)create.MakeGenericMethod(plugin, builderType).Invoke(null, [
+            name])!; // Non-null: the helper returns a kind.
     }
 
     /// <summary>A typed kind whose factory creates the builder with the plugin name and the recorder.</summary>
@@ -134,7 +145,8 @@ internal sealed class KindContracts : IAsyncInitializer
     /// <returns>The kind.</returns>
     private static PluginKind<TPlugin, TBuilder> _CreateKind<TPlugin, TBuilder>(string name)
         where TPlugin : class, IPluginModule<TBuilder> where TBuilder : class, IPluginBuilderStage =>
-        new PluginKind<TPlugin, TBuilder>(name, static (identity, recorder) => (TBuilder)Activator.CreateInstance(typeof(TBuilder), identity.Name, recorder)!);
+        new PluginKind<TPlugin, TBuilder>(name, static (identity, recorder) => (TBuilder)Activator.CreateInstance(
+            typeof(TBuilder), identity.Name, recorder)!);
 
     #endregion
 }

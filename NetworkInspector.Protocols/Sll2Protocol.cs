@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -34,7 +35,8 @@ public sealed partial class Sll2Protocol : IProtocol
     /// <summary>
     /// Dispatch threshold for the SLL2 protocol field. In IEEE 802.3 a value of 1536 (0x0600) or more is an EtherType
     /// and a smaller value is a frame length; the Linux cooked header also uses small values for Linux-internal
-    /// pseudo protocols that are not EtherTypes. Only <c>etherType &gt;= _MinEtherType</c> triggers protocol dispatch, the same
+    /// pseudo protocols that are not EtherTypes. Only <c>etherType &gt;= _MinEtherType</c> triggers protocol dispatch,
+    /// the same
     /// boundary as in <c>EthernetProtocol</c> (IEEE 802.3 clause 3.2.6: 0x0600 itself is an EtherType).
     /// </summary>
     private const ushort _MinEtherType = 0x0600;
@@ -95,7 +97,8 @@ public sealed partial class Sll2Protocol : IProtocol
     /// <param name="data">Raw protocol bytes starting at this protocol's first header byte.</param>
     /// <param name="context">Owning stack used to dispatch the next-protocol payload (when applicable).</param>
     /// <returns>
-    /// The whole <paramref name="data"/> length (the payload is attributed to this protocol even when no next protocol is
+    /// The whole <paramref name="data"/> length (the payload is attributed to this protocol even when no next protocol
+    /// is
     /// dispatched), or a <see cref="ParseError"/> describing the failure.
     /// </returns>
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
@@ -176,10 +179,12 @@ public sealed partial class Sll2Protocol : IProtocol
     /// Falls back to full table dispatch for unknown EtherTypes.
     /// </summary>
     /// <param name="parentField">Field under which the next protocol appends its container.</param>
-    /// <param name="etherType">EtherType key (only values of at least <see cref="_MinEtherType"/> reach this method).</param>
+    /// <param name="etherType">EtherType key (only values of at least <see cref="_MinEtherType"/> reach this
+    /// method).</param>
     /// <param name="payload">Bytes after the SLL2 header.</param>
     /// <param name="context">Parse context forwarded to the next protocol.</param>
-    /// <returns>The callee result, or <see cref="ParseResult.NotDispatched"/> when no protocol is registered for the key.</returns>
+    /// <returns>The callee result, or <see cref="ParseResult.NotDispatched"/> when no protocol is registered for the
+    /// key.</returns>
     private ParseResult _DispatchEtherType(
         in MutField parentField, ulong etherType, ReadOnlyMemory<byte> payload, in ParseContext context)
     {

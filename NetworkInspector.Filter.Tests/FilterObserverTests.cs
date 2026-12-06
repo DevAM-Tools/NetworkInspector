@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests;
 
@@ -43,7 +44,8 @@ internal sealed class FilterObserverTests
         return (builder.Build(), probe, id);
     }
 
-    private static Packet _ProbeParse(Stack stack, ProtocolId protocolId, int id, FilterObserver observer, FieldTreeMode tree)
+    private static Packet _ProbeParse(Stack stack, ProtocolId protocolId, int id, FilterObserver observer,
+        FieldTreeMode tree)
     {
         Frame frame = Frame.Create(
             id,
@@ -473,7 +475,8 @@ internal sealed class FilterObserverTests
     [Arguments("udp.srcport == 99 || flank(ip.ttl, changed, within: 1s)", 53, true)]
     [Arguments("!flank(ip.ttl, changed, within: 1s)", 99, false)]
     [Arguments("!(udp.srcport == 53) && flank(ip.ttl, changed, within: 1s)", 53, false)]
-    public async Task Flank_CombinedWithTerms_AgreesWithTheFieldTreeFilter(string expression, int sourcePort, bool expected)
+    public async Task Flank_CombinedWithTerms_AgreesWithTheFieldTreeFilter(string expression, int sourcePort,
+        bool expected)
     {
         using Stack stack = FilterTestHelper.BuildStack();
         FilterObserver observer = Filter.Compile(expression, stack, in _Options).Value;
@@ -482,11 +485,13 @@ internal sealed class FilterObserverTests
 
         _ = _Observe(stack, FilterTestHelper.BuildUdpFrame(port, 80, 64), 0, observer);
         bool firstRead = observer.TryReadMatch(out bool firstObserverMatched, out _);
-        _ = filter.TryIsMatch(_Build(stack, FilterTestHelper.BuildUdpFrame(port, 80, 64), 0), out bool firstTreeMatched, out _);
+        _ = filter.TryIsMatch(_Build(stack, FilterTestHelper.BuildUdpFrame(port, 80, 64), 0), out bool firstTreeMatched,
+            out _);
         _ = _Observe(stack, FilterTestHelper.BuildUdpFrame(port, 80, 63), 1, observer);
         bool read = observer.TryReadMatch(out bool observerMatched, out FilterError? error);
         bool readAgain = observer.TryReadMatch(out bool observerMatchedAgain, out _);
-        bool tree = filter.TryIsMatch(_Build(stack, FilterTestHelper.BuildUdpFrame(port, 80, 63), 1), out bool treeMatched, out _);
+        bool tree = filter.TryIsMatch(_Build(stack, FilterTestHelper.BuildUdpFrame(port, 80, 63), 1),
+            out bool treeMatched, out _);
 
         await Assert.That(firstRead).IsTrue();
         await Assert.That(firstObserverMatched).IsEqualTo(firstTreeMatched);

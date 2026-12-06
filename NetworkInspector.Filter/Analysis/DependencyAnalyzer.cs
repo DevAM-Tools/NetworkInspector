@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Analysis;
 
@@ -8,8 +9,12 @@ namespace NetworkInspector.Filter.Analysis;
 /// The mapping is deliberately lossy and always errs towards <see cref="DependencyUnknown"/>:
 /// </para>
 /// <list type="bullet">
-///   <item><description>Presence tests and value predicates become leaves for the symbol they read.</description></item>
-///   <item><description><c>&amp;&amp;</c> becomes <see cref="DependencyAll"/>, <c>||</c> becomes <see cref="DependencyAny"/>.</description></item>
+///   <item><description>
+///     Presence tests and value predicates become leaves for the symbol they read.
+///   </description></item>
+///   <item><description>
+///     <c>&amp;&amp;</c> becomes <see cref="DependencyAll"/>, <c>||</c> becomes <see cref="DependencyAny"/>.
+///   </description></item>
 ///   <item><description><c>!</c> and boolean constants become <see cref="DependencyUnknown"/>: a negated
 ///     predicate matches packets that lack the field, so its presence tells us nothing.</description></item>
 ///   <item><description>A scope requires both its anchor and everything its body reads, because a
@@ -27,8 +32,10 @@ internal static class DependencyAnalyzer
     /// caller cannot accidentally skip packets that a flank tracker needs to observe.
     /// </summary>
     /// <param name="program">The parsed program.</param>
-    /// <param name="resolver">Resolver of the current compilation; unknown names become <see cref="DependencyUnknown"/>.</param>
-    /// <returns>The presence tree, which is a conservative superset description (see <see cref="DependencyNode"/>).</returns>
+    /// <param name="resolver">Resolver of the current compilation; unknown names become
+    /// <see cref="DependencyUnknown"/>.</param>
+    /// <returns>The presence tree, which is a conservative superset description (see
+    /// <see cref="DependencyNode"/>).</returns>
     public static DependencyNode Analyze(FilterProgram program, SymbolResolver resolver)
     {
         // A flank tracker keeps state across packets, so skipping any packet would change what later packets see.
@@ -57,7 +64,8 @@ internal static class DependencyAnalyzer
                 return _Leaf(presence.Name, resolver);
 
             // Value predicates hold when ANY occurrence of the field satisfies them, so even != and "not in" need the
-            // field to be present: a packet without the field cannot match, and presence is a valid necessary condition.
+            // field to be present: a packet without the field cannot match, and presence is a valid necessary
+            // condition.
             case CompareNode compare:
                 return _Leaf(compare.Left.Name, resolver);
 
@@ -70,7 +78,8 @@ internal static class DependencyAnalyzer
             case StringPredicateNode stringPredicate:
                 return _Leaf(stringPredicate.Left.Name, resolver);
 
-            // Short-circuit order does not matter here: the tree describes which packets can match, not how to evaluate.
+            // Short-circuit order does not matter here: the tree describes which packets can match, not how to
+            // evaluate.
             case LogicalNode logical:
             {
                 DependencyNode left = _Visit(logical.Left, resolver);
@@ -80,8 +89,10 @@ internal static class DependencyAnalyzer
                     : new DependencyAny([left, right]);
             }
 
-            // The scope matches only inside a hit of its anchor, and the hit's subtree is part of the same packet, so the
-            // packet must contain the anchor and everything the body reads. The occurrence index [i] only narrows further.
+            // The scope matches only inside a hit of its anchor, and the hit's subtree is part of the same packet, so
+            // the
+            // packet must contain the anchor and everything the body reads. The occurrence index [i] only narrows
+            // further.
             case ScopeNode scope:
             {
                 DependencyNode anchor = _Leaf(scope.Name, resolver);

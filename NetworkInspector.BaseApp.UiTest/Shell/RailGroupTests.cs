@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The rail group heading: a caption once per group above its first page, a divider while the rail is collapsed.</summary>
+/// <summary>The rail group heading: a caption once per group above its first page, a divider while the rail is
+/// collapsed.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class RailGroupTests : JourneyTest
 {

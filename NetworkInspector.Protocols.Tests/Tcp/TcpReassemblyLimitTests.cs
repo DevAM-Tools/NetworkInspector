@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for the limits of TCP reassembly in one packet: how many reassembled PDUs one segment may hand to the application
-/// protocol (a packet holds at most 255 additional buffers), and what happens when the reassembly buffer refuses a segment.
+/// Tests for the limits of TCP reassembly in one packet: how many reassembled PDUs one segment may hand to the
+/// application
+/// protocol (a packet holds at most 255 additional buffers), and what happens when the reassembly buffer refuses a
+/// segment.
 /// </summary>
 internal sealed class TcpReassemblyLimitTests
 {
@@ -74,14 +77,17 @@ internal sealed class TcpReassemblyLimitTests
         return FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
     }
 
-    /// <summary>Opens a connection and returns the packet that carries <paramref name="pduCount"/> one-byte PDUs in one segment.</summary>
+    /// <summary>Opens a connection and returns the packet that carries <paramref name="pduCount"/> one-byte PDUs in one
+    /// segment.</summary>
     private static Packet _ParseSegmentWithPdus(Stack stack, int pduCount)
     {
         const uint clientIsn = 100;
         const uint serverIsn = 5000;
         _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(serverIsn, clientIsn + 1, TcpFlags.SynAck), 1, Timestamp.FromMillis(1));
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn + 1, serverIsn + 1, TcpFlags.Ack), 2, Timestamp.FromMillis(2));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(serverIsn, clientIsn + 1, TcpFlags.SynAck), 1, Timestamp
+            .FromMillis(1));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(clientIsn + 1, serverIsn + 1, TcpFlags.Ack), 2, Timestamp
+            .FromMillis(2));
 
         // Each PDU is a 2-byte length prefix (1) and one octet.
         byte[] payload = new byte[pduCount * 3];

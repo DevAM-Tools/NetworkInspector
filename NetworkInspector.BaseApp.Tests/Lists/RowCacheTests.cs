@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Lists;
 
-/// <summary>The row cache: read-ahead, the parallel bound, stale reads, failures that split, retry, and dispose.</summary>
+/// <summary>The row cache: read-ahead, the parallel bound, stale reads, failures that split, retry, and
+/// dispose.</summary>
 public sealed class RowCacheTests
 {
     [Test, Property("Card", "TEST-LIST-SOURCE-CURRENT")]
@@ -154,7 +156,8 @@ public sealed class RowCacheTests
         cache.Pump();
         int afterFirstScroll = source.Waiting.Count;
 
-        // A second scroll: one cancelled and one live read already make as many again as the bound, so nothing new starts.
+        // A second scroll: one cancelled and one live read already make as many again as the bound, so nothing new
+        // starts.
         cache.Cover(9_000, 64, 9_000, 30, source.CountNow, 0);
         cache.Pump();
         int afterSecondScroll = source.Waiting.Count;
@@ -189,7 +192,8 @@ public sealed class RowCacheTests
 
         await Assert.That(cache.Item(3)).IsEqualTo("row 3");
         await Assert.That(source.Buffers.Count).IsGreaterThan(0);
-        await Assert.That(source.Buffers.TrueForAll(static buffer => Array.TrueForAll(buffer, static text => text is null))).IsTrue();
+        await Assert.That(source.Buffers.TrueForAll(static buffer => Array.TrueForAll(buffer, static text =>
+            text is null))).IsTrue();
     }
 
     [Test]
@@ -322,7 +326,8 @@ public sealed class PendingChangeTests
         int taken = 0;
         Task taker = Task.Run(() =>
         {
-            // Read the stop flag before the take: a take that finds nothing after the writers ended ends the loop, so the last
+            // Read the stop flag before the take: a take that finds nothing after the writers ended ends the loop, so
+            // the last
             // notice is always checked, even when this task starts after every writer finished.
             while (true)
             {

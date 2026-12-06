@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
 
@@ -14,10 +15,14 @@ internal static class AscDateParser
     /// variants, and European numeric formats such as those produced on a German-locale
     /// Windows host where the tool writes "d.M.yyyy HH:mm:ss".
     /// </summary>
-    // The day token is "d", not "dd": when parsing, "d" accepts one or two digits and "dd" demands exactly two. A ctime-style
-    // date pads a single-digit day with a blank ("Sun Nov  1 …"), and the token normalization below collapses that blank run
-    // to one blank, so the day arrives as "1". With "dd" such a header did not parse, the start time became 0, and every
-    // frame of the file read back with timestamp 0 on the first nine days of a month. The same holds for "h" (one or two
+    // The day token is "d", not "dd": when parsing, "d" accepts one or two digits and "dd" demands exactly two. A
+    // ctime-style
+    // date pads a single-digit day with a blank ("Sun Nov  1 …"), and the token normalization below collapses that
+    // blank run
+    // to one blank, so the day arrives as "1". With "dd" such a header did not parse, the start time became 0, and
+    // every
+    // frame of the file read back with timestamp 0 on the first nine days of a month. The same holds for "h" (one or
+    // two
     // digits) against "hh" (exactly two).
     private static readonly string[] _DateFormats =
     [
@@ -46,7 +51,8 @@ internal static class AscDateParser
 
     /// <summary>
     /// Tries to parse a date string from an ASC header into nanoseconds since the Unix epoch.
-    /// Returns 0 when the string could not be parsed or the instant does not fit in a <see cref="long"/>. Zero doubles as
+    /// Returns 0 when the string could not be parsed or the instant does not fit in a <see cref="long"/>. Zero doubles
+    /// as
     /// the "unknown" sentinel, so a header date of exactly 1970-01-01T00:00:00 in the chosen zone cannot be told from a
     /// failure; <see cref="AscHeader"/> treats zero as "the date did not parse".
     /// </summary>
@@ -67,7 +73,8 @@ internal static class AscDateParser
             return 0;
         }
 
-        // Runs once per file (header), so the string allocations of the normalization and the three parse attempts below
+        // Runs once per file (header), so the string allocations of the normalization and the three parse attempts
+        // below
         // are not a per-frame cost. Vector German abbreviations are not de-DE "ddd" names (Di, Do, …).
         dateString = _NormalizeVectorDateTokens(dateString);
 

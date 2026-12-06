@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Pages;
 
-/// <summary>The card in place of a page that threw while rendering: the reason, the exception's message, and <c>Try again</c>.
+/// <summary>The card in place of a page that threw while rendering: the reason, the exception's message, and
+/// <c>Try again</c>.
 /// The rest of the shell is outside the page's boundary and keeps working. Not meant for direct use.</summary>
 public partial class PageFaultCard
 {

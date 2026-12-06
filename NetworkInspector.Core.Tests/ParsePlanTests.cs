@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// <see cref="ParsePlan"/>: the combination of what each consumer of a run needs into one parse per packet. The plan takes the
-/// deepest demand (no parse, parse without field tree, parse with field tree), keeps observers in demand order, accepts one
+/// <see cref="ParsePlan"/>: the combination of what each consumer of a run needs into one parse per packet. The plan
+/// takes the
+/// deepest demand (no parse, parse without field tree, parse with field tree), keeps observers in demand order, accepts
+/// one
 /// value cache and one index, and describes itself in one line for verbose output.
 /// </summary>
 internal sealed class ParsePlanTests
@@ -60,7 +63,8 @@ internal sealed class ParsePlanTests
         (Stack stack, ProbeProtocol probe) = _Probe();
         using (stack)
         {
-            ParsePlan plan = _Plan(stack, ParseDemand.FramesOnly, _Fields(new ListWatch(), FieldWatch.Only(stack, probe.A)));
+            ParsePlan plan = _Plan(stack, ParseDemand.FramesOnly, _Fields(new ListWatch(), FieldWatch.Only(stack, probe
+                .A)));
 
             await Assert.That(plan.Depth).IsEqualTo(ParseDepth.Packet);
             await Assert.That(plan.NeedsParse).IsTrue();
@@ -74,7 +78,8 @@ internal sealed class ParsePlanTests
         (Stack stack, ProbeProtocol probe) = _Probe();
         using (stack)
         {
-            ParsePlan plan = _Plan(stack, _Fields(new ListWatch(), FieldWatch.Only(stack, probe.A)), ParseDemand.FieldTree);
+            ParsePlan plan = _Plan(stack, _Fields(new ListWatch(), FieldWatch.Only(stack, probe.A)), ParseDemand
+                .FieldTree);
 
             await Assert.That(plan.Depth).IsEqualTo(ParseDepth.FieldTree);
             await Assert.That(plan.Options.FieldTree).IsEqualTo(FieldTreeMode.Build);
@@ -107,7 +112,8 @@ internal sealed class ParsePlanTests
         {
             ValueCache cache = new(stack, [new ValueCacheFieldConfig(probe.A)]);
 
-            ParsePlan plan = _Plan(stack, new ParseDemand { Cache = cache }, new ParseDemand { Cache = cache, RecordOnReplay = true });
+            ParsePlan plan = _Plan(stack, new ParseDemand { Cache = cache }, new ParseDemand { Cache = cache,
+                RecordOnReplay = true });
 
             await Assert.That(plan.Options.RecordOnReplay).IsTrue();
         }
@@ -134,8 +140,10 @@ internal sealed class ParsePlanTests
             bool twoCaches = ParsePlan.TryCreate(
                 stack, [new() { Cache = first }, new() { Cache = second }], out ParsePlan? p1, out ParsePlanError e1);
             bool twoIndexes = ParsePlan.TryCreate(
-                stack, [new() { Index = indexOne }, new() { Index = indexTwo }], out ParsePlan? p2, out ParsePlanError e2);
-            bool foreignCache = ParsePlan.TryCreate(stack, [new() { Cache = foreign }], out ParsePlan? p3, out ParsePlanError e3);
+                stack, [new() { Index = indexOne }, new() { Index = indexTwo }], out ParsePlan? p2,
+                    out ParsePlanError e2);
+            bool foreignCache = ParsePlan.TryCreate(stack, [new() { Cache = foreign }], out ParsePlan? p3,
+                out ParsePlanError e3);
             bool nullObserver = ParsePlan.TryCreate(
                 stack,
                 [new() { Depth = ParseDepth.Packet, Observer = new ParseObserver { Watch = FieldWatch.All } }],
@@ -170,7 +178,8 @@ internal sealed class ParsePlanTests
         {
             PacketIndex foreign = new(other);
 
-            bool created = ParsePlan.TryCreate(stack, [new() { Index = foreign }], out ParsePlan? plan, out ParsePlanError error);
+            bool created = ParsePlan.TryCreate(stack, [new() { Index = foreign }], out ParsePlan? plan,
+                out ParsePlanError error);
 
             await Assert.That(created).IsFalse();
             await Assert.That(plan).IsNull();
@@ -188,7 +197,8 @@ internal sealed class ParsePlanTests
             ListWatch shared = new();
 
             bool undefinedDepth = ParsePlan.TryCreate(
-                stack, [ParseDemand.FramesOnly, new() { Depth = (ParseDepth)7 }], out ParsePlan? p1, out ParsePlanError e1);
+                stack, [ParseDemand.FramesOnly, new() { Depth = (ParseDepth)7 }], out ParsePlan? p1,
+                    out ParsePlanError e1);
             bool sharedObserver = ParsePlan.TryCreate(
                 stack,
                 [_Fields(shared, FieldWatch.Only(stack, probe.A)), _Fields(shared, FieldWatch.Only(stack, probe.B))],
@@ -269,9 +279,11 @@ internal sealed class ParsePlanTests
             ListWatch second = new();
 
             await Assert.That(_Plan(stack).ToString()).IsEqualTo("none");
-            await Assert.That(_Plan(stack, _Fields(observer, FieldWatch.ForExtraction(stack, probe.A, probe.B))).ToString())
+            await Assert.That(_Plan(stack, _Fields(observer, FieldWatch.ForExtraction(stack, probe.A, probe.B)))
+                .ToString())
                 .IsEqualTo("fields only, no tree (2 fields, 1 observer)");
-            await Assert.That(_Plan(stack, _Fields(observer, FieldWatch.Only(stack, probe.A)), _Fields(second, FieldWatch.Only(stack, probe.A))).ToString())
+            await Assert.That(_Plan(stack, _Fields(observer, FieldWatch.Only(stack, probe.A)), _Fields(second,
+                FieldWatch.Only(stack, probe.A))).ToString())
                 .IsEqualTo("fields only, no tree (1 field, 2 observers)");
             await Assert.That(_Plan(stack, _Fields(observer, FieldWatch.All)).ToString())
                 .IsEqualTo("fields only, no tree (all fields, 1 observer)");

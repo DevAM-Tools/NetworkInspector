@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>
-/// Adds a source kind and then throws in <c>Configure</c>: nothing of this plugin may be published. The loader tests check
+/// Adds a source kind and then throws in <c>Configure</c>: nothing of this plugin may be published. The loader tests
+/// check
 /// the reason text and that the source kind is unknown afterwards.
 /// </summary>
 [PluginEntry("Test.ConfigureThrows", "Configure throws", "Throws in Configure.")]

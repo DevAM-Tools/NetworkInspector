@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Generators.Models;
 
@@ -12,7 +13,8 @@ internal sealed class DiagnosticInfo : IEquatable<DiagnosticInfo>
     private readonly DiagnosticDescriptor _Descriptor;
     private readonly string[] _MessageArgs;
 
-    /// <summary>Initializes a new <see cref="DiagnosticInfo"/> with the given descriptor and message arguments.</summary>
+    /// <summary>Initializes a new <see cref="DiagnosticInfo"/> with the given descriptor and message
+    /// arguments.</summary>
     /// <param name="descriptor">The Roslyn diagnostic descriptor (id, severity, message template).</param>
     /// <param name="messageArgs">Format arguments substituted into the descriptor's message template.</param>
     public DiagnosticInfo(DiagnosticDescriptor descriptor, params string[] messageArgs)

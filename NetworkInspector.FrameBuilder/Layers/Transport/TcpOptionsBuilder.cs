@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -27,7 +28,8 @@ public struct TcpOptionsBuilder
     #region Configuration and state
 
     /// <summary>Maximum TCP option bytes.</summary>
-    /// <remarks>FACT: the TCP header holds at most 60 bytes (Data Offset 15 × 4) minus the 20-byte base header.</remarks>
+    /// <remarks>FACT: the TCP header holds at most 60 bytes (Data Offset 15 × 4) minus the 20-byte base
+    /// header.</remarks>
     private const int _MaxOptionBytes = 40;
 
     /// <summary>
@@ -75,12 +77,14 @@ public struct TcpOptionsBuilder
         _Append(0x02, data);
     }
 
-    /// <summary>Appends a single No-Operation byte (kind 1), used to align the options that follow it (RFC 9293 section 3.2).</summary>
+    /// <summary>Appends a single No-Operation byte (kind 1), used to align the options that follow it (RFC 9293 section
+    /// 3.2).</summary>
     /// <exception cref="InvalidOperationException">Thrown when the option area would exceed 40 bytes.</exception>
     public void Nop() => _AppendSingleByte(0x01);
 
     /// <summary>
-    /// Appends an End-Of-Option-List byte (kind 0). Options appended after it are still written; the receiver ignores them,
+    /// Appends an End-Of-Option-List byte (kind 0). Options appended after it are still written; the receiver ignores
+    /// them,
     /// which is what a test of malformed option areas needs.
     /// </summary>
     /// <exception cref="InvalidOperationException">Thrown when the option area would exceed 40 bytes.</exception>
@@ -91,7 +95,8 @@ public struct TcpOptionsBuilder
     public void SackPermitted() => _Append(0x04, []);
 
     /// <summary>Appends a Window Scale option (kind 3, 3 bytes; RFC 7323 section 2).</summary>
-    /// <param name="shift">Shift count, 0 to 14. RFC 7323 section 2.3 forbids larger values, so they are rejected here.</param>
+    /// <param name="shift">Shift count, 0 to 14. RFC 7323 section 2.3 forbids larger values, so they are rejected
+    /// here.</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="shift"/> is above 14.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the option area would exceed 40 bytes.</exception>
     public void WindowScale(byte shift)
@@ -113,8 +118,10 @@ public struct TcpOptionsBuilder
     }
 
     /// <summary>Appends a SACK option (kind 5; RFC 2018 section 3) with one to four blocks.</summary>
-    /// <param name="blocks">The (left edge, right edge) sequence numbers of the selectively acknowledged ranges.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when there are no blocks or more than four (the option area holds at most four).</exception>
+    /// <param name="blocks">The (left edge, right edge) sequence numbers of the selectively acknowledged
+    /// ranges.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when there are no blocks or more than four (the option area
+    /// holds at most four).</exception>
     /// <exception cref="InvalidOperationException">Thrown when the option area would exceed 40 bytes.</exception>
     public void Sack(params ReadOnlySpan<(uint Left, uint Right)> blocks)
     {
@@ -131,7 +138,8 @@ public struct TcpOptionsBuilder
         _Append(0x05, data[..(blocks.Length * 8)]);
     }
 
-    /// <summary>Appends an option of any kind with the given payload; the length byte is derived from the payload.</summary>
+    /// <summary>Appends an option of any kind with the given payload; the length byte is derived from the
+    /// payload.</summary>
     /// <param name="kind">Option kind byte.</param>
     /// <param name="data">Option payload without kind and length bytes; at most 38 bytes.</param>
     /// <exception cref="InvalidOperationException">Thrown when the option area would exceed 40 bytes.</exception>
@@ -142,7 +150,8 @@ public struct TcpOptionsBuilder
     /// MSS(4) + SACKPermitted(2) + NOP+NOP+Timestamps(10) + NOP+WindowScale(3).
     /// </summary>
     /// <remarks>
-    /// Built from the single-option methods on purpose: the bundle and the building blocks cannot drift apart, and a test
+    /// Built from the single-option methods on purpose: the bundle and the building blocks cannot drift apart, and a
+    /// test
     /// that needs a different shift or timestamp calls the blocks directly instead of hand-encoding bytes.
     /// The whole bundle is checked against the remaining space before the first block is written, so a
     /// bundle that does not fit leaves the builder unchanged instead of half-written.
@@ -222,7 +231,8 @@ public struct TcpOptionsBuilder
     #region Option area writes
 
     /// <summary>
-    /// Writes one kind-length-value option. The length byte counts itself and the kind byte (RFC 9293 section 3.2), so it is
+    /// Writes one kind-length-value option. The length byte counts itself and the kind byte (RFC 9293 section 3.2), so
+    /// it is
     /// derived from the payload here and no caller can write an inconsistent length.
     /// </summary>
     /// <param name="kind">Option kind byte.</param>

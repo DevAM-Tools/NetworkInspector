@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests;
 
@@ -86,13 +87,18 @@ internal sealed class PooledBufferTests
     }
 
     /// <summary>
-    /// Pins the shared-pool behavior that the buffer sizing of the BLF writer and the batch arena builds on: an array that is
-    /// returned on a thread is handed out again by the next rent of the same size on that thread, up to the largest container
-    /// the BLF exporter accepts (64 MiB). A pool that dropped such arrays would turn every rent into a fresh allocation.
+    /// Pins the shared-pool behavior that the buffer sizing of the BLF writer and the batch arena builds on: an array
+    /// that is
+    /// returned on a thread is handed out again by the next rent of the same size on that thread, up to the largest
+    /// container
+    /// the BLF exporter accepts (64 MiB). A pool that dropped such arrays would turn every rent into a fresh
+    /// allocation.
     /// </summary>
     /// <remarks>
-    /// Sync: <c>BlfWriter</c> (compressed buffer capacity), <c>BatchByteArena</c> (chunk size), and EXPORTER_GUIDE.md § 11.7.
-    /// The test never awaits between the three pool calls, so the thread-local cache of the pool serves the second rent; no other
+    /// Sync: <c>BlfWriter</c> (compressed buffer capacity), <c>BatchByteArena</c> (chunk size), and EXPORTER_GUIDE.md
+    /// § 11.7.
+    /// The test never awaits between the three pool calls, so the thread-local cache of the pool serves the second
+    /// rent; no other
     /// thread can take the array in between.
     /// </remarks>
     /// <param name="size">Requested array length in bytes.</param>

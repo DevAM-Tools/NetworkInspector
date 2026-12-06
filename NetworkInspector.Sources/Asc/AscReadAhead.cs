@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc;
 
@@ -25,7 +26,8 @@ namespace NetworkInspector.Sources.Asc;
 /// <para><b>Thread-safety:</b> an instance is only reachable from its own thread (<c>[ThreadStatic]</c>).</para>
 /// <para>
 /// <b>Memory:</b> at most <see cref="Ways"/> × <see cref="BufferSize"/> (256 KiB) per reading thread, allocated lazily
-/// and kept for the life of the thread, also after the source that filled a way is disposed (the way is reused by the next
+/// and kept for the life of the thread, also after the source that filled a way is disposed (the way is reused by the
+/// next
 /// owner). The cost is fixed per thread and independent of the file size; a disposed source's window is simply never
 /// matched again, because owner ids are never reused.
 /// </para>
@@ -34,7 +36,8 @@ internal sealed class AscReadAhead
 {
     #region Constants
 
-    /// <summary>Bytes per window: 64 KiB, below the large-object threshold; about 800 CAN or 14 Ethernet records.</summary>
+    /// <summary>Bytes per window: 64 KiB, below the large-object threshold; about 800 CAN or 14 Ethernet
+    /// records.</summary>
     internal const int BufferSize = 64 * 1024;
 
     /// <summary>
@@ -48,16 +51,19 @@ internal sealed class AscReadAhead
     #region Fields
 
     /// <summary>
-    /// The calling thread's windows, created on its first read. <c>[ThreadStatic]</c> instead of a shared table keyed by
+    /// The calling thread's windows, created on its first read. <c>[ThreadStatic]</c> instead of a shared table keyed
+    /// by
     /// thread: no lock and no lookup on the per-frame read path, and no cross-thread state to keep consistent.
     /// </summary>
     [ThreadStatic]
     private static AscReadAhead? _Current;
 
-    /// <summary>Last issued owner id; ids start at 1, so 0 marks an empty way. Advanced with <c>Interlocked</c> by <see cref="NewOwner"/>.</summary>
+    /// <summary>Last issued owner id; ids start at 1, so 0 marks an empty way. Advanced with <c>Interlocked</c> by
+    /// <see cref="NewOwner"/>.</summary>
     private static long _LastOwner;
 
-    /// <summary>The ways of this thread, one per source; scanned linearly (there are only <see cref="Ways"/>).</summary>
+    /// <summary>The ways of this thread, one per source; scanned linearly (there are only
+    /// <see cref="Ways"/>).</summary>
     private readonly Entry[] _Entries = new Entry[Ways];
 
     /// <summary>Next way to give to a new owner (round robin; the oldest claim is replaced first).</summary>
@@ -71,7 +77,8 @@ internal sealed class AscReadAhead
     internal static long NewOwner() => Interlocked.Increment(ref _LastOwner);
 
     /// <summary>
-    /// Serves <c>[offset, offset + count)</c>, clipped at the length of the guarded file, from the calling thread's window
+    /// Serves <c>[offset, offset + count)</c>, clipped at the length of the guarded file, from the calling thread's
+    /// window
     /// of <paramref name="owner"/>. Refills the window when the access continues an id-order walk (forward: the window
     /// starts at <paramref name="offset"/>; backward: it ends at the end of the request). Returns false when the access
     /// is not part of a walk and the window does not cover it; the caller then reads exactly the bytes it needs.
@@ -82,7 +89,8 @@ internal sealed class AscReadAhead
     /// <param name="count">Bytes the caller needs; 1 to <see cref="BufferSize"/> for a window to be used.</param>
     /// <param name="guard">The source's file guard; the read goes through its handle.</param>
     /// <param name="data">The served bytes; valid until the next call on this thread.</param>
-    internal static bool TryRead(long owner, int frameIndex, long offset, int count, CaptureFileGuard guard, out ReadOnlySpan<byte> data)
+    internal static bool TryRead(long owner, int frameIndex, long offset, int count, CaptureFileGuard guard,
+        out ReadOnlySpan<byte> data)
     {
         _Current ??= new();
         return _Current._TryRead(owner, frameIndex, offset, count, guard, out data);
@@ -92,8 +100,10 @@ internal sealed class AscReadAhead
 
     #region Private helpers
 
-    /// <summary>Instance part of <see cref="TryRead"/>: runs on the owning thread only, so it needs no synchronisation.</summary>
-    private bool _TryRead(long owner, int frameIndex, long offset, int count, CaptureFileGuard guard, out ReadOnlySpan<byte> data)
+    /// <summary>Instance part of <see cref="TryRead"/>: runs on the owning thread only, so it needs no
+    /// synchronisation.</summary>
+    private bool _TryRead(long owner, int frameIndex, long offset, int count, CaptureFileGuard guard,
+        out ReadOnlySpan<byte> data)
     {
         data = default;
 
@@ -124,7 +134,8 @@ internal sealed class AscReadAhead
             return false;
         }
 
-        // Forward walks fill from the requested record on; backward walks fill so that the window ends where the request
+        // Forward walks fill from the requested record on; backward walks fill so that the window ends where the
+        // request
         // ends, because the next records lie before it. The buffer is allocated on the first refill of this way only.
         entry.Buffer ??= new byte[BufferSize];
         long start = forward
@@ -145,7 +156,8 @@ internal sealed class AscReadAhead
         return true;
     }
 
-    /// <summary>The way of <paramref name="owner"/>; else the next victim, reset for it (its buffer is kept for reuse).</summary>
+    /// <summary>The way of <paramref name="owner"/>; else the next victim, reset for it (its buffer is kept for
+    /// reuse).</summary>
     private int _FindOrClaim(long owner)
     {
         Entry[] entries = _Entries;
@@ -171,7 +183,8 @@ internal sealed class AscReadAhead
 
     #region Nested types
 
-    /// <summary>One way: the owner, its last requested id, and its window <c>[Start, Start + Length)</c> in <c>Buffer</c>.</summary>
+    /// <summary>One way: the owner, its last requested id, and its window <c>[Start, Start + Length)</c> in
+    /// <c>Buffer</c>.</summary>
     private struct Entry
     {
         public long Owner;

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
-/// <summary>The sample's action <c>Reset to 0</c>: its state at 0 and above, its parameters for a hostile value, and the reset
+/// <summary>The sample's action <c>Reset to 0</c>: its state at 0 and above, its parameters for a hostile value, and
+/// the reset
 /// command's refusals.</summary>
 public sealed class SampleResetActionTests
 {
@@ -53,7 +55,8 @@ public sealed class SampleResetActionTests
         SampleCounter counter = new();
         _ = counter.Add(4);
 
-        CommandResult<CounterValue> named = await counter.ResetAsync(new CounterResetParameters("1"), null!); // The handler reads no context.
+        CommandResult<CounterValue> named = await counter.ResetAsync(new CounterResetParameters("1"),
+            null!); // The handler reads no context.
         long kept = counter.Read();
         CommandResult<CounterValue> plain = await counter.ResetAsync(new(), null!);
 
@@ -63,7 +66,8 @@ public sealed class SampleResetActionTests
     }
 }
 
-/// <summary>The reset and greeting commands behind the sample's counter actions, run over REST against the running sample.</summary>
+/// <summary>The reset and greeting commands behind the sample's counter actions, run over REST against the running
+/// sample.</summary>
 /// <remarks>Host effect: contained (in-process sample on a loopback port the system picks).</remarks>
 [Category("Slow")] // Slow by design: a whole application in process.
 public sealed class SampleActionCommandTests
@@ -102,7 +106,8 @@ public sealed class SampleActionCommandTests
 
         (int status, JsonDocument greeted) = await sample.PostCommandAsync("sampleplugin.greet", "{\"counter\":\"2\"}", "target=counter:2");
         (int brokenStatus, JsonDocument broken) = await sample.PostCommandAsync("sampleplugin.greet", "{\"counter\":\"\"}", "target=counter:2");
-        MessageEntry[] infos = [.. MessageReads.ReadAll(sample.Composition.Messages).Where(static message => message.Text == "Hello, counter 2")];
+        MessageEntry[] infos = [.. MessageReads.ReadAll(sample.Composition.Messages).Where(static message => message
+            .Text == "Hello, counter 2")];
 
         using (greeted)
         using (broken)

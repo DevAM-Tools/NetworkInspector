@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for the UDP content-based fallback: the <c>udp.heuristic</c> table is tried only after no port parser consumed the
+/// Tests for the UDP content-based fallback: the <c>udp.heuristic</c> table is tried only after no port parser consumed
+/// the
 /// payload, the ports are visible to the parser it dispatches to, and a re-parse repeats the same decisions.
 /// </summary>
 internal sealed class UdpHeuristicTests
@@ -82,8 +84,10 @@ internal sealed class UdpHeuristicTests
     }
 
     /// <summary>
-    /// Publishes ports for one packet the way UDP does during its dispatch, then asks for that packet, for a packet with the
-    /// same numerical id from another stack, and after the publication was restored. The test thread's slot is restored.
+    /// Publishes ports for one packet the way UDP does during its dispatch, then asks for that packet, for a packet
+    /// with the
+    /// same numerical id from another stack, and after the publication was restored. The test thread's slot is
+    /// restored.
     /// </summary>
     /// <returns>Whether each of the three lookups found ports.</returns>
     private static (bool Before, bool OtherPacket, bool AfterRestore) _CacheRoundTrip()
@@ -142,7 +146,8 @@ internal sealed class UdpHeuristicTests
     {
         using Stack stack = _BuildStack(probe: null, out _);
 
-        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0, Timestamp.FromSecs(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0,
+            Timestamp.FromSecs(0));
 
         await ProtocolTestHelper.AssertFieldExists(stack, packet, "udp.payload");
     }
@@ -153,7 +158,8 @@ internal sealed class UdpHeuristicTests
         PortRecordingProtocol probe = new();
         using Stack stack = _BuildStack(probe, out _);
 
-        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0, Timestamp.FromSecs(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0,
+            Timestamp.FromSecs(0));
 
         await Assert.That(probe.Ports.Count).IsEqualTo(1);
         await Assert.That(probe.Ports[0]).IsEqualTo(((ushort)12345, (ushort)40000));
@@ -176,7 +182,8 @@ internal sealed class UdpHeuristicTests
         PortRecordingProtocol probe = new();
         using Stack stack = _BuildStack(probe, out _);
 
-        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0, Timestamp.FromSecs(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0,
+            Timestamp.FromSecs(0));
 
         // After the parse the thread holds no ports: a parser reached later without UDP must not find them.
         await Assert.That(UdpPortCache.TryGet(packet, out _, out _)).IsFalse();

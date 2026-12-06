@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Pbf;
 
@@ -262,7 +263,8 @@ internal sealed class PbfExporterTests
                 .ToStream(probe)
                 .WithCompressed(false)
                 .WithMaxPacketsPerBlock(1)
-                .WithWriteMode(ExportWriteMode.Synchronous) // the byte measurement below needs the block written inside OnPacket
+                .WithWriteMode(ExportWriteMode
+                    .Synchronous) // the byte measurement below needs the block written inside OnPacket
                 .WithTrailerIndex(true)
                 .Build();
 

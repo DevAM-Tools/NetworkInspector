@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Infos;
 
@@ -19,7 +20,8 @@ public sealed class FieldInfo
     /// <param name="uiName">Human-readable display name.</param>
     /// <param name="fieldType">The data type of values stored in this field.</param>
     /// <param name="description">Optional description text.</param>
-    /// <param name="indexGroup">The index group, or <see langword="null"/> to assign it later through <see cref="IndexGroup"/>.</param>
+    /// <param name="indexGroup">The index group, or <see langword="null"/> to assign it later through
+    /// <see cref="IndexGroup"/>.</param>
     internal FieldInfo(
         FieldId id,
         ProtocolId protocolId,
@@ -57,13 +59,16 @@ public sealed class FieldInfo
     }
 
     /// <summary>
-    /// Human-readable display name (e.g., "Source Address"); never empty, because registration refuses an empty UI name or one
-    /// with control characters (<see cref="InvalidUiNameRegistrationException"/>). It is the label part of the default display
+    /// Human-readable display name (e.g., "Source Address"); never empty, because registration refuses an empty UI name
+    /// or one
+    /// with control characters (<see cref="InvalidUiNameRegistrationException"/>). It is the label part of the default
+    /// display
     /// line of <see cref="Field"/> and <see cref="MutField"/>; a field id that the stack does not know has no
     /// <see cref="FieldInfo"/> and so no label.
     /// </summary>
     /// <remarks>
-    /// Sync: EXPORTER_GUIDE § Rebuilding the display line (a reader of an export gets the label from the catalog as <c>ui_name</c>).
+    /// Sync: EXPORTER_GUIDE § Rebuilding the display line (a reader of an export gets the label from the catalog as
+    /// <c>ui_name</c>).
     /// </remarks>
     public string UiName
     {
@@ -77,7 +82,8 @@ public sealed class FieldInfo
     }
 
     /// <summary>Whether every lazy callback attached to this field produces descendants owned by the same protocol.
-    /// Core may also append its standard error field on callback failure. The stack builder sets this before publication.</summary>
+    /// Core may also append its standard error field on callback failure. The stack builder sets this before
+    /// publication.</summary>
     public bool HasProtocolLocalLazyOutput { get; internal set; }
 
     /// <summary>Optional description text.</summary>

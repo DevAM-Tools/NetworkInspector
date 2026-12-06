@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
 /// <summary>
-/// A write-only stream over a <see cref="MemoryStream"/> that refuses everything a forward-only sink (a pipe, an HTTP body, a
-/// network share opened for append) cannot do: no seek, no read, no length, no position. Tests use it to prove that a writer
+/// A write-only stream over a <see cref="MemoryStream"/> that refuses everything a forward-only sink (a pipe, an HTTP
+/// body, a
+/// network share opened for append) cannot do: no seek, no read, no length, no position. Tests use it to prove that a
+/// writer
 /// never needs more than forward writes. Not thread-safe.
 /// </summary>
 internal sealed class ForwardOnlyStream : Stream
@@ -29,7 +32,8 @@ internal sealed class ForwardOnlyStream : Stream
     public override long Length => throw new NotSupportedException("Length of a forward-only stream.");
 
     /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: a forward-only stream reports no position and accepts none.</exception>
+    /// <exception cref="NotSupportedException">Always: a forward-only stream reports no position and accepts
+    /// none.</exception>
     public override long Position
     {
         get => throw new NotSupportedException("Position of a forward-only stream.");

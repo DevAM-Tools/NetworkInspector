@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -253,9 +254,11 @@ internal sealed class ValueCacheCoverageTests
         (Stack? stack, ValueCacheExerciseProtocol proto, ProtocolId _, Packet packet) = _Parse();
         using (stack)
         {
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(proto.Ipv6Id), new ValueCacheFieldConfig(proto.UuidId)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(proto.Ipv6Id), new ValueCacheFieldConfig(proto
+                .UuidId)]);
             cache.RecordPacket(packet);
-            await Assert.That(() => _ = cache.GetSeries<IPv6Address>(proto.Ipv6Id)[99]).Throws<ArgumentOutOfRangeException>();
+            await Assert.That(() => _ = cache.GetSeries<IPv6Address>(proto.Ipv6Id)[99])
+                .Throws<ArgumentOutOfRangeException>();
             await Assert.That(() => _ = cache.GetSeries<Uuid>(proto.UuidId)[99]).Throws<ArgumentOutOfRangeException>();
             await Assert.That(() => _ = cache.GetSeries<byte[]>(proto.BytesId)).Throws<ArgumentException>();
         }
@@ -267,7 +270,8 @@ internal sealed class ValueCacheCoverageTests
         (Stack? stack, ValueCacheExerciseProtocol proto, ProtocolId _, Packet packet) = _Parse();
         using (stack)
         {
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(proto.StringId), new ValueCacheFieldConfig(proto.BytesId)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(proto.StringId), new ValueCacheFieldConfig(proto
+                .BytesId)]);
             cache.RecordPacket(packet);
             ValueCacheSeries<string> strings = cache.GetSeries<string>(proto.StringId);
             ValueCacheSeries<byte[]> bytes = cache.GetSeries<byte[]>(proto.BytesId);
@@ -293,7 +297,8 @@ internal sealed class ValueCacheCoverageTests
         (Stack? stack, ValueCacheExerciseProtocol proto, ProtocolId _, Packet _) = _Parse();
         using (stack)
         {
-            ValueCache first = new(stack, [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence)]);
+            ValueCache first = new(stack, [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode
+                .FirstOccurrence)]);
             first.Record(0, 1, proto.NumberId, FieldValue.NewU64(1), default);
             first.Record(0, 1, proto.NumberId, FieldValue.NewU64(2), default);
             await Assert.That(first.GetSeries<ulong>(proto.NumberId).Count).IsEqualTo(1);

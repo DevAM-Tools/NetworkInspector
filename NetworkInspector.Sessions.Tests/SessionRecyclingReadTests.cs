@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -203,9 +204,12 @@ internal sealed class SessionRecyclingReadTests
     }
 
     /// <summary>
-    /// A restart replaces the stack but keeps the frame registry, so a buffer of recycled packets of the old stack is rebound
-    /// to the new one: the same instances come back, parsed on the new stack. The steady-state read after the restart costs
-    /// what it cost before it (what is left is the parse itself); a fresh packet per slot would add the packet and its field
+    /// A restart replaces the stack but keeps the frame registry, so a buffer of recycled packets of the old stack is
+    /// rebound
+    /// to the new one: the same instances come back, parsed on the new stack. The steady-state read after the restart
+    /// costs
+    /// what it cost before it (what is left is the parse itself); a fresh packet per slot would add the packet and its
+    /// field
     /// storage to every slot.
     /// </summary>
     [Test]
@@ -224,7 +228,8 @@ internal sealed class SessionRecyclingReadTests
 
         Stack newStack = rig.RestartOntoStandard();
         _ = rig.Session.ReadPackets(0, buffer); // The rebind read: warms up the new stack's parse paths.
-        (long steadyAfter, int secondRead) = _MinimumRead(rig.Session, buffer, rounds: 5, goal: steadyBefore + (slots * 16L));
+        (long steadyAfter, int secondRead) = _MinimumRead(rig.Session, buffer, rounds: 5, goal: steadyBefore + (slots
+            * 16L));
 
         await Assert.That(firstRead).IsEqualTo(slots);
         await Assert.That(secondRead).IsEqualTo(slots);
@@ -239,7 +244,8 @@ internal sealed class SessionRecyclingReadTests
     }
 
     /// <summary>
-    /// The source thread keeps one recycle packet across frames. A restart replaces the stack under it; the next frame it
+    /// The source thread keeps one recycle packet across frames. A restart replaces the stack under it; the next frame
+    /// it
     /// ingests must be parsed into that same instance, rebound to the new stack.
     /// </summary>
     [Test]
@@ -303,9 +309,12 @@ internal sealed class SessionRecyclingReadTests
     }
 
     /// <summary>
-    /// Reads <paramref name="buffer"/> from <paramref name="session"/> up to <paramref name="rounds"/> times on the calling
-    /// thread and returns the smallest allocation and the smallest packet count of those reads. A one-off allocation (tiering,
-    /// a pool growing) inflates only the round it lands in, while a real per-read allocation shows in every round, so the
+    /// Reads <paramref name="buffer"/> from <paramref name="session"/> up to <paramref name="rounds"/> times on the
+    /// calling
+    /// thread and returns the smallest allocation and the smallest packet count of those reads. A one-off allocation
+    /// (tiering,
+    /// a pool growing) inflates only the round it lands in, while a real per-read allocation shows in every round, so
+    /// the
     /// minimum keeps the proof and drops the one-off. Rounds stop early once a round allocates at or below
     /// <paramref name="goal"/>; <c>long.MinValue</c> runs every round.
     /// </summary>
@@ -314,7 +323,8 @@ internal sealed class SessionRecyclingReadTests
     /// <param name="rounds">The most rounds to run; at least one.</param>
     /// <param name="goal">The allocation in bytes at or below which the measuring ends early.</param>
     /// <returns>The smallest allocation in bytes and the smallest number of packets one round read.</returns>
-    /// <remarks>Not thread-safe: it measures the calling thread's allocations and must run on the thread that reads.</remarks>
+    /// <remarks>Not thread-safe: it measures the calling thread's allocations and must run on the thread that
+    /// reads.</remarks>
     private static (long Bytes, int Reads) _MinimumRead(Session session, Packet?[] buffer, int rounds, long goal)
     {
         long minimumBytes = long.MaxValue;

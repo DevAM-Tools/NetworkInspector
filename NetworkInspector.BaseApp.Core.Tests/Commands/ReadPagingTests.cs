@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 /// <param name="Text">The text.</param>
 public sealed record PagedRow(string Text);
 
-/// <summary>The pager: row and byte bounds, cursors by position and by key, tampering, and concurrent readers.</summary>
+/// <summary>The pager: row and byte bounds, cursors by position and by key, tampering, and concurrent
+/// readers.</summary>
 public sealed class ReadPagingTests
 {
     /// <summary>A pager with live limits the test sets.</summary>
@@ -27,7 +29,8 @@ public sealed class ReadPagingTests
     /// <param name="text">The value text.</param>
     private static void _Set(LimitWriter writer, string text)
     {
-        if (!writer.Limit.Definition.TryParse(text, out LimitValue value, out string? problem) || !writer.TrySet(value, out problem))
+        if (!writer.Limit.Definition.TryParse(text, out LimitValue value, out string? problem) || !writer.TrySet(value,
+            out problem))
         {
             throw new InvalidOperationException(problem);
         }
@@ -36,13 +39,15 @@ public sealed class ReadPagingTests
     /// <summary>A list of numbered rows.</summary>
     /// <param name="count">How many.</param>
     /// <returns>The rows.</returns>
-    private static PagedRow[] _Rows(int count) => [.. Enumerable.Range(0, count).Select(static index => new PagedRow(Invariant($"r{index}")))];
+    private static PagedRow[] _Rows(int count) => [.. Enumerable.Range(0, count).Select(static index => new PagedRow(
+        Invariant($"r{index}")))];
 
     /// <summary>Rows keyed by a decreasing key below a bound.</summary>
     /// <param name="keys">The keys, newest (largest) first.</param>
     /// <returns>The source of <see cref="ReadPaging.TryPageByKey{TEntry}"/>.</returns>
     private static Func<long?, IEnumerable<(long Key, PagedRow Entry)>> _Keyed(Func<long[]> keys) => below =>
-        keys().Where(key => below is null || key < below.Value).Select(static key => (key, new PagedRow(Invariant($"k{key}"))));
+        keys().Where(key => below is null || key < below.Value).Select(static key => (key, new PagedRow(Invariant(
+            $"k{key}"))));
 
     [Test]
     public async Task EmptyListIsOneEmptyPageWithoutCursor()
@@ -157,8 +162,10 @@ public sealed class ReadPagingTests
 
         // The enumeration ends exactly at the page size: the last page has no cursor.
         await Assert.That(continued).IsTrue();
-        await Assert.That(second.Entries.Select(static row => row.Text).ToArray()).IsEquivalentTo(["k6", "k5", "k4", "k3"], CollectionOrdering.Matching);
-        await Assert.That(last!.Entries.Select(static row => row.Text).ToArray()).IsEquivalentTo(["k2", "k1"], CollectionOrdering.Matching);
+        await Assert.That(second.Entries.Select(static row => row.Text).ToArray()).IsEquivalentTo(["k6", "k5", "k4", "k3"],
+            CollectionOrdering.Matching);
+        await Assert.That(last!.Entries.Select(static row => row.Text).ToArray()).IsEquivalentTo(["k2", "k1"],
+            CollectionOrdering.Matching);
         await Assert.That(last.Cursor).IsNull();
 
         // A position cursor is refused by the key pager and the other way round.
@@ -174,12 +181,14 @@ public sealed class ReadPagingTests
         // Each row {"text":"r0"} is 13 bytes; 4 KiB holds 315 of them.
         ReadPaging pager = _Pager(bytes: "4 KiB");
         bool cut = pager.TryPage("test", 1, _Rows(400), null, null, out ReadPage<PagedRow>? page, out _);
-        bool large = pager.TryPage("test", 1, [new PagedRow(new string('x', 5_000))], null, null, out _, out CommandError? error);
+        bool large = pager.TryPage("test", 1, [new PagedRow(new string('x', 5_000))], null, null, out _,
+            out CommandError? error);
 
         await Assert.That(cut).IsTrue();
         await Assert.That(page!.Cut).IsEqualTo("Page cut before 4 KiB: agent.pageDataSize is 4 KiB. Read on with the cursor.");
         await Assert.That(page.Cursor).IsNotNull();
-        await Assert.That(page.Entries.Sum(static row => JsonSerializer.SerializeToUtf8Bytes(row, BaseJson.Options).Length)).IsLessThanOrEqualTo(4_096);
+        await Assert.That(page.Entries.Sum(static row => JsonSerializer.SerializeToUtf8Bytes(row, BaseJson.Options)
+            .Length)).IsLessThanOrEqualTo(4_096);
         await Assert.That(large).IsFalse();
         await Assert.That(error!.Value.Code).IsEqualTo(CommandErrorCode.LimitExceeded);
         await Assert.That(error.Value.Parameter).IsEqualTo("agent.pageDataSize");
@@ -229,7 +238,8 @@ public sealed class PagedCommandsTests
             JsonElement cursor = page.RootElement.GetProperty("cursor");
             if (cursor.ValueKind == JsonValueKind.String)
             {
-                JsonCommandAnswer next = await core.Commands.Run(name, JsonSerializer.Serialize(new { pageSize = 1, cursor = cursor.GetString() }));
+                JsonCommandAnswer next = await core.Commands.Run(name, JsonSerializer.Serialize(new { pageSize = 1,
+                    cursor = cursor.GetString() }));
                 await Assert.That(next.Ok).IsTrue().Because(name);
             }
         }

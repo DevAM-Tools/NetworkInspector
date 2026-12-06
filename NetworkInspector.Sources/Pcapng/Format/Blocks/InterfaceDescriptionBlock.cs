@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 
@@ -10,8 +11,10 @@ namespace NetworkInspector.Sources.Pcapng.Format.Blocks;
 /// length follow.
 /// </summary>
 /// <remarks>
-/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of a
-/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value type.
+/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of
+/// a
+/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value
+/// type.
 /// </remarks>
 internal readonly struct InterfaceDescriptionBlock
 {
@@ -33,7 +36,8 @@ internal readonly struct InterfaceDescriptionBlock
         get; init;
     }
 
-    /// <summary>Reserved field; the format says zero. The reader does not validate it (a non-zero value is tolerated).</summary>
+    /// <summary>Reserved field; the format says zero. The reader does not validate it (a non-zero value is
+    /// tolerated).</summary>
     public ushort Reserved
     {
         get; init;
@@ -48,7 +52,8 @@ internal readonly struct InterfaceDescriptionBlock
     /// <summary>Fixed part size in bytes.</summary>
     internal const int Size = 16;
 
-    /// <summary>Decodes the 16-byte fixed part; <see langword="false"/> with a default value when fewer bytes are present.</summary>
+    /// <summary>Decodes the 16-byte fixed part; <see langword="false"/> with a default value when fewer bytes are
+    /// present.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryParse(ReadOnlySpan<byte> source, out InterfaceDescriptionBlock value)
     {

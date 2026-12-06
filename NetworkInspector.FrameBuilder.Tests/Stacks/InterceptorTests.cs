@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Stacks;
 
@@ -19,10 +20,12 @@ internal sealed class InterceptorTests
     /// <summary>Four-byte TCP payload; never mutated.</summary>
     private static readonly byte[] _Payload = [0xDE, 0xAD, 0xBE, 0xEF];
 
-    /// <summary>Interceptor that captures the complete frame bytes into a list via <see cref="IFrameInterceptor.OnFrameComplete"/>.</summary>
+    /// <summary>Interceptor that captures the complete frame bytes into a list via
+    /// <see cref="IFrameInterceptor.OnFrameComplete"/>.</summary>
     private struct CaptureInterceptor : IFrameInterceptor
     {
-        /// <summary>Caller-owned list that receives one copy per completed frame; shared by every copy of the struct.</summary>
+        /// <summary>Caller-owned list that receives one copy per completed frame; shared by every copy of the
+        /// struct.</summary>
         private readonly List<byte[]> _Frames;
 
         /// <summary>Creates an interceptor that appends every completed frame to <paramref name="frames"/>.</summary>
@@ -77,10 +80,12 @@ internal sealed class InterceptorTests
         }
     }
 
-    /// <summary>Captures per-layer header sizes and the total frame length reported by <see cref="IFrameInterceptor.OnFrameComplete"/>.</summary>
+    /// <summary>Captures per-layer header sizes and the total frame length reported by
+    /// <see cref="IFrameInterceptor.OnFrameComplete"/>.</summary>
     private struct LayerSizeCapture : IFrameInterceptor
     {
-        /// <summary>Header sizes, in outer-to-inner order, as reported by <see cref="IFrameInterceptor.OnHeaderWritten{TLayer}"/>.</summary>
+        /// <summary>Header sizes, in outer-to-inner order, as reported by
+        /// <see cref="IFrameInterceptor.OnHeaderWritten{TLayer}"/>.</summary>
         internal readonly List<int> HeaderSizes = [];
 
         /// <summary>One-element box holding the last completed frame length; 0 until a frame completes.</summary>
@@ -94,7 +99,8 @@ internal sealed class InterceptorTests
         {
         }
 
-        /// <summary>Total frame length received in the last <see cref="IFrameInterceptor.OnFrameComplete"/> call.</summary>
+        /// <summary>Total frame length received in the last <see cref="IFrameInterceptor.OnFrameComplete"/>
+        /// call.</summary>
         internal int FrameCompleteSize => _FrameCompleteSize[0];
 
         /// <summary>Records the length of <paramref name="headerSlice"/> in <see cref="HeaderSizes"/>.</summary>
@@ -115,7 +121,8 @@ internal sealed class InterceptorTests
 
     #region NoInterceptor produces same bytes
 
-    /// <summary>A build with an explicit <see cref="NoInterceptor"/> writes the same bytes as a build without one.</summary>
+    /// <summary>A build with an explicit <see cref="NoInterceptor"/> writes the same bytes as a build without
+    /// one.</summary>
     [Test]
     public async Task NoInterceptorProducesIdenticalBytesToDefaultBuild()
     {
@@ -129,7 +136,8 @@ internal sealed class InterceptorTests
 
         // Build with explicit NoInterceptor
         byte[] actual = new byte[expected.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues<FB.NoInterceptor>(new()).Build(_Payload).MoveNext(actual, out _);
+        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues<FB.NoInterceptor>(new()).Build(_Payload)
+            .MoveNext(actual, out _);
 
         await Assert.That(actual.SequenceEqual(expected)).IsTrue();
     }
@@ -138,7 +146,8 @@ internal sealed class InterceptorTests
 
     #region CaptureInterceptor
 
-    /// <summary>A single-frame build calls <c>OnFrameComplete</c> once with exactly the bytes written to the buffer.</summary>
+    /// <summary>A single-frame build calls <c>OnFrameComplete</c> once with exactly the bytes written to the
+    /// buffer.</summary>
     [Test]
     public async Task CaptureInterceptorCapturedBytesMatchFrame()
     {
@@ -148,7 +157,8 @@ internal sealed class InterceptorTests
 
         List<byte[]> captured = [];
         byte[] buf = new byte[eth.HeaderSize + ip.HeaderSize + tcp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues(new CaptureInterceptor(captured)).Build(_Payload).MoveNext(buf, out int len);
+        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues(new CaptureInterceptor(captured)).Build(
+            _Payload).MoveNext(buf, out int len);
 
         await Assert.That(captured.Count).IsEqualTo(1);
         await Assert.That(captured[0].AsSpan().SequenceEqual(buf.AsSpan(0, len))).IsTrue();
@@ -158,7 +168,8 @@ internal sealed class InterceptorTests
 
     #region Corrupt TCP checksum
 
-    /// <summary>A change made in <c>OnFrameComplete</c> reaches the caller: the TCP checksum no longer verifies.</summary>
+    /// <summary>A change made in <c>OnFrameComplete</c> reaches the caller: the TCP checksum no longer
+    /// verifies.</summary>
     [Test]
     public async Task CorruptTcpChecksumProducesBadChecksum()
     {
@@ -167,7 +178,8 @@ internal sealed class InterceptorTests
         TcpLayer tcp = new(1234, 80, flags: TcpFlags.PshAck);
 
         byte[] buf = new byte[eth.HeaderSize + ip.HeaderSize + tcp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues<CorruptTcpChecksumInterceptor>(new()).Build(_Payload).MoveNext(buf, out int total);
+        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues<CorruptTcpChecksumInterceptor>(new()).Build(
+            _Payload).MoveNext(buf, out int total);
 
         // Verify the TCP checksum is now invalid
         int ipOffset = WireSizes.Ethernet;

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -13,7 +14,8 @@ internal sealed class ContributionRecorderTests
     {
         ContributionRecorder recorder = new("Test.Recorder");
 
-        await Assert.That(() => recorder.Record(new ContributionKind(" "), "x", string.Empty)).Throws<ArgumentException>();
+        await Assert.That(() => recorder.Record(new ContributionKind(" "), "x", string.Empty))
+            .Throws<ArgumentException>();
         await Assert.That(() => recorder.Record(default, "x", string.Empty)).Throws<ArgumentException>();
     }
 

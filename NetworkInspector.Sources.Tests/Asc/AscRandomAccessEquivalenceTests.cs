@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Asc;
 
@@ -31,7 +32,8 @@ internal sealed class AscRandomAccessEquivalenceTests
 
     /// <summary>
     /// Cases for the disk read windows: long single-line Ethernet, wrapped Ethernet ended by every kind of line, groups
-    /// that mix CAN and Ethernet, a packet open at the end of the file, and a header split by a line break. On these the
+    /// that mix CAN and Ethernet, a packet open at the end of the file, and a header split by a line break. On these
+    /// the
     /// disk backend must return exactly the in-memory frames.
     /// </summary>
     public static IEnumerable<Func<(string Name, string Text)>> WindowCorpus()
@@ -124,7 +126,8 @@ internal sealed class AscRandomAccessEquivalenceTests
         {
             for (int s = 0; s < sourceCount; s++)
             {
-                files.Add(new TempCaptureFile(Encoding.Latin1.GetBytes(_MixedGroups(frames: 500 + s, crlf: s % 2 == 1)), ".asc"));
+                files.Add(new TempCaptureFile(Encoding.Latin1.GetBytes(_MixedGroups(frames: 500 + s, crlf: s % 2 == 1)),
+                    ".asc"));
                 sources.Add(AscSource.Open(files[s].Path, new AscSourceOptions { PreloadBudget = null }));
                 expected.Add(RandomAccessEquivalence.StartAndReadAll(sources[s]));
             }
@@ -282,7 +285,8 @@ internal sealed class AscRandomAccessEquivalenceTests
         // Assert: both backends agree with each other and with FrameById, also on the skipped ids.
         await Assert.That(RandomAccessEquivalence.FindMismatch(memory, memoryFrames, "clock/memory")).IsNull();
         await Assert.That(RandomAccessEquivalence.FindMismatch(disk, diskFrames, "clock/disk")).IsNull();
-        await Assert.That(diskFrames.Select(static f => f.Timestamp.AsNanos)).IsEquivalentTo(memoryFrames.Select(static f => f.Timestamp.AsNanos));
+        await Assert.That(diskFrames.Select(static f => f.Timestamp.AsNanos)).IsEquivalentTo(memoryFrames.Select(
+            static f => f.Timestamp.AsNanos));
     }
 
     [Test]
@@ -290,7 +294,8 @@ internal sealed class AscRandomAccessEquivalenceTests
     {
         // Arrange
         AscFrameIndex index = new(relativeClock: true);
-        AscTimestamp[] clocks = [new(5, 0), new(-1, 500_000_000), new(9_300_000_000, 1), new(-9_300_000_000, 7), new(0, 999_999_999)];
+        AscTimestamp[] clocks = [new(5, 0), new(-1, 500_000_000), new(9_300_000_000, 1), new(-9_300_000_000, 7), new(0,
+            999_999_999)];
 
         // Act
         for (int i = 0; i < clocks.Length; i++)
@@ -374,14 +379,16 @@ internal sealed class AscRandomAccessEquivalenceTests
             .Can("0.300000", 1, 0x125, _Eight)
             .Build();
 
-    /// <summary>Ethernet frames of 64, 594, and 1518 bytes, each on one physical line (as the ASC exporter writes them).</summary>
+    /// <summary>Ethernet frames of 64, 594, and 1518 bytes, each on one physical line (as the ASC exporter writes
+    /// them).</summary>
     private static string _EthernetImix(bool crlf)
     {
         AscCaptureBuilder builder = new AscCaptureBuilder().Header(relative: false).LineEnding(crlf);
         int[] sizes = [64, 594, 64, 1518, 64, 594];
         for (int i = 0; i < 70; i++)
         {
-            _ = builder.Raw(_EthernetLine(Invariant($"{(i + 1) * 0.001:F6}"), 1 + (i % 2), _Payload(sizes[i % sizes.Length], i)));
+            _ = builder.Raw(_EthernetLine(Invariant($"{(i + 1) * 0.001:F6}"), 1 + (i % 2), _Payload(sizes[i % sizes
+                .Length], i)));
         }
 
         return builder.Build();
@@ -414,7 +421,8 @@ internal sealed class AscRandomAccessEquivalenceTests
         return builder.Build();
     }
 
-    /// <summary>CAN frames where every 16th frame is a one-line Ethernet frame: every group of 64 mixes both lengths.</summary>
+    /// <summary>CAN frames where every 16th frame is a one-line Ethernet frame: every group of 64 mixes both
+    /// lengths.</summary>
     private static string _MixedGroups(int frames, bool crlf)
     {
         AscCaptureBuilder builder = new AscCaptureBuilder().Header(relative: false).LineEnding(crlf);
@@ -459,7 +467,8 @@ internal sealed class AscRandomAccessEquivalenceTests
     private static string _EthernetLine(string time, int channel, byte[] frame) =>
         Invariant($"{time} ETH {channel} Rx {frame.Length:x}:{Convert.ToHexString(frame)}");
 
-    /// <summary>A deterministic payload of <paramref name="length"/> bytes that differs per <paramref name="seed"/>.</summary>
+    /// <summary>A deterministic payload of <paramref name="length"/> bytes that differs per
+    /// <paramref name="seed"/>.</summary>
     private static byte[] _Payload(int length, int seed)
     {
         byte[] payload = new byte[length];
@@ -530,7 +539,8 @@ internal sealed class AscRandomAccessEquivalenceTests
         return ids;
     }
 
-    /// <summary>Requests <paramref name="ids"/> by id; the first id whose frame differs from the sequential one, else null.</summary>
+    /// <summary>Requests <paramref name="ids"/> by id; the first id whose frame differs from the sequential one, else
+    /// null.</summary>
     private static string? _FirstByIdMismatch(AscSource source, List<Frame> sequential, int[] ids, string label)
     {
         foreach (int id in ids)

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -51,7 +52,8 @@ internal sealed class SessionValueCacheIngestAllFieldsScenario : IProfilingScena
         _Stack?.Dispose();
         _Stack = StackHelper.CreateStack();
         _Frames = SampleFrames.CreateSharedFrames(_FrameCount, _Stack);
-        // RedissectOnly turns the packet index off, so the timed phase measures value-cache ingest without index upkeep.
+        // RedissectOnly turns the packet index off, so the timed phase measures value-cache ingest without index
+        // upkeep.
         _Session = SessionValueCacheHarness.StartIngest(
             _Stack,
             _Frames,

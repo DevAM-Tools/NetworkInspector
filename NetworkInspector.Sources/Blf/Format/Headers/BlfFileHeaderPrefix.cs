@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format.Headers;
 
@@ -9,8 +10,10 @@ namespace NetworkInspector.Sources.Blf.Format.Headers;
 /// length fields). Those later bytes are not part of this prefix.
 /// </summary>
 /// <remarks>
-/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of a
-/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value type.
+/// Decoded by hand (one length check, fixed-offset little-endian reads with <see cref="BinaryPrimitives"/>) instead of
+/// a
+/// generated parser; the declaration order is the on-disk order for the reader only. Thread safety: immutable value
+/// type.
 /// </remarks>
 internal readonly struct BlfFileHeaderPrefix
 {
@@ -35,7 +38,8 @@ internal readonly struct BlfFileHeaderPrefix
     /// <summary>Prefix size in bytes.</summary>
     internal const int Size = 12;
 
-    /// <summary>Decodes the 12-byte prefix; <see langword="false"/> with a default value when fewer bytes are present.</summary>
+    /// <summary>Decodes the 12-byte prefix; <see langword="false"/> with a default value when fewer bytes are
+    /// present.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryParse(ReadOnlySpan<byte> source, out BlfFileHeaderPrefix value)
     {

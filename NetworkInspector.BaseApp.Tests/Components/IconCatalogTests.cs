@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The icon catalog of one application: bundled and application icons by name, the neutral icon for an unknown name, the
+/// <summary>The icon catalog of one application: bundled and application icons by name, the neutral icon for an unknown
+/// name, the
 /// name rule, one catalog per application, and <see cref="IconView"/> drawing through it.</summary>
 /// <remarks>Host effect: Contained (in-process; the view renders with the static HTML renderer).</remarks>
 public sealed class IconCatalogTests
@@ -14,7 +16,8 @@ public sealed class IconCatalogTests
 
     /// <summary>A catalog with the application icon <c>test.mark</c>.</summary>
     /// <returns>The catalog.</returns>
-    private static IconCatalog _WithMark() => new(new Dictionary<string, IconDrawing>(StringComparer.Ordinal) { ["test.mark"] = _Mark });
+    private static IconCatalog _WithMark() => new(new Dictionary<string, IconDrawing>(StringComparer.Ordinal) { ["test.mark"] =
+        _Mark });
 
     /// <summary>The HTML <see cref="IconView"/> renders for a name.</summary>
     /// <param name="catalog">The catalog the renderer's services hold, or null for none.</param>
@@ -30,10 +33,12 @@ public sealed class IconCatalogTests
         }
 
         await using ServiceProvider provider = services.BuildServiceProvider();
-        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using Microsoft.AspNetCore.Components.Web.HtmlRenderer renderer = new(provider, provider
+            .GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            Microsoft.AspNetCore.Components.Web.HtmlRendering.HtmlRootComponent root = await renderer.RenderComponentAsync<IconView>(
+            Microsoft.AspNetCore.Components.Web.HtmlRendering.HtmlRootComponent root = await renderer
+                .RenderComponentAsync<IconView>(
                 ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(IconView.Name)] = name }));
             return root.ToHtmlString();
         });
@@ -67,8 +72,10 @@ public sealed class IconCatalogTests
         await Assert.That(catalog.IsApplicationIcon(Icons.Add)).IsFalse();
         await Assert.That(catalog.IsApplicationIcon("test.other")).IsFalse();
         await Assert.That(catalog.Get("test.mark")).IsSameReferenceAs(_Mark);
-        await Assert.That(catalog.Get(Icons.Add)).IsEqualTo(new IconDrawing(IconCatalog.DefaultViewBox, _BundledInner(Icons.Add)));
-        await Assert.That(catalog.Get("test.other")).IsEqualTo(new IconDrawing(IconCatalog.DefaultViewBox, _BundledInner(Icons.File)));
+        await Assert.That(catalog.Get(Icons.Add)).IsEqualTo(new IconDrawing(IconCatalog.DefaultViewBox, _BundledInner(
+            Icons.Add)));
+        await Assert.That(catalog.Get("test.other")).IsEqualTo(new IconDrawing(IconCatalog.DefaultViewBox, _BundledInner(Icons
+            .File)));
         await Assert.That(catalog.Get(string.Empty)).IsSameReferenceAs(catalog.Get(Icons.File));
     }
 
@@ -89,7 +96,8 @@ public sealed class IconCatalogTests
     public async Task EveryBundledConstantIsInTheCatalogOnce()
     {
         string[] constants = [.. typeof(Icons).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(static field => field.IsLiteral).Select(static field => (string)field.GetRawConstantValue()!).Distinct()];
+            .Where(static field => field.IsLiteral).Select(static field => (string)field.GetRawConstantValue()!)
+                .Distinct()];
 
         // The set is the complete Lucide set; the constants are the names the base uses, each in the set once.
         await Assert.That(constants.Where(static name => !Icons.Names.Contains(name))).IsEmpty();

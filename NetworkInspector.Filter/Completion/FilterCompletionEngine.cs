@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Completion;
 
@@ -105,7 +106,8 @@ internal static class FilterCompletionEngine
         ScopeIndex = 6,
     }
 
-    /// <summary>One open bracket; <see cref="InWhen"/> marks a flank group whose current argument is <c>when:</c>.</summary>
+    /// <summary>One open bracket; <see cref="InWhen"/> marks a flank group whose current argument is
+    /// <c>when:</c>.</summary>
     private struct OpenGroup
     {
         public Group Kind;
@@ -125,7 +127,8 @@ internal static class FilterCompletionEngine
         bool isOperator = caretPosition > 0 && _IsOperatorChar(expression[caretPosition - 1]);
         if (isOperator)
         {
-            FilterCompletions? asOperator = _Complete(expression, caretPosition, stack, isOperator: true, operatorsOnly: true);
+            FilterCompletions? asOperator = _Complete(expression, caretPosition, stack, isOperator: true,
+                operatorsOnly: true);
             if (asOperator is not null)
             {
                 return asOperator;
@@ -141,7 +144,8 @@ internal static class FilterCompletionEngine
     /// Completes the word (or operator run) at the caret. With <paramref name="operatorsOnly"/> it returns
     /// <see langword="null"/> when the context does not accept an operator, so the caller can retry as a word.
     /// </summary>
-    private static FilterCompletions? _Complete(string expression, int caretPosition, IStack? stack, bool isOperator, bool operatorsOnly)
+    private static FilterCompletions? _Complete(string expression, int caretPosition, IStack? stack, bool isOperator,
+        bool operatorsOnly)
     {
         // Locate the word or operator run the caret touches. Names may contain '.', operators are runs of
         // = ! < > & |; the replace range extends past the caret so accepting mid-word replaces the whole word.
@@ -191,8 +195,10 @@ internal static class FilterCompletionEngine
     #region Context decision
 
     /// <summary>
-    /// Decides what may follow the lenient token list that precedes the caret word. Two steps: a forward pass that tracks
-    /// the open brackets (a closing bracket with nothing open is ignored, since the text may be malformed), then a decision
+    /// Decides what may follow the lenient token list that precedes the caret word. Two steps: a forward pass that
+    /// tracks
+    /// the open brackets (a closing bracket with nothing open is ignored, since the text may be malformed), then a
+    /// decision
     /// on the last token in the context of the innermost open bracket. Unknown situations answer
     /// <see cref="Expect.Nothing"/> so the editor never offers misleading items.
     /// </summary>
@@ -212,7 +218,8 @@ internal static class FilterCompletionEngine
             TokenKind previous = i > 0 ? tokens[i - 1].Kind : TokenKind.Eof;
             switch (kind)
             {
-                // The token before an opener names the bracket: "flank(" and "len(" take special arguments, "in {" starts a
+                // The token before an opener names the bracket: "flank(" and "len(" take special arguments, "in {"
+                // starts a
                 // value list, "$name[" is a scope index, any other "[" a byte slice, any other "{" a scope body.
                 case TokenKind.LeftParen:
                     open.Add(new OpenGroup
@@ -228,7 +235,8 @@ internal static class FilterCompletionEngine
                     break;
 
                 case TokenKind.LeftBracket:
-                    bool scopeIndex = previous == TokenKind.Identifier && i > 1 && tokens[i - 2].Kind == TokenKind.Dollar;
+                    bool scopeIndex = previous == TokenKind.Identifier && i > 1 && tokens[i - 2].Kind == TokenKind
+                        .Dollar;
                     open.Add(new OpenGroup { Kind = scopeIndex ? Group.ScopeIndex : Group.Slice });
                     break;
 
@@ -297,7 +305,8 @@ internal static class FilterCompletionEngine
             case TokenKind.Identifier:
                 // A completed name followed by a separator. Inside flank arguments, len(…) or after "$name" a
                 // bracket or comma must follow, not an operator.
-                if (inFlankArgs || top?.Kind == Group.LenArg || (tokens.Count > 1 && tokens[^2].Kind == TokenKind.Dollar))
+                if (inFlankArgs || top?.Kind == Group.LenArg || (tokens.Count > 1 && tokens[^2].Kind == TokenKind
+                    .Dollar))
                 {
                     return Expect.Nothing;
                 }
@@ -337,7 +346,8 @@ internal static class FilterCompletionEngine
                 return Expect.AfterTerm;
 
             default:
-                // Comparison and membership operators, "..", "[", "flank" before its "(": a value or punctuation follows.
+                // Comparison and membership operators, "..", "[", "flank" before its "(": a value or punctuation
+                // follows.
                 return Expect.Nothing;
         }
     }

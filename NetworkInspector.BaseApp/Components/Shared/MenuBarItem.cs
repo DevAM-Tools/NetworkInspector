@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
 /// <summary>One entry of a page's classic menu bar: a root or submenu (<see cref="Children"/>) or a leaf that runs
 /// <see cref="CommandName"/>.</summary>
-/// <param name="Key">The stable key of the entry, unique in the bar (<c>@key</c> and the <c>data-menu</c> hook), for example
+/// <param name="Key">The stable key of the entry, unique in the bar (<c>@key</c> and the <c>data-menu</c> hook), for
+/// example
 /// <c>file/new counter</c>.</param>
 /// <param name="Label">The shown text.</param>
-/// <param name="CommandName">The command a leaf runs with origin Ui, or null; ignored when the entry has children.</param>
+/// <param name="CommandName">The command a leaf runs with origin Ui, or null; ignored when the entry has
+/// children.</param>
 /// <param name="ParametersJson">Its parameters as JSON, or null for <c>{}</c>.</param>
 /// <param name="Children">The entries of a root or submenu, or null for a leaf.</param>
 /// <param name="Target">The target instance <c>kind:instance</c> of the command, or null.</param>

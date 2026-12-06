@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -48,13 +49,15 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
     #region Frame encoding
 
     /// <summary>
-    /// Largest frame payload the 24-bit Length field holds (RFC 7540 §4.1). FACT: a protocol fact, not a limit: the peer's
+    /// Largest frame payload the 24-bit Length field holds (RFC 7540 §4.1). FACT: a protocol fact, not a limit: the
+    /// peer's
     /// SETTINGS_MAX_FRAME_SIZE is the caller's concern, so a test can also build frames above the 16384 default.
     /// </summary>
     private const int _MaxFramePayloadLength = 0xFFFFFF;
 
     /// <summary>Largest stream identifier (31 bits, RFC 7540 §5.1.1); bit 31 is the reserved R bit.</summary>
-    /// <remarks>FACT: the width of the Stream Identifier field; also bounds the WINDOW_UPDATE increment (RFC 7540 §6.9).</remarks>
+    /// <remarks>FACT: the width of the Stream Identifier field; also bounds the WINDOW_UPDATE increment (RFC 7540
+    /// §6.9).</remarks>
     private const uint _MaxStreamId = 0x7FFFFFFFu;
 
     /// <summary>Builds an HTTP/2 frame with the given header fields and body.</summary>
@@ -88,7 +91,8 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
     /// Http2Layer.WriteFrame(output, Http2FrameType.WindowUpdate, 0, 1, body.WrittenSpan);
     /// </code>
     /// </example>
-    public static void WriteFrame(IBufferWriter<byte> writer, byte type, byte flags, uint streamId, ReadOnlySpan<byte> body)
+    public static void WriteFrame(IBufferWriter<byte> writer, byte type, byte flags, uint streamId,
+        ReadOnlySpan<byte> body)
     {
         ArgumentNullException.ThrowIfNull(writer);
         int length = _FrameLength(streamId, body);
@@ -166,12 +170,14 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
         return body;
     }
 
-    /// <summary>Appends a SETTINGS frame body (the bytes of <see cref="BuildSettingsBody"/>) to <paramref name="writer"/>.</summary>
+    /// <summary>Appends a SETTINGS frame body (the bytes of <see cref="BuildSettingsBody"/>) to
+    /// <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination; advanced by 6 bytes per setting. Unchanged when the call throws.</param>
     /// <param name="settings">Identifier/value pairs.</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The body would exceed the 2^24-1 frame payload.</exception>
-    public static void WriteSettingsBody(IBufferWriter<byte> writer, params ReadOnlySpan<(ushort id, uint value)> settings)
+    public static void WriteSettingsBody(IBufferWriter<byte> writer, params ReadOnlySpan<(ushort id,
+        uint value)> settings)
     {
         ArgumentNullException.ThrowIfNull(writer);
         int length = _SettingsLength(settings);
@@ -217,7 +223,8 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
         return body;
     }
 
-    /// <summary>Appends a PING frame body (the bytes of <see cref="BuildPingBody"/>) to <paramref name="writer"/>.</summary>
+    /// <summary>Appends a PING frame body (the bytes of <see cref="BuildPingBody"/>) to
+    /// <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination; advanced by 8.</param>
     /// <param name="opaque">Opaque data, written big-endian.</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
@@ -303,14 +310,16 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
         return body;
     }
 
-    /// <summary>Appends a GOAWAY frame body (the bytes of <see cref="BuildGoawayBody"/>) to <paramref name="writer"/>.</summary>
+    /// <summary>Appends a GOAWAY frame body (the bytes of <see cref="BuildGoawayBody"/>) to
+    /// <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination; advanced by 8 + the debug data length. Unchanged when the call throws.</param>
     /// <param name="lastStreamId">Highest processed stream identifier, 0 to 2^31-1.</param>
     /// <param name="errorCode">Error code (RFC 7540 §7).</param>
     /// <param name="debugData">Opaque debug data; empty by default.</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lastStreamId"/> exceeds 2^31-1.</exception>
-    public static void WriteGoawayBody(IBufferWriter<byte> writer, uint lastStreamId, uint errorCode, ReadOnlySpan<byte> debugData = default)
+    public static void WriteGoawayBody(IBufferWriter<byte> writer, uint lastStreamId, uint errorCode,
+        ReadOnlySpan<byte> debugData = default)
     {
         ArgumentNullException.ThrowIfNull(writer);
         _CheckStreamId(lastStreamId, nameof(lastStreamId));
@@ -344,7 +353,8 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
     /// </summary>
     /// <param name="staticTableIndex">Static table index (1..61).</param>
     /// <returns>The one-byte field representation.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="staticTableIndex"/> is 0 or exceeds 61.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="staticTableIndex"/> is 0 or exceeds
+    /// 61.</exception>
     public static byte[] BuildHpackIndexed(byte staticTableIndex)
     {
         _CheckStaticIndex(staticTableIndex);
@@ -355,7 +365,8 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
     /// <param name="writer">Destination; advanced by 1. Unchanged when the call throws.</param>
     /// <param name="staticTableIndex">Static table index (1..61).</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="staticTableIndex"/> is 0 or exceeds 61.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="staticTableIndex"/> is 0 or exceeds
+    /// 61.</exception>
     public static void WriteHpackIndexed(IBufferWriter<byte> writer, byte staticTableIndex)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -366,7 +377,8 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
 
     /// <summary>Rejects an index outside the static table.</summary>
     /// <param name="staticTableIndex">Static table index.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="staticTableIndex"/> is 0 or exceeds 61.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="staticTableIndex"/> is 0 or exceeds
+    /// 61.</exception>
     private static void _CheckStaticIndex(byte staticTableIndex)
     {
         // RFC 7541 §6.1: index 0 is a decoding error; RFC 7541 Appendix A: the static table holds entries 1 to 61.
@@ -394,7 +406,8 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
     public void WriteHeader(scoped Span<byte> dst)
         => _Frame.Span.CopyTo(dst);
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -402,7 +415,8 @@ public readonly struct Http2Layer : IFixPhaseParticipant, IStatelessLayer, IPayl
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed.
     }

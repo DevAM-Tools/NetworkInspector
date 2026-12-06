@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>
-/// A plugin whose type initializer throws, so the type cannot be created. The initializer is a static field whose value is
+/// A plugin whose type initializer throws, so the type cannot be created. The initializer is a static field whose value
+/// is
 /// computed by a throwing method; the instance constructor reads the field, so creating the plugin triggers the
 /// initializer exactly when the loader creates the object.
 /// </summary>

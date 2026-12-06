@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -15,7 +16,8 @@ public enum ParseFailure : byte
     /// <summary>The parse ran. Dissector and watch failures are stored on the packet instead.</summary>
     None = 0,
 
-    /// <summary><see cref="Frame.IsValid"/> is false. <see cref="Frame"/> is a struct, so there is no null frame.</summary>
+    /// <summary><see cref="Frame.IsValid"/> is false. <see cref="Frame"/> is a struct, so there is no null
+    /// frame.</summary>
     InvalidFrame = 1,
 
     /// <summary>The recycling overload was called with a null packet.</summary>
@@ -31,7 +33,8 @@ public enum ParseFailure : byte
     RegistryMismatch = 5,
 
     /// <summary>
-    /// The recycle packet belongs to a stack with another frame registry than the stack of this parse. A different stack of
+    /// The recycle packet belongs to a stack with another frame registry than the stack of this parse. A different
+    /// stack of
     /// the same registry is accepted and the packet is rebound to it.
     /// </summary>
     StackMismatch = 6,

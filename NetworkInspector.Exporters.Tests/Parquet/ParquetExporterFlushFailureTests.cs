@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Parquet;
 
 /// <summary>
-/// Tests for a flush that fails part-way through the dataset: <c>packets.parquet</c> already received the row group, the
+/// Tests for a flush that fails part-way through the dataset: <c>packets.parquet</c> already received the row group,
+/// the
 /// field files cannot be created. The batch must not be written a second time, and the counters must say what was lost.
 /// </summary>
 internal sealed class ParquetExporterFlushFailureTests
@@ -43,7 +45,8 @@ internal sealed class ParquetExporterFlushFailureTests
         return ids.ToArray();
     }
 
-    /// <summary>Reads the <c>field_id</c> column of <c>catalog.parquet</c>; empty when the file does not exist.</summary>
+    /// <summary>Reads the <c>field_id</c> column of <c>catalog.parquet</c>; empty when the file does not
+    /// exist.</summary>
     /// <param name="path">Path of <c>catalog.parquet</c>.</param>
     /// <returns>The catalog's field ids.</returns>
     private static async Task<int[]> _ReadCatalogFieldIds(string path)
@@ -68,7 +71,8 @@ internal sealed class ParquetExporterFlushFailureTests
     }
 
     /// <summary>
-    /// The field file of the last field of the batch cannot be created, so the files of the fields before it are written and
+    /// The field file of the last field of the batch cannot be created, so the files of the fields before it are
+    /// written and
     /// the batch is lost. Every field file that exists must still be named by the catalog.
     /// </summary>
     [Test]
@@ -88,7 +92,8 @@ internal sealed class ParquetExporterFlushFailureTests
                 probe.AddPacket(packet);
             }
 
-            // The writer visits the bags in dictionary order, so the last key is the field whose file fails after the others.
+            // The writer visits the bags in dictionary order, so the last key is the field whose file fails after the
+            // others.
             int lastFieldId = probe.FieldBags.Keys.Last();
             Directory.CreateDirectory(Path.Combine(fieldsDirectory, Invariant($"field_{lastFieldId}.parquet")));
         }
@@ -174,8 +179,10 @@ internal sealed class ParquetExporterFlushFailureTests
         exporter.OnPacket(packets[1]);
         bool third = exporter.OnPacket(packets[2]);
 
-        // The third packet filled the batch and the write failed: all three packets are lost, none counts as written. In
-        // background mode the failure is reported one batch later (at the latest by OnFinish), so the counters are read after
+        // The third packet filled the batch and the write failed: all three packets are lost, none counts as written.
+        // In
+        // background mode the failure is reported one batch later (at the latest by OnFinish), so the counters are read
+        // after
         // the end of the export in both modes.
         exporter.OnFinish();
         await Assert.That(third).IsTrue();
@@ -210,8 +217,10 @@ internal sealed class ParquetExporterFlushFailureTests
 
         int[] ids = await _ReadPacketIds(Path.Combine(outputPath, "packets.parquet"));
 
-        // Synchronous mode reports the failed batch in the call that completed it, so strict mode refuses that very packet. In
-        // background mode the writer has not necessarily failed yet when the call returns (uniform one-batch-later timing), so
+        // Synchronous mode reports the failed batch in the call that completed it, so strict mode refuses that very
+        // packet. In
+        // background mode the writer has not necessarily failed yet when the call returns (uniform one-batch-later
+        // timing), so
         // only the end state is asserted there: the error is latched and the batch was not written again.
         if (mode == ExportWriteMode.Synchronous)
         {

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>What <see cref="BasePluginBuilder"/> records for each kind of contribution: the name and the English description the
+/// <summary>What <see cref="BasePluginBuilder"/> records for each kind of contribution: the name and the English
+/// description the
 /// Plugins page and <c>plugins.list</c> show, read when the plugin stages the contribution.</summary>
-/// <remarks>Host effect: Contained (the composition writes only into the test's own temporary folder). Sync: the descriptions of
+/// <remarks>
+/// Host effect: Contained (the composition writes only into the test's own temporary folder). Sync: the descriptions of
 /// <see cref="BasePluginBuilder"/> (the expected texts below).</remarks>
 [Category("Slow")] // Slow by design: every test composes the whole core and loads plugins.
 public sealed class PluginContributionRecordTests
@@ -17,7 +20,8 @@ public sealed class PluginContributionRecordTests
     /// <returns>The composition.</returns>
     private static async Task<CoreComposition> _ComposeAsync(TempFolder folder, Action<PluginKindRegistry> plugins)
     {
-        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => TestComposition.WithTestKind(builder, plugins));
+        CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => TestComposition.WithTestKind(
+            builder, plugins));
         await TestComposition.AcceptAndLoadAsync(core);
         return core;
     }
@@ -26,12 +30,14 @@ public sealed class PluginContributionRecordTests
     /// <param name="core">The composition.</param>
     /// <param name="name">The unique name.</param>
     /// <returns>The row.</returns>
-    private static PluginRow _Row(CoreComposition core, string name) => core.Plugins.Rows().Single(row => row.Name == name);
+    private static PluginRow _Row(CoreComposition core, string name) => core.Plugins.Rows().Single(row => row.Name
+        == name);
 
     /// <summary>The items of a row as <c>kind|name|description</c>, in record order.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The lines.</returns>
-    private static string[] _Lines(PluginRow row) => [.. row.Items.Select(static item => item.Kind + "|" + item.Name + "|" + item.Description)];
+    private static string[] _Lines(PluginRow row) => [.. row.Items.Select(static item => item.Kind + "|" + item.Name + "|"
+        + item.Description)];
 
     #endregion
 
@@ -41,7 +47,8 @@ public sealed class PluginContributionRecordTests
     public async Task EveryCoreKindIsRecordedWithItsNameAndEnglishDescription()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<RecordEveryKindPlugin>());
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<RecordEveryKindPlugin>());
 
         PluginRow row = _Row(core, "Test.RecordEveryKind");
         string[] lines = _Lines(row);
@@ -76,7 +83,8 @@ public sealed class PluginContributionRecordTests
     public async Task ThrowingSettingsRegistrationFailsAtTheCommitAsBefore()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<RecordThrowingSettingsPlugin>());
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<RecordThrowingSettingsPlugin>());
 
         PluginRow row = _Row(core, "Test.RecordThrowingSettings");
 
@@ -90,7 +98,8 @@ public sealed class PluginContributionRecordTests
     public async Task TranslationPassedAsEnglishFailsAtTheCommitAsBefore()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds.AddBuiltIn<RecordTranslationAsEnglishPlugin>());
+        await using CoreComposition core = await _ComposeAsync(folder, static kinds => kinds
+            .AddBuiltIn<RecordTranslationAsEnglishPlugin>());
 
         PluginRow row = _Row(core, "Test.RecordTranslationAsEnglish");
 
@@ -102,7 +111,8 @@ public sealed class PluginContributionRecordTests
     #endregion
 }
 
-/// <summary>The texts of <see cref="RecordEveryKindPlugin"/>: its own titles, read before its commit publishes them.</summary>
+/// <summary>The texts of <see cref="RecordEveryKindPlugin"/>: its own titles, read before its commit publishes
+/// them.</summary>
 public class RecordTexts : TextSet
 {
     /// <summary>The page title.</summary>
@@ -134,7 +144,8 @@ public class NeverAddedTexts : TextSet
 /// <param name="Value">A number.</param>
 public sealed record RecordWidgetState(int Value);
 
-/// <summary>A test plugin with one contribution of every kind the core builder records, plus the fallbacks: a page whose title names
+/// <summary>A test plugin with one contribution of every kind the core builder records, plus the fallbacks: a page
+/// whose title names
 /// a set nobody added, a page with a blank title, and an action with a blank label and tooltip.</summary>
 [PluginEntry("Test.RecordEveryKind", "Record Every Kind Plugin", "One contribution of every kind the core builder records.")]
 public sealed class RecordEveryKindPlugin : ITestPlugin
@@ -152,14 +163,18 @@ public sealed class RecordEveryKindPlugin : ITestPlugin
         builder.AddCommand(Run, static (_, _) => ValueTask.FromResult(CommandResult.Ok<Done>(new())));
         RecordTexts texts = new();
         builder.AddTexts(texts);
-        builder.AddPage(new PageDeclaration("record.page", LocalText.Of<RecordTexts>(static t => t.PageTitle), "bug", MenuPlace.Application, 0,
+        builder.AddPage(new PageDeclaration("record.page", LocalText.Of<RecordTexts>(static t => t.PageTitle), "bug", MenuPlace
+            .Application, 0,
             false, null, _Owner));
-        builder.AddPage(new PageDeclaration("record.missing", LocalText.Of<NeverAddedTexts>(static t => t.Title), "bug", MenuPlace.Application, 1,
+        builder.AddPage(new PageDeclaration("record.missing", LocalText.Of<NeverAddedTexts>(static t => t.Title), "bug", MenuPlace
+            .Application, 1,
             false, null, _Owner));
-        builder.AddPage(new PageDeclaration("record.blank", LocalText.Of<RecordTexts>(static t => t.Blank), "bug", MenuPlace.Application, 2,
+        builder.AddPage(new PageDeclaration("record.blank", LocalText.Of<RecordTexts>(static t => t.Blank), "bug", MenuPlace
+            .Application, 2,
             false, null, _Owner));
         builder.AddPopupType(new PopupType<NoParameters, Done>("record.popup", LocalText.Fixed("Recorded popup"), _Owner));
-        builder.AddWidgetType(new WidgetType<RecordWidgetState>("record.widget", LocalText.Of<RecordTexts>(static t => t.WidgetTitle), 10,
+        builder.AddWidgetType(new WidgetType<RecordWidgetState>("record.widget", LocalText.Of<RecordTexts>(static t => t
+            .WidgetTitle), 10,
             new RecordWidgetState(1), _Owner));
         builder.AddSettings(SettingScopeId.Application, static registrar =>
         {
@@ -177,12 +192,14 @@ public sealed class RecordEveryKindPlugin : ITestPlugin
         builder.AddSubjectKind("recordthing", LocalText.Fixed("Recorded thing"));
         builder.AddAction(new ActionDefinition("record.act", LocalText.Fixed("Run the record"), null, LocalText.Fixed("Runs the record command"),
             "recordthing", Run.Name, static _ => "{}"));
-        builder.AddAction(new ActionDefinition("record.blank", LocalText.Fixed(" "), null, LocalText.Fixed(string.Empty), null, Run.Name,
+        builder.AddAction(new ActionDefinition("record.blank", LocalText.Fixed(" "), null, LocalText.Fixed(string.Empty), null, Run
+            .Name,
             static _ => "{}"));
     }
 }
 
-/// <summary>A test plugin whose settings registration throws: recording its groups must not change that the commit refuses it.</summary>
+/// <summary>A test plugin whose settings registration throws: recording its groups must not change that the commit
+/// refuses it.</summary>
 [PluginEntry("Test.RecordThrowingSettings", "Record Throwing Settings Plugin", "Its settings registration throws.")]
 public sealed class RecordThrowingSettingsPlugin : ITestPlugin
 {
@@ -194,7 +211,8 @@ public sealed class RecordThrowingSettingsPlugin : ITestPlugin
     }
 }
 
-/// <summary>A test plugin that passes a translation as the English set: staging its texts for the record must not refuse it earlier
+/// <summary>A test plugin that passes a translation as the English set: staging its texts for the record must not
+/// refuse it earlier
 /// than the commit does.</summary>
 [PluginEntry("Test.RecordTranslationAsEnglish", "Record Translation As English Plugin", "Passes a translation as the English texts.")]
 public sealed class RecordTranslationAsEnglishPlugin : ITestPlugin

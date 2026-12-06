@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
@@ -15,7 +16,8 @@ internal static class ParquetReads
     /// <param name="column">The column name.</param>
     /// <param name="read">Reads one row group of the column into the buffer, which has one slot per row.</param>
     /// <returns>The values of all row groups in file order.</returns>
-    private static async Task<T[]> _ColumnAsync<T>(byte[] file, string column, Func<ParquetRowGroupReader, DataField, T[], ValueTask> read)
+    private static async Task<T[]> _ColumnAsync<T>(byte[] file, string column, Func<ParquetRowGroupReader, DataField,
+        T[], ValueTask> read)
     {
         using MemoryStream stream = new(file);
         await using ParquetReader reader = await ParquetReader.CreateAsync(stream);
@@ -37,28 +39,32 @@ internal static class ParquetReads
     /// <param name="column">The column name.</param>
     /// <returns>The values in file order.</returns>
     internal static Task<int[]> IntsAsync(byte[] file, string column) =>
-        _ColumnAsync<int>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync<int>(field, buffer, null, CancellationToken.None));
+        _ColumnAsync<int>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync<int>(field, buffer, null,
+            CancellationToken.None));
 
     /// <summary>Reads a UINT8 column.</summary>
     /// <param name="file">The bytes of a finished Parquet file.</param>
     /// <param name="column">The column name.</param>
     /// <returns>The values in file order.</returns>
     internal static Task<byte[]> BytesAsync(byte[] file, string column) =>
-        _ColumnAsync<byte>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync<byte>(field, buffer, null, CancellationToken.None));
+        _ColumnAsync<byte>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync<byte>(field, buffer,
+            null, CancellationToken.None));
 
     /// <summary>Reads a binary column.</summary>
     /// <param name="file">The bytes of a finished Parquet file.</param>
     /// <param name="column">The column name.</param>
     /// <returns>The values in file order.</returns>
     internal static Task<byte[][]> BinariesAsync(byte[] file, string column) =>
-        _ColumnAsync<byte[]>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync(field, buffer, null, CancellationToken.None));
+        _ColumnAsync<byte[]>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync(field, buffer, null,
+            CancellationToken.None));
 
     /// <summary>Reads a text column; a NULL cell is <see langword="null"/>.</summary>
     /// <param name="file">The bytes of a finished Parquet file.</param>
     /// <param name="column">The column name.</param>
     /// <returns>The values in file order.</returns>
     internal static Task<string?[]> TextsAsync(byte[] file, string column) =>
-        _ColumnAsync<string?>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync(field, buffer, null, CancellationToken.None));
+        _ColumnAsync<string?>(file, column, static (rowGroup, field, buffer) => rowGroup.ReadAsync(field, buffer, null,
+            CancellationToken.None));
 
     /// <summary>Whether a Parquet file has a data column with the given name.</summary>
     /// <param name="file">The bytes of a finished Parquet file.</param>

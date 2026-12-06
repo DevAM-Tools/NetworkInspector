@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
-/// <summary>Field watches delivered during <see cref="Packet.TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/>.</summary>
+/// <summary>Field watches delivered during
+/// <see cref="Packet.TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/>.</summary>
 internal sealed class FieldWatchTests
 {
     #region Helpers
@@ -102,16 +104,19 @@ internal sealed class FieldWatchTests
     [Arguments(FieldTreeMode.Build, "json.key", "rate", "http.host")]
     [Arguments(FieldTreeMode.Skip, "http.host", "example.test", "json.key")]
     [Arguments(FieldTreeMode.Skip, "json.key", "rate", "http.host")]
-    public async Task SelectedCacheKeepsHttpAndJsonDetailsIndependent(FieldTreeMode mode, string key, string expected, string other)
+    public async Task SelectedCacheKeepsHttpAndJsonDetailsIndependent(FieldTreeMode mode, string key, string expected,
+        string other)
     {
         using Stack stack = _Standard();
         byte[] data = "POST / HTTP/1.1\r\nHost: example.test\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"rate\":7}"u8.ToArray();
-        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+            .FrameInterfaceRegistry).Value;
         ProtocolId http = stack.GetProtocolId("http")!.Value;
         FieldId selected = stack.GetFieldId(key)!.Value;
         ValueCache cache = new(stack, [new ValueCacheFieldConfig(selected)]);
         ParseOptions options = new(mode, cache, firstProtocol: http);
-        await Assert.That(Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure _)).IsTrue();
+        await Assert.That(Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure _))
+            .IsTrue();
         ValueCacheSeries<string> series = cache.GetSeries<string>(selected);
         await Assert.That(series.Count).IsEqualTo(1);
         await Assert.That(series[0].Value).IsEqualTo(expected);
@@ -678,7 +683,8 @@ internal sealed class FieldWatchTests
             ThrowingWatch watch = new(probe.A);
             ParseObserver[] observers = [new() { Observer = watch, Watch = FieldWatch.All }];
             ParseOptions options = new(FieldTreeMode.Build, observers: observers, firstProtocol: protocolId);
-            bool parsed = Packet.TryParse(0, stack, _Empty(stack, 0), in options, out Packet? packet, out ParseFailure failure);
+            bool parsed = Packet.TryParse(0, stack, _Empty(stack, 0), in options, out Packet? packet,
+                out ParseFailure failure);
 
             await Assert.That(parsed).IsTrue();
             await Assert.That(failure).IsEqualTo(ParseFailure.None);
@@ -772,8 +778,10 @@ internal sealed class FieldWatchTests
     private static (object? First, object? Table) _FieldChunks(Packet packet)
     {
         object storage = typeof(Packet).GetField("_Fields", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(packet)!;
-        object? first = storage.GetType().GetField("_First", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(storage);
-        object? table = storage.GetType().GetField("_Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(storage);
+        object? first = storage.GetType().GetField("_First", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(
+            storage);
+        object? table = storage.GetType().GetField("_Chunks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(
+            storage);
         return (first, table);
     }
 

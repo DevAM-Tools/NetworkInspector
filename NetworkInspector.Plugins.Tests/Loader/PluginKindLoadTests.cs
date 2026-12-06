@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Plugins load only for the kinds the application defines, and are configured once per defined kind.</summary>
+/// <summary>Plugins load only for the kinds the application defines, and are configured once per defined
+/// kind.</summary>
 [ClassDataSource<KindContracts>(Shared = SharedType.PerTestSession)]
 [Category("Slow")] // Slow by design: compiles plugin assemblies (Roslyn).
 internal sealed class PluginKindLoadTests(KindContracts contracts)
@@ -44,7 +46,8 @@ internal sealed class PluginKindLoadTests(KindContracts contracts)
             """, KindContracts.ReferencePaths, informationalVersion: "1.0.0");
         int otherBefore = _OtherConfigured();
 
-        PluginLoadReport report = await harness.LoadAsync([folder], extraKinds: [KindContracts.SampleKind()], applicationName: "Sample Application");
+        PluginLoadReport report = await harness.LoadAsync([folder], extraKinds: [KindContracts.SampleKind()],
+            applicationName: "Sample Application");
 
         PluginRecord skipped = report.Plugins.Single(static record => record.Identity.Name == "Test.OtherOnly");
         await Assert.That(skipped.State).IsEqualTo(PluginState.Skipped);

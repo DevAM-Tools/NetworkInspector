@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents.Mcp;
 
-/// <summary>The six MCP tools: a thin adapter that maps tool arguments to base commands and command answers to tool results.</summary>
+/// <summary>The six MCP tools: a thin adapter that maps tool arguments to base commands and command answers to tool
+/// results.</summary>
 /// <remarks>
-/// No logic of its own beyond argument mapping: every call runs one command of the catalog through AgentCommandRunner (origin
-/// mcp), so tools and commands cannot drift. The set is fixed; it does not grow with the catalog. All texts are English.
-/// Security: tool arguments are untrusted; unknown or mistyped arguments answer InvalidParameters naming them, and the command
+/// No logic of its own beyond argument mapping: every call runs one command of the catalog through AgentCommandRunner
+/// (origin
+/// mcp), so tools and commands cannot drift. The set is fixed; it does not grow with the catalog. All texts are
+/// English.
+/// Security: tool arguments are untrusted; unknown or mistyped arguments answer InvalidParameters naming them, and the
+/// command
 /// parameters pass the pipeline's strict reader. Thread-safe: immutable after construction.
 /// Sync: docs/agents.md § Tools (names, arguments, descriptions).
 /// </remarks>
@@ -46,7 +51,8 @@ internal sealed class AgentTools
     /// <param name="ReadOnly">Read-only hint.</param>
     /// <param name="Destructive">Destructive hint.</param>
     /// <param name="Idempotent">Idempotent hint.</param>
-    private sealed record ToolSpec(string Name, string Title, string Description, string? Command, ToolArgument[] Arguments, bool ReadOnly,
+    private sealed record ToolSpec(string Name, string Title, string Description, string? Command,
+        ToolArgument[] Arguments, bool ReadOnly,
         bool Destructive, bool Idempotent);
 
     /// <summary>The six tools in their fixed order. Sync: docs/agents.md § Tools.</summary>
@@ -95,7 +101,8 @@ internal sealed class AgentTools
     /// <summary>The protocol descriptions of the tools, built once.</summary>
     private readonly ModelContextProtocol.Protocol.Tool[] _Tools;
 
-    /// <summary>Builds the tool list once: the input schemas are written with a JSON writer and parsed into elements.</summary>
+    /// <summary>Builds the tool list once: the input schemas are written with a JSON writer and parsed into
+    /// elements.</summary>
     /// <param name="runner">The runner of the commands.</param>
     /// <param name="pageRows">The live holder of agent.pageRows.</param>
     /// <param name="touched">Called once per tool call, or null.</param>
@@ -131,15 +138,18 @@ internal sealed class AgentTools
     /// <param name="request">The request.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The tools.</returns>
-    public ValueTask<ListToolsResult> ListAsync(RequestContext<ListToolsRequestParams> request, CancellationToken cancellationToken) =>
+    public ValueTask<ListToolsResult> ListAsync(RequestContext<ListToolsRequestParams> request,
+        CancellationToken cancellationToken) =>
         ValueTask.FromResult(new ListToolsResult { Tools = [.. _Tools] });
 
-    /// <summary>Runs one tool call; an unknown tool name is a protocol error, every command failure is a tool result with isError.</summary>
+    /// <summary>Runs one tool call; an unknown tool name is a protocol error, every command failure is a tool result
+    /// with isError.</summary>
     /// <param name="request">The request.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The tool result.</returns>
     /// <exception cref="McpProtocolException">No params, or an unknown tool.</exception>
-    public ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken)
+    public ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         return CallAsync(request.Params, cancellationToken);
@@ -163,7 +173,8 @@ internal sealed class AgentTools
         _Touched?.Invoke();
 
         // 2. Arguments: unknown, mistyped, or missing ones answer InvalidParameters naming them.
-        IDictionary<string, JsonElement> arguments = call.Arguments ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        IDictionary<string, JsonElement> arguments = call.Arguments ?? new Dictionary<string, JsonElement>(
+            StringComparer.Ordinal);
         if (_Check(spec, arguments) is { } refused)
         {
             return _Failed(refused);
@@ -173,13 +184,15 @@ internal sealed class AgentTools
         (string command, ReadOnlyMemory<byte> parameters, CommandCallOptions options) = _Map(spec, arguments);
 
         // 4. Run through the one pipeline.
-        JsonCommandAnswer answer = await _Runner.RunAsync(command, parameters, CommandOrigin.Mcp, options, cancellationToken).ConfigureAwait(false);
+        JsonCommandAnswer answer = await _Runner.RunAsync(command, parameters, CommandOrigin.Mcp, options,
+            cancellationToken).ConfigureAwait(false);
 
         // 5. Result: the result JSON (it carries the untrusted lists) as structured content and as text.
         if (answer.Ok)
         {
             string json = answer.ResultJson ?? "{}";
-            return new CallToolResult { Content = [new TextContentBlock { Text = json }], StructuredContent = _Element(json), IsError = false };
+            return new CallToolResult { Content = [new TextContentBlock { Text = json }], StructuredContent = _Element(
+                json), IsError = false };
         }
 
         return _Failed(answer.Error ?? new CommandError(CommandErrorCode.Failed, "The command returned no answer."));
@@ -197,7 +210,8 @@ internal sealed class AgentTools
     {
         foreach ((string key, JsonElement value) in arguments)
         {
-            ToolArgument? argument = spec.Arguments.FirstOrDefault(argument => string.Equals(argument.Name, key, StringComparison.Ordinal));
+            ToolArgument? argument = spec.Arguments.FirstOrDefault(argument => string.Equals(argument.Name, key,
+                StringComparison.Ordinal));
             if (argument is null)
             {
                 string takes = spec.Arguments.Length == 0
@@ -210,7 +224,8 @@ internal sealed class AgentTools
             bool fits = argument.Kind switch
             {
                 ArgumentKind.Text => value.ValueKind == JsonValueKind.String,
-                ArgumentKind.Count => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int count) && count >= 1,
+                ArgumentKind.Count => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int count)
+                    && count >= 1,
                 ArgumentKind.Flag => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
                 _ => value.ValueKind == JsonValueKind.Object,
             };
@@ -223,7 +238,8 @@ internal sealed class AgentTools
                     ArgumentKind.Flag => "true or false",
                     _ => "an object",
                 };
-                return new CommandError(CommandErrorCode.InvalidParameters, Invariant($"{argument.Name} must be {kind}."), argument.Name);
+                return new CommandError(CommandErrorCode.InvalidParameters, Invariant($"{argument.Name} must be {kind}."),
+                    argument.Name);
             }
         }
 
@@ -243,12 +259,14 @@ internal sealed class AgentTools
     /// <param name="spec">The tool.</param>
     /// <param name="arguments">The checked arguments.</param>
     /// <returns>The command call.</returns>
-    private (string Command, ReadOnlyMemory<byte> Parameters, CommandCallOptions Options) _Map(ToolSpec spec, IDictionary<string, JsonElement> arguments)
+    private (string Command, ReadOnlyMemory<byte> Parameters, CommandCallOptions Options) _Map(ToolSpec spec,
+        IDictionary<string, JsonElement> arguments)
     {
         ArrayBufferWriter<byte> buffer = new(256);
         using Utf8JsonWriter writer = new(buffer);
         CommandCallOptions options = new();
-        string command = spec.Command ?? arguments["name"].GetString()!; // Non-null: run_command requires name, checked as a string.
+        string command = spec.Command ?? arguments["name"]
+            .GetString()!; // Non-null: run_command requires name, checked as a string.
         switch (spec.Name)
         {
             case "search_commands":
@@ -274,12 +292,15 @@ internal sealed class AgentTools
                     writer.WriteEndObject();
                 }
 
-                options = new CommandCallOptions(arguments.TryGetValue("target", out JsonElement target) ? target.GetString() : null,
+                options = new CommandCallOptions(arguments.TryGetValue("target", out JsonElement target)
+                    ? target.GetString()
+                    : null,
                     arguments.TryGetValue("dryRun", out JsonElement dryRun) && dryRun.GetBoolean(),
                     arguments.TryGetValue("confirm", out JsonElement confirm) && confirm.GetBoolean());
                 break;
             default:
-                // describe_command, read_status, read_licenses, accept_licenses: the arguments are the parameters, same names.
+                // describe_command, read_status, read_licenses, accept_licenses: the arguments are the parameters, same
+                // names.
                 writer.WriteStartObject();
                 foreach ((string key, JsonElement value) in arguments)
                 {
@@ -295,7 +316,8 @@ internal sealed class AgentTools
         return (command, buffer.WrittenMemory, options);
     }
 
-    /// <summary>A failed tool result: <c>{"error":{"code","message","parameter"}}</c> as text and structured content.</summary>
+    /// <summary>A failed tool result: <c>{"error":{"code","message","parameter"}}</c> as text and structured
+    /// content.</summary>
     /// <param name="error">The error.</param>
     /// <returns>The result with isError.</returns>
     private static CallToolResult _Failed(CommandError error)
@@ -309,7 +331,8 @@ internal sealed class AgentTools
         }
 
         string json = Encoding.UTF8.GetString(buffer.WrittenSpan);
-        return new CallToolResult { Content = [new TextContentBlock { Text = json }], StructuredContent = _Element(json), IsError = true };
+        return new CallToolResult { Content = [new TextContentBlock { Text = json }], StructuredContent = _Element(
+            json), IsError = true };
     }
 
     /// <summary>A detached element of a JSON text.</summary>
@@ -321,7 +344,8 @@ internal sealed class AgentTools
         return document.RootElement.Clone();
     }
 
-    /// <summary>The input schema of a tool: an object with its arguments, required ones listed, nothing else allowed.</summary>
+    /// <summary>The input schema of a tool: an object with its arguments, required ones listed, nothing else
+    /// allowed.</summary>
     /// <param name="spec">The tool.</param>
     /// <returns>The schema element.</returns>
     private static JsonElement _Schema(ToolSpec spec)

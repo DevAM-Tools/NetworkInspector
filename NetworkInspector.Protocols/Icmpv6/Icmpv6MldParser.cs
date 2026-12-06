@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Icmpv6;
 
@@ -54,7 +55,8 @@ internal static class Icmpv6MldParser
     /// <summary>MLD message type: Version 2 Report.</summary>
     internal const byte TypeReportV2 = 143;
 
-    /// <summary>Size of an MLDv1 message in bytes: header (4), maximum response delay (2), reserved (2), address (16).</summary>
+    /// <summary>Size of an MLDv1 message in bytes: header (4), maximum response delay (2), reserved (2), address
+    /// (16).</summary>
     private const int _V1Length = 24;
 
     /// <summary>Smallest MLDv2 query: the MLDv1 message plus flags (1), QQIC (1) and the source count (2).</summary>
@@ -63,7 +65,8 @@ internal static class Icmpv6MldParser
     /// <summary>Smallest MLDv2 report: header (4), reserved (2) and the record count (2).</summary>
     private const int _ReportMinLength = 8;
 
-    /// <summary>Size of the fixed part of a multicast address record: type, aux length, source count, address.</summary>
+    /// <summary>Size of the fixed part of a multicast address record: type, aux length, source count,
+    /// address.</summary>
     private const int _RecordFixedLength = 20;
 
     /// <summary>Size of one IPv6 address in bytes.</summary>
@@ -85,7 +88,8 @@ internal static class Icmpv6MldParser
     /// </summary>
     /// <param name="type">The ICMPv6 type byte.</param>
     /// <param name="length">Length of the whole ICMPv6 message in bytes.</param>
-    /// <returns>The groups that contain at least one emitted field; <see cref="MldGroups.None"/> for other types.</returns>
+    /// <returns>The groups that contain at least one emitted field; <see cref="MldGroups.None"/> for other
+    /// types.</returns>
     internal static MldGroups DetectGroups(byte type, int length)
     {
         if (type is >= TypeQuery and <= TypeDone && length >= _V1Length)
@@ -175,13 +179,15 @@ internal static class Icmpv6MldParser
 
         // The response code is shown raw (so a filter can match the wire value) with the decoded delay as text.
         ushort responseCode = BinaryPrimitives.ReadUInt16BigEndian(span[4..6]);
-        container.AppendWithCustomText(f.MaxResponseCode, FieldValue.NewU64(responseCode), DecodeMaxResponseCode(responseCode), " ms");
+        container.AppendWithCustomText(f.MaxResponseCode, FieldValue.NewU64(responseCode), DecodeMaxResponseCode(
+            responseCode), " ms");
         _AppendAddress(in container, f.MulticastAddress, span[8..24]);
 
         // Flags byte: bits 7-4 reserved, bit 3 S (suppress router-side processing), bits 2-0 QRV. The container has
         // no value of its own; its children carry the data, like the other flag containers of this protocol.
         byte flags = span[24];
-        MutField flagsField = container.AppendWithCustomText(f.Flags, FieldValue.None, new LazyString(_FlagsText(flags)));
+        MutField flagsField = container.AppendWithCustomText(f.Flags, FieldValue.None, new LazyString(_FlagsText(
+            flags)));
         flagsField.Append(f.FlagReserved, FieldValue.NewU64((ulong)(flags >> 4)));
         flagsField.Append(f.FlagS, FieldValue.NewBool((flags & 0x08) != 0));
         flagsField.Append(f.FlagQrv, FieldValue.NewU64((ulong)(flags & 0x07)));
@@ -231,8 +237,10 @@ internal static class Icmpv6MldParser
                 break;
             }
 
-            MutField record = container.AppendWithCustomText(f.Record, FieldValue.None, new LazyString(_RecordTitle(recordType)));
-            record.AppendWithCustomText(f.RecordType, FieldValue.NewU64(recordType), new LazyString(_RecordTypeText(recordType)));
+            MutField record = container.AppendWithCustomText(f.Record, FieldValue.None, new LazyString(_RecordTitle(
+                recordType)));
+            record.AppendWithCustomText(f.RecordType, FieldValue.NewU64(recordType), new LazyString(_RecordTypeText(
+                recordType)));
             record.Append(f.RecordAuxDataLength, FieldValue.NewU64(auxWords));
             record.Append(f.RecordNbSources, FieldValue.NewU64(sourceCount));
             _AppendAddress(in record, f.RecordMulticastAddress, span.Slice(offset + 4, _AddressLength));
@@ -265,7 +273,8 @@ internal static class Icmpv6MldParser
     {
         // Two 64-bit big-endian halves are the value type's native form; no System.Net.IPAddress is created, which
         // would allocate two objects per address for a text that nobody may read.
-        IPv6Address value = new(BinaryPrimitives.ReadUInt64BigEndian(address[..8]), BinaryPrimitives.ReadUInt64BigEndian(address[8..16]));
+        IPv6Address value = new(BinaryPrimitives.ReadUInt64BigEndian(address[..8]), BinaryPrimitives
+            .ReadUInt64BigEndian(address[8..16]));
         container.Append(fieldId, FieldValue.NewIPv6(value));
     }
 

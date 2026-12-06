@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
@@ -18,7 +19,8 @@ internal static class FrameTestHelpers
 {
     #region Frame emission
 
-    /// <summary>Builds <paramref name="created"/> once and writes its first frame into <paramref name="dst"/>.</summary>
+    /// <summary>Builds <paramref name="created"/> once and writes its first frame into
+    /// <paramref name="dst"/>.</summary>
     /// <typeparam name="TStack">Stateless cons-list of the stack.</typeparam>
     /// <typeparam name="TTrailer">Trailer layer of the stack.</typeparam>
     /// <typeparam name="TInterceptor">Frame interceptor of the stack.</typeparam>
@@ -75,7 +77,8 @@ internal static class FrameTestHelpers
     /// <typeparam name="TInterceptor">Frame interceptor of the stack.</typeparam>
     /// <param name="created">Stack to build.</param>
     /// <param name="payload">Payload appended after the innermost layer; empty for none.</param>
-    /// <param name="frameBufferBytes">Size of the scratch buffer each frame is written into; must hold the largest frame.</param>
+    /// <param name="frameBufferBytes">Size of the scratch buffer each frame is written into; must hold the largest
+    /// frame.</param>
     /// <returns>One exact-length copy per frame; empty when the first <c>MoveNext</c> wrote nothing.</returns>
     /// <remarks>Cost: one scratch array plus one array per frame; test code only.</remarks>
     internal static List<byte[]> CollectFrames<TStack, TTrailer, TInterceptor>(
@@ -106,7 +109,8 @@ internal static class FrameTestHelpers
     /// <typeparam name="TStack">Cons-list of the stateful stack.</typeparam>
     /// <param name="session">Open session; advances its per-packet state once.</param>
     /// <param name="payload">Payload appended after the innermost layer; empty for none.</param>
-    /// <param name="frameBufferBytes">Size of the scratch buffer each frame is written into; must hold the largest frame.</param>
+    /// <param name="frameBufferBytes">Size of the scratch buffer each frame is written into; must hold the largest
+    /// frame.</param>
     /// <returns>One exact-length copy per frame, and the build status after the last <c>MoveNext</c>.</returns>
     /// <remarks>Cost: one scratch array plus one array per frame; test code only.</remarks>
     internal static (List<byte[]> Frames, FB.BuildStatus Status) CollectPacketFrames<TStack>(
@@ -166,11 +170,13 @@ internal static class FrameTestHelpers
     /// <param name="frame">Frame that holds a fixed 40-byte IPv6 header at <paramref name="ipv6Offset"/>.</param>
     /// <param name="ipv6Offset">Offset of the IPv6 header in <paramref name="frame"/>.</param>
     /// <param name="nextHeader">Upper-layer protocol number of the pseudo-header.</param>
-    /// <param name="messageOffset">Offset of the upper-layer message; the message runs to the end of <paramref name="frame"/>.</param>
+    /// <param name="messageOffset">Offset of the upper-layer message; the message runs to the end of
+    /// <paramref name="frame"/>.</param>
     /// <returns>
     /// 0 when the message carries a valid checksum over the pseudo-header; any other value when it does not.
     /// </returns>
-    internal static ushort VerifyIPv6UpperLayerChecksum(ReadOnlySpan<byte> frame, int ipv6Offset, byte nextHeader, int messageOffset)
+    internal static ushort VerifyIPv6UpperLayerChecksum(ReadOnlySpan<byte> frame, int ipv6Offset, byte nextHeader,
+        int messageOffset)
     {
         // Pseudo-header: source and destination address, 32-bit upper-layer length, three zero bytes, next header.
         ulong sum = 0;

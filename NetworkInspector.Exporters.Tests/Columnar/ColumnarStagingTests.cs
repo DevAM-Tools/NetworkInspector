@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Columnar;
 
 /// <summary>
-/// The staging path of <see cref="ColumnarPacketBatch"/> (the flat shapes' way in): fields are staged while a packet is parsed,
-/// and only a closed staging of the committed packet becomes part of the batch. Everything else — a rejected packet, a muted
+/// The staging path of <see cref="ColumnarPacketBatch"/> (the flat shapes' way in): fields are staged while a packet is
+/// parsed,
+/// and only a closed staging of the committed packet becomes part of the batch. Everything else — a rejected packet, a
+/// muted
 /// observer, a mismatched id, a value that does not fit — leaves the batch exactly as it was.
 /// </summary>
 internal sealed class ColumnarStagingTests
@@ -41,12 +44,14 @@ internal sealed class ColumnarStagingTests
 
     #region Commit
 
-    /// <summary>Proves that a closed staging is committed as one packet with occurrence positions, info, and a catalog row completed from the stack.</summary>
+    /// <summary>Proves that a closed staging is committed as one packet with occurrence positions, info, and a catalog
+    /// row completed from the stack.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AClosedStagingIsCommittedAsOnePacketWithOccurrencePositionsAndACompletedCatalog()
     {
-        using ColumnarPacketBatch batch = _Batch(ExportContents.AllFields(info: true, customRepresentation: true, customText: true));
+        using ColumnarPacketBatch batch = _Batch(ExportContents.AllFields(info: true, customRepresentation: true,
+            customText: true));
         Packet packet = _Packet();
         int dstPort = _FieldId("udp.dstport");
 
@@ -76,7 +81,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.FieldBagsEstimatedSizeBytes).IsEqualTo(BatchSizes.SumOfBags(batch));
     }
 
-    /// <summary>Proves that a deferred text completed after it was staged but before the end of the packet is evaluated at the end.</summary>
+    /// <summary>Proves that a deferred text completed after it was staged but before the end of the packet is evaluated
+    /// at the end.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ADeferredTextCompletedBeforeTheEndOfThePacketIsEvaluatedAtTheEnd()
@@ -98,7 +104,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.FieldBagsEstimatedSizeBytes).IsEqualTo(BatchSizes.SumOfBags(batch));
     }
 
-    /// <summary>Proves that replacing the last staged value changes its row in place and keeps the size totals equal to the sum over the bags.</summary>
+    /// <summary>Proves that replacing the last staged value changes its row in place and keeps the size totals equal to
+    /// the sum over the bags.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task LastReplacesTheStagedRowInPlaceAndKeepsTheSizeTotalsExact()
@@ -119,7 +126,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.FieldBagsEstimatedSizeBytes).IsEqualTo(BatchSizes.SumOfBags(batch));
     }
 
-    /// <summary>Proves that replacing a value for which the current packet has no staged row adds a row and keeps the row of the committed packet.</summary>
+    /// <summary>Proves that replacing a value for which the current packet has no staged row adds a row and keeps the
+    /// row of the committed packet.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ReplacingWithoutARowOfThisPacketAddsARowAndKeepsTheCommittedOne()
@@ -144,7 +152,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.FieldBags[dstPort].U64Values[1]).IsEqualTo(80UL);
     }
 
-    /// <summary>Proves that discarding a staging after a replacement restores the size totals to zero and removes the bag.</summary>
+    /// <summary>Proves that discarding a staging after a replacement restores the size totals to zero and removes the
+    /// bag.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ReplaceThenDiscardRestoresTheSizeTotals()
@@ -168,7 +177,8 @@ internal sealed class ColumnarStagingTests
 
     #region Refusals leave the batch as it was
 
-    /// <summary>Proves that an info text that throws makes the commit fail with a serialization error and leaves the batch empty.</summary>
+    /// <summary>Proves that an info text that throws makes the commit fail with a serialization error and leaves the
+    /// batch empty.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AThrowingInfoTextRefusesTheCommitAndLeavesTheBatchAsItWas()
@@ -193,7 +203,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.StagedPacketId).IsEqualTo(-1);
     }
 
-    /// <summary>Proves that a staging that was never committed is undone, rows and catalog row included, when the next packet begins.</summary>
+    /// <summary>Proves that a staging that was never committed is undone, rows and catalog row included, when the next
+    /// packet begins.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AStagingThatIsNeverCommittedIsUndoneByTheNextBeginPacket()
@@ -222,7 +233,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.FieldBagsEstimatedSizeBytes).IsEqualTo(BatchSizes.SumOfBags(batch));
     }
 
-    /// <summary>Proves that a staging of a packet that was not received completely is refused with a message that names the cause and adds nothing.</summary>
+    /// <summary>Proves that a staging of a packet that was not received completely is refused with a message that names
+    /// the cause and adds nothing.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AMutedStagingIsRefusedWithAMessageThatNamesTheCauseAndNothingIsAdded()
@@ -244,7 +256,8 @@ internal sealed class ColumnarStagingTests
     }
 
     /// <summary>
-    /// Proves that a commit for a packet other than the staged one is refused, and the staging can be committed afterwards for
+    /// Proves that a commit for a packet other than the staged one is refused, and the staging can be committed
+    /// afterwards for
     /// its own packet.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -267,7 +280,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.PacketCount).IsEqualTo(1);
     }
 
-    /// <summary>Proves that a second commit of the same packet and a commit with nothing staged are both refused with the same message.</summary>
+    /// <summary>Proves that a second commit of the same packet and a commit with nothing staged are both refused with
+    /// the same message.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ASecondCommitOfTheSamePacketAndAnEmptyStageAreRefused()
@@ -290,7 +304,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.PacketCount).IsEqualTo(1);
     }
 
-    /// <summary>Proves that a value whose type does not fit the column seeded for its field fails the packet and rolls it back.</summary>
+    /// <summary>Proves that a value whose type does not fit the column seeded for its field fails the packet and rolls
+    /// it back.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AValueThatDoesNotFitItsSeededColumnFailsThePacketAndRollsItBack()
@@ -314,8 +329,10 @@ internal sealed class ColumnarStagingTests
     }
 
     /// <summary>
-    /// Stages a number and then a string for one field id (a dissector that reuses the id with another type), commits, and counts the
-    /// exceptions that were thrown on this thread while it ran. Synchronous because the exceptions are counted per thread and the
+    /// Stages a number and then a string for one field id (a dissector that reuses the id with another type), commits,
+    /// and counts the
+    /// exceptions that were thrown on this thread while it ran. Synchronous because the exceptions are counted per
+    /// thread and the
     /// test method continues on other threads after an await.
     /// </summary>
     /// <param name="message">The refusal of the commit.</param>
@@ -359,7 +376,8 @@ internal sealed class ColumnarStagingTests
     }
 
     /// <summary>
-    /// A value of another type than its column fails the packet at commit with the message that names the field and both types, and
+    /// A value of another type than its column fails the packet at commit with the message that names the field and
+    /// both types, and
     /// no exception is thrown on the way: the type is compared before the bag is touched.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
@@ -377,20 +395,24 @@ internal sealed class ColumnarStagingTests
     }
 
     /// <summary>
-    /// A commit that fails after the packet columns (and the additional buffers) were appended, here because the type of a column the
-    /// commit creates does not match the declared type of its field, rolls the buffer rows back with the rest of the packet.
+    /// A commit that fails after the packet columns (and the additional buffers) were appended, here because the type
+    /// of a column the
+    /// commit creates does not match the declared type of its field, rolls the buffer rows back with the rest of the
+    /// packet.
     /// </summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ACommitThatFailsAfterTheBuffersWereCopiedLeavesNoBufferRows()
     {
         using BufferProbePacketFactory factory = new();
-        using ColumnarPacketBatch batch = _Batch(new ExportContent { Shape = ExportShape.AllFields, Info = false, Buffers = true });
+        using ColumnarPacketBatch batch = _Batch(new ExportContent { Shape = ExportShape.AllFields, Info = false,
+            Buffers = true });
         Packet packet = factory.CreatePacket([1, 2, 3], [4, 5, 6, 7]);
         int fieldId = factory.Stack.GetFieldId("bfp.count")!.Value.Value;
         FieldValueData text = FieldValueData.NewString("not a number");
 
-        // The staged value is a string for a field that the stack declares as U64: the bag is created with the staged type and the
+        // The staged value is a string for a field that the stack declares as U64: the bag is created with the staged
+        // type and the
         // commit finds the mismatch only when it completes the catalog, after it copied the buffers.
         batch.BeginPacket(packet.Id.Value, 0);
         batch.AddValue(fieldId, 0, in text, default, default);
@@ -406,7 +428,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.EstimatedSizeBytes).IsEqualTo(0L);
     }
 
-    /// <summary>Proves that adding a whole packet while fields are staged throws <see cref="InvalidOperationException"/>.</summary>
+    /// <summary>Proves that adding a whole packet while fields are staged throws
+    /// <see cref="InvalidOperationException"/>.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AddPacketIsRefusedWhileFieldsAreStaged()
@@ -423,7 +446,8 @@ internal sealed class ColumnarStagingTests
 
     #region Seeding and allocation
 
-    /// <summary>Proves that a selected-fields batch has a catalog row and an empty bag for every selected field before any packet.</summary>
+    /// <summary>Proves that a selected-fields batch has a catalog row and an empty bag for every selected field before
+    /// any packet.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task ASelectedFieldsBatchListsEverySelectedFieldFromTheStart()
@@ -436,7 +460,8 @@ internal sealed class ColumnarStagingTests
         await Assert.That(batch.FieldBags[_FieldId("dns.qry.name")].RowCount).IsEqualTo(0);
     }
 
-    /// <summary>Proves that, once warm, the batch and the collector allocate nothing for scalar fields beyond what the parse itself allocates.</summary>
+    /// <summary>Proves that, once warm, the batch and the collector allocate nothing for scalar fields beyond what the
+    /// parse itself allocates.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task AWarmBatchAndCollectorAddNoAllocationForScalarFieldsToTheParseItself()
@@ -451,29 +476,35 @@ internal sealed class ColumnarStagingTests
             CustomText = false,
             CustomRepresentation = false,
         };
-        using ColumnarPacketBatch batch = new(content, maxPacketsPerBlock: int.MaxValue, maxBlockSize: long.MaxValue, isTimestampSorted: true);
+        using ColumnarPacketBatch batch = new(content, maxPacketsPerBlock: int.MaxValue, maxBlockSize: long.MaxValue,
+            isTimestampSorted: true);
         ExportFieldCollector collector = new(content, batch);
         ParseObserver[] observers = [collector.CreateDemand().Observer];
         ParseOptions withCollector = new(FieldTreeMode.Skip, observers: observers);
         ParseOptions without = new(FieldTreeMode.Skip);
 
-        // The parse and the test harness allocate a little per round (the packet id, the recycled packet's bookkeeping); that
-        // share is measured on the same frames without a collector, so that only what the collector and the batch add is judged.
+        // The parse and the test harness allocate a little per round (the packet id, the recycled packet's
+        // bookkeeping); that
+        // share is measured on the same frames without a collector, so that only what the collector and the batch add
+        // is judged.
         long baseline = _MeasureRounds(frame, in without, batch: null);
         long measured = _MeasureRounds(frame, in withCollector, batch);
 
-        // A few KB of slack cover one-off lazy initialization and runtime noise (tiered JIT, event pipes); a real per-packet
+        // A few KB of slack cover one-off lazy initialization and runtime noise (tiered JIT, event pipes); a real
+        // per-packet
         // allocation of even one small object would add tens of KB over the 1 000 measured rounds and fail.
         await Assert.That(measured).IsLessThanOrEqualTo(baseline + 8192);
     }
 
     /// <summary>
-    /// One warm batch (2 000 packets, then <c>Reset</c>), then the fewest bytes allocated by one of up to five rounds of 1 000 parses
+    /// One warm batch (2 000 packets, then <c>Reset</c>), then the fewest bytes allocated by one of up to five rounds
+    /// of 1 000 parses
     /// and commits.
     /// </summary>
     /// <param name="frame">The frame that is parsed in every round.</param>
     /// <param name="options">The parse options; they decide whether a collector observes the parse.</param>
-    /// <param name="batch">The batch that commits each packet, or <see langword="null"/> to measure the parse alone.</param>
+    /// <param name="batch">The batch that commits each packet, or <see langword="null"/> to measure the parse
+    /// alone.</param>
     /// <returns>The smallest allocated byte count of a measured round on this thread.</returns>
     /// <exception cref="InvalidOperationException">The batch refused a committed packet.</exception>
     private static long _MeasureRounds(Frame frame, in ParseOptions options, ColumnarPacketBatch? batch)
@@ -488,7 +519,8 @@ internal sealed class ColumnarStagingTests
             }
         }
 
-        // Each round starts from a reset batch. The lists keep their capacity across Reset, so a round adds rows without regrowing
+        // Each round starts from a reset batch. The lists keep their capacity across Reset, so a round adds rows
+        // without regrowing
         // them. The smallest of up to five rounds drops a round that a one-off allocation inflated.
         long smallest = long.MaxValue;
         for (int round = 0; round < 5; round++)

@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
-/// <summary>The setting behind the sample's app menu entry <c>Count on start</c>: on, the run starts with one count; the entry's command
-/// switches it and applies it. The live branch Sample ▸ Counters follows the named counters, and a remove of no counter is NotFound.</summary>
-/// <remarks>Contained: the sample in process with its own settings folder; the run override lasts for this run only.</remarks>
+/// <summary>The setting behind the sample's app menu entry <c>Count on start</c>: on, the run starts with one count;
+/// the entry's command
+/// switches it and applies it. The live branch Sample ▸ Counters follows the named counters, and a remove of no counter
+/// is NotFound.</summary>
+/// <remarks>Contained: the sample in process with its own settings folder; the run override lasts for this run
+/// only.</remarks>
 [Category("Slow")] // Slow by design: a whole application in process.
 public sealed class SampleMenuTests
 {
@@ -63,7 +67,8 @@ public sealed class SampleMenuTests
         await Assert.That(code).IsEqualTo("NotFound");
     }
 
-    /// <summary>The labels of the runtime entries under <c>Sample/Counters</c> once there are <paramref name="count"/> of them,
+    /// <summary>The labels of the runtime entries under <c>Sample/Counters</c> once there are <paramref name="count"/>
+    /// of them,
     /// waiting on <see cref="AppMenuEntries.Changed"/> (bounded, 10 s).</summary>
     /// <param name="menu">The runtime entries.</param>
     /// <param name="count">The count to wait for.</param>
@@ -74,7 +79,8 @@ public sealed class SampleMenuTests
         TaskCompletionSource<string[]> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         void Check(object? sender, EventArgs args)
         {
-            string[] labels = [.. menu.Current.Where(static entry => entry.Entry.Path.StartsWith("Sample/Counters/", StringComparison.Ordinal))
+            string[] labels = [.. menu.Current.Where(static entry => entry.Entry.Path.StartsWith("Sample/Counters/", StringComparison
+                .Ordinal))
                 .Select(static entry => entry.Entry.Label.Resolve(new(), "en"))];
             if (labels.Length == count)
             {

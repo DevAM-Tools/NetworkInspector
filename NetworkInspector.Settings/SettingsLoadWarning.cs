@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -8,7 +9,8 @@ namespace NetworkInspector.Settings;
 /// <para>
 /// Load warnings do not prevent the application from starting — invalid or
 /// incompatible persisted values are skipped (not applied, and reported only through these warnings) and the affected
-/// settings keep their default or previously applied values. A damaged file therefore never blocks startup, and the caller
+/// settings keep their default or previously applied values. A damaged file therefore never blocks startup, and the
+/// caller
 /// decides how to surface the problem.
 /// </para>
 /// </summary>

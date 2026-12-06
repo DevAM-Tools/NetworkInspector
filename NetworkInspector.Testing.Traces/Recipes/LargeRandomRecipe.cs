@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces;
 
 /// <summary>
-/// A PCAPNG trace copied from a <see cref="RandomFrameSource"/> with a fixed seed, mode, base time (2026-01-01T00:00:00Z), and
-/// interval (1 µs), so the same parameters always give the same bytes. The frame count may be as large as 200 million for the
+/// A PCAPNG trace copied from a <see cref="RandomFrameSource"/> with a fixed seed, mode, base time
+/// (2026-01-01T00:00:00Z), and
+/// interval (1 µs), so the same parameters always give the same bytes. The frame count may be as large as 200 million
+/// for the
 /// performance suites; the functional tests use a few thousand. Immutable; thread-safe.
 /// </summary>
 public sealed class LargeRandomRecipe : TraceRecipe
@@ -13,7 +16,8 @@ public sealed class LargeRandomRecipe : TraceRecipe
 
     // Limit: frames, 1 to 200,000,000. Test support only, so no threat from input: it exists for the performance suites
     // that need very large captures and is still a bound against a typo. Constant, not configurable; the general recipe
-    // bound (TraceRecipe.MaxFrames) is raised for this recipe only because it streams (below) and needs no memory per frame.
+    // bound (TraceRecipe.MaxFrames) is raised for this recipe only because it streams (below) and needs no memory per
+    // frame.
     /// <summary>Largest frame count of this recipe.</summary>
     public const int MaxLargeFrames = 200_000_000;
 
@@ -31,7 +35,8 @@ public sealed class LargeRandomRecipe : TraceRecipe
     /// <param name="frameCount">Number of frames, 1 to <see cref="MaxLargeFrames"/>.</param>
     /// <param name="seed">Seed of the random source.</param>
     /// <param name="mode">Frame mode of the random source.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameCount"/> is out of range or <paramref name="mode"/> is undefined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameCount"/> is out of range or
+    /// <paramref name="mode"/> is undefined.</exception>
     public LargeRandomRecipe(int frameCount, ulong seed, RandomFrameMode mode)
     {
         CheckCount(frameCount, nameof(frameCount), MaxLargeFrames);
@@ -82,8 +87,10 @@ public sealed class LargeRandomRecipe : TraceRecipe
     protected internal override IReadOnlyDictionary<string, string> Write(string tracePath, string sideFileDirectory,
         CancellationToken cancellationToken)
     {
-        // Determinism: the explicit seed, base time, and interval fix every byte and timestamp (the Core source guarantees the
-        // same bytes on every CPU for an explicit seed). The source and the exporter are chained frame by frame instead of
+        // Determinism: the explicit seed, base time, and interval fix every byte and timestamp (the Core source
+        // guarantees the
+        // same bytes on every CPU for an explicit seed). The source and the exporter are chained frame by frame instead
+        // of
         // collecting frames, because a trace of up to 200 million frames cannot be held in memory.
         FrameInterfaceRegistry registry = new();
         using RandomFrameSource source = new(new RandomSourceOptions
@@ -115,7 +122,8 @@ public sealed class LargeRandomRecipe : TraceRecipe
             written++;
         }
 
-        // Some modes (TCP streams) end before the requested count; a trace that does not hold FrameCount frames would make every
+        // Some modes (TCP streams) end before the requested count; a trace that does not hold FrameCount frames would
+        // make every
         // caller's expectation wrong, so it is an error here and not a short file.
         if (written != Frames)
         {

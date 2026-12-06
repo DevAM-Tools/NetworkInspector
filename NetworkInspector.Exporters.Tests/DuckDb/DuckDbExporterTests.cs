@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using DescribedFieldCapture = NetworkInspector.Exporters.Tests.Columnar.DescribedFieldCapture;
 using Field = NetworkInspector.Core.Fields.Field;
@@ -16,7 +17,8 @@ internal sealed class DuckDbExporterTests
 {
     #region Offering packets
 
-    /// <summary>Offers a packet that the exporter must accept; a refusal ends the test here instead of leaving the checks below vacuous.</summary>
+    /// <summary>Offers a packet that the exporter must accept; a refusal ends the test here instead of leaving the
+    /// checks below vacuous.</summary>
     /// <param name="exporter">The exporter.</param>
     /// <param name="packet">The packet.</param>
     /// <exception cref="InvalidOperationException">The exporter refused the packet.</exception>
@@ -32,7 +34,8 @@ internal sealed class DuckDbExporterTests
 
     #region Builder contract and base tables
 
-    /// <summary>Exporting to a path that already holds a database replaces it, so only the rows of the second export remain.</summary>
+    /// <summary>Exporting to a path that already holds a database replaces it, so only the rows of the second export
+    /// remain.</summary>
     /// <returns>The task that completes when the assertion is done.</returns>
     [Test]
     public async Task ExportToExistingPathOverwritesPreviousDatabase()
@@ -154,7 +157,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(topologyRows).IsGreaterThan(0);
     }
 
-    /// <summary>A string field is written as plain text in the value column, one row per packet in packet order.</summary>
+    /// <summary>A string field is written as plain text in the value column, one row per packet in packet
+    /// order.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task StringFieldWritesPlainValueColumn()
@@ -192,7 +196,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(values[2]).IsEqualTo("other.example.org");
     }
 
-    /// <summary>The exporter accepts packets up to the configured target count and refuses the rest, and only the accepted ones are written.</summary>
+    /// <summary>The exporter accepts packets up to the configured target count and refuses the rest, and only the
+    /// accepted ones are written.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task TargetPacketCountLimitsExport()
@@ -259,7 +264,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(packetRows).IsEqualTo(10);
     }
 
-    /// <summary>The background and the synchronous write mode write the same packet rows in the same order and report no errors.</summary>
+    /// <summary>The background and the synchronous write mode write the same packet rows in the same order and report
+    /// no errors.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task BackgroundAndSynchronousModesWriteIdenticalTables()
@@ -269,9 +275,11 @@ internal sealed class DuckDbExporterTests
         string synchronousPath = Path.Combine(dir.DirectoryPath, "synchronous.duckdb");
         Packet[] packets = PacketGenerators.CreateEthernetUdpPackets(25);
 
-        bool backgroundErrors = _Export(DuckDbExporter.CreateBuilder().ToFile(backgroundPath).WithMaxPacketsPerBlock(10), packets);
+        bool backgroundErrors = _Export(DuckDbExporter.CreateBuilder().ToFile(backgroundPath).WithMaxPacketsPerBlock(
+            10), packets);
         bool synchronousErrors = _Export(
-            DuckDbExporter.CreateBuilder().ToFile(synchronousPath).WithMaxPacketsPerBlock(10).WithWriteMode(ExportWriteMode.Synchronous),
+            DuckDbExporter.CreateBuilder().ToFile(synchronousPath).WithMaxPacketsPerBlock(10).WithWriteMode(
+                ExportWriteMode.Synchronous),
             packets);
 
         using DuckDBConnection background = new(Invariant($"Data Source={backgroundPath}"));
@@ -279,7 +287,8 @@ internal sealed class DuckDbExporterTests
         background.Open();
         synchronous.Open();
 
-        // Same rows in the same order, whichever thread wrote them: the packets table is the one that carries every packet.
+        // Same rows in the same order, whichever thread wrote them: the packets table is the one that carries every
+        // packet.
         string backgroundRows = DuckDbReadBack.Text(
             background, "SELECT string_agg(CAST(packet_id AS VARCHAR) || ':' || CAST(timestamp_ns AS VARCHAR), ',' ORDER BY rowid) FROM packets");
         string synchronousRows = DuckDbReadBack.Text(
@@ -291,7 +300,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(_CountRows(synchronous, "packets")).IsEqualTo(25);
     }
 
-    /// <summary>A batch size of zero or less is refused with <see cref="ArgumentOutOfRangeException"/> whose message names the allowed range.</summary>
+    /// <summary>A batch size of zero or less is refused with <see cref="ArgumentOutOfRangeException"/> whose message
+    /// names the allowed range.</summary>
     /// <param name="count">The refused value, used for the packet count and the byte size of a batch.</param>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
@@ -307,7 +317,8 @@ internal sealed class DuckDbExporterTests
             .WithMessageContaining("between 1 and");
     }
 
-    /// <summary>The smallest and the largest batch size, in packets and in bytes, are accepted and the exporter builds.</summary>
+    /// <summary>The smallest and the largest batch size, in packets and in bytes, are accepted and the exporter
+    /// builds.</summary>
     /// <returns>The task that completes when the assertion is done.</returns>
     [Test]
     public async Task BatchSizeAtTheLimitsIsAccepted()
@@ -321,12 +332,14 @@ internal sealed class DuckDbExporterTests
         await Assert.That(() => builder.Build().Dispose()).ThrowsNothing();
     }
 
-    /// <summary>A write mode that is not a defined member of the enum is refused with <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A write mode that is not a defined member of the enum is refused with
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     /// <returns>The task that completes when the assertion is done.</returns>
     [Test]
     public async Task WriteModeMustBeDefined()
     {
-        await Assert.That(() => DuckDbExporter.CreateBuilder().WithWriteMode((ExportWriteMode)9)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => DuckDbExporter.CreateBuilder().WithWriteMode((ExportWriteMode)9))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     #endregion
@@ -334,7 +347,8 @@ internal sealed class DuckDbExporterTests
     #region Catalog merge across batches
 
     /// <summary>
-    /// Background mode alternates two batches. One sees the field with a value, the other only as a node without one; the
+    /// Background mode alternates two batches. One sees the field with a value, the other only as a node without one;
+    /// the
     /// catalog row with a table must win, because <c>field_{id}</c> exists.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -371,7 +385,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(_CountCatalogRows(connection, ValueOrStructureFieldCapture.FieldName)).IsEqualTo(1);
     }
 
-    /// <summary>The other write order: the structure row comes first, then the batch with the value; the value row replaces it.</summary>
+    /// <summary>The other write order: the structure row comes first, then the batch with the value; the value row
+    /// replaces it.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task ACatalogRowWithATableReplacesAnEarlierStructureRow()
@@ -406,7 +421,8 @@ internal sealed class DuckDbExporterTests
 
     #region Late packets and metadata
 
-    /// <summary>A packet after <c>OnFinish</c> is refused and changes neither the count nor the finished database.</summary>
+    /// <summary>A packet after <c>OnFinish</c> is refused and changes neither the count nor the finished
+    /// database.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task APacketAfterFinishIsRefusedAndChangesNothing()
@@ -434,7 +450,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(_CountRows(connection, "packets")).IsEqualTo(1);
     }
 
-    /// <summary>An exporter finished before its first packet creates no database, and a later packet does not create one either.</summary>
+    /// <summary>An exporter finished before its first packet creates no database, and a later packet does not create
+    /// one either.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task APacketAfterAnEmptyFinishCreatesNoDatabase()
@@ -456,7 +473,8 @@ internal sealed class DuckDbExporterTests
     #region Field tree round trip
 
     /// <summary>
-    /// The topology of a packet rebuilds its field tree: node ids follow the depth-first pre-order of the in-memory tree and
+    /// The topology of a packet rebuilds its field tree: node ids follow the depth-first pre-order of the in-memory
+    /// tree and
     /// every node names its parent (-1 at the top level).
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -478,7 +496,8 @@ internal sealed class DuckDbExporterTests
     }
 
     /// <summary>
-    /// The recursive query of the README ("Rebuild the field tree") runs on a real export and returns every node of the packet
+    /// The recursive query of the README ("Rebuild the field tree") runs on a real export and returns every node of the
+    /// packet
     /// with its catalog name, in node order, indented by depth.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -497,11 +516,13 @@ internal sealed class DuckDbExporterTests
 
         await Assert.That(lines.Count).IsEqualTo(expectedNodes);
         await Assert.That(lines.Count(static line => !line.StartsWith(' '))).IsGreaterThan(0);
-        await Assert.That(lines.Exists(static line => line.TrimStart().StartsWith("dns", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(lines.Exists(static line => line.TrimStart().StartsWith("dns", StringComparison.Ordinal)))
+            .IsTrue();
         await Assert.That(lines.Exists(static line => line.StartsWith("  ", StringComparison.Ordinal))).IsTrue();
     }
 
-    /// <summary>Every row of a field table joins to the topology node of the same field (packet id and node id).</summary>
+    /// <summary>Every row of a field table joins to the topology node of the same field (packet id and node
+    /// id).</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task EveryFieldRowPointsAtItsTopologyNode()
@@ -530,7 +551,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(mismatched.Count).IsEqualTo(0);
     }
 
-    /// <summary>The value column of every field table has the DuckDB type the README documents for its field type.</summary>
+    /// <summary>The value column of every field table has the DuckDB type the README documents for its field
+    /// type.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task FieldTablesUseTheDocumentedValueTypes()
@@ -562,7 +584,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(seenTypes.Count).IsGreaterThanOrEqualTo(3);
     }
 
-    /// <summary>With no optional members in a flat shape no optional column exists, and there is no topology table at all.</summary>
+    /// <summary>With no optional members in a flat shape no optional column exists, and there is no topology table at
+    /// all.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task FlatShapeWithoutOptionalMembersOmitsOptionalColumnsAndTopology()
@@ -611,7 +634,8 @@ internal sealed class DuckDbExporterTests
     }
 
     /// <summary>
-    /// Structure nodes (protocols, groups) are named by the catalog without a table, so a reader can join every topology
+    /// Structure nodes (protocols, groups) are named by the catalog without a table, so a reader can join every
+    /// topology
     /// node to a name without the dissector assemblies.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -639,7 +663,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(unnamedTopLevel).IsEqualTo(0);
     }
 
-    /// <summary>The display line of a node without a value is in <c>topology.custom_text</c>; value nodes have NULL there.</summary>
+    /// <summary>The display line of a node without a value is in <c>topology.custom_text</c>; value nodes have NULL
+    /// there.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task StructureNodeCustomTextIsInTopology()
@@ -662,7 +687,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(totalRows).IsGreaterThan(1);
     }
 
-    /// <summary>A bytes value is stored as a BLOB with the exact bytes, and a MAC address as the integer of its six bytes.</summary>
+    /// <summary>A bytes value is stored as a BLOB with the exact bytes, and a MAC address as the integer of its six
+    /// bytes.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task BytesAreStoredAsExactBlobsAndAMacAddressAsAnInteger()
@@ -686,7 +712,8 @@ internal sealed class DuckDbExporterTests
         int sourceFieldId = _FindFieldIdByName(udpConnection, "eth.src");
         ulong mac = (ulong)_ScalarObject(udpConnection, Invariant($"SELECT value FROM field_{sourceFieldId}"));
 
-        // The source address of an Ethernet frame is bytes 6 to 11 of the frame; the stored integer is those six bytes, most
+        // The source address of an Ethernet frame is bytes 6 to 11 of the frame; the stored integer is those six bytes,
+        // most
         // significant first (a UBIGINT with the upper two bytes zero).
         ulong expectedMac = BinaryPrimitives.ReadUInt64BigEndian([0, 0, .. udpPackets[0].Frame.Data.ToArray()[6..12]]);
 
@@ -746,7 +773,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(plain).IsNull();
     }
 
-    /// <summary>The <c>protocols</c> table holds one row per protocol of the parsing stack: id, name and display name.</summary>
+    /// <summary>The <c>protocols</c> table holds one row per protocol of the parsing stack: id, name and display
+    /// name.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task ProtocolsTableListsStackProtocols()
@@ -814,7 +842,8 @@ internal sealed class DuckDbExporterTests
     [Arguments(0L, -1)]
     public async Task SettingsSqlRejectsNegativeValues(long memoryLimitBytes, int threads)
     {
-        await Assert.That(() => DuckDbBulkWriter.BuildSettingsSql(memoryLimitBytes, threads)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => DuckDbBulkWriter.BuildSettingsSql(memoryLimitBytes, threads))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary><see cref="DuckDbExporter.Builder.WithMemoryLimit"/> accepts only values greater than zero.</summary>
@@ -845,7 +874,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(() => builder.WithThreads(threads)).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>An export with explicit resource settings succeeds: DuckDB accepts the emitted <c>SET</c> statements.</summary>
+    /// <summary>An export with explicit resource settings succeeds: DuckDB accepts the emitted <c>SET</c>
+    /// statements.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task ExportWithExplicitResourceSettingsSucceeds()
@@ -894,7 +924,8 @@ internal sealed class DuckDbExporterTests
         await Assert.That(File.Exists(outputPath)).IsFalse();
     }
 
-    /// <summary>Strict mode: an unopenable database path aborts the export (<c>false</c>, errors set, finished).</summary>
+    /// <summary>Strict mode: an unopenable database path aborts the export (<c>false</c>, errors set,
+    /// finished).</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task StrictInvalidPathAbortsExport()
@@ -919,7 +950,8 @@ internal sealed class DuckDbExporterTests
 
     #region Exporting and reading back
 
-    /// <summary>Builds the exporter from <paramref name="builder"/>, exports <paramref name="packets"/> and finishes.</summary>
+    /// <summary>Builds the exporter from <paramref name="builder"/>, exports <paramref name="packets"/> and
+    /// finishes.</summary>
     /// <param name="builder">Configured builder (output file set).</param>
     /// <param name="packets">Packets to export.</param>
     /// <returns>The exporter's <see cref="DuckDbExporter.HasErrors"/> after finishing.</returns>
@@ -928,7 +960,8 @@ internal sealed class DuckDbExporterTests
         using DuckDbExporter exporter = builder.Build();
         foreach (Packet packet in packets)
         {
-            // The result is not checked here: the callers also export into an invalid path, where a strict exporter refuses.
+            // The result is not checked here: the callers also export into an invalid path, where a strict exporter
+            // refuses.
             exporter.OnPacket(packet);
         }
         exporter.OnFinish();
@@ -967,7 +1000,8 @@ internal sealed class DuckDbExporterTests
         return result as string;
     }
 
-    /// <summary>Counts catalog rows for one field name, so a NULL description is told apart from a missing row.</summary>
+    /// <summary>Counts catalog rows for one field name, so a NULL description is told apart from a missing
+    /// row.</summary>
     /// <param name="connection">Open connection.</param>
     /// <param name="fieldName">Field name.</param>
     /// <returns>Number of rows.</returns>
@@ -996,7 +1030,8 @@ internal sealed class DuckDbExporterTests
         return rows;
     }
 
-    /// <summary>Returns the first column of the first row of <paramref name="sql"/> as the value DuckDB.NET reads for its type.</summary>
+    /// <summary>Returns the first column of the first row of <paramref name="sql"/> as the value DuckDB.NET reads for
+    /// its type.</summary>
     /// <param name="connection">Open connection.</param>
     /// <param name="sql">A query that returns one value.</param>
     /// <returns>The value; a UBIGINT is a <see cref="ulong"/>, a UINTEGER a <see cref="uint"/>.</returns>
@@ -1043,7 +1078,10 @@ internal sealed class DuckDbExporterTests
     /// <param name="connection">Open connection.</param>
     /// <param name="packetId">Packet id.</param>
     /// <returns>One indented field name per node, in node order.</returns>
-    /// <remarks>Sync: NetworkInspector.Exporters.DuckDb/README.md § Rebuild the field tree (the recursive query is the one the README shows).</remarks>
+    /// <remarks>
+    /// Sync: NetworkInspector.Exporters.DuckDb/README.md § Rebuild the field tree (the recursive query is the one the
+    /// README shows).
+    /// </remarks>
     private static List<string> _RunTreeQuery(DuckDBConnection connection, int packetId)
     {
         using DuckDBCommand command = connection.CreateCommand();
@@ -1069,7 +1107,8 @@ internal sealed class DuckDbExporterTests
         return lines;
     }
 
-    /// <summary>Reads the topology of one packet in node order: the field id and the parent node id of each node.</summary>
+    /// <summary>Reads the topology of one packet in node order: the field id and the parent node id of each
+    /// node.</summary>
     /// <param name="connection">Open connection.</param>
     /// <param name="packetId">Packet id.</param>
     /// <returns>One entry per node, ordered by node id.</returns>
@@ -1087,7 +1126,8 @@ internal sealed class DuckDbExporterTests
     }
 
     /// <summary>
-    /// Walks the packet's field tree in depth-first pre-order, the way the exporter numbers its nodes, and lists the field id
+    /// Walks the packet's field tree in depth-first pre-order, the way the exporter numbers its nodes, and lists the
+    /// field id
     /// and the parent node id of each node (-1 at the top level).
     /// </summary>
     /// <param name="packet">The packet.</param>
@@ -1100,7 +1140,8 @@ internal sealed class DuckDbExporterTests
         return rows;
     }
 
-    /// <summary>Appends the children of a field to the list in depth-first pre-order, numbering the nodes the way the exporter does.</summary>
+    /// <summary>Appends the children of a field to the list in depth-first pre-order, numbering the nodes the way the
+    /// exporter does.</summary>
     /// <param name="parent">The field whose children are visited.</param>
     /// <param name="parentNodeId">The node id of <paramref name="parent"/>, or -1 for the root of the packet.</param>
     /// <param name="nodeCounter">The next free node id; it advances for every visited child.</param>
@@ -1119,7 +1160,9 @@ internal sealed class DuckDbExporterTests
     /// <summary>The DuckDB type the README documents for the value column of a field type.</summary>
     /// <param name="fieldType">The catalog's field type.</param>
     /// <returns>The <c>information_schema</c> data type name.</returns>
-    /// <remarks>Sync: NetworkInspector.Exporters.DuckDb/README.md § Table Layout (the value column types of the field tables).</remarks>
+    /// <remarks>
+    /// Sync: NetworkInspector.Exporters.DuckDb/README.md § Table Layout (the value column types of the field tables).
+    /// </remarks>
     private static string _ExpectedColumnType(FieldType fieldType) => fieldType switch
     {
         FieldType.Bool => "BOOLEAN",

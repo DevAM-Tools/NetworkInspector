@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Cached;
 
 /// <summary>
 /// Internal storage engine contract behind <see cref="CachedFrameSource"/>. Implemented by
-/// <see cref="InMemoryCacheBackend"/> (default zero-copy RAM store) and <see cref="TieredSpillBackend"/> (RAM-first + 2Q +
+/// <see cref="InMemoryCacheBackend"/> (default zero-copy RAM store) and <see cref="TieredSpillBackend"/> (RAM-first +
+/// 2Q +
 /// disk spill).
 /// </summary>
 /// <remarks>
 /// Thread-safety: <see cref="Bind"/> and <see cref="Append"/> run on the single writer thread; <see cref="TryGet"/>,
-/// <see cref="ReadRange"/>, and all metric getters are safe to call concurrently from any thread; <see cref="IDisposable.Dispose"/>
+/// <see cref="ReadRange"/>, and all metric getters are safe to call concurrently from any thread;
+/// <see cref="IDisposable.Dispose"/>
 /// is idempotent and drains active readers before releasing unmanaged storage handles.
 /// </remarks>
 /// <seealso cref="CachedFrameSource"/>
@@ -51,7 +54,8 @@ internal interface ICachedFrameStore : IDisposable
     /// <param name="frame">The frame yielded by the inner source.</param>
     void Append(in Frame frame);
 
-    /// <summary>Reads a previously appended frame by <paramref name="id"/>, or <see langword="null"/> if absent or unreadable.</summary>
+    /// <summary>Reads a previously appended frame by <paramref name="id"/>, or <see langword="null"/> if absent or
+    /// unreadable.</summary>
     /// <param name="id">Requested frame identifier.</param>
     /// <param name="registry">Registry bound to the owning source.</param>
     /// <param name="cancellationToken">Cancellation token observed before I/O.</param>

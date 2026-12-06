@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Widgets;
 
-/// <summary>The web half of the widget types: type id → the registration that renders its view and runs its creation route.</summary>
-/// <remarks>Thread safety: readers take the published <see cref="FrozenDictionary{TKey, TValue}"/> with one volatile read (primitive
-/// 2); the rare writers (the application's builder, a plugin's commit) copy, add, and publish under one <see cref="Lock"/>
-/// (primitive 4: no I/O, no callback inside) and raise <see cref="Changed"/> after it. Perf: a lookup is one read plus a hash
+/// <summary>The web half of the widget types: type id → the registration that renders its view and runs its creation
+/// route.</summary>
+/// <remarks>Thread safety: readers take the published <see cref="FrozenDictionary{TKey, TValue}"/> with one volatile
+/// read (primitive
+/// 2); the rare writers (the application's builder, a plugin's commit) copy, add, and publish under one
+/// <see cref="Lock"/>
+/// (primitive 4: no I/O, no callback inside) and raise <see cref="Changed"/> after it. Perf: a lookup is one read plus
+/// a hash
 /// probe; a write copies the catalog (at most a few dozen types). One per application (singleton).</remarks>
 internal sealed class WidgetCatalog
 {
@@ -23,7 +28,8 @@ internal sealed class WidgetCatalog
 
     /// <summary>Adds registrations.</summary>
     /// <param name="registrations">The registrations.</param>
-    /// <exception cref="InvalidOperationException">A type id is registered already (a programming error at build or commit).</exception>
+    /// <exception cref="InvalidOperationException">A type id is registered already (a programming error at build or
+    /// commit).</exception>
     internal void Add(IReadOnlyList<WidgetRegistration> registrations)
     {
         ArgumentNullException.ThrowIfNull(registrations);

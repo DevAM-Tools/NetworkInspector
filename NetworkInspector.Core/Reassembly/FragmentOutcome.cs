@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Reassembly;
 
@@ -11,14 +12,16 @@ public enum FragmentOutcomeKind : byte
     /// </summary>
     NotRecorded,
 
-    /// <summary>The fragment was stored (or changed nothing); the datagram is not complete. Carries no arrays.</summary>
+    /// <summary>The fragment was stored (or changed nothing); the datagram is not complete. Carries no
+    /// arrays.</summary>
     Pending,
 
     /// <summary>The datagram is complete; payload, contributors and fragment count are set.</summary>
     Complete,
 
     /// <summary>
-    /// The last fragment arrived but a hole remains and the gap policy asks for the decodable part; the datagram stays open
+    /// The last fragment arrived but a hole remains and the gap policy asks for the decodable part; the datagram stays
+    /// open
     /// and a later fragment that closes the last hole yields <see cref="Complete"/>.
     /// </summary>
     PartialPrefix,
@@ -34,29 +37,36 @@ public enum FragmentDiscardReason : byte
     None,
 
     /// <summary>
-    /// The fragment's extent (offset plus length) exceeds the maximum datagram length, or its offset is negative. Any open datagram of the
+    /// The fragment's extent (offset plus length) exceeds the maximum datagram length, or its offset is negative. Any
+    /// open datagram of the
     /// key is released.
     /// </summary>
     ExtentLimit,
 
-    /// <summary>A non-last fragment is empty or not a multiple of the required alignment. Open datagrams stay untouched.</summary>
+    /// <summary>A non-last fragment is empty or not a multiple of the required alignment. Open datagrams stay
+    /// untouched.</summary>
     Alignment,
 
-    /// <summary>The stored bytes of this one datagram alone would exceed the byte budget; the datagram is released.</summary>
+    /// <summary>The stored bytes of this one datagram alone would exceed the byte budget; the datagram is
+    /// released.</summary>
     BufferLimit,
 
     /// <summary>The datagram already holds the maximum number of fragments; the datagram is released.</summary>
     FragmentLimit,
 
-    /// <summary>The fragment overlaps a stored fragment under the discard-datagram policy; the datagram is released.</summary>
+    /// <summary>The fragment overlaps a stored fragment under the discard-datagram policy; the datagram is
+    /// released.</summary>
     Overlap,
 
-    /// <summary>A last fragment contradicts the total length that an earlier last fragment fixed; the datagram is released.</summary>
+    /// <summary>A last fragment contradicts the total length that an earlier last fragment fixed; the datagram is
+    /// released.</summary>
     ConflictingEnd,
 
     /// <summary>
-    /// The fragment starts at or beyond the known end of the datagram (the fragment is refused, an open datagram stays), or
-    /// the stored fragments cannot form a datagram (one of them extends past the end, or the datagram is empty; released).
+    /// The fragment starts at or beyond the known end of the datagram (the fragment is refused, an open datagram
+    /// stays), or
+    /// the stored fragments cannot form a datagram (one of them extends past the end, or the datagram is empty;
+    /// released).
     /// </summary>
     BeyondEnd,
 }
@@ -68,7 +78,8 @@ public enum FragmentOutcomeFlags : byte
     /// <summary>No additional fact.</summary>
     None = 0,
 
-    /// <summary>The fragment started the datagram over (restart on offset 0); the earlier fragments were released.</summary>
+    /// <summary>The fragment started the datagram over (restart on offset 0); the earlier fragments were
+    /// released.</summary>
     Restarted = 1,
 
     /// <summary>Overlapping bytes differ from the bytes that were kept (first-wins policy).</summary>
@@ -87,10 +98,12 @@ public enum FragmentOutcomeFlags : byte
 public readonly record struct FragmentRange(int Start, int Length);
 
 /// <summary>
-/// The result of one <see cref="FragmentReassembler{TKey}.Add"/> call. An outcome is a value and not an exception, because
+/// The result of one <see cref="FragmentReassembler{TKey}.Add"/> call. An outcome is a value and not an exception,
+/// because
 /// a hostile fragment stream must not cost an exception per fragment.
 /// <para>
-/// A pending outcome carries no arrays (no allocation per fragment). The arrays of a delivering outcome are never written
+/// A pending outcome carries no arrays (no allocation per fragment). The arrays of a delivering outcome are never
+/// written
 /// after the outcome is returned, so an outcome can be stored in a published effect and read from any thread.
 /// </para>
 /// <para><b>Thread-safety:</b> an immutable value; safe to share.</para>
@@ -117,7 +130,8 @@ public readonly struct FragmentOutcome
     /// <summary>Number of other datagrams this call evicted (count limit and byte budget together).</summary>
     public int EvictedCount { get; }
 
-    /// <summary>Describes the resource decisions made during this fragment's admission. No text is built for ordinary traffic.</summary>
+    /// <summary>Describes the resource decisions made during this fragment's admission. No text is built for ordinary
+    /// traffic.</summary>
     /// <param name="options">The same resolved options the reassembler used for this admission.</param>
     /// <returns>A diagnostic suitable for replay, or null when no configurable limit was hit.</returns>
     public string? DescribeLimitHit(in FragmentReassemblyOptions options)
@@ -152,39 +166,47 @@ public readonly struct FragmentOutcome
 
     /// <summary>
     /// <see cref="FragmentOutcomeKind.Complete"/>: the datagram. <see cref="FragmentOutcomeKind.PartialPrefix"/>: the
-    /// decodable prefix followed by the covered ranges behind the first hole (<see cref="CoveredAfterGap"/>). Otherwise null.
+    /// decodable prefix followed by the covered ranges behind the first hole (<see cref="CoveredAfterGap"/>). Otherwise
+    /// null.
     /// A plain array and not a pooled one: it is bound to a packet and lives as long as that packet does.
     /// </summary>
     public byte[]? Payload { get; }
 
-    /// <summary>Number of bytes at the start of <see cref="Payload"/> that form the contiguous prefix of the datagram.</summary>
+    /// <summary>Number of bytes at the start of <see cref="Payload"/> that form the contiguous prefix of the
+    /// datagram.</summary>
     public int PrefixLength { get; }
 
-    /// <summary>The total length of the datagram once a last fragment fixed it; 0 while unknown or for outcomes without a payload.</summary>
+    /// <summary>The total length of the datagram once a last fragment fixed it; 0 while unknown or for outcomes without
+    /// a payload.</summary>
     public int DatagramLength { get; }
 
     /// <summary>
-    /// For delivering outcomes the number of distinct contributors (the length of <see cref="Contributors"/>); 0 otherwise.
+    /// For delivering outcomes the number of distinct contributors (the length of <see cref="Contributors"/>); 0
+    /// otherwise.
     /// </summary>
     public int FragmentCount { get; }
 
     /// <summary>
-    /// <see cref="FragmentOutcomeKind.Complete"/> and <see cref="FragmentOutcomeKind.PartialPrefix"/>: the contributor tags
+    /// <see cref="FragmentOutcomeKind.Complete"/> and <see cref="FragmentOutcomeKind.PartialPrefix"/>: the contributor
+    /// tags
     /// of the stored fragments in offset order, each tag once. Otherwise null.
     /// </summary>
     public int[]? Contributors { get; }
 
-    /// <summary><see cref="FragmentOutcomeKind.PartialPrefix"/>: the holes inside the datagram, in offset order. Otherwise null.</summary>
+    /// <summary><see cref="FragmentOutcomeKind.PartialPrefix"/>: the holes inside the datagram, in offset order.
+    /// Otherwise null.</summary>
     public FragmentRange[]? Gaps { get; }
 
     /// <summary>
-    /// <see cref="FragmentOutcomeKind.PartialPrefix"/>: the covered ranges behind the first hole (start in the datagram, length);
+    /// <see cref="FragmentOutcomeKind.PartialPrefix"/>: the covered ranges behind the first hole (start in the
+    /// datagram, length);
     /// their bytes follow the prefix in <see cref="Payload"/>. Otherwise null.
     /// </summary>
     public FragmentRange[]? CoveredAfterGap { get; }
 
     /// <summary>
-    /// True when the outcome carries a payload (<see cref="FragmentOutcomeKind.Complete"/> or <see cref="FragmentOutcomeKind.PartialPrefix"/>).
+    /// True when the outcome carries a payload (<see cref="FragmentOutcomeKind.Complete"/> or
+    /// <see cref="FragmentOutcomeKind.PartialPrefix"/>).
     /// </summary>
     public bool DeliversPayload => Kind is FragmentOutcomeKind.Complete or FragmentOutcomeKind.PartialPrefix;
 
@@ -196,11 +218,14 @@ public readonly struct FragmentOutcome
     #region Creation by the reassembler
 
     /// <summary>
-    /// Creates an outcome that carries no payload: the arrays and lengths stay at their empty values, so only the kind, the
+    /// Creates an outcome that carries no payload: the arrays and lengths stay at their empty values, so only the kind,
+    /// the
     /// discard reason, the flags, and the eviction count are set.
     /// </summary>
-    /// <param name="kind"><see cref="FragmentOutcomeKind.Pending"/> or <see cref="FragmentOutcomeKind.Discarded"/>.</param>
-    /// <param name="discardReason">Why the fragment was refused; <see cref="FragmentDiscardReason.None"/> for a pending outcome.</param>
+    /// <param name="kind"><see cref="FragmentOutcomeKind.Pending"/> or
+    /// <see cref="FragmentOutcomeKind.Discarded"/>.</param>
+    /// <param name="discardReason">Why the fragment was refused; <see cref="FragmentDiscardReason.None"/> for a pending
+    /// outcome.</param>
     /// <param name="flags">Additional facts about the call.</param>
     /// <param name="evictedCount">Number of other datagrams the call evicted.</param>
     private FragmentOutcome(
@@ -223,19 +248,26 @@ public readonly struct FragmentOutcome
     }
 
     /// <summary>
-    /// Creates an outcome that delivers a payload (complete datagram or decodable prefix). It is never a discard, so the
+    /// Creates an outcome that delivers a payload (complete datagram or decodable prefix). It is never a discard, so
+    /// the
     /// discard reason is <see cref="FragmentDiscardReason.None"/>, and the fragment count is the length of
     /// <paramref name="contributors"/>.
     /// </summary>
-    /// <param name="kind"><see cref="FragmentOutcomeKind.Complete"/> or <see cref="FragmentOutcomeKind.PartialPrefix"/>.</param>
+    /// <param name="kind"><see cref="FragmentOutcomeKind.Complete"/> or
+    /// <see cref="FragmentOutcomeKind.PartialPrefix"/>.</param>
     /// <param name="flags">Additional facts about the call.</param>
     /// <param name="evictedCount">Number of other datagrams the call evicted.</param>
-    /// <param name="payload">The datagram bytes, or the prefix followed by the covered ranges behind the first hole; owned by the outcome.</param>
-    /// <param name="prefixLength">Number of leading bytes of <paramref name="payload"/> that form the contiguous prefix.</param>
+    /// <param name="payload">The datagram bytes, or the prefix followed by the covered ranges behind the first hole;
+    /// owned by the outcome.</param>
+    /// <param name="prefixLength">Number of leading bytes of <paramref name="payload"/> that form the contiguous
+    /// prefix.</param>
     /// <param name="datagramLength">Total datagram length; 0 while unknown.</param>
-    /// <param name="contributors">Contributor tags of the stored fragments in offset order, each tag once; not null.</param>
-    /// <param name="gaps">The holes of a partial prefix in offset order; <see langword="null"/> for a complete datagram.</param>
-    /// <param name="coveredAfterGap">The covered ranges behind the first hole of a partial prefix; <see langword="null"/> for a complete datagram.</param>
+    /// <param name="contributors">Contributor tags of the stored fragments in offset order, each tag once; not
+    /// null.</param>
+    /// <param name="gaps">The holes of a partial prefix in offset order; <see langword="null"/> for a complete
+    /// datagram.</param>
+    /// <param name="coveredAfterGap">The covered ranges behind the first hole of a partial prefix;
+    /// <see langword="null"/> for a complete datagram.</param>
     private FragmentOutcome(
         FragmentOutcomeKind kind,
         FragmentOutcomeFlags flags,
@@ -260,7 +292,8 @@ public readonly struct FragmentOutcome
         CoveredAfterGap = coveredAfterGap;
     }
 
-    /// <summary>Creates the outcome of a fragment that was stored (or changed nothing) while the datagram stays incomplete.</summary>
+    /// <summary>Creates the outcome of a fragment that was stored (or changed nothing) while the datagram stays
+    /// incomplete.</summary>
     /// <param name="flags">Additional facts about the call.</param>
     /// <param name="evictedCount">Number of other datagrams the call evicted.</param>
     /// <returns>A pending outcome without arrays; it allocates nothing.</returns>
@@ -272,23 +305,28 @@ public readonly struct FragmentOutcome
     /// <param name="flags">Additional facts about the call.</param>
     /// <param name="evictedCount">Number of other datagrams the call evicted.</param>
     /// <returns>A discarded outcome without arrays.</returns>
-    internal static FragmentOutcome Discarded(FragmentDiscardReason reason, FragmentOutcomeFlags flags, int evictedCount) =>
+    internal static FragmentOutcome Discarded(FragmentDiscardReason reason, FragmentOutcomeFlags flags,
+        int evictedCount) =>
         new(FragmentOutcomeKind.Discarded, reason, flags, evictedCount);
 
     /// <summary>Creates the outcome of a datagram whose last hole closed.</summary>
     /// <param name="flags">Additional facts about the call.</param>
     /// <param name="evictedCount">Number of other datagrams the call evicted.</param>
-    /// <param name="payload">The complete datagram; its length is both the prefix length and the datagram length.</param>
+    /// <param name="payload">The complete datagram; its length is both the prefix length and the datagram
+    /// length.</param>
     /// <param name="contributors">Contributor tags of the stored fragments in offset order, each tag once.</param>
     /// <returns>A complete outcome that takes ownership of both arrays.</returns>
-    internal static FragmentOutcome Complete(FragmentOutcomeFlags flags, int evictedCount, byte[] payload, int[] contributors) =>
-        new(FragmentOutcomeKind.Complete, flags, evictedCount, payload, payload.Length, payload.Length, contributors, null, null);
+    internal static FragmentOutcome Complete(FragmentOutcomeFlags flags, int evictedCount, byte[] payload,
+        int[] contributors) =>
+        new(FragmentOutcomeKind.Complete, flags, evictedCount, payload, payload.Length, payload.Length, contributors,
+            null, null);
 
     /// <summary>Creates the outcome that hands out the decodable prefix of a datagram that still has a hole.</summary>
     /// <param name="flags">Additional facts about the call.</param>
     /// <param name="evictedCount">Number of other datagrams the call evicted.</param>
     /// <param name="payload">The prefix followed by the bytes of <paramref name="coveredAfterGap"/>.</param>
-    /// <param name="prefixLength">Number of leading bytes of <paramref name="payload"/> that form the contiguous prefix.</param>
+    /// <param name="prefixLength">Number of leading bytes of <paramref name="payload"/> that form the contiguous
+    /// prefix.</param>
     /// <param name="datagramLength">Total datagram length fixed by the last fragment.</param>
     /// <param name="contributors">Contributor tags of the stored fragments in offset order, each tag once.</param>
     /// <param name="gaps">The holes inside the datagram in offset order.</param>
@@ -303,7 +341,8 @@ public readonly struct FragmentOutcome
         int[] contributors,
         FragmentRange[] gaps,
         FragmentRange[] coveredAfterGap) =>
-        new(FragmentOutcomeKind.PartialPrefix, flags, evictedCount, payload, prefixLength, datagramLength, contributors, gaps, coveredAfterGap);
+        new(FragmentOutcomeKind.PartialPrefix, flags, evictedCount, payload, prefixLength, datagramLength, contributors,
+            gaps, coveredAfterGap);
 
     #endregion
 }

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SignalMessage;
 
@@ -64,7 +65,8 @@ internal readonly record struct CompiledSignalMessage(
 /// no failure may leave a name reserved by a message that was not accepted. Compilation runs once at registration,
 /// so it favours clarity over speed.
 /// </para>
-/// <para>Thread safety: static and stateless; the caller owns the collections it passes in and must not share them.</para>
+/// <para>Thread safety: static and stateless; the caller owns the collections it passes in and must not share
+/// them.</para>
 /// </summary>
 internal static class SignalMessageCompiler
 {
@@ -84,7 +86,8 @@ internal static class SignalMessageCompiler
     /// warnings so later messages still compile.
     /// </summary>
     /// <param name="config">Root JSON config.</param>
-    /// <param name="settings">Compile settings (must have <see cref="SignalMessageCompileSettings.MaxEnumValues"/> &gt; 0).</param>
+    /// <param name="settings">Compile settings (must have <see cref="SignalMessageCompileSettings.MaxEnumValues"/> &gt;
+    /// 0).</param>
     /// <param name="warnings">Receives one warning per skipped message or skipped signal/mux item.</param>
     /// <returns>Successfully compiled messages (may be empty; a compiled message may have zero signals).</returns>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -623,7 +626,8 @@ internal static class SignalMessageCompiler
         }
 
         // The table builder enforces the enum count cap, the raw range of the bit length, and chooses the layout.
-        if (!SignalEnumTableBuilder.TryBuild(numericNames, bitLength, settings.MaxEnumValues, out SignalEnumTable enums, out string? enumError))
+        if (!SignalEnumTableBuilder.TryBuild(numericNames, bitLength, settings.MaxEnumValues, out SignalEnumTable enums,
+            out string? enumError))
         {
             error = enumError;
             return false;
@@ -829,7 +833,8 @@ internal static class SignalMessageCompiler
     /// The range is a fact of <see cref="double"/>, not a resource bound: 0 digits show nothing, and 17 already tell
     /// every double apart, so more would only print zeros.
     /// </remarks>
-    private static bool _TryParseSignificantDigits(int? significantDigits, out byte parsed, [NotNullWhen(false)] out string? error)
+    private static bool _TryParseSignificantDigits(int? significantDigits, out byte parsed, [NotNullWhen(
+        false)] out string? error)
     {
         parsed = SignalInfo.AutomaticDigits;
         error = null;
@@ -908,7 +913,8 @@ internal static class SignalMessageCompiler
         return -1;
     }
 
-    /// <summary>Trims JSON description; returns <see cref="DefaultMessageDescription"/> when omitted or whitespace.</summary>
+    /// <summary>Trims JSON description; returns <see cref="DefaultMessageDescription"/> when omitted or
+    /// whitespace.</summary>
     private static string _ResolveDescription(string? description)
     {
         if (string.IsNullOrWhiteSpace(description))
@@ -986,7 +992,8 @@ internal static class SignalMessageCompiler
         return true;
     }
 
-    /// <summary>Reserves two field names (mux selector and <c>.value</c> child) or reports the first collision.</summary>
+    /// <summary>Reserves two field names (mux selector and <c>.value</c> child) or reports the first
+    /// collision.</summary>
     private static bool _TryReserveFieldNames(
         HashSet<string> priorFieldNames,
         HashSet<string> messageFields,

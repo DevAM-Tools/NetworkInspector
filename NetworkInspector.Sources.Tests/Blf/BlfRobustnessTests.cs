@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -143,7 +144,8 @@ internal sealed class BlfRobustnessTests
     [Arguments(ScanMode.Lazy)]
     public async Task StrictModeYieldsTheFramesBeforeTheFirstError(ScanMode scanMode)
     {
-        // The full scan finds the bad object at open; strict mode must still stop at it in file order, like the lazy scan.
+        // The full scan finds the bad object at open; strict mode must still stop at it in file order, like the lazy
+        // scan.
         byte[] data = new BlfCaptureBuilder()
             .AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x101, [1]), 1_000_000)
             .AddCanFrame(1, TestFrames.BuildSocketCanClassic(0x102, [2]), 2_000_000)

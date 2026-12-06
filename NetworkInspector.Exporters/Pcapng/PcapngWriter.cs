@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Pcapng;
 
@@ -89,13 +90,15 @@ internal sealed class PcapngWriter
     /// <summary>Zero padding buffer (4 bytes max needed for 32-bit alignment).</summary>
     private static readonly byte[] _ZeroPadding = [0, 0, 0, 0];
 
-    /// <summary>SHB fixed header size: type(4) + len(4) + magic(4) + ver_major(2) + ver_minor(2) + section_len(8) = 24 bytes.</summary>
+    /// <summary>SHB fixed header size: type(4) + len(4) + magic(4) + ver_major(2) + ver_minor(2) + section_len(8) = 24
+    /// bytes.</summary>
     private const int _ShbHeaderSize = 24;
 
     /// <summary>IDB fixed header size: type(4) + len(4) + linktype(2) + reserved(2) + snaplen(4) = 16 bytes.</summary>
     private const int _IdbHeaderSize = 16;
 
-    /// <summary>EPB fixed header size: type(4) + len(4) + iface(4) + ts_hi(4) + ts_lo(4) + cap_len(4) + orig_len(4) = 28 bytes.</summary>
+    /// <summary>EPB fixed header size: type(4) + len(4) + iface(4) + ts_hi(4) + ts_lo(4) + cap_len(4) + orig_len(4) =
+    /// 28 bytes.</summary>
     private const int _EpbHeaderSize = 28;
 
     /// <summary>Option header size: code(2) + length(2) = 4 bytes.</summary>
@@ -116,7 +119,8 @@ internal sealed class PcapngWriter
     /// <summary>Timestamp resolution for microseconds: the <c>if_tsresol</c> exponent (10^-6 s per tick).</summary>
     internal const byte TsResolMicroseconds = 6;
 
-    /// <summary>The output stream every finished block is written to; owned by the caller, never closed by the writer.</summary>
+    /// <summary>The output stream every finished block is written to; owned by the caller, never closed by the
+    /// writer.</summary>
     private readonly Stream _Stream;
 
     /// <summary>
@@ -168,8 +172,10 @@ internal sealed class PcapngWriter
     /// Must be the first block in a PCAPNG file/section.
     /// </summary>
     /// <param name="options">Optional SHB metadata (hardware, OS, application, comment).</param>
-    /// <exception cref="InvalidOperationException">The serialized options do not match their pre-calculated size.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">An option value is longer than the 16-bit option length allows.</exception>
+    /// <exception cref="InvalidOperationException">The serialized options do not match their pre-calculated
+    /// size.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An option value is longer than the 16-bit option length
+    /// allows.</exception>
     internal void WriteSectionHeader(ShbOptions? options)
     {
         // The block length appears twice (leading and trailing) and must be exact, so it is computed first from the
@@ -262,13 +268,15 @@ internal sealed class PcapngWriter
     /// Writes an Interface Description Block (IDB).
     /// Must appear before any EPBs that reference the interface.
     /// Metadata that a PCAPNG option cannot hold (longer than 65 535 UTF-8 bytes, wrong type, negative) is left out and
-    /// named in <paramref name="omitted"/>, so the interface's frames are still written and the caller can report the loss
+    /// named in <paramref name="omitted"/>, so the interface's frames are still written and the caller can report the
+    /// loss
     /// once.
     /// </summary>
     /// <param name="linkType">The link-layer type (DLT value).</param>
     /// <param name="snapLength">Maximum captured packet length.</param>
     /// <param name="tsResolution">Timestamp resolution (power-of-10 exponent, e.g. 9 = nanosecond).</param>
-    /// <param name="name">Optional interface name (<c>if_name</c>); left out when longer than 65 535 UTF-8 bytes.</param>
+    /// <param name="name">Optional interface name (<c>if_name</c>); left out when longer than 65 535 UTF-8
+    /// bytes.</param>
     /// <param name="fcsLength">
     /// Optional interface FCS length in bytes (<c>if_fcslen</c>). Omitted when null.
     /// Per-packet EPB flags are not written: <see cref="Frame"/> does not store them.
@@ -282,7 +290,8 @@ internal sealed class PcapngWriter
     /// (<c>PcapInterfacePropertyKeys.InterfaceOptions</c>) is written back as its IDB option; other keys are ignored.
     /// </param>
     /// <param name="omitted">
-    /// Receives the name of every option that was left out (<c>if_name</c>, <c>if_description</c>, or the property key of a
+    /// Receives the name of every option that was left out (<c>if_name</c>, <c>if_description</c>, or the property key
+    /// of a
     /// table option); the writer only appends, so the caller clears the list before the call. Nothing is appended when
     /// everything fit.
     /// </param>
@@ -290,7 +299,8 @@ internal sealed class PcapngWriter
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="linkType"/> does not fit the 16-bit link type field of the block.
     /// </exception>
-    /// <exception cref="InvalidOperationException">The serialized block does not match its pre-calculated length.</exception>
+    /// <exception cref="InvalidOperationException">The serialized block does not match its pre-calculated
+    /// length.</exception>
     /// <exception cref="IOException">The stream could not be written.</exception>
     internal void WriteInterfaceDescription(
         LinkType linkType,
@@ -316,9 +326,11 @@ internal sealed class PcapngWriter
 
         // Security: interface metadata comes from the source capture file or the registry, so its size is not under our
         // control, and an option longer than its 16-bit length field cannot be represented. A throw here would fail the
-        // IDB again for every frame of the interface. The option is therefore left out and named in the omitted list (the
+        // IDB again for every frame of the interface. The option is therefore left out and named in the omitted list
+        // (the
         // exporter reports it once). Rejected: truncating the value, because a cut name or filter still looks valid but
-        // says something else. Residual risk: the interface appears in the file without that metadata; the report names it.
+        // says something else. Residual risk: the interface appears in the file without that metadata; the report names
+        // it.
         int nameByteCount = 0;
         if (name is not null)
         {
@@ -509,8 +521,10 @@ internal sealed class PcapngWriter
     /// Does not write to the stream.
     /// </summary>
     /// <param name="payloadLength">Captured payload length in bytes, before padding.</param>
-    /// <param name="blockLength">The block length including header, padding, and trailer; 0 when the method returns false.</param>
-    /// <returns>False when <paramref name="payloadLength"/> is negative or the padding or the 32-bit block length would wrap.</returns>
+    /// <param name="blockLength">The block length including header, padding, and trailer; 0 when the method returns
+    /// false.</param>
+    /// <returns>False when <paramref name="payloadLength"/> is negative or the padding or the 32-bit block length would
+    /// wrap.</returns>
     internal static bool TryBlockLength(int payloadLength, out uint blockLength)
     {
         blockLength = 0;
@@ -534,10 +548,13 @@ internal sealed class PcapngWriter
     #region Option encoding
 
     /// <summary>
-    /// Encodes the interface properties listed in <see cref="PcapInterfacePropertyKeys.InterfaceOptions"/> as IDB option
-    /// values, in table order: 64-bit values little-endian, text as UTF-8, a filter as kind byte 0 plus the text. A value
+    /// Encodes the interface properties listed in <see cref="PcapInterfacePropertyKeys.InterfaceOptions"/> as IDB
+    /// option
+    /// values, in table order: 64-bit values little-endian, text as UTF-8, a filter as kind byte 0 plus the text. A
+    /// value
     /// of the wrong type, a negative number, or text longer than an option can hold (65 535 bytes) is left out and its
-    /// property key is added to <paramref name="omitted"/>; an empty text has nothing to store and is skipped unreported.
+    /// property key is added to <paramref name="omitted"/>; an empty text has nothing to store and is skipped
+    /// unreported.
     /// </summary>
     /// <param name="properties">The interface properties of the source; null or empty yields no options.</param>
     /// <param name="omitted">Receives the property key of every value that was left out.</param>
@@ -587,7 +604,8 @@ internal sealed class PcapngWriter
 
     /// <summary>Little-endian 64-bit option value from an unsigned or non-negative integer property.</summary>
     /// <param name="value">The property value.</param>
-    /// <returns>The 8 encoded bytes; null when <paramref name="value"/> is not an unsigned or non-negative integer.</returns>
+    /// <returns>The 8 encoded bytes; null when <paramref name="value"/> is not an unsigned or non-negative
+    /// integer.</returns>
     private static byte[]? _EncodeUInt64(object value)
     {
         ulong? number = value switch
@@ -608,10 +626,12 @@ internal sealed class PcapngWriter
         return bytes;
     }
 
-    /// <summary>UTF-8 option value, optionally behind a filter-kind byte 0 (<c>if_filter</c>: libpcap filter string).</summary>
+    /// <summary>UTF-8 option value, optionally behind a filter-kind byte 0 (<c>if_filter</c>: libpcap filter
+    /// string).</summary>
     /// <param name="value">The property value.</param>
     /// <param name="kindPrefix">True to put the filter-kind byte 0 in front of the text.</param>
-    /// <returns>The encoded bytes; null when <paramref name="value"/> is not a string or the result exceeds 65 535 bytes.</returns>
+    /// <returns>The encoded bytes; null when <paramref name="value"/> is not a string or the result exceeds 65 535
+    /// bytes.</returns>
     private static byte[]? _EncodeText(object value, bool kindPrefix)
     {
         if (value is not string text)
@@ -637,7 +657,8 @@ internal sealed class PcapngWriter
     /// <param name="buffer">The block under assembly.</param>
     /// <param name="code">The option code.</param>
     /// <param name="value">The option text.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The UTF-8 form of <paramref name="value"/> is longer than 65 535 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The UTF-8 form of <paramref name="value"/> is longer than 65 535
+    /// bytes.</exception>
     private static void _WriteOptionToBuffer(PooledBuffer buffer, ushort code, string value)
     {
         // Short values are encoded on the stack, longer ones into a heap array. Options are written once per file or
@@ -704,7 +725,8 @@ internal sealed class PcapngWriter
     /// </param>
     /// <returns>The tick count in the requested resolution.</returns>
     /// <exception cref="System.Diagnostics.UnreachableException">
-    /// <paramref name="tsResolution"/> is above 27, so the power of ten is outside the table (the builder allows 0 to 19).
+    /// <paramref name="tsResolution"/> is above 27, so the power of ten is outside the table (the builder allows 0 to
+    /// 19).
     /// </exception>
     internal static ulong ConvertTimestamp(Timestamp timestamp, byte tsResolution)
     {

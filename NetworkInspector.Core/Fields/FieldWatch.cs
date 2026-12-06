@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Fields;
 
@@ -18,21 +19,30 @@ namespace NetworkInspector.Core.Fields;
 /// the allocation is bounded by the stack the caller already built, not by a raw field id.
 /// </para>
 /// <para>
-/// <b>Why three shapes:</b> <see cref="Accepts"/> runs on the parse path for every produced field, so the common cases avoid any
-/// lookup structure. One id is a single integer compare. A handful of ids is a linear scan over a small contiguous array (no hashing,
-/// no extra indirection). Only a large set pays for a bitset, which makes the test one shift and one mask. The value cache
-/// uses the same "scan up to 16, otherwise bitset" cut-off for its recorded field ids. Watches are built once and reused
+/// <b>Why three shapes:</b> <see cref="Accepts"/> runs on the parse path for every produced field, so the common cases
+/// avoid any
+/// lookup structure. One id is a single integer compare. A handful of ids is a linear scan over a small contiguous
+/// array (no hashing,
+/// no extra indirection). Only a large set pays for a bitset, which makes the test one shift and one mask. The value
+/// cache
+/// uses the same "scan up to 16, otherwise bitset" cut-off for its recorded field ids. Watches are built once and
+/// reused
 /// because the factories allocate (the id copy and the bitset); testing a field against a watch allocates nothing.
 /// </para>
 /// <para>
-/// <b>Deferred groups:</b> a watch also decides whether a deferred (lazily populated) container is expanded during the parse
-/// (internal <c>Expands</c>). Expanding costs parse time, so only a watch that can actually receive a child of the container
+/// <b>Deferred groups:</b> a watch also decides whether a deferred (lazily populated) container is expanded during the
+/// parse
+/// (internal <c>Expands</c>). Expanding costs parse time, so only a watch that can actually receive a child of the
+/// container
 /// triggers it; <see cref="None"/> never does and <see cref="All"/> always does.
 /// </para>
 /// <para>
-/// <b>Trust boundary:</b> field ids are validated against the issuing stack when the watch is built (callers pass ids from
-/// their own code or from user input such as a filter expression). <see cref="Accepts"/> still bounds-checks the bitset word,
-/// because a watch tested with an id from a stack with more fields must answer "no" instead of reading out of range. A watch
+/// <b>Trust boundary:</b> field ids are validated against the issuing stack when the watch is built (callers pass ids
+/// from
+/// their own code or from user input such as a filter expression). <see cref="Accepts"/> still bounds-checks the bitset
+/// word,
+/// because a watch tested with an id from a stack with more fields must answer "no" instead of reading out of range. A
+/// watch
 /// is only meaningful for the stack it was built from; the same ids on another stack name other fields.
 /// </para>
 /// <para><b>Thread-safety:</b> immutable after construction. Safe to share across threads.</para>
@@ -47,7 +57,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// </summary>
     public const int SpanLimit = 16;
 
-    /// <summary>Representation of a watch. Chosen once by the factory so <see cref="Accepts"/> only switches on it.</summary>
+    /// <summary>Representation of a watch. Chosen once by the factory so <see cref="Accepts"/> only switches on
+    /// it.</summary>
     private enum WatchKind : byte
     {
         /// <summary>Accepts nothing; the default struct.</summary>
@@ -62,43 +73,53 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
         /// <summary>Accepts the ids of <c>_Ids</c> (at most <see cref="SpanLimit"/>), found by a linear scan.</summary>
         Span = 3,
 
-        /// <summary>Accepts the ids of <c>_Ids</c> (more than <see cref="SpanLimit"/>), found by a bit test in <c>_Bits</c>.</summary>
+        /// <summary>Accepts the ids of <c>_Ids</c> (more than <see cref="SpanLimit"/>), found by a bit test in
+        /// <c>_Bits</c>.</summary>
         Bitset = 4,
     }
 
     /// <summary>
-    /// The representation of this watch. Only the members that belong to it are populated; the default struct is the None watch
-    /// (kind 0, all null). The arrays are never mutated after construction, which is what makes sharing a watch across threads safe.
+    /// The representation of this watch. Only the members that belong to it are populated; the default struct is the
+    /// None watch
+    /// (kind 0, all null). The arrays are never mutated after construction, which is what makes sharing a watch across
+    /// threads safe.
     /// </summary>
     private readonly WatchKind _Kind;
 
     /// <summary>The id of a One watch.</summary>
     private readonly int _One;
 
-    /// <summary>The id copy for Span and Bitset (Bitset keeps it for <see cref="Equals(FieldWatch)"/> and <c>Expands</c>).</summary>
+    /// <summary>The id copy for Span and Bitset (Bitset keeps it for <see cref="Equals(FieldWatch)"/> and
+    /// <c>Expands</c>).</summary>
     private readonly FieldId[]? _Ids;
 
     /// <summary>The membership bitset of a Bitset watch, one bit per field id.</summary>
     private readonly ulong[]? _Bits;
 
     /// <summary>
-    /// The ids the caller asked for, before <see cref="ForExtraction"/> widened them to the owning protocols. Used only to describe
-    /// a parse plan ("2 fields"); null for None, All, and watches made by Only. Never mutated after construction, so sharing a
-    /// watch across threads stays safe. Its presence and the demand for callback diagnostics distinguish extraction from Only.
+    /// The ids the caller asked for, before <see cref="ForExtraction"/> widened them to the owning protocols. Used only
+    /// to describe
+    /// a parse plan ("2 fields"); null for None, All, and watches made by Only. Never mutated after construction, so
+    /// sharing a
+    /// watch across threads stays safe. Its presence and the demand for callback diagnostics distinguish extraction
+    /// from Only.
     /// </summary>
     private readonly FieldId[]? _Requested;
 
     /// <summary>Whether extraction requested Core's callback-failure field, which any producer may emit.</summary>
     private readonly bool _WantsError;
 
-    /// <summary>Creates a watch of one representation; only the arguments that belong to <paramref name="kind"/> are non-null.</summary>
+    /// <summary>Creates a watch of one representation; only the arguments that belong to <paramref name="kind"/> are
+    /// non-null.</summary>
     /// <param name="kind">The representation.</param>
     /// <param name="one">The id of a One watch; 0 for the other kinds.</param>
     /// <param name="ids">The id copy for Span and Bitset; null for the other kinds.</param>
     /// <param name="bits">The membership bitset of a Bitset watch; null for the other kinds.</param>
-    /// <param name="requested">The ids the caller asked for before widening (see <c>_Requested</c>); null when not widened.</param>
+    /// <param name="requested">The ids the caller asked for before widening (see <c>_Requested</c>); null when not
+    /// widened.</param>
     /// <param name="wantsError">Whether callback failure diagnostics are requested.</param>
-    private FieldWatch(WatchKind kind, int one, FieldId[]? ids, ulong[]? bits, FieldId[]? requested = null, bool wantsError = false)
+    private FieldWatch(WatchKind kind, int one, FieldId[]? ids, ulong[]? bits, FieldId[]? requested = null,
+        bool wantsError = false)
     {
         _Kind = kind;
         _One = one;
@@ -115,7 +136,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <summary>Accepts nothing. Does not expand a deferred group. This is <c>default(FieldWatch)</c>.</summary>
     public static FieldWatch None => default;
 
-    /// <summary>Accepts every produced field and expands every deferred group. Expanding every group is the expensive choice.</summary>
+    /// <summary>Accepts every produced field and expands every deferred group. Expanding every group is the expensive
+    /// choice.</summary>
     public static FieldWatch All { get; } = new(WatchKind.All, 0, null, null);
 
     /// <summary>Accepts one field the stack assigned.</summary>
@@ -123,7 +145,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <param name="fieldId">A field id in <c>0 .. stack.FieldCount - 1</c>.</param>
     /// <returns>A watch of the one-id shape; does not allocate.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stack"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="fieldId"/> is invalid or was not assigned by <paramref name="stack"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="fieldId"/> is invalid or was not assigned by
+    /// <paramref name="stack"/>.</exception>
     public static FieldWatch Only(IStack stack, FieldId fieldId)
     {
         ArgumentNullException.ThrowIfNull(stack);
@@ -134,9 +157,11 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <summary>Accepts each listed field. An empty list is rejected.</summary>
     /// <param name="stack">Stack that assigned every id. Null is rejected.</param>
     /// <param name="fieldIds">One or more field ids. Copied once.</param>
-    /// <returns>A watch of the one-id shape for one id, the scan shape for up to <see cref="SpanLimit"/> ids, otherwise the bitset shape.</returns>
+    /// <returns>A watch of the one-id shape for one id, the scan shape for up to <see cref="SpanLimit"/> ids, otherwise
+    /// the bitset shape.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stack"/> is null.</exception>
-    /// <exception cref="ArgumentException">The list is empty, or any id is invalid or was not assigned by <paramref name="stack"/>.</exception>
+    /// <exception cref="ArgumentException">The list is empty, or any id is invalid or was not assigned by
+    /// <paramref name="stack"/>.</exception>
     public static FieldWatch Only(IStack stack, params ReadOnlySpan<FieldId> fieldIds)
     {
         ArgumentNullException.ThrowIfNull(stack);
@@ -184,11 +209,13 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     }
 
     /// <summary>
-    /// Accepts the listed fields plus every field of their owning protocols, so every deferred container that can hold a listed
+    /// Accepts the listed fields plus every field of their owning protocols, so every deferred container that can hold
+    /// a listed
     /// field expands in a parse without field tree.
     /// <para>
     /// The accepted ids include the requested protocols' containers. An undeclared producer may emit a selected field
-    /// from another protocol and is expanded as well. An audited local producer from a disjoint protocol stays deferred.
+    /// from another protocol and is expanded as well. An audited local producer from a disjoint protocol stays
+    /// deferred.
     /// Asking for packet.error admits every producer because Core can report a failure from any callback.
     /// Use <c>Only</c> for a narrower index-group watch whose caller accepts incomplete extraction.
     /// </para>
@@ -196,9 +223,11 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// </summary>
     /// <param name="stack">Stack that assigned every id.</param>
     /// <param name="fieldIds">One or more field ids of <paramref name="stack"/>.</param>
-    /// <returns>A watch that accepts the widened id set and remembers the requested ids for <c>CollectRequested</c>.</returns>
+    /// <returns>A watch that accepts the widened id set and remembers the requested ids for
+    /// <c>CollectRequested</c>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stack"/> is null.</exception>
-    /// <exception cref="ArgumentException">The list is empty, or an id was not assigned by <paramref name="stack"/>.</exception>
+    /// <exception cref="ArgumentException">The list is empty, or an id was not assigned by
+    /// <paramref name="stack"/>.</exception>
     public static FieldWatch ForExtraction(IStack stack, params ReadOnlySpan<FieldId> fieldIds)
     {
         ArgumentNullException.ThrowIfNull(stack);
@@ -229,7 +258,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
             }
         }
 
-        // The widened list goes through Only for the shape choice (One, Span, Bitset); the requested list is then attached.
+        // The widened list goes through Only for the shape choice (One, Span, Bitset); the requested list is then
+        // attached.
         FieldWatch widened = Only(stack, [.. ids]);
         bool wantsError = stack.GetFieldId("packet.error") is { } error && Array.IndexOf(requested, error) >= 0;
         return new FieldWatch(widened._Kind, widened._One, widened._Ids, widened._Bits, requested, wantsError);
@@ -246,8 +276,10 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     public bool IsAll => _Kind == WatchKind.All;
 
     /// <summary>
-    /// Adds the ids the caller asked for (before <see cref="ForExtraction"/> widened them) to <paramref name="into"/>, so a parse
-    /// plan can count distinct fields over several watches ("2 fields"); it does not change what the watch accepts. Adds nothing
+    /// Adds the ids the caller asked for (before <see cref="ForExtraction"/> widened them) to <paramref name="into"/>,
+    /// so a parse
+    /// plan can count distinct fields over several watches ("2 fields"); it does not change what the watch accepts.
+    /// Adds nothing
     /// for <see cref="None"/> and <see cref="All"/>; <c>ParsePlan.TryCreate</c> checks <see cref="IsAll"/> first.
     /// </summary>
     /// <param name="into">The set that collects the distinct field ids of a parse plan.</param>
@@ -276,7 +308,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     #region Matching and equality
 
     /// <summary>
-    /// Whether a produced field with <paramref name="fieldId"/> is delivered. Never throws and never allocates; an id outside
+    /// Whether a produced field with <paramref name="fieldId"/> is delivered. Never throws and never allocates; an id
+    /// outside
     /// the watched set (including an invalid id) simply answers <see langword="false"/>.
     /// </summary>
     /// <param name="fieldId">The id of the produced field; any value, including <c>FieldId.Invalid</c>.</param>
@@ -308,7 +341,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
                 ulong[] bits = _Bits!; // Invariant: the factory sets _Bits for kind Bitset.
                 int word = value >> 6;
 
-                // Single unsigned compare rejects both a negative word (FieldId.Invalid is -1, and -1 >> 6 stays negative)
+                // Single unsigned compare rejects both a negative word (FieldId.Invalid is -1, and -1 >> 6 stays
+                // negative)
                 // and an id beyond the stack's field count at the time of building (more words than were allocated).
                 if ((uint)word >= (uint)bits.Length)
                 {
@@ -322,7 +356,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
         }
     }
 
-    /// <summary>Whether a deferred container can produce the requested field, including Core's callback-failure diagnostic.</summary>
+    /// <summary>Whether a deferred container can produce the requested field, including Core's callback-failure
+    /// diagnostic.</summary>
     internal static bool CanLazyProduce(Stack stack, FieldId containerId, FieldId targetId)
     {
         FieldInfo? target = stack.GetField(targetId);
@@ -340,7 +375,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <returns><see langword="true"/> when both watches have the same shape and the same ordered ids.</returns>
     public bool Equals(FieldWatch other)
     {
-        if (_Kind != other._Kind || _One != other._One || (_Requested is null) != (other._Requested is null) || _WantsError != other._WantsError)
+        if (_Kind != other._Kind || _One != other._One || (_Requested is null) != (other._Requested is null)
+            || _WantsError != other._WantsError)
         {
             return false;
         }
@@ -371,7 +407,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is FieldWatch other && Equals(other);
 
-    /// <summary>Hash code consistent with <see cref="Equals(FieldWatch)"/>: shape, single id, and the ordered id list.</summary>
+    /// <summary>Hash code consistent with <see cref="Equals(FieldWatch)"/>: shape, single id, and the ordered id
+    /// list.</summary>
     /// <returns>The hash code; process-specific, not to be persisted.</returns>
     public override int GetHashCode()
     {
@@ -413,9 +450,12 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// </summary>
     /// <remarks>
     /// Called by the packet when a deferred container is registered during a parse, once per container per observer.
-    /// Expanding runs the container's populator immediately so a watched child is reported during this parse instead of on a
-    /// later walk. Extraction watches account for producer declarations. For an Only watch, a field expands the container
-    /// only when both belong to the same index group: for example naming <c>tcp.seq</c> expands the TCP group's container,
+    /// Expanding runs the container's populator immediately so a watched child is reported during this parse instead of
+    /// on a
+    /// later walk. Extraction watches account for producer declarations. For an Only watch, a field expands the
+    /// container
+    /// only when both belong to the same index group: for example naming <c>tcp.seq</c> expands the TCP group's
+    /// container,
     /// while naming <c>tcp.seq_raw</c>, which is not in that index group, does not.
     /// This keeps the populator cost away from parses whose watch does not name the container or a member of its group.
     /// </remarks>
@@ -435,7 +475,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
             return false;
         }
 
-        // An extraction watch includes the requested protocols' containers already. Undeclared producers can also emit a
+        // An extraction watch includes the requested protocols' containers already. Undeclared producers can also emit
+        // a
         // field owned by any other protocol, and any callback can generate packet.error through Core's failure path.
         if (_Requested is not null)
         {
@@ -474,10 +515,12 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
         return false;
     }
 
-    /// <summary>Throws <see cref="ArgumentException"/> unless <paramref name="fieldId"/> is a valid id that <paramref name="stack"/> assigned.</summary>
+    /// <summary>Throws <see cref="ArgumentException"/> unless <paramref name="fieldId"/> is a valid id that
+    /// <paramref name="stack"/> assigned.</summary>
     /// <param name="stack">The stack that must have assigned the id.</param>
     /// <param name="fieldId">The id to check.</param>
-    /// <exception cref="ArgumentException">The id is the invalid sentinel or is not below <c>stack.FieldCount</c>.</exception>
+    /// <exception cref="ArgumentException">The id is the invalid sentinel or is not below
+    /// <c>stack.FieldCount</c>.</exception>
     private static void _Reject(IStack stack, FieldId fieldId)
     {
         // Ids are issued densely from 0, so "assigned by this stack" is exactly "valid and below FieldCount". This also

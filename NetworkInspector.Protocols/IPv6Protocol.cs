@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -123,7 +124,8 @@ public sealed partial class IPv6Protocol : IProtocol
     private const string _Ipv6IndexGroup = "ipv6";
 
     /// <summary>
-    /// Error text for a reassembled datagram that cannot be handed on because the packet's table of bound buffers is full.
+    /// Error text for a reassembled datagram that cannot be handed on because the packet's table of bound buffers is
+    /// full.
     /// Limit: 255 additional buffers per packet (a constant of the packet's effect keys, not configurable); secure by
     /// default. Exceeding it is an expected failure that is named, not a silent drop.
     /// </summary>
@@ -157,10 +159,12 @@ public sealed partial class IPv6Protocol : IProtocol
     /// <summary>Next-header value of the Fragment header (fixed 8 bytes, unlike the generic length encoding).</summary>
     internal const byte NhFragment = 44;
 
-    /// <summary>Next-header value of Encapsulating Security Payload; it ends the walkable extension header chain.</summary>
+    /// <summary>Next-header value of Encapsulating Security Payload; it ends the walkable extension header
+    /// chain.</summary>
     internal const byte NhEsp = 50;
 
-    /// <summary>Next-header value of the Authentication Header (length counted in 4-octet units, unlike the generic encoding).</summary>
+    /// <summary>Next-header value of the Authentication Header (length counted in 4-octet units, unlike the generic
+    /// encoding).</summary>
     internal const byte NhAh = 51;
 
     /// <summary>Next-header value meaning that no header follows.</summary>
@@ -177,7 +181,8 @@ public sealed partial class IPv6Protocol : IProtocol
     [BytesField("ipv6", "IPv6", IndexGroup = _Ipv6IndexGroup)]
     private FieldId _ProtocolFieldId;
 
-    /// <summary>The effective policy and loss observed while admitting this packet's fragment, including on replay.</summary>
+    /// <summary>The effective policy and loss observed while admitting this packet's fragment, including on
+    /// replay.</summary>
     [StringField("ipv6.reassembly.limit", "Fragment reassembly limit", IndexGroup = _Ipv6IndexGroup)]
     private FieldId _FragmentLimitFieldId;
 
@@ -477,7 +482,8 @@ public sealed partial class IPv6Protocol : IProtocol
             return ParseError.InsufficientDataWithInfo(ProtocolName, IPv6Header.HeaderSize, (ulong)data.Length);
         }
 
-        // Split the 8-bit traffic class into its DSCP (upper 6 bits) and ECN (lower 2 bits) parts (RFC 2474 / RFC 3168).
+        // Split the 8-bit traffic class into its DSCP (upper 6 bits) and ECN (lower 2 bits) parts (RFC 2474 / RFC
+        // 3168).
         byte trafficClass = header.TrafficClass;
         byte dscp = (byte)(trafficClass >> 2);
         byte ecn = (byte)(trafficClass & 0x03);
@@ -548,7 +554,8 @@ public sealed partial class IPv6Protocol : IProtocol
             return ParseError.Custom(ProtocolName, "Parse data is not a slice of this packet's buffers.");
         }
 
-        // Decide between first parse and replay once, before any nested layer runs. The ingest gate counts nesting on first
+        // Decide between first parse and replay once, before any nested layer runs. The ingest gate counts nesting on
+        // first
         // parses only (replays never write protocol state, they hold the inert default scope), and only the outermost
         // scope raises the watermark: raising it earlier would make a later layer of the same packet look like a replay
         // and skip the defragmenter.
@@ -557,9 +564,11 @@ public sealed partial class IPv6Protocol : IProtocol
             ? default
             : _Gate.Enter(in context, packet.Id);
 
-        // The finally block runs on every exit (error results and exceptions included), so the scope cannot leak and the
+        // The finally block runs on every exit (error results and exceptions included), so the scope cannot leak and
+        // the
         // packet is always marked as parsed once, even when its first parse failed.
-        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit, int UpperLayerLength)? previousAddresses = _ThreadCache;
+        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit, int UpperLayerLength)? previousAddresses =
+            _ThreadCache;
         uint previousUdpLength = UdpTransportLength;
         UdpTransportLength = 0;
         bool previousFamily = ActiveIpLayer.IsIpv6;
@@ -782,7 +791,8 @@ public sealed partial class IPv6Protocol : IProtocol
         // common case without extension headers keeps the static text (no per-packet formatting).
         FieldValue headerValue = FieldValue.NewBytes(headerBytes)
             .WithCustomRepresentation(hasExtHeaders
-                // Eager text (one string): the field tree stores it right away; InvariantCulture per the repository rule.
+                // Eager text (one string): the field tree stores it right away; InvariantCulture per the repository
+                // rule.
                 ? new LazyString(string.Create(CultureInfo.InvariantCulture, $"{storedLen} bytes"))
                 : new LazyString("40 bytes"));
 
@@ -805,7 +815,8 @@ public sealed partial class IPv6Protocol : IProtocol
         protoField.AppendWithCustomText(_NextHeaderFieldId, FieldValue.NewU64(nextHeader), nxtTextEager);
 
         // Cache IPv6 addresses, hop limit, and declared upper-layer length in the thread-local field directly on this
-        // protocol so downstream transport protocols (TCP, UDP, ICMPv6) can read them without sibling-walk tree navigation.
+        // protocol so downstream transport protocols (TCP, UDP, ICMPv6) can read them without sibling-walk tree
+        // navigation.
         int upperLayerLength = payloadLength == 0
             ? -1
             : payloadLength - extTotalLen;
@@ -859,9 +870,11 @@ public sealed partial class IPv6Protocol : IProtocol
                         int byteOffset = fragOffset * 8; // convert to byte offset
 
                         FragmentOutcome outcome = _Defragmenter.Add(
-                            in key, byteOffset, moreFragments, data.Span.Slice(payloadStart, payloadLen), parentField.Packet.Id.Value);
+                            in key, byteOffset, moreFragments, data.Span.Slice(payloadStart, payloadLen), parentField
+                                .Packet.Id.Value);
 
-                        // Only a completed datagram is dispatched; every other outcome (pending or refused) shows the fragment alone.
+                        // Only a completed datagram is dispatched; every other outcome (pending or refused) shows the
+                        // fragment alone.
                         reassembled = outcome.Kind == FragmentOutcomeKind.Complete
                             ? outcome.Payload
                             : null;
@@ -878,7 +891,8 @@ public sealed partial class IPv6Protocol : IProtocol
                     if (reassembled is not null)
                     {
                         // Bind the datagram so nested Parse can key effects on this packet's buffers.
-                        // No total of its own: the datagram is bounded by the defragmenter, so only the table can refuse.
+                        // No total of its own: the datagram is bounded by the defragmenter, so only the table can
+                        // refuse.
                         if (!parentField.TryBindBuffer(reassembled, out ReadOnlyMemory<byte> reassembledPayload, out _))
                         {
                             // The packet holds at most 255 bound buffers. An empty slice would reach the next protocol
@@ -1235,13 +1249,15 @@ public sealed partial class IPv6Protocol : IProtocol
     /// <summary>
     /// Per-thread cache for the current packet's IPv6 src/dst addresses.
     /// Written by <see cref="IProtocol.Parse"/> before dispatching; read by the protocols above it through
-    /// <see cref="EnclosingIp"/> during their Parse only, never from a lazy populator or a deferred text (the slot describes
+    /// <see cref="EnclosingIp"/> during their Parse only, never from a lazy populator or a deferred text (the slot
+    /// describes
     /// whatever this thread parses right now). Null means no data cached yet on this thread.
     /// <para>
     /// Why thread-static: transport protocols need the addresses for every segment (checksum pseudo header,
     /// stream key). Reading them from this per-thread slot avoids a field-tree walk to the sibling ipv6 node, and
     /// because every thread owns its slot, concurrent replays of different packets need no synchronization. The
-    /// stored packet object identifies the owner, including when different stacks parse the same numerical id. Therefore
+    /// stored packet object identifies the owner, including when different stacks parse the same numerical id.
+    /// Therefore
     /// readers must fall back to the field tree when <see cref="TryGetCachedAddresses"/> returns
     /// <see langword="false"/>. The value is a struct, so a write allocates nothing. The write happens before the
     /// payload is dispatched, so in a tunnel the innermost IPv6 layer overwrites the outer one, which is the layer
@@ -1252,9 +1268,12 @@ public sealed partial class IPv6Protocol : IProtocol
     private static (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit, int UpperLayerLength)? _ThreadCache;
 
     /// <summary>
-    /// Caches the IPv6 src/dst addresses, hop limit, and declared upper-layer length for the current packet on this thread.
-    /// The hop limit and upper-layer length travel with the addresses because ICMPv6 needs them while it parses, also in the
-    /// mode that builds no field tree (where the IPv6 container and its bytes do not exist), and the index and lazy populator
+    /// Caches the IPv6 src/dst addresses, hop limit, and declared upper-layer length for the current packet on this
+    /// thread.
+    /// The hop limit and upper-layer length travel with the addresses because ICMPv6 needs them while it parses, also
+    /// in the
+    /// mode that builds no field tree (where the IPv6 container and its bytes do not exist), and the index and lazy
+    /// populator
     /// must not depend on that mode.
     /// </summary>
     /// <param name="packet">The packet being parsed.</param>
@@ -1263,7 +1282,8 @@ public sealed partial class IPv6Protocol : IProtocol
     /// <param name="hopLimit">Hop limit of the active IPv6 header.</param>
     /// <param name="upperLayerLength">
     /// Payload length minus walked extension-header bytes, or <c>-1</c> when the IPv6 payload length field is <c>0</c>
-    /// (jumbogram or unknown length). Sync: <see cref="EnclosingIpLayer.IsCut"/>, <see cref="EnclosingIp.TryGetActive"/>.
+    /// (jumbogram or unknown length).
+    /// Sync: <see cref="EnclosingIpLayer.IsCut"/>, <see cref="EnclosingIp.TryGetActive"/>.
     /// </param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _SetCachedAddresses(
@@ -1272,12 +1292,14 @@ public sealed partial class IPv6Protocol : IProtocol
 
     /// <summary>
     /// Attempts to read the cached hop limit for the specified packet; false when nothing is cached for it.
-    /// Like the addresses it describes the innermost IPv6 layer parsed so far, and it is valid only while the IPv6 parse is
+    /// Like the addresses it describes the innermost IPv6 layer parsed so far, and it is valid only while the IPv6
+    /// parse is
     /// still on the call stack (the entry is cleared in the <c>finally</c> block of <c>Parse</c>).
     /// </summary>
     /// <param name="packet">The packet whose active IPv6 header is queried.</param>
     /// <param name="hopLimit">Hop limit of the active IPv6 header when found; 0 otherwise.</param>
-    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for <paramref name="packet"/>.</returns>
+    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for
+    /// <paramref name="packet"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryGetCachedHopLimit(Packet packet, out byte hopLimit)
     {
@@ -1301,7 +1323,8 @@ public sealed partial class IPv6Protocol : IProtocol
     /// Payload length minus walked extension-header bytes (<c>-1</c> when the header's payload length is <c>0</c>) when
     /// found; 0 otherwise.
     /// </param>
-    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for <paramref name="packet"/>.</returns>
+    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for
+    /// <paramref name="packet"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryGetCachedUpperLayerLength(Packet packet, out int upperLayerLength)
     {
@@ -1323,7 +1346,8 @@ public sealed partial class IPv6Protocol : IProtocol
     /// <param name="packet">The packet whose active IPv6 header is queried.</param>
     /// <param name="src">Cached IPv6 source address when found; default otherwise.</param>
     /// <param name="dst">Cached IPv6 destination address when found; default otherwise.</param>
-    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for <paramref name="packet"/>.</returns>
+    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for
+    /// <paramref name="packet"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryGetCachedAddresses(Packet packet, out IPv6Address src, out IPv6Address dst)
     {
@@ -1397,7 +1421,8 @@ internal readonly struct IPv6Header
     }
 
     /// <summary>
-    /// Payload length in bytes (bytes 4..5; excluding the 40-byte fixed header, including extension headers; 0 when a Jumbo Payload option carries the length).
+    /// Payload length in bytes (bytes 4..5; excluding the 40-byte fixed header, including extension headers; 0 when a
+    /// Jumbo Payload option carries the length).
     /// </summary>
     public ushort PayloadLength
     {

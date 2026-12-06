@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
@@ -28,7 +29,8 @@ internal sealed class ParsingTests
         await _AssertParsesBack(uuid, uuid.Format(HexCase.Lower));
         await _AssertParsesBack(new IPv4Address(0xC0A8010Au), new IPv4Address(0xC0A8010Au).Format());
         await _AssertParsesBack(new Timestamp(-1L), new Timestamp(-1L).Format());
-        await _AssertParsesBack(new Timestamp(1_700_000_000_123_456_789L), new Timestamp(1_700_000_000_123_456_789L).Format());
+        await _AssertParsesBack(new Timestamp(1_700_000_000_123_456_789L), new Timestamp(1_700_000_000_123_456_789L)
+            .Format());
     }
 
     [Test, Property("Card", "TEST-VALUES-PARSE-CASE")]
@@ -43,7 +45,8 @@ internal sealed class ParsingTests
         await Assert.That(time).IsEqualTo(Timestamp.FromSecs(1_700_000_000L));
     }
 
-    /// <summary>Asserts that <paramref name="text"/> parses to <paramref name="expected"/> through the span parse interface.</summary>
+    /// <summary>Asserts that <paramref name="text"/> parses to <paramref name="expected"/> through the span parse
+    /// interface.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="expected">The value that wrote the text.</param>
     /// <param name="text">The written text.</param>

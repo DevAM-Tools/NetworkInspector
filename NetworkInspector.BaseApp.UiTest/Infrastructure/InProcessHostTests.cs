@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Infrastructure;
 
-/// <summary>The sample hosted in the test process serves the same UI as its process: the shell, the framework script, the sample's
+/// <summary>The sample hosted in the test process serves the same UI as its process: the shell, the framework script,
+/// the sample's
 /// scoped styles, and a restart on the same port.</summary>
 public sealed class InProcessHostTests : JourneyTest
 {
@@ -57,8 +59,10 @@ public sealed class InProcessHostTests : JourneyTest
     [Test]
     public async Task AWindowConnectedAtTheEndClosesBeforeTheRunEnds()
     {
-        // A window still connected when the run ends must end while the host's services exist: kept for a reconnect, its end would
-        // run minutes later against disposed services and fail on a task nothing awaits, an Error in every run of this process.
+        // A window still connected when the run ends must end while the host's services exist: kept for a reconnect,
+        // its end would
+        // run minutes later against disposed services and fail on a task nothing awaits, an Error in every run of this
+        // process.
         EndedCircuits ended = new();
         UiSample sample = await UiSample.StartAsync(builder =>
             builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler>(_ => ended));
@@ -74,7 +78,8 @@ public sealed class InProcessHostTests : JourneyTest
         await Assert.That(ended.Count).IsEqualTo(1);
     }
 
-    /// <summary>Counts the circuits of one run that ended (closed). Thread-safe: one interlocked counter; one instance serves every
+    /// <summary>Counts the circuits of one run that ended (closed). Thread-safe: one interlocked counter; one instance
+    /// serves every
     /// circuit of the run.</summary>
     private sealed class EndedCircuits : Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler
     {

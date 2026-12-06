@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -120,14 +121,16 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     private bool _Disposed;
 
     /// <summary>Wraps leased <paramref name="internals"/> in a new handle and captures their current version.</summary>
-    /// <param name="internals">Internals rented from the pool or newly allocated; already reset for this session.</param>
+    /// <param name="internals">Internals rented from the pool or newly allocated; already reset for this
+    /// session.</param>
     private Session(Internals internals)
     {
         _I = internals;
         _OpenVersion = internals.Version;
     }
 
-    /// <summary>Opens a session — internal use only; called via <see cref="StatefulCreatedStack{TStack,TTrailer,TInterceptor}.OpenSession"/>.</summary>
+    /// <summary>Opens a session — internal use only; called via
+    /// <see cref="StatefulCreatedStack{TStack,TTrailer,TInterceptor}.OpenSession"/>.</summary>
     /// <param name="values">Layer values of the session; never changed while it is open.</param>
     /// <param name="trailer">Trailer.</param>
     /// <param name="interceptor">Interceptor.</param>

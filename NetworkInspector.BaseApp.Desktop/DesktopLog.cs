@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
-/// <summary>The log lines of the desktop window (event ids 2301 to 2309 of the base range): never a full foreign address (it may
+/// <summary>The log lines of the desktop window (event ids 2301 to 2309 of the base range): never a full foreign
+/// address (it may
 /// carry another site's token), only scheme and host.</summary>
 /// <remarks>Stateless; thread-safe.</remarks>
 internal static partial class DesktopLog

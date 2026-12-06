@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.PluginHosting;
 
 /// <summary>
 /// The plugin kinds an application defines, the plugin types it ships, and the plugin folders it ships. Filled before
-/// <see cref="CoreBuilder.BuildAsync"/>; not thread-safe (the application fills it from its start thread), frozen by the build.
+/// <see cref="CoreBuilder.BuildAsync"/>; not thread-safe (the application fills it from its start thread), frozen by
+/// the build.
 /// </summary>
 /// <seealso cref="BasePluginBuilder"/>
 /// <seealso cref="PluginHost"/>
@@ -19,23 +21,27 @@ public sealed class PluginKindRegistry
     /// <summary>The built-in plugin types in load order.</summary>
     private readonly List<Type> _BuiltIns = [];
 
-    /// <summary>The application plugin folders as full paths without a trailing separator, in the order they were added.</summary>
+    /// <summary>The application plugin folders as full paths without a trailing separator, in the order they were
+    /// added.</summary>
     private readonly List<string> _ApplicationFolders = [];
 
     /// <summary>Set by the build; later additions throw.</summary>
     private bool _Frozen;
 
-    /// <summary>Creates an empty registry; <see cref="CoreBuilder.PluginKinds"/> holds the one of an application.</summary>
+    /// <summary>Creates an empty registry; <see cref="CoreBuilder.PluginKinds"/> holds the one of an
+    /// application.</summary>
     internal PluginKindRegistry()
     {
     }
 
-    /// <summary>Defines a plugin kind: the plugins whose entry type implements <typeparamref name="TPlugin"/> are configured with a
+    /// <summary>Defines a plugin kind: the plugins whose entry type implements <typeparamref name="TPlugin"/> are
+    /// configured with a
     /// builder from <paramref name="create"/>.</summary>
     /// <typeparam name="TPlugin">The plugin interface of the kind.</typeparam>
     /// <typeparam name="TBuilder">The builder the plugin configures.</typeparam>
     /// <param name="name">Kind name, <c>[a-z][a-z0-9]*</c> up to 64 characters; unique.</param>
-    /// <param name="create">Creates the builder of one plugin; <see cref="CoreBuilderAccess"/> carries the core to the builder.</param>
+    /// <param name="create">Creates the builder of one plugin; <see cref="CoreBuilderAccess"/> carries the core to the
+    /// builder.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="ArgumentException">The name breaks the rule or exists already.</exception>
     /// <exception cref="InvalidOperationException">The core was built already.</exception>
@@ -80,20 +86,25 @@ public sealed class PluginKindRegistry
     internal IReadOnlyList<Type> BuiltIns => _BuiltIns;
 
     /// <summary>Adds a plugin folder the application ships, relative to its base directory; loaded by default before
-    /// <c>plugins.paths</c>, under the same rules (searched non-recursively, each file inspected once, a missing folder gives a
+    /// <c>plugins.paths</c>, under the same rules (searched non-recursively, each file inspected once, a missing folder
+    /// gives a
     /// <c>failed</c> row, licenses, host versions, and containment as for any plugin).</summary>
-    /// <param name="relativeFolder">The folder relative to <see cref="AppContext.BaseDirectory"/>, for example <c>plugins/sample</c>;
+    /// <param name="relativeFolder">The folder relative to <see cref="AppContext.BaseDirectory"/>, for example
+    /// <c>plugins/sample</c>;
     /// <c>/</c> and <c>\</c> both separate.</param>
     /// <exception cref="ArgumentNullException"><paramref name="relativeFolder"/> is null.</exception>
-    /// <exception cref="ArgumentException">Empty, rooted, with a <c>..</c> segment, not inside the base directory, or added twice.</exception>
+    /// <exception cref="ArgumentException">Empty, rooted, with a <c>..</c> segment, not inside the base directory, or
+    /// added twice.</exception>
     /// <exception cref="InvalidOperationException">The core was built already.</exception>
     /// <example><code>builder.Core.PluginKinds.AddApplicationFolder("plugins/sample");</code></example>
-    /// <remarks>The rows of these folders carry the origin <see cref="PluginOrigin.Application"/> (<see cref="PluginRow.Origin"/>).</remarks>
+    /// <remarks>The rows of these folders carry the origin <see cref="PluginOrigin.Application"/>
+    /// (<see cref="PluginRow.Origin"/>).</remarks>
     public void AddApplicationFolder(string relativeFolder)
     {
         ArgumentNullException.ThrowIfNull(relativeFolder);
         _ThrowIfFrozen();
-        if (!TryResolveApplicationFolder(AppContext.BaseDirectory, relativeFolder, out string? full, out string? problem))
+        if (!TryResolveApplicationFolder(AppContext.BaseDirectory, relativeFolder, out string? full,
+            out string? problem))
         {
             throw new ArgumentException(problem, nameof(relativeFolder));
         }
@@ -107,16 +118,21 @@ public sealed class PluginKindRegistry
         _ApplicationFolders.Add(full);
     }
 
-    /// <summary>The application plugin folders as full paths without a trailing separator, in the order they were added.</summary>
+    /// <summary>The application plugin folders as full paths without a trailing separator, in the order they were
+    /// added.</summary>
     internal IReadOnlyList<string> ApplicationFolders => _ApplicationFolders;
 
-    /// <summary>Resolves an application plugin folder against a base directory and checks that it stays inside it.</summary>
+    /// <summary>Resolves an application plugin folder against a base directory and checks that it stays inside
+    /// it.</summary>
     /// <param name="baseDirectory">The application's base directory.</param>
     /// <param name="relativeFolder">The folder relative to it.</param>
-    /// <param name="full">The full path without a trailing separator when the method returns <see langword="true"/>.</param>
-    /// <param name="problem">The sentence naming the folder and the rule it breaks when the method returns <see langword="false"/>.</param>
+    /// <param name="full">The full path without a trailing separator when the method returns
+    /// <see langword="true"/>.</param>
+    /// <param name="problem">The sentence naming the folder and the rule it breaks when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> for a folder strictly inside <paramref name="baseDirectory"/>.</returns>
-    internal static bool TryResolveApplicationFolder(string baseDirectory, string relativeFolder, [NotNullWhen(true)] out string? full,
+    internal static bool TryResolveApplicationFolder(string baseDirectory, string relativeFolder, [NotNullWhen(
+        true)] out string? full,
         [NotNullWhen(false)] out string? problem)
     {
         full = null;
@@ -127,12 +143,18 @@ public sealed class PluginKindRegistry
             return false;
         }
 
-        // Security: an application folder loads code by default, without the user naming it, so it must belong to the installation.
-        // Threat: a rooted path, a '..' segment, or a folder that resolves elsewhere would load assemblies from anywhere on the
-        // machine (a writable download or temp folder) as application plugins. Mitigation: relative paths only, no '..' segment at
-        // all, and the resolved full path must lie strictly inside the base directory (compared like the scan compares paths).
-        // Rejected: normalizing '..' and accepting what stays inside, because a check on a path text that still holds '..' is easy
-        // to get wrong and nothing legitimate needs it. Residual risk: a link inside the installation that points outside is
+        // Security: an application folder loads code by default, without the user naming it, so it must belong to the
+        // installation.
+        // Threat: a rooted path, a '..' segment, or a folder that resolves elsewhere would load assemblies from
+        // anywhere on the
+        // machine (a writable download or temp folder) as application plugins. Mitigation: relative paths only, no '..'
+        // segment at
+        // all, and the resolved full path must lie strictly inside the base directory (compared like the scan compares
+        // paths).
+        // Rejected: normalizing '..' and accepting what stays inside, because a check on a path text that still holds
+        // '..' is easy
+        // to get wrong and nothing legitimate needs it. Residual risk: a link inside the installation that points
+        // outside is
         // followed; whoever can write the installation folder can replace the application itself anyway.
         if (Path.IsPathRooted(relativeFolder))
         {
@@ -149,8 +171,10 @@ public sealed class PluginKindRegistry
             }
         }
 
-        // The prefix ends with one separator (a drive or file system root keeps its own), so a sibling such as "bin2" next to "bin"
-        // never passes, and the base directory itself (".", "./") is not "inside": it holds the application's own assemblies.
+        // The prefix ends with one separator (a drive or file system root keeps its own), so a sibling such as "bin2"
+        // next to "bin"
+        // never passes, and the base directory itself (".", "./") is not "inside": it holds the application's own
+        // assemblies.
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDirectory));
         string prefix = Path.EndsInDirectorySeparator(root)
             ? root
@@ -167,7 +191,8 @@ public sealed class PluginKindRegistry
         return true;
     }
 
-    /// <summary>Freezes the registry and builds the loader kinds; each builder receives the composed parts when the loader creates
+    /// <summary>Freezes the registry and builds the loader kinds; each builder receives the composed parts when the
+    /// loader creates
     /// it (after the build).</summary>
     /// <param name="parts">The parts, read when a builder is created.</param>
     /// <returns>The loader kinds in definition order.</returns>

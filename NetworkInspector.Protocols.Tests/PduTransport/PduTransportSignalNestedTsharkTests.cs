@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.PduTransport;
 
@@ -37,7 +38,8 @@ internal sealed class PduTransportSignalNestedTsharkTests
             return;
         }
 
-        // Negative scaled signed value, a float32, and a big-endian float64: each decoded value must equal the reference
+        // Negative scaled signed value, a float32, and a big-endian float64: each decoded value must equal the
+        // reference
         // dissector's. The raw children are not compared: the reference shows a signed raw value as its unsigned bit
         // pattern (65335 for -201 at 16 bits), while the signed .raw child keeps the sign by design.
         SignalMessageLayout layout = AutomotivePduBench.SignedAndFloatLayout;
@@ -60,8 +62,10 @@ internal sealed class PduTransportSignalNestedTsharkTests
     #region Harness
 
     /// <summary>
-    /// Encodes <paramref name="values"/> with <paramref name="layout"/> inside PDU Transport over UDP, decodes the frame with
-    /// the stack (signal <c>.raw</c> children on) and with tshark (generated UAT profile of the same layout), and compares
+    /// Encodes <paramref name="values"/> with <paramref name="layout"/> inside PDU Transport over UDP, decodes the
+    /// frame with
+    /// the stack (signal <c>.raw</c> children on) and with tshark (generated UAT profile of the same layout), and
+    /// compares
     /// each pair of field paths.
     /// </summary>
     /// <param name="layout">The signal message; the single description both sides are configured from.</param>
@@ -88,15 +92,18 @@ internal sealed class PduTransportSignalNestedTsharkTests
         string pduJson = Path.Combine(work, "pdutr.json");
         string sigJson = Path.Combine(work, "signal_message.json");
 
-        string personalRoot = Path.Combine(TestRunTemp.Root, "ni_ws_personal_nested_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string personalRoot = Path.Combine(TestRunTemp.Root, "ni_ws_personal_nested_" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         _ = Directory.CreateDirectory(personalRoot);
 
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
 
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -115,7 +122,8 @@ internal sealed class PduTransportSignalNestedTsharkTests
                 string decodeAs = Invariant(
                     $"udp.port=={AutomotivePduBench.UdpPduTransportDestinationPort.ToString(CultureInfo.InvariantCulture)},pdu_transport");
 
-                string profileDir = TsharkPduTransportSignalMessageUatProfile.CreateProfileDirectoryUnderEphemeralPersonalDir(
+                string profileDir = TsharkPduTransportSignalMessageUatProfile
+                    .CreateProfileDirectoryUnderEphemeralPersonalDir(
                     personalRoot,
                     profileName);
                 TsharkPduTransportSignalMessageUatProfile.EmitPduTransportOverUdpWithSignalMessage(

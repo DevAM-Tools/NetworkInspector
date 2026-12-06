@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
-/// <summary>One application window: a web view (<see cref="IShellWebView"/>) that fills the window and shows one page of the
+/// <summary>One application window: a web view (<see cref="IShellWebView"/>) that fills the window and shows one page
+/// of the
 /// application.</summary>
-/// <remarks>Lives on the UI thread only. The window has no theme: its template is the web view itself. The main window holds its close
-/// until the page confirms; a further window closes at once and reports it, so its widget returns. The engine's events reach the
+/// <remarks>Lives on the UI thread only. The window has no theme: its template is the web view itself. The main window
+/// holds its close
+/// until the page confirms; a further window closes at once and reports it, so its widget returns. The engine's events
+/// reach the
 /// window through the web view as plain values, so the shell's tests raise them on the headless platform.</remarks>
 /// <seealso cref="DesktopShell"/>
 /// <seealso cref="DesktopBridge"/>
@@ -38,7 +42,8 @@ internal sealed class ShellWindow : Window
     /// <param name="title">The title.</param>
     /// <param name="isMain">Whether this is the main window.</param>
     /// <param name="closed">The close callback of a further window.</param>
-    public ShellWindow(DesktopShell shell, IShellWebView webView, Uri address, string title, bool isMain, Action? closed)
+    public ShellWindow(DesktopShell shell, IShellWebView webView, Uri address, string title, bool isMain,
+        Action? closed)
     {
         _Shell = shell;
         _WebView = webView;
@@ -48,7 +53,8 @@ internal sealed class ShellWindow : Window
         Title = title;
         MinWidth = _MinimumWidth;
 
-        // The main window always starts maximized (owner rule; no remembered window state); Width and Height are the size that
+        // The main window always starts maximized (owner rule; no remembered window state); Width and Height are the
+        // size that
         // un-maximizing restores, centered on the screen. A further window starts at its own size, not maximized.
         ShellWindowLayout layout = ShellWindowLayout.For(isMain);
         Width = layout.Width;
@@ -77,13 +83,15 @@ internal sealed class ShellWindow : Window
 
     #region Navigation guard
 
-    /// <summary>Keeps the window on the application's pages; any other top-level navigation leaves for the default browser.</summary>
+    /// <summary>Keeps the window on the application's pages; any other top-level navigation leaves for the default
+    /// browser.</summary>
     /// <param name="target">The address the page navigates to, or null.</param>
     /// <returns><see langword="true"/> to cancel the navigation.</returns>
     /// <remarks>Internal: the window's reaction to an engine event; the web view calls it.</remarks>
     internal bool OnNavigationStarting(Uri? target)
     {
-        // Security: a window that looks like the application must never show a foreign page (phishing in application chrome, a foreign
+        // Security: a window that looks like the application must never show a foreign page (phishing in application
+        // chrome, a foreign
         // page reading the shared cookie store). The initial about:blank of some engines is allowed.
         if (target is null || _Shell.IsOwnPage(target) || target.AbsoluteUri == "about:blank")
         {
@@ -94,7 +102,8 @@ internal sealed class ShellWindow : Window
         return true;
     }
 
-    /// <summary>A page asks for a new window: own pages open as a further window, other addresses in the default browser.</summary>
+    /// <summary>A page asks for a new window: own pages open as a further window, other addresses in the default
+    /// browser.</summary>
     /// <param name="target">The address, or null.</param>
     internal void OnNewWindowRequested(Uri? target)
     {
@@ -103,7 +112,8 @@ internal sealed class ShellWindow : Window
             return;
         }
 
-        // A middle click or a deep link: a further window that follows the shared open page; nothing to return on close.
+        // A middle click or a deep link: a further window that follows the shared open page; nothing to return on
+        // close.
         if (_Shell.IsOwnPage(target))
         {
             _Shell.OpenWindow(target, _Shell.DisplayName, static () => { });
@@ -125,7 +135,8 @@ internal sealed class ShellWindow : Window
 
     #region Close hold
 
-    /// <summary>Holds the main window's close until the page confirms; other windows and ends of the run close at once.</summary>
+    /// <summary>Holds the main window's close until the page confirms; other windows and ends of the run close at
+    /// once.</summary>
     /// <param name="sender">The window.</param>
     /// <param name="e">The close.</param>
     private void _OnClosing(object? sender, WindowClosingEventArgs e)

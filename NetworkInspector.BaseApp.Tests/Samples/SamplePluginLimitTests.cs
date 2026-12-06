@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
-/// <summary>The sample plugin's limit <c>sampleplugin.emitTextSize</c>: an application setting that <c>sampleplugin.emit</c> reads
+/// <summary>The sample plugin's limit <c>sampleplugin.emitTextSize</c>: an application setting that
+/// <c>sampleplugin.emit</c> reads
 /// through its live holder, at its default, at a set value and one above it, and off.</summary>
-/// <remarks>Host effect: Contained. Each test composes the sample in process with the sample plugin copied by the build, in its own
+/// <remarks>Host effect: Contained. Each test composes the sample in process with the sample plugin copied by the
+/// build, in its own
 /// settings folder, and calls REST on a loopback port.</remarks>
 [Category("Slow")] // Slow by design: composes the sample in process and loads a plugin.
 public sealed class SamplePluginLimitTests
@@ -12,7 +15,8 @@ public sealed class SamplePluginLimitTests
     /// <summary>The key of the limit.</summary>
     private const string _Key = "sampleplugin.emitTextSize";
 
-    /// <summary>Starts the sample with the sample plugin and accepts the licenses (which waits until the plugin started).</summary>
+    /// <summary>Starts the sample with the sample plugin and accepts the licenses (which waits until the plugin
+    /// started).</summary>
     /// <param name="arguments">More arguments.</param>
     /// <returns>The running sample.</returns>
     private static async Task<InProcessSample> _StartAsync(params string[] arguments)
@@ -28,7 +32,8 @@ public sealed class SamplePluginLimitTests
     /// <param name="length">The length of the text.</param>
     /// <returns>The status and the answer.</returns>
     private static Task<(int Status, JsonDocument Body)> _EmitAsync(InProcessSample sample, int length) =>
-        sample.PostCommandAsync("sampleplugin.emit", JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = new('a', length) }));
+        sample.PostCommandAsync("sampleplugin.emit", JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = new('a',
+            length) }));
 
     /// <summary>The error code and message of a refused answer.</summary>
     /// <param name="body">The answer.</param>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -29,22 +30,29 @@ namespace NetworkInspector.FrameBuilder;
 /// </para>
 /// <para>Thread safety: immutable struct, safe for concurrent use.</para>
 /// </remarks>
-public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLayer, IPayloadLayer, IPseudoHeaderIndependent
+public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLayer, IPayloadLayer,
+    IPseudoHeaderIndependent
 {
     #region Construction and encoding
 
-    /// <summary>Privately owned wire bytes through the last signal. Trailing payload padding is emitted as zeroes.</summary>
+    /// <summary>Privately owned wire bytes through the last signal. Trailing payload padding is emitted as
+    /// zeroes.</summary>
     private readonly ReadOnlyMemory<byte> _WireBytes;
 
-    /// <summary>Validates the finished layout and snapshots its encoded values for reuse across frames and threads.</summary>
+    /// <summary>Validates the finished layout and snapshots its encoded values for reuse across frames and
+    /// threads.</summary>
     /// <param name="layout">PDU layout including static signals, selector and every possible mux group.</param>
-    /// <param name="values">Values bound to this layout. The caller may change them after construction completes.</param>
-    /// <exception cref="ArgumentException">The layout and values differ, or the layout cannot fit its declared payload.</exception>
+    /// <param name="values">Values bound to this layout. The caller may change them after construction
+    /// completes.</param>
+    /// <exception cref="ArgumentException">The layout and values differ, or the layout cannot fit its declared
+    /// payload.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// A physical value is NaN or infinite, its scaled raw value overflows or does not fit the signal width, a mux group
+    /// A physical value is NaN or infinite, its scaled raw value overflows or does not fit the signal width, a mux
+    /// group
     /// value or the selector value exceeds the selector width. The message names the signal or selector.
     /// </exception>
-    /// <exception cref="InvalidOperationException">Invalid mux selection or unrepresentable constant signal value.</exception>
+    /// <exception cref="InvalidOperationException">Invalid mux selection or unrepresentable constant signal
+    /// value.</exception>
     public SignalMessageLayer(SignalMessageLayout layout, SignalMessageValueSet values)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -78,7 +86,8 @@ public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLaye
     /// <param name="dst">Zero-initialized wire image.</param>
     /// <param name="layout">Validated layout.</param>
     /// <param name="values">Physical and raw values to capture.</param>
-    /// <exception cref="ArgumentOutOfRangeException">A signal or selector value cannot be encoded in its width.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A signal or selector value cannot be encoded in its
+    /// width.</exception>
     /// <exception cref="InvalidOperationException">
     /// The selector has no value, matches no mux group, or a constant signal receives a value other than its offset.
     /// </exception>
@@ -136,7 +145,8 @@ public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLaye
         header[_WireBytes.Length..].Clear();
     }
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -147,7 +157,8 @@ public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLaye
     /// Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
     }
 
@@ -198,7 +209,8 @@ public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLaye
             Invariant($"Multiplexer selector '{mux.Name}' has no value in the SignalMessageValueSet."));
     }
 
-    /// <summary>Rounds a physical selector value half away from zero and checks it against the selector width.</summary>
+    /// <summary>Rounds a physical selector value half away from zero and checks it against the selector
+    /// width.</summary>
     /// <param name="mux">Selector, for the error message.</param>
     /// <param name="physical">Physical selector value; the selector has no scaling.</param>
     /// <param name="maxMux">Largest value the selector width holds.</param>
@@ -240,8 +252,10 @@ public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLaye
     /// <param name="dst">Wire image the layout's geometry check already sized for the signal.</param>
     /// <param name="sig">Signal to encode.</param>
     /// <param name="values">Value set; a raw value wins over a physical one, an unset signal writes zero bits.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The physical value cannot be encoded (see <see cref="_ToRawBits"/>).</exception>
-    /// <exception cref="InvalidOperationException">A constant signal receives a value other than its offset.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The physical value cannot be encoded (see
+    /// <see cref="_ToRawBits"/>).</exception>
+    /// <exception cref="InvalidOperationException">A constant signal receives a value other than its
+    /// offset.</exception>
     private static void _EncodeSignal(scoped Span<byte> dst, SignalSpec sig, SignalMessageValueSet values)
     {
         ulong raw;
@@ -278,7 +292,8 @@ public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLaye
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="physical"/> is NaN or infinite, its scaled value overflows, or the integer does not fit.
     /// </exception>
-    /// <exception cref="InvalidOperationException">A constant signal (factor zero) receives a value other than its offset.</exception>
+    /// <exception cref="InvalidOperationException">A constant signal (factor zero) receives a value other than its
+    /// offset.</exception>
     private static ulong _ToRawBits(SignalSpec sig, double physical)
     {
         // NaN and the infinities have no physical meaning: reject them before any arithmetic, for every encoding. A
@@ -313,7 +328,8 @@ public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLaye
     /// <param name="sig">Float signal of 32 or 64 bits with a non-zero factor.</param>
     /// <param name="physical">Finite physical value.</param>
     /// <returns>The single (32 bits) or double (64 bits) pattern of the scaled value.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The scaled value is infinite in the signal's precision.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The scaled value is infinite in the signal's
+    /// precision.</exception>
     private static ulong _ToFloatBits(SignalSpec sig, double physical)
     {
         double scaled = (physical - sig.Offset) / sig.Factor;
@@ -442,7 +458,8 @@ public readonly struct SignalMessageLayer : IFixPhaseParticipant, IStatelessLaye
     /// <param name="raw">Raw value; bits above <paramref name="bitLength"/> are ignored.</param>
     /// <param name="endian">Byte order of the field.</param>
     /// <remarks>Sync: the parser's <c>SignalMessageBits</c> (bit order of extraction).</remarks>
-    private static void _WriteRawBits(scoped Span<byte> dst, int startBit, int bitLength, ulong raw, SignalEndian endian)
+    private static void _WriteRawBits(scoped Span<byte> dst, int startBit, int bitLength, ulong raw,
+        SignalEndian endian)
     {
         if (endian == SignalEndian.Big)
         {

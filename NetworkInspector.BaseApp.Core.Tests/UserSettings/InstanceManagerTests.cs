@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.UserSettings;
 
-/// <summary>Code tests of an instance scope backed by a manager the application hands over: refusals, the one lookup, the end of
+/// <summary>Code tests of an instance scope backed by a manager the application hands over: refusals, the one lookup,
+/// the end of
 /// the instance and of the hand-over, and a hand-over that races the instance's start.</summary>
 [Category("Slow")] // Slow by design: every test composes the whole core over a temporary settings folder.
 public sealed class InstanceManagerTests
 {
     #region Helpers
 
-    /// <summary>An application's own manager with the counter scope declared and <see cref="SampleSettings.Step"/> at a value.</summary>
+    /// <summary>An application's own manager with the counter scope declared and <see cref="SampleSettings.Step"/> at a
+    /// value.</summary>
     /// <param name="step">The applied step.</param>
     /// <returns>The manager; the caller disposes it.</returns>
     private static SettingsManager _Own(long step)
@@ -18,7 +21,8 @@ public sealed class InstanceManagerTests
         SettingsRegistrar registrar = new(manager);
         registrar.RegisterGroup("counter", "Counter", "The counter.");
         _ = registrar.RegisterSetting(Setting.I64(SampleSettings.Step, "Step", "counter", 1, 0, 100, "How much one add adds."));
-        _ = manager.GetSetting(SampleSettings.Step)!.TrySetPendingValue(SettingValue.I64(step), out _); // Non-null: registered above.
+        _ = manager.GetSetting(SampleSettings.Step)!.TrySetPendingValue(SettingValue.I64(step),
+            out _); // Non-null: registered above.
         _ = manager.ApplyChanges();
         return manager;
     }
@@ -26,7 +30,8 @@ public sealed class InstanceManagerTests
     /// <summary>The applied step of a manager.</summary>
     /// <param name="manager">The manager.</param>
     /// <returns>The value.</returns>
-    private static long _StepOf(SettingsManager manager) => manager.GetSetting(SampleSettings.Step)!.Value.TryGetAsI64(out long value) // Declared.
+    private static long _StepOf(SettingsManager manager) => manager.GetSetting(SampleSettings.Step)!.Value.TryGetAsI64(
+        out long value) // Declared.
         ? value
         : -1;
 
@@ -34,7 +39,8 @@ public sealed class InstanceManagerTests
     /// <param name="core">The composition.</param>
     /// <returns>The texts.</returns>
     private static string[] _SettingsInfos(CoreComposition core) => [.. core.Messages.Read()
-        .Where(static entry => entry.Type == MessageType.Info && entry.Source == "settings").Select(static entry => entry.Text)];
+        .Where(static entry => entry.Type == MessageType.Info && entry.Source == "settings").Select(static entry => entry
+            .Text)];
 
     #endregion
 
@@ -47,12 +53,16 @@ public sealed class InstanceManagerTests
         await using CoreComposition core = await SampleSettings.BuildAsync(folder.Path);
         using SettingsManager own = _Own(5);
 
-        await Assert.That(() => core.Settings.AddInstanceManager(SettingScopeId.Application, own)).Throws<ArgumentException>()
+        await Assert.That(() => core.Settings.AddInstanceManager(SettingScopeId.Application, own))
+            .Throws<ArgumentException>()
             .WithMessageContaining("application is no instance scope of a declared scope kind.");
-        await Assert.That(() => core.Settings.AddInstanceManager(SampleSettings.CounterKind, own)).Throws<ArgumentException>();
-        await Assert.That(() => core.Settings.AddInstanceManager(new SettingScopeId("bus", "1"), own)).Throws<ArgumentException>()
+        await Assert.That(() => core.Settings.AddInstanceManager(SampleSettings.CounterKind, own))
+            .Throws<ArgumentException>();
+        await Assert.That(() => core.Settings.AddInstanceManager(new SettingScopeId("bus", "1"), own))
+            .Throws<ArgumentException>()
             .WithMessageContaining("bus:1 is no instance scope of a declared scope kind.");
-        await Assert.That(() => core.Settings.AddInstanceManager(new SettingScopeId("counter", "1"), null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => core.Settings.AddInstanceManager(new SettingScopeId("counter", "1"), null!))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -92,7 +102,8 @@ public sealed class InstanceManagerTests
         _ = SampleSettings.AddCounter(core, "1");
         string shown = SampleSettings.Row(core, scope, SampleSettings.Step).ValueText;
         bool set = core.Settings.TrySetPending(scope, SampleSettings.Step, "7", out _);
-        string pending = SampleSettings.Row(core, scope, SampleSettings.Step).PendingText!; // True above: the value is pending.
+        string pending = SampleSettings.Row(core, scope, SampleSettings.Step)
+            .PendingText!; // True above: the value is pending.
         _ = await core.Settings.ApplyAsync(scope);
         JsonCommandAnswer read = await core.Commands.Run("settings.read", "{\"scope\":\"counter:1\",\"key\":\"counter.step\"}");
 

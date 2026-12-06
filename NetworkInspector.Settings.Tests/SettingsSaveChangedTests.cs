@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -171,7 +172,8 @@ internal sealed class SettingsSaveChangedTests
         bool result = manager.Unset("plugin.x");
 
         await Assert.That(result).IsTrue();
-        await Assert.That(manager.Orphans.Select(static o => o.Name).ToArray()).IsEquivalentTo(["plugin.y"], CollectionOrdering.Matching);
+        await Assert.That(manager.Orphans.Select(static o => o.Name).ToArray()).IsEquivalentTo(["plugin.y"], CollectionOrdering
+            .Matching);
         await Assert.That(folder.ReadJson("plugin.json").ContainsKey("plugin.x")).IsFalse();
     }
 
@@ -181,12 +183,14 @@ internal sealed class SettingsSaveChangedTests
         using SettingsTempFolder folder = new();
         folder.Write("other.json", """{"other.x": 1}""");
         using SettingsManager manager = _Manager(folder.Path);
-        string[] before = [.. Directory.EnumerateFileSystemEntries(folder.Path).Select(static path => Path.GetFileName(path))];
+        string[] before = [.. Directory.EnumerateFileSystemEntries(folder.Path).Select(static path => Path.GetFileName(
+            path))];
 
         bool result = manager.Unset("g.x");
 
         await Assert.That(result).IsTrue();
-        await Assert.That(Directory.EnumerateFileSystemEntries(folder.Path).Select(static path => Path.GetFileName(path)).ToArray())
+        await Assert.That(Directory.EnumerateFileSystemEntries(folder.Path).Select(static path => Path.GetFileName(
+            path)).ToArray())
             .IsEquivalentTo(before, CollectionOrdering.Matching);
     }
 
@@ -227,8 +231,10 @@ internal sealed class SettingsSaveChangedTests
                 {
                     _Set(manager, name, round);
 
-                    // The lock polls without fairness, so on a loaded machine a thread can run out of its two-second budget; the
-                    // documented answer is "try again". This test proves that no key is lost, not how long the lock takes.
+                    // The lock polls without fairness, so on a loaded machine a thread can run out of its two-second
+                    // budget; the
+                    // documented answer is "try again". This test proves that no key is lost, not how long the lock
+                    // takes.
                     for (int attempt = 1; ; attempt++)
                     {
                         try
@@ -250,20 +256,23 @@ internal sealed class SettingsSaveChangedTests
         await Assert.That(group.Count).IsEqualTo(threads);
         for (int t = 0; t < threads; t++)
         {
-            await Assert.That(group["g.k" + t.ToString(CultureInfo.InvariantCulture)]?.GetValue<long>()).IsEqualTo((long)rounds);
+            await Assert.That(group["g.k" + t.ToString(CultureInfo.InvariantCulture)]?.GetValue<long>()).IsEqualTo(
+                (long)rounds);
         }
 
         await Assert.That(Directory.EnumerateFiles(folder.Path, "*.tmp").Any()).IsFalse();
     }
 
-    // The wait is the smallest the limit allows (100 ms), so three refusals take a third of a second: slower than the 100 ms of a unit
+    // The wait is the smallest the limit allows (100 ms), so three refusals take a third of a second: slower than the
+    // 100 ms of a unit
     // test, hence the marker.
     [Test]
     [Category("Slow")]
     public async Task AHeldLockGivesAPersistenceErrorAfterTheLockWaitAndChangesNothing()
     {
         using SettingsTempFolder folder = new();
-        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { FolderLockTimeout = LimitValue.Of(100) });
+        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { FolderLockTimeout = LimitValue
+            .Of(100) });
         _Set(manager, "g.x", 10);
         manager.SaveChanged(["g.x"]);
         string before = File.ReadAllText(folder.Combine("g.json"));
@@ -272,7 +281,8 @@ internal sealed class SettingsSaveChangedTests
         using (FileStream held = new(folder.Combine(".settings.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
             long start = Stopwatch.GetTimestamp();
-            PersistenceSettingsException save = Assert.Throws<PersistenceSettingsException>(() => manager.SaveChanged(["g.x"]));
+            PersistenceSettingsException save = Assert.Throws<PersistenceSettingsException>(() => manager.SaveChanged([
+                "g.x"]));
             PersistenceSettingsException wholeSave = Assert.Throws<PersistenceSettingsException>(manager.Save);
             PersistenceSettingsException unset = Assert.Throws<PersistenceSettingsException>(() => manager.Unset("g.x"));
             TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
@@ -284,7 +294,8 @@ internal sealed class SettingsSaveChangedTests
             await Assert.That(wholeSave.Message).IsEqualTo(save.Message);
             await Assert.That(unset.Message).IsEqualTo(save.Message);
 
-            // Three refusals take three waits of 100 ms each; the wait must hold and must not run to the old two seconds.
+            // Three refusals take three waits of 100 ms each; the wait must hold and must not run to the old two
+            // seconds.
             await Assert.That(elapsed).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250));
             await Assert.That(elapsed).IsLessThan(TimeSpan.FromSeconds(5));
             await Assert.That(held.CanWrite).IsTrue();
@@ -321,7 +332,8 @@ internal sealed class SettingsSaveChangedTests
         using SettingsManager manager = _Manager(folder.Path);
         _Set(manager, "g.y", 5);
 
-        PersistenceSettingsException save = Assert.Throws<PersistenceSettingsException>(() => manager.SaveChanged(["g.y"]));
+        PersistenceSettingsException save = Assert.Throws<PersistenceSettingsException>(() => manager.SaveChanged([
+            "g.y"]));
         PersistenceSettingsException unset = Assert.Throws<PersistenceSettingsException>(() => manager.Unset("g.x"));
 
         await Assert.That(save.Message).Contains("g.json");
@@ -334,10 +346,12 @@ internal sealed class SettingsSaveChangedTests
     {
         using SettingsTempFolder folder = new();
         folder.Write("g.json", "{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":1}}}}}");
-        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(4) });
+        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(
+            4) });
         _Set(manager, "g.y", 5);
 
-        PersistenceSettingsException save = Assert.Throws<PersistenceSettingsException>(() => manager.SaveChanged(["g.y"]));
+        PersistenceSettingsException save = Assert.Throws<PersistenceSettingsException>(() => manager.SaveChanged([
+            "g.y"]));
 
         await Assert.That(save.Message).Contains("settings.maxJsonDepth");
     }
@@ -395,9 +409,11 @@ internal sealed class SettingsSaveChangedTests
     [Category("Slow")]
     public async Task ASaveWaitsWithoutEndForAHolderWhenTheLockTimeoutIsOffAndFinishesWhenTheHolderLetsGo()
     {
-        // Slow by design: the save must wait through several pauses of the back-off (1, 2, 4, … 64 ms) before the holder releases.
+        // Slow by design: the save must wait through several pauses of the back-off (1, 2, 4, … 64 ms) before the
+        // holder releases.
         using SettingsTempFolder folder = new();
-        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { FolderLockTimeout = LimitValue.Off });
+        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { FolderLockTimeout = LimitValue
+            .Off });
         _Set(manager, "g.x", 9);
         FileStream held = new(folder.Combine(".settings.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         Task save;
@@ -450,7 +466,8 @@ internal sealed class SettingsSaveChangedTests
     {
         // Slow by design: the wait has to be running, in the back-off loop, when the token is canceled.
         using SettingsTempFolder folder = new();
-        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { FolderLockTimeout = LimitValue.Off });
+        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { FolderLockTimeout = LimitValue
+            .Off });
         _Set(manager, "g.x", 9);
         using FileStream held = new(folder.Combine(".settings.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         using CancellationTokenSource cancellation = new();
@@ -471,7 +488,8 @@ internal sealed class SettingsSaveChangedTests
     {
         // Slow by design: the timeout of 100 ms has to pass.
         using SettingsTempFolder folder = new();
-        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { FolderLockTimeout = LimitValue.Of(100) });
+        using SettingsManager manager = _Manager(folder.Path, new SettingsLimitValues { FolderLockTimeout = LimitValue
+            .Of(100) });
         _Set(manager, "g.x", 9);
         using FileStream held = new(folder.Combine(".settings.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 

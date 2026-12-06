@@ -1,17 +1,23 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp;
 
 /// <summary>
 /// Precomputed display texts and protocol constants of SOME/IP and SOME/IP-SD.
 /// <para>
-/// Every table has exactly 256 entries, one per byte value, and every slot is filled (a value without a defined name gets its plain
-/// hex form). A lookup is therefore one array index that cannot go out of range for any <see cref="byte"/> argument; it needs no
-/// hashing, no number formatting and no allocation while a packet is parsed. The price is a one-time cost of a few kilobytes of
-/// strings in the static initializer, paid at the first use and shared by every stack of the process. Rejected alternative: a
+/// Every table has exactly 256 entries, one per byte value, and every slot is filled (a value without a defined name
+/// gets its plain
+/// hex form). A lookup is therefore one array index that cannot go out of range for any <see cref="byte"/> argument; it
+/// needs no
+/// hashing, no number formatting and no allocation while a packet is parsed. The price is a one-time cost of a few
+/// kilobytes of
+/// strings in the static initializer, paid at the first use and shared by every stack of the process. Rejected
+/// alternative: a
 /// <c>switch</c> expression per lookup, which would format the unknown values on every call.
 /// </para>
-/// <para><b>Thread-safety:</b> the tables are written only by the static initializer and never modified afterwards, so they are
+/// <para><b>Thread-safety:</b> the tables are written only by the static initializer and never modified afterwards, so
+/// they are
 /// safe to read from any thread.</para>
 /// </summary>
 internal static class SomeIpTables
@@ -22,23 +28,28 @@ internal static class SomeIpTables
     internal const uint SdMessageId = 0xFFFF_8100;
 
     /// <summary>
-    /// The service id that a service discovery entry uses to mean "any service" in a find request (0xFFFF). Shown as "(ANY)" by
+    /// The service id that a service discovery entry uses to mean "any service" in a find request (0xFFFF). Shown as
+    /// "(ANY)" by
     /// the entry texts.
     /// </summary>
     internal const ushort SdAnyServiceId = 0xFFFF;
 
-    /// <summary>The service id used by service discovery entries for a service that is not the offered one (0xFFFE).</summary>
+    /// <summary>The service id used by service discovery entries for a service that is not the offered one
+    /// (0xFFFE).</summary>
     internal const ushort SdOtherServiceId = 0xFFFE;
 
     /// <summary>
-    /// The most options a service discovery message can reference. An entry addresses an option by an 8-bit index and counts its
-    /// run in 4 bits, so the highest reachable option is index 255 plus a run of 15 minus one, i.e. 271 options. The 272nd option
+    /// The most options a service discovery message can reference. An entry addresses an option by an 8-bit index and
+    /// counts its
+    /// run in 4 bits, so the highest reachable option is index 255 plus a run of 15 minus one, i.e. 271 options. The
+    /// 272nd option
     /// cannot be referenced; it is reported, never dropped silently.
     /// </summary>
     internal const int SdMaxOptions = 271;
 
     /// <summary>
-    /// Segments of a segmented (TP) message start at a multiple of 16 bytes, because the offset field counts 16-byte units. Every
+    /// Segments of a segmented (TP) message start at a multiple of 16 bytes, because the offset field counts 16-byte
+    /// units. Every
     /// segment except the last therefore carries a multiple of 16 payload bytes.
     /// </summary>
     internal const int TpSegmentAlignment = 16;
@@ -60,7 +71,8 @@ internal static class SomeIpTables
 
     private static readonly string[] _BaseTypeTable = _BuildBaseTypeTable();
 
-    /// <summary>The name of one of the five defined base types (request, request without return, notification, response, error), or null.</summary>
+    /// <summary>The name of one of the five defined base types (request, request without return, notification,
+    /// response, error), or null.</summary>
     private static string? _BaseName(byte baseType) => baseType switch
     {
         0x00 => "REQUEST",
@@ -72,8 +84,10 @@ internal static class SomeIpTables
     };
 
     /// <summary>
-    /// Display text of a message type byte: the name with the 0xNN value in parentheses, <c>TP_</c> in front for a segmented
-    /// variant and <c>_ACK</c> behind for an acknowledgement variant ("TP_ERROR (0xA1)", "REQUEST_ACK (0x40)"). A value that is
+    /// Display text of a message type byte: the name with the 0xNN value in parentheses, <c>TP_</c> in front for a
+    /// segmented
+    /// variant and <c>_ACK</c> behind for an acknowledgement variant ("TP_ERROR (0xA1)", "REQUEST_ACK (0x40)"). A value
+    /// that is
     /// not one of the five base types with optional flags is shown as its plain hex form.
     /// </summary>
     /// <param name="messageType">The message type byte.</param>
@@ -81,7 +95,8 @@ internal static class SomeIpTables
     internal static string MessageType(byte messageType) => _MessageTypeTable[messageType];
 
     /// <summary>
-    /// Display text of a base type (the message type with the TP and ACK flags cleared): "REQUEST (0x00)". A byte that is not a
+    /// Display text of a base type (the message type with the TP and ACK flags cleared): "REQUEST (0x00)". A byte that
+    /// is not a
     /// base type is shown as its plain hex form.
     /// </summary>
     /// <param name="baseType">The base type byte.</param>
@@ -89,7 +104,8 @@ internal static class SomeIpTables
     internal static string BaseType(byte baseType) => _BaseTypeTable[baseType];
 
     /// <summary>
-    /// The name of a message type without the value in parentheses ("TP_ERROR"), used where the value is shown elsewhere: the
+    /// The name of a message type without the value in parentheses ("TP_ERROR"), used where the value is shown
+    /// elsewhere: the
     /// summary of the container and the packet list. An unnamed value is shown as its plain hex form.
     /// </summary>
     /// <param name="messageType">The message type byte.</param>
@@ -123,7 +139,8 @@ internal static class SomeIpTables
                 continue;
             }
 
-            // The TP variant puts the prefix in front and the ACK variant the suffix behind the base name; both flags together
+            // The TP variant puts the prefix in front and the ACK variant the suffix behind the base name; both flags
+            // together
             // give "TP_REQUEST_ACK".
             string tp = (value & SomeIpHeader.TpFlag) != 0
                 ? "TP_"
@@ -158,7 +175,8 @@ internal static class SomeIpTables
     private static readonly string[] _ReturnCodeTable = _BuildReturnCodeTable();
 
     /// <summary>
-    /// Display text of a return code: the names 0x00 to 0x0F that the specification defines ("E_OK (0x00)"); every other value is
+    /// Display text of a return code: the names 0x00 to 0x0F that the specification defines ("E_OK (0x00)"); every
+    /// other value is
     /// shown as its plain hex form.
     /// </summary>
     /// <param name="returnCode">The return code byte.</param>
@@ -200,7 +218,8 @@ internal static class SomeIpTables
     private static readonly string[] _SdSummaryTable = _BuildSdSummaryTable();
 
     /// <summary>
-    /// The kind bits of a service discovery message, in the order the summary lists them. A message carries the union of its
+    /// The kind bits of a service discovery message, in the order the summary lists them. A message carries the union
+    /// of its
     /// entries' kinds; one byte holds all seven.
     /// </summary>
     internal static class SdKind
@@ -228,8 +247,10 @@ internal static class SomeIpTables
     }
 
     /// <summary>
-    /// Display text of a service discovery entry type with its value in parentheses ("Offer Service (0x01)"). Time to live zero
-    /// turns an offer into a stop, a subscribe into a stop, and an acknowledgement into a rejection. Any value that is not one of
+    /// Display text of a service discovery entry type with its value in parentheses ("Offer Service (0x01)"). Time to
+    /// live zero
+    /// turns an offer into a stop, a subscribe into a stop, and an acknowledgement into a rejection. Any value that is
+    /// not one of
     /// the four defined entry types is shown as its plain hex form.
     /// </summary>
     /// <param name="entryType">The entry type byte.</param>
@@ -240,7 +261,8 @@ internal static class SomeIpTables
             ? _SdStopEntryTypeTable[entryType]
             : _SdEntryTypeTable[entryType];
 
-    /// <summary>The name of a service discovery entry type without the value ("Stop Offer Service"), for summaries.</summary>
+    /// <summary>The name of a service discovery entry type without the value ("Stop Offer Service"), for
+    /// summaries.</summary>
     /// <param name="entryType">The entry type byte.</param>
     /// <param name="timeToLiveIsZero">Whether the entry's time to live is zero.</param>
     /// <returns>The precomputed text.</returns>
@@ -250,8 +272,10 @@ internal static class SomeIpTables
             : _SdEntryTypeNameTable[entryType];
 
     /// <summary>
-    /// The packet-info text of a service discovery message: "SOME/IP-SD [Find][Offer] (multicast)". The kinds are the union of the
-    /// entries' kinds in a fixed order, so the same set always reads the same. Precomputed for all 128 kind sets and three
+    /// The packet-info text of a service discovery message: "SOME/IP-SD [Find][Offer] (multicast)". The kinds are the
+    /// union of the
+    /// entries' kinds in a fixed order, so the same set always reads the same. Precomputed for all 128 kind sets and
+    /// three
     /// destination labels, because a message is summarized on every parse and the text must not be formatted then.
     /// </summary>
     /// <param name="kinds">The union of <see cref="SdKind"/> bits.</param>
@@ -337,7 +361,8 @@ internal static class SomeIpTables
     private static readonly string[] _L4ProtocolTable = _BuildL4ProtocolTable();
 
     /// <summary>
-    /// Display text of a service discovery option type byte. The upper nibble marks the variant: 0x1 multicast and 0x2 the
+    /// Display text of a service discovery option type byte. The upper nibble marks the variant: 0x1 multicast and 0x2
+    /// the
     /// service discovery endpoint of the IPv4 (0x04) and IPv6 (0x06) endpoint options.
     /// </summary>
     /// <param name="optionType">The option type byte.</param>
@@ -346,7 +371,8 @@ internal static class SomeIpTables
 
     private static readonly string[] _SdOptionTypeNameTable = _BuildSdOptionTypeNameTable();
 
-    /// <summary>The name of a service discovery option type without the value ("IPv4 Endpoint"); an undefined type reads "Option (0xNN)".</summary>
+    /// <summary>The name of a service discovery option type without the value ("IPv4 Endpoint"); an undefined type
+    /// reads "Option (0xNN)".</summary>
     /// <param name="optionType">The option type byte.</param>
     /// <returns>The precomputed text.</returns>
     internal static string SdOptionTypeName(byte optionType) => _SdOptionTypeNameTable[optionType];
@@ -367,7 +393,8 @@ internal static class SomeIpTables
     }
 
     /// <summary>
-    /// Display text of the layer-4 protocol of an endpoint option. The byte is the IANA IP protocol number; only TCP (6) and UDP
+    /// Display text of the layer-4 protocol of an endpoint option. The byte is the IANA IP protocol number; only TCP
+    /// (6) and UDP
     /// (17) are named, every other number is shown in decimal.
     /// </summary>
     /// <param name="protocol">The IP protocol number.</param>
@@ -419,7 +446,8 @@ internal static class SomeIpTables
 
     #region Helpers
 
-    /// <summary>The <c>0xNN</c> form of a byte, with upper-case hex digits like every other hex text of the host.</summary>
+    /// <summary>The <c>0xNN</c> form of a byte, with upper-case hex digits like every other hex text of the
+    /// host.</summary>
     private static string _Hex(byte value) => string.Create(CultureInfo.InvariantCulture, $"0x{value:X2}");
 
     #endregion

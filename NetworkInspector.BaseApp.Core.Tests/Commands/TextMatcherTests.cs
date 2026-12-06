@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
-/// <summary>The shared filter matcher: the four modes, case, absent texts, pattern characters as text in the literal modes, the
-/// limit <c>ui.filterPatternSize</c>, the display bound of the literal modes, refused patterns, and the mode names of agents.</summary>
+/// <summary>The shared filter matcher: the four modes, case, absent texts, pattern characters as text in the literal
+/// modes, the
+/// limit <c>ui.filterPatternSize</c>, the display bound of the literal modes, refused patterns, and the mode names of
+/// agents.</summary>
 internal sealed class TextMatcherTests
 {
     #region Modes
@@ -15,7 +18,8 @@ internal sealed class TextMatcherTests
     [Arguments(TextMatchMode.Pattern)]
     public async Task AnEmptyTextMatchesEveryEntryInEachMode(TextMatchMode mode)
     {
-        bool created = TextMatcher.TryCreate(string.Empty, mode, _DefaultLimit(), out TextMatcher? matcher, out string? problem);
+        bool created = TextMatcher.TryCreate(string.Empty, mode, _DefaultLimit(), out TextMatcher? matcher,
+            out string? problem);
 
         await Assert.That(created).IsTrue();
         await Assert.That(problem).IsNull();
@@ -37,7 +41,8 @@ internal sealed class TextMatcherTests
     [Arguments(TextMatchMode.EndsWith, "5101 is used", "5101", false)]
     [Arguments(TextMatchMode.EndsWith, "error 42", ".*", false)]
     [Arguments(TextMatchMode.EndsWith, "last .*", ".*", true)]
-    public async Task LiteralModesIgnoreCaseOrdinallyAndTreatPatternCharactersAsText(TextMatchMode mode, string value, string text, bool expected)
+    public async Task LiteralModesIgnoreCaseOrdinallyAndTreatPatternCharactersAsText(TextMatchMode mode, string value,
+        string text, bool expected)
     {
         TextMatcher matcher = _Create(text, mode);
 
@@ -85,8 +90,10 @@ internal sealed class TextMatcherTests
     {
         Limit limit = _DefaultLimit();
 
-        bool atLimit = TextMatcher.TryCreate(new string('a', 1_024), TextMatchMode.Pattern, limit, out TextMatcher? matcher, out string? atProblem);
-        bool above = TextMatcher.TryCreate(new string('a', 1_025), TextMatchMode.Pattern, limit, out TextMatcher? none, out string? problem);
+        bool atLimit = TextMatcher.TryCreate(new string('a', 1_024), TextMatchMode.Pattern, limit,
+            out TextMatcher? matcher, out string? atProblem);
+        bool above = TextMatcher.TryCreate(new string('a', 1_025), TextMatchMode.Pattern, limit, out TextMatcher? none,
+            out string? problem);
 
         await Assert.That(atLimit).IsTrue();
         await Assert.That(atProblem).IsNull();
@@ -103,7 +110,8 @@ internal sealed class TextMatcherTests
         Limit limit = TestLimits.Live(BaseAppLimits.UiFilterPatternSize, "16");
 
         bool atLimit = TextMatcher.TryCreate(new string('a', 16), TextMatchMode.Pattern, limit, out _, out _);
-        bool above = TextMatcher.TryCreate(new string('a', 17), TextMatchMode.Pattern, limit, out _, out string? problem);
+        bool above = TextMatcher.TryCreate(new string('a', 17), TextMatchMode.Pattern, limit, out _,
+            out string? problem);
 
         await Assert.That(atLimit).IsTrue();
         await Assert.That(above).IsFalse();
@@ -115,7 +123,8 @@ internal sealed class TextMatcherTests
     {
         Limit limit = TestLimits.Live(BaseAppLimits.UiFilterPatternSize, "off");
 
-        bool created = TextMatcher.TryCreate(new string('a', 4_096), TextMatchMode.Pattern, limit, out TextMatcher? matcher, out string? problem);
+        bool created = TextMatcher.TryCreate(new string('a', 4_096), TextMatchMode.Pattern, limit,
+            out TextMatcher? matcher, out string? problem);
 
         await Assert.That(created).IsTrue();
         await Assert.That(problem).IsNull();
@@ -130,8 +139,10 @@ internal sealed class TextMatcherTests
     {
         Limit limit = TestLimits.Live(BaseAppLimits.UiFilterPatternSize, "16");
 
-        bool atBound = TextMatcher.TryCreate(new string('a', TextMatcher.MaxTextLength), mode, limit, out TextMatcher? matcher, out _);
-        bool above = TextMatcher.TryCreate(new string('a', TextMatcher.MaxTextLength + 1), mode, limit, out _, out string? problem);
+        bool atBound = TextMatcher.TryCreate(new string('a', TextMatcher.MaxTextLength), mode, limit,
+            out TextMatcher? matcher, out _);
+        bool above = TextMatcher.TryCreate(new string('a', TextMatcher.MaxTextLength + 1), mode, limit, out _,
+            out string? problem);
 
         await Assert.That(atBound).IsTrue();
         await Assert.That(matcher!.Mode).IsEqualTo(mode);
@@ -150,7 +161,8 @@ internal sealed class TextMatcherTests
     [Arguments("a{2,1}")]
     public async Task AnInvalidPatternIsNamedWithTheReasonOfTheParser(string text)
     {
-        bool created = TextMatcher.TryCreate(text, TextMatchMode.Pattern, _DefaultLimit(), out TextMatcher? matcher, out string? problem);
+        bool created = TextMatcher.TryCreate(text, TextMatchMode.Pattern, _DefaultLimit(), out TextMatcher? matcher,
+            out string? problem);
 
         await Assert.That(created).IsFalse();
         await Assert.That(matcher).IsNull();
@@ -176,10 +188,14 @@ internal sealed class TextMatcherTests
     {
         Limit limit = _DefaultLimit();
 
-        await Assert.That(() => TextMatcher.TryCreate(null!, TextMatchMode.Contains, limit, out _, out _)).Throws<ArgumentNullException>();
-        await Assert.That(() => TextMatcher.TryCreate("a", TextMatchMode.Contains, null!, out _, out _)).Throws<ArgumentNullException>();
-        await Assert.That(() => TextMatcher.TryCreate("a", (TextMatchMode)4, limit, out _, out _)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => TextMatcher.TryCreate("a", (TextMatchMode)(-1), limit, out _, out _)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => TextMatcher.TryCreate(null!, TextMatchMode.Contains, limit, out _, out _))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => TextMatcher.TryCreate("a", TextMatchMode.Contains, null!, out _, out _))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => TextMatcher.TryCreate("a", (TextMatchMode)4, limit, out _, out _))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => TextMatcher.TryCreate("a", (TextMatchMode)(-1), limit, out _, out _))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     #endregion

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Cache;
 
@@ -54,7 +55,8 @@ internal sealed class GhostSet<TKey> where TKey : notnull
     /// <summary>Creates a ghost set with the specified maximum weight budget.</summary>
     /// <param name="maxWeight">
     /// Maximum tracked weight, or null to disable ghost tracking. Not validated here: the owning cache factories
-    /// reject negative budgets before they reach this type. A budget of 0 behaves like an enabled set that drops everything.
+    /// reject negative budgets before they reach this type. A budget of 0 behaves like an enabled set that drops
+    /// everything.
     /// </param>
     /// <param name="comparer">Optional equality comparer for keys.</param>
     internal GhostSet(int? maxWeight, IEqualityComparer<TKey>? comparer = null)
@@ -68,7 +70,8 @@ internal sealed class GhostSet<TKey> where TKey : notnull
     internal int Count => _Index.Count;
 
     /// <summary>
-    /// Total tracked weight of all ghost entries. Never exceeds the configured maximum weight, so the sum cannot overflow
+    /// Total tracked weight of all ghost entries. Never exceeds the configured maximum weight, so the sum cannot
+    /// overflow
     /// an <see cref="int"/> as long as the budget itself is an <see cref="int"/>.
     /// </summary>
     internal int TotalWeight { get; private set; }
@@ -129,7 +132,8 @@ internal sealed class GhostSet<TKey> where TKey : notnull
         }
 
         // Evict oldest entries until the new entry fits. "TotalWeight > max - weight" is the overflow-safe form of
-        // "TotalWeight + weight > max": weight is in [1, max], so max - weight cannot underflow, while the sum could overflow.
+        // "TotalWeight + weight > max": weight is in [1, max], so max - weight cannot underflow, while the sum could
+        // overflow.
         while (TotalWeight > max - weight && _Order.First is not null)
         {
             LinkedListNode<(TKey Key, int Weight)> oldest = _Order.First;

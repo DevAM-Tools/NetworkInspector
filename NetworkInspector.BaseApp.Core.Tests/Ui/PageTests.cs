@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -9,7 +10,8 @@ public sealed class PageRegistryTests
     /// <param name="id">The id.</param>
     /// <param name="owner">The owner.</param>
     /// <returns>The declaration.</returns>
-    private static PageDeclaration _Page(string id, string owner) => new(id, LocalText.Fixed(id), "file", MenuPlace.Application, 0, false, null, owner);
+    private static PageDeclaration _Page(string id, string owner) => new(id, LocalText.Fixed(id), "file", MenuPlace
+        .Application, 0, false, null, owner);
 
     [Test]
     [Arguments("sample.flask")]
@@ -45,7 +47,8 @@ public sealed class PageRegistryTests
     [Category("Slow")] // Slow by design: composes the whole core once.
     public async Task AboutCannotBeHiddenAndDisabledPageRefuses()
     {
-        // Hiding About is refused with a sentence naming it; licenses is About's alias, so its hide names About as well.
+        // Hiding About is refused with a sentence naming it; licenses is About's alias, so its hide names About as
+        // well.
         PageRegistry pages = new(new UiStateStore(TimeProvider.System));
         ArgumentException? about = Assert.Throws<ArgumentException>(() => pages.Hide(BasePages.AboutId));
         ArgumentException? alias = Assert.Throws<ArgumentException>(() => pages.Hide(BasePages.LicensesId));
@@ -58,7 +61,8 @@ public sealed class PageRegistryTests
         using TempFolder folder = new();
         SampleUi sample = new() { CounterEnabled = false };
         await using CoreComposition core = await sample.OpenAsync(folder.Path);
-        PageListResult list = Expect.NotNull(JsonSerializer.Deserialize<PageListResult>(Expect.NotNull((await core.Commands.Run("ui.pages")).ResultJson),
+        PageListResult list = Expect.NotNull(JsonSerializer.Deserialize<PageListResult>(Expect.NotNull((await core
+            .Commands.Run("ui.pages")).ResultJson),
             BaseJson.Options));
         PageItem counter = list.Pages.Single(static page => page.Id == "counter");
         await Assert.That(counter.Enabled).IsFalse();
@@ -85,7 +89,8 @@ public sealed class PageRegistryTests
         await Assert.That(foreign).IsEqualTo("Page 'gauge' belongs to Test.Plugin; Sample Application cannot remove it.");
         await Assert.That(pages.TryRemove("settings", SampleUi.Owner, out string? baseOwned)).IsFalse();
         await Assert.That(baseOwned).IsEqualTo("Page 'settings' belongs to Base; Sample Application cannot remove it.");
-        await Assert.That(pages.Visible.Select(static page => page.Id)).IsEquivalentTo(before, CollectionOrdering.Matching);
+        await Assert.That(pages.Visible.Select(static page => page.Id)).IsEquivalentTo(before, CollectionOrdering
+            .Matching);
         await Assert.That(changes).IsEqualTo(0);
     }
 
@@ -108,10 +113,12 @@ public sealed class PageRegistryTests
                     PageDeclaration left = snapshot[i - 1];
                     PageDeclaration right = snapshot[i];
                     ordered &= left.Place < right.Place || (left.Place == right.Place
-                        && (left.Order < right.Order || (left.Order == right.Order && string.CompareOrdinal(left.Id, right.Id) < 0)));
+                        && (left.Order < right.Order || (left.Order == right.Order && string.CompareOrdinal(left.Id,
+                            right.Id) < 0)));
                 }
 
-                if (!ordered || snapshot.Select(static page => page.Id).Distinct(StringComparer.Ordinal).Count() != snapshot.Count)
+                if (!ordered || snapshot.Select(static page => page.Id).Distinct(StringComparer.Ordinal).Count()
+                    != snapshot.Count)
                 {
                     _ = Interlocked.Increment(ref broken);
                 }
@@ -220,7 +227,8 @@ public sealed class PageRegistryTests
         TaskCompletionSource returned = new(TaskCreationOptions.RunContinuationsAsynchronously);
         EventHandler onMessage = (_, _) =>
         {
-            if (core.Messages.Read().Any(static entry => entry.Source == "ui" && entry.Text.Contains("The page extra was removed", StringComparison.Ordinal)))
+            if (core.Messages.Read().Any(static entry => entry.Source == "ui" && entry.Text.Contains("The page extra was removed", StringComparison
+                .Ordinal)))
             {
                 _ = returned.TrySetResult();
             }
@@ -230,7 +238,8 @@ public sealed class PageRegistryTests
         await returned.Task.WaitAsync(TimeSpan.FromSeconds(30));
         core.Messages.Changed -= onMessage;
         await Assert.That(core.Pages.OpenPage.Value.Id).IsEqualTo(BasePages.WelcomeId);
-        await Assert.That(core.Messages.Read().Any(static entry => entry.Source == "ui" && entry.Text.Contains("The page extra was removed", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(core.Messages.Read().Any(static entry => entry.Source == "ui" && entry.Text.Contains("The page extra was removed",
+            StringComparison.Ordinal))).IsTrue();
     }
 }
 
@@ -243,19 +252,22 @@ public sealed class PageReturnTests
     {
         using TempFolder folder = new();
         PageDeclaration early = new("early", LocalText.Fixed("Early"), "file", MenuPlace.Application, 0, true, null, SampleUi.Owner);
-        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => builder.Pages.TryAdd(early, out _));
+        await using CoreComposition core = await TestComposition.BuildAsync(folder.Path, builder => builder.Pages
+            .TryAdd(early, out _));
         await Assert.That((await core.Commands.Run("ui.navigate", "{\"page\":\"early\"}", CommandOrigin.Ui)).Ok).IsTrue();
         TaskCompletionSource warned = new(TaskCreationOptions.RunContinuationsAsynchronously);
         core.Messages.Changed += (_, _) =>
         {
-            if (core.Messages.Read().Any(static entry => entry.Type == MessageType.Warning && entry.Text.StartsWith("The page early was removed", StringComparison.Ordinal)))
+            if (core.Messages.Read().Any(static entry => entry.Type == MessageType.Warning && entry.Text.StartsWith("The page early was removed",
+                StringComparison.Ordinal)))
             {
                 _ = warned.TrySetResult();
             }
         };
         await Assert.That(core.Pages.TryRemove("early", SampleUi.Owner, out _)).IsTrue();
         await warned.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        await Assert.That(core.Messages.Read().Any(static entry => entry.Type == MessageType.Info && entry.Source == "ui")).IsFalse();
+        await Assert.That(core.Messages.Read().Any(static entry => entry.Type == MessageType.Info && entry.Source
+            == "ui")).IsFalse();
     }
 }
 
@@ -270,7 +282,8 @@ public sealed class UiCommandTests
         SampleUi sample = new();
         await using CoreComposition core = await sample.BuildAsync(folder.Path);
         JsonCommandAnswer pagesAnswer = await core.Commands.Run("ui.pages", "{}", CommandOrigin.Rest);
-        PageListResult list = Expect.NotNull(JsonSerializer.Deserialize<PageListResult>(Expect.NotNull(pagesAnswer.ResultJson),
+        PageListResult list = Expect.NotNull(JsonSerializer.Deserialize<PageListResult>(Expect.NotNull(pagesAnswer
+            .ResultJson),
             BaseJson.Options));
         await Assert.That(list.Pages.All(static page => page.ReachableBeforeAcceptance)).IsTrue();
         await Assert.That(list.Pages.Select(static page => page.Id)).IsEquivalentTo([BasePages.AboutId]);
@@ -280,11 +293,13 @@ public sealed class UiCommandTests
         // The alias licenses opens About at its licenses part, also before acceptance.
         JsonCommandAnswer licenses = await core.Commands.Run("ui.navigate", "{\"page\":\"licenses\"}", CommandOrigin.Rest);
         await Assert.That(licenses.Ok).IsTrue().Because(licenses.Error?.Message ?? string.Empty);
-        PageRef shown = Expect.NotNull(JsonSerializer.Deserialize<PageRef>(Expect.NotNull(licenses.ResultJson), BaseJson.Options));
+        PageRef shown = Expect.NotNull(JsonSerializer.Deserialize<PageRef>(Expect.NotNull(licenses.ResultJson), BaseJson
+            .Options));
         await Assert.That(shown).IsEqualTo(new PageRef(BasePages.AboutId, "{\"part\":\"licenses\"}"));
         await Assert.That(core.Pages.OpenPage.Value).IsEqualTo(shown);
 
-        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin.Rest);
+        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin
+            .Rest);
         await Assert.That(accepted.IsOk).IsTrue();
         await Assert.That((await core.Commands.Run("ui.navigate", "{\"page\":\"counter\"}", CommandOrigin.Rest)).Ok).IsTrue();
     }
@@ -336,8 +351,10 @@ public sealed class UiCommandTests
         await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path);
         _ = core.Settings.TrySetPending(SettingScopeId.Profile, BaseSettings.Scale, "120 %", out _);
         await Assert.That((await core.Commands.Run("ui.menuCollapsed.set", "{\"value\":false}")).Ok).IsTrue();
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.MenuCollapsed).ValueText).IsEqualTo("false");
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).PendingText).IsEqualTo("120 %");
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.MenuCollapsed).ValueText)
+            .IsEqualTo("false");
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).PendingText).IsEqualTo(
+            "120 %");
     }
 
     [Test]
@@ -346,11 +363,13 @@ public sealed class UiCommandTests
         using TempFolder folder = new();
         await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path);
 
-        UiStateResult state = Expect.NotNull(JsonSerializer.Deserialize<UiStateResult>(Expect.NotNull((await core.Commands.Run("ui.state")).ResultJson),
+        UiStateResult state = Expect.NotNull(JsonSerializer.Deserialize<UiStateResult>(Expect.NotNull((await core
+            .Commands.Run("ui.state")).ResultJson),
             BaseJson.Options));
 
         await Assert.That(state.MenuCollapsed).IsTrue();
-        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.MenuCollapsed).ValueText).IsEqualTo("true");
+        await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.MenuCollapsed).ValueText)
+            .IsEqualTo("true");
     }
 
     [Test]
@@ -361,11 +380,13 @@ public sealed class UiCommandTests
 
         MenuCollapsedResult expanded = Expect.NotNull(JsonSerializer.Deserialize<MenuCollapsedResult>(
             Expect.NotNull((await core.Commands.Run("ui.menuCollapsed.set", "{\"value\":false}")).ResultJson), BaseJson.Options));
-        UiStateResult afterExpand = Expect.NotNull(JsonSerializer.Deserialize<UiStateResult>(Expect.NotNull((await core.Commands.Run("ui.state")).ResultJson),
+        UiStateResult afterExpand = Expect.NotNull(JsonSerializer.Deserialize<UiStateResult>(Expect.NotNull((await core
+            .Commands.Run("ui.state")).ResultJson),
             BaseJson.Options));
         MenuCollapsedResult collapsed = Expect.NotNull(JsonSerializer.Deserialize<MenuCollapsedResult>(
             Expect.NotNull((await core.Commands.Run("ui.menuCollapsed.set", "{\"value\":true}")).ResultJson), BaseJson.Options));
-        UiStateResult afterCollapse = Expect.NotNull(JsonSerializer.Deserialize<UiStateResult>(Expect.NotNull((await core.Commands.Run("ui.state")).ResultJson),
+        UiStateResult afterCollapse = Expect.NotNull(JsonSerializer.Deserialize<UiStateResult>(Expect.NotNull(
+            (await core.Commands.Run("ui.state")).ResultJson),
             BaseJson.Options));
 
         await Assert.That(expanded.MenuCollapsed).IsFalse();
@@ -378,14 +399,16 @@ public sealed class UiCommandTests
     public async Task BasePagesAreInRailOrderEndingWithPluginsSettingsAbout()
     {
         IReadOnlyList<string> ids = [.. BasePages.All.Select(static page => page.Id)];
-        IReadOnlyList<string> byOrder = [.. BasePages.All.OrderBy(static page => page.Order).Select(static page => page.Id)];
+        IReadOnlyList<string> byOrder = [.. BasePages.All.OrderBy(static page => page.Order).Select(static page => page
+            .Id)];
         PageDeclaration about = BasePages.All.Single(static page => page.Id == BasePages.AboutId);
 
         await Assert.That(ids).IsEquivalentTo(["welcome", "messages", "jobs", "commands", "plugins", "settings", "about"], CollectionOrdering.Matching);
         await Assert.That(byOrder).IsEquivalentTo(ids, CollectionOrdering.Matching);
         await Assert.That(ids.TakeLast(3)).IsEquivalentTo(["plugins", "settings", "about"], CollectionOrdering.Matching);
         await Assert.That(BasePages.AllIds).IsEquivalentTo(ids, CollectionOrdering.Matching);
-        await Assert.That(BasePages.All.Where(static page => page.ReachableBeforeAcceptance).Select(static page => page.Id)).IsEquivalentTo(["about"]);
+        await Assert.That(BasePages.All.Where(static page => page.ReachableBeforeAcceptance).Select(static page => page
+            .Id)).IsEquivalentTo(["about"]);
         await Assert.That(about.ParametersType).IsEqualTo(typeof(AboutPageParameters));
     }
 
@@ -394,7 +417,8 @@ public sealed class UiCommandTests
     {
         using TempFolder folder = new();
         await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path);
-        PageListResult list = Expect.NotNull(JsonSerializer.Deserialize<PageListResult>(Expect.NotNull((await core.Commands.Run("ui.pages")).ResultJson),
+        PageListResult list = Expect.NotNull(JsonSerializer.Deserialize<PageListResult>(Expect.NotNull((await core
+            .Commands.Run("ui.pages")).ResultJson),
             BaseJson.Options));
 
         PageRef alias = Expect.NotNull(JsonSerializer.Deserialize<PageRef>(Expect.NotNull(
@@ -408,7 +432,8 @@ public sealed class UiCommandTests
         await Assert.That(alias).IsEqualTo(new PageRef("about", "{\"part\":\"licenses\"}"));
         await Assert.That(part).IsEqualTo(alias).Because("the alias opens exactly what About with the part opens");
         await Assert.That(top.Id).IsEqualTo("about");
-        await Assert.That(JsonSerializer.Deserialize<AboutPageParameters>(top.ParametersJson ?? "{}", BaseJson.Options)?.Part).IsNull();
+        await Assert.That(JsonSerializer.Deserialize<AboutPageParameters>(top.ParametersJson ?? "{}", BaseJson.Options)
+            ?.Part).IsNull();
         await Assert.That(list.Pages.Select(static page => page.Id)).DoesNotContain("licenses");
         await Assert.That(list.Pages.Single(static page => page.Id == "about").Parameters).IsEquivalentTo(["part"]);
     }
@@ -597,11 +622,13 @@ public sealed class PageAvailabilityGuardTests
     public async Task ThrowingAvailabilityMakesThePageNotAvailable()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.ComposeWithAsync(folder.Path, static kinds => kinds.AddBuiltIn<ThrowingContributionsPlugin>());
+        await using CoreComposition core = await TestComposition.ComposeWithAsync(folder.Path, static kinds => kinds
+            .AddBuiltIn<ThrowingContributionsPlugin>());
         await TestComposition.AcceptAndLoadAsync(core);
         PageDeclaration page = core.Pages.Visible.Single(static page => page.Id == "throwing.page");
 
-        // The availability runs bounded in the background: the first read shows the last answer (available) and starts the call;
+        // The availability runs bounded in the background: the first read shows the last answer (available) and starts
+        // the call;
         // its failed answer turns the page off and raises PagesChanged, after which every read shows it.
         TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         core.Pages.PagesChanged += (_, _) => changed.TrySetResult();
@@ -612,7 +639,8 @@ public sealed class PageAvailabilityGuardTests
         await Assert.That(before.Enabled).IsTrue();
         await Assert.That(first.Enabled).IsFalse();
         await Assert.That(first.Reason?.Resolve(core.Texts, "en")).IsEqualTo("The page throwing.page could not check its availability: see the Messages page");
-        await Assert.That(core.Messages.Read().Count(static entry => entry.Type == MessageType.Error && entry.Text.Contains("availability boom", StringComparison.Ordinal)))
+        await Assert.That(core.Messages.Read().Count(static entry => entry.Type == MessageType.Error && entry.Text
+            .Contains("availability boom", StringComparison.Ordinal)))
             .IsEqualTo(1);
     }
 
@@ -620,7 +648,8 @@ public sealed class PageAvailabilityGuardTests
     public async Task DisabledPluginPageShowsTheDisabledReasonAndRaisesPagesChanged()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.ComposeWithAsync(folder.Path, static kinds => kinds.AddBuiltIn<ThrowingContributionsPlugin>());
+        await using CoreComposition core = await TestComposition.ComposeWithAsync(folder.Path, static kinds => kinds
+            .AddBuiltIn<ThrowingContributionsPlugin>());
         await TestComposition.AcceptAndLoadAsync(core);
         int changes = 0;
         core.Pages.PagesChanged += (_, _) => Interlocked.Increment(ref changes);

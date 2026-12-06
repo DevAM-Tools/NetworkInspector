@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests;
 
 /// <summary>The web package README quickstart, run in process.</summary>
 /// <remarks>Sync: NetworkInspector.BaseApp/README.md § Quickstart shows the lines between the two markers below in its
 /// <c>Program.Main</c>, with <c>args</c> in place of <c>arguments</c>; the README's last line runs the application with
-/// <c>RunAsync()</c>, the test runs it with the in-process seams (free port, start notification) and passes the license inventory
+/// <c>RunAsync()</c>, the test runs it with the in-process seams (free port, start notification) and passes the license
+/// inventory
 /// the build embeds in a real application. A change is made in both places together.</remarks>
 [Category("Slow")] // Slow by design: a whole application in process.
 public sealed class ReadmeQuickstartTests
@@ -27,7 +29,8 @@ public sealed class ReadmeQuickstartTests
             typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
         await using BaseApp app = builder.Build();
         TaskCompletionSource<RunningApp> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        HostSeams seams = new(TextWriter.Null, TextWriter.Null, TextReader.Null, new NoBrowser(), TimeProvider.System, OwnsProcess: false,
+        HostSeams seams = new(TextWriter.Null, TextWriter.Null, TextReader.Null, new NoBrowser(), TimeProvider.System,
+            OwnsProcess: false,
             PortOverride: 0, IPAddress.Loopback, running => started.TrySetResult(running));
         Task<int> run = Task.Run(() => app.RunAsync(seams, CancellationToken.None));
         RunningApp running = await started.Task.WaitAsync(TimeSpan.FromSeconds(30));

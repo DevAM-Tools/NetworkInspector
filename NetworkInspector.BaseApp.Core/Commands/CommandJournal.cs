@@ -1,16 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands;
 
 /// <summary>The outcome of a journal replay.</summary>
 /// <param name="Replayed">Lines that ran ok.</param>
 /// <param name="Total">Command lines in the file.</param>
-/// <param name="StoppedAtLine">The line the replay stopped at (0: the file itself), or <see langword="null"/> when every line ran.</param>
+/// <param name="StoppedAtLine">The line the replay stopped at (0: the file itself), or <see langword="null"/> when
+/// every line ran.</param>
 /// <param name="StoppedCommand">The command of that line, clipped to 128 characters, or <see langword="null"/>.</param>
 /// <param name="StoppedError">Why it stopped, or <see langword="null"/>.</param>
-public sealed record ReplayResult(int Replayed, int Total, int? StoppedAtLine, string? StoppedCommand, CommandError? StoppedError)
+public sealed record ReplayResult(int Replayed, int Total, int? StoppedAtLine, string? StoppedCommand,
+    CommandError? StoppedError)
 {
-    /// <summary><c>{Replayed} of {Total} commands replayed</c>, plus <c>, stopped at line {n}: {message}</c> when it stopped.</summary>
+    /// <summary><c>{Replayed} of {Total} commands replayed</c>, plus <c>, stopped at line {n}: {message}</c> when it
+    /// stopped.</summary>
     public string Summary => StoppedError is { } error
         ? Invariant($"{Replayed} of {Total} commands replayed, stopped at line {StoppedAtLine}: {error.Message}")
         : Invariant($"{Replayed} of {Total} commands replayed");
@@ -18,12 +22,15 @@ public sealed record ReplayResult(int Replayed, int Total, int? StoppedAtLine, s
 
 /// <summary>
 /// The command journal: every successful changing command of this process as one JSON line, secrets masked, in files of
-/// <c>commands.journalFileSize</c> of which this process keeps <c>commands.journalFiles</c>; and the replay of such a file through
-/// the pipeline. Thread-safe: any number of writers queue lines; one writer task owns the files; a replay runs on the caller's flow.
+/// <c>commands.journalFileSize</c> of which this process keeps <c>commands.journalFiles</c>; and the replay of such a
+/// file through
+/// the pipeline. Thread-safe: any number of writers queue lines; one writer task owns the files; a replay runs on the
+/// caller's flow.
 /// </summary>
 /// <remarks>
 /// Files: <c>{settings}/journal/journal-{UTC yyyyMMdd-HHmmss}-{process id}.jsonl</c>, continued in <c>….1.jsonl</c>,
-/// <c>….2.jsonl</c>. A line never splits across files. Only files of this process are counted and deleted; the current file never.
+/// <c>….2.jsonl</c>. A line never splits across files. Only files of this process are counted and deleted; the current
+/// file never.
 /// <para>Architecture: docs/architecture.md § BaseApp.Core (journal and replay).</para>
 /// </remarks>
 /// <seealso cref="CommandPipeline"/>
@@ -32,8 +39,10 @@ public sealed class CommandJournal : IAsyncDisposable
 {
     #region State
 
-    /// <summary>Lines that may wait for the writer. Tuning: a burst of 1,024 commands is far above what a person or an agent
-    /// submits between two disk writes; beyond it the submitter waits (back-pressure), because a dropped line breaks a replay.</summary>
+    /// <summary>Lines that may wait for the writer. Tuning: a burst of 1,024 commands is far above what a person or an
+    /// agent
+    /// submits between two disk writes; beyond it the submitter waits (back-pressure), because a dropped line breaks a
+    /// replay.</summary>
     private const int _QueueCapacity = 1_024;
 
     /// <summary>Longest command name a replay result echoes.</summary>
@@ -43,7 +52,8 @@ public sealed class CommandJournal : IAsyncDisposable
     private const int _CountBufferSize = 64 * 1_024;
 
     /// <summary>The queued lines and flush marks; one reader (the writer task).</summary>
-    private readonly Channel<JournalItem> _Items = Channel.CreateBounded<JournalItem>(new BoundedChannelOptions(_QueueCapacity)
+    private readonly Channel<JournalItem> _Items = Channel.CreateBounded<JournalItem>(new BoundedChannelOptions(
+        _QueueCapacity)
     {
         FullMode = BoundedChannelFullMode.Wait,
         SingleReader = true,
@@ -112,7 +122,8 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <param name="messages">Where rotations, deletions, and failures are reported.</param>
     /// <param name="time">The clock.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    internal CommandJournal(string folder, Func<bool> enabled, Limit fileSize, Limit files, Limit lineSize, IMessageSink messages, TimeProvider time)
+    internal CommandJournal(string folder, Func<bool> enabled, Limit fileSize, Limit files, Limit lineSize,
+        IMessageSink messages, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(enabled);
@@ -136,7 +147,8 @@ public sealed class CommandJournal : IAsyncDisposable
         }
     }
 
-    /// <summary>Whether successful changing commands are journaled now: <c>commands.journalEnabled</c> is on and no write failed.</summary>
+    /// <summary>Whether successful changing commands are journaled now: <c>commands.journalEnabled</c> is on and no
+    /// write failed.</summary>
     public bool Enabled => !_Broken && _Enabled();
 
     /// <summary>The path of the open journal file, or <see langword="null"/> before the first line.</summary>
@@ -166,7 +178,8 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <param name="confirm">Whether it ran confirmed (a replay repeats the confirmation).</param>
     /// <param name="parametersJson">The parameters, serialized with secrets masked, never shortened.</param>
     /// <returns>The UTF-8 line.</returns>
-    internal static byte[] FormatLine(DateTimeOffset time, CommandOrigin origin, string? target, string name, bool confirm, ReadOnlySpan<byte> parametersJson)
+    internal static byte[] FormatLine(DateTimeOffset time, CommandOrigin origin, string? target, string name,
+        bool confirm, ReadOnlySpan<byte> parametersJson)
     {
         ArrayBufferWriter<byte> buffer = new(parametersJson.Length + 160);
         using (Utf8JsonWriter writer = new(buffer))
@@ -186,7 +199,8 @@ public sealed class CommandJournal : IAsyncDisposable
         return buffer.WrittenSpan.ToArray();
     }
 
-    /// <summary>Queues one line; waits while the queue is full, so no line is dropped. A line queued after shutdown is not written.</summary>
+    /// <summary>Queues one line; waits while the queue is full, so no line is dropped. A line queued after shutdown is
+    /// not written.</summary>
     /// <param name="line">The line from <see cref="FormatLine"/>.</param>
     /// <returns>A task that completes when the line is queued.</returns>
     internal async ValueTask WriteAsync(byte[] line)
@@ -206,7 +220,8 @@ public sealed class CommandJournal : IAsyncDisposable
         }
     }
 
-    /// <summary>Stops accepting lines, writes the queued ones, and closes the file (shutdown). Later calls return at once.</summary>
+    /// <summary>Stops accepting lines, writes the queued ones, and closes the file (shutdown). Later calls return at
+    /// once.</summary>
     /// <returns>A task that completes when the writer ended.</returns>
     public async ValueTask DisposeAsync()
     {
@@ -231,7 +246,8 @@ public sealed class CommandJournal : IAsyncDisposable
         return false;
     }
 
-    /// <summary>The writer task: writes the lines in queue order, rotates, keeps the file count, and answers flush marks.</summary>
+    /// <summary>The writer task: writes the lines in queue order, rotates, keeps the file count, and answers flush
+    /// marks.</summary>
     /// <returns>A task that ends when the queue is complete.</returns>
     private async Task _WriteLoopAsync()
     {
@@ -253,8 +269,10 @@ public sealed class CommandJournal : IAsyncDisposable
                 }
                 catch (Exception exception)
                 {
-                    // Catch everything: this loop is the only reader of the bounded queue; if it ended, every later submitter would
-                    // wait for a free place forever. Any failure turns the journal off for the run, and the loop keeps draining.
+                    // Catch everything: this loop is the only reader of the bounded queue; if it ended, every later
+                    // submitter would
+                    // wait for a free place forever. Any failure turns the journal off for the run, and the loop keeps
+                    // draining.
                     _Fail(exception);
                 }
 
@@ -312,13 +330,15 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <param name="path">The path; must not exist.</param>
     private void _OpenFile(string path)
     {
-        _Stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 4_096, FileOptions.Asynchronous);
+        _Stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 4_096, FileOptions
+            .Asynchronous);
         _CurrentBytes = 0;
         _CurrentFile = path;
         _OwnFiles.Enqueue(path);
     }
 
-    /// <summary>Closes the current file, continues in the next one, reports the first rotation of the run, and deletes this
+    /// <summary>Closes the current file, continues in the next one, reports the first rotation of the run, and deletes
+    /// this
     /// process's oldest files above <c>commands.journalFiles</c>.</summary>
     /// <returns>A task that completes when the new file is open.</returns>
     private async ValueTask _RotateAsync()
@@ -337,7 +357,8 @@ public sealed class CommandJournal : IAsyncDisposable
                 $"The command journal file {oldName} reached {_FileSize.Definition.Format(LimitValue.Of(oldBytes))}; it continues in {Path.GetFileName(_CurrentFile)}")));
         }
 
-        // Only files of this process count; the current file is the newest, and the ceiling is at least 1, so it is never deleted.
+        // Only files of this process count; the current file is the newest, and the ceiling is at least 1, so it is
+        // never deleted.
         while (_OwnFiles.Count > _Files.Ceiling)
         {
             int count = _OwnFiles.Count;
@@ -378,7 +399,8 @@ public sealed class CommandJournal : IAsyncDisposable
 
     #region Replay
 
-    /// <summary>Replays a journal file: every line runs through the pipeline with origin <see cref="CommandOrigin.Replay"/>, in
+    /// <summary>Replays a journal file: every line runs through the pipeline with origin
+    /// <see cref="CommandOrigin.Replay"/>, in
     /// file order; the first line that is not answered ok stops the replay.</summary>
     /// <param name="path">The journal file, fully qualified.</param>
     /// <param name="cancellationToken">Stops the replay between lines.</param>
@@ -386,14 +408,19 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <exception cref="InvalidOperationException">No pipeline is bound.</exception>
     /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
-    /// <remarks>Security: replay runs every line through the same pipeline: name, origin policy (<c>Replay</c>), license gate,
-    /// strict parameters. Threat: a foreign journal runs commands past the gate or past a command's origin policy. Rejected: a fast
-    /// path that calls the handlers directly. Residual risk: a journal of confirmed destructive commands replays them, which is its
-    /// purpose. A line is never read into one string, and the buffered bytes are bounded by <c>commands.journalLineSize</c>.</remarks>
+    /// <remarks>Security: replay runs every line through the same pipeline: name, origin policy (<c>Replay</c>),
+    /// license gate,
+    /// strict parameters. Threat: a foreign journal runs commands past the gate or past a command's origin policy.
+    /// Rejected: a fast
+    /// path that calls the handlers directly. Residual risk: a journal of confirmed destructive commands replays them,
+    /// which is its
+    /// purpose. A line is never read into one string, and the buffered bytes are bounded by
+    /// <c>commands.journalLineSize</c>.</remarks>
     public ValueTask<ReplayResult> ReplayAsync(string path, CancellationToken cancellationToken) =>
         ReplayAsync(path, CommandOrigins.None, cancellationToken);
 
-    /// <summary>Replays a journal file on behalf of a caller: as <see cref="ReplayAsync(string, CancellationToken)"/>, and a
+    /// <summary>Replays a journal file on behalf of a caller: as <see cref="ReplayAsync(string, CancellationToken)"/>,
+    /// and a
     /// line also stops the replay when its command is denied to the origin that started it.</summary>
     /// <param name="path">The journal file, fully qualified.</param>
     /// <param name="onBehalfOf">The origin of the caller of <c>journal.replay</c>.</param>
@@ -402,7 +429,8 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <exception cref="InvalidOperationException">No pipeline is bound.</exception>
     /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
-    internal async ValueTask<ReplayResult> ReplayAsync(string path, CommandOrigins onBehalfOf, CancellationToken cancellationToken)
+    internal async ValueTask<ReplayResult> ReplayAsync(string path, CommandOrigins onBehalfOf,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
         CommandPipeline pipeline = Volatile.Read(ref _Pipeline) ?? throw new InvalidOperationException("The command journal is not bound to a pipeline.");
@@ -418,7 +446,10 @@ public sealed class CommandJournal : IAsyncDisposable
         {
             total = await _CountLinesAsync(path, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or NotSupportedException
+            or ArgumentException)
         {
             return new ReplayResult(0, 0, 0, null, new CommandError(CommandErrorCode.NotFound,
                 Invariant($"The journal {AgentFileAccess.ClipPath(path)} cannot be read: {AgentFileAccess.ClipPath(exception.Message)}."), "path"));
@@ -428,11 +459,13 @@ public sealed class CommandJournal : IAsyncDisposable
         try
         {
             FileStream stream = _OpenRead(path);
-            await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable disposeStream = stream.ConfigureAwait(false);
+            await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable disposeStream = stream.ConfigureAwait(
+                false);
             PipeReader reader = PipeReader.Create(stream, new StreamPipeReaderOptions(leaveOpen: true));
             try
             {
-                return await _ReplayLinesAsync(reader, new ReplayRun(pipeline, onBehalfOf), total, cancellationToken).ConfigureAwait(false);
+                return await _ReplayLinesAsync(reader, new ReplayRun(pipeline, onBehalfOf), total, cancellationToken)
+                    .ConfigureAwait(false);
             }
             finally
             {
@@ -450,7 +483,8 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <param name="path">The file.</param>
     /// <returns>The stream.</returns>
     private static FileStream _OpenRead(string path) =>
-        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4_096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4_096, FileOptions.Asynchronous | FileOptions
+            .SequentialScan);
 
     /// <summary>Counts the lines that hold more than white space.</summary>
     /// <param name="path">The file.</param>
@@ -459,14 +493,16 @@ public sealed class CommandJournal : IAsyncDisposable
     private static async ValueTask<int> _CountLinesAsync(string path, CancellationToken cancellationToken)
     {
         FileStream stream = _OpenRead(path);
-        await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable disposeStream = stream.ConfigureAwait(false);
+        await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable disposeStream = stream.ConfigureAwait(
+            false);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(_CountBufferSize);
         try
         {
             int total = 0;
             bool content = false;
             int read;
-            while ((read = await stream.ReadAsync(buffer.AsMemory(0, _CountBufferSize), cancellationToken).ConfigureAwait(false)) > 0)
+            while ((read = await stream.ReadAsync(buffer.AsMemory(0, _CountBufferSize), cancellationToken)
+                .ConfigureAwait(false)) > 0)
             {
                 foreach (byte b in buffer.AsSpan(0, read))
                 {
@@ -496,7 +532,8 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <param name="total">The command lines of the file.</param>
     /// <param name="cancellationToken">The token.</param>
     /// <returns>The outcome.</returns>
-    private async ValueTask<ReplayResult> _ReplayLinesAsync(PipeReader reader, ReplayRun run, int total, CancellationToken cancellationToken)
+    private async ValueTask<ReplayResult> _ReplayLinesAsync(PipeReader reader, ReplayRun run, int total,
+        CancellationToken cancellationToken)
     {
         int lineNumber = 0;
         int replayed = 0;
@@ -511,7 +548,8 @@ public sealed class CommandJournal : IAsyncDisposable
                 ReadOnlySequence<byte> line = buffer.Slice(0, end);
                 buffer = buffer.Slice(buffer.GetPosition(1, end));
                 lineNumber++;
-                ReplayResult? stop = await _ReplayLineAsync(line, lineNumber, replayed, total, run, cancellationToken).ConfigureAwait(false);
+                ReplayResult? stop = await _ReplayLineAsync(line, lineNumber, replayed, total, run, cancellationToken)
+                    .ConfigureAwait(false);
                 if (stop is not null)
                 {
                     return stop;
@@ -519,7 +557,8 @@ public sealed class CommandJournal : IAsyncDisposable
 
                 replayed += _IsBlank(line) ? 0 : 1;
 
-                // Invariant: a replay runs the lines that were counted, never more. Replayed lines are journaled, so replaying
+                // Invariant: a replay runs the lines that were counted, never more. Replayed lines are journaled, so
+                // replaying
                 // the file the journal writes to right now would otherwise read its own new lines without end.
                 if (replayed >= total)
                 {
@@ -538,7 +577,8 @@ public sealed class CommandJournal : IAsyncDisposable
                 if (!buffer.IsEmpty)
                 {
                     lineNumber++;
-                    ReplayResult? stop = await _ReplayLineAsync(buffer, lineNumber, replayed, total, run, cancellationToken).ConfigureAwait(false);
+                    ReplayResult? stop = await _ReplayLineAsync(buffer, lineNumber, replayed, total, run,
+                        cancellationToken).ConfigureAwait(false);
                     if (stop is not null)
                     {
                         return stop;
@@ -562,7 +602,8 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <param name="run">The pipeline and the starter's origin.</param>
     /// <param name="cancellationToken">The token.</param>
     /// <returns>The result that stops the replay, or null to go on.</returns>
-    private async ValueTask<ReplayResult?> _ReplayLineAsync(ReadOnlySequence<byte> line, int lineNumber, int replayed, int total,
+    private async ValueTask<ReplayResult?> _ReplayLineAsync(ReadOnlySequence<byte> line, int lineNumber, int replayed,
+        int total,
         ReplayRun run, CancellationToken cancellationToken)
     {
         if (line.Length > _LineSize.Ceiling)
@@ -584,13 +625,15 @@ public sealed class CommandJournal : IAsyncDisposable
         // The journal writes a secret as the mask; running the line would store the mask as the secret and answer ok.
         if (run.Pipeline.HasMaskedSecret(name, parameters, out string? member))
         {
-            return new ReplayResult(replayed, total, lineNumber, _Clip(name), new CommandError(CommandErrorCode.InvalidState,
+            return new ReplayResult(replayed, total, lineNumber, _Clip(name), new CommandError(CommandErrorCode
+                .InvalidState,
                 Invariant($"Line {lineNumber} holds the masked secret {member} of {_Clip(name)}; run that command again by hand."), "path"));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         CommandCallOptions options = new(target, false, confirm);
-        JsonCommandAnswer answer = await run.Pipeline.RunJsonAsync(name, parameters, CommandOrigin.Replay, run.OnBehalfOf, options, cancellationToken)
+        JsonCommandAnswer answer = await run.Pipeline.RunJsonAsync(name, parameters, CommandOrigin.Replay, run
+            .OnBehalfOf, options, cancellationToken)
             .ConfigureAwait(false);
         return answer.Ok
             ? null
@@ -631,8 +674,10 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <param name="target">The target text, or null.</param>
     /// <param name="confirm">Whether the command ran confirmed.</param>
     /// <param name="parameters">The parameters object as UTF-8.</param>
-    /// <returns><see langword="false"/> when the line is not one JSON object with a string <c>name</c> and an object <c>parameters</c>.</returns>
-    private static bool _TryParse(ReadOnlySequence<byte> line, [NotNullWhen(true)] out string? name, out string? target, out bool confirm,
+    /// <returns><see langword="false"/> when the line is not one JSON object with a string <c>name</c> and an object
+    /// <c>parameters</c>.</returns>
+    private static bool _TryParse(ReadOnlySequence<byte> line, [NotNullWhen(true)] out string? name, out string? target,
+        out bool confirm,
         [NotNullWhen(true)] out byte[]? parameters)
     {
         name = null;
@@ -656,7 +701,8 @@ public sealed class CommandJournal : IAsyncDisposable
             }
 
             // The object must close, and nothing may follow it (the final read throws on trailing content).
-            return reader.TokenType == JsonTokenType.EndObject && !reader.Read() && name is not null && parameters is not null;
+            return reader.TokenType == JsonTokenType.EndObject && !reader.Read() && name is not null
+                && parameters is not null;
         }
         catch (JsonException)
         {
@@ -672,7 +718,8 @@ public sealed class CommandJournal : IAsyncDisposable
     /// <param name="confirm">The confirmation.</param>
     /// <param name="parameters">The parameters.</param>
     /// <returns><see langword="false"/> when a known member has the wrong kind.</returns>
-    private static bool _TryReadMember(ref Utf8JsonReader reader, ReadOnlySequence<byte> line, ref string? name, ref string? target, ref bool confirm,
+    private static bool _TryReadMember(ref Utf8JsonReader reader, ReadOnlySequence<byte> line, ref string? name,
+        ref string? target, ref bool confirm,
         ref byte[]? parameters)
     {
         if (reader.ValueTextEquals("name"u8))

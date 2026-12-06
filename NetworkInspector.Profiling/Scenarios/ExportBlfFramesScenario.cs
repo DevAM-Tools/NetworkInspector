@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Profiling.Scenarios;
 /// Hands the export-mix frames to the BLF exporter without parsing — the frame exporter whose container compression the
 /// rework moves to a writer thread.
 /// <para>
-/// <b>Hot path:</b> <see cref="Exporters.Blf.BlfExporter"/> object encoding, container fill, and compression on the caller thread today.
+/// <b>Hot path:</b> <see cref="Exporters.Blf.BlfExporter"/> object encoding, container fill, and compression on the
+/// caller thread today.
 /// </para>
 /// </summary>
 [SuppressMessage("Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Instantiated via reflection in ScenarioDiscovery.Discover.")]

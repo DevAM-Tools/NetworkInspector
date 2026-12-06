@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CloseImpactLine = NetworkInspector.BaseApp.Core.Status.CloseImpactLine;
 
 namespace Sample.Application.TestPlugins;
 
-/// <summary>A passive test plugin with a close line whose provider throws once <c>testplugins.throwingclose.arm</c> ran: the close
+/// <summary>A passive test plugin with a close line whose provider throws once <c>testplugins.throwingclose.arm</c>
+/// ran: the close
 /// question and <c>app.exit</c> must leave the line out with one Error and keep every other line.</summary>
-/// <remarks>Unarmed, the provider answers no line, so the other tests that load this assembly see nothing of it in the close question.
-/// Thread safety: the armed flag is written once by the command and read by the close-impact reads on pool threads; one plugin
+/// <remarks>Unarmed, the provider answers no line, so the other tests that load this assembly see nothing of it in the
+/// close question.
+/// Thread safety: the armed flag is written once by the command and read by the close-impact reads on pool threads; one
+/// plugin
 /// instance per run, so the flag is the instance's own (a volatile field).</remarks>
 [PluginEntry("testplugins.throwingclose", "Throwing Close Plugin", "A close line whose provider throws after it is armed.")]
 public sealed class ThrowingClosePlugin : ISamplePlugin

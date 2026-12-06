@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -17,12 +18,14 @@ internal sealed class CommandJournalTests
     private static readonly CommandDefinition<NoParameters, Done> _ReplayDenied = new("test.replay.denied", "Is not replayed.", CommandKind.Change,
         deniedOrigins: CommandOrigins.Replay, deniedHint: "the application window");
 
-    /// <summary>A pipeline with the base fixture commands, the base command families, and the two journal fixtures.</summary>
+    /// <summary>A pipeline with the base fixture commands, the base command families, and the two journal
+    /// fixtures.</summary>
     /// <param name="harness">The harness.</param>
     /// <param name="commands">The fixture commands.</param>
     /// <param name="deniedRuns">Counts the runs of <c>test.replay.denied</c>.</param>
     /// <returns>The pipeline.</returns>
-    private static CommandPipeline _Pipeline(CoreHarness harness, TestCommands commands, StrongBox<int>? deniedRuns = null)
+    private static CommandPipeline _Pipeline(CoreHarness harness, TestCommands commands, StrongBox<int>? deniedRuns =
+        null)
     {
         commands.RegisterBase(harness.Commands);
         harness.RegisterBaseCommands();
@@ -45,8 +48,10 @@ internal sealed class CommandJournalTests
     /// <param name="json">The parameters.</param>
     /// <param name="options">The options, or the default.</param>
     /// <returns>The answer.</returns>
-    private static ValueTask<JsonCommandAnswer> _Run(CommandPipeline pipeline, string name, string json = "{}", CommandCallOptions? options = null) =>
-        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), CommandOrigin.Mcp, options ?? _Default, CancellationToken.None);
+    private static ValueTask<JsonCommandAnswer> _Run(CommandPipeline pipeline, string name, string json = "{}",
+        CommandCallOptions? options = null) =>
+        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), CommandOrigin.Mcp, options ?? _Default,
+            CancellationToken.None);
 
     /// <summary>Writes a journal file of the given lines into the harness folder.</summary>
     /// <param name="harness">The harness.</param>
@@ -98,7 +103,8 @@ internal sealed class CommandJournalTests
     /// <summary>The journal files of the harness, sorted by name.</summary>
     /// <param name="harness">The harness.</param>
     /// <returns>The paths.</returns>
-    private static string[] _Files(CoreHarness harness) => [.. Directory.GetFiles(harness.JournalFolder, "*.jsonl").Order(StringComparer.Ordinal)];
+    private static string[] _Files(CoreHarness harness) => [.. Directory.GetFiles(harness.JournalFolder, "*.jsonl").Order(
+        StringComparer.Ordinal)];
 
     /// <summary>The messages of one type and source.</summary>
     /// <param name="harness">The harness.</param>
@@ -127,7 +133,8 @@ internal sealed class CommandJournalTests
         string journal = _ReadShared(Expect.NotNull(harness.Journal.CurrentFile));
         await Assert.That(journal).Contains("\"parameters\":{\"user\":\"ann\",\"password\":\"***\"}");
         await Assert.That(journal).DoesNotContain("Hunter2!x");
-        await Assert.That(pipeline.Log.Read().Any(static item => item.ParametersJson.Contains("Hunter2!x", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(pipeline.Log.Read().Any(static item => item.ParametersJson.Contains("Hunter2!x", StringComparison
+            .Ordinal))).IsFalse();
     }
 
     [Test, Property("Card", "TEST-CMD-LIMIT-JOURNAL-BYTES")]
@@ -223,7 +230,8 @@ internal sealed class CommandJournalTests
         await using CoreHarness fresh = new();
         TestCommands commands = new();
         CommandPipeline pipeline = _Pipeline(fresh, commands);
-        CommandResult<ReplayResult> result = await pipeline.RunAsync(JournalCommands.Replay, new JournalReplayParameters(path), CommandOrigin.Mcp,
+        CommandResult<ReplayResult> result = await pipeline.RunAsync(JournalCommands.Replay,
+            new JournalReplayParameters(path), CommandOrigin.Mcp,
             _Default, CancellationToken.None);
 
         await Assert.That(result.IsOk).IsTrue();
@@ -326,7 +334,8 @@ internal sealed class CommandJournalTests
         await harness.Journal.FlushAsync();
 
         await Assert.That(whileOff).IsNull();
-        string[] lines = _ReadShared(Expect.NotNull(harness.Journal.CurrentFile)).Split((char)0x0A, StringSplitOptions.RemoveEmptyEntries);
+        string[] lines = _ReadShared(Expect.NotNull(harness.Journal.CurrentFile)).Split((char)0x0A, StringSplitOptions
+            .RemoveEmptyEntries);
         await Assert.That(lines.Length).IsEqualTo(2);
         await Assert.That(lines[0]).Contains("\"origin\":\"mcp\",\"target\":null,\"name\":\"sample.counter.add\",\"confirm\":false,\"parameters\":{\"amount\":2}}");
         await Assert.That(lines[1]).Contains("\"origin\":\"replay\",\"target\":null,\"name\":\"sample.counter.add\",\"confirm\":false,\"parameters\":{\"amount\":3}}");
@@ -391,8 +400,10 @@ internal sealed class CommandJournalTests
         string path = _JournalFile(harness, "{\"name\":\"test.agent.denied\",\"parameters\":{}}");
         JournalReplayParameters replay = new(path);
 
-        CommandResult<ReplayResult> byAgent = await pipeline.RunAsync(JournalCommands.Replay, replay, CommandOrigin.Mcp, _Default, CancellationToken.None);
-        CommandResult<ReplayResult> byPerson = await pipeline.RunAsync(JournalCommands.Replay, replay, CommandOrigin.Ui, _Default, CancellationToken.None);
+        CommandResult<ReplayResult> byAgent = await pipeline.RunAsync(JournalCommands.Replay, replay, CommandOrigin.Mcp,
+            _Default, CancellationToken.None);
+        CommandResult<ReplayResult> byPerson = await pipeline.RunAsync(JournalCommands.Replay, replay, CommandOrigin.Ui,
+            _Default, CancellationToken.None);
 
         await Assert.That(byAgent.Value!.StoppedError).IsEqualTo(new CommandError(CommandErrorCode.NotAllowed,
             "test.agent.denied is not allowed in a replay started from Mcp; use the application window."));
@@ -438,7 +449,8 @@ internal sealed class CommandJournalTests
         CommandPipeline pipeline = _Pipeline(harness, new());
         string path = Path.Combine(harness.Folder, "missing.jsonl");
 
-        CommandResult<ReplayResult> result = await pipeline.RunAsync(JournalCommands.Replay, new JournalReplayParameters(path), CommandOrigin.Mcp,
+        CommandResult<ReplayResult> result = await pipeline.RunAsync(JournalCommands.Replay,
+            new JournalReplayParameters(path), CommandOrigin.Mcp,
             _Default, CancellationToken.None);
 
         await Assert.That(result.IsOk).IsTrue();
@@ -474,7 +486,8 @@ internal sealed class CommandJournalTests
             "{\"name\":\"sample.counter.add\",\"target\":null,\"confirm\":false,\"parameters\":{\"amount\":5}}");
 
         // journal.replay runs on its own queue; its lines run on queue app and would be refused if the replay held it.
-        JsonCommandAnswer answer = await _Run(pipeline, "journal.replay", JsonSerializer.Serialize(new { path })).AsTask().WaitAsync(TimeSpan.FromSeconds(30));
+        JsonCommandAnswer answer = await _Run(pipeline, "journal.replay", JsonSerializer.Serialize(new { path })).AsTask().WaitAsync(
+            TimeSpan.FromSeconds(30));
 
         await Assert.That(answer.ResultJson).Contains("\"replayed\":2,\"total\":2");
         await Assert.That(commands.Counter).IsEqualTo(9);
@@ -501,9 +514,11 @@ internal sealed class CommandJournalTests
             ]);
         await TestComposition.AcceptAndLoadAsync(core);
 
-        foreach (CommandOrigin origin in (CommandOrigin[])[CommandOrigin.Rest, CommandOrigin.Mcp, CommandOrigin.Cli, CommandOrigin.Replay])
+        foreach (CommandOrigin origin in (CommandOrigin[])[CommandOrigin.Rest, CommandOrigin.Mcp, CommandOrigin.Cli,
+            CommandOrigin.Replay])
         {
-            CommandResult<ReplayResult> denied = await core.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(outsideFile), origin,
+            CommandResult<ReplayResult> denied = await core.Commands.RunAsync(JournalCommands.Replay,
+                new JournalReplayParameters(outsideFile), origin,
                 _Default, CancellationToken.None);
             await Assert.That(denied.IsOk).IsFalse().Because(origin.ToString());
             await Assert.That(denied.Error.Code).IsEqualTo(CommandErrorCode.NotAllowed);
@@ -511,12 +526,15 @@ internal sealed class CommandJournalTests
             await Assert.That(denied.Error.Message).Contains("access.agentReadFolders");
         }
 
-        CommandResult<ReplayResult> allowedCall = await core.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(allowedFile),
+        CommandResult<ReplayResult> allowedCall = await core.Commands.RunAsync(JournalCommands.Replay,
+            new JournalReplayParameters(allowedFile),
             CommandOrigin.Mcp, _Default, CancellationToken.None);
-        CommandResult<ReplayResult> uiCall = await core.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(outsideFile),
+        CommandResult<ReplayResult> uiCall = await core.Commands.RunAsync(JournalCommands.Replay,
+            new JournalReplayParameters(outsideFile),
             CommandOrigin.Ui, _Default, CancellationToken.None);
         string tooLong = Path.Combine(allowed, new string('a', 4_100) + ".jsonl");
-        CommandResult<ReplayResult> overLimit = await core.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(tooLong),
+        CommandResult<ReplayResult> overLimit = await core.Commands.RunAsync(JournalCommands.Replay,
+            new JournalReplayParameters(tooLong),
             CommandOrigin.Ui, _Default, CancellationToken.None);
         string longMissing = Path.Combine(allowed, new string('b', 1_200) + ".jsonl");
         ReplayResult missingDirect = await core.Commands.Journal.ReplayAsync(longMissing, CancellationToken.None);

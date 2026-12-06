@@ -1,21 +1,29 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
 /// <summary>
-/// A list that scales to 64-bit row counts: own scrolling with a server-owned position, a local shift in the browser acknowledged by
+/// A list that scales to 64-bit row counts: own scrolling with a server-owned position, a local shift in the browser
+/// acknowledged by
 /// a sequence number, a scroll bar, placeholders and failed rows with Retry, bounded parallel reads with read-ahead
-/// (<c>ui.listReadsParallel</c>), growth with follow and keep, a replace that keeps the selected items, 64-bit range selection by
-/// click, tap, and keys, shown row numbers with go-to where the owner asks (<see cref="ShowRowNumbers"/>), copy bounded by
+/// (<c>ui.listReadsParallel</c>), growth with follow and keep, a replace that keeps the selected items, 64-bit range
+/// selection by
+/// click, tap, and keys, shown row numbers with go-to where the owner asks (<see cref="ShowRowNumbers"/>), copy bounded
+/// by
 /// <c>ui.copyRows</c>, the row menu (base Copy plus the owner's entries), and row tooltips computed when they show
 /// (<see cref="RowTooltip"/>).
 /// </summary>
 /// <typeparam name="TItem">The row type.</typeparam>
 /// <remarks>
-/// Thread safety: the component, its controller, layout, and cache run on the circuit's synchronization context only (no shared
-/// mutation). The one cross-thread entry is <see cref="RowSource{TItem}.Changed"/>, raised on a pool thread: the latest notice is
-/// merged into a <see cref="PendingChange"/> and one <see cref="ComponentBase.InvokeAsync(Action)"/> applies it on the circuit.
-/// Row indexes cross into JavaScript only as decimal strings in attributes, never as JS numbers (precision ends at 2^53).
+/// Thread safety: the component, its controller, layout, and cache run on the circuit's synchronization context only
+/// (no shared
+/// mutation). The one cross-thread entry is <see cref="RowSource{TItem}.Changed"/>, raised on a pool thread: the latest
+/// notice is
+/// merged into a <see cref="PendingChange"/> and one <see cref="ComponentBase.InvokeAsync(Action)"/> applies it on the
+/// circuit.
+/// Row indexes cross into JavaScript only as decimal strings in attributes, never as JS numbers (precision ends at
+/// 2^53).
 /// Render mode: interactive server; the prerender pass renders the frame and placeholder rows; the module, the notice
 /// subscription, and the first read start after the first interactive render.
 /// </remarks>
@@ -37,7 +45,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     /// <summary>The largest initial capacity of the copy text (1 MiB characters); it grows as needed.</summary>
     private const int _CopyInitialMax = 1 << 20;
 
-    /// <summary>The id of the list root, unique in the process across item types (the row ids derive from it).</summary>
+    /// <summary>The id of the list root, unique in the process across item types (the row ids derive from
+    /// it).</summary>
     private readonly string _ListId = ListIds.Next();
 
     /// <summary>The merged source notice handed to the circuit.</summary>
@@ -99,22 +108,30 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     [Parameter]
     public RenderFragment<TItem>? RowTemplate { get; set; }
 
-    /// <summary>The <see cref="ListColumn{TItem}"/> declarations; with columns the list renders a header, cells, and cards where
+    /// <summary>The <see cref="ListColumn{TItem}"/> declarations; with columns the list renders a header, cells, and
+    /// cards where
     /// the columns do not fit.</summary>
     [Parameter]
     public RenderFragment? Columns { get; set; }
 
-    /// <summary>An owner's heading row for a list without <see cref="Columns"/>: rendered inside the grid element as its first
-    /// rowgroup, above the scrolling view, so it never scrolls and its <c>role="columnheader"</c> cells reach assistive technology
-    /// with the rows; null for none. The fragment draws one element with <c>role="row"</c>; the owner's stylesheet decides when it
-    /// shows (<see cref="EntryList{TItem}"/> shows its table form's heading row there). Ignored when the list has columns, which
+    /// <summary>An owner's heading row for a list without <see cref="Columns"/>: rendered inside the grid element as
+    /// its first
+    /// rowgroup, above the scrolling view, so it never scrolls and its <c>role="columnheader"</c> cells reach assistive
+    /// technology
+    /// with the rows; null for none. The fragment draws one element with <c>role="row"</c>; the owner's stylesheet
+    /// decides when it
+    /// shows (<see cref="EntryList{TItem}"/> shows its table form's heading row there). Ignored when the list has
+    /// columns, which
     /// render their own header.</summary>
-    /// <remarks>A press on it neither selects nor scrolls (the module skips <c>.ni-list-head</c>). Sync: VirtualList.razor
-    /// (ni-list-headslot), Styles/lists.css (.ni-list-headslot), VirtualList.razor.js (the pointer guard on .ni-list-head).</remarks>
+    /// <remarks>
+    /// A press on it neither selects nor scrolls (the module skips <c>.ni-list-head</c>). Sync: VirtualList.razor
+    /// (ni-list-headslot), Styles/lists.css (.ni-list-headslot), VirtualList.razor.js (the pointer guard on
+    /// .ni-list-head).</remarks>
     [Parameter]
     public RenderFragment? Head { get; set; }
 
-    /// <summary>Raised when a person asks to sort by a sortable column; the owner sorts its source and sets the column's
+    /// <summary>Raised when a person asks to sort by a sortable column; the owner sorts its source and sets the
+    /// column's
     /// <see cref="ListColumn{TItem}.Sort"/>.</summary>
     [Parameter]
     public EventCallback<ListSortRequest> SortRequested { get; set; }
@@ -135,17 +152,22 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     [Parameter]
     public Func<TItem, IReadOnlyList<ContextMenuEntry>>? ContextMenu { get; set; }
 
-    /// <summary>Raised on Enter or a double click on a row: Enter pressed on the focused list with a keyboard row, or a double click
-    /// on a row (its first click picked it), after the selection was reported; the owner opens that row (for example its details).
+    /// <summary>Raised on Enter or a double click on a row: Enter pressed on the focused list with a keyboard row, or a
+    /// double click
+    /// on a row (its first click picked it), after the selection was reported; the owner opens that row (for example
+    /// its details).
     /// Without a handler the list leaves Enter and the double click alone.</summary>
     /// <remarks>Sync: the <c>dblclick</c> listener of VirtualList.razor.js (a double click is sent as Enter).</remarks>
     [Parameter]
     public EventCallback<ListSelection> OnEnter { get; set; }
 
-    /// <summary>The tooltip of a row, computed when the pointer rests on the row (or keys move the active row of the focused list);
+    /// <summary>The tooltip of a row, computed when the pointer rests on the row (or keys move the active row of the
+    /// focused list);
     /// null or empty shows none. Null (the default) gives rows no tooltip of their own.</summary>
-    /// <remarks>Perf: one attribute on the list root (<c>data-tip-rows</c>), nothing per row; the function runs only for a row that
-    /// is read, at the moment its tooltip shows. A throwing function shows no tooltip and writes one Error per list. A cut cell
+    /// <remarks>Perf: one attribute on the list root (<c>data-tip-rows</c>), nothing per row; the function runs only
+    /// for a row that
+    /// is read, at the moment its tooltip shows. A throwing function shows no tooltip and writes one Error per list. A
+    /// cut cell
     /// under the pointer shows its own full text instead. Sync: README § Lists (RowTooltip).</remarks>
     [Parameter]
     public Func<TItem, string?>? RowTooltip { get; set; }
@@ -154,20 +176,28 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     [Parameter]
     public string AccessibleName { get; set; } = string.Empty;
 
-    /// <summary>Whether each row shows its 1-based number and the bar offers the go-to-row input; false (the default) shows neither.
+    /// <summary>Whether each row shows its 1-based number and the bar offers the go-to-row input; false (the default)
+    /// shows neither.
     /// A row number to go to is usable only where the rows show their numbers, so the two come together.</summary>
-    /// <remarks>True: a leading cell per row (<c>.ni-list-number</c>, the number in digit groups, placeholders and failed rows
+    /// <remarks>True: a leading cell per row (<c>.ni-list-number</c>, the number in digit groups, placeholders and
+    /// failed rows
     /// included), a header cell <c>#</c> where the columns show as a table, both as wide as the widest number
-    /// (<c>--list-number-width</c> on the root, that many <c>ch</c>, set from the count on every render, so the column widens as the list grows), and the
+    /// (<c>--list-number-width</c> on the root, that many <c>ch</c>, set from the count on every render, so the column
+    /// widens as the list grows), and the
     /// go-to input with its range help in the bar. False: the bar keeps the selected count and the sort choice. An
-    /// <see cref="EntryList{TItem}"/> never shows them. Sync: README § Lists (ShowRowNumbers), Styles/lists.css (.ni-list-number).</remarks>
+    /// <see cref="EntryList{TItem}"/> never shows them.
+    /// Sync: README § Lists (ShowRowNumbers), Styles/lists.css (.ni-list-number).
+    /// </remarks>
     [Parameter]
     public bool ShowRowNumbers { get; set; }
 
-    /// <summary>Whether the row menu starts with the header line <c>Row {n}</c> that names the row it is about; true (the default)
-    /// keeps it. False leaves the menu without a header: for a list whose rows are things a person names by their text (an
+    /// <summary>Whether the row menu starts with the header line <c>Row {n}</c> that names the row it is about; true
+    /// (the default)
+    /// keeps it. False leaves the menu without a header: for a list whose rows are things a person names by their text
+    /// (an
     /// <see cref="EntryList{TItem}"/> passes false), a row number names nothing the person sees on the page.</summary>
-    /// <remarks>Only the header line goes; Copy and the owner's entries stay the same. Sync: README § Context menus and § Lists
+    /// <remarks>
+    /// Only the header line goes; Copy and the owner's entries stay the same. Sync: README § Context menus and § Lists
     /// (NumberRowsInMenu).</remarks>
     /// <example><code>
     /// &lt;VirtualList TItem="Job" Source="_Jobs" AccessibleName="Jobs" NumberRowsInMenu="false" … /&gt;
@@ -203,13 +233,16 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     [Inject]
     private ILoggerFactory _Loggers { get; set; } = null!;
 
-    /// <summary>The run's web registrations: <see cref="WebRegistrations.ListProbes"/> decides the probe output.</summary>
+    /// <summary>The run's web registrations: <see cref="WebRegistrations.ListProbes"/> decides the probe
+    /// output.</summary>
     [Inject]
     private WebRegistrations _Web { get; set; } = null!;
 
-    /// <summary>The <c>data-probes</c> attribute of the list root: <c>true</c> when the run turned the probes on, else not rendered,
+    /// <summary>The <c>data-probes</c> attribute of the list root: <c>true</c> when the run turned the probes on, else
+    /// not rendered,
     /// so the module writes no <c>data-pending</c> and dispatches no <c>ni-list-ack</c>.</summary>
-    /// <remarks>Perf: with the probes off, each module pass saves one attribute write and each answered call one event.</remarks>
+    /// <remarks>Perf: with the probes off, each module pass saves one attribute write and each answered call one
+    /// event.</remarks>
     private string? _ProbesFlag => _Web.ListProbes
         ? "true"
         : null;
@@ -246,7 +279,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         await _Cancel.CancelAsync().ConfigureAwait(true);
         _Controller?.Dispose();
 
-        // The module's dispose before the bridge reference: no call can arrive on a disposed reference (each in its own try).
+        // The module's dispose before the bridge reference: no call can arrive on a disposed reference (each in its own
+        // try).
         await _TryAsync(_Handle, static handle => handle.InvokeVoidAsync("dispose")).ConfigureAwait(true);
         await _TryAsync(_Handle, static handle => handle.DisposeAsync()).ConfigureAwait(true);
         await _TryAsync(_Module, static module => module.DisposeAsync()).ConfigureAwait(true);
@@ -270,7 +304,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
             _Source = Source;
             _Heights = Heights;
             Limit reads = _LimitOf(BaseAppLimits.UiListReadsParallel);
-            _Controller = new ListController<TItem>(Source, Heights, reads, _OnReadCompleted, _Loggers.CreateLogger(ListLog.Category));
+            _Controller = new ListController<TItem>(Source, Heights, reads, _OnReadCompleted, _Loggers.CreateLogger(
+                ListLog.Category));
             _ColumnSet.Changed += _OnColumnsChanged;
             return;
         }
@@ -312,9 +347,12 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
             }
 
             _Bridge = DotNetObjectReference.Create(new ListBridge(this));
-            _Handle = await _Module.InvokeAsync<IJSObjectReference>("observe", _Cancel.Token, _Root, _Bridge).ConfigureAwait(true);
+            _Handle = await _Module.InvokeAsync<IJSObjectReference>("observe", _Cancel.Token, _Root, _Bridge).ConfigureAwait(
+                true);
         }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or OperationCanceledException)
+        catch (Exception exception) when (exception is JSDisconnectedException
+            or TaskCanceledException
+            or OperationCanceledException)
         {
             // The window closed during the start: nothing to observe.
             return;
@@ -363,7 +401,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         await _AfterAsync(_Controller.ResizeColumn(sequence, column, widthPx)).ConfigureAwait(true);
 
     /// <inheritdoc/>
-    /// <remarks>The row text is untrusted browser input and goes through <see cref="ListInput.TryReadRow"/>; a row that is not read
+    /// <remarks>The row text is untrusted browser input and goes through <see cref="ListInput.TryReadRow"/>; a row that
+    /// is not read
     /// answers null (no read starts for a tooltip). <see cref="RowTooltip"/> is owner code: everything it throws except
     /// <see cref="OutOfMemoryException"/> becomes no tooltip and, the first time, one Error naming the list.</remarks>
     string? IListInput.RowTip(string? row)
@@ -428,7 +467,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         {
             if (_ColumnSet.FactsAt(i).Sortable && string.Equals(_ColumnSet.FactsAt(i).Id, id, StringComparison.Ordinal))
             {
-                await SortRequested.InvokeAsync(new ListSortRequest(id, ListSortDirection.Ascending)).ConfigureAwait(true);
+                await SortRequested.InvokeAsync(new ListSortRequest(id, ListSortDirection.Ascending)).ConfigureAwait(
+                    true);
                 return;
             }
         }
@@ -479,7 +519,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         }
     }
 
-    /// <summary>The <c>aria-sort</c> of a header: the owner's direction for a sortable column, absent otherwise.</summary>
+    /// <summary>The <c>aria-sort</c> of a header: the owner's direction for a sortable column, absent
+    /// otherwise.</summary>
     /// <param name="index">The column index.</param>
     /// <returns>The value or null.</returns>
     private string? _AriaSort(int index)
@@ -510,12 +551,14 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     /// <returns>The text.</returns>
     internal string WidthPx(int index) => Invariant($"{_WidthRem(index) * _Controller.RemPx:F0}");
 
-    /// <summary>The minimum width of a column in px as invariant text without decimals (<c>aria-valuemin</c>).</summary>
+    /// <summary>The minimum width of a column in px as invariant text without decimals
+    /// (<c>aria-valuemin</c>).</summary>
     /// <param name="index">The column index.</param>
     /// <returns>The text.</returns>
     internal string MinPx(int index) => Invariant($"{_MinRem(index) * _Controller.RemPx:F0}");
 
-    /// <summary>A column's width in rem now; the declared width while the controller has not taken the columns yet.</summary>
+    /// <summary>A column's width in rem now; the declared width while the controller has not taken the columns
+    /// yet.</summary>
     /// <param name="index">The column index.</param>
     /// <returns>The width.</returns>
     private double _WidthRem(int index) => index < _Controller.ColumnWidthsRem.Length
@@ -527,9 +570,13 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     /// <returns>The minimum.</returns>
     private double _MinRem(int index) => _ColumnSet.FactsAt(index).MinWidthRem;
 
-    /// <summary>The root's style with columns: the grid template (<c>--ni-cols</c>; the last column takes the rest), the card
-    /// height the browser measured (<c>--ni-row-fixed</c>), and the container name of the frame. Numbers only, invariant.</summary>
-    /// <remarks>Sync: <c>--ni-cols</c> ↔ <c>Styles/lists.css</c> and the preview of <c>VirtualList.razor.js</c>.</remarks>
+    /// <summary>The root's style with columns: the grid template (<c>--ni-cols</c>; the last column takes the rest),
+    /// the card
+    /// height the browser measured (<c>--ni-row-fixed</c>), and the container name of the frame. Numbers only,
+    /// invariant.</summary>
+    /// <remarks>
+    /// Sync: <c>--ni-cols</c> ↔ <c>Styles/lists.css</c> and the preview of <c>VirtualList.razor.js</c>.
+    /// </remarks>
     private string? _ColumnsCss
     {
         get
@@ -552,7 +599,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         }
     }
 
-    /// <summary>The column widths and minimums in px for the module's resize preview: space-separated invariant numbers.</summary>
+    /// <summary>The column widths and minimums in px for the module's resize preview: space-separated invariant
+    /// numbers.</summary>
     /// <param name="minimums">True for the minimums.</param>
     /// <returns>The text.</returns>
     private string _ColumnPx(bool minimums)
@@ -563,39 +611,54 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
             double rem = minimums
                 ? _MinRem(i)
                 : _WidthRem(i);
-            _ = text.Append(CultureInfo.InvariantCulture, $"{(i == 0 ? string.Empty : " ")}{rem * _Controller.RemPx:F2}");
+            _ = text.Append(CultureInfo.InvariantCulture,
+                $"{(i == 0 ? string.Empty : " ")}{rem * _Controller.RemPx:F2}");
         }
 
         return text.ToString();
     }
 
     /// <summary>
-    /// The container rule that raises this list from cards to a table where all columns fit: the sum of the column minimums in rem
+    /// The container rule that raises this list from cards to a table where all columns fit: the sum of the column
+    /// minimums in rem
     /// plus the scroll track. Numbers and the generated list id only; no owner text enters the rule.
     /// </summary>
-    /// <remarks>Why generated: a container query cannot read a custom property, and the threshold is a property of this table's
-    /// columns (cards first, table where it fits). Security: only doubles from validated parameters and the id this component made
+    /// <remarks>Why generated: a container query cannot read a custom property, and the threshold is a property of this
+    /// table's
+    /// columns (cards first, table where it fits). Security: only doubles from validated parameters and the id this
+    /// component made
     /// are formatted into the rule, so a title with <c>}</c> or <c>&lt;</c> cannot change it.</remarks>
     internal string ContainerRule => ColumnRule(_ListId, _ColumnSet.MinimumRem, ShowRowNumbers
         ? NumberChars(_Controller.Count)
         : 0);
 
-    /// <summary>The width one character of a row number takes at most, in rem: a digit of the base fonts at the list's text size
-    /// is narrower. Tuning: it only moves the width where the columns become a table; too small would let the table overflow its
+    /// <summary>The width one character of a row number takes at most, in rem: a digit of the base fonts at the list's
+    /// text size
+    /// is narrower. Tuning: it only moves the width where the columns become a table; too small would let the table
+    /// overflow its
     /// frame by the number column, too large shows cards a little longer.</summary>
     private const double _NumberCharRem = 0.6;
 
-    /// <summary>The space after a row number, in rem (<c>--space-8</c>). Sync: <c>space-8</c> of NetworkInspector.BaseApp/Styling/StyleValues.cs.</summary>
+    /// <summary>
+    /// The space after a row number, in rem (<c>--space-8</c>). Sync: <c>space-8</c> of
+    /// NetworkInspector.BaseApp/Styling/StyleValues.cs.
+    /// </summary>
     private const double _NumberGapRem = 0.5;
 
-    /// <summary>The container rule for a list id and a column minimum (the testable form of <see cref="ContainerRule"/>).</summary>
+    /// <summary>The container rule for a list id and a column minimum (the testable form of
+    /// <see cref="ContainerRule"/>).</summary>
     /// <param name="listId">The generated list id.</param>
     /// <param name="minimumRem">The sum of the column minimums.</param>
-    /// <param name="numberChars">The characters of the widest row number (<see cref="NumberChars"/>), or 0 for a list without row
-    /// numbers. With numbers the table gets a leading column of that many characters plus <c>--space-8</c>, and the threshold grows
+    /// <param name="numberChars">The characters of the widest row number (<see cref="NumberChars"/>), or 0 for a list
+    /// without row
+    /// numbers. With numbers the table gets a leading column of that many characters plus <c>--space-8</c>, and the
+    /// threshold grows
     /// by its width.</param>
     /// <returns>The rule.</returns>
-    /// <remarks>Sync: <c>--list-number-width</c> and <c>.ni-list-number</c> of Styles/lists.css (the same width in the card form).</remarks>
+    /// <remarks>
+    /// Sync: <c>--list-number-width</c> and <c>.ni-list-number</c> of Styles/lists.css (the same width in the card
+    /// form).
+    /// </remarks>
     internal static string ColumnRule(string listId, double minimumRem, int numberChars = 0)
     {
         string numbers = numberChars > 0
@@ -616,7 +679,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     /// (<see cref="DisplayFormat.Count"/>, <c>9 999 999 999</c> is 13 characters); 1 for an empty list.</summary>
     /// <param name="count">The rows of the list; 0 or less counts as empty.</param>
     /// <returns>The characters, from 1 to 25 (the largest long has 19 digits in 7 groups).</returns>
-    /// <remarks>Perf: counts digits by division, so the render that sets <c>--list-number-width</c> allocates nothing.</remarks>
+    /// <remarks>Perf: counts digits by division, so the render that sets <c>--list-number-width</c> allocates
+    /// nothing.</remarks>
     internal static int NumberChars(long count)
     {
         int digits = 1;
@@ -630,14 +694,19 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
 
     /// <summary>The number a row shows: its 1-based position in digit groups (<c>9 999 999 999</c> for the row of index
     /// 9,999,999,998), the display form of counts in the base (<see cref="DisplayFormat.Count"/>).</summary>
-    /// <param name="row">The 0-based row, below <see cref="long.MaxValue"/> (a row index of a list of at most 2^63 − 1 rows).</param>
+    /// <param name="row">The 0-based row, below <see cref="long.MaxValue"/> (a row index of a list of at most 2^63 − 1
+    /// rows).</param>
     /// <returns>The text.</returns>
     /// <remarks>Cost: one short string per rendered row and render, as each cell text of the row costs.</remarks>
     internal static string NumberText(long row) => DisplayFormat.Count(row + 1);
 
-    /// <summary>The root's style: the column style (<see cref="_ColumnsCss"/>) and, with <see cref="ShowRowNumbers"/>, the characters
-    /// of the widest row number in <c>ch</c> (<c>--list-number-width</c>), which the number cells and the number column take as their width.</summary>
-    /// <remarks>Sync: <c>--list-number-width</c> ↔ Styles/lists.css (.ni-list-number) and <see cref="ColumnRule"/>.</remarks>
+    /// <summary>The root's style: the column style (<see cref="_ColumnsCss"/>) and, with <see cref="ShowRowNumbers"/>,
+    /// the characters
+    /// of the widest row number in <c>ch</c> (<c>--list-number-width</c>), which the number cells and the number column
+    /// take as their width.</summary>
+    /// <remarks>
+    /// Sync: <c>--list-number-width</c> ↔ Styles/lists.css (.ni-list-number) and <see cref="ColumnRule"/>.
+    /// </remarks>
     private string? _RootStyle
     {
         get
@@ -655,7 +724,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         }
     }
 
-    /// <summary>Runs <paramref name="action"/> on a script reference; a gone circuit or a cancelled call ends quietly.</summary>
+    /// <summary>Runs <paramref name="action"/> on a script reference; a gone circuit or a cancelled call ends
+    /// quietly.</summary>
     /// <typeparam name="TReference">The reference type.</typeparam>
     /// <param name="reference">The reference, or null (nothing to do).</param>
     /// <param name="action">The call.</param>
@@ -672,7 +742,9 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         {
             await action(reference).ConfigureAwait(true);
         }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        catch (Exception exception) when (exception is JSDisconnectedException
+            or TaskCanceledException
+            or ObjectDisposedException)
         {
             // The circuit is gone: nothing left to release.
         }
@@ -693,17 +765,24 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     /// <param name="definition">The limit.</param>
     /// <returns>The holder.</returns>
     private Limit _LimitOf(LimitDefinition definition) =>
-        _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(definition.Key)!; // Non-null: core registers BaseAppLimits.All.
+        _Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(definition
+            .Key)!; // Non-null: core registers BaseAppLimits.All.
 
-    /// <summary>Selects exactly one row, makes it the keyboard row, and reports the selection through <see cref="SelectionChanged"/>
-    /// as a click on the row does: for an owner's action that acts on one row from its menu (Details of an entry), so the
+    /// <summary>Selects exactly one row, makes it the keyboard row, and reports the selection through
+    /// <see cref="SelectionChanged"/>
+    /// as a click on the row does: for an owner's action that acts on one row from its menu (Details of an entry), so
+    /// the
     /// marked row, the keyboard row, and what the owner shows agree.</summary>
     /// <param name="index">The 0-based row.</param>
-    /// <returns><see langword="false"/> when the list is gone or not running yet, or the row lies outside the list; the selection
+    /// <returns><see langword="false"/> when the list is gone or not running yet, or the row lies outside the list; the
+    /// selection
     /// then stays as it was.</returns>
-    /// <remarks>Runs on the renderer's dispatcher, as every input does. It goes through the controller's single-select path
-    /// (<see cref="ListController{TItem}.Select"/>), which scrolls only as far as needed to show the row, without a sequence number:
-    /// the browser's input sequence stays untouched, so no later input of the browser is taken for an old one.</remarks>
+    /// <remarks>Runs on the renderer's dispatcher, as every input does. It goes through the controller's single-select
+    /// path
+    /// (<see cref="ListController{TItem}.Select"/>), which scrolls only as far as needed to show the row, without a
+    /// sequence number:
+    /// the browser's input sequence stays untouched, so no later input of the browser is taken for an old
+    /// one.</remarks>
     internal async Task<bool> SelectAsync(long index)
     {
         if (_Disposed || _Controller is null || !_Controller.Select(index))
@@ -716,12 +795,17 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         return true;
     }
 
-    /// <summary>Selects exactly the row of <paramref name="item"/> as <see cref="SelectAsync(long)"/> does, after the list took the
-    /// source's pending change, so the row the source names and the row the list shows are of the same generation.</summary>
+    /// <summary>Selects exactly the row of <paramref name="item"/> as <see cref="SelectAsync(long)"/> does, after the
+    /// list took the
+    /// source's pending change, so the row the source names and the row the list shows are of the same
+    /// generation.</summary>
     /// <param name="item">The item; found by <see cref="RowSource{TItem}.TryFind"/>.</param>
-    /// <returns><see langword="false"/> when the list is gone or not running yet, or the source no longer shows the item.</returns>
-    /// <remarks>Invariant: a change the source posted but the list has not applied yet would make the found row name another item in
-    /// the list's older rows, and the next replace would then keep that other item selected; taking the change first rules it out.
+    /// <returns><see langword="false"/> when the list is gone or not running yet, or the source no longer shows the
+    /// item.</returns>
+    /// <remarks>Invariant: a change the source posted but the list has not applied yet would make the found row name
+    /// another item in
+    /// the list's older rows, and the next replace would then keep that other item selected; taking the change first
+    /// rules it out.
     /// Cost: one find in the source.</remarks>
     internal async Task<bool> SelectAsync(TItem item)
     {
@@ -799,7 +883,9 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         {
             await InvokeAsync(_ApplyAndRenderAsync).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException or TaskCanceledException)
+        catch (Exception exception) when (exception is ObjectDisposedException
+            or InvalidOperationException
+            or TaskCanceledException)
         {
             // The renderer is gone (the window closed): nothing to show.
         }
@@ -870,14 +956,18 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         _FocusAfterRender = true;
     }
 
-    /// <summary>Opens the row menu: the header line <c>Row {n}</c> where <see cref="NumberRowsInMenu"/> asks for it, the base
-    /// <c>Copy ▸ Text</c> (its detail and tooltip name what it copies), then the owner's entries of a row that is read.</summary>
+    /// <summary>Opens the row menu: the header line <c>Row {n}</c> where <see cref="NumberRowsInMenu"/> asks for it,
+    /// the base
+    /// <c>Copy ▸ Text</c> (its detail and tooltip name what it copies), then the owner's entries of a row that is
+    /// read.</summary>
     /// <param name="request">The request.</param>
-    /// <remarks>The More button of a card and every other way to open the menu end here, so all show the same menu. A closed menu gives
+    /// <remarks>The More button of a card and every other way to open the menu end here, so all show the same menu. A
+    /// closed menu gives
     /// the focus back to the list.</remarks>
     private void _OpenMenu(ListMenuRequest request)
     {
-        // The header names the row by its 1-based number, only where the owner's rows are numbered rows rather than named things.
+        // The header names the row by its 1-based number, only where the owner's rows are numbered rows rather than
+        // named things.
         List<ContextMenuEntry> entries = new(4);
         if (NumberRowsInMenu)
         {
@@ -885,7 +975,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
             entries.Add(new ContextMenuEntry(LocalText.Of<BaseTexts>(t => t.RowHeader(number))) { IsHeader = true });
         }
 
-        entries.Add(new ContextMenuEntry(LocalText.Of<BaseTexts>(static t => t.Copy), Children: [_CopyTextEntry(request.Row)]) { Icon = Icons.Copy });
+        entries.Add(new ContextMenuEntry(LocalText.Of<BaseTexts>(static t => t.Copy), Children: [_CopyTextEntry(request
+            .Row)]) { Icon = Icons.Copy });
         if (ContextMenu is not null && _Controller.Cache.State(request.Row) == RowSlot.Ready)
         {
             try
@@ -894,25 +985,31 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
             }
             catch (Exception exception)
             {
-                // Catch everything: the menu delegate is owner code; the menu opens with Copy only and one Error names it.
+                // Catch everything: the menu delegate is owner code; the menu opens with Copy only and one Error names
+                // it.
                 _Composition.Messages.Emit(MessageType.Error, "ui",
                     Invariant($"The row menu of list {AccessibleName} failed: {ContributionBoundary.SafeMessage(exception)}"), exception);
             }
         }
 
         // The focus returns to the list, never to the row: the list holds the focus and names its active row by
-        // aria-activedescendant, and a row cannot take the focus, so a row as the return target would leave the focus on the page body
+        // aria-activedescendant, and a row cannot take the focus, so a row as the return target would leave the focus
+        // on the page body
         // (a key such as Escape for the details panel would then reach nothing).
         _Menus.Open(entries, request.X, request.Y, _ListId);
     }
 
-    /// <summary>The entry <c>Text</c> of the row menu's Copy submenu: it copies the selected rows (the menu's row is selected). Its
-    /// detail is the character count of the one selected row's copy text, with that text as its tooltip, or the row count of a
+    /// <summary>The entry <c>Text</c> of the row menu's Copy submenu: it copies the selected rows (the menu's row is
+    /// selected). Its
+    /// detail is the character count of the one selected row's copy text, with that text as its tooltip, or the row
+    /// count of a
     /// larger selection.</summary>
     /// <param name="row">The menu's row.</param>
     /// <returns>The entry.</returns>
-    /// <remarks>Cost: one copy text of one read row per opening, never a read. A row that is not read yet, or whose copy text the owner
-    /// code fails to build, gives the entry without detail and tooltip (the failure is one Error naming the list, as for the menu).</remarks>
+    /// <remarks>Cost: one copy text of one read row per opening, never a read. A row that is not read yet, or whose
+    /// copy text the owner
+    /// code fails to build, gives the entry without detail and tooltip (the failure is one Error naming the list, as
+    /// for the menu).</remarks>
     private ContextMenuEntry _CopyTextEntry(long row)
     {
         ContextMenuEntry entry = new(LocalText.Of<BaseTexts>(static t => t.CopyTextEntry), Local: _CopyFromMenuAsync);
@@ -943,7 +1040,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         }
         catch (Exception exception)
         {
-            // Catch everything: CopyText and the column texts are owner code; the entry stays, without detail and tooltip.
+            // Catch everything: CopyText and the column texts are owner code; the entry stays, without detail and
+            // tooltip.
             _Composition.Messages.Emit(MessageType.Error, "ui",
                 Invariant($"The copy text of list {AccessibleName} failed: {ContributionBoundary.SafeMessage(exception)}"), exception);
             return entry;
@@ -954,7 +1052,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
     /// <returns>A task.</returns>
     private async ValueTask _CopyFromMenuAsync() => await _CopySelectionAsync().ConfigureAwait(true);
 
-    /// <summary>Copies the selected rows as text lines in row order, or shows the hit sentence of <c>ui.copyRows</c>.</summary>
+    /// <summary>Copies the selected rows as text lines in row order, or shows the hit sentence of
+    /// <c>ui.copyRows</c>.</summary>
     /// <returns>A task.</returns>
     /// <remarks>Limit: one read of the live value per copy; above it nothing is read and the clipboard stays unchanged.
     /// Perf: rows are read in blocks of <see cref="RowCache{TItem}.BlockRows"/> × 16 into one rented buffer.</remarks>
@@ -982,7 +1081,11 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         }
 
         bool written = await _Clipboard.TryWriteAsync(text, _Cancel.Token).ConfigureAwait(true);
-        _Toasts.Show(written ? _T.ListCopied(count) : _T.ClipboardWriteFailed, written ? ToastKind.Success : ToastKind.Warning);
+        _Toasts.Show(written
+            ? _T.ListCopied(count)
+            : _T.ClipboardWriteFailed, written
+            ? ToastKind.Success
+            : ToastKind.Warning);
     }
 
     /// <summary>Reads the selected rows in ascending order and joins their copy texts with line feeds.</summary>
@@ -1000,7 +1103,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
                 for (long first = range.First; first <= range.Last;)
                 {
                     int length = (int)Math.Min(_CopyBlock, range.Last - first + 1);
-                    int rows = await source.ReadAsync(first, buffer.AsMemory(0, length), _Cancel.Token).ConfigureAwait(true);
+                    int rows = await source.ReadAsync(first, buffer.AsMemory(0, length), _Cancel.Token).ConfigureAwait(
+                        true);
                     if (rows != length)
                     {
                         _Toasts.Show(_T.ListReadFailed(RowCache<TItem>.WrongRowCount), ToastKind.Error);
@@ -1020,7 +1124,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         }
         catch (Exception exception)
         {
-            // Catch everything: the source and CopyText are owner code; a failed copy copies nothing and names the reason.
+            // Catch everything: the source and CopyText are owner code; a failed copy copies nothing and names the
+            // reason.
             _Toasts.Show(_T.ListReadFailed(ContributionBoundary.SafeMessage(exception)), ToastKind.Error);
             return null;
         }
@@ -1092,7 +1197,8 @@ public sealed partial class VirtualList<TItem> : IAsyncDisposable, IListInput
         ? "0"
         : "1";
 
-    /// <summary>The loading rows of the window (<c>data-loading</c>; a UI test waits for 0 before it reads the rows).</summary>
+    /// <summary>The loading rows of the window (<c>data-loading</c>; a UI test waits for 0 before it reads the
+    /// rows).</summary>
     private int _Loading => _CountWindow(static slot => slot is RowSlot.Missing or RowSlot.Loading);
 
     /// <summary>The failed rows of the window.</summary>

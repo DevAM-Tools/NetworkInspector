@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Style;
 
-/// <summary>The data palette in the browser: the Gallery lists it with names, a widget, the sample's own page mark, and the instance
-/// badge take the same palette color in both themes, and a stored widget color outside the palette shows no color with one Warning.</summary>
+/// <summary>The data palette in the browser: the Gallery lists it with names, a widget, the sample's own page mark, and
+/// the instance
+/// badge take the same palette color in both themes, and a stored widget color outside the palette shows no color with
+/// one Warning.</summary>
 [Category("Slow")] // Slow by design: a browser with one or two windows and an in-process sample per test.
 public sealed class PaletteTests : JourneyTest
 {
@@ -39,9 +42,12 @@ public sealed class PaletteTests : JourneyTest
         // The sample gives counter instance 1 palette color 3 too.
         _ = await Shells.RunAsync(sample, "instances.setColor", "{\"target\":\"counter:1\",\"color\":3}");
 
-        // Dark: the widget edge, the sample page's mark (from --data-3), and the instance badge on the Settings tab of counter 1. The
-        // shown page is shared by the windows of a run, so one window reads them page by page. Every read waits with ToHaveCSSAsync
-        // for its value first: under load a page may render again after a change, and a read before that render would be stale.
+        // Dark: the widget edge, the sample page's mark (from --data-3), and the instance badge on the Settings tab of
+        // counter 1. The
+        // shown page is shared by the windows of a run, so one window reads them page by page. Every read waits with
+        // ToHaveCSSAsync
+        // for its value first: under load a page may render again after a change, and a read before that render would
+        // be stale.
         NetworkInspector.BaseApp.Styling.PaletteColor three = NetworkInspector.BaseApp.Styling.PaletteColors.All[2];
         string darkEdge = await _ColorAsync(frame, "border-top-color", three.Dark);
         await _OpenCounterAsync(sample);
@@ -116,7 +122,8 @@ public sealed class PaletteTests : JourneyTest
             + "e.querySelector('[data-test=palette-contrast]')?.textContent.trim() ?? ''].join(' '))");
         string verdict = (await card.Locator("[data-test=palette-verdict]").InnerTextAsync()).Trim();
 
-        _ = NetworkInspector.BaseApp.Styling.ColorMath.TryParseHex(NetworkInspector.BaseApp.Styling.PaletteColors.DarkPanel,
+        _ = NetworkInspector.BaseApp.Styling.ColorMath.TryParseHex(NetworkInspector.BaseApp.Styling.PaletteColors
+            .DarkPanel,
             out (byte R, byte G, byte B) panel);
         string[] expected = [.. NetworkInspector.BaseApp.Styling.PaletteColors.All.Select(color =>
         {
@@ -130,7 +137,8 @@ public sealed class PaletteTests : JourneyTest
         await Assert.That(verdict).IsEqualTo("all muted");
     }
 
-    /// <summary>Code test of the last palette color: the frame class, the header swatch, and the edge of color 10 (olive).</summary>
+    /// <summary>Code test of the last palette color: the frame class, the header swatch, and the edge of color 10
+    /// (olive).</summary>
     [Test]
     public async Task LastPaletteColorMarksTheFrameAndTheHeaderSwatch()
     {
@@ -184,15 +192,19 @@ public sealed class PaletteTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Badge(IPage page) => page.Locator(".ni-tab[data-scope='counter:1'] [data-test=instance-badge] .ni-badge-instance-id");
 
-    /// <summary>Waits until a color property of an element computes to a palette value, then reads it from the element in the
+    /// <summary>Waits until a color property of an element computes to a palette value, then reads it from the element
+    /// in the
     /// document.</summary>
     /// <param name="element">The element.</param>
     /// <param name="property">The CSS property, for example <c>border-top-color</c>.</param>
     /// <param name="hex">The <c>#rrggbb</c> value it must reach.</param>
     /// <returns>The computed value read after the wait (the assertions compare it).</returns>
-    /// <remarks>Under load a page may render again right after the wait and replace the element; a read of the replaced element
-    /// (no longer in the document) computes to an empty text. The read therefore reports a replaced element as null, and the wait
-    /// and the read repeat on the new element, at most ten times; the value the assertions get is always a read of a connected
+    /// <remarks>Under load a page may render again right after the wait and replace the element; a read of the replaced
+    /// element
+    /// (no longer in the document) computes to an empty text. The read therefore reports a replaced element as null,
+    /// and the wait
+    /// and the read repeat on the new element, at most ten times; the value the assertions get is always a read of a
+    /// connected
     /// element.</remarks>
     private static async Task<string> _ColorAsync(ILocator element, string property, string hex)
     {
@@ -226,7 +238,8 @@ public sealed class PaletteTests : JourneyTest
     private static void _SetStoredColor(string folder, long widget, int color)
     {
         string path = Path.Combine(folder, "ui-state.json");
-        System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!; // The run wrote a valid file.
+        System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(
+            path))!; // The run wrote a valid file.
         foreach (System.Text.Json.Nodes.JsonNode? entry in root["dashboard"]!.AsArray())
         {
             if (entry is not null && (long)entry["widget"]! == widget)

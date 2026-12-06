@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -265,7 +266,8 @@ public sealed partial class CanProtocol : IProtocol
 
     /// <summary>
     /// Number of repeated identifiers named in the configuration warning (the warning text must stay bounded when the
-    /// file repeats many identifiers). A reporting detail of the message, not a protection limit: all repeated entries are
+    /// file repeats many identifiers). A reporting detail of the message, not a protection limit: all repeated entries
+    /// are
     /// ignored regardless of this value, and the warning states how many there were.
     /// </summary>
     private const int _MaxReportedRepeatedIds = 8;
@@ -349,9 +351,11 @@ public sealed partial class CanProtocol : IProtocol
     /// null entries and entries that repeat an already configured identifier.
     /// </summary>
     /// <param name="nullEntries">Number of JSON null entries that were skipped.</param>
-    /// <param name="repeatedEntries">Number of entries ignored because an earlier entry already used their identifier.</param>
+    /// <param name="repeatedEntries">Number of entries ignored because an earlier entry already used their
+    /// identifier.</param>
     /// <param name="repeatedIds">The first few repeated identifiers, listed in the text.</param>
-    private static SettingsLoadWarning _BuildConfigProblemWarning(int nullEntries, int repeatedEntries, List<uint> repeatedIds)
+    private static SettingsLoadWarning _BuildConfigProblemWarning(int nullEntries, int repeatedEntries,
+        List<uint> repeatedIds)
     {
         // Both problems share one warning (the protocol exposes a single ConfigLoadWarning). The identifier list is
         // cut at _MaxReportedRepeatedIds so that a hostile or generated file cannot produce an unbounded message.
@@ -399,9 +403,11 @@ public sealed partial class CanProtocol : IProtocol
     /// <c>can.extended_id</c>. The two tables are exclusive — there is no fallback.
     /// Frames with the XLF flag are handed to the CAN XL parser.
     /// </summary>
-    /// <param name="parentField">Parent field that receives the CAN container and, for data frames, the dispatched payload.</param>
+    /// <param name="parentField">Parent field that receives the CAN container and, for data frames, the dispatched
+    /// payload.</param>
     /// <param name="data">Raw SocketCAN frame starting at its first header byte.</param>
-    /// <param name="context">Parse context; used to record presence in the packet index and to dispatch the payload.</param>
+    /// <param name="context">Parse context; used to record presence in the packet index and to dispatch the
+    /// payload.</param>
     /// <returns>
     /// The frame size in bytes (header plus the possibly clamped payload), a <see cref="ParseError"/> when the data is
     /// shorter than the header or than the payload length byte declares, or the error of the dispatched sub-protocol.
@@ -448,7 +454,8 @@ public sealed partial class CanProtocol : IProtocol
         // below read past the frame, and can.len still shows the raw value so the anomaly stays visible.
         int dataLen = isFd ? Math.Min(dlc, (byte)64) : Math.Min(dlc, (byte)8);
 
-        // Verify we have enough data (header plus the clamped payload). Bytes after the frame, if any, are not consumed.
+        // Verify we have enough data (header plus the clamped payload). Bytes after the frame, if any, are not
+        // consumed.
         int totalLen = _MinHeaderSize + (isRtr ? 0 : dataLen);
         if (data.Length < totalLen)
         {
@@ -466,8 +473,10 @@ public sealed partial class CanProtocol : IProtocol
             : "Controller Area Network, ID: 0x";
 
         parentField.SetPacketInfo(isFd
-            ? LazyString.FormatLazy(canId, static s => string.Create(CultureInfo.InvariantCulture, $"CAN FD 0x{new UpperHex8(s)}"))
-            : LazyString.FormatLazy(canId, static s => string.Create(CultureInfo.InvariantCulture, $"CAN 0x{new UpperHex8(s)}")));
+            ? LazyString.FormatLazy(canId, static s => string.Create(CultureInfo.InvariantCulture,
+                $"CAN FD 0x{new UpperHex8(s)}"))
+            : LazyString.FormatLazy(canId, static s => string.Create(CultureInfo.InvariantCulture,
+                $"CAN 0x{new UpperHex8(s)}")));
 
         MutField canField = parentField.AppendWithCustomText(
             _ProtocolFieldId, FieldValue.NewBytes(data[..totalLen]),
@@ -493,7 +502,8 @@ public sealed partial class CanProtocol : IProtocol
             canField.Append(_NameFieldId, FieldValue.NewString(messageName));
         }
 
-        // Flags container — precomputed display text lists active flag abbreviations (table lookup, no string building).
+        // Flags container — precomputed display text lists active flag abbreviations (table lookup, no string
+        // building).
         string flagsText = isFd
             ? CanFlagsFormatter.FormatFd(isExtended, isRtr, isError, brs, esi)
             : CanFlagsFormatter.FormatClassic(isExtended, isRtr, isError);
@@ -561,7 +571,8 @@ public sealed partial class CanProtocol : IProtocol
     /// </remarks>
     /// <param name="parentField">Parent field that receives the decoded CAN XL container and children.</param>
     /// <param name="data">Raw frame bytes starting at offset 0 (12-byte header + payload).</param>
-    /// <param name="context">Parse context; used to record index presence and passed on to sub-protocol dispatch.</param>
+    /// <param name="context">Parse context; used to record index presence and passed on to sub-protocol
+    /// dispatch.</param>
     /// <returns>
     /// Header size plus the clamped payload length, a <see cref="ParseError"/> when the data is shorter than that,
     /// or the error of the dispatched sub-protocol.

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 using InternetChecksum = NetworkInspector.Protocols.Helpers.InternetChecksum;
@@ -12,10 +13,13 @@ internal sealed class TcpTunnelChecksumTests
 {
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]);
-    private static readonly IPv6Address _InnerSrc = IPv6Address.FromBytes([0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01]);
-    private static readonly IPv6Address _InnerDst = IPv6Address.FromBytes([0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x02]);
+    private static readonly IPv6Address _InnerSrc = IPv6Address.FromBytes([0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0x01]);
+    private static readonly IPv6Address _InnerDst = IPv6Address.FromBytes([0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0x02]);
 
-    /// <summary>A stack in which IPv6 is also reachable through the IPv4 protocol table (protocol 41) and checksums are verified.</summary>
+    /// <summary>A stack in which IPv6 is also reachable through the IPv4 protocol table (protocol 41) and checksums are
+    /// verified.</summary>
     private static Stack _BuildTunnelStack(SettingsManager settings)
     {
         settings.PreloadValue("udp.verify_checksum", SettingValue.Bool(true));
@@ -34,15 +38,18 @@ internal sealed class TcpTunnelChecksumTests
         TcpLayer tcp = new(49152, 8080, seqNum: 1000, ackNum: 0, flags: TcpFlags.Syn);
         byte[] frame = FrameStack.Start(eth).Then(outer).Then(inner).Then(tcp).CreateWithFixedValues().EmitFrame([]);
 
-        // Set the TCP checksum from the pseudo-header of the inner IPv6 layer, independent of what the frame builder wrote:
-        // Ethernet (14) + IPv4 (20) + IPv6 (40) precede the segment, and the checksum sits at offset 16 of the TCP header.
+        // Set the TCP checksum from the pseudo-header of the inner IPv6 layer, independent of what the frame builder
+        // wrote:
+        // Ethernet (14) + IPv4 (20) + IPv6 (40) precede the segment, and the checksum sits at offset 16 of the TCP
+        // header.
         const int segmentStart = 14 + 20 + 40;
         Span<byte> segment = frame.AsSpan(segmentStart);
         segment[16] = 0;
         segment[17] = 0;
         ulong pseudoSum = InternetChecksum.ComputeIPv6PseudoHeaderSum(
             _InnerSrc.High, _InnerSrc.Low, _InnerDst.High, _InnerDst.Low, 6, (uint)segment.Length);
-        BinaryPrimitives.WriteUInt16BigEndian(segment[16..], InternetChecksum.ComputeWithPseudoHeader(segment, pseudoSum));
+        BinaryPrimitives.WriteUInt16BigEndian(segment[16..], InternetChecksum.ComputeWithPseudoHeader(segment,
+            pseudoSum));
         return frame;
     }
 
@@ -70,7 +77,8 @@ internal sealed class TcpTunnelChecksumTests
         FieldId tcpStream = stack.GetFieldId("tcp.stream")!.Value;
         FieldId udpStatus = stack.GetFieldId("udp.checksum.status")!.Value;
         FieldId tcpStatus = stack.GetFieldId("tcp.checksum.status")!.Value;
-        ValueCache cache = new(stack, [new(udpStream, ValueCaptureMode.AllOccurrences), new(tcpStream, ValueCaptureMode.AllOccurrences),
+        ValueCache cache = new(stack, [new(udpStream, ValueCaptureMode.AllOccurrences), new(tcpStream, ValueCaptureMode
+            .AllOccurrences),
             new(udpStatus, ValueCaptureMode.AllOccurrences), new(tcpStatus, ValueCaptureMode.AllOccurrences)]);
         ParseOptions options = new(fieldTree: mode, cache: cache);
         for (int i = 0; i < 4; i++)
@@ -93,7 +101,8 @@ internal sealed class TcpTunnelChecksumTests
                 bytes[14 + 15] = (byte)(20 + i);
             }
             await Assert.That(bytes.Length).IsGreaterThan(14 + 20 + 40);
-            Frame frame = Frame.Create(i, Timestamp.FromMillis(i), bytes, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            Frame frame = Frame.Create(i, Timestamp.FromMillis(i), bytes, LinkType.Ethernet, FrameInterfaceId.Invalid,
+                stack.FrameInterfaceRegistry).Value;
             bool parsed = Packet.TryParse(i, stack, frame, in options, out Packet? packet, out ParseFailure failure);
             await Assert.That(parsed).IsTrue();
             await Assert.That(failure).IsEqualTo(ParseFailure.None);

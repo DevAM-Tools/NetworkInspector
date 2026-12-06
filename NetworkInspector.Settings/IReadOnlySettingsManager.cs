@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -42,8 +43,10 @@ public interface IReadOnlySettingsManager
     }
 
     /// <summary>
-    /// The values of the limits of <see cref="SettingsLimits"/> this manager works with: the largest file, the deepest JSON
-    /// nesting, the wait for the folder lock, and the longest value text. Fixed at <see cref="SettingsManager"/> construction;
+    /// The values of the limits of <see cref="SettingsLimits"/> this manager works with: the largest file, the deepest
+    /// JSON
+    /// nesting, the wait for the folder lock, and the longest value text. Fixed at <see cref="SettingsManager"/>
+    /// construction;
     /// <see cref="SettingsLimits"/> holds the threat, the default, and the posture of each.
     /// </summary>
     SettingsLimitValues Limits
@@ -104,13 +107,15 @@ public interface IReadOnlySettingsManager
     long? GetI64Setting(string name);
 
     /// <summary>
-    /// Convenience: gets a limit value by key. Returns <see langword="null"/> when the key is unregistered or the setting is
+    /// Convenience: gets a limit value by key. Returns <see langword="null"/> when the key is unregistered or the
+    /// setting is
     /// not a <see cref="SettingType.Limit"/>.
     /// </summary>
     LimitValue? GetLimit(string name);
 
     /// <summary>
-    /// Gets the read side of a live limit by key, for hot code that keeps it and reads <see cref="Limit.Ceiling"/> instead of
+    /// Gets the read side of a live limit by key, for hot code that keeps it and reads <see cref="Limit.Ceiling"/>
+    /// instead of
     /// calling this member per item. The object has no way to change the value.
     /// </summary>
     /// <param name="name">The key of the limit setting.</param>

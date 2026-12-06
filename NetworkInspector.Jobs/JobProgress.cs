@@ -1,16 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Jobs;
 
 /// <summary>
-/// Progress of one job: a status text, a fraction, or a count with an optional total. Written by the job's work; read by any
-/// thread with <see cref="Read"/>, which returns a consistent snapshot. Thread-safe for any number of writers and readers.
+/// Progress of one job: a status text, a fraction, or a count with an optional total. Written by the job's work; read
+/// by any
+/// thread with <see cref="Read"/>, which returns a consistent snapshot. Thread-safe for any number of writers and
+/// readers.
 /// </summary>
 /// <remarks>
-/// Perf: a report costs one uncontended compare-exchange and up to three volatile writes and allocates nothing; a status text
-/// is published as a reference, not copied. Rejected: a lock per report (a reader would make the job wait) and Interlocked per
+/// Perf: a report costs one uncontended compare-exchange and up to three volatile writes and allocates nothing; a
+/// status text
+/// is published as a reference, not copied. Rejected: a lock per report (a reader would make the job wait) and
+/// Interlocked per
 /// field (a reader could combine a new count with an old total).
-/// Invariant: several writers are serialized by the compare-exchange that claims a write, so the sequence is even after every
+/// Invariant: several writers are serialized by the compare-exchange that claims a write, so the sequence is even after
+/// every
 /// write and no count is lost; a reader never spins on a write that cannot finish.
 /// </remarks>
 /// <seealso cref="JobProgressSnapshot"/>
@@ -24,7 +30,8 @@ public sealed class JobProgress
     /// <summary>The clock that turns the start and end timestamps into a rate.</summary>
     private readonly TimeProvider _Time;
 
-    /// <summary>Even: stable. Odd: a write is in progress. Claimed by a writer with a compare-exchange from an even value, ended
+    /// <summary>Even: stable. Odd: a write is in progress. Claimed by a writer with a compare-exchange from an even
+    /// value, ended
     /// with a volatile write; read by readers with Volatile.Read.</summary>
     private int _Sequence;
 
@@ -40,7 +47,8 @@ public sealed class JobProgress
     /// <summary>Units in total; -1 while unknown. Volatile access only.</summary>
     private long _Total = -1;
 
-    /// <summary>TimeProvider timestamp of the start; <see cref="_Unset"/> before. Written once by the manager.</summary>
+    /// <summary>TimeProvider timestamp of the start; <see cref="_Unset"/> before. Written once by the
+    /// manager.</summary>
     private long _StartTimestamp = _Unset;
 
     /// <summary>TimeProvider timestamp of the end; <see cref="_Unset"/> before. Written once by the manager.</summary>
@@ -234,8 +242,10 @@ public sealed class JobProgress
 
 /// <summary>One consistent reading of a job's progress.</summary>
 /// <param name="Status">The last status text, or <see langword="null"/>.</param>
-/// <param name="Fraction">Count over total when the total is above 0, else the last explicit fraction, else <see langword="null"/>.</param>
+/// <param name="Fraction">Count over total when the total is above 0, else the last explicit fraction, else
+/// <see langword="null"/>.</param>
 /// <param name="Count">Units done.</param>
 /// <param name="Total">Units in total; -1 when unknown.</param>
 /// <param name="RatePerSecond">Count per second since the start; 0 before the start.</param>
-public readonly record struct JobProgressSnapshot(string? Status, double? Fraction, long Count, long Total, double RatePerSecond);
+public readonly record struct JobProgressSnapshot(string? Status, double? Fraction, long Count, long Total,
+    double RatePerSecond);

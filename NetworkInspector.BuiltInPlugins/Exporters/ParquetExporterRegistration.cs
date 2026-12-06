@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// The <c>Parquet</c> packet exporter. The output is a dataset directory, never a single file, so the registration has no
-/// file extension. The registration returns the Core <see cref="ParquetExporter"/> itself. Stateless; the factory may run
+/// The <c>Parquet</c> packet exporter. The output is a dataset directory, never a single file, so the registration has
+/// no
+/// file extension. The registration returns the Core <see cref="ParquetExporter"/> itself. Stateless; the factory may
+/// run
 /// concurrently.
 /// </summary>
 internal static class ParquetExporterRegistration
@@ -14,7 +17,8 @@ internal static class ParquetExporterRegistration
     /// <summary>Format name of the registration.</summary>
     internal const string Format = "Parquet";
 
-    /// <summary>Option name: declares that the packets arrive in non-decreasing timestamp order (metadata only; nothing is sorted).</summary>
+    /// <summary>Option name: declares that the packets arrive in non-decreasing timestamp order (metadata only; nothing
+    /// is sorted).</summary>
     private const string _SortedOption = "timestampSorted";
 
     /// <summary>Option name: the compression codec of every file of the dataset.</summary>
@@ -23,15 +27,18 @@ internal static class ParquetExporterRegistration
     /// <summary>Option name: the compression level of every file of the dataset.</summary>
     private const string _CompressionLevelOption = "compressionLevel";
 
-    /// <summary>The content members of the dataset: the packet info, the frame bytes, and the additional buffers.</summary>
+    /// <summary>The content members of the dataset: the packet info, the frame bytes, and the additional
+    /// buffers.</summary>
     private const ExportContentOptions.ContentMembers _Members =
-        ExportContentOptions.ContentMembers.Info | ExportContentOptions.ContentMembers.FrameBytes | ExportContentOptions.ContentMembers.Buffers;
+        ExportContentOptions.ContentMembers.Info | ExportContentOptions.ContentMembers.FrameBytes | ExportContentOptions
+            .ContentMembers.Buffers;
 
     #endregion
 
     #region Internal API
 
-    /// <summary>Creates the registration the exporters plugin adds with <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
+    /// <summary>Creates the registration the exporters plugin adds with
+    /// <see cref="IPluginBuilder.AddPacketExporter"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static ExporterRegistration<IPacketListener> Create() => new(
         Format: Format,
@@ -47,9 +54,12 @@ internal static class ParquetExporterRegistration
 
     /// <summary>Registers the options with the defaults of the Core exporter builder.</summary>
     /// <remarks>
-    /// The <c>compression</c> and <c>compressionLevel</c> enums list exactly the members of <see cref="ParquetCompression"/> and
-    /// <see cref="ParquetCompressionLevel"/> under their setting texts, so the number of a pair is the enum value and the setting
-    /// refuses every other text with the allowed values. Posture: open by default for current readers (zstd at the optimal level:
+    /// The <c>compression</c> and <c>compressionLevel</c> enums list exactly the members of
+    /// <see cref="ParquetCompression"/> and
+    /// <see cref="ParquetCompressionLevel"/> under their setting texts, so the number of a pair is the enum value and
+    /// the setting
+    /// refuses every other text with the allowed values. Posture: open by default for current readers (zstd at the
+    /// optimal level:
     /// small files); a reader that does not know a codec needs another one. Sync: <see cref="ParquetCompression"/>,
     /// <see cref="ParquetCompressionLevel"/>, the Parquet README § Compression table, the CLI README parquet row.
     /// </remarks>
@@ -95,20 +105,27 @@ internal static class ParquetExporterRegistration
         // order (metadata for the shared columnar batch). It does not sort the packets.
         bool sorted = OptionValues.GetBool(request.Options, _SortedOption);
 
-        // The content names fields of the stack that parses the packets, so a typo is reported here, before a directory is created.
-        if (!ExportContentOptions.TryReadContent(request.Options, request.Stack, ParquetExporter.DefaultContent, _Members,
+        // The content names fields of the stack that parses the packets, so a typo is reported here, before a directory
+        // is created.
+        if (!ExportContentOptions.TryReadContent(request.Options, request.Stack, ParquetExporter.DefaultContent,
+            _Members,
                 out ExportContent? content, out error))
         {
             listener = null;
             return false;
         }
 
-        // The pairs of both settings carry the numbers of the library enums, and the settings refuse every other text before this
-        // point (the allowed values are named in their message), so the casts cannot meet a stranger; the builder would refuse one
-        // anyway. Invariant: the numbers are 0 to 5 and 0 to 2, so the checked casts cannot overflow; a pair that broke it would
+        // The pairs of both settings carry the numbers of the library enums, and the settings refuse every other text
+        // before this
+        // point (the allowed values are named in their message), so the casts cannot meet a stranger; the builder would
+        // refuse one
+        // anyway. Invariant: the numbers are 0 to 5 and 0 to 2, so the checked casts cannot overflow; a pair that broke
+        // it would
         // throw here instead of choosing another codec silently.
-        ParquetCompression compression = checked((ParquetCompression)OptionValues.GetEnumNumber(request.Options, _CompressionOption));
-        ParquetCompressionLevel level = checked((ParquetCompressionLevel)OptionValues.GetEnumNumber(request.Options, _CompressionLevelOption));
+        ParquetCompression compression = checked((ParquetCompression)OptionValues.GetEnumNumber(request.Options,
+            _CompressionOption));
+        ParquetCompressionLevel level = checked((ParquetCompressionLevel)OptionValues.GetEnumNumber(request.Options,
+            _CompressionLevelOption));
 
         BatchingOptions batching = ExportContentOptions.ReadBatching(request.Options);
         return ExporterBuild.TryBuildOnTarget<IPacketListener>(

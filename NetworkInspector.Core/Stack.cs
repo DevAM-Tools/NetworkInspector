@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -21,7 +22,8 @@ namespace NetworkInspector.Core;
 /// latch (<see cref="Interlocked.CompareExchange(ref int, int, int)"/>) guarantees that each protocol's
 /// <see cref="NetworkInspector.Core.Protocols.IProtocol.OnShutdown"/> is invoked exactly once
 /// regardless of whether the caller calls <see cref="Shutdown"/> explicitly before
-/// <see cref="Dispose"/> or relies entirely on <see cref="Dispose"/> for teardown. <see cref="Dispose"/> returns only after a
+/// <see cref="Dispose"/> or relies entirely on <see cref="Dispose"/> for teardown. <see cref="Dispose"/> returns only
+/// after a
 /// <see cref="Shutdown"/> that another thread started has finished, so the settings manager outlives every
 /// <see cref="NetworkInspector.Core.Protocols.IProtocol.OnShutdown"/> call.
 /// </para>
@@ -34,36 +36,44 @@ public sealed class Stack : IStack, IDisposable
     #region Configuration and state
 
     /// <summary>
-    /// Protocol instances, indexed by <see cref="ProtocolId"/>. Built once by <see cref="StackBuilder.Build"/> and never
-    /// modified afterwards. Every id is the dense index of its entry, so a lookup is a bounds check plus an array load (no
+    /// Protocol instances, indexed by <see cref="ProtocolId"/>. Built once by <see cref="StackBuilder.Build"/> and
+    /// never
+    /// modified afterwards. Every id is the dense index of its entry, so a lookup is a bounds check plus an array load
+    /// (no
     /// hashing). The matching Info arrays are the <see cref="ReadOnlyMemory{T}"/> properties.
     /// </summary>
     private readonly IProtocol[] _ProtocolInstances;
 
-    /// <summary>Parse delegates bound to the concrete <c>Parse</c> methods, indexed by <see cref="ProtocolId"/>.</summary>
+    /// <summary>Parse delegates bound to the concrete <c>Parse</c> methods, indexed by
+    /// <see cref="ProtocolId"/>.</summary>
     private readonly ParseDelegate[] _ParseDelegates;
 
     /// <summary>Stable direct-call entry points for extensions that cache a protocol at startup.</summary>
     private readonly ParseDelegate[] _DirectDelegates;
 
-    /// <summary>Shared empty provenance for direct calls. Passing its address avoids initializing a temporary per dispatch.</summary>
+    /// <summary>Shared empty provenance for direct calls. Passing its address avoids initializing a temporary per
+    /// dispatch.</summary>
     private static readonly DispatchContext _DirectDispatch = ParseContext.Empty.Dispatch;
 
-    /// <summary>Protocol dispatch tables, indexed by <see cref="ProtocolTableId"/>. The table objects are shared with the builder.</summary>
+    /// <summary>Protocol dispatch tables, indexed by <see cref="ProtocolTableId"/>. The table objects are shared with
+    /// the builder.</summary>
     private readonly ProtocolTable[] _ProtocolTables;
 
     /// <summary>Heuristic dispatch tables, indexed by <see cref="HeuristicProtocolTableId"/>.</summary>
     private readonly HeuristicProtocolTable[] _HeuristicTables;
 
     /// <summary>
-    /// The same manager the <see cref="StackBuilder"/> used while protocols registered their settings. The stack takes over
+    /// The same manager the <see cref="StackBuilder"/> used while protocols registered their settings. The stack takes
+    /// over
     /// its lifetime: <see cref="Dispose"/> releases the manager's locks.
     /// </summary>
     private readonly SettingsManager _SettingsManager;
 
     /// <summary>
-    /// Name-to-id map of the protocols, frozen at build time. The six name maps serve lookup by name in setup code; parsers
-    /// resolve a name to an id once (for example in <c>OnStart</c>) and use ids afterwards. <see cref="FrozenDictionary{TKey, TValue}"/>
+    /// Name-to-id map of the protocols, frozen at build time. The six name maps serve lookup by name in setup code;
+    /// parsers
+    /// resolve a name to an id once (for example in <c>OnStart</c>) and use ids afterwards.
+    /// <see cref="FrozenDictionary{TKey, TValue}"/>
     /// is read-only and therefore safe for concurrent readers without locking, and its lookups are faster than a
     /// <see cref="Dictionary{TKey, TValue}"/>'s.
     /// </summary>
@@ -84,7 +94,8 @@ public sealed class Stack : IStack, IDisposable
     /// <summary>Name-to-id map of the field alias groups; see <see cref="_ProtocolNameMap"/>.</summary>
     private readonly FrozenDictionary<string, FieldAliasGroupId> _FieldAliasGroupNameMap;
 
-    /// <summary>Frozen stream reassembly configs keyed by protocol ID; a protocol without an entry has no reassembly config.</summary>
+    /// <summary>Frozen stream reassembly configs keyed by protocol ID; a protocol without an entry has no reassembly
+    /// config.</summary>
     private readonly FrozenDictionary<ProtocolId, StreamReassemblyConfig> _ReassemblyConfigs;
 
     /// <summary>
@@ -106,20 +117,24 @@ public sealed class Stack : IStack, IDisposable
     private volatile Exception[] _ShutdownDiagnostics = [];
 
     /// <summary>
-    /// Shutdown state: 0 not started, 1 running, 2 finished. Written with a compare-exchange (0 → 1) by the one thread that
-    /// runs the shutdown, so <see cref="IProtocol.OnShutdown"/> runs at most once, and with a volatile store (→ 2) when it is
+    /// Shutdown state: 0 not started, 1 running, 2 finished. Written with a compare-exchange (0 → 1) by the one thread
+    /// that
+    /// runs the shutdown, so <see cref="IProtocol.OnShutdown"/> runs at most once, and with a volatile store (→ 2) when
+    /// it is
     /// done; read by <see cref="Dispose"/> to wait for a shutdown that another thread started. Must remain a field:
     /// <c>Interlocked</c> needs <c>ref</c>.
     /// </summary>
     private volatile int _ShutdownFlag;
 
     /// <summary>
-    /// Managed id of the thread that runs <see cref="Shutdown"/>; 0 before. Lets a re-entrant <see cref="Dispose"/> (called
+    /// Managed id of the thread that runs <see cref="Shutdown"/>; 0 before. Lets a re-entrant <see cref="Dispose"/>
+    /// (called
     /// from an <see cref="IProtocol.OnShutdown"/> on the shutdown thread itself) skip the wait for its own thread.
     /// </summary>
     private volatile int _ShutdownThreadId;
 
-    /// <summary>Set only by the shutdown thread when a protocol requests disposal inside its shutdown callback.</summary>
+    /// <summary>Set only by the shutdown thread when a protocol requests disposal inside its shutdown
+    /// callback.</summary>
     private bool _DisposeAfterShutdown;
 
     /// <summary>
@@ -137,23 +152,33 @@ public sealed class Stack : IStack, IDisposable
     /// caller; this field only publishes the completed watermark to re-parse threads.
     /// <para>
     /// Why a watermark: stateful protocols (connection trackers, reassembly, fragment buffers) mutate their state only
-    /// during the ordered first parse and record a compact effect per packet; a re-parse replays that effect and, on any
-    /// number of threads, must not mutate shared state again. The stack therefore has to tell a first parse from a replay.
-    /// Dense ids make one integer enough instead of a set of parsed ids. Because only one thread performs the next first
-    /// parse, the update is a plain volatile store (no compare-exchange, no maximum): the store is the release that makes the
-    /// completed first parse visible to replay threads that read the field. The cache and the index use the same verdict
+    /// during the ordered first parse and record a compact effect per packet; a re-parse replays that effect and, on
+    /// any
+    /// number of threads, must not mutate shared state again. The stack therefore has to tell a first parse from a
+    /// replay.
+    /// Dense ids make one integer enough instead of a set of parsed ids. Because only one thread performs the next
+    /// first
+    /// parse, the update is a plain volatile store (no compare-exchange, no maximum): the store is the release that
+    /// makes the
+    /// completed first parse visible to replay threads that read the field. The cache and the index use the same
+    /// verdict
     /// (they record on a first parse only).
     /// </para>
     /// </summary>
     private volatile int _ParseWatermark = -1;
 
     /// <summary>
-    /// Creates a finalized, immutable protocol stack from builder-prepared data. Called only by <see cref="StackBuilder.Build"/>.
-    /// All arrays and frozen maps are adopted as they are (no defensive copy, and the <c>ReadOnlyMemory</c> properties wrap
-    /// the arrays without copying): <see cref="StackBuilder.Build"/> creates them fresh for this stack and keeps no reference
+    /// Creates a finalized, immutable protocol stack from builder-prepared data. Called only by
+    /// <see cref="StackBuilder.Build"/>.
+    /// All arrays and frozen maps are adopted as they are (no defensive copy, and the <c>ReadOnlyMemory</c> properties
+    /// wrap
+    /// the arrays without copying): <see cref="StackBuilder.Build"/> creates them fresh for this stack and keeps no
+    /// reference
     /// to the arrays, so nothing mutates them afterwards. The elements are shared with the builder, though: the
-    /// <c>ProtocolTable</c> and <c>HeuristicProtocolTable</c> objects stay mutable, so the builder must not register anything
-    /// after <see cref="StackBuilder.Build"/>. The arguments are not validated; the builder guarantees that the arrays are
+    /// <c>ProtocolTable</c> and <c>HeuristicProtocolTable</c> objects stay mutable, so the builder must not register
+    /// anything
+    /// after <see cref="StackBuilder.Build"/>. The arguments are not validated; the builder guarantees that the arrays
+    /// are
     /// indexed by the IDs it handed out and that the maps cover the same entries.
     /// </summary>
     /// <param name="protocols">Protocol infos, indexed by protocol id.</param>
@@ -256,7 +281,8 @@ public sealed class Stack : IStack, IDisposable
 
     /// <summary>
     /// Whether <paramref name="idValue"/> is a valid index into a collection of <paramref name="count"/> entries. The
-    /// unsigned comparison covers both bounds in one branch: a negative value (such as the <c>Invalid</c> sentinel, -1) becomes
+    /// unsigned comparison covers both bounds in one branch: a negative value (such as the <c>Invalid</c> sentinel, -1)
+    /// becomes
     /// a huge unsigned number and fails the same test as a value past the end. Inlined because every ID lookup uses it.
     /// </summary>
     /// <param name="idValue">The id number to test.</param>
@@ -281,7 +307,8 @@ public sealed class Stack : IStack, IDisposable
     /// <summary>The top-level protocol for packet dispatch.</summary>
     internal ProtocolId PacketProtocolId { get; }
 
-    /// <summary>The frame protocol auto-discovered by name "frame" during build. Used as default dispatch target by PacketProtocol.</summary>
+    /// <summary>The frame protocol auto-discovered by name "frame" during build. Used as default dispatch target by
+    /// PacketProtocol.</summary>
     internal ProtocolId FrameProtocolId { get; }
 
     /// <inheritdoc/>
@@ -314,7 +341,8 @@ public sealed class Stack : IStack, IDisposable
     public ReadOnlyMemory<Exception> ShutdownDiagnostics => _ShutdownDiagnostics;
 
     /// <summary>Publishes the build diagnostics once, at the end of <see cref="StackBuilder.Build"/>.</summary>
-    /// <param name="diagnostics">All diagnostics of the build; adopted without a copy and never modified afterwards.</param>
+    /// <param name="diagnostics">All diagnostics of the build; adopted without a copy and never modified
+    /// afterwards.</param>
     internal void SetBuildDiagnostics(BuildDiagnostic[] diagnostics) =>
         _BuildDiagnostics = diagnostics;
 
@@ -332,12 +360,16 @@ public sealed class Stack : IStack, IDisposable
     /// first parse (<c>id == watermark + 1</c>).
     /// </summary>
     /// <param name="id">The packet id of the parse about to start; must be valid.</param>
-    /// <returns><see langword="true"/> for a replay of an already first-parsed id; <see langword="false"/> for the next first parse.</returns>
+    /// <returns><see langword="true"/> for a replay of an already first-parsed id; <see langword="false"/> for the next
+    /// first parse.</returns>
     /// <remarks>
-    /// <see cref="Packet.TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/> and its recycle
+    /// <see cref="Packet.TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/> and its
+    /// recycle
     /// overload check <see cref="PacketId.IsValid"/> and <see cref="WouldJump"/> first and report
-    /// <see cref="ParseFailure.InvalidPacketId"/> / <see cref="ParseFailure.ParseIdGap"/> without throwing. The exceptions
-    /// below are the backstop for an internal caller that bypassed those checks. The read of the watermark and the later
+    /// <see cref="ParseFailure.InvalidPacketId"/> / <see cref="ParseFailure.ParseIdGap"/> without throwing. The
+    /// exceptions
+    /// below are the backstop for an internal caller that bypassed those checks. The read of the watermark and the
+    /// later
     /// <see cref="CompleteFirstParse"/> are not one atomic step: the caller serializes first parses.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
@@ -348,7 +380,8 @@ public sealed class Stack : IStack, IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool ObserveParse(PacketId id)
     {
-        // An invalid id (the -1 sentinel) is neither a first parse nor a replay; without this check it would satisfy the
+        // An invalid id (the -1 sentinel) is neither a first parse nor a replay; without this check it would satisfy
+        // the
         // "value <= current" test below, because the watermark never drops below -1, and be classified as a replay.
         if (!id.IsValid)
         {
@@ -373,8 +406,10 @@ public sealed class Stack : IStack, IDisposable
             return false;
         }
 
-        // A jump. The throw sits in a separate non-inlined method so this inlined fast path stays small; the return after
-        // it is unreachable at run time and only satisfies the compiler, which cannot see that the helper never returns.
+        // A jump. The throw sits in a separate non-inlined method so this inlined fast path stays small; the return
+        // after
+        // it is unreachable at run time and only satisfies the compiler, which cannot see that the helper never
+        // returns.
         _ThrowParseIdGap(value, current);
         return false;
     }
@@ -382,7 +417,8 @@ public sealed class Stack : IStack, IDisposable
     /// <summary>
     /// Returns whether <paramref name="id"/> would throw from <see cref="ObserveParse"/> as a
     /// first-parse gap. No watermark mutation. Used by <c>Packet.TryParse</c> so a recycle target
-    /// stays unchanged when the caller skipped an id (the check runs before the packet is prepared for reuse), and so that a
+    /// stays unchanged when the caller skipped an id (the check runs before the packet is prepared for reuse), and so
+    /// that a
     /// gap is reported as <see cref="ParseFailure.ParseIdGap"/> instead of an exception. The caller checks
     /// <see cref="PacketId.IsValid"/> first; this method does not.
     /// </summary>
@@ -400,8 +436,10 @@ public sealed class Stack : IStack, IDisposable
     /// Marks <paramref name="id"/> as having completed its first parse. Must be called from
     /// <see langword="finally"/> after a non-replay <see cref="ObserveParse"/> so even a failed
     /// parse closes the id — a later call with the same id is then a replay. This is a plain volatile store, not a
-    /// compare-exchange: the first parse of an id is serialized by the caller (see <c>_ParseWatermark</c>), so no second
-    /// writer can race with it, and because <see cref="ObserveParse"/> admitted exactly the id after the watermark, the store
+    /// compare-exchange: the first parse of an id is serialized by the caller (see <c>_ParseWatermark</c>), so no
+    /// second
+    /// writer can race with it, and because <see cref="ObserveParse"/> admitted exactly the id after the watermark, the
+    /// store
     /// only moves the watermark forward by one.
     /// </summary>
     /// <param name="id">The id whose first parse has ended, successfully or not.</param>
@@ -435,7 +473,8 @@ public sealed class Stack : IStack, IDisposable
 
     #region Protocol Access
 
-    // The ID-based accessors in this class (protocol, field, alias group, index group, table, heuristic table) share one
+    // The ID-based accessors in this class (protocol, field, alias group, index group, table, heuristic table) share
+    // one
     // shape: an unsigned bounds check, then a direct array read, and null or Invalid for an unknown ID instead of an
     // exception. They are AggressiveInlining because each is a few instructions that can be called per packet or per
     // field, where a call would cost more than the body. The name-based accessors go through a FrozenDictionary and are
@@ -662,8 +701,10 @@ public sealed class Stack : IStack, IDisposable
     public ReadOnlySettingsManagerView Settings => _SettingsManager.ReadOnly;
 
     /// <summary>
-    /// The live holders of the limits of Core (<see cref="CoreLimits"/>) for this stack: they follow the settings of the stack, so a
-    /// change of a limit setting is visible to the next read. Owners read a limit once per decision (<see cref="Limit.Ceiling"/>).
+    /// The live holders of the limits of Core (<see cref="CoreLimits"/>) for this stack: they follow the settings of
+    /// the stack, so a
+    /// change of a limit setting is visible to the next read. Owners read a limit once per decision
+    /// (<see cref="Limit.Ceiling"/>).
     /// </summary>
     public CoreLimitSet Limits { get; }
 
@@ -680,14 +721,20 @@ public sealed class Stack : IStack, IDisposable
 
     #region Dispatch Helpers
 
-    // The protocol tables are the per-packet dispatch path (a key read from a parsed field selects the next protocol). Looking
-    // a table up by dense ID with an unsigned bounds check, and returning a span over the table's own list storage, avoids a
-    // dictionary lookup for the table and any allocation per dispatch; an unknown table ID yields "no match" instead of an
+    // The protocol tables are the per-packet dispatch path (a key read from a parsed field selects the next protocol).
+    // Looking
+    // a table up by dense ID with an unsigned bounds check, and returning a span over the table's own list storage,
+    // avoids a
+    // dictionary lookup for the table and any allocation per dispatch; an unknown table ID yields "no match" instead of
+    // an
     // exception. The spans stay valid only while nobody registers into the table: registration ends with
-    // StackBuilder.Build, and the stack exposes no way to register afterwards. The table objects themselves are shared with
-    // the builder (Build copies only the array of references), so the builder must not be used for registration after Build.
+    // StackBuilder.Build, and the stack exposes no way to register afterwards. The table objects themselves are shared
+    // with
+    // the builder (Build copies only the array of references), so the builder must not be used for registration after
+    // Build.
 
-    /// <summary>The dispatch table with the given ID, or <see langword="null"/> for an ID this stack did not issue.</summary>
+    /// <summary>The dispatch table with the given ID, or <see langword="null"/> for an ID this stack did not
+    /// issue.</summary>
     /// <param name="id">The table id.</param>
     /// <returns>The table, or <see langword="null"/> for an unknown id.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -700,7 +747,8 @@ public sealed class Stack : IStack, IDisposable
         return null;
     }
 
-    /// <summary>The heuristic dispatch table with the given ID, or <see langword="null"/> for an ID this stack did not issue.</summary>
+    /// <summary>The heuristic dispatch table with the given ID, or <see langword="null"/> for an ID this stack did not
+    /// issue.</summary>
     /// <param name="id">The heuristic table id.</param>
     /// <returns>The table, or <see langword="null"/> for an unknown id.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -786,11 +834,13 @@ public sealed class Stack : IStack, IDisposable
     /// <param name="tableId">The heuristic table to run; an unknown id is a miss, not an error.</param>
     /// <param name="data">The bytes the heuristic parsers inspect.</param>
     /// <param name="protocolId">
-    /// The protocol of the first matching parser; <see cref="ProtocolId.Invalid"/> when the method returns <see langword="false"/>.
+    /// The protocol of the first matching parser; <see cref="ProtocolId.Invalid"/> when the method returns
+    /// <see langword="false"/>.
     /// </param>
     /// <returns><see langword="true"/> when the table exists and a parser matched.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool TryMatchHeuristic(HeuristicProtocolTableId tableId, ReadOnlyMemory<byte> data, out ProtocolId protocolId)
+    public bool TryMatchHeuristic(HeuristicProtocolTableId tableId, ReadOnlyMemory<byte> data,
+        out ProtocolId protocolId)
     {
         HeuristicProtocolTable? table = GetHeuristicProtocolTable(tableId);
         if (table is null)
@@ -845,7 +895,8 @@ public sealed class Stack : IStack, IDisposable
     /// <param name="protocolId">The protocol to run; an unknown id yields a <see cref="ParseError"/> result.</param>
     /// <param name="parentField">The field under which the protocol appends its fields.</param>
     /// <param name="data">The bytes the protocol parses.</param>
-    /// <param name="context">The parse context of the caller; the callee receives a copy that names itself as the self protocol.</param>
+    /// <param name="context">The parse context of the caller; the callee receives a copy that names itself as the self
+    /// protocol.</param>
     /// <returns>The result of the protocol, or an error result for an unknown id.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ParseResult CallProtocol(
@@ -859,7 +910,8 @@ public sealed class Stack : IStack, IDisposable
     /// <remarks>The validated call is shared by table, direct, heuristic and published delegate entry points.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ParseResult CallDispatchedProtocol(
-        ProtocolId protocolId, in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context, in DispatchContext dispatch)
+        ProtocolId protocolId, in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context,
+            in DispatchContext dispatch)
     {
         // An unknown ID is an expected failure (a table can name a protocol that was never registered), so it becomes a
         // ParseError result instead of an exception; the message allocation happens only on this failure path.
@@ -868,7 +920,8 @@ public sealed class Stack : IStack, IDisposable
             return _UnknownProtocol(protocolId);
         }
 
-        // The context is passed by 'in' and copied only here, to tell the callee which protocol it is (<c>SelfProtocolId</c>). The
+        // The context is passed by 'in' and copied only here, to tell the callee which protocol it is
+        // (<c>SelfProtocolId</c>). The
         // delegate was bound to the concrete Parse method in Build, so this call is a delegate invocation on a directly
         // indexed array element, not an interface dispatch.
         ref int threadDepth = ref context.ProtocolDepth;
@@ -892,7 +945,8 @@ public sealed class Stack : IStack, IDisposable
         }
         finally
         {
-            // Plugin exceptions unwind through this point. A subsequent sibling or packet starts at its own caller depth.
+            // Plugin exceptions unwind through this point. A subsequent sibling or packet starts at its own caller
+            // depth.
             threadDepth = depth;
         }
     }
@@ -968,8 +1022,10 @@ public sealed class Stack : IStack, IDisposable
     /// <exception cref="AggregateException">Thrown when one or more protocols threw during shutdown.</exception>
     public void Shutdown()
     {
-        // Once-gate: ensure OnShutdown runs at most once across concurrent Shutdown/Dispose calls. The compare-exchange is a
-        // single atomic read-modify-write, so exactly one caller moves 0 -> 1 and runs the loop below; any concurrent or later
+        // Once-gate: ensure OnShutdown runs at most once across concurrent Shutdown/Dispose calls. The compare-exchange
+        // is a
+        // single atomic read-modify-write, so exactly one caller moves 0 -> 1 and runs the loop below; any concurrent
+        // or later
         // caller returns at once (it does not wait for the first one to finish).
         if (Interlocked.CompareExchange(ref _ShutdownFlag, 1, 0) != 0)
         {
@@ -979,9 +1035,12 @@ public sealed class Stack : IStack, IDisposable
         _ShutdownThreadId = Environment.CurrentManagedThreadId;
         try
         {
-            // Protocols are shut down in registration order, the order OnStart ran in. A protocol may come from a plugin, so any
-            // exception is possible: it is caught per protocol (a top-level boundary for third-party code) so that one failing
-            // protocol cannot keep the others from releasing their resources. The list is allocated only on the first failure.
+            // Protocols are shut down in registration order, the order OnStart ran in. A protocol may come from a
+            // plugin, so any
+            // exception is possible: it is caught per protocol (a top-level boundary for third-party code) so that one
+            // failing
+            // protocol cannot keep the others from releasing their resources. The list is allocated only on the first
+            // failure.
             List<Exception>? exceptions = null;
 
             for (int i = 0; i < _ProtocolInstances.Length; i++)
@@ -1022,8 +1081,10 @@ public sealed class Stack : IStack, IDisposable
     /// </summary>
     public void Dispose()
     {
-        // Atomic gate — makes Dispose single-shot: two concurrent Dispose callers must not both capture shutdown errors into
-        // _ShutdownDiagnostics or both release the settings manager. (Shutdown and SettingsManager.Dispose are idempotent on
+        // Atomic gate — makes Dispose single-shot: two concurrent Dispose callers must not both capture shutdown errors
+        // into
+        // _ShutdownDiagnostics or both release the settings manager. (Shutdown and SettingsManager.Dispose are
+        // idempotent on
         // their own; this gate keeps the whole sequence below one-time and race-free.) Interlocked.Exchange returns the
         // previous value, so exactly one caller proceeds.
         if (Interlocked.Exchange(ref _DisposedFlag, 1) != 0)
@@ -1039,7 +1100,8 @@ public sealed class Stack : IStack, IDisposable
         catch (AggregateException aggregate)
         {
             // Republish protocol shutdown errors via ShutdownDiagnostics so a Dispose
-            // caller can inspect them without violating CA1065. Copied into a plain array because the field is a volatile
+            // caller can inspect them without violating CA1065. Copied into a plain array because the field is a
+            // volatile
             // Exception[]: one reference store publishes the complete list to readers of ShutdownDiagnostics.
             Exception[] inner = new Exception[aggregate.InnerExceptions.Count];
             for (int i = 0; i < inner.Length; i++)

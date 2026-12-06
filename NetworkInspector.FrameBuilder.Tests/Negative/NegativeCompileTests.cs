@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 // CA2007 (ConfigureAwait): disabled file-wide. These are in-process TUnit test
 // methods awaiting helper Tasks. TUnit runs tests on its own runner with no
@@ -66,7 +67,8 @@ internal sealed class NegativeCompileTests
     public async Task UdpThenUdpDoesNotCompile()
         => await _AssertSnippetFailsOnComposition("Udp_then_Udp_must_not_compile.cs.txt");
 
-    /// <summary>SomeIp -&gt; anything: SomeIpLayer is a terminal payload layer (not IInteriorLayer); nothing may sit beneath it.</summary>
+    /// <summary>SomeIp -&gt; anything: SomeIpLayer is a terminal payload layer (not IInteriorLayer); nothing may sit
+    /// beneath it.</summary>
     [Test]
     public async Task StackOntoPayloadLayerDoesNotCompile()
         => await _AssertSnippetFailsOnComposition("Stack_onto_payload_layer_must_not_compile.cs.txt");

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests;
 
-/// <summary>The collector in process on synthetic worlds: closure, facts, overrides, assets, runtime entries, and output.</summary>
+/// <summary>The collector in process on synthetic worlds: closure, facts, overrides, assets, runtime entries, and
+/// output.</summary>
 internal sealed class LicenseCollectorTests
 {
     #region Helpers
@@ -12,7 +14,8 @@ internal sealed class LicenseCollectorTests
         "<license type=\"expression\">MIT</license><copyright>" + holder + "</copyright>";
 
     /// <summary>The names of an inventory, kind first, in its order.</summary>
-    private static string[] _Names(CollectorRun run) => [.. run.Inventory!.Entries.Select(static entry => entry.Kind + " " + entry.Name)];
+    private static string[] _Names(CollectorRun run) => [.. run.Inventory!.Entries.Select(static entry => entry.Kind
+        + " " + entry.Name)];
 
     #endregion
 
@@ -59,7 +62,8 @@ internal sealed class LicenseCollectorTests
     [Test]
     public async Task ABuildOnlyPackageIsSkipped()
     {
-        // Like Avalonia.BuildServices: its target entry holds only build/ files, which the synthetic world does not list as shipped.
+        // Like Avalonia.BuildServices: its target entry holds only build/ files, which the synthetic world does not
+        // list as shipped.
         using CollectorWorld world = new();
         world.Package("Avalonia.BuildServices", "0.0.31", _Mit(), files: []).Package("App.Lib", "1.0.0", _Mit())
             .Direct("Avalonia.BuildServices", "All").Direct("App.Lib");
@@ -305,7 +309,8 @@ internal sealed class LicenseCollectorTests
     }
 
     /// <summary>
-    /// An override text outside the <c>licenses/</c> folder next to the override file fails the run, also one that leaves the
+    /// An override text outside the <c>licenses/</c> folder next to the override file fails the run, also one that
+    /// leaves the
     /// folder with <c>..</c>: the build tracks only that folder, so a change elsewhere would leave a stale inventory.
     /// </summary>
     [Test]
@@ -385,7 +390,8 @@ internal sealed class LicenseCollectorTests
             {"formatVersion":1,"overrides":[{"name":"Example.Runtime","version":"2.7","license":"MIT","holder":"Example","textFile":null,"link":null}]}
             """;
         CollectorRun resolved = world.Run(LicenseEntryKind.Application, framework);
-        await Assert.That(resolved.Inventory!.Entries.Single(static entry => entry.Kind == LicenseEntryKind.Runtime).Holder).IsEqualTo("Example");
+        await Assert.That(resolved.Inventory!.Entries.Single(static entry => entry.Kind == LicenseEntryKind.Runtime)
+            .Holder).IsEqualTo("Example");
     }
 
     [Test]
@@ -516,8 +522,10 @@ internal sealed class LicenseCollectorTests
     }
 
     /// <summary>
-    /// On Windows the permitted folder may be spelled in another letter case than the file system stores (a Git Bash working
-    /// directory gives <c>e:\</c>, the handle reports <c>E:\</c>); the file is still inside. Other systems compare ordinally.
+    /// On Windows the permitted folder may be spelled in another letter case than the file system stores (a Git Bash
+    /// working
+    /// directory gives <c>e:\</c>, the handle reports <c>E:\</c>); the file is still inside. Other systems compare
+    /// ordinally.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
     [Test]
@@ -534,7 +542,8 @@ internal sealed class LicenseCollectorTests
         await Assert.That(inside).IsEqualTo(OperatingSystem.IsWindows());
     }
 
-    /// <summary>Swaps upper and lower case of every letter, so the result differs from <paramref name="text"/> in each letter.</summary>
+    /// <summary>Swaps upper and lower case of every letter, so the result differs from <paramref name="text"/> in each
+    /// letter.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The text with swapped letter case.</returns>
     private static string _FlipCase(string text) => string.Create(text.Length, text, static (span, source) =>
@@ -580,7 +589,8 @@ internal sealed class LicenseCollectorTests
     }
 
     /// <summary>
-    /// The 16 MiB bound counts bytes on disk, not characters: 6 Mi three-byte characters (18 MiB, 6 Mi characters) are refused.
+    /// The 16 MiB bound counts bytes on disk, not characters: 6 Mi three-byte characters (18 MiB, 6 Mi characters) are
+    /// refused.
     /// Catches a bound measured in decoded characters.
     /// </summary>
     [Test]

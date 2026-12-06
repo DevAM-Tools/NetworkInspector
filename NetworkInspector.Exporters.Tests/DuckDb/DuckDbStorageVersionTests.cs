@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.DuckDb;
 
 /// <summary>
 /// The DuckDB storage version of the exporter: the mapping of <see cref="DuckDbStorageVersion"/> to DuckDB's
-/// <c>storage_compatibility_version</c> text, the default, the refusal of an undefined value, and the file a version produces,
-/// read back the way a reader sees it (the storage version tag DuckDB reports for the attached database). Tests that write a file
+/// <c>storage_compatibility_version</c> text, the default, the refusal of an undefined value, and the file a version
+/// produces,
+/// read back the way a reader sees it (the storage version tag DuckDB reports for the attached database). Tests that
+/// write a file
 /// carry the slow marker; the mapping and builder tests are plain unit tests.
 /// </summary>
 internal sealed class DuckDbStorageVersionTests
@@ -15,12 +18,15 @@ internal sealed class DuckDbStorageVersionTests
     /// <summary>The six setting texts in enum order.</summary>
     private static readonly string[] _SettingTexts = ["v1.0.0", "v1.1.0", "v1.2.0", "v1.3.0", "v1.4.0", "v1.5.0"];
 
-    /// <summary>Writes the packets to a file in synchronous mode (no writer thread, the file is complete when the call returns).</summary>
+    /// <summary>Writes the packets to a file in synchronous mode (no writer thread, the file is complete when the call
+    /// returns).</summary>
     /// <param name="path">The target file.</param>
-    /// <param name="configure">Applies the options under test to the builder; <see langword="null"/> keeps the defaults.</param>
+    /// <param name="configure">Applies the options under test to the builder; <see langword="null"/> keeps the
+    /// defaults.</param>
     /// <param name="packetCount">The number of packets to export.</param>
     /// <param name="maxPacketsPerBlock">The batch size in packets.</param>
-    private static void _Export(string path, Func<DuckDbExporter.Builder, DuckDbExporter.Builder>? configure, int packetCount = 1,
+    private static void _Export(string path, Func<DuckDbExporter.Builder, DuckDbExporter.Builder>? configure,
+        int packetCount = 1,
         int maxPacketsPerBlock = 50_000)
     {
         DuckDbExporter.Builder builder = DuckDbExporter.CreateBuilder()
@@ -40,8 +46,10 @@ internal sealed class DuckDbStorageVersionTests
     }
 
     /// <summary>
-    /// Reads the storage version DuckDB reports for the file: the <c>storage_version</c> tag of the attached database, which is
-    /// the oldest storage version that has the format of the file, followed by <c>+</c> (DuckDB 1.5: <c>v1.2.0+</c> means "the
+    /// Reads the storage version DuckDB reports for the file: the <c>storage_version</c> tag of the attached database,
+    /// which is
+    /// the oldest storage version that has the format of the file, followed by <c>+</c> (DuckDB 1.5: <c>v1.2.0+</c>
+    /// means "the
     /// format of v1.2.0 or a newer one").
     /// </summary>
     /// <param name="path">The finished <c>.duckdb</c> file.</param>
@@ -52,7 +60,8 @@ internal sealed class DuckDbStorageVersionTests
         connection.Open();
         using DuckDBCommand command = connection.CreateCommand();
         command.CommandText = "SELECT tags['storage_version'] FROM duckdb_databases() WHERE NOT internal";
-        return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture)!; // Invariant: the file is the only user database.
+        return Convert.ToString(command.ExecuteScalar(), CultureInfo
+            .InvariantCulture)!; // Invariant: the file is the only user database.
     }
 
     /// <summary>Counts the rows of a table of a finished file, opened read-only.</summary>
@@ -73,8 +82,10 @@ internal sealed class DuckDbStorageVersionTests
     #region Choosing a version
 
     /// <summary>
-    /// Each version is written and DuckDB reports it for the file. DuckDB names the oldest version that has the same file format:
-    /// v1.0.0 and v1.1.0 share one format (the report is <c>v1.0.0+</c> for both), every later version has a format of its own.
+    /// Each version is written and DuckDB reports it for the file. DuckDB names the oldest version that has the same
+    /// file format:
+    /// v1.0.0 and v1.1.0 share one format (the report is <c>v1.0.0+</c> for both), every later version has a format of
+    /// its own.
     /// A connection keyword that DuckDB ignored would give the same report for every version, so this test fails then.
     /// </summary>
     /// <param name="version">The storage version the builder is set to.</param>
@@ -88,7 +99,8 @@ internal sealed class DuckDbStorageVersionTests
     [Arguments(DuckDbStorageVersion.V1Dot3, "v1.3.0+")]
     [Arguments(DuckDbStorageVersion.V1Dot4, "v1.4.0+")]
     [Arguments(DuckDbStorageVersion.V1Dot5, "v1.5.0+")]
-    public async Task EveryVersionWritesAFileThatDuckDbReportsWithItsFormat(DuckDbStorageVersion version, string reported)
+    public async Task EveryVersionWritesAFileThatDuckDbReportsWithItsFormat(DuckDbStorageVersion version,
+        string reported)
     {
         using TestDir dir = new("duckdb_storage_select");
         string path = dir.FilePath("capture.duckdb");
@@ -121,7 +133,8 @@ internal sealed class DuckDbStorageVersionTests
 
     #region Default version
 
-    /// <summary>A builder without <c>WithStorageVersion</c> writes <c>v1.5.0</c>, set explicitly and not taken from the library.</summary>
+    /// <summary>A builder without <c>WithStorageVersion</c> writes <c>v1.5.0</c>, set explicitly and not taken from the
+    /// library.</summary>
     /// <returns>The task that completes when the assertion is done.</returns>
     [Test]
     [Category("Slow")]
@@ -172,7 +185,8 @@ internal sealed class DuckDbStorageVersionTests
     }
 
     /// <summary>
-    /// An undefined enum value is a bug of the caller of the public builder: it throws <see cref="ArgumentOutOfRangeException"/>
+    /// An undefined enum value is a bug of the caller of the public builder: it throws
+    /// <see cref="ArgumentOutOfRangeException"/>
     /// whose message lists the six versions, and the builder keeps its previous choice.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -193,7 +207,8 @@ internal sealed class DuckDbStorageVersionTests
             await Assert.That(exception.Message).Contains(text);
         }
 
-        // The refused call changed nothing: the builder keeps its previous choice (the default), so the exporter builds without
+        // The refused call changed nothing: the builder keeps its previous choice (the default), so the exporter builds
+        // without
         // creating a file before the first packet and the file it then writes reports the default storage version.
         using (DuckDbExporter exporter = builder.Build())
         {
@@ -210,10 +225,14 @@ internal sealed class DuckDbStorageVersionTests
     #region Finished file without a copy pass
 
     /// <summary>
-    /// The export of two batches ends with a complete file and no second pass: the file opens read-only (which DuckDB refuses while a
-    /// write-ahead log is pending, so the final checkpoint ran), the directory holds nothing but the target file (no <c>.wal</c>
-    /// sidecar and no temporary copy that a copy-and-replace compaction would leave or rename), and the tables hold every row. The
-    /// check is on what the exporter leaves behind, not on a file time: a creation time survives a delete and create under the same
+    /// The export of two batches ends with a complete file and no second pass: the file opens read-only (which DuckDB
+    /// refuses while a
+    /// write-ahead log is pending, so the final checkpoint ran), the directory holds nothing but the target file (no
+    /// <c>.wal</c>
+    /// sidecar and no temporary copy that a copy-and-replace compaction would leave or rename), and the tables hold
+    /// every row. The
+    /// check is on what the exporter leaves behind, not on a file time: a creation time survives a delete and create
+    /// under the same
     /// name on NTFS, and file systems without a birth time report a time that changes with every write.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>

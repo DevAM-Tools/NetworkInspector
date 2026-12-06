@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Stacks;
 
@@ -46,7 +47,8 @@ internal sealed class StackLayoutTests
     public async Task EveryLibraryLayerDeclaresItsFixPhases()
     {
         Type[] layers = _LibraryLayers();
-        string[] undeclared = [.. layers.Where(static t => _Participant is null || !_Participant.IsAssignableFrom(t)).Select(static t => t.Name)];
+        string[] undeclared = [.. layers.Where(static t => _Participant is null || !_Participant.IsAssignableFrom(t))
+            .Select(static t => t.Name)];
 
         await Assert.That(_Participant).IsNotNull();
         await Assert.That(layers).Contains(typeof(UdpLayer));
@@ -62,7 +64,8 @@ internal sealed class StackLayoutTests
     {
         MethodInfo? declared = _Participant?.GetMethod("FixPhases");
         MethodInfo probe =
-            typeof(StackLayoutTests).GetMethod(nameof(_ActsOutsideDeclaredPhases), BindingFlags.NonPublic | BindingFlags.Static)!; // Invariant: declared below.
+            typeof(StackLayoutTests).GetMethod(nameof(_ActsOutsideDeclaredPhases), BindingFlags.NonPublic | BindingFlags
+                .Static)!; // Invariant: declared below.
         List<string> violations = [];
         foreach (Type layer in _LibraryLayers())
         {
@@ -81,7 +84,8 @@ internal sealed class StackLayoutTests
     /// <summary>Returns the value types of the library that are protocol layers.</summary>
     /// <returns>Every non-generic layer struct of the library.</returns>
     private static Type[] _LibraryLayers()
-        => [.. _Library.GetTypes().Where(static t => t.IsValueType && !t.IsGenericTypeDefinition && typeof(IProtocolLayer).IsAssignableFrom(t))];
+        => [.. _Library.GetTypes().Where(static t => t.IsValueType && !t.IsGenericTypeDefinition
+            && typeof(IProtocolLayer).IsAssignableFrom(t))];
 
     /// <summary>
     /// Runs every phase outside <paramref name="declared"/> on <c>default(<typeparamref name="TLayer"/>)</c> over a
@@ -151,7 +155,8 @@ internal sealed class StackLayoutTests
     [Test]
     public async Task DefaultCreatedStackBuildsLikeACreatedStackOfDefaultValues()
     {
-        CreatedStack<StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StackEnd>>, NoTrailer, NoInterceptor> unset = default;
+        CreatedStack<StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StackEnd>>, NoTrailer, NoInterceptor> unset =
+            default;
         CreatedStack<StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StackEnd>>, NoTrailer, NoInterceptor> created =
             FrameStack.Start(default(IPv4Layer)).Then(default(UdpLayer)).CreateWithFixedValues();
         byte[] payload = [1, 2, 3, 4];
@@ -174,13 +179,17 @@ internal sealed class StackLayoutTests
     [Test]
     public async Task ValueOverrideUsesTheOverridingHeaderSize()
     {
-        StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>> stored =
+        StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer,
+            StackEnd>>>> stored =
             _DnsStack(DnsLayer.BuildQuery(1, "a.example", DnsLayer.DnsType.A), maxFrameSize: 1518);
-        StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>> other =
+        StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer,
+            StackEnd>>>> other =
             _DnsStack(DnsLayer.BuildQuery(1, "longer.example.org", DnsLayer.DnsType.A), maxFrameSize: 1518);
-        CreatedStack<StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>>,
+        CreatedStack<StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer,
+            StatelessStack<EthernetLayer, StackEnd>>>>,
             NoTrailer, NoInterceptor> created = FrameStack.CreateWithFixedValues(in stored);
-        CreatedStack<StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>>,
+        CreatedStack<StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer,
+            StatelessStack<EthernetLayer, StackEnd>>>>,
             NoTrailer, NoInterceptor> reference = FrameStack.CreateWithFixedValues(in other);
 
         (BuildStatus status, byte[] frame) = _BuildOverride(in created, in other, []);
@@ -199,11 +208,14 @@ internal sealed class StackLayoutTests
     [Test]
     public async Task ValueOverrideUsesTheOverridingMtu()
     {
-        StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>> stored =
+        StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer,
+            StackEnd>>>> stored =
             _DnsStack(DnsLayer.BuildQuery(1, "a.example", DnsLayer.DnsType.A), maxFrameSize: 1518);
-        StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>> small =
+        StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer,
+            StackEnd>>>> small =
             _DnsStack(DnsLayer.BuildQuery(1, "a.example", DnsLayer.DnsType.A), maxFrameSize: 60);
-        CreatedStack<StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>>,
+        CreatedStack<StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer,
+            StatelessStack<EthernetLayer, StackEnd>>>>,
             NoTrailer, NoInterceptor> created = FrameStack.CreateWithFixedValues(in stored);
         byte[] payload = new byte[100];
 
@@ -219,7 +231,8 @@ internal sealed class StackLayoutTests
     /// <param name="dns">DNS message layer.</param>
     /// <param name="maxFrameSize">Ethernet MTU in bytes.</param>
     /// <returns>The stack values.</returns>
-    private static StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>> _DnsStack(
+    private static StatelessStack<DnsLayer, StatelessStack<UdpLayer, StatelessStack<IPv4Layer,
+        StatelessStack<EthernetLayer, StackEnd>>>> _DnsStack(
         DnsLayer dns, ushort maxFrameSize)
         => FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac, maxFrameSize: maxFrameSize))
             .Then(new IPv4Layer(_SrcIp4, _DstIp4)).Then(new UdpLayer(5353, 53)).Then(dns);
@@ -241,7 +254,8 @@ internal sealed class StackLayoutTests
             : []);
     }
 
-    /// <summary>Builds the first frame of <paramref name="stack"/> with <paramref name="values"/> overriding its values.</summary>
+    /// <summary>Builds the first frame of <paramref name="stack"/> with <paramref name="values"/> overriding its
+    /// values.</summary>
     /// <typeparam name="TStack">Stateless cons-list.</typeparam>
     /// <param name="stack">Created stack.</param>
     /// <param name="values">Overriding layer values.</param>

@@ -1,15 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SomeIp;
 
 /// <summary>
 /// The catalog of SOME/IP limits. Each definition records, at its declaration, the §4.2 facts: value or range, threat,
-/// constant or configurable (where, who), and posture with the reason. Every limit here is a setting (every front end can
+/// constant or configurable (where, who), and posture with the reason. Every limit here is a setting (every front end
+/// can
 /// change it), secure by default: the data it bounds comes from captures and files that are untrusted.
 /// <para>
-/// Not limits, deliberately: the SOME/IP service-discovery option count (271) is a fact of the entry format (an 8-bit option
-/// index plus a 4-bit count) and is reported, not dropped; the entries and options of one discovery message are bounded by the
-/// payload size already limited by the TP and TCP limits; the learned-port set is a fact of the port space (65,536 bits).
+/// Not limits, deliberately: the SOME/IP service-discovery option count (271) is a fact of the entry format (an 8-bit
+/// option
+/// index plus a 4-bit count) and is reported, not dropped; the entries and options of one discovery message are bounded
+/// by the
+/// payload size already limited by the TP and TCP limits; the learned-port set is a fact of the port space (65,536
+/// bits).
 /// </para>
 /// <para><b>Thread-safety:</b> immutable static data.</para>
 /// </summary>
@@ -20,7 +25,8 @@ internal static class SomeIpLimits
     private const long _GiB = 1024L * 1024L * 1024L;
 
     /// <summary>
-    /// Messages decoded from one unit. Threat: a datagram of tiny messages makes one packet cost thousands of containers.
+    /// Messages decoded from one unit. Threat: a datagram of tiny messages makes one packet cost thousands of
+    /// containers.
     /// Setting, every front end. Secure by default: real units carry a handful of messages; hostile ones are untrusted
     /// capture data. The default 100 has no recorded derivation beyond "far above any real bundle".
     /// </summary>
@@ -40,9 +46,12 @@ internal static class SomeIpLimits
             "One unit can create as many message trees as its bytes allow."));
 
     /// <summary>
-    /// Nesting depth of data types while decoding a payload. Threat: a deep (or self-referencing) type graph exhausts the
-    /// stack. Setting, every front end. Secure by default: real graphs nest below 10. The range ends at 128, the depth that
-    /// one decode holds on a thread-pool thread with its default stack; the compiler expands the description to the same depth.
+    /// Nesting depth of data types while decoding a payload. Threat: a deep (or self-referencing) type graph exhausts
+    /// the
+    /// stack. Setting, every front end. Secure by default: real graphs nest below 10. The range ends at 128, the depth
+    /// that
+    /// one decode holds on a thread-pool thread with its default stack; the compiler expands the description to the
+    /// same depth.
     /// </summary>
     public static LimitDefinition MaxTypeDepth { get; } = new(
         "someip.max_type_depth",
@@ -60,8 +69,10 @@ internal static class SomeIpLimits
             "Payload decoding follows the available type model and execution stack."));
 
     /// <summary>
-    /// Decoded nodes per message payload. Threat: one hostile array fills the packet's field tree (the host caps a packet at
-    /// 65,533 fields) and starves every other protocol. Setting, every front end. Secure by default: leaves room for the
+    /// Decoded nodes per message payload. Threat: one hostile array fills the packet's field tree (the host caps a
+    /// packet at
+    /// 65,533 fields) and starves every other protocol. Setting, every front end. Secure by default: leaves room for
+    /// the
     /// other protocols of the packet; large arrays are rare and the user can raise it.
     /// </summary>
     public static LimitDefinition MaxPayloadNodes { get; } = new(
@@ -80,7 +91,8 @@ internal static class SomeIpLimits
             "Large payloads can consume the available packet fields."));
 
     /// <summary>
-    /// Open SOME/IP-TP sessions. Threat: sessions that never complete hold fragment copies forever. Setting, every front end.
+    /// Open SOME/IP-TP sessions. Threat: sessions that never complete hold fragment copies forever. Setting, every
+    /// front end.
     /// Secure by default: the least recently used session is evicted with a diagnostic.
     /// </summary>
     public static LimitDefinition TpMaxSessions { get; } = new(
@@ -99,8 +111,10 @@ internal static class SomeIpLimits
             "Incomplete transfers can accumulate for the duration of the capture."));
 
     /// <summary>
-    /// Size of one SOME/IP-TP message, measured as the extent (offset plus length) of a segment, so a single segment at a
-    /// huge offset cannot request a huge buffer. Threat: memory by one claimed size. Setting, every front end. Secure by
+    /// Size of one SOME/IP-TP message, measured as the extent (offset plus length) of a segment, so a single segment at
+    /// a
+    /// huge offset cannot request a huge buffer. Threat: memory by one claimed size. Setting, every front end. Secure
+    /// by
     /// default: raised explicitly for huge messages.
     /// </summary>
     public static LimitDefinition TpMaxMessageSize { get; } = new(
@@ -119,8 +133,10 @@ internal static class SomeIpLimits
             "A reassembled message can grow to the runtime array capacity."));
 
     /// <summary>
-    /// Bytes held by all open SOME/IP-TP sessions together. Threat: sessions that each respect the per-message limit multiply
-    /// (1,024 sessions of 10 MiB are 10 GiB). Setting, every front end. Secure by default: the least recently used sessions
+    /// Bytes held by all open SOME/IP-TP sessions together. Threat: sessions that each respect the per-message limit
+    /// multiply
+    /// (1,024 sessions of 10 MiB are 10 GiB). Setting, every front end. Secure by default: the least recently used
+    /// sessions
     /// are evicted until the new segment fits; a capture with many parallel huge transfers raises it explicitly.
     /// </summary>
     public static LimitDefinition TpMaxBufferedBytes { get; } = LimitDefinition.FromLegacyKey(
@@ -139,20 +155,32 @@ internal static class SomeIpLimits
             "Open transfers can retain all available memory."));
 
     /// <summary>
-    /// Bytes bound to one packet in total when a reassembled SOME/IP-TP message is bound, all messages of the packet together and
-    /// the bytes of other protocols included (the packet keeps one sum); the message size limit bounds one message only.
+    /// Bytes bound to one packet in total when a reassembled SOME/IP-TP message is bound, all messages of the packet
+    /// together and
+    /// the bytes of other protocols included (the packet keeps one sum); the message size limit bounds one message
+    /// only.
     /// Threat: the bound payloads stay referenced until the packet is recycled, and one
-    /// datagram can hold many segments that each complete a message (up to the messages-per-unit limit, 100 by default), so the
-    /// sum is bounded by nothing else per packet (100 messages of 10 MiB are 1 GiB). Setting, every front end, validated by the
-    /// settings layer (2 KiB to 16 GiB; the value is rejected outside the range and the default stays). Posture: secure by
-    /// default but relaxed on purpose (owner decision): the default equals the buffered-bytes default, because a packet can only
-    /// complete messages whose segments the open sessions already hold (plus the bytes of the datagram itself), and those are
-    /// bounded by that setting; so the default refuses nothing that the reassembler with its default limits could deliver, and
-    /// the limit takes effect when an operator raises the buffered bytes or lowers this value. Exceeding it is an expected
-    /// failure: the message that would pass the total is not bound or parsed (its TP fields stay), and the packet reports a
+    /// datagram can hold many segments that each complete a message (up to the messages-per-unit limit, 100 by
+    /// default), so the
+    /// sum is bounded by nothing else per packet (100 messages of 10 MiB are 1 GiB). Setting, every front end,
+    /// validated by the
+    /// settings layer (2 KiB to 16 GiB; the value is rejected outside the range and the default stays). Posture: secure
+    /// by
+    /// default but relaxed on purpose (owner decision): the default equals the buffered-bytes default, because a packet
+    /// can only
+    /// complete messages whose segments the open sessions already hold (plus the bytes of the datagram itself), and
+    /// those are
+    /// bounded by that setting; so the default refuses nothing that the reassembler with its default limits could
+    /// deliver, and
+    /// the limit takes effect when an operator raises the buffered bytes or lowers this value. Exceeding it is an
+    /// expected
+    /// failure: the message that would pass the total is not bound or parsed (its TP fields stay), and the packet
+    /// reports a
     /// parse error that names this setting, like the 255-buffer limit.
-    /// Rejected: reusing the buffered-bytes setting (it bounds memory held across packets, a different quantity), no total.
-    /// Residual risk: the message that fails the check was already reassembled (at most the message size limit, held by the
+    /// Rejected: reusing the buffered-bytes setting (it bounds memory held across packets, a different quantity), no
+    /// total.
+    /// Residual risk: the message that fails the check was already reassembled (at most the message size limit, held by
+    /// the
     /// session until it is delivered or evicted); a value near the maximum lets one packet pin that much memory.
     /// </summary>
     public static LimitDefinition TpMaxDerivedBytesPerPacket { get; } = new(
@@ -173,8 +201,10 @@ internal static class SomeIpLimits
             "Reassembled messages can retain all available packet buffer memory."));
 
     /// <summary>
-    /// Size of one SOME/IP message in a TCP stream. Threat: a hostile 32-bit length makes the stream buffer wait for and grow
-    /// towards a size that never arrives. Setting, every front end. Secure by default: above real messages; the stream buffer
+    /// Size of one SOME/IP message in a TCP stream. Threat: a hostile 32-bit length makes the stream buffer wait for
+    /// and grow
+    /// towards a size that never arrives. Setting, every front end. Secure by default: above real messages; the stream
+    /// buffer
     /// takes the same value.
     /// </summary>
     public static LimitDefinition TcpMaxMessageSize { get; } = new(
@@ -212,7 +242,8 @@ internal static class SomeIpLimits
             "All services in the input may be compiled."));
 
     /// <summary>
-    /// Type definitions in a configuration file (counted over all services). Threat and posture as for the service count.
+    /// Type definitions in a configuration file (counted over all services). Threat and posture as for the service
+    /// count.
     /// </summary>
     public static LimitDefinition ConfigMaxTypes { get; } = new(
         "someip.config_max_types",
@@ -231,7 +262,8 @@ internal static class SomeIpLimits
 
     /// <summary>
     /// Unanswered requests kept for method timing. Threat: requests that never get a response grow the table forever.
-    /// Setting, every front end. Secure by default: far above any real round-trip window; the oldest request is forgotten
+    /// Setting, every front end. Secure by default: far above any real round-trip window; the oldest request is
+    /// forgotten
     /// with a diagnostic.
     /// </summary>
     public static LimitDefinition TimingMaxPending { get; } = new(

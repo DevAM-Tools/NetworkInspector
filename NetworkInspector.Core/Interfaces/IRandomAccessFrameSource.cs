@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Interfaces;
 
@@ -51,7 +52,8 @@ public interface IRandomAccessFrameSource : IFrameSource
     /// indexed yet, outside the valid id range, bytes that no longer form the frame). The length of the range is
     /// <paramref name="frames"/>.Length.
     /// <para>
-    /// A range lets a source read its frames one after another: sources that re-read a capture file walk their index and
+    /// A range lets a source read its frames one after another: sources that re-read a capture file walk their index
+    /// and
     /// the file forward and request the bytes of the next frames from memory early, which is faster than one
     /// <see cref="FrameById"/> per id. The default implementation calls <see cref="FrameById"/> per id; it is a default
     /// interface method so that existing implementations of this interface keep compiling unchanged, and sources with a
@@ -79,7 +81,8 @@ public interface IRandomAccessFrameSource : IFrameSource
     /// </exception>
     int FramesById(FrameId first, Span<Frame?> frames, CancellationToken cancellationToken = default)
     {
-        // Fallback loop: one FrameById call per id, writing every entry (null where no frame exists) so the caller never
+        // Fallback loop: one FrameById call per id, writing every entry (null where no frame exists) so the caller
+        // never
         // sees stale data in the buffer. Allocation-free apart from what FrameById itself allocates.
         int found = 0;
         for (int i = 0; i < frames.Length; i++)

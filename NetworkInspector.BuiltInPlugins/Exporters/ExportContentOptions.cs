@@ -1,15 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
 /// <summary>
-/// Shared option names, registration, and parsing of the export content (shape, fields, occurrences, texts) and of the batch
-/// writing settings for the built-in exporter registrations. One place spells the options, so <c>duckdb:fields=…</c> and
+/// Shared option names, registration, and parsing of the export content (shape, fields, occurrences, texts) and of the
+/// batch
+/// writing settings for the built-in exporter registrations. One place spells the options, so <c>duckdb:fields=…</c>
+/// and
 /// <c>csv:fields=…</c> behave the same and the export dialogs of the apps show the same texts for every format.
 /// <para>
-/// <b>Field list syntax:</b> <c>name[:occurrence]</c> entries joined by <c>;</c>, because the CLI format spec splits options at
-/// commas and has no escaping; <c>:</c> after a name selects <c>all</c>, <c>first</c>, or <c>last</c> for that field. Names are
-/// resolved against the stack of the export request (field ids belong to one stack), so a typo is reported with its name before
+/// <b>Field list syntax:</b> <c>name[:occurrence]</c> entries joined by <c>;</c>, because the CLI format spec splits
+/// options at
+/// commas and has no escaping; <c>:</c> after a name selects <c>all</c>, <c>first</c>, or <c>last</c> for that field.
+/// Names are
+/// resolved against the stack of the export request (field ids belong to one stack), so a typo is reported with its
+/// name before
 /// any file is created.
 /// </para>
 /// <para><b>Thread safety:</b> stateless; the registrations may call it concurrently.</para>
@@ -55,13 +61,15 @@ internal static class ExportContentOptions
     private const char _FieldSeparator = ';';
 
     /// <summary>
-    /// Enum value of the <c>auto</c> shape text: selected fields when a field list is given, else the format default. The shape
+    /// Enum value of the <c>auto</c> shape text: selected fields when a field list is given, else the format default.
+    /// The shape
     /// numbers are stable identifiers of the registered setting, not <see cref="ExportShape"/> values.
     /// </summary>
     private const int _ShapeAuto = 0;
 
     /// <summary>
-    /// Enum value of the <c>fields</c> shape text (selected fields); a stable identifier of the registered setting, not an
+    /// Enum value of the <c>fields</c> shape text (selected fields); a stable identifier of the registered setting, not
+    /// an
     /// <see cref="ExportShape"/> value.
     /// </summary>
     private const int _ShapeFields = 1;
@@ -73,13 +81,15 @@ internal static class ExportContentOptions
     private const int _ShapeAll = 2;
 
     /// <summary>
-    /// Enum value of the <c>hierarchy</c> shape text (the field tree); a stable identifier of the registered setting, not an
+    /// Enum value of the <c>hierarchy</c> shape text (the field tree); a stable identifier of the registered setting,
+    /// not an
     /// <see cref="ExportShape"/> value.
     /// </summary>
     private const int _ShapeHierarchy = 3;
 
     /// <summary>
-    /// Enum value of the <c>packets</c> shape text (packet rows only, CSV only); a stable identifier of the registered setting, not an
+    /// Enum value of the <c>packets</c> shape text (packet rows only, CSV only); a stable identifier of the registered
+    /// setting, not an
     /// <see cref="ExportShape"/> value.
     /// </summary>
     private const int _ShapePackets = 4;
@@ -98,14 +108,16 @@ internal static class ExportContentOptions
         /// <summary>The packet info string.</summary>
         Info = 1,
 
-        /// <summary>The raw frame bytes (every packet exporter registers the <c>frames</c> option; CSV turns it into a column).</summary>
+        /// <summary>The raw frame bytes (every packet exporter registers the <c>frames</c> option; CSV turns it into a
+        /// column).</summary>
         FrameBytes = 2,
 
         /// <summary>CSV: the <c>packets</c> shape (the packet rows) is the format default.</summary>
         PacketRows = 4,
 
         /// <summary>
-        /// The additional packet buffers (every packet exporter registers the <c>buffers</c> option, CSV turns it into a column; the
+        /// The additional packet buffers (every packet exporter registers the <c>buffers</c> option, CSV turns it into
+        /// a column; the
         /// frame exporters PCAPNG, BLF, and ASC never register it, because they write frames, not packet content).
         /// </summary>
         Buffers = 8,
@@ -115,9 +127,11 @@ internal static class ExportContentOptions
 
     #region Registration
 
-    /// <summary>Registers shape, fields, occurrence, and the text, info, frames, and buffers switches with the format's defaults.</summary>
+    /// <summary>Registers shape, fields, occurrence, and the text, info, frames, and buffers switches with the format's
+    /// defaults.</summary>
     /// <param name="options">The registrar of the format.</param>
-    /// <param name="defaults">The default content of the format; CSV passes its content template, since it writes packet rows by default.</param>
+    /// <param name="defaults">The default content of the format; CSV passes its content template, since it writes
+    /// packet rows by default.</param>
     /// <param name="members">The members the format can write.</param>
     internal static void RegisterContent(SettingsRegistrar options, ExportContent defaults, ContentMembers members)
     {
@@ -149,7 +163,8 @@ internal static class ExportContentOptions
 
         if ((members & ContentMembers.FrameBytes) != 0)
         {
-            // Off by default in every packet format: the field tree already holds the parsed bytes, so the frame copy is additional
+            // Off by default in every packet format: the field tree already holds the parsed bytes, so the frame copy
+            // is additional
             // and only written on request. Sync: ExportContent.FrameBytes (Exporters) and the README option tables.
             options.RegisterBoolSetting(FramesOption, "Frame bytes", "", defaults.FrameBytes,
                 description: "Write the raw frame bytes of every packet (off by default; the field tree already holds the parsed bytes).");
@@ -157,8 +172,10 @@ internal static class ExportContentOptions
 
         if ((members & ContentMembers.Buffers) != 0)
         {
-            // Off by default and only in the packet formats: reassembled and decoded bytes are packet content that the field tree does
-            // not hold as one block. Security: buffers can hold decoded payloads that the frame does not show in clear (an inflated
+            // Off by default and only in the packet formats: reassembled and decoded bytes are packet content that the
+            // field tree does
+            // not hold as one block. Security: buffers can hold decoded payloads that the frame does not show in clear
+            // (an inflated
             // body, an unmasked WebSocket payload) and can be far larger than the frames, so the description says so.
             // Sync: ExportContent.Buffers (Exporters) and the README option tables.
             options.RegisterBoolSetting(BuffersOption, "Additional buffers", "", defaults.Buffers,
@@ -176,18 +193,24 @@ internal static class ExportContentOptions
     /// <summary>Registers writeMode, batchPackets, and batchBytes.</summary>
     /// <param name="options">The registrar of the format.</param>
     /// <remarks>
-    /// Limits (§4.2), shown to the end user in the descriptions: <c>batchPackets</c> 1 to 2 147 483 647, default 50 000;
-    /// <c>batchBytes</c> 1 to <see cref="long.MaxValue"/> bytes, default 16 MiB. Threat: memory exhaustion — a batch stays in
-    /// memory until it is written, and with a writer thread two batches exist. Configurable by the CLI user and the library
-    /// caller. Posture: secure by default (small batches fit any host; a user with memory to spare raises them for fewer
-    /// transactions, row groups, or blocks). The settings validate the range, and the message of a refused value names it.
+    /// Limits (§4.2), shown to the end user in the descriptions: <c>batchPackets</c> 1 to 2 147 483 647, default 50
+    /// 000;
+    /// <c>batchBytes</c> 1 to <see cref="long.MaxValue"/> bytes, default 16 MiB. Threat: memory exhaustion — a batch
+    /// stays in
+    /// memory until it is written, and with a writer thread two batches exist. Configurable by the CLI user and the
+    /// library
+    /// caller. Posture: secure by default (small batches fit any host; a user with memory to spare raises them for
+    /// fewer
+    /// transactions, row groups, or blocks). The settings validate the range, and the message of a refused value names
+    /// it.
     /// </remarks>
     internal static void RegisterBatching(SettingsRegistrar options)
     {
         RegisterWriteMode(options);
         options.RegisterLimitOption(ExporterLimits.BatchPackets);
         options.RegisterLimitOption(ExporterLimits.BatchBytes);
-        options.RegisterI64Setting(BatchPacketsOption, "Packets per batch", "", ExporterLimits.BatchPackets.Default, min: 1, max: int.MaxValue,
+        options.RegisterI64Setting(BatchPacketsOption, "Packets per batch", "", ExporterLimits.BatchPackets.Default, min: 1, max: int
+            .MaxValue,
             description: "How many packets are collected before they are written (1 to 2147483647, default 50000). A batch stays in "
                 + "memory until it is written, and with background writing two batches exist, so this limits memory. Raise it on hosts "
                 + "with memory to spare for fewer, larger writes; lower it when memory is tight.");
@@ -197,7 +220,8 @@ internal static class ExportContentOptions
                 + "it on hosts with memory to spare for fewer, larger writes; lower it when memory is tight.");
     }
 
-    /// <summary>Registers only the write mode (the BLF exporter has no batch size, its container size is its own option).</summary>
+    /// <summary>Registers only the write mode (the BLF exporter has no batch size, its container size is its own
+    /// option).</summary>
     /// <param name="options">The registrar of the format.</param>
     internal static void RegisterWriteMode(SettingsRegistrar options)
     {
@@ -235,9 +259,11 @@ internal static class ExportContentOptions
     /// </summary>
     /// <param name="values">The option values of the request.</param>
     /// <param name="stack">The stack that parses the packets; field names are resolved against it.</param>
-    /// <param name="defaults">The default content of the format; CSV passes its content template, since it writes packet rows by default.</param>
+    /// <param name="defaults">The default content of the format; CSV passes its content template, since it writes
+    /// packet rows by default.</param>
     /// <param name="members">The members the format can write.</param>
-    /// <param name="content">The content; <see langword="null"/> for the CSV <c>packets</c> shape (today's packet rows).</param>
+    /// <param name="content">The content; <see langword="null"/> for the CSV <c>packets</c> shape (today's packet
+    /// rows).</param>
     /// <param name="error">The reason when the method returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the options are valid.</returns>
     internal static bool TryReadContent(
@@ -255,12 +281,14 @@ internal static class ExportContentOptions
 
         // 1. The field list: "name" or "name:choice" entries.
         Occurrences defaultOccurrence = _ParseOccurrence(OptionValues.GetEnumName(values, OccurrenceOption));
-        if (!_TryParseFields(OptionValues.GetString(values, FieldsOption), defaultOccurrence, out List<FieldRequest>? requests, out error))
+        if (!_TryParseFields(OptionValues.GetString(values, FieldsOption), defaultOccurrence,
+            out List<FieldRequest>? requests, out error))
         {
             return false;
         }
 
-        // 2. The shape: auto picks the listed fields, else the format default; an explicit shape must agree with the list.
+        // 2. The shape: auto picks the listed fields, else the format default; an explicit shape must agree with the
+        // list.
         string shapeName = OptionValues.GetEnumName(values, ShapeOption);
         bool hasFields = requests.Count > 0;
         if (shapeName == "auto")
@@ -289,7 +317,8 @@ internal static class ExportContentOptions
             return true; // content stays null: today's packet rows
         }
 
-        // 3. The selection, resolved against the stack of the export (an unknown name is reported before a file is created).
+        // 3. The selection, resolved against the stack of the export (an unknown name is reported before a file is
+        // created).
         FieldSelection? selection = null;
         if (shapeName == "fields"
             && !_TryCreateSelection(stack, requests, defaultOccurrence, out selection, out error))
@@ -359,7 +388,8 @@ internal static class ExportContentOptions
     }
 
     /// <summary>A switch the format registered, or the default for one it did not.</summary>
-    private static bool _ReadSwitch(ReadOnlySettingsManagerView values, string name, ContentMembers members, ContentMembers member, bool fallback)
+    private static bool _ReadSwitch(ReadOnlySettingsManagerView values, string name, ContentMembers members,
+        ContentMembers member, bool fallback)
     {
         if ((members & member) == 0)
         {
@@ -370,10 +400,12 @@ internal static class ExportContentOptions
     }
 
     /// <summary>
-    /// Maps the text of the <c>occurrence</c> option to <see cref="Occurrences"/>; any text other than <c>first</c> or <c>last</c> is
+    /// Maps the text of the <c>occurrence</c> option to <see cref="Occurrences"/>; any text other than <c>first</c> or
+    /// <c>last</c> is
     /// <see cref="Occurrences.All"/>.
     /// </summary>
-    /// <param name="name">The option text; the setting restricts it to <c>all</c>, <c>first</c>, and <c>last</c>.</param>
+    /// <param name="name">The option text; the setting restricts it to <c>all</c>, <c>first</c>, and
+    /// <c>last</c>.</param>
     /// <returns>The occurrence choice.</returns>
     private static Occurrences _ParseOccurrence(string name) =>
         name switch
@@ -384,15 +416,18 @@ internal static class ExportContentOptions
         };
 
     /// <summary>
-    /// Parses the field list: <c>name[:choice]</c> entries joined by <c>;</c>. Each failure names the option and, for a bad
+    /// Parses the field list: <c>name[:choice]</c> entries joined by <c>;</c>. Each failure names the option and, for a
+    /// bad
     /// choice, the field and the allowed values.
     /// </summary>
     private static bool _TryParseFields(
-        string text, Occurrences defaultOccurrence, [NotNullWhen(true)] out List<FieldRequest>? requests, [NotNullWhen(false)] out PluginError? error)
+        string text, Occurrences defaultOccurrence, [NotNullWhen(true)] out List<FieldRequest>? requests, [NotNullWhen(
+            false)] out PluginError? error)
     {
         requests = [];
         error = null;
-        foreach (string raw in text.Split(_FieldSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string raw in text.Split(_FieldSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions
+            .TrimEntries))
         {
             int colon = raw.LastIndexOf(':');
             if (colon < 0)
@@ -424,7 +459,8 @@ internal static class ExportContentOptions
         return true;
     }
 
-    /// <summary>Resolves the requests against the stack; the message of a failure names the option and the field.</summary>
+    /// <summary>Resolves the requests against the stack; the message of a failure names the option and the
+    /// field.</summary>
     private static bool _TryCreateSelection(
         IStack stack,
         List<FieldRequest> requests,
@@ -433,7 +469,8 @@ internal static class ExportContentOptions
         [NotNullWhen(false)] out PluginError? error)
     {
         FieldSelection? created;
-        if (FieldSelection.TryCreate(stack, requests.ToArray(), defaultOccurrence, out created, out FieldSelectionError problem))
+        if (FieldSelection.TryCreate(stack, requests.ToArray(), defaultOccurrence, out created,
+            out FieldSelectionError problem))
         {
             selection = created;
             error = null;
@@ -458,7 +495,8 @@ internal static class ExportContentOptions
 }
 
 /// <summary>Batch writing settings of one export request.</summary>
-/// <param name="WriteMode">Whether full batches are written on a writer thread or by the call that completed them.</param>
+/// <param name="WriteMode">Whether full batches are written on a writer thread or by the call that completed
+/// them.</param>
 /// <param name="MaxPacketsPerBatch">Packets per batch, 1 to <see cref="int.MaxValue"/>.</param>
 /// <param name="MaxBatchBytes">Estimated bytes per batch, 1 to <see cref="long.MaxValue"/>.</param>
 internal readonly record struct BatchingOptions(ExportWriteMode WriteMode, int MaxPacketsPerBatch, long MaxBatchBytes);

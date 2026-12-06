@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix by plan and writes only <c>udp.srcport</c> and <c>udp.dstport</c> of every packet as wide CSV rows.
+/// Parses the export mix by plan and writes only <c>udp.srcport</c> and <c>udp.dstport</c> of every packet as wide CSV
+/// rows.
 /// <para>
-/// <b>Why:</b> the CSV headline of the rework. The exporter demands a tree-free parse with an observer for two fields, so no
+/// <b>Why:</b> the CSV headline of the rework. The exporter demands a tree-free parse with an observer for two fields,
+/// so no
 /// field tree is built or walked. The reference is <c>export-csv-columns</c>, which reads its fields from a built tree.
 /// </para>
 /// </summary>
@@ -26,12 +29,14 @@ internal sealed class ExportCsvSelectedScenario : ExportPipelineScenarioBase
     protected override bool UsePlan => true;
 
     /// <inheritdoc/>
-    protected override int? GetWrittenCount(IPacketListener exporter) => ((Exporters.Csv.CsvExporter)exporter).WrittenCount;
+    protected override int? GetWrittenCount(IPacketListener exporter) => ((Exporters.Csv.CsvExporter)exporter)
+        .WrittenCount;
 
     /// <inheritdoc/>
     protected override IPacketListener CreatePacketExporter(Stack stack) =>
         Exporters.Csv.CsvExporter.CreateBuilder()
             .ToStream(Stream!) // Invariant: stream formats create the stream in Setup.
-            .WithContent(Exporters.Csv.CsvExporter.ContentTemplate with { Shape = ExportShape.SelectedFields, Fields = CreateSelectedContent(stack).Fields })
+            .WithContent(Exporters.Csv.CsvExporter.ContentTemplate with { Shape = ExportShape.SelectedFields, Fields =
+                CreateSelectedContent(stack).Fields })
             .Build();
 }

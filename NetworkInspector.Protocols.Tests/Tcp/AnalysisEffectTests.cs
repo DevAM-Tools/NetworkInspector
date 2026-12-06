@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using AnalysisEffect = NetworkInspector.Protocols.TcpProtocol.AnalysisEffect;
 using AnalysisEffectFlags = NetworkInspector.Protocols.TcpProtocol.AnalysisEffectFlags;

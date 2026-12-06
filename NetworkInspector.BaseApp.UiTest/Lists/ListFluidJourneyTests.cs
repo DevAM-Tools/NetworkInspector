@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>A list of 100,000,000 rows growing by 1,000,000 per second: wheel, thumb, and touch fling never show an empty frame,
+/// <summary>A list of 100,000,000 rows growing by 1,000,000 per second: wheel, thumb, and touch fling never show an
+/// empty frame,
 /// and every input is answered within 200 ms.</summary>
 /// <remarks>Not in parallel: measures time in the page; other sample processes break the budget.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and 100,000,000 rows.
@@ -46,7 +48,8 @@ public sealed class ListFluidJourneyTests : JourneyTest
         (int desktopFrames, int desktopBad, string desktopProblem) = await ListProbes.FramesAsync(Page);
 
         // 320 × 568 with touch: a fling with explicit time stamps.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 320, Height = 568 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 320, Height = 568 } });
         await touch.AddInitScriptAsync(ListProbes.Script);
         IPage phone = await touch.NewPageAsync();
         await ListJourneys.OpenAsync(phone, sample);
@@ -56,7 +59,8 @@ public sealed class ListFluidJourneyTests : JourneyTest
         await ListProbes.ResetAsync(phone);
         LocatorBoundingBoxResult box = (await ListJourneys.List(phone).BoundingBoxAsync())!;
         ICDPSession cdp = await touch.NewCDPSessionAsync(phone);
-        // Each event carries the time it is sent: a CDP dispatch takes longer than the 8 ms between the moves on a loaded machine, and a
+        // Each event carries the time it is sent: a CDP dispatch takes longer than the 8 ms between the moves on a
+        // loaded machine, and a
         // planned time stamp would fall ever further into the past and count that delay as the list's answer time.
         double touchX = box.X + (box.Width / 2);
         double touchY = box.Y + (box.Height * 0.8);

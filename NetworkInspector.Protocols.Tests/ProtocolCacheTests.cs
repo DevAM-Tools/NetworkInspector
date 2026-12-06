@@ -1,8 +1,10 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
-/// <summary>Exercises the real thread-local address scopes during dispatch, including another stack with packet id zero.</summary>
+/// <summary>Exercises the real thread-local address scopes during dispatch, including another stack with packet id
+/// zero.</summary>
 internal sealed class ProtocolCacheTests
 {
     [Test]
@@ -19,7 +21,10 @@ internal sealed class ProtocolCacheTests
         ProtocolId id = builder.RegisterProtocol(probe);
         builder.RegisterParserInU64TableByName(IPv4Protocol.IpProtoTableName, 253, id);
         byte tunnelType = innerIpv6 ? (byte)41 : (byte)4;
-        builder.RegisterParserInU64TableByName(IPv4Protocol.IpProtoTableName, tunnelType, builder.GetProtocolId(innerIpv6 ? "ipv6" : "ip")!.Value);
+        builder.RegisterParserInU64TableByName(IPv4Protocol.IpProtoTableName, tunnelType, builder.GetProtocolId(
+            innerIpv6
+            ? "ipv6"
+            : "ip")!.Value);
         using Stack stack = builder.Build();
         EthernetLayer eth = new(default, default);
         IPv4Layer outer = new(new IPv4Address(1), new IPv4Address(2), protocol: tunnelType);
@@ -29,7 +34,8 @@ internal sealed class ProtocolCacheTests
             ? FrameStack.Start(eth).Then(outer).Then(inner6).CreateWithFixedValues().EmitFrame([42])
             : FrameStack.Start(eth).Then(outer).Then(inner4).CreateWithFixedValues().EmitFrame([42]);
         Packet own = ProtocolTestHelper.ParseFrame(stack, frame, 0, Timestamp.FromMillis(0));
-        bool lingering = IPv4Protocol.TryGetCachedAddresses(own, out _, out _) || IPv6Protocol.TryGetCachedAddresses(own, out _, out _);
+        bool lingering = IPv4Protocol.TryGetCachedAddresses(own, out _, out _) || IPv6Protocol.TryGetCachedAddresses(
+            own, out _, out _);
 
         await Assert.That(probe.Calls).IsEqualTo(1);
         await Assert.That(probe.ForeignMatched).IsFalse();
@@ -59,7 +65,8 @@ internal sealed class ProtocolCacheTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             Calls++;
-            ForeignMatched = IPv4Protocol.TryGetCachedAddresses(foreign, out _, out _) || IPv6Protocol.TryGetCachedAddresses(foreign, out _, out _);
+            ForeignMatched = IPv4Protocol.TryGetCachedAddresses(foreign, out _, out _) || IPv6Protocol
+                .TryGetCachedAddresses(foreign, out _, out _);
             IPv4Protocol.TryGetCachedAddresses(parentField.Packet, out IPv4Address src4, out IPv4Address dst4);
             Source4 = src4;
             Destination4 = dst4;

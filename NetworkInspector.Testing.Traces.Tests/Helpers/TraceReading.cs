@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces.Tests;
 
 /// <summary>
-/// Reads trace files back and parses them with the standard protocols (and, when asked, the sample plugin's contribution), so
+/// Reads trace files back and parses them with the standard protocols (and, when asked, the sample plugin's
+/// contribution), so
 /// that the recipe tests compare what the kit wrote with what the application decodes. Stateless; thread-safe.
 /// </summary>
 internal static class TraceReading
@@ -70,11 +72,13 @@ internal static class TraceReading
         return frames;
     }
 
-    /// <summary>Builds a stack with the standard protocols, a preloaded setting, and optionally the sample contribution.</summary>
+    /// <summary>Builds a stack with the standard protocols, a preloaded setting, and optionally the sample
+    /// contribution.</summary>
     /// <param name="withSample">Whether the sample plugin contributes to the stack.</param>
     /// <param name="profileSettings">Settings of the trace (name to text); string settings only.</param>
     /// <param name="settingsBase">
-    /// The settings storage folder; a configuration file named by a setting must lie inside it, so the tests pass the cache folder.
+    /// The settings storage folder; a configuration file named by a setting must lie inside it, so the tests pass the
+    /// cache folder.
     /// </param>
     /// <returns>The stack; the caller disposes it.</returns>
     internal static Stack BuildStack(bool withSample, IReadOnlyDictionary<string, string>? profileSettings = null,
@@ -95,7 +99,8 @@ internal static class TraceReading
         IReadOnlyList<SettingsLoadWarning> warnings = builder.RegisterStandardProtocols();
         if (warnings.Count > 0)
         {
-            throw new InvalidOperationException("The standard protocols registered with warnings: " + string.Join(" | ", warnings.Select(static warning => warning.Message)));
+            throw new InvalidOperationException("The standard protocols registered with warnings: " + string.Join(" | ", warnings.Select(static warning => warning
+                .Message)));
         }
 
         if (withSample)
@@ -151,7 +156,8 @@ internal static class TraceReading
             : null;
     }
 
-    /// <summary>Reads a numeric field of any type (unsigned, signed, or floating point), or <see langword="null"/> when it is absent.</summary>
+    /// <summary>Reads a numeric field of any type (unsigned, signed, or floating point), or <see langword="null"/> when
+    /// it is absent.</summary>
     /// <param name="stack">The stack that knows the field.</param>
     /// <param name="packet">The packet.</param>
     /// <param name="fieldName">The registered field name.</param>

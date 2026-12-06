@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Styling;
 
@@ -88,5 +89,6 @@ public sealed class ColorMathTests
     [Arguments(0x40, 0xc0, 0xc0, 128)]
     [Arguments(0xc0, 0x40, 0xc0, 128)]
     public async Task SpreadIsTheLargestMinusTheSmallestChannel(int red, int green, int blue, int spread) =>
-        await Assert.That(ColorMath.ChannelSpread((checked((byte)red), checked((byte)green), checked((byte)blue)))).IsEqualTo(spread);
+        await Assert.That(ColorMath.ChannelSpread((checked((byte)red), checked((byte)green), checked((byte)blue))))
+            .IsEqualTo(spread);
 }

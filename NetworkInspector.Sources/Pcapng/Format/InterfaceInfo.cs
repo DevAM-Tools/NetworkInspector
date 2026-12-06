@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -11,7 +12,8 @@ namespace NetworkInspector.Sources.Pcapng.Format;
 /// its section, and never changed afterwards; readers on any thread see a fully built instance through the section's
 /// lock-free publish. The one exception is <see cref="Registered"/>, which the owning source sets once after the
 /// instance is published (a volatile field written with a compare-exchange, first writer wins). The plain
-/// <c>private set</c> properties are therefore safe without locks only because of the publish-then-read-only discipline;
+/// <c>private set</c> properties are therefore safe without locks only because of the publish-then-read-only
+/// discipline;
 /// do not call the <c>Set…</c> methods on an interface that is already in a section.
 /// </remarks>
 internal sealed class InterfaceInfo
@@ -51,7 +53,8 @@ internal sealed class InterfaceInfo
 
     /// <summary>
     /// Snapshot length — maximum captured octets per packet. An IDB value of 0 ("no limit" in the PCAPNG specification)
-    /// is stored as <see cref="uint.MaxValue"/>, so every <c>Math.Min</c> against it passes the real packet length through.
+    /// is stored as <see cref="uint.MaxValue"/>, so every <c>Math.Min</c> against it passes the real packet length
+    /// through.
     /// </summary>
     internal uint SnapLength
     {
@@ -99,7 +102,8 @@ internal sealed class InterfaceInfo
     }
 
     /// <summary>
-    /// False when <c>if_tsresol</c> is a decimal exponent above 19 or a binary exponent above 63 (the resolution does not
+    /// False when <c>if_tsresol</c> is a decimal exponent above 19 or a binary exponent above 63 (the resolution does
+    /// not
     /// fit a <see cref="ulong"/>). Packets on this interface are skipped; the clock is not guessed, so no wrong
     /// timestamp is ever produced.
     /// </summary>
@@ -118,8 +122,10 @@ internal sealed class InterfaceInfo
     } = 6;
 
     /// <summary>
-    /// True for the placeholder of an Interface Description Block that could not be parsed (see <see cref="CreateMalformed"/>).
-    /// The placeholder only holds the interface's position: packets that name it are skipped, and it is never registered.
+    /// True for the placeholder of an Interface Description Block that could not be parsed (see
+    /// <see cref="CreateMalformed"/>).
+    /// The placeholder only holds the interface's position: packets that name it are skipped, and it is never
+    /// registered.
     /// </summary>
     internal bool IsMalformed
     {
@@ -132,8 +138,10 @@ internal sealed class InterfaceInfo
 
     /// <summary>
     /// Creates the placeholder for a malformed Interface Description Block. PCAPNG packets name their interface by the
-    /// position of its IDB in the section, so a block that cannot be parsed must still take its position: leaving it out
-    /// would shift every later interface by one and attribute their packets to the wrong interface (wrong link type, wrong
+    /// position of its IDB in the section, so a block that cannot be parsed must still take its position: leaving it
+    /// out
+    /// would shift every later interface by one and attribute their packets to the wrong interface (wrong link type,
+    /// wrong
     /// clock). The placeholder carries no usable description; packets that name it are skipped.
     /// </summary>
     internal static InterfaceInfo CreateMalformed() => new(rawLinkType: 0, snapLength: 0)
@@ -157,7 +165,8 @@ internal sealed class InterfaceInfo
     #region Internal API
 
     /// <summary>Publishes the registry entry. Registering thread only; the first registration wins.</summary>
-    internal void SetRegistered(PcapInterfaceEntry entry) => _ = Interlocked.CompareExchange(ref _Registered, entry, null);
+    internal void SetRegistered(PcapInterfaceEntry entry) => _ = Interlocked.CompareExchange(ref _Registered, entry,
+        null);
 
     /// <summary>
     /// Sets the timestamp resolution from a raw if_tsresol option byte.
@@ -241,7 +250,8 @@ internal sealed class InterfaceInfo
     /// Converts a raw 64-bit PCAPNG timestamp to nanoseconds since epoch.
     /// Converts interface ticks first, then adds <see cref="TimestampOffsetSeconds"/> as whole seconds.
     /// Called once per scanned packet, so it allocates nothing and never throws: every overflow saturates at
-    /// <see cref="long.MaxValue"/> / <see cref="long.MinValue"/> instead (a hostile timestamp or offset cannot wrap into
+    /// <see cref="long.MaxValue"/> / <see cref="long.MinValue"/> instead (a hostile timestamp or offset cannot wrap
+    /// into
     /// a plausible wrong time).
     /// </summary>
     /// <param name="rawTimestamp">Raw 64-bit timestamp from the packet block.</param>

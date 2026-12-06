@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure;
 
@@ -34,7 +35,8 @@ internal static class TsharkAssert
     /// Verifies that the Network-Inspector field at <paramref name="niFieldPath"/> and the
     /// tshark field <paramref name="tsharkFieldName"/> are semantically equivalent.
     /// </summary>
-    /// <param name="stack">Parser stack used to resolve <paramref name="niFieldPath"/> to a <see cref="FieldId"/>.</param>
+    /// <param name="stack">Parser stack used to resolve <paramref name="niFieldPath"/> to a
+    /// <see cref="FieldId"/>.</param>
     /// <param name="packet">Parsed packet that must contain the field.</param>
     /// <param name="niFieldPath">Dotted Network-Inspector field path (for example <c>ip.src</c>).</param>
     /// <param name="frame">Raw frame bytes to feed to tshark.</param>
@@ -120,7 +122,8 @@ internal static class TsharkAssert
     {
         foreach ((string ni, string tsh) in pairs)
         {
-            await AssertEquivalent(stack, packet, ni, frame, tsh, dlt, decodeAs: null, profileDir).ConfigureAwait(false);
+            await AssertEquivalent(stack, packet, ni, frame, tsh, dlt, decodeAs: null, profileDir).ConfigureAwait(
+                false);
         }
     }
 
@@ -219,7 +222,8 @@ internal static class TsharkAssert
         {
             return null;
         }
-        if (!packet.TryGetFieldValue(fieldId.Value, out FieldValue value, materialize: true)) // materialize: true — need complete field tree for assertion
+        if (!packet.TryGetFieldValue(fieldId.Value, out FieldValue value,
+            materialize: true)) // materialize: true — need complete field tree for assertion
         {
             return null;
         }

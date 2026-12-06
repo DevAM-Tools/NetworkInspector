@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
 
@@ -19,7 +20,8 @@ internal readonly record struct AscTimestamp(long WholeSeconds, int Nanoseconds)
     /// </summary>
     /// <param name="token">ASCII token, without surrounding whitespace.</param>
     /// <param name="value">Parsed time. <c>default</c> when this method returns <c>false</c>.</param>
-    /// <returns><c>false</c> when the token is empty, non-numeric, or the magnitude does not fit in <see cref="long"/>.</returns>
+    /// <returns><c>false</c> when the token is empty, non-numeric, or the magnitude does not fit in
+    /// <see cref="long"/>.</returns>
     internal static bool TryParse(ReadOnlySpan<byte> token, out AscTimestamp value)
     {
         value = default;
@@ -126,8 +128,10 @@ internal readonly record struct AscTimestamp(long WholeSeconds, int Nanoseconds)
         // Both fractions are below 1e9, so their sum (< 2e9) fits an int and needs at most one carry.
         int nanos = left.Nanoseconds + right.Nanoseconds;
 
-        // A wrapped second count is a false result, so a corrupt or hostile timestamp is reported as a bad line instead of
-        // silently producing a wrong time. The range is checked explicitly: a try/catch around checked arithmetic would cost
+        // A wrapped second count is a false result, so a corrupt or hostile timestamp is reported as a bad line instead
+        // of
+        // silently producing a wrong time. The range is checked explicitly: a try/catch around checked arithmetic would
+        // cost
         // one exception per hostile line, and an expected failure must not use an exception.
         if (!_TryAddLongs(left.WholeSeconds, right.WholeSeconds, out long seconds))
         {
@@ -177,9 +181,12 @@ internal readonly record struct AscTimestamp(long WholeSeconds, int Nanoseconds)
     }
 
     /// <summary>
-    /// Reads the digits before the decimal point into <paramref name="whole"/> and advances <paramref name="index"/> past them.
-    /// Hand-rolled instead of <c>long.Parse</c>/<c>double.Parse</c>: it works on the raw bytes without a string, and the
-    /// integer parse keeps full precision (a <see cref="double"/> loses nanoseconds beyond about 2^53 ns, roughly 104 days).
+    /// Reads the digits before the decimal point into <paramref name="whole"/> and advances <paramref name="index"/>
+    /// past them.
+    /// Hand-rolled instead of <c>long.Parse</c>/<c>double.Parse</c>: it works on the raw bytes without a string, and
+    /// the
+    /// integer parse keeps full precision (a <see cref="double"/> loses nanoseconds beyond about 2^53 ns, roughly 104
+    /// days).
     /// </summary>
     /// <returns><c>false</c> when there is no digit or the value would overflow <see cref="long"/>.</returns>
     private static bool _TryParseWholeSeconds(ReadOnlySpan<byte> token, ref int index, out long whole)
@@ -265,7 +272,8 @@ internal readonly record struct AscTimestamp(long WholeSeconds, int Nanoseconds)
     }
 
     /// <summary>
-    /// Negates the parsed magnitude while keeping the fraction non-negative: −(w + n/10^9) = −(w + 1) + (10^9 − n)/10^9.
+    /// Negates the parsed magnitude while keeping the fraction non-negative: −(w + n/10^9) = −(w + 1) + (10^9 −
+    /// n)/10^9.
     /// </summary>
     /// <returns><c>false</c> when borrowing one second would overflow <see cref="long"/>.</returns>
     private static bool _ApplyNegative(ref long whole, ref int nanos)
@@ -287,7 +295,8 @@ internal readonly record struct AscTimestamp(long WholeSeconds, int Nanoseconds)
     }
 
     /// <summary>
-    /// Adds two longs and reports whether the sum fits. Signed addition overflows exactly when both operands have the same
+    /// Adds two longs and reports whether the sum fits. Signed addition overflows exactly when both operands have the
+    /// same
     /// sign and the wrapped result has the other one, which the XOR test below detects without an exception.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -297,7 +306,8 @@ internal readonly record struct AscTimestamp(long WholeSeconds, int Nanoseconds)
         return ((left ^ sum) & (right ^ sum)) >= 0;
     }
 
-    /// <summary>ASCII digit test with one unsigned compare (a value below '0' wraps to a large <see cref="uint"/>).</summary>
+    /// <summary>ASCII digit test with one unsigned compare (a value below '0' wraps to a large
+    /// <see cref="uint"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool _IsDigit(byte value) => (uint)(value - (byte)'0') <= 9;
 }

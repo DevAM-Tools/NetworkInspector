@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Styling;
 
-/// <summary>The muted rule for the base's own colors in both themes, and the color check an application calls for its own.</summary>
+/// <summary>The muted rule for the base's own colors in both themes, and the color check an application calls for its
+/// own.</summary>
 public sealed class PaletteColorsTests
 {
     #region Muted base colors
@@ -48,7 +50,8 @@ public sealed class PaletteColorsTests
     [Test, Property("Card", "TEST-UI-PALETTE-MUTED")]
     public async Task NoColoredTokenIsLeftOutOfTheCheck()
     {
-        // Every data palette color and every chromatic text or line token (state colors, accent text) must be on the checked
+        // Every data palette color and every chromatic text or line token (state colors, accent text) must be on the
+        // checked
         // list; the neutral grays (text, muted, line, …) have no spread to check.
         List<string> missing = [];
         foreach (ThemeToken token in StyleValues.Colors)
@@ -203,7 +206,8 @@ public sealed class PaletteColorsTests
     [Test]
     public async Task ALightPanelTurnsTheBoundsAround()
     {
-        // On white, a light color fails the floor and black passes no ceiling: the check measures against the given panel.
+        // On white, a light color fails the floor and black passes no ceiling: the check measures against the given
+        // panel.
         await Assert.That(PaletteColors.CheckMuted("#cccccc", "#ffffff")).IsEqualTo("#cccccc: contrast 1.61:1 to the panel, at least 4.5:1 needed.");
         await Assert.That(PaletteColors.CheckMuted("#000000", "#ffffff")).IsEqualTo("#000000: contrast 21.00:1 to the panel, at most 13:1 allowed.");
     }
@@ -246,7 +250,8 @@ public sealed class PaletteColorsTests
     {
         double? badColor = PaletteColors.Contrast("red", PaletteColors.DarkPanel);
         double? badPanel = PaletteColors.Contrast("#888888", "black");
-        double? nullColor = PaletteColors.Contrast(null!, PaletteColors.DarkPanel); // null! on purpose: the member answers, never throws.
+        double? nullColor = PaletteColors.Contrast(null!, PaletteColors
+            .DarkPanel); // null! on purpose: the member answers, never throws.
         double? nullPanel = PaletteColors.Contrast("#888888", null!); // null! on purpose: the member answers, never throws.
 
         await Assert.That(badColor).IsNull();
@@ -258,11 +263,14 @@ public sealed class PaletteColorsTests
     [Test]
     public async Task NumbersAgreeWithTheCheckAtTheBounds()
     {
-        // The grays on either side of both contrast bounds and the two spread neighbors: the numbers decide exactly as the check.
+        // The grays on either side of both contrast bounds and the two spread neighbors: the numbers decide exactly as
+        // the check.
         string[] colors =
         [
-            _Gray(_FirstGrayAtLeast(PaletteColors.MinContrast) - 1).Hex, _Gray(_FirstGrayAtLeast(PaletteColors.MinContrast)).Hex,
-            _Gray(_FirstGrayAbove(PaletteColors.MaxContrast) - 1).Hex, _Gray(_FirstGrayAbove(PaletteColors.MaxContrast)).Hex,
+            _Gray(_FirstGrayAtLeast(PaletteColors.MinContrast) - 1).Hex, _Gray(_FirstGrayAtLeast(PaletteColors
+                .MinContrast)).Hex,
+            _Gray(_FirstGrayAbove(PaletteColors.MaxContrast) - 1).Hex, _Gray(_FirstGrayAbove(PaletteColors.MaxContrast))
+                .Hex,
             "#40c0c0", "#3fc0c0",
         ];
         List<string> disagree = [];

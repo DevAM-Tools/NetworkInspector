@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -44,7 +45,8 @@ internal sealed class BlfRandomAccessEquivalenceTests
                 using (BlfSource memory = BlfSource.FromData(data, name, memoryOptions))
                 {
                     List<Frame> frames = RandomAccessEquivalence.StartAndReadAll(memory);
-                    await Assert.That(RandomAccessEquivalence.FindMismatch(memory, frames, Invariant($"{name}/data/{mode}/{cache}"))).IsNull();
+                    await Assert.That(RandomAccessEquivalence.FindMismatch(memory, frames, Invariant(
+                        $"{name}/data/{mode}/{cache}"))).IsNull();
                 }
 
                 // File backends: preloaded and memory-mapped.
@@ -76,7 +78,8 @@ internal sealed class BlfRandomAccessEquivalenceTests
     [Test]
     public async Task FramesAfterABrokenContainerKeepTheirIds()
     {
-        using BlfSource source = BlfSource.FromData(_BrokenContainerInTheMiddle(), "broken", new BlfSourceOptions { ScanMode = ScanMode.Full });
+        using BlfSource source = BlfSource.FromData(_BrokenContainerInTheMiddle(), "broken", new BlfSourceOptions { ScanMode =
+            ScanMode.Full });
         List<Frame> frames = RandomAccessEquivalence.StartAndReadAll(source);
 
         // 5 frames before and 5 after the broken container; ids stay dense because only accepted objects are indexed.
@@ -93,7 +96,8 @@ internal sealed class BlfRandomAccessEquivalenceTests
     {
         // Arrange: uncompressed containers and no cache, so FrameById re-reads the container bytes from the data.
         byte[] data = _Containers(0, [4, 4, 4]);
-        using BlfSource source = BlfSource.FromData(data, "fail-closed", new BlfSourceOptions { ScanMode = ScanMode.Full, CacheBudget = 0 });
+        using BlfSource source = BlfSource.FromData(data, "fail-closed", new BlfSourceOptions { ScanMode = ScanMode.Full,
+            CacheBudget = 0 });
         List<Frame> frames = RandomAccessEquivalence.StartAndReadAll(source);
         byte[][] originals = [.. frames.Select(static f => f.Data.ToArray())];
 
@@ -128,7 +132,8 @@ internal sealed class BlfRandomAccessEquivalenceTests
         const int count = 50_000;
         using TempCaptureFile file = new(_Containers(2, [.. Enumerable.Repeat(500, count / 500)]), ".blf");
         using BlfSource source = BlfSource.Open(
-            file.Path, new BlfSourceOptions { PreloadBudget = null, ScanMode = ScanMode.Lazy, CacheBudget = cacheBudget });
+            file.Path, new BlfSourceOptions { PreloadBudget = null, ScanMode = ScanMode.Lazy, CacheBudget =
+                cacheBudget });
         _ = SourceTestFixture.InitializeAndStartSource(source);
 
         Frame[] expected = new Frame[count];

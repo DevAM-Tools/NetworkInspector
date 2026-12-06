@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf;
 
@@ -95,7 +96,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     private FrameInterfaceRegistry? _Registry;
 
     /// <summary>Maps (objectType, channel) → FrameInterfaceId.</summary>
-    private readonly Dictionary<(uint ObjectType, ushort Channel, bool HasHardwareChannel, ushort HardwareChannel), FrameInterfaceId> _InterfaceMap = [];
+    private readonly Dictionary<(uint ObjectType, ushort Channel, bool HasHardwareChannel, ushort HardwareChannel),
+        FrameInterfaceId> _InterfaceMap = [];
 
     /// <summary>Discovered channel names from AppText objects.</summary>
     private readonly Dictionary<(byte BusType, byte Channel), string> _ChannelNames = [];
@@ -239,7 +241,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// <remarks>
     /// This method is <b>not</b> thread-safe. It must be called from a single thread only.
     /// All mutable state (stream position, container state, frame index) is accessed without synchronization.
-    /// The token is checked once per call, before any read: a <see cref="Stream.Read(Span{byte})"/> that blocks (network
+    /// The token is checked once per call, before any read: a <see cref="Stream.Read(Span{byte})"/> that blocks
+    /// (network
     /// stream, pipe) is not interrupted by it, and a call that already returned a frame is never cancelled halfway.
     /// </remarks>
     public Frame? NextFrame(CancellationToken cancellationToken = default)
@@ -336,15 +339,18 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
             return false;
         }
 
-        if (!BlfFileInfo.TryParse(headerBuffer.AsSpan(0, BlfConstants.FileHeaderMinSize), _TimestampTimeZone, out BlfFileInfo? fileInfo))
+        if (!BlfFileInfo.TryParse(headerBuffer.AsSpan(0, BlfConstants.FileHeaderMinSize), _TimestampTimeZone,
+            out BlfFileInfo? fileInfo))
         {
             throw new BlfException("Invalid BLF stream: missing or corrupt LOGG file header.");
         }
 
-        // If the header extends beyond the minimum, read and discard the rest (a forward-only stream cannot seek). The size
+        // If the header extends beyond the minimum, read and discard the rest (a forward-only stream cannot seek). The
+        // size
         // is untrusted: the buffer _EnsureBuffer allocates for it is bounded by MaxBlockReadSize.
         //
-        // The subtraction is done in a long and the result is range-checked before it becomes an int: a header_size above
+        // The subtraction is done in a long and the result is range-checked before it becomes an int: a header_size
+        // above
         // int.MaxValue used to turn negative through a bare (int) cast, so the extra header bytes were neither read nor
         // discarded and the first object was then looked for in the middle of the header. Such a size cannot be a real
         // header (it is not representable as a buffer length), so the stream is rejected like any other corrupt header.
@@ -473,9 +479,12 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         uint objectType = blockHeader.ObjectType;
 
         // object_length comes from the (untrusted) stream and decides how many bytes are buffered next. Skip rule as in
-        // BlfBlockHeader.TryGetSkipDistance, so file and stream readers agree on object boundaries. The cap below is the
-        // same constant the file backend uses (a constant of the reader, not configurable): it stops a forged length from
-        // forcing a multi-hundred-megabyte allocation per object. Accepted residual risk: one buffer of up to 256 MiB can
+        // BlfBlockHeader.TryGetSkipDistance, so file and stream readers agree on object boundaries. The cap below is
+        // the
+        // same constant the file backend uses (a constant of the reader, not configurable): it stops a forged length
+        // from
+        // forcing a multi-hundred-megabyte allocation per object. Accepted residual risk: one buffer of up to 256 MiB
+        // can
         // still be allocated for a plausible-looking length, and it is reused afterwards.
         long rawObjectSize = Math.Max(
             Math.Max(BlfConstants.BlockHeaderSize, objectLength),
@@ -610,7 +619,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
             _PendingContainer = null;
             _HandleSkip(new FrameReadErrorEventArgs
             {
-                FrameIndex = _FrameIndex, FileOffset = -1, Kind = FrameReadErrorKind.DecompressionFailure, Message = ex.Message,
+                FrameIndex = _FrameIndex, FileOffset = -1, Kind = FrameReadErrorKind.DecompressionFailure, Message = ex
+                    .Message,
             });
         }
         catch (Exception ex) when (ex is BlfException or OutOfMemoryException)
@@ -645,7 +655,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
 
         ReadOnlySpan<byte> containerSpan = _PendingContainer.AsSpan();
 
-        // Pull-based, unlike the file scanner: the loop returns at the first frame and _ContainerOffset keeps the resume
+        // Pull-based, unlike the file scanner: the loop returns at the first frame and _ContainerOffset keeps the
+        // resume
         // point, so a consumer reads frames one at a time without buffering a whole container's frames.
         while (_ContainerOffset + BlfConstants.BlockHeaderSize <= containerSpan.Length)
         {
@@ -681,7 +692,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
                         Kind = FrameReadErrorKind.CorruptedBlock,
                         Message = Invariant($"Corrupt object at container offset {_ContainerOffset}, attempting LOBJ magic scan recovery.")
                     });
-                    // Strict mode: _HandleSkip exhausted the source; drop the container state so nothing is read further.
+                    // Strict mode: _HandleSkip exhausted the source; drop the container state so nothing is read
+                    // further.
                     if (_Exhausted)
                     {
                         _PendingContainer = null;
@@ -690,7 +702,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
                     }
                 }
 
-                // Resynchronise on the next LOBJ magic inside the container (bytes before it are padding or corruption).
+                // Resynchronise on the next LOBJ magic inside the container (bytes before it are padding or
+                // corruption).
                 _ContainerOffset += 1 + nextMagic;
                 continue;
             }
@@ -920,7 +933,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         return id;
     }
 
-    /// <summary>Reports a frame-producing object that could not be reconstructed (same kind as the file reader).</summary>
+    /// <summary>Reports a frame-producing object that could not be reconstructed (same kind as the file
+    /// reader).</summary>
     private void _HandleUnparsableFrameObject(uint objectType)
     {
         _HandleSkip(new FrameReadErrorEventArgs
@@ -1056,7 +1070,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// Ensures the internal read buffer is at least the given size.
     /// Returns the buffer (may be larger than requested).
     /// </summary>
-    /// <exception cref="BlfException">Thrown when <paramref name="minSize"/> exceeds the maximum buffer size.</exception>
+    /// <exception cref="BlfException">Thrown when <paramref name="minSize"/> exceeds the maximum buffer
+    /// size.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private byte[] _EnsureBuffer(int minSize)
     {

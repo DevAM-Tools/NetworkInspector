@@ -1,13 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
-/// <summary>Sends the console stop signal to a child process that has its own console and process group (the children of the tests
+/// <summary>Sends the console stop signal to a child process that has its own console and process group (the children
+/// of the tests
 /// are started so): Ctrl+Break on Windows, SIGINT elsewhere.</summary>
-/// <remarks>Windows: this process leaves its console, attaches to the child's hidden one, raises Ctrl+Break for the child's process
-/// group, and leaves again; its own output goes through pipes, and every child of the tests is started with <c>CreateNoWindow</c>,
-/// so no console window appears afterwards (the run guard would report one). Ctrl+Break, not Ctrl+C: Windows turns Ctrl+C off in a
-/// new process group and raises Ctrl+C only for a whole console, while Ctrl+Break can target one group; the application handles
+/// <remarks>Windows: this process leaves its console, attaches to the child's hidden one, raises Ctrl+Break for the
+/// child's process
+/// group, and leaves again; its own output goes through pipes, and every child of the tests is started with
+/// <c>CreateNoWindow</c>,
+/// so no console window appears afterwards (the run guard would report one). Ctrl+Break, not Ctrl+C: Windows turns
+/// Ctrl+C off in a
+/// new process group and raises Ctrl+C only for a whole console, while Ctrl+Break can target one group; the application
+/// handles
 /// both as the same stop signal. Elsewhere: <c>kill -INT</c> as a child without a window. Classes that use it run alone
 /// (<c>[NotInParallel("console")]</c>): two attaches at once would race. Not thread-safe.</remarks>
 internal static partial class StopSignal
@@ -18,7 +24,8 @@ internal static partial class StopSignal
     /// <summary>Raises the stop signal for the child.</summary>
     /// <param name="process">The child, started with its own process group.</param>
     /// <returns>A task.</returns>
-    /// <exception cref="InvalidOperationException">The child's console could not be reached or the signal not raised.</exception>
+    /// <exception cref="InvalidOperationException">The child's console could not be reached or the signal not
+    /// raised.</exception>
     public static async Task SendAsync(Process process)
     {
         ArgumentNullException.ThrowIfNull(process);

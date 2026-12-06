@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Application;
 
@@ -7,14 +8,16 @@ internal sealed class Http2LayerValidationTests
 {
     #region Stream identifiers (RFC 7540 §5.1.1)
 
-    /// <summary>Stream id 2^31-1 builds with the R bit clear; 2^31 is rejected instead of being masked to stream 0.</summary>
+    /// <summary>Stream id 2^31-1 builds with the R bit clear; 2^31 is rejected instead of being masked to stream
+    /// 0.</summary>
     [Test]
     public async Task FrameStreamIdOf2Pow31Minus1BuildsAnd2Pow31Fails()
     {
         Http2Layer layer = Http2Layer.BuildFrame(Http2FrameType.Data, 0, 0x7FFF_FFFFu, [0x42]);
         byte[] frame = new byte[layer.HeaderSize];
         layer.WriteHeader(frame);
-        ArgumentOutOfRangeException? error = await Assert.That(static () => Http2Layer.BuildFrame(Http2FrameType.Data, 0, 0x8000_0000u, []))
+        ArgumentOutOfRangeException? error = await Assert.That(static () => Http2Layer.BuildFrame(Http2FrameType.Data,
+            0, 0x8000_0000u, []))
             .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(Convert.ToHexString(frame)).IsEqualTo("00000100007FFFFFFF42");
@@ -78,7 +81,8 @@ internal sealed class Http2LayerValidationTests
         }
         else
         {
-            ArgumentOutOfRangeException? error = await Assert.That(() => Http2Layer.BuildHpackIndexed(index)).Throws<ArgumentOutOfRangeException>();
+            ArgumentOutOfRangeException? error = await Assert.That(() => Http2Layer.BuildHpackIndexed(index))
+                .Throws<ArgumentOutOfRangeException>();
             await Assert.That(error?.ParamName).IsEqualTo("staticTableIndex");
         }
     }
@@ -130,7 +134,8 @@ internal sealed class Http2LayerValidationTests
         byte[] frameBytes = new byte[frame.HeaderSize];
         frame.WriteHeader(frameBytes);
 
-        await Assert.That(_Written(w => Http2Layer.WriteFrame(w, Http2FrameType.Headers, Http2FrameFlags.EndHeaders, 3, body)))
+        await Assert.That(_Written(w => Http2Layer.WriteFrame(w, Http2FrameType.Headers, Http2FrameFlags.EndHeaders, 3,
+            body)))
             .IsEqualTo(Convert.ToHexString(frameBytes));
         await Assert.That(_Written(static w => Http2Layer.WriteSettingsBody(w, ((ushort)3, 100u), ((ushort)4, 65535u))))
             .IsEqualTo(Convert.ToHexString(Http2Layer.BuildSettingsBody((3, 100), (4, 65535))));
@@ -152,9 +157,11 @@ internal sealed class Http2LayerValidationTests
     {
         ArrayBufferWriter<byte> writer = new();
 
-        await Assert.That(() => Http2Layer.WriteFrame(writer, 0, 0, 0x8000_0000u, [])).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => Http2Layer.WriteFrame(writer, 0, 0, 0x8000_0000u, []))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Http2Layer.WriteWindowUpdateBody(writer, 0)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => Http2Layer.WriteGoawayBody(writer, 0x8000_0000u, 0)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => Http2Layer.WriteGoawayBody(writer, 0x8000_0000u, 0))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Http2Layer.WriteHpackIndexed(writer, 0)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(writer.WrittenCount).IsEqualTo(0);
     }

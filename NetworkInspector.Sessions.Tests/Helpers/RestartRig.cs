@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests.Helpers;
 
 /// <summary>
-/// A finished capture on a session that starts with a stack the session does not own, for the restart tests. Every restart
-/// onto a stack the factory builds makes the session own that stack. The rig disposes the session, the initial stack and the
-/// source. Thread-safety: not applicable; a rig belongs to one test, its <see cref="Session"/> is shared with the test's
+/// A finished capture on a session that starts with a stack the session does not own, for the restart tests. Every
+/// restart
+/// onto a stack the factory builds makes the session own that stack. The rig disposes the session, the initial stack
+/// and the
+/// source. Thread-safety: not applicable; a rig belongs to one test, its <see cref="Session"/> is shared with the
+/// test's
 /// worker threads.
 /// </summary>
 internal sealed class RestartRig : IDisposable
@@ -18,7 +22,8 @@ internal sealed class RestartRig : IDisposable
     /// <param name="frameCount">Frames of the capture.</param>
     /// <param name="options">Session options; <see langword="null"/> for the defaults.</param>
     /// <param name="wrapSource">Wraps the source before it is registered (a hole, a counter, a hook).</param>
-    internal RestartRig(int frameCount, SessionOptions? options = null, Func<TestFrameSource, IFrameSource>? wrapSource = null)
+    internal RestartRig(int frameCount, SessionOptions? options = null, Func<TestFrameSource,
+        IFrameSource>? wrapSource = null)
     {
         FrameCount = frameCount;
         InitialStack = TestHarness.CreateStack();
@@ -71,7 +76,8 @@ internal sealed class RestartRig : IDisposable
         _Source.Dispose();
     }
 
-    /// <summary>Starts <paramref name="work"/> on its own thread so a gate inside it cannot starve the thread pool.</summary>
+    /// <summary>Starts <paramref name="work"/> on its own thread so a gate inside it cannot starve the thread
+    /// pool.</summary>
     internal static Task<T> OnDedicatedThread<T>(Func<T> work) =>
         Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 }

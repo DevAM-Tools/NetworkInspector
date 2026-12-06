@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Status;
 
@@ -10,12 +11,15 @@ namespace NetworkInspector.BaseApp.Core.Status;
 public sealed record StatusField(string Name, string Owner, JsonElement? Value, string? Problem);
 
 /// <summary>
-/// The fields of <c>app.status</c>: the base, the application, and plugins each add named values that the status bar and agents
+/// The fields of <c>app.status</c>: the base, the application, and plugins each add named values that the status bar
+/// and agents
 /// read. Thread-safe: add publishes a new array by compare-exchange (no lock); a read works on the array it saw.
 /// </summary>
 /// <remarks>
-/// A field's value is serialized by the core with <see cref="BaseJson.Options"/> on the reading thread. Readers of the base and the
-/// application run inline, each in its own <c>try</c>; readers of a plugin run through <see cref="PluginContainment"/>, all started
+/// A field's value is serialized by the core with <see cref="BaseJson.Options"/> on the reading thread. Readers of the
+/// base and the
+/// application run inline, each in its own <c>try</c>; readers of a plugin run through <see cref="PluginContainment"/>,
+/// all started
 /// together, so a read waits at most one <c>plugins.callTimeout</c> in total.
 /// <para>Architecture: docs/architecture.md § BaseApp.Core.</para>
 /// </remarks>
@@ -30,10 +34,12 @@ public sealed class StatusRegistry
     /// <summary>The fields in registration order; replaced as a whole on add.</summary>
     private FieldEntry[] _Fields = [];
 
-    /// <summary>Where the first problem of a field is reported; attached when the hub exists (fields are read only after that).</summary>
+    /// <summary>Where the first problem of a field is reported; attached when the hub exists (fields are read only
+    /// after that).</summary>
     private IMessageSink? _Messages;
 
-    /// <summary>Creates an empty registry; <see cref="CoreBuilder.Status"/> holds the one of an application, which adds its fields
+    /// <summary>Creates an empty registry; <see cref="CoreBuilder.Status"/> holds the one of an application, which adds
+    /// its fields
     /// before the build.</summary>
     internal StatusRegistry()
     {
@@ -55,7 +61,8 @@ public sealed class StatusRegistry
     {
         if (Interlocked.Exchange(ref field.Reported, 1) == 0)
         {
-            Volatile.Read(ref _Messages)?.Emit(MessageType.Error, field.Owner, Invariant($"{problem} {SafeExceptionText.Message(exception)}"), exception);
+            Volatile.Read(ref _Messages)?.Emit(MessageType.Error, field.Owner, Invariant(
+                $"{problem} {SafeExceptionText.Message(exception)}"), exception);
         }
     }
 
@@ -65,7 +72,8 @@ public sealed class StatusRegistry
 
     /// <summary>Adds a field of the base or the application.</summary>
     /// <typeparam name="T">The value type; serialized with <see cref="BaseJson.Options"/>.</typeparam>
-    /// <param name="name">The field name: <c>[a-z][a-zA-Z0-9]*</c> segments joined by dots, at most 100 characters.</param>
+    /// <param name="name">The field name: <c>[a-z][a-zA-Z0-9]*</c> segments joined by dots, at most 100
+    /// characters.</param>
     /// <param name="read">Reads the value; called on every status read, so it must be cheap and must not block.</param>
     /// <param name="owner">Who adds it (display text).</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
@@ -110,7 +118,8 @@ public sealed class StatusRegistry
 
         FieldEntry entry = new(name, owner, pluginName, read, type);
 
-        // Copy-on-write by compare-exchange: the new array is built outside any lock; a racing add retries with the array it lost
+        // Copy-on-write by compare-exchange: the new array is built outside any lock; a racing add retries with the
+        // array it lost
         // to, so the duplicate check always sees every published field.
         while (true)
         {
@@ -134,9 +143,11 @@ public sealed class StatusRegistry
     /// <summary>Whether a field of this name exists.</summary>
     /// <param name="name">The field name.</param>
     /// <returns><see langword="true"/> when it exists.</returns>
-    internal bool Contains(string name) => Array.Exists(Volatile.Read(ref _Fields), field => string.Equals(field.Name, name, StringComparison.Ordinal));
+    internal bool Contains(string name) => Array.Exists(Volatile.Read(ref _Fields), field => string.Equals(field.Name,
+        name, StringComparison.Ordinal));
 
-    /// <summary>Whether a field name follows <c>[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)*</c> with at most 100 characters.</summary>
+    /// <summary>Whether a field name follows <c>[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)*</c> with at most 100
+    /// characters.</summary>
     /// <param name="name">The name.</param>
     /// <returns><see langword="true"/> when valid.</returns>
     internal static bool IsValidName(string name)
@@ -175,8 +186,10 @@ public sealed class StatusRegistry
 
     #region Read
 
-    /// <summary>Reads every field. Readers of the base and the application run inline, each in its own <c>try</c>. Readers that a
-    /// plugin supplied run on pool threads through <see cref="PluginContainment.RunAsync{T}"/>, all started together, so the answer
+    /// <summary>Reads every field. Readers of the base and the application run inline, each in its own <c>try</c>.
+    /// Readers that a
+    /// plugin supplied run on pool threads through <see cref="PluginContainment.RunAsync{T}"/>, all started together,
+    /// so the answer
     /// waits at most one <c>plugins.callTimeout</c> in total, not one per field.</summary>
     /// <param name="containment">The plugin seam of this run.</param>
     /// <returns>All fields in registration order; a field that threw, timed out, was refused, or is still busy has
@@ -202,9 +215,12 @@ public sealed class StatusRegistry
                 continue; // Left out: the disable reason is on the Plugins page.
             }
 
-            // Perf/Security: a reader whose previous call has not ended is not started again. Threat: polling app.status while a
-            // field hangs would pile up one abandoned pool thread per poll; with the flag a hung reader holds one thread at most.
-            // Rejected: starting every time and relying on plugins.abandonedCalls, which would disable the plugin for a slow field.
+            // Perf/Security: a reader whose previous call has not ended is not started again. Threat: polling
+            // app.status while a
+            // field hangs would pile up one abandoned pool thread per poll; with the flag a hung reader holds one
+            // thread at most.
+            // Rejected: starting every time and relying on plugins.abandonedCalls, which would disable the plugin for a
+            // slow field.
             if (Interlocked.CompareExchange(ref field.Busy, 1, 0) != 0)
             {
                 read[index] = new StatusField(field.Name, field.Owner, null, Invariant($"The status field {field.Name} is still running its previous read."));
@@ -254,10 +270,12 @@ public sealed class StatusRegistry
     /// <returns>The field with its value or its problem.</returns>
     private StatusField _ReadInline(FieldEntry field)
     {
-        // Catch everything: a reader is foreign code of the application; one throwing field must not fail the whole status.
+        // Catch everything: a reader is foreign code of the application; one throwing field must not fail the whole
+        // status.
         try
         {
-            return new StatusField(field.Name, field.Owner, JsonSerializer.SerializeToElement(field.Read(), field.Type, BaseJson.Options), null);
+            return new StatusField(field.Name, field.Owner, JsonSerializer.SerializeToElement(field.Read(), field.Type,
+                BaseJson.Options), null);
         }
         catch (Exception exception)
         {
@@ -297,9 +315,13 @@ public sealed class StatusRegistry
         // The plugin's value is serialized here, on the reading thread, by the core's options.
         try
         {
-            return new StatusField(field.Name, field.Owner, JsonSerializer.SerializeToElement(call.Value, field.Type, BaseJson.Options), null);
+            return new StatusField(field.Name, field.Owner, JsonSerializer.SerializeToElement(call.Value, field.Type,
+                BaseJson.Options), null);
         }
-        catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException or ArgumentException)
+        catch (Exception exception) when (exception is JsonException
+            or NotSupportedException
+            or InvalidOperationException
+            or ArgumentException)
         {
             string problem = _CouldNotRead(field);
             _ReportOnce(field, problem, exception);
@@ -345,7 +367,8 @@ public sealed class StatusRegistry
         /// <summary>The declared value type.</summary>
         internal Type Type { get; } = type;
 
-        /// <summary>Runs the reader and clears <see cref="Busy"/> when it ends, also when it ends long after its call was abandoned.</summary>
+        /// <summary>Runs the reader and clears <see cref="Busy"/> when it ends, also when it ends long after its call
+        /// was abandoned.</summary>
         /// <returns>The value.</returns>
         internal object ReadAndRelease()
         {

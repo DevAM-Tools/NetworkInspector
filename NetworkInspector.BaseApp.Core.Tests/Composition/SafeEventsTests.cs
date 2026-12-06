@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
@@ -8,7 +9,8 @@ internal sealed class SafeEventsTests
     /// <summary>A hub that collects the reports.</summary>
     /// <returns>The hub.</returns>
     private static MessageHub _Hub() =>
-        new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits
+            .MessagesTextSize), null);
 
     [Test]
     public async Task SecondHandlerRunsAfterFirstThrows()

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -852,7 +853,8 @@ internal sealed class SettingValueTests
         SettingValue v = SettingValue.Enum(longName, 1);
         string text = v.ToString(null, CultureInfo.InvariantCulture);
         await Assert.That(text.StartsWith(longName, StringComparison.Ordinal)).IsTrue();
-        await Assert.That(v.ToString("G", CultureInfo.InvariantCulture).StartsWith(longName, StringComparison.Ordinal)).IsTrue();
+        await Assert.That(v.ToString("G", CultureInfo.InvariantCulture).StartsWith(longName, StringComparison.Ordinal))
+            .IsTrue();
     }
 
     [Test]
@@ -1107,7 +1109,8 @@ internal sealed class SettingValueTests
         bool ok = SettingValue.U64(ulong.MaxValue).TryGetStringSize(default, null, out int size);
         await Assert.That(ok).IsTrue();
         await Assert.That(size).IsEqualTo(20);
-        await Assert.That(size).IsEqualTo(SettingValue.U64(ulong.MaxValue).ToString(null, CultureInfo.InvariantCulture).Length);
+        await Assert.That(size).IsEqualTo(SettingValue.U64(ulong.MaxValue).ToString(null, CultureInfo.InvariantCulture)
+            .Length);
     }
 
     [Test]
@@ -1116,7 +1119,8 @@ internal sealed class SettingValueTests
         bool ok = SettingValue.I64(long.MinValue).TryGetStringSize(default, null, out int size);
         await Assert.That(ok).IsTrue();
         await Assert.That(size).IsEqualTo(20);
-        await Assert.That(size).IsEqualTo(SettingValue.I64(long.MinValue).ToString(null, CultureInfo.InvariantCulture).Length);
+        await Assert.That(size).IsEqualTo(SettingValue.I64(long.MinValue).ToString(null, CultureInfo.InvariantCulture)
+            .Length);
     }
 
     [Test]
@@ -1219,7 +1223,8 @@ internal sealed class SettingValueTests
     [Test]
     public async Task FormatEnumLabelBeyondTheStackLimitMatchesTryFormat()
     {
-        // Array and bytes labels carry only a count and stay short; the pooled path (above 256 characters) is reached by an
+        // Array and bytes labels carry only a count and stay short; the pooled path (above 256 characters) is reached
+        // by an
         // enum label whose name is longer than the limit.
         string longName = new('E', 400);
         SettingValue enumValue = SettingValue.Enum(longName, 7);
@@ -1238,7 +1243,8 @@ internal sealed class SettingValueTests
     [Test]
     public async Task FormatF64UsesTheFixedStackBuffer()
     {
-        // F64 has no exact size hint, so Format() formats it into a fixed stack buffer sized for the longest double text.
+        // F64 has no exact size hint, so Format() formats it into a fixed stack buffer sized for the longest double
+        // text.
         SettingValue f64 = SettingValue.F64(-1.7976931348623157E+308);
 
         string text = f64.Format();
@@ -1252,7 +1258,8 @@ internal sealed class SettingValueTests
         SettingValue nullString = SettingsTestHelpers.WithSettingValueField<object?>(
             SettingValue.String("ignored"), "_ReferenceValue", null);
         byte[] buffer = new byte[16];
-        bool stringOk = nullString.TryFormat(buffer.AsSpan(), out int stringWritten, default, CultureInfo.InvariantCulture);
+        bool stringOk = nullString.TryFormat(buffer.AsSpan(), out int stringWritten, default, CultureInfo
+            .InvariantCulture);
         await Assert.That(stringOk).IsTrue();
         await Assert.That(stringWritten).IsEqualTo(0);
 
@@ -1264,13 +1271,15 @@ internal sealed class SettingValueTests
 
         SettingValue unknown = SettingsTestHelpers.WithSettingValueField(
             SettingValue.Bool(false), "_Type", (SettingType)99);
-        bool unknownOk = unknown.TryFormat(buffer.AsSpan(), out int unknownWritten, default, CultureInfo.InvariantCulture);
+        bool unknownOk = unknown.TryFormat(buffer.AsSpan(), out int unknownWritten, default, CultureInfo
+            .InvariantCulture);
         await Assert.That(unknownOk).IsTrue();
         await Assert.That(unknownWritten).IsEqualTo(0);
 
         SettingValue nullBytes = SettingsTestHelpers.WithSettingValueField<object?>(
             SettingValue.Bytes([1]), "_ReferenceValue", null);
-        bool bytesOk = nullBytes.TryFormat(buffer.AsSpan(), out int bytesWritten, default, CultureInfo.InvariantCulture);
+        bool bytesOk = nullBytes.TryFormat(buffer.AsSpan(), out int bytesWritten, default, CultureInfo
+            .InvariantCulture);
         string bytesLabel = Encoding.UTF8.GetString(buffer.AsSpan(0, bytesWritten));
         await Assert.That(bytesOk).IsTrue();
         await Assert.That(bytesLabel).IsEqualTo("[0 bytes]");
@@ -1335,11 +1344,13 @@ internal sealed class SettingValueTests
     [Test]
     public async Task ToStringLongCustomFormatIgnoresTheProviderLikeTheShortOne()
     {
-        // TryFormat always formats with the invariant culture; the text must not change only because it outgrew the stack buffer.
+        // TryFormat always formats with the invariant culture; the text must not change only because it outgrew the
+        // stack buffer.
         NumberFormatInfo commaDecimal = new() { NumberDecimalSeparator = ",", NegativeSign = "~" };
         SettingValue negative = SettingValue.F64(-1.5);
 
-#pragma warning disable CSC009 // Id: CSC009. Why: non-invariant provider on purpose; the test proves it is ignored. Scope: 3 lines. User approved.
+// Id: CSC009. Why: non-invariant provider on purpose; the test proves it is ignored. Scope: 3 lines. User approved.
+#pragma warning disable CSC009
         string shortText = negative.ToString("F1", commaDecimal);
         string longText = negative.ToString("F300", commaDecimal);
         string longIntegerText = SettingValue.I64(-1).ToString("D300", commaDecimal);

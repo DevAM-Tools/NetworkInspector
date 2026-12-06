@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Testing.Traces;
 
 /// <summary>
-/// Builds each recipe once per cache folder and returns the cached file afterwards. Writers are serialized per recipe across
+/// Builds each recipe once per cache folder and returns the cached file afterwards. Writers are serialized per recipe
+/// across
 /// threads and processes by an exclusive lock file; readers of an existing file take no lock, because the file appears
-/// atomically and last. Test projects that run in parallel share <see cref="Default"/>; a test that needs its own folder
+/// atomically and last. Test projects that run in parallel share <see cref="Default"/>; a test that needs its own
+/// folder
 /// (for example to count files) creates a kit on a folder of its own. Thread safety: all members are thread-safe.
 /// </summary>
 /// <example>
@@ -44,8 +47,10 @@ public sealed class TraceKit
 
     /// <summary>
     /// The kit on <c>&lt;temp&gt;/ni-trace-cache/v1</c>, shared by all test projects of a machine. Test projects run as
-    /// separate processes, so the sharing is what makes the cross-process writer lock of the cache necessary; the shared
-    /// folder is what lets a large trace be built once per machine instead of once per test project. The last segment names
+    /// separate processes, so the sharing is what makes the cross-process writer lock of the cache necessary; the
+    /// shared
+    /// folder is what lets a large trace be built once per machine instead of once per test project. The last segment
+    /// names
     /// the version of the cache file protocol (<c>TraceCache</c>).
     /// </summary>
     public static TraceKit Default { get; } = new(Path.Combine(Path.GetTempPath(), "ni-trace-cache", "v1"));
@@ -59,11 +64,13 @@ public sealed class TraceKit
 
     /// <summary>Returns the trace of <paramref name="recipe"/>, writing it when it is not in the cache.</summary>
     /// <param name="recipe">The recipe.</param>
-    /// <param name="cancellationToken">Cancels the wait and the write; a cancelled write leaves no trace file behind.</param>
+    /// <param name="cancellationToken">Cancels the wait and the write; a cancelled write leaves no trace file
+    /// behind.</param>
     /// <returns>The trace file with its frame count and profile settings.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="recipe"/> is <see langword="null"/>.</exception>
     /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
-    /// <exception cref="TimeoutException">Another writer held the lock of this recipe for more than two minutes.</exception>
+    /// <exception cref="TimeoutException">Another writer held the lock of this recipe for more than two
+    /// minutes.</exception>
     public ValueTask<TraceFile> GetAsync(TraceRecipe recipe, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(recipe);

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The registry: lookups and their refusal texts, name rules, settings per scope, concurrent reads, and sealed builders.</summary>
+/// <summary>The registry: lookups and their refusal texts, name rules, settings per scope, concurrent reads, and sealed
+/// builders.</summary>
 internal sealed class PluginRegistryTests
 {
     #region Constants
@@ -43,7 +45,8 @@ internal sealed class PluginRegistryTests
         ]);
         PluginRegistry registry = harness.Registry;
 
-        await Assert.That(registry.Sources.Select(static source => source.Kind).ToArray()).IsEquivalentTo(_SourceKinds, CollectionOrdering.Matching);
+        await Assert.That(registry.Sources.Select(static source => source.Kind).ToArray()).IsEquivalentTo(_SourceKinds,
+            CollectionOrdering.Matching);
         await Assert.That(registry.TryGetSource("ALPHA", out SourceRegistration? alpha, out _)).IsTrue();
         await Assert.That(Expect.NotNull(alpha).Kind).IsEqualTo("Alpha");
         await Assert.That(registry.TryGetPacketExporter("FRM", out _, out string? writesFrames)).IsFalse();
@@ -86,7 +89,8 @@ internal sealed class PluginRegistryTests
     {
         using LoaderHarness harness = new("registry-names");
 
-        PluginLoadReport report = await harness.LoadAsync([], [new ScriptedPlugin("P1", b => b.AddSource(ScriptedPlugin.Source(kind)))]);
+        PluginLoadReport report = await harness.LoadAsync([], [new ScriptedPlugin("P1", b => b.AddSource(ScriptedPlugin
+            .Source(kind)))]);
 
         await Assert.That(report.Plugins.Single().State).IsEqualTo(PluginState.Failed);
         await Assert.That(Expect.NotNull(report.Plugins.Single().Reason)).StartsWith("Configure (networkinspector) failed: ArgumentException:");
@@ -112,7 +116,8 @@ internal sealed class PluginRegistryTests
     {
         using LoaderHarness harness = new("registry-details");
         SourceRegistration noDot = ScriptedPlugin.Source("K1") with { FileExtensions = ["blf"] };
-        SourceRegistration nullCreate = ScriptedPlugin.Source("K2") with { Create = null! }; // deliberate null: the builder must refuse it
+        SourceRegistration nullCreate = ScriptedPlugin.Source("K2") with { Create =
+            null! }; // deliberate null: the builder must refuse it
         SourceRegistration nullName = ScriptedPlugin.Source("K3") with { UiName = null! };
         ExporterRegistration<IPacketListener> noExtDot = ScriptedPlugin.PacketExporter("F1") with { FileExtension = "txt" };
 
@@ -206,15 +211,18 @@ internal sealed class PluginRegistryTests
     {
         using LoaderHarness harness = new("registry-stack");
         await harness.LoadAsync([], [
-            new ScriptedPlugin("P1", static b => b.AddStackContribution(static stack => stack.RegisterProtocol(new MarkerProtocol("p1")))),
-            new ScriptedPlugin("P2", static b => b.AddStackContribution(static stack => stack.RegisterProtocol(new MarkerProtocol("p2")))),
+            new ScriptedPlugin("P1", static b => b.AddStackContribution(static stack => stack.RegisterProtocol(
+                new MarkerProtocol("p1")))),
+            new ScriptedPlugin("P2", static b => b.AddStackContribution(static stack => stack.RegisterProtocol(
+                new MarkerProtocol("p2")))),
         ]);
         harness.Registry.Disable("P1", "plugin P1 failed to start");
         using SettingsManager settings = new();
         StackBuilder builder = new(settings, new FrameInterfaceRegistry());
         List<string> after = [];
 
-        IReadOnlyList<PluginContributionFailure> failures = harness.Registry.ApplyStackContributions(builder, after.Add);
+        IReadOnlyList<PluginContributionFailure> failures = harness.Registry.ApplyStackContributions(builder, after
+            .Add);
 
         await Assert.That(failures).IsEmpty();
         await Assert.That(after).IsEquivalentTo(["P2"]);
@@ -241,15 +249,18 @@ internal sealed class PluginRegistryTests
         using SettingsManager application = new();
         using SettingsManager profile = new();
 
-        IReadOnlyList<PluginContributionFailure> appFailures = harness.Registry.ApplySettings(SettingScope.Application, application);
-        IReadOnlyList<PluginContributionFailure> profileFailures = harness.Registry.ApplySettings(SettingScope.Profile, profile);
+        IReadOnlyList<PluginContributionFailure> appFailures = harness.Registry.ApplySettings(SettingScope.Application,
+            application);
+        IReadOnlyList<PluginContributionFailure> profileFailures = harness.Registry.ApplySettings(SettingScope.Profile,
+            profile);
 
         await Assert.That(appFailures).IsEmpty();
         await Assert.That(profileFailures).IsEmpty();
         await Assert.That(application.GetSetting("test.healthy.level")).IsNotNull();
         await Assert.That(application.GetSetting("test.healthy.profile")).IsNull();
         await Assert.That(profile.GetSetting("test.healthy.profile")).IsNotNull();
-        await Assert.That(report.Plugins.Single().Contributions.Count(static entry => entry.Kind == NetworkInspectorContributionKinds.Setting)).IsEqualTo(2);
+        await Assert.That(report.Plugins.Single().Contributions.Count(static entry => entry.Kind
+            == NetworkInspectorContributionKinds.Setting)).IsEqualTo(2);
     }
 
     [Test]
@@ -258,7 +269,8 @@ internal sealed class PluginRegistryTests
         using LoaderHarness harness = new("registry-loader-settings");
 
         PluginLoadReport report = await harness.LoadAsync([], [
-            new ScriptedPlugin("P1", static b => b.AddSettings(SettingScope.Application, static r => r.RegisterStringArraySetting("plugins.paths", "Paths", "plugins", []))),
+            new ScriptedPlugin("P1", static b => b.AddSettings(SettingScope.Application, static r => r
+                .RegisterStringArraySetting("plugins.paths", "Paths", "plugins", []))),
         ]);
 
         await Assert.That(report.Plugins.Single().State).IsEqualTo(PluginState.Failed);
@@ -271,13 +283,15 @@ internal sealed class PluginRegistryTests
         using LoaderHarness harness = new("registry-session-scope");
 
         PluginLoadReport report = await harness.LoadAsync([], [
-            new ScriptedPlugin("P1", static b => b.AddSettings(SettingScope.Session, static r => r.RegisterBoolSetting("x.y", "Y", "x", true))),
+            new ScriptedPlugin("P1", static b => b.AddSettings(SettingScope.Session, static r => r.RegisterBoolSetting("x.y",
+                "Y", "x", true))),
         ]);
 
         await Assert.That(report.Plugins.Single().State).IsEqualTo(PluginState.Failed);
         await Assert.That(Expect.NotNull(report.Plugins.Single().Reason)).StartsWith("Configure (networkinspector) failed: ArgumentOutOfRangeException:");
         using SettingsManager manager = new();
-        await Assert.That(() => harness.Registry.ApplySettings(SettingScope.Session, manager)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => harness.Registry.ApplySettings(SettingScope.Session, manager))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
@@ -286,8 +300,10 @@ internal sealed class PluginRegistryTests
         using LoaderHarness harness = new("registry-duplicate-setting");
 
         PluginLoadReport report = await harness.LoadAsync([], [
-            new ScriptedPlugin("P1", static b => b.AddSettings(SettingScope.Application, static r => r.RegisterBoolSetting("shared.flag", "Flag", "shared", true))),
-            new ScriptedPlugin("P2", static b => b.AddSettings(SettingScope.Application, static r => r.RegisterBoolSetting("shared.flag", "Flag", "shared", false))),
+            new ScriptedPlugin("P1", static b => b.AddSettings(SettingScope.Application, static r => r
+                .RegisterBoolSetting("shared.flag", "Flag", "shared", true))),
+            new ScriptedPlugin("P2", static b => b.AddSettings(SettingScope.Application, static r => r
+                .RegisterBoolSetting("shared.flag", "Flag", "shared", false))),
         ]);
 
         await Assert.That(report.Plugins[0].State).IsEqualTo(PluginState.Loaded);
@@ -325,7 +341,8 @@ internal sealed class PluginRegistryTests
                 stack.RegisterProtocol(new MarkerProtocol("shared"));
                 throw new InvalidOperationException("boom after the protocol");
             })),
-            new ScriptedPlugin("P2", static b => b.AddStackContribution(static stack => stack.RegisterProtocol(new MarkerProtocol("shared")))),
+            new ScriptedPlugin("P2", static b => b.AddStackContribution(static stack => stack.RegisterProtocol(
+                new MarkerProtocol("shared")))),
         ]);
 
         await Assert.That(report.Plugins[0].State).IsEqualTo(PluginState.Failed);
@@ -338,16 +355,19 @@ internal sealed class PluginRegistryTests
         using LoaderHarness harness = new("registry-failed-after-healthy");
 
         PluginLoadReport report = await harness.LoadAsync([], [
-            new ScriptedPlugin("P1", static b => b.AddSettings(SettingScope.Application, static r => r.RegisterBoolSetting("shared.flag", "Flag", "shared", true))),
+            new ScriptedPlugin("P1", static b => b.AddSettings(SettingScope.Application, static r => r
+                .RegisterBoolSetting("shared.flag", "Flag", "shared", true))),
             new ScriptedPlugin("P2", static b => b.AddSettings(SettingScope.Application, static r =>
             {
                 r.RegisterBoolSetting("other.flag", "Flag", "other", true);
                 throw new InvalidOperationException("boom");
             })),
-            new ScriptedPlugin("P3", static b => b.AddSettings(SettingScope.Application, static r => r.RegisterBoolSetting("shared.flag", "Flag", "shared", false))),
+            new ScriptedPlugin("P3", static b => b.AddSettings(SettingScope.Application, static r => r
+                .RegisterBoolSetting("shared.flag", "Flag", "shared", false))),
         ]);
 
-        // The rebuilt probes still know the healthy plugin's name, so the duplicate is found, and they forgot the failed one's.
+        // The rebuilt probes still know the healthy plugin's name, so the duplicate is found, and they forgot the
+        // failed one's.
         await Assert.That(report.Plugins[0].State).IsEqualTo(PluginState.Loaded);
         await Assert.That(report.Plugins[1].State).IsEqualTo(PluginState.Failed);
         await Assert.That(report.Plugins[2].State).IsEqualTo(PluginState.Failed);
@@ -370,7 +390,8 @@ internal sealed class PluginRegistryTests
             {
                 b.AddSource(ScriptedPlugin.Source("S" + number.ToString(CultureInfo.InvariantCulture)));
                 b.AddPacketExporter(ScriptedPlugin.PacketExporter("E" + number.ToString(CultureInfo.InvariantCulture)));
-                b.AddStackContribution(stack => stack.RegisterProtocol(new MarkerProtocol("p" + number.ToString(CultureInfo.InvariantCulture))));
+                b.AddStackContribution(stack => stack.RegisterProtocol(new MarkerProtocol("p" + number.ToString(
+                    CultureInfo.InvariantCulture))));
             }));
         }
 
@@ -453,7 +474,8 @@ internal sealed class PluginRegistryTests
 
         await Assert.That(() => recorder.OnCommit(static () => { })).Throws<InvalidOperationException>();
         recorder.Record(NetworkInspectorContributionKinds.Protocol, "late", "late callback");
-        await Assert.That(recorder.Snapshot().Single(static entry => entry.Kind == NetworkInspectorContributionKinds.Protocol).Name).IsEqualTo("late");
+        await Assert.That(recorder.Snapshot().Single(static entry => entry.Kind == NetworkInspectorContributionKinds
+            .Protocol).Name).IsEqualTo("late");
         await Assert.That(() => recorder.Commit()).Throws<InvalidOperationException>();
     }
 

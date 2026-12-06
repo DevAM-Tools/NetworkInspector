@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.PduTransport;
 
@@ -27,10 +28,12 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
 
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -47,7 +50,8 @@ internal sealed class PduTransportBasicTests
             {
                 await ProtocolTestHelper
                     .AssertU64Field(stack, packet, "pdu_transport.id", AutomotivePduBench.PduTransportWireId).ConfigureAwait(false);
-                await ProtocolTestHelper.AssertU64Field(stack, packet, "pdu_transport.length", (ulong)layout.ByteLength).ConfigureAwait(false);
+                await ProtocolTestHelper.AssertU64Field(stack, packet, "pdu_transport.length", (ulong)layout.ByteLength).ConfigureAwait(
+                    false);
                 await ProtocolTestHelper.AssertStringField(stack, packet, "pdu_transport.name", "BenchPdu").ConfigureAwait(false);
                 await ProtocolTestHelper.AssertF64Field(stack, packet, "fixture_message.EngineRpm", 125.0).ConfigureAwait(false);
             }
@@ -78,9 +82,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -267,9 +273,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -332,9 +340,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -418,9 +428,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             Action<SettingsManager> configure = sm =>
             {
@@ -477,9 +489,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -530,9 +544,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -579,9 +595,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -627,9 +645,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,
@@ -674,9 +694,11 @@ internal sealed class PduTransportBasicTests
         string sigJson = Path.Combine(work, "signal_message.json");
         try
         {
-            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench.PduTransportRegistry))
+            await File.WriteAllTextAsync(pduJson, PduTransportConfigBridge.SerializeJson(AutomotivePduBench
+                .PduTransportRegistry))
                 .ConfigureAwait(false);
-            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sigJson, SignalMessageConfigBridge.SerializeJson(layout)).ConfigureAwait(
+                false);
 
             (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(
                 frame,

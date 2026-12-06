@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Tool;
 
 /// <summary>
-/// A tool without UI that composes the same core as an application: it reads the licenses, accepts them with the hash it read,
+/// A tool without UI that composes the same core as an application: it reads the licenses, accepts them with the hash
+/// it read,
 /// lists the messages, and prints the short hash and the command log.
 /// </summary>
 internal static class Program
@@ -44,7 +46,8 @@ internal static class Program
     {
         CommandCallOptions options = new();
         PageParameters none = new();
-        CommandResult<LicenseReadResult> read = await core.Commands.RunAsync(LicenseCommands.Read, none, CommandOrigin.Cli, options, CancellationToken.None)
+        CommandResult<LicenseReadResult> read = await core.Commands.RunAsync(LicenseCommands.Read, none, CommandOrigin
+            .Cli, options, CancellationToken.None)
             .ConfigureAwait(false);
         if (!read.IsOk)
         {
@@ -53,9 +56,11 @@ internal static class Program
         }
 
         LicenseAcceptParameters accept = new(read.Value!.Hash);
-        CommandResult<LicenseAcceptResult> accepted = await core.Commands.RunAsync(LicenseCommands.Accept, accept, CommandOrigin.Cli, options,
+        CommandResult<LicenseAcceptResult> accepted = await core.Commands.RunAsync(LicenseCommands.Accept, accept,
+            CommandOrigin.Cli, options,
             CancellationToken.None).ConfigureAwait(false);
-        JsonCommandAnswer messages = await core.Commands.RunJsonAsync("messages.list", "{}"u8.ToArray(), CommandOrigin.Cli, options, CancellationToken.None)
+        JsonCommandAnswer messages = await core.Commands.RunJsonAsync("messages.list", "{}"u8.ToArray(), CommandOrigin.Cli, options,
+            CancellationToken.None)
             .ConfigureAwait(false);
 
         // Report: one line per step, then the command log oldest first.

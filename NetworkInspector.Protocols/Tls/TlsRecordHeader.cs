@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tls;
 
@@ -6,8 +7,10 @@ namespace NetworkInspector.Protocols.Tls;
 /// TLS Record Layer header (5 bytes, RFC 8446 Section 5.1): content type (1 byte), legacy record version (2 bytes, big
 /// endian), payload length (2 bytes, big endian). Immutable value type, so it is safe to share between threads.
 /// </summary>
-/// <param name="ContentType">Record content type byte (20 change_cipher_spec, 21 alert, 22 handshake, 23 application_data, 25 heartbeat).</param>
-/// <param name="Version">Legacy record version as sent on the wire (0x0303 for TLS 1.2 and for most TLS 1.3 records).</param>
+/// <param name="ContentType">Record content type byte (20 change_cipher_spec, 21 alert, 22 handshake, 23
+/// application_data, 25 heartbeat).</param>
+/// <param name="Version">Legacy record version as sent on the wire (0x0303 for TLS 1.2 and for most TLS 1.3
+/// records).</param>
 /// <param name="Length">Length of the record payload that follows the header, in bytes.</param>
 internal readonly record struct TlsRecordHeader(byte ContentType, ushort Version, ushort Length)
 {
@@ -33,7 +36,8 @@ internal readonly record struct TlsRecordHeader(byte ContentType, ushort Version
     /// check <see cref="IsValidContentType"/> and bound the payload against the buffer themselves.
     /// </summary>
     /// <param name="data">Bytes starting at the record header.</param>
-    /// <param name="header">The parsed header, or <see langword="default"/> when <paramref name="data"/> is shorter than <see cref="Size"/>.</param>
+    /// <param name="header">The parsed header, or <see langword="default"/> when <paramref name="data"/> is shorter
+    /// than <see cref="Size"/>.</param>
     /// <returns><see langword="true"/> when a complete header was available.</returns>
     internal static bool TryParse(ReadOnlySpan<byte> data, out TlsRecordHeader header)
     {

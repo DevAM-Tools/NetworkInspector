@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands;
 
@@ -11,7 +12,8 @@ public enum CommandKind : byte
     /// <summary>Changes state; runs one at a time on its queue.</summary>
     Change,
 
-    /// <summary>Removes data; runs on its queue and needs <c>confirm</c> (or <c>dryRun</c>) from every origin but the UI.</summary>
+    /// <summary>Removes data; runs on its queue and needs <c>confirm</c> (or <c>dryRun</c>) from every origin but the
+    /// UI.</summary>
     Destructive,
 }
 
@@ -69,7 +71,8 @@ public enum CommandErrorCode : byte
     /// <summary>No command has this name.</summary>
     UnknownCommand,
 
-    /// <summary>A parameter, the target, <c>confirm</c>, or <c>dryRun</c> is wrong; <see cref="CommandError.Parameter"/> names it.</summary>
+    /// <summary>A parameter, the target, <c>confirm</c>, or <c>dryRun</c> is wrong;
+    /// <see cref="CommandError.Parameter"/> names it.</summary>
     InvalidParameters,
 
     /// <summary>The command cannot run in the application's current state.</summary>
@@ -94,10 +97,12 @@ public enum CommandErrorCode : byte
     Failed,
 }
 
-/// <summary>Why a command answered with an error: a stable code, one sentence that says what to do, and the parameter it names.</summary>
+/// <summary>Why a command answered with an error: a stable code, one sentence that says what to do, and the parameter
+/// it names.</summary>
 /// <param name="Code">The stable code.</param>
 /// <param name="Message">One or two sentences for people and agents; never an exception text.</param>
-/// <param name="Parameter">The parameter the error names (<c>amount</c>, <c>target</c>, <c>confirm</c>, <c>parameters</c>), or
+/// <param name="Parameter">The parameter the error names (<c>amount</c>, <c>target</c>, <c>confirm</c>,
+/// <c>parameters</c>), or
 /// <see langword="null"/>.</param>
 public readonly record struct CommandError(CommandErrorCode Code, string Message, string? Parameter = null);
 
@@ -129,7 +134,8 @@ public readonly struct CommandResult<TResult>
     public CommandError Error { get; }
 }
 
-/// <summary>Creates command answers. The factories live here because a static member on the generic struct breaks CA1000.
+/// <summary>Creates command answers. The factories live here because a static member on the generic struct breaks
+/// CA1000.
 /// Stateless; thread-safe.</summary>
 public static class CommandResult
 {
@@ -163,7 +169,8 @@ public static class CommandResult
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
 public sealed class CommandSecretAttribute : Attribute;
 
-/// <summary>Marks a result property whose text came from files, plugins, or other clients; agent answers mark it untrusted.</summary>
+/// <summary>Marks a result property whose text came from files, plugins, or other clients; agent answers mark it
+/// untrusted.</summary>
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
 public sealed class UntrustedTextAttribute : Attribute;
 
@@ -176,12 +183,15 @@ public sealed record CommandExample(string Title, string ParametersJson);
 /// <param name="Origin">Where the command came from.</param>
 /// <param name="Target">The target instance, or <see langword="null"/> for an untargeted command.</param>
 /// <param name="DryRun">Whether the command only reports what it would do.</param>
-/// <param name="Confirmed">Whether the caller passed <c>confirm</c> (or the origin is the UI, which confirms itself).</param>
+/// <param name="Confirmed">Whether the caller passed <c>confirm</c> (or the origin is the UI, which confirms
+/// itself).</param>
 /// <param name="Sequence">The sequence number of the submission, as in the command log.</param>
 /// <param name="Cancellation">Cancelled when the caller gives up or a plugin call is abandoned.</param>
-/// <param name="ViaHttp">Whether the call came over the loopback HTTP surface (REST), whatever its origin label says; the access
+/// <param name="ViaHttp">Whether the call came over the loopback HTTP surface (REST), whatever its origin label says;
+/// the access
 /// rules treat such a call as an agent call (see <see cref="CommandCallOptions.ViaHttp"/>).</param>
-public sealed record CommandContext(CommandOrigin Origin, TargetInstanceId? Target, bool DryRun, bool Confirmed, long Sequence,
+public sealed record CommandContext(CommandOrigin Origin, TargetInstanceId? Target, bool DryRun, bool Confirmed,
+    long Sequence,
     CancellationToken Cancellation, bool ViaHttp = false);
 
 /// <summary>Runs one command.</summary>
@@ -190,7 +200,8 @@ public sealed record CommandContext(CommandOrigin Origin, TargetInstanceId? Targ
 /// <param name="parameters">The parameters, read strictly.</param>
 /// <param name="context">The call.</param>
 /// <returns>The answer.</returns>
-public delegate ValueTask<CommandResult<TResult>> CommandHandler<in TParameters, TResult>(TParameters parameters, CommandContext context)
+public delegate ValueTask<CommandResult<TResult>> CommandHandler<in TParameters, TResult>(TParameters parameters,
+    CommandContext context)
     where TParameters : class
     where TResult : class;
 
@@ -198,10 +209,13 @@ public delegate ValueTask<CommandResult<TResult>> CommandHandler<in TParameters,
 /// <param name="Target">The target instance as <c>kind:instance</c>, or <see langword="null"/>.</param>
 /// <param name="DryRun">Only report what the command would do.</param>
 /// <param name="Confirm">Confirm a destructive command.</param>
-/// <param name="ViaHttp">The call came over the loopback HTTP surface; set by the REST routes only. Security: the origin label
-/// <c>cli</c> of an attached command line is a header, not a proof, so the settings that bound agents (<c>access.*</c>) refuse
+/// <param name="ViaHttp">The call came over the loopback HTTP surface; set by the REST routes only. Security: the
+/// origin label
+/// <c>cli</c> of an attached command line is a header, not a proof, so the settings that bound agents (<c>access.*</c>)
+/// refuse
 /// every call that carries this flag. The standalone command line runs in process and never sets it.</param>
-public sealed record CommandCallOptions(string? Target = null, bool DryRun = false, bool Confirm = false, bool ViaHttp = false);
+public sealed record CommandCallOptions(string? Target = null, bool DryRun = false, bool Confirm = false, bool ViaHttp =
+    false);
 
 /// <summary>How a submission ended, in the command log.</summary>
 public enum CommandOutcome : byte

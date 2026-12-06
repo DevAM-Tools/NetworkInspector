@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf;
 
@@ -6,7 +7,8 @@ public sealed partial class BlfSource
 {
     #region Constants
 
-    /// <summary>Ids per gate section of <see cref="FramesById"/>: bounds the wait of a concurrent <see cref="Dispose"/>.</summary>
+    /// <summary>Ids per gate section of <see cref="FramesById"/>: bounds the wait of a concurrent
+    /// <see cref="Dispose"/>.</summary>
     private const int _BatchChunk = 64;
 
     #endregion
@@ -33,9 +35,11 @@ public sealed partial class BlfSource
     /// </summary>
     private void _ScanFull()
     {
-        // RecordMarks: the scanner notes every failure with the frame count at that moment (also inside a container), so
+        // RecordMarks: the scanner notes every failure with the frame count at that moment (also inside a container),
+        // so
         // NextFrame can report each one before the frame that follows it — strict mode in file order.
-        BlfIncrementalScanner scanner = new(_Backend, _FileInfo, _Index, gate: _DecompressionSemaphore, options: _Options) { RecordMarks = true };
+        BlfIncrementalScanner scanner = new(_Backend, _FileInfo, _Index, gate: _DecompressionSemaphore,
+            options: _Options) { RecordMarks = true };
         scanner.OnContainerDecoded = _OnContainerDecoded;
         while (scanner.ScanNext())
         {
@@ -60,7 +64,8 @@ public sealed partial class BlfSource
     /// </summary>
     private void _InitializeLazyScanner()
     {
-        BlfIncrementalScanner scanner = new(_Backend, _FileInfo, _Index, gate: _DecompressionSemaphore, options: _Options) { RecordMarks = true };
+        BlfIncrementalScanner scanner = new(_Backend, _FileInfo, _Index, gate: _DecompressionSemaphore,
+            options: _Options) { RecordMarks = true };
         scanner.OnContainerDecoded = _OnContainerDecoded;
         _Scanner = scanner;
     }
@@ -117,7 +122,8 @@ public sealed partial class BlfSource
     /// <param name="state">Per-call read state (<see cref="BlfReadState.Empty"/> for one id).</param>
     /// <param name="useCursor">True for a batch: resolve the row through the state's cursor.</param>
     /// <param name="cancellationToken">Cancels a container decompression wait.</param>
-    private Frame? _TryBuildFrame(int frameIndex, ref BlfReadState state, bool useCursor, CancellationToken cancellationToken = default)
+    private Frame? _TryBuildFrame(int frameIndex, ref BlfReadState state, bool useCursor,
+        CancellationToken cancellationToken = default)
     {
         // A single id resolves its row with one search; a batch keeps the row of its previous id in the cursor.
         bool located = useCursor
@@ -168,7 +174,8 @@ public sealed partial class BlfSource
     /// object (type, channel from <see cref="BlfFrameDispatcher.TryGetChannel"/>, absolute timestamp) plus the
     /// Ethernet hardware channel of the dispatched frame.
     /// </summary>
-    private readonly record struct IndexedObject(uint ObjectType, ushort Channel, long TimestampNanos, ushort? HardwareChannel);
+    private readonly record struct IndexedObject(uint ObjectType, ushort Channel, long TimestampNanos,
+        ushort? HardwareChannel);
 
     /// <summary>
     /// Pure (read-only) variant of <see cref="_ExtractFrameData"/> for random-access callers.
@@ -177,7 +184,8 @@ public sealed partial class BlfSource
     /// raw objects are parsed straight from the backend and copied once into the frame (never aliased).
     /// </summary>
     private ReadOnlyMemory<byte>? _TryExtractFrameData(
-        in BlfFrameLocation location, int frameIndex, ref BlfReadState state, CancellationToken cancellationToken, out IndexedObject indexed)
+        in BlfFrameLocation location, int frameIndex, ref BlfReadState state, CancellationToken cancellationToken,
+            out IndexedObject indexed)
     {
         indexed = default;
         BlfObjectInfo objInfo;
@@ -197,7 +205,8 @@ public sealed partial class BlfSource
             }
 
             ReadOnlyMemory<byte> objectMemory;
-            if (location.ObjectLength >= 0 && (long)location.ObjectOffset + location.ObjectLength > containerData.Length)
+            if (location.ObjectLength >= 0 && (long)location.ObjectOffset + location.ObjectLength > containerData
+                .Length)
             {
                 byte[]? stitched = _TryMaterializeSpanningObject(
                     location.ContainerOffset, location.ObjectOffset, location.ObjectLength,
@@ -215,7 +224,8 @@ public sealed partial class BlfSource
                 objectMemory = containerData.AsMemory(location.ObjectOffset);
             }
 
-            if (!BlfObjectHeaderParser.TryParse(objectMemory.Span, location.ContainerOffset, objectMemory, out objInfo, out _))
+            if (!BlfObjectHeaderParser.TryParse(objectMemory.Span, location.ContainerOffset, objectMemory, out objInfo,
+                out _))
             {
                 return null;
             }
@@ -295,7 +305,8 @@ public sealed partial class BlfSource
         LinkType linkType = BlfFrameDispatcher.LinkTypeForObject(indexed.ObjectType);
 
         // Get or register the interface, passing the snapshotted registry so we never re-read _Registry inside the lock
-        // (TOCTOU race with Dispose() nulling it). Consecutive frames of one channel reuse the last id without the lock;
+        // (TOCTOU race with Dispose() nulling it). Consecutive frames of one channel reuse the last id without the
+        // lock;
         // an id never changes once registered for this source.
         (uint, ushort, ushort?) key = (indexed.ObjectType, indexed.Channel, indexed.HardwareChannel);
         FrameInterfaceId interfaceId;
@@ -305,7 +316,8 @@ public sealed partial class BlfSource
         }
         else
         {
-            interfaceId = _GetOrRegisterInterface(indexed.ObjectType, indexed.Channel, registry, indexed.HardwareChannel);
+            interfaceId = _GetOrRegisterInterface(indexed.ObjectType, indexed.Channel, registry, indexed
+                .HardwareChannel);
             _SequentialInterfaceKey = key;
             _SequentialInterfaceId = interfaceId;
         }
@@ -371,7 +383,8 @@ public sealed partial class BlfSource
                 return null;
             }
 
-            if (location.ObjectLength >= 0 && (long)location.ObjectOffset + location.ObjectLength > containerData.Length)
+            if (location.ObjectLength >= 0 && (long)location.ObjectOffset + location.ObjectLength > containerData
+                .Length)
             {
                 byte[]? stitched = _TryMaterializeSpanningObject(
                     location.ContainerOffset, location.ObjectOffset, location.ObjectLength,
@@ -416,7 +429,8 @@ public sealed partial class BlfSource
         }
 
         bool parsed = hasObjectMemory
-            ? BlfObjectHeaderParser.TryParse(objectSpan, location.ContainerOffset, objectMemory, out BlfObjectInfo objInfo, out _)
+            ? BlfObjectHeaderParser.TryParse(objectSpan, location.ContainerOffset, objectMemory,
+                out BlfObjectInfo objInfo, out _)
             : BlfObjectHeaderParser.TryParse(objectSpan, location.ContainerOffset, out objInfo, out _);
         if (!parsed || !BlfFrameDispatcher.TryGetChannel(objInfo.ObjectType, objInfo.Payload, out ushort channel))
         {
@@ -454,13 +468,15 @@ public sealed partial class BlfSource
 
     /// <summary>
     /// Random-access container lookup with a per-thread memo of the last container used: ids read one after another
-    /// mostly fall into the same container, and the memo answers them without touching <see cref="_ContainerCacheLock"/>
+    /// mostly fall into the same container, and the memo answers them without touching
+    /// <see cref="_ContainerCacheLock"/>
     /// (several reading threads otherwise queue on that one lock for every frame). Falls back to
     /// <see cref="_TryGetContainerData"/> on a miss.
     /// </summary>
     /// <remarks>
     /// The bytes of a decompressed container are never changed after decompression (the cache drops references, it does
-    /// not reuse arrays), so holding them is safe. The memo is keyed by a process-unique source id, never by reference, so
+    /// not reuse arrays), so holding them is safe. The memo is keyed by a process-unique source id, never by reference,
+    /// so
     /// it keeps no source alive and never matches another source. It holds one container per thread that reads this
     /// way, until that thread's next lookup of another container (or <see cref="Dispose"/> on the same thread); with
     /// <see cref="BlfSourceOptions.CacheBudget"/> 0 nothing is retained, so no memo is used.
@@ -473,7 +489,8 @@ public sealed partial class BlfSource
         }
 
         ContainerMemo? memo = _Memo;
-        if (memo is not null && memo.Owner == _MemoOwner && memo.Offset == containerFileOffset && memo.Data is { } memoized)
+        if (memo is not null && memo.Owner == _MemoOwner && memo.Offset == containerFileOffset && memo
+            .Data is { } memoized)
         {
             return memoized;
         }
@@ -490,7 +507,8 @@ public sealed partial class BlfSource
         return data;
     }
 
-    /// <summary>The last container one thread read by id: source id, container file offset, decompressed bytes.</summary>
+    /// <summary>The last container one thread read by id: source id, container file offset, decompressed
+    /// bytes.</summary>
     private sealed class ContainerMemo
     {
         public long Owner;
@@ -584,7 +602,8 @@ public sealed partial class BlfSource
         byte[]? decompressed = null;
         Exception? failure = null;
 
-        // Problem avoided: any exception that the typed handler below does not take (an IOException from the mapped view,
+        // Problem avoided: any exception that the typed handler below does not take (an IOException from the mapped
+        // view,
         // an ObjectDisposedException from a racing Dispose, a defect) used to skip the publish step, so the in-flight
         // entry stayed in _PendingDecompressions and every thread waiting for this container (and a later Dispose that
         // waits for those threads) blocked forever. The finally block completes and removes the entry on every path;
@@ -627,7 +646,8 @@ public sealed partial class BlfSource
         }
         catch (Exception unexpected)
         {
-            // Not a malformed-capture condition: record it for the waiters (published by the finally block), count it like
+            // Not a malformed-capture condition: record it for the waiters (published by the finally block), count it
+            // like
             // any other failed inflate, and let it propagate to the caller.
             failure = unexpected;
             Interlocked.Increment(ref _RandomAccessFailureCount);
@@ -638,9 +658,11 @@ public sealed partial class BlfSource
             _PublishContainerWork(containerFileOffset, work, decompressed, failure);
         }
 
-        // Counting the failure happens outside the lock to keep the critical section as short as possible. The counter is
+        // Counting the failure happens outside the lock to keep the critical section as short as possible. The counter
+        // is
         // only a diagnostic (RandomAccessFailureCount), nobody decides on it, so a waiter that already woke up on
-        // Ready.Set() may run before the increment. Only the winner counts: waiters of the same container return [] without
+        // Ready.Set() may run before the increment. Only the winner counts: waiters of the same container return []
+        // without
         // counting, so one failed inflate is one failure however many threads were waiting for it.
         if (failure is not null)
         {
@@ -678,7 +700,8 @@ public sealed partial class BlfSource
     /// this path waits and then calls <see cref="_HandleSkip"/> if the other thread failed.
     /// </para>
     /// </remarks>
-    private byte[] _GetContainerData(long containerFileOffset, int frameIndex, CancellationToken cancellationToken = default)
+    private byte[] _GetContainerData(long containerFileOffset, int frameIndex, CancellationToken cancellationToken =
+        default)
     {
         // Sequential fast path: the scanner just decoded this container; no lock, no second inflate.
         if (containerFileOffset == _SequentialContainerOffset && _SequentialContainer is { } current)
@@ -738,8 +761,10 @@ public sealed partial class BlfSource
                 FrameIndex = frameIndex,
                 FileOffset = containerFileOffset,
                 Kind = FrameReadErrorKind.DecompressionFailure,
-                Message = Invariant($"Container decompression failed at offset {containerFileOffset}: ") +
-                          Invariant($"{(work.Error is OutOfMemoryException ? "OutOfMemoryException" : work.Error?.Message ?? "unknown error")}"),
+                Message = Invariant($"Container decompression failed at offset {containerFileOffset}: ")
+                    + (work.Error is OutOfMemoryException
+                        ? "OutOfMemoryException"
+                        : work.Error?.Message ?? "unknown error"),
             });
             return [];
         }
@@ -749,7 +774,8 @@ public sealed partial class BlfSource
         Exception? failure = null;
         FrameReadErrorEventArgs? errorArgs = null;
 
-        // Same guarantee as in _TryGetContainerData: an exception outside the typed handler must not leave the in-flight
+        // Same guarantee as in _TryGetContainerData: an exception outside the typed handler must not leave the
+        // in-flight
         // entry behind (a random-access thread waiting for this container would block forever). The finally block
         // completes and removes the entry on every path; the unexpected exception still propagates to the caller.
         try
@@ -836,16 +862,19 @@ public sealed partial class BlfSource
 
     /// <summary>
     /// Completes the in-flight entry of a container: stores the result (cache and direct hand-over) or the failure,
-    /// removes the entry, and wakes the waiters. Runs in a <c>finally</c> block of the winner, so it must not fail halfway:
+    /// removes the entry, and wakes the waiters. Runs in a <c>finally</c> block of the winner, so it must not fail
+    /// halfway:
     /// the removal and the signal are in their own <c>finally</c>, which keeps them running even when the cache throws.
-    /// Remove, signal, and result form one step under <see cref="_ContainerCacheLock"/>, so no waiter observes a partial
+    /// Remove, signal, and result form one step under <see cref="_ContainerCacheLock"/>, so no waiter observes a
+    /// partial
     /// state.
     /// </summary>
     /// <param name="containerFileOffset">Key of the entry in <see cref="_PendingDecompressions"/>.</param>
     /// <param name="work">The entry the calling winner registered.</param>
     /// <param name="decompressed">The decoded container on success.</param>
     /// <param name="failure">The failure, or null on success.</param>
-    private void _PublishContainerWork(long containerFileOffset, ContainerDecompressionWork work, byte[]? decompressed, Exception? failure)
+    private void _PublishContainerWork(long containerFileOffset, ContainerDecompressionWork work, byte[]? decompressed,
+        Exception? failure)
     {
         lock (_ContainerCacheLock)
         {
@@ -859,7 +888,8 @@ public sealed partial class BlfSource
                 }
                 else
                 {
-                    // A missing result without a recorded failure cannot happen; it is reported like a failure so a waiter
+                    // A missing result without a recorded failure cannot happen; it is reported like a failure so a
+                    // waiter
                     // never mistakes it for an empty container.
                     work.Error = failure
                         ?? new BlfException(Invariant($"No decompressed data for the container at offset {containerFileOffset}."));
@@ -891,7 +921,8 @@ public sealed partial class BlfSource
     /// </summary>
     /// <remarks>
     /// Mirrors the scanner's carry rule (the unread tail of one container is prepended to the next one), but on demand:
-    /// the index keeps only the start and the length of such an object. Split objects are rare (a defective writer), so the
+    /// the index keeps only the start and the length of such an object. Split objects are rare (a defective writer), so
+    /// the
     /// copy into a fresh array per call is accepted instead of caching stitched blobs. The length is bounded by
     /// <see cref="BlfConstants.MaxBlockReadSize"/> because it originates from an untrusted <c>object_length</c>.
     /// </remarks>
@@ -1006,7 +1037,8 @@ public sealed partial class BlfSource
             return false;
         }
 
-        // Same skip rule as the scanner's outer loop (see BlfBlockHeader.TryGetSkipDistance): the next object starts at or
+        // Same skip rule as the scanner's outer loop (see BlfBlockHeader.TryGetSkipDistance): the next object starts at
+        // or
         // after offset + max(max(16, object_length), header_size); the alignment zeros are found by the magic search.
         long skip = Math.Max(
             Math.Max((long)BlfConstants.BlockHeaderSize, currentHeader.ObjectLength),
@@ -1014,7 +1046,8 @@ public sealed partial class BlfSource
         long searchFrom = currentContainerOffset + skip;
 
         // Walk the file-level objects until a LOG_CONTAINER shows up. Windows of 4 MiB overlap by 3 bytes so a "LOBJ"
-        // magic cut by a window edge is still found; every candidate is validated as a header before it is trusted, because
+        // magic cut by a window edge is still found; every candidate is validated as a header before it is trusted,
+        // because
         // the bytes "LOBJ" can also occur inside compressed payload.
         while (searchFrom + 4 <= fileSize)
         {
@@ -1089,8 +1122,10 @@ public sealed partial class BlfSource
         compressionMethod = 0;
         uncompressedSize = 0;
 
-        // The offset comes from the frame index, which holds only containers the scanner already validated (signature and
-        // skip distance). The checks below re-validate the bounds anyway because a file that changed after the scan (caught
+        // The offset comes from the frame index, which holds only containers the scanner already validated (signature
+        // and
+        // skip distance). The checks below re-validate the bounds anyway because a file that changed after the scan
+        // (caught
         // by the capture file guard, but not atomically) must end in an error result, never in a read past the mapping.
         if (containerFileOffset >= _Backend.FileSize)
         {
@@ -1151,7 +1186,8 @@ public sealed partial class BlfSource
             return false;
         }
 
-        if (!BlfContainerHeader.TryParse(fullObjectData[containerHeaderOffset..], out BlfContainerHeader containerHeader))
+        if (!BlfContainerHeader.TryParse(fullObjectData[containerHeaderOffset..],
+            out BlfContainerHeader containerHeader))
         {
             errorKind = FrameReadErrorKind.MalformedHeader;
             errorMessage = Invariant($"Failed to parse container header at offset {containerFileOffset}.");

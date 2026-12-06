@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.SignalMessage;
 
@@ -43,7 +44,8 @@ internal static class SignalEnumTableBuilder
     /// truncated.
     /// </para>
     /// </summary>
-    /// <param name="valueNames">Raw→name map (may be null or empty; empty yields the empty table and is checked first).</param>
+    /// <param name="valueNames">Raw→name map (may be null or empty; empty yields the empty table and is checked
+    /// first).</param>
     /// <param name="bitLength">Signal bit length (1–64).</param>
     /// <param name="maxEnumValues">Hard cap on unique enum entries.</param>
     /// <param name="table">Built table on success.</param>

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter;
 
@@ -44,7 +45,8 @@ public sealed class Filter : IFilter
     private readonly FilterEvalContext? _Context;
     private readonly DependencyNode? _Dependencies;
 
-    /// <summary>Presence program for live pruning; null for always-match, stateful, or never-prunable programs.</summary>
+    /// <summary>Presence program for live pruning; null for always-match, stateful, or never-prunable
+    /// programs.</summary>
     private readonly PrunePlan? _Prune;
 
     /// <summary>Null on <see cref="AlwaysMatch"/> — that singleton must stay immutable.</summary>
@@ -109,9 +111,11 @@ public sealed class Filter : IFilter
     /// An empty or whitespace-only expression within the source-length limit yields <see cref="AlwaysMatch"/>.
     /// </summary>
     /// <param name="expression">The filter expression.</param>
-    /// <param name="stack">The stack to bind names against; may be <see langword="null"/> only for empty expressions.</param>
+    /// <param name="stack">The stack to bind names against; may be <see langword="null"/> only for empty
+    /// expressions.</param>
     /// <param name="options">Optional compilation inputs.</param>
-    /// <returns>The compiled filter, or the lexer, parser, bind or code-generation error (expected failures are never thrown).</returns>
+    /// <returns>The compiled filter, or the lexer, parser, bind or code-generation error (expected failures are never
+    /// thrown).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="expression"/> is <see langword="null"/>.</exception>
     public static FilterResult<Filter> Compile(
         string expression,
@@ -294,9 +298,11 @@ public sealed class Filter : IFilter
     /// </summary>
     /// <param name="expression">The text in the editor.</param>
     /// <param name="caretPosition">Caret offset in UTF-16 code units, <c>0 … expression.Length</c>.</param>
-    /// <param name="stack">The stack whose names to offer; <see langword="null"/> offers the language words only.</param>
+    /// <param name="stack">The stack whose names to offer; <see langword="null"/> offers the language words
+    /// only.</param>
     /// <exception cref="ArgumentNullException"><paramref name="expression"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="caretPosition"/> is outside the expression.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="caretPosition"/> is outside the
+    /// expression.</exception>
     public static FilterCompletions GetCompletions(string expression, int caretPosition, IStack? stack)
     {
         ArgumentNullException.ThrowIfNull(expression);
@@ -385,12 +391,14 @@ public sealed class Filter : IFilter
         => TryIsMatch<PacketIndex>(packet, null, out matched, out failure);
 
     /// <inheritdoc />
-    public bool TryIsMatch<TIndex>(Packet packet, TIndex? index, out bool matched, [NotNullWhen(false)] out FilterError? failure)
+    public bool TryIsMatch<TIndex>(Packet packet, TIndex? index, out bool matched, [NotNullWhen(
+        false)] out FilterError? failure)
         where TIndex : IPacketIndexReader
     {
         ArgumentNullException.ThrowIfNull(packet);
 
-        // Cheap exits first, in this order: the shared always-match singleton is never touched (it is immutable), a packet
+        // Cheap exits first, in this order: the shared always-match singleton is never touched (it is immutable), a
+        // packet
         // without a field tree cannot be evaluated, and a poisoned filter keeps returning its sticky error.
         if (IsAlwaysMatch)
         {
@@ -420,7 +428,8 @@ public sealed class Filter : IFilter
             return false;
         }
 
-        // Cached verdict before the ordering guard: re-querying an already evaluated packet is allowed on a stateful filter
+        // Cached verdict before the ordering guard: re-querying an already evaluated packet is allowed on a stateful
+        // filter
         // and must not feed the flank tracker a second time.
         MatchCache cache = _Cache!;
         if (_EnableMatchCache && cache.TryGet(packet.Id, out bool cached))
@@ -458,12 +467,15 @@ public sealed class Filter : IFilter
                 // Unbind always runs in the outer finally so a propagating throw cannot leave Bind sticky.
                 return _Poison(
                     FilterError.Runtime(
-                        Invariant($"Evaluating packet {packetId.ToString(CultureInfo.InvariantCulture)} threw {exception.GetType().Name}: {exception.Message}")),
+                        Invariant(
+                            $"Evaluating packet {packetId} threw "
+                            + $"{exception.GetType().Name}: {exception.Message}")),
                     out matched,
                     out failure);
             }
 
-            // A runtime fault recorded during the walk (for example a regex timeout) makes the verdict meaningless, so it is
+            // A runtime fault recorded during the walk (for example a regex timeout) makes the verdict meaningless, so
+            // it is
             // neither cached nor counted as evaluated; the filter is poisoned instead.
             FilterError? runtimeError = context.Error;
             if (runtimeError is not null)
@@ -504,8 +516,10 @@ public sealed class Filter : IFilter
             return false;
         }
 
-        // Identifier values are only comparable within one stack's registry; a bitmap built from an index of another stack
-        // would select unrelated fields. Reference equality is the contract: a rebuilt but equal stack is a different stack.
+        // Identifier values are only comparable within one stack's registry; a bitmap built from an index of another
+        // stack
+        // would select unrelated fields. Reference equality is the contract: a rebuilt but equal stack is a different
+        // stack.
         if (!ReferenceEquals(index.Stack, Stack))
         {
             candidates = null;
@@ -630,8 +644,10 @@ public sealed class Filter : IFilter
             return true;
         }
 
-        // Keep the caller's cache policy across rebinds (forward-only convert stays forward-only). Only the cache policy
-        // is carried: the regex timeout lives in the retained program (patterns are compiled at parse time), and the name
+        // Keep the caller's cache policy across rebinds (forward-only convert stays forward-only). Only the cache
+        // policy
+        // is carried: the regex timeout lives in the retained program (patterns are compiled at parse time), and the
+        // name
         // callback is irrelevant because the program is not parsed again.
         FilterCompileOptions deriveOptions = new() { EnableMatchCache = _EnableMatchCache };
         FilterResult<Filter> result = _Bind(Expression, _Program!, stack, deriveOptions);
@@ -648,7 +664,8 @@ public sealed class Filter : IFilter
     }
 
     /// <inheritdoc />
-    bool IFilter.TryDerive(IStack stack, [NotNullWhen(true)] out IFilter? derived, [NotNullWhen(false)] out FilterError? failure)
+    bool IFilter.TryDerive(IStack stack, [NotNullWhen(true)] out IFilter? derived, [NotNullWhen(
+        false)] out FilterError? failure)
     {
         bool ok = TryDerive(stack, out Filter? concrete, out failure);
         derived = concrete;
@@ -679,11 +696,14 @@ public sealed class Filter : IFilter
         }
     }
 
-    private static FilterResult<FilterProgram> _Parse(string expression, FilterCompileOptions? options, IStack? stack = null)
+    private static FilterResult<FilterProgram> _Parse(string expression, FilterCompileOptions? options, IStack? stack =
+        null)
     {
         // Check the option before lexing: an out-of-range regex timeout would otherwise make the regular-expression
-        // constructor throw and be reported as an invalid pattern, blaming the user's expression for a bad option. It is
-        // rejected for every expression, with or without a matches operator, so the failure does not depend on the text.
+        // constructor throw and be reported as an invalid pattern, blaming the user's expression for a bad option. It
+        // is
+        // rejected for every expression, with or without a matches operator, so the failure does not depend on the
+        // text.
         TimeSpan regexTimeout = options?.RegexTimeout ?? FilterLimits.MatchTimeout(stack);
         if (!FilterBinder.TryValidateRegexTimeout(regexTimeout, out FilterError? timeoutFailure))
         {
@@ -698,7 +718,8 @@ public sealed class Filter : IFilter
         {
             if (options?.OnFieldNameSpan is not null)
             {
-                FilterParser partialParser = new(prefix, expression, options.OnFieldNameSpan, regexTimeout, nestingLimit, termLimit);
+                FilterParser partialParser = new(prefix, expression, options.OnFieldNameSpan, regexTimeout,
+                    nestingLimit, termLimit);
                 FilterResult<FilterProgram> partial = partialParser.Parse();
                 if (!partial.IsSuccess && partial.Error.Kind == FilterErrorKind.CallbackFailed)
                 {
@@ -750,7 +771,8 @@ public sealed class Filter : IFilter
             enableMatchCache);
     }
 
-    /// <summary>Whether any node of the tree is a <c>matches</c> predicate, including a flank <c>when:</c> gate and scope bodies.</summary>
+    /// <summary>Whether any node of the tree is a <c>matches</c> predicate, including a flank <c>when:</c> gate and
+    /// scope bodies.</summary>
     private static bool _ContainsMatches(FilterNode node) => node switch
     {
         StringPredicateNode text => text.Op == StringOp.Matches,

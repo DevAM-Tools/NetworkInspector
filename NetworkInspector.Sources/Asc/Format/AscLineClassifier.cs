@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc.Format;
 
@@ -8,9 +9,12 @@ namespace NetworkInspector.Sources.Asc.Format;
 /// Provides overloads for both <c>ReadOnlySpan&lt;char&gt;</c> (string-based path) and
 /// <c>ReadOnlySpan&lt;byte&gt;</c> (raw ASCII byte path, zero allocation during disk scan).
 /// <para>
-/// The checks run in a fixed order and the first match wins; the order is part of the behaviour (see the comments at the
-/// individual checks). The classifier looks at prefixes and keywords only: it decides which parser a line goes to, and the
-/// parsers validate the rest. It runs for every line of the open-time scan and again for every frame that is re-read, so
+/// The checks run in a fixed order and the first match wins; the order is part of the behaviour (see the comments at
+/// the
+/// individual checks). The classifier looks at prefixes and keywords only: it decides which parser a line goes to, and
+/// the
+/// parsers validate the rest. It runs for every line of the open-time scan and again for every frame that is re-read,
+/// so
 /// the byte overload, which the sources use, must stay allocation-free. The <c>char</c> overload is the reference
 /// implementation kept in step with it by tests; the sources do not call it.
 /// </para>
@@ -112,13 +116,15 @@ internal static class AscLineClassifier
 
         // A first token that starts with a digit is the decimal channel of a classic CAN bus. These are by far the most
         // frequent lines, so they are decided first, from the second token alone (see _ClassifyChannelFirstLine). The
-        // CANFD check above runs first on purpose: an FD error line is handled by AscCanFdParser, not as a classic error frame.
+        // CANFD check above runs first on purpose: an FD error line is handled by AscCanFdParser, not as a classic
+        // error frame.
         if (char.IsDigit(rest[0]))
         {
             return _ClassifyChannelFirstLine(rest);
         }
 
-        // CAN status: "CAN <ch> Status:..." with the keyword as the token after the channel (a symbolic name elsewhere in
+        // CAN status: "CAN <ch> Status:..." with the keyword as the token after the channel (a symbolic name elsewhere
+        // in
         // the line must not turn a line into a status event).
         if (rest.StartsWith("CAN ", StringComparison.OrdinalIgnoreCase)
             && _TokenAtStartsWith(rest, 2, "Status"))
@@ -247,7 +253,8 @@ internal static class AscLineClassifier
             return AscLineType.Unknown;
         }
 
-        // Same order and meaning as the char overload (the comments there apply): CANXL and CANFD must be the token right
+        // Same order and meaning as the char overload (the comments there apply): CANXL and CANFD must be the token
+        // right
         // after the timestamp, and are tested before the keyword searches so a symbolic name cannot steal the line.
         if (_NextTokenEquals(rest, "CANXL"u8))
         {
@@ -259,9 +266,12 @@ internal static class AscLineClassifier
             return AscLineType.CanFdMessage;
         }
 
-        // A first token that starts with a digit is the decimal channel of a classic CAN bus: the most frequent lines, so
-        // they are decided first and from their second token alone (no scan over the whole line, whatever its length). The
-        // CANFD check above runs first on purpose: an FD error line is handled by AscCanFdParser, not as a classic error frame.
+        // A first token that starts with a digit is the decimal channel of a classic CAN bus: the most frequent lines,
+        // so
+        // they are decided first and from their second token alone (no scan over the whole line, whatever its length).
+        // The
+        // CANFD check above runs first on purpose: an FD error line is handled by AscCanFdParser, not as a classic
+        // error frame.
         if (_IsAsciiDigit(rest[0]))
         {
             return _ClassifyChannelFirstLine(rest);
@@ -326,7 +336,8 @@ internal static class AscLineClassifier
 
     #region Char helpers
 
-    /// <summary>True when the first token of <paramref name="rest"/> is exactly <paramref name="expected"/> (ignoring case).</summary>
+    /// <summary>True when the first token of <paramref name="rest"/> is exactly <paramref name="expected"/> (ignoring
+    /// case).</summary>
     private static bool _NextTokenEquals(ReadOnlySpan<char> rest, string expected)
     {
         ReadOnlySpan<char> trimmed = rest.TrimStart();
@@ -430,9 +441,12 @@ internal static class AscLineClassifier
     }
 
     /// <summary>
-    /// Decides a line after the timestamp whose first token is a digit, that is the decimal channel of a classic CAN bus:
-    /// an <c>ErrorFrame</c> or <c>OverloadFrame</c> line, a <c>&lt;channel&gt; Statistic:</c> event, or a CAN message. The
-    /// keyword must be the second token, where <c>AscCanErrorParser</c> reads it; a symbolic name that merely contains the
+    /// Decides a line after the timestamp whose first token is a digit, that is the decimal channel of a classic CAN
+    /// bus:
+    /// an <c>ErrorFrame</c> or <c>OverloadFrame</c> line, a <c>&lt;channel&gt; Statistic:</c> event, or a CAN message.
+    /// The
+    /// keyword must be the second token, where <c>AscCanErrorParser</c> reads it; a symbolic name that merely contains
+    /// the
     /// word (<c>ErrorFrameCounter</c>) is a message, not an error frame.
     /// </summary>
     private static AscLineType _ClassifyChannelFirstLine(ReadOnlySpan<char> rest)
@@ -464,7 +478,8 @@ internal static class AscLineClassifier
 
     /// <summary>
     /// A LIN line is a sleep or wakeup event when the keyword starts the token right after the channel token or the one
-    /// after that. A message has its id there (and the direction after it), so a symbolic name further along that happens to
+    /// after that. A message has its id there (and the direction after it), so a symbolic name further along that
+    /// happens to
     /// contain the word cannot turn a message into an event.
     /// </summary>
     private static AscLineType _ClassifyLinEvent(ReadOnlySpan<char> rest)
@@ -479,7 +494,8 @@ internal static class AscLineClassifier
     }
 
     /// <summary>
-    /// True when the token at zero-based <paramref name="tokenIndex"/> (blank-separated) starts with <paramref name="prefix"/>,
+    /// True when the token at zero-based <paramref name="tokenIndex"/> (blank-separated) starts with
+    /// <paramref name="prefix"/>,
     /// ignoring case.
     /// </summary>
     private static bool _TokenAtStartsWith(ReadOnlySpan<char> span, int tokenIndex, ReadOnlySpan<char> prefix)
@@ -552,7 +568,8 @@ internal static class AscLineClassifier
 
     #region Byte helpers
 
-    /// <summary>True when the first token of <paramref name="rest"/> is exactly <paramref name="expected"/> (ASCII, ignoring case).</summary>
+    /// <summary>True when the first token of <paramref name="rest"/> is exactly <paramref name="expected"/> (ASCII,
+    /// ignoring case).</summary>
     private static bool _NextTokenEquals(ReadOnlySpan<byte> rest, ReadOnlySpan<byte> expected)
     {
         ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimStartAscii(rest);
@@ -572,7 +589,8 @@ internal static class AscLineClassifier
     }
 
     /// <summary>
-    /// True for <c>ETH</c> or <c>AFDX</c>, a channel token, and a packet direction. Status lines (<c>STAT</c>, <c>RxEr</c>,
+    /// True for <c>ETH</c> or <c>AFDX</c>, a channel token, and a packet direction. Status lines (<c>STAT</c>,
+    /// <c>RxEr</c>,
     /// <c>BUS</c>) fail the direction test and stay <see cref="AscLineType.Unknown"/>.
     /// </summary>
     private static bool _IsEthernetPacket(ReadOnlySpan<byte> rest)
@@ -608,7 +626,8 @@ internal static class AscLineClassifier
         || (direction.Length == 5 && StartsWithAsciiIgnoreCase(direction, "TxFwd"u8));
 
     /// <summary>
-    /// True when the first token is a LIN channel: <c>Li</c> (channel 1) or <c>L</c> plus one or more digits. The digits are
+    /// True when the first token is a LIN channel: <c>Li</c> (channel 1) or <c>L</c> plus one or more digits. The
+    /// digits are
     /// not range-checked here; the LIN parser validates the channel.
     /// </summary>
     private static bool _IsLinChannel(ReadOnlySpan<byte> rest)
@@ -662,10 +681,14 @@ internal static class AscLineClassifier
     }
 
     /// <summary>
-    /// Decides a line after the timestamp whose first token is a digit, that is the decimal channel of a classic CAN bus:
-    /// an <c>ErrorFrame</c> or <c>OverloadFrame</c> line, a <c>&lt;channel&gt; Statistic:</c> event, or a CAN message. The
-    /// keyword must be the second token, where <c>AscCanErrorParser</c> reads it; a symbolic name that merely contains the
-    /// word (<c>ErrorFrameCounter</c>) is a message, not an error frame. Reads at most the first two tokens, so the cost
+    /// Decides a line after the timestamp whose first token is a digit, that is the decimal channel of a classic CAN
+    /// bus:
+    /// an <c>ErrorFrame</c> or <c>OverloadFrame</c> line, a <c>&lt;channel&gt; Statistic:</c> event, or a CAN message.
+    /// The
+    /// keyword must be the second token, where <c>AscCanErrorParser</c> reads it; a symbolic name that merely contains
+    /// the
+    /// word (<c>ErrorFrameCounter</c>) is a message, not an error frame. Reads at most the first two tokens, so the
+    /// cost
     /// does not grow with the line length.
     /// </summary>
     private static AscLineType _ClassifyChannelFirstLine(ReadOnlySpan<byte> rest)
@@ -697,7 +720,8 @@ internal static class AscLineClassifier
 
     /// <summary>
     /// A LIN line is a sleep or wakeup event when the keyword starts the token right after the channel token or the one
-    /// after that. A message has its id there (and the direction after it), so a symbolic name further along that happens to
+    /// after that. A message has its id there (and the direction after it), so a symbolic name further along that
+    /// happens to
     /// contain the word cannot turn a message into an event.
     /// </summary>
     private static AscLineType _ClassifyLinEvent(ReadOnlySpan<byte> rest)
@@ -712,7 +736,8 @@ internal static class AscLineClassifier
     }
 
     /// <summary>
-    /// True when the token at zero-based <paramref name="tokenIndex"/> (blank-separated) starts with <paramref name="prefix"/>,
+    /// True when the token at zero-based <paramref name="tokenIndex"/> (blank-separated) starts with
+    /// <paramref name="prefix"/>,
     /// ignoring ASCII case.
     /// </summary>
     private static bool _TokenAtStartsWith(ReadOnlySpan<byte> span, int tokenIndex, ReadOnlySpan<byte> prefix)
@@ -734,7 +759,8 @@ internal static class AscLineClassifier
 
     /// <summary>
     /// Decides whether an <c>Fr</c> line is a frame: <c>RMSG</c> and <c>PDU</c> are; the cycle and symbol events
-    /// (<c>SCE</c>, <c>SE</c>, <c>EE</c>, <c>StartCycleEvent</c>) are not; an all-digit token after <c>Fr</c> is the channel
+    /// (<c>SCE</c>, <c>SE</c>, <c>EE</c>, <c>StartCycleEvent</c>) are not; an all-digit token after <c>Fr</c> is the
+    /// channel
     /// of the old format, which is a frame. Any other token is <see cref="AscLineType.Unknown"/>.
     /// </summary>
     private static AscLineType _ClassifyFlexRayEvent(ReadOnlySpan<byte> rest)
@@ -792,7 +818,8 @@ internal static class AscLineClassifier
 
     /// <summary>
     /// Case-insensitive ASCII prefix match on byte spans.
-    /// Only works correctly for pure ASCII keywords. This is a prefix test, not equality: callers that need a whole token
+    /// Only works correctly for pure ASCII keywords. This is a prefix test, not equality: callers that need a whole
+    /// token
     /// compare the length as well (see the <c>_TokenEquals</c> helpers of the parsers).
     /// Only ASCII letters are folded (<c>_ToAsciiLower</c>), so the result never depends on the host culture.
     /// </summary>

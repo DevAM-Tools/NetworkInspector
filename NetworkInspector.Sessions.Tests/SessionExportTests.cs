@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// <c>SessionExport.TryStart</c>: an export of a session's packet range as a stack-bound job. The outputs are compared with the
-/// library pipeline (a parse plan, the filter, and the same exporter fed directly from the same frames), which is the code the
-/// command line runs, so equality here is equality with the command line without starting a process. Also covers the refusals
-/// (range, filter syntax), the exporter finishing exactly once in every outcome, and ingest continuing while a job runs.
+/// <c>SessionExport.TryStart</c>: an export of a session's packet range as a stack-bound job. The outputs are compared
+/// with the
+/// library pipeline (a parse plan, the filter, and the same exporter fed directly from the same frames), which is the
+/// code the
+/// command line runs, so equality here is equality with the command line without starting a process. Also covers the
+/// refusals
+/// (range, filter syntax), the exporter finishing exactly once in every outcome, and ingest continuing while a job
+/// runs.
 /// </summary>
 internal sealed class SessionExportTests
 {
@@ -15,7 +20,8 @@ internal sealed class SessionExportTests
     /// <summary>Upper bound of every wait on a gate or a thread; far above any healthy run.</summary>
     private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>Frames of 60 sizes: the UDP length is the frame size minus 34, so <c>udp.length >= 56</c> keeps the 30 larger ones.</summary>
+    /// <summary>Frames of 60 sizes: the UDP length is the frame size minus 34, so <c>udp.length >= 56</c> keeps the 30
+    /// larger ones.</summary>
     private const int _FrameCount = 60;
 
     private const string _Filter = "udp.length >= 56";
@@ -37,7 +43,8 @@ internal sealed class SessionExportTests
     private sealed class Rig : IDisposable
     {
         private readonly TestFrameSource _Source;
-        private readonly string _Directory = Path.Combine(TestRunTemp.Root, "ni-session-export-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        private readonly string _Directory = Path.Combine(TestRunTemp.Root, "ni-session-export-" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
 
         internal Rig(Func<TestFrameSource, IFrameSource>? wrapSource = null, byte[][]? frames = null)
         {
@@ -75,20 +82,25 @@ internal sealed class SessionExportTests
             }
             catch (IOException)
             {
-                // The temporary directory of a test; a file still open here is cleaned up by the operating system's temp cleanup.
+                // The temporary directory of a test; a file still open here is cleaned up by the operating system's
+                // temp cleanup.
             }
         }
     }
 
     private static ExportContent _SelectedContent(Stack stack, params string[] names)
     {
-        FieldRequest[] requests = [.. (names.Length == 0 ? ["ip.src", "udp.length"] : names).Select(static name => new FieldRequest(name))];
-        if (!FieldSelection.TryCreate(stack, requests, Occurrences.All, out FieldSelection? selection, out FieldSelectionError error))
+        FieldRequest[] requests = [.. (names.Length == 0
+            ? ["ip.src", "udp.length"]
+            : names).Select(static name => new FieldRequest(name))];
+        if (!FieldSelection.TryCreate(stack, requests, Occurrences.All, out FieldSelection? selection,
+            out FieldSelectionError error))
         {
             throw new InvalidOperationException(error.Message);
         }
 
-        return new ExportContent { Shape = ExportShape.SelectedFields, Fields = selection, Info = false, FrameBytes = false };
+        return new ExportContent { Shape = ExportShape.SelectedFields, Fields = selection, Info = false, FrameBytes =
+            false };
     }
 
     private static CsvExporter _Csv(string path, ExportContent content) =>
@@ -98,17 +110,20 @@ internal sealed class SessionExportTests
         DuckDbExporter.CreateBuilder().ToFile(path).WithContent(content).Build();
 
     /// <summary>
-    /// The library pipeline for the same frames: the plan of filter and exporter demand, one parse per frame with the plan's
+    /// The library pipeline for the same frames: the plan of filter and exporter demand, one parse per frame with the
+    /// plan's
     /// options, the verdict, the commit. This is the loop the command line runs.
     /// </summary>
-    private static int _RunLibraryPipeline(Session session, StackView view, IPacketListener exporter, string? filterExpression)
+    private static int _RunLibraryPipeline(Session session, StackView view, IPacketListener exporter,
+        string? filterExpression)
     {
         FilterObserver? filter = null;
         ParseDemand filterDemand = ParseDemand.FramesOnly;
         if (filterExpression is not null)
         {
             FilterObserverOptions observerOptions = FilterObserverOptions.Default;
-            if (!PacketFilter.TryCompile(filterExpression, view.Stack, in observerOptions, out filter, out FilterError? error))
+            if (!PacketFilter.TryCompile(filterExpression, view.Stack, in observerOptions, out filter,
+                out FilterError? error))
             {
                 throw new InvalidOperationException(error.Message);
             }
@@ -167,10 +182,12 @@ internal sealed class SessionExportTests
         }
     }
 
-    private static SessionExportJob _StartAndJoin(Session session, Func<StackView, IPacketListener> create, string? filter, int to = _FrameCount)
+    private static SessionExportJob _StartAndJoin(Session session, Func<StackView, IPacketListener> create,
+        string? filter, int to = _FrameCount)
     {
         if (!SessionExport.TryStart(
-            session, "export", create, 0, to, filter, out SessionExportJob? export, out SessionFailure? failure, out FilterError? filterError))
+            session, "export", create, 0, to, filter, out SessionExportJob? export, out SessionFailure? failure,
+                out FilterError? filterError))
         {
             string reason = "TryStart failed.";
             if (failure is not null)
@@ -189,8 +206,10 @@ internal sealed class SessionExportTests
         return export;
     }
 
-    /// <summary>A listener that counts what it is given; demands a packet-depth parse without a tree, like a tree-free exporter.</summary>
-    private sealed class CountingListener(int stopAfter = 0, Action? onFirstPacket = null) : IPacketListener, IParseDemandSource
+    /// <summary>A listener that counts what it is given; demands a packet-depth parse without a tree, like a tree-free
+    /// exporter.</summary>
+    private sealed class CountingListener(int stopAfter = 0, Action? onFirstPacket = null) : IPacketListener,
+        IParseDemandSource
     {
         private int _Finished;
         private int _Packets;
@@ -241,7 +260,8 @@ internal sealed class SessionExportTests
         using CsvExporter reference = _Csv(expectedPath, _SelectedContent(rig.Stack));
         int expectedCount = _RunLibraryPipeline(rig.Session, view, reference, _Filter);
 
-        SessionExportJob export = _StartAndJoin(rig.Session, v => _Csv(rig.PathOf("actual.csv"), _SelectedContent(v.Stack)), _Filter);
+        SessionExportJob export = _StartAndJoin(rig.Session, v => _Csv(rig.PathOf("actual.csv"), _SelectedContent(v.Stack)),
+            _Filter);
         _Dispose(export.Exporter);
 
         await Assert.That(export.Job.Status).IsEqualTo(JobStatus.Completed);
@@ -285,7 +305,8 @@ internal sealed class SessionExportTests
         using DuckDbExporter reference = _DuckDb(expectedPath, _SelectedContent(rig.Stack));
         _ = _RunLibraryPipeline(rig.Session, view, reference, _Filter);
 
-        SessionExportJob export = _StartAndJoin(rig.Session, v => _DuckDb(actualPath, _SelectedContent(v.Stack)), _Filter);
+        SessionExportJob export = _StartAndJoin(rig.Session, v => _DuckDb(actualPath, _SelectedContent(v.Stack)),
+            _Filter);
         _Dispose(export.Exporter);
 
         string expected = _LengthRows(expectedPath, rig.Stack);
@@ -308,7 +329,8 @@ internal sealed class SessionExportTests
         List<string> rows = [];
         while (reader.Read())
         {
-            rows.Add(string.Create(CultureInfo.InvariantCulture, $"{reader.GetInt32(0)}={Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture)}"));
+            rows.Add(string.Create(CultureInfo.InvariantCulture,
+                $"{reader.GetInt32(0)}={Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture)}"));
         }
 
         return string.Join(',', rows);
@@ -319,8 +341,10 @@ internal sealed class SessionExportTests
     {
         using Rig rig = new();
 
-        // Two flank() terms are beyond the tree-free form (one flank tracker per observer); the job falls back to the tree filter,
-        // as the command line does. The expected set comes from the tree filter fed directly with the same packets in id order.
+        // Two flank() terms are beyond the tree-free form (one flank tracker per observer); the job falls back to the
+        // tree filter,
+        // as the command line does. The expected set comes from the tree filter fed directly with the same packets in
+        // id order.
         const string flankPair =
             "flank(udp.length, from: < 56, to: >= 56, within: 3packets) || flank(udp.length, from: < 70, to: >= 70, within: 3packets)";
         StackView view = rig.Session.CurrentStack;
@@ -362,8 +386,10 @@ internal sealed class SessionExportTests
         using Rig rig = new();
         CountingListener listener = new();
 
-        // The scope needs the field tree. The export's parse replays ids that ingest parsed first, so it fills no index of its own;
-        // the filter must read the session's index (a private empty one made every protocol look absent and exported nothing).
+        // The scope needs the field tree. The export's parse replays ids that ingest parsed first, so it fills no index
+        // of its own;
+        // the filter must read the session's index (a private empty one made every protocol look absent and exported
+        // nothing).
         SessionExportJob export = _StartAndJoin(rig.Session, _ => listener, "$udp { udp.length >= 0 }");
 
         await Assert.That(export.Job.Status).IsEqualTo(JobStatus.Completed);
@@ -376,7 +402,8 @@ internal sealed class SessionExportTests
 
     #region Guide sample
 
-    /// <summary>The field selection the guide leaves out: names resolved on the view's stack (see the exporter guide, section 14).</summary>
+    /// <summary>The field selection the guide leaves out: names resolved on the view's stack (see the exporter guide,
+    /// section 14).</summary>
     internal static ExportContent SelectedFields(Stack stack, params string[] names) =>
         _SelectedContent(stack, names);
 
@@ -514,7 +541,8 @@ internal sealed class SessionExportTests
         StrongBox<SessionExportJob?> box = new(null);
         ProgressSamplingListener listener = new(gate, box);
 
-        // The listener waits at its first packet until the handle is stored, then samples the job's progress per packet.
+        // The listener waits at its first packet until the handle is stored, then samples the job's progress per
+        // packet.
         if (!SessionExport.TryStart(
             rig.Session, "export", _ => listener, 0, _FrameCount, null, out SessionExportJob? export, out _, out _))
         {
@@ -534,8 +562,10 @@ internal sealed class SessionExportTests
         await Assert.That(export.Job.Status).IsEqualTo(JobStatus.Completed);
     }
 
-    /// <summary>A listener that records the export job's progress count at every packet; waits on a gate at its first packet.</summary>
-    private sealed class ProgressSamplingListener(ManualResetEventSlim gate, StrongBox<SessionExportJob?> box) : IPacketListener, IParseDemandSource
+    /// <summary>A listener that records the export job's progress count at every packet; waits on a gate at its first
+    /// packet.</summary>
+    private sealed class ProgressSamplingListener(ManualResetEventSlim gate, StrongBox<SessionExportJob?> box)
+        : IPacketListener, IParseDemandSource
     {
         private readonly List<long> _Samples = [];
 
@@ -555,7 +585,8 @@ internal sealed class SessionExportTests
                 _ = gate.Wait(TimeSpan.FromSeconds(30));
             }
 
-            _Samples.Add(Volatile.Read(ref box.Value)!.Job.Progress.Count); // Non-null: the test stores the handle before the gate.
+            _Samples.Add(Volatile.Read(ref box.Value)!.Job.Progress
+                .Count); // Non-null: the test stores the handle before the gate.
             return true;
         }
 
@@ -614,9 +645,12 @@ internal sealed class SessionExportTests
     [Category("Slow")]
     public async Task AFilterThatCannotDecideEndsTheExportWithFilterFailedAndFinishesTheExporterOnce()
     {
-        // The lookahead forces the backtracking engine, and 60 identical characters make the nested quantifier exponential, so the
-        // regular expression runs into its one second timeout on the first packet. A filter that cannot decide must neither keep
-        // nor drop the packet: the export ends with the reason instead, and the exporter is still finished. The test waits the
+        // The lookahead forces the backtracking engine, and 60 identical characters make the nested quantifier
+        // exponential, so the
+        // regular expression runs into its one second timeout on the first packet. A filter that cannot decide must
+        // neither keep
+        // nor drop the packet: the export ends with the reason instead, and the exporter is still finished. The test
+        // waits the
         // timeout once, which is why it is marked slow.
         using Rig rig = new(frames: [_DnsQueryFrameWithLongLabel(), _DnsQueryFrameWithLongLabel()]);
         CountingListener listener = new();
@@ -671,9 +705,11 @@ internal sealed class SessionExportTests
             rig.Session, "export", _ => listener, 0, _FrameCount, null, out SessionExportJob? export, out _, out _);
         await Assert.That(firstPacket.Wait(_Timeout)).IsTrue();
 
-        // The restart cancels the stack-bound job and waits for it; the exporter is released only once the restart has begun, so the
+        // The restart cancels the stack-bound job and waits for it; the exporter is released only once the restart has
+        // begun, so the
         // job meets the cancellation after its first packet.
-        Task<RestartReport> restart = RestartRig.OnDedicatedThread(() => rig.Session.RestartOrThrow(registry => TestHarness.CreateStack(registry)));
+        Task<RestartReport> restart = RestartRig.OnDedicatedThread(() => rig.Session.RestartOrThrow(registry =>
+            TestHarness.CreateStack(registry)));
         WaitHelper.WaitUntil(() => export!.Job.EndReason != JobEndReason.None);
         release.Set();
         _ = await restart.WaitAsync(_Timeout);
@@ -693,7 +729,8 @@ internal sealed class SessionExportTests
     [Test]
     public async Task IngestKeepsRunningWhileAnExportJobIsBusyAndNoIngestParseCarriesTheExportObserver()
     {
-        // The source delivers 30 frames, then waits for the gate; the export of the first 30 blocks inside its first packet.
+        // The source delivers 30 frames, then waits for the gate; the export of the first 30 blocks inside its first
+        // packet.
         using ManualResetEventSlim sourceGate = new(false);
         using ManualResetEventSlim exporterEntered = new(false);
         using ManualResetEventSlim exporterRelease = new(false);
@@ -717,7 +754,8 @@ internal sealed class SessionExportTests
         await Assert.That(failure).IsNull();
         await Assert.That(exporterEntered.Wait(_Timeout)).IsTrue();
 
-        // The job is busy inside the exporter; release the rest of the capture and wait until ingest published all of it.
+        // The job is busy inside the exporter; release the rest of the capture and wait until ingest published all of
+        // it.
         sourceGate.Set();
         WaitHelper.WaitUntil(() => session.PacketCount == _FrameCount);
         int ingestedWhileJobRan = session.PacketCount;
@@ -734,8 +772,10 @@ internal sealed class SessionExportTests
         await Assert.That(observer.BeganPacket).IsEqualTo(30);
     }
 
-    /// <summary>Delivers frames from <paramref name="inner"/> until <paramref name="gateAt"/>, then waits for the gate.</summary>
-    private sealed class GatedIngestSource(TestFrameSource inner, int gateAt, ManualResetEventSlim gate) : IRandomAccessFrameSource
+    /// <summary>Delivers frames from <paramref name="inner"/> until <paramref name="gateAt"/>, then waits for the
+    /// gate.</summary>
+    private sealed class GatedIngestSource(TestFrameSource inner, int gateAt, ManualResetEventSlim gate)
+        : IRandomAccessFrameSource
     {
         private int _Delivered;
 
@@ -760,7 +800,8 @@ internal sealed class SessionExportTests
             return inner.NextFrame(cancellationToken);
         }
 
-        public Frame? FrameById(FrameId id, CancellationToken cancellationToken = default) => inner.FrameById(id, cancellationToken);
+        public Frame? FrameById(FrameId id, CancellationToken cancellationToken = default) => inner.FrameById(id,
+            cancellationToken);
 
         public void Dispose()
         {
@@ -768,8 +809,10 @@ internal sealed class SessionExportTests
         }
     }
 
-    /// <summary>A listener whose parse demand carries a field observer; blocks inside its first packet when asked.</summary>
-    private sealed class ObservingListener(Stack stack, RecordingFieldObserver observer, Action onFirstPacket) : IPacketListener, IParseDemandSource
+    /// <summary>A listener whose parse demand carries a field observer; blocks inside its first packet when
+    /// asked.</summary>
+    private sealed class ObservingListener(Stack stack, RecordingFieldObserver observer, Action onFirstPacket)
+        : IPacketListener, IParseDemandSource
     {
         private int _Packets;
 
@@ -782,7 +825,8 @@ internal sealed class SessionExportTests
             get
             {
                 FieldId ttl = stack.GetFieldId("ip.ttl")!.Value; // Non-null: the standard stack defines it.
-                return ParseDemand.Fields(new ParseObserver { Observer = observer, Watch = FieldWatch.Only(stack, ttl) });
+                return ParseDemand.Fields(new ParseObserver { Observer = observer, Watch = FieldWatch.Only(stack,
+                    ttl) });
             }
         }
 

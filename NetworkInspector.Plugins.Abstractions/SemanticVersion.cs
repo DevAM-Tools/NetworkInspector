@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Abstractions;
 
@@ -14,10 +15,12 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
 {
     #region Construction
 
-    /// <summary>The longest text <see cref="TryParse"/> accepts: a format rule, so a hostile attribute cannot make a parse cost more.</summary>
+    /// <summary>The longest text <see cref="TryParse"/> accepts: a format rule, so a hostile attribute cannot make a
+    /// parse cost more.</summary>
     public const int MaxTextLength = 256;
 
-    /// <summary>The pre-release text; <see langword="null"/> for a release, never empty: the synthesized equality compares this
+    /// <summary>The pre-release text; <see langword="null"/> for a release, never empty: the synthesized equality
+    /// compares this
     /// field, and the default struct holds <see langword="null"/>.</summary>
     private readonly string? _PreRelease;
 
@@ -28,7 +31,8 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
     /// <param name="preRelease">Dot-separated pre-release identifiers (<c>beta.1</c>), or empty for a release.</param>
     /// <exception cref="ArgumentOutOfRangeException">A number is negative.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="preRelease"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="preRelease"/> is not a valid identifier list (empty identifier,
+    /// <exception cref="ArgumentException"><paramref name="preRelease"/> is not a valid identifier list (empty
+    /// identifier,
     /// character outside <c>[0-9A-Za-z-]</c>, numeric identifier with a leading zero).</exception>
     public SemanticVersion(int major, int minor, int patch, string preRelease = "")
     {
@@ -70,13 +74,18 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
     /// Parses strict SemVer text: three numeric parts without leading zeros (so <c>1.0</c> and <c>01.2.3</c> fail), an
     /// optional <c>-pre.release</c>, an optional <c>+build.metadata</c> that is validated and dropped.
     /// </summary>
-    /// <param name="text">The text; <see langword="null"/>, empty, or longer than <see cref="MaxTextLength"/> fails.</param>
-    /// <param name="version">The parsed version; <see langword="default"/> when this returns <see langword="false"/>.</param>
+    /// <param name="text">The text; <see langword="null"/>, empty, or longer than <see cref="MaxTextLength"/>
+    /// fails.</param>
+    /// <param name="version">The parsed version; <see langword="default"/> when this returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when <paramref name="text"/> is a semantic version.</returns>
     /// <remarks>
-    /// Security: the text comes from an untrusted file (a plugin's informational version or host requirement). The length cap
-    /// bounds the work; there is no regular expression and no allocation before the text is valid; the identifier checks
-    /// reject every character a log or a table could misread. Rejected: <see cref="Version"/> (four parts, no pre-release,
+    /// Security: the text comes from an untrusted file (a plugin's informational version or host requirement). The
+    /// length cap
+    /// bounds the work; there is no regular expression and no allocation before the text is valid; the identifier
+    /// checks
+    /// reject every character a log or a table could misread. Rejected: <see cref="Version"/> (four parts, no
+    /// pre-release,
     /// accepts <c>1.0</c>) and a SemVer package (a new dependency for 150 lines).
     /// </remarks>
     public static bool TryParse([NotNullWhen(true)] string? text, out SemanticVersion version)
@@ -183,13 +192,15 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
     /// <returns><see langword="true"/> when <paramref name="left"/> ranks above or equal.</returns>
     public static bool operator >=(SemanticVersion left, SemanticVersion right) => left.CompareTo(right) >= 0;
 
-    /// <summary>The canonical text <c>major.minor.patch</c> or <c>major.minor.patch-pre.release</c> (no build metadata).</summary>
+    /// <summary>The canonical text <c>major.minor.patch</c> or <c>major.minor.patch-pre.release</c> (no build
+    /// metadata).</summary>
     /// <returns>The text; parses back to an equal value.</returns>
     public override string ToString() => _PreRelease is null
         ? Invariant($"{Major}.{Minor}.{Patch}")
         : Invariant($"{Major}.{Minor}.{Patch}-{_PreRelease}");
 
-    /// <summary>SemVer § 11.3 and § 11.4 on two pre-release texts; a release (empty) ranks above any pre-release.</summary>
+    /// <summary>SemVer § 11.3 and § 11.4 on two pre-release texts; a release (empty) ranks above any
+    /// pre-release.</summary>
     /// <param name="left">The first pre-release; empty for a release.</param>
     /// <param name="right">The second pre-release; empty for a release.</param>
     /// <returns>Negative, zero, or positive.</returns>
@@ -228,13 +239,15 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
         }
     }
 
-    /// <summary>Orders two "ended" flags: both ended or both not → 0; only the first ended → positive; only the second → negative.</summary>
+    /// <summary>Orders two "ended" flags: both ended or both not → 0; only the first ended → positive; only the second
+    /// → negative.</summary>
     /// <param name="leftEnded">Whether the first side has ended (or is a release).</param>
     /// <param name="rightEnded">Whether the second side has ended (or is a release).</param>
     /// <returns>Negative, zero, or positive.</returns>
     private static int _CompareRelease(bool leftEnded, bool rightEnded) => leftEnded.CompareTo(rightEnded);
 
-    /// <summary>One identifier pair: numeric below alphanumeric; numeric by length then ordinal (no leading zeros, no overflow); else ordinal.</summary>
+    /// <summary>One identifier pair: numeric below alphanumeric; numeric by length then ordinal (no leading zeros, no
+    /// overflow); else ordinal.</summary>
     /// <param name="left">The first identifier.</param>
     /// <param name="right">The second identifier.</param>
     /// <returns>Negative, zero, or positive.</returns>
@@ -266,7 +279,8 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
     /// <returns><see langword="true"/> for digits only.</returns>
     private static bool _IsNumeric(ReadOnlySpan<char> identifier) => identifier.IndexOfAnyExceptInRange('0', '9') < 0;
 
-    /// <summary>A number part: ASCII digits only, no leading zero unless it is exactly <c>0</c>, fits an <see cref="int"/>.</summary>
+    /// <summary>A number part: ASCII digits only, no leading zero unless it is exactly <c>0</c>, fits an
+    /// <see cref="int"/>.</summary>
     /// <param name="part">The part.</param>
     /// <param name="value">The number.</param>
     /// <returns><see langword="true"/> for a valid number part.</returns>
@@ -277,9 +291,11 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
             && int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out value);
     }
 
-    /// <summary>Dot-separated, non-empty identifiers of <c>[0-9A-Za-z-]</c>; optionally no leading zero in numeric ones.</summary>
+    /// <summary>Dot-separated, non-empty identifiers of <c>[0-9A-Za-z-]</c>; optionally no leading zero in numeric
+    /// ones.</summary>
     /// <param name="text">The list.</param>
-    /// <param name="numericWithoutLeadingZero">Whether a numeric identifier may not start with 0 (pre-release rule).</param>
+    /// <param name="numericWithoutLeadingZero">Whether a numeric identifier may not start with 0 (pre-release
+    /// rule).</param>
     /// <returns><see langword="true"/> for a valid list.</returns>
     private static bool _IsIdentifierList(ReadOnlySpan<char> text, bool numericWithoutLeadingZero)
     {
@@ -295,7 +311,8 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion>
                 ? text
                 : text[..end];
             if (identifier.IsEmpty || !_IsAlphanumericOrDash(identifier)
-                || (numericWithoutLeadingZero && _IsNumeric(identifier) && identifier.Length > 1 && identifier[0] == '0'))
+                || (numericWithoutLeadingZero && _IsNumeric(identifier) && identifier.Length > 1 && identifier[0]
+                    == '0'))
             {
                 return false;
             }

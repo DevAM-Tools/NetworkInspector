@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Cache;
 
@@ -44,11 +45,13 @@ internal sealed class LinkedMap<TKey, TValue> where TKey : notnull
         /// <summary>Slot index of the next less recently used entry; -1 for the tail.</summary>
         internal int Next;
 
-        /// <summary>Slot index of the next free slot while this slot is on the free list; -1 at the end of the list.</summary>
+        /// <summary>Slot index of the next free slot while this slot is on the free list; -1 at the end of the
+        /// list.</summary>
         internal int NextFree;
     }
 
-    /// <summary>The arena. Index into this list is the slot id used by <see cref="_Index"/>, <c>Prev</c> and <c>Next</c>.</summary>
+    /// <summary>The arena. Index into this list is the slot id used by <see cref="_Index"/>, <c>Prev</c> and
+    /// <c>Next</c>.</summary>
     private readonly List<Slot> _Slots = [];
 
     /// <summary>Key to slot index. Holds exactly the occupied slots.</summary>
@@ -60,14 +63,16 @@ internal sealed class LinkedMap<TKey, TValue> where TKey : notnull
     /// <summary>Slot index of the back (least recently used) entry, or -1 when empty.</summary>
     private int _Tail = -1;
 
-    /// <summary>First slot of the free list (reusable slots chained through <c>NextFree</c>), or -1 when none.</summary>
+    /// <summary>First slot of the free list (reusable slots chained through <c>NextFree</c>), or -1 when
+    /// none.</summary>
     private int _FreeHead = -1;
 
     /// <summary>Number of occupied slots; equals the dictionary count.</summary>
     private int _Count;
 
     /// <summary>Creates an empty linked map with the specified initial capacity.</summary>
-    /// <param name="capacity">Initial capacity of the key dictionary only; the slot arena always starts empty and grows on demand.</param>
+    /// <param name="capacity">Initial capacity of the key dictionary only; the slot arena always starts empty and grows
+    /// on demand.</param>
     /// <param name="comparer">Optional key comparer; null uses the default comparer.</param>
     /// <remarks>Parameters are not validated here: the dictionary constructor rejects a negative capacity.</remarks>
     internal LinkedMap(int capacity = 16, IEqualityComparer<TKey>? comparer = null)
@@ -91,7 +96,8 @@ internal sealed class LinkedMap<TKey, TValue> where TKey : notnull
     /// </summary>
     /// <param name="key">The key to insert or update.</param>
     /// <param name="value">The value to store.</param>
-    /// <returns><see langword="true"/> when a new entry was added, <see langword="false"/> when an existing one was updated.</returns>
+    /// <returns><see langword="true"/> when a new entry was added, <see langword="false"/> when an existing one was
+    /// updated.</returns>
     internal bool InsertFront(TKey key, TValue value)
     {
         // Single dictionary lookup via ref. The ref is only read before the dictionary is modified below.
@@ -136,7 +142,8 @@ internal sealed class LinkedMap<TKey, TValue> where TKey : notnull
     /// </summary>
     /// <param name="key">The key to update.</param>
     /// <param name="newValue">The replacement value.</param>
-    /// <param name="oldValue">The previous value (the caller needs it to adjust its weight accounting), or default when not found.</param>
+    /// <param name="oldValue">The previous value (the caller needs it to adjust its weight accounting), or default when
+    /// not found.</param>
     /// <returns><see langword="true"/> when the key was found and updated.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryUpdateInPlace(TKey key, TValue newValue, [MaybeNullWhen(false)] out TValue oldValue)
@@ -160,7 +167,8 @@ internal sealed class LinkedMap<TKey, TValue> where TKey : notnull
     /// </summary>
     /// <param name="key">The key to update.</param>
     /// <param name="newValue">The replacement value.</param>
-    /// <param name="oldValue">The previous value (the caller needs it to adjust its weight accounting), or default when not found.</param>
+    /// <param name="oldValue">The previous value (the caller needs it to adjust its weight accounting), or default when
+    /// not found.</param>
     /// <returns><see langword="true"/> when the key was found and updated.</returns>
     internal bool TryUpdateAndMoveToFront(TKey key, TValue newValue, [MaybeNullWhen(false)] out TValue oldValue)
     {
@@ -171,7 +179,8 @@ internal sealed class LinkedMap<TKey, TValue> where TKey : notnull
             return false;
         }
 
-        // Copy the index out of the dictionary ref first: the relink below must not depend on a ref into the dictionary.
+        // Copy the index out of the dictionary ref first: the relink below must not depend on a ref into the
+        // dictionary.
         int idx = slotIndex;
         Span<Slot> slots = CollectionsMarshal.AsSpan(_Slots);
         oldValue = slots[idx].Value;
@@ -205,7 +214,8 @@ internal sealed class LinkedMap<TKey, TValue> where TKey : notnull
 
     /// <summary>Removes a key. Returns true if found.</summary>
     /// <param name="key">The key to remove.</param>
-    /// <param name="value">The removed value (the caller needs it to adjust its weight accounting), or default when not found.</param>
+    /// <param name="value">The removed value (the caller needs it to adjust its weight accounting), or default when not
+    /// found.</param>
     /// <returns><see langword="true"/> when the key was found and removed.</returns>
     internal bool Remove(TKey key, [MaybeNullWhen(false)] out TValue value)
     {
@@ -318,11 +328,13 @@ internal sealed class LinkedMap<TKey, TValue> where TKey : notnull
     /// Pushes a slot onto the free list. Key and value are cleared on purpose: the slot stays in the arena, so
     /// leaving them would keep an evicted (possibly large) value reachable for the GC until the slot is reused.
     /// </summary>
-    /// <param name="index">Slot to free; it must already be unlinked from the recency list and removed from the dictionary.</param>
+    /// <param name="index">Slot to free; it must already be unlinked from the recency list and removed from the
+    /// dictionary.</param>
     private void _FreeSlot(int index)
     {
         Span<Slot> slots = CollectionsMarshal.AsSpan(_Slots);
-        slots[index].Key = default!; // TKey is notnull; the freed slot is unreachable until _AllocateSlot reuses and overwrites it.
+        slots[index].Key =
+            default!; // TKey is notnull; the freed slot is unreachable until _AllocateSlot reuses and overwrites it.
         slots[index].Value = default!; // Same: a freed slot is never read before it is rewritten.
         slots[index].NextFree = _FreeHead;
         _FreeHead = index;

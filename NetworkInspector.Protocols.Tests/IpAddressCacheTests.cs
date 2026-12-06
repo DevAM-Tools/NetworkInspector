@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests that the per-thread IPv4/IPv6 address caches never outlive the parse of the packet that wrote them: an entry keyed
-/// by packet id alone would be taken for the addresses of an unrelated packet that has the same id on the same thread (for
+/// Tests that the per-thread IPv4/IPv6 address caches never outlive the parse of the packet that wrote them: an entry
+/// keyed
+/// by packet id alone would be taken for the addresses of an unrelated packet that has the same id on the same thread
+/// (for
 /// example the packet of another session).
 /// </summary>
 internal sealed class IpAddressCacheTests
@@ -19,7 +22,8 @@ internal sealed class IpAddressCacheTests
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv6Layer ip = new(_V6(srcLast), _V6(dstLast));
-        return FrameStack.Start(eth).Then(ip).Then(new IcmpV6Layer(128, 0)).CreateWithFixedValues().EmitFrame(new byte[4]);
+        return FrameStack.Start(eth).Then(ip).Then(new IcmpV6Layer(128, 0)).CreateWithFixedValues().EmitFrame(
+            new byte[4]);
     }
 
     [Test]
@@ -60,7 +64,8 @@ internal sealed class IpAddressCacheTests
         packetA.MaterializeAll();
 
         FieldId? statusId = stackA.GetFieldId("icmpv6.checksum.status");
-        bool found = packetA.TryGetFieldValue(statusId!.Value, out FieldValue value, materialize: true); // field is registered by ICMPv6
+        bool found = packetA.TryGetFieldValue(statusId!.Value, out FieldValue value,
+            materialize: true); // field is registered by ICMPv6
         bool isString = value.Data.TryGetAsString(out string? status);
 
         await Assert.That(found).IsTrue();

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Covers the default implementation of <see cref="IRandomAccessFrameSource.FramesById"/>: a source that implements only
-/// <see cref="IRandomAccessFrameSource.FrameById"/> answers a range read with the same frames, writes exactly the span it
+/// Covers the default implementation of <see cref="IRandomAccessFrameSource.FramesById"/>: a source that implements
+/// only
+/// <see cref="IRandomAccessFrameSource.FrameById"/> answers a range read with the same frames, writes exactly the span
+/// it
 /// gets, treats ids past the valid range as missing, and observes cancellation at least once per 64 ids.
 /// </summary>
 internal sealed class RandomAccessFrameSourceTests
@@ -170,7 +173,8 @@ internal sealed class RandomAccessFrameSourceTests
             FrameInterfaceId.Invalid,
             new()).Value;
 
-    /// <summary>A random-access source that implements only the single-frame read: frames for ids 0-999 except one.</summary>
+    /// <summary>A random-access source that implements only the single-frame read: frames for ids 0-999 except
+    /// one.</summary>
     private sealed class FakeSource(int skip) : IRandomAccessFrameSource
     {
         private readonly Frame[] _Frames = [.. Enumerable.Range(0, 1_000).Select(_MakeFrame)];

@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins;
 
 /// <summary>A test plugin that adds the app menu entry <c>Run test command</c> and fails in its start while the setting
-/// <c>testplugins.menufail.failStart</c> is on (a test passes <c>--set testplugins.menufail.failStart=true</c>): the menu must keep
+/// <c>testplugins.menufail.failStart</c> is on (a test passes <c>--set testplugins.menufail.failStart=true</c>): the
+/// menu must keep
 /// the entry, disabled, with a tooltip that names the plugin and its failed start.</summary>
-/// <remarks>Off by default, so the other tests that load this assembly see a plugin that starts. Sync: AppMenuEntriesTests (the
+/// <remarks>
+/// Off by default, so the other tests that load this assembly see a plugin that starts. Sync: AppMenuEntriesTests (the
 /// node keys, the setting, the tooltip).</remarks>
 [PluginEntry("testplugins.menufail", "Menu Fail Plugin", "Adds Run test command and fails in its start while testplugins.menufail.failStart is on.")]
 public sealed class MenuFailPlugin : ISamplePlugin
@@ -32,7 +35,8 @@ public sealed class MenuFailPlugin : ISamplePlugin
     }
 
     /// <inheritdoc/>
-    /// <exception cref="InvalidOperationException">While <c>testplugins.menufail.failStart</c> is on, on purpose.</exception>
+    /// <exception cref="InvalidOperationException">While <c>testplugins.menufail.failStart</c> is on, on
+    /// purpose.</exception>
     public ValueTask StartAsync(IPluginContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -42,8 +46,10 @@ public sealed class MenuFailPlugin : ISamplePlugin
     }
 }
 
-/// <summary>A test plugin with the page <c>menu-live</c>, which resolves <see cref="AppMenuEntries"/> from the services and adds an
-/// entry under the plugin's own name while the application runs: the base must refuse it with a sentence, which the page shows.</summary>
+/// <summary>A test plugin with the page <c>menu-live</c>, which resolves <see cref="AppMenuEntries"/> from the services
+/// and adds an
+/// entry under the plugin's own name while the application runs: the base must refuse it with a sentence, which the
+/// page shows.</summary>
 /// <remarks>Sync: AppMenuLiveTests (the page id, data-test=menu-live-refusal).</remarks>
 [PluginEntry("testplugins.menulive", "Menu Live Plugin", "A page that tries to add an app menu entry while the application runs.")]
 public sealed class MenuLivePlugin : ISamplePlugin
@@ -55,7 +61,8 @@ public sealed class MenuLivePlugin : ISamplePlugin
     public void Configure(SamplePluginBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.AddPage<MenuLivePage>(new PageDeclaration("menu-live", LocalText.Fixed("Menu live"), Icons.Menu, MenuPlace.Application, 420,
+        builder.AddPage<MenuLivePage>(new PageDeclaration("menu-live", LocalText.Fixed("Menu live"), Icons.Menu, MenuPlace.Application,
+            420,
             ReachableBeforeAcceptance: false, ParametersType: null, builder.Plugin.Name));
     }
 }
@@ -67,7 +74,8 @@ public partial class MenuLivePage
     [Inject]
     private AppMenuEntries _Entries { get; set; } = null!;
 
-    /// <summary>The refusal's message, or <c>accepted</c> when the base took the entry (then removed again at once).</summary>
+    /// <summary>The refusal's message, or <c>accepted</c> when the base took the entry (then removed again at
+    /// once).</summary>
     private string _Refusal = string.Empty;
 
     /// <summary>Tries to add <c>Sample/Plugin entry</c> under the plugin's own name.</summary>
@@ -87,10 +95,13 @@ public partial class MenuLivePage
 }
 
 /// <summary>A test plugin with two app menu entries: <c>Throwing check</c>, whose enabled check throws once
-/// <c>testplugins.menucheck.arm</c> ran, and <c>Still here</c>, whose check never throws. The menu must leave the throwing entry
+/// <c>testplugins.menucheck.arm</c> ran, and <c>Still here</c>, whose check never throws. The menu must leave the
+/// throwing entry
 /// out with one Error and keep the rest.</summary>
-/// <remarks>Thread safety: the armed flag is written once by the command and read by the windows' checks; one plugin instance per
-/// run, so the flag is the instance's own (a volatile field). Unarmed by default, so the other tests that load this assembly see no
+/// <remarks>Thread safety: the armed flag is written once by the command and read by the windows' checks; one plugin
+/// instance per
+/// run, so the flag is the instance's own (a volatile field). Unarmed by default, so the other tests that load this
+/// assembly see no
 /// Error. Sync: AppMenuEntriesTests (the node keys, the Error text).</remarks>
 [PluginEntry("testplugins.menucheck", "Menu Check Plugin", "An app menu entry whose enabled check throws after it is armed.")]
 public sealed class MenuCheckPlugin : ISamplePlugin
@@ -98,7 +109,8 @@ public sealed class MenuCheckPlugin : ISamplePlugin
     /// <summary>Whether the check of <c>Throwing check</c> throws.</summary>
     private volatile bool _Armed;
 
-    /// <summary><c>testplugins.menucheck.arm</c>: the enabled check of <c>Throwing check</c> throws at the next opening of the menu.</summary>
+    /// <summary><c>testplugins.menucheck.arm</c>: the enabled check of <c>Throwing check</c> throws at the next opening
+    /// of the menu.</summary>
     public static CommandDefinition<NoParameters, Done> Arm { get; } = new("testplugins.menucheck.arm",
         "Arms the app menu entry Throwing check: its enabled check throws at the next opening of the app menu.", CommandKind.Change);
 

@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests;
 
 /// <summary>
-/// Start-up failure tests shared by the exporters that open their output lazily on the first item: a file that cannot be
-/// created, or a target that refuses its entry, must end in the normal error path (counter and event) and must never throw out of
+/// Start-up failure tests shared by the exporters that open their output lazily on the first item: a file that cannot
+/// be
+/// created, or a target that refuses its entry, must end in the normal error path (counter and event) and must never
+/// throw out of
 /// <c>OnFrame</c> or <c>OnPacket</c>.
 /// </summary>
 internal sealed class ExporterStartFailureTests

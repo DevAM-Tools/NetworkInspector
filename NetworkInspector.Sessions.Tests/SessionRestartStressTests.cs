@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// Restarts under load: readers, a job adder, a listener with a filter, and a <see cref="ISession.Restarted"/> handler run
-/// against repeated restarts. The test proves the properties that only exist in the interplay of the pieces: nothing throws,
-/// the generation counts every restart, no retired stack is left, every handler saw every notification in order, and after the
+/// Restarts under load: readers, a job adder, a listener with a filter, and a <see cref="ISession.Restarted"/> handler
+/// run
+/// against repeated restarts. The test proves the properties that only exist in the interplay of the pieces: nothing
+/// throws,
+/// the generation counts every restart, no retired stack is left, every handler saw every notification in order, and
+/// after the
 /// last restart the whole capture reads on the last stack.
 /// </summary>
 [Category("Slow")]
@@ -38,7 +42,8 @@ internal sealed class SessionRestartStressTests
         int successfulReads = 0;
         int jobsAdded = 0;
 
-        // Readers: range reads and single reads. Any exception, or a packet of a stack that is not the one the call leased,
+        // Readers: range reads and single reads. Any exception, or a packet of a stack that is not the one the call
+        // leased,
         // is a failure; a refused or shortened read (a restart overtook it) is fine.
         Task[] readers = new Task[3];
         for (int r = 0; r < readers.Length; r++)
@@ -112,7 +117,8 @@ internal sealed class SessionRestartStressTests
 
         for (int i = 0; i < restarts; i++)
         {
-            bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out _, out SessionFailure? failure);
+            bool restarted = rig.Session.TryRestart(registry => TestHarness.CreateStack(registry), out _,
+                out SessionFailure? failure);
             if (!restarted)
             {
                 _ = Interlocked.Increment(ref failures);

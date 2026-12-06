@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -44,7 +45,8 @@ public sealed partial class JsonProtocol : IProtocol
     /// </remarks>
     private const int _MaxDepth = 64;
 
-    /// <summary>Maximum string value length to include in the tree (bytes without escapes, chars with escapes).</summary>
+    /// <summary>Maximum string value length to include in the tree (bytes without escapes, chars with
+    /// escapes).</summary>
     /// <remarks>
     /// Bounds the memory one string value can add to the field tree: every string is copied into a .NET string
     /// (two bytes per char). Constant, not configurable. Longer strings are truncated; the cut is never silent: the
@@ -97,7 +99,8 @@ public sealed partial class JsonProtocol : IProtocol
     // Pre-allocated populator: one delegate for all packets, so Parse does not allocate a closure per payload.
     private LazyPopulator _Populator = null!;
 
-    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it
+    /// unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
         builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
@@ -512,7 +515,8 @@ public sealed partial class JsonProtocol : IProtocol
     /// Uses stackalloc for small strings to avoid StringBuilder allocation.
     /// </summary>
     /// <param name="raw">The string content between the quotes, still containing escape sequences.</param>
-    /// <param name="truncated">True when input was left over because the decoded string reached the maximum string length.</param>
+    /// <param name="truncated">True when input was left over because the decoded string reached the maximum string
+    /// length.</param>
     /// <returns>The decoded string, at most the maximum string length in chars.</returns>
     private static string _DecodeEscapedString(ReadOnlySpan<byte> raw, out bool truncated)
     {

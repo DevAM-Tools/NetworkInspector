@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Hosting;
 
-/// <summary>The stop of a run: the first signal, the waiting line a second later, a signal while stopping, a third signal, a request,
+/// <summary>The stop of a run: the first signal, the waiting line a second later, a signal while stopping, a third
+/// signal, a request,
 /// the caller's cancel, the step a forced end names, the in-process forced end, and the run's result.</summary>
-/// <remarks>Host effect: contained. No stop here owns the process, so no console handler is registered and no forced end ends the
-/// test process; the forced end is recorded through its seam. The waiting line's second passes only when a test moves its
+/// <remarks>Host effect: contained. No stop here owns the process, so no console handler is registered and no forced
+/// end ends the
+/// test process; the forced end is recorded through its seam. The waiting line's second passes only when a test moves
+/// its
 /// <see cref="ManualTimers"/>.</remarks>
 public sealed class AppStopTests
 {
@@ -21,7 +25,8 @@ public sealed class AppStopTests
     /// <param name="error">Standard error.</param>
     /// <param name="time">The clock and timers; the system clock when null.</param>
     /// <returns>The seams.</returns>
-    private static HostSeams _Seams(TextWriter error, TimeProvider? time = null) => new(TextWriter.Null, error, TextReader.Null, new NoBrowser(),
+    private static HostSeams _Seams(TextWriter error, TimeProvider? time = null) => new(TextWriter.Null, error,
+        TextReader.Null, new NoBrowser(),
         time ?? TimeProvider.System, OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
 
     /// <summary>The non-empty lines of a writer.</summary>
@@ -191,7 +196,8 @@ public sealed class AppStopTests
     public async Task CreateRefusesNull()
     {
         await Assert.That(() => AppStop.Create(null!, "Tool", CancellationToken.None)).Throws<ArgumentNullException>();
-        await Assert.That(() => AppStop.Create(_Seams(TextWriter.Null), null!, CancellationToken.None)).Throws<ArgumentNullException>();
+        await Assert.That(() => AppStop.Create(_Seams(TextWriter.Null), null!, CancellationToken.None))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion
@@ -274,7 +280,8 @@ public sealed class AppStopTests
         time.Advance(TimeSpan.FromSeconds(1));
         stop.Signal();
         IReadOnlyList<string> log = await sample.FlushedLogLinesAsync();
-        MessageEntry[] infos = [.. MessageReads.ReadAll(sample.Composition.Messages).Where(static entry => entry.Source == "app")];
+        MessageEntry[] infos = [.. MessageReads.ReadAll(sample.Composition.Messages).Where(static entry => entry.Source
+            == "app")];
 
         await Assert.That(_Lines(error)).IsEquivalentTo([_FirstLine, _WaitingLine,
             "Tool ended at once while beginning the shutdown."], CollectionOrdering.Matching);

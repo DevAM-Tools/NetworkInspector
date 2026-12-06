@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -20,7 +21,9 @@ namespace NetworkInspector.FrameBuilder;
 /// <list type="bullet">
 ///   <item><c>FrameSink toList = frame =&gt; list.Add(frame.ToArray());</c></item>
 ///   <item><c>FrameSink toPcap = frame =&gt; pcapWriter.AppendFrame(frame);</c></item>
-///   <item><c>FrameSink toBuffer = frame =&gt; { frame.CopyTo(buf.GetSpan(frame.Length)); buf.Advance(frame.Length); };</c></item>
+///   <item>
+///     <c>FrameSink toBuffer = frame =&gt; { frame.CopyTo(buf.GetSpan(frame.Length)); buf.Advance(frame.Length); };</c>
+///   </item>
 /// </list>
 /// </para>
 /// </remarks>

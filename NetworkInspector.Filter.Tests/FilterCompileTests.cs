@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Tests;
 
@@ -129,7 +130,8 @@ internal sealed class FilterCompileTests
     [Arguments("len(udp.paylaod) > 1", "udp.payload", 4, 11)]
     [Arguments("udp.paylod[0:2] == 00:01", "udp.payload", 0, 10)]
     [Arguments("flank(ip.tll, changed, within: 1s)", "ip.ttl", 6, 6)]
-    public async Task Compile_MisspelledName_SuggestsTheClosestName(string expression, string suggestion, int position, int length)
+    public async Task Compile_MisspelledName_SuggestsTheClosestName(string expression, string suggestion, int position,
+        int length)
     {
         using Stack stack = FilterTestHelper.BuildStack();
 

@@ -1,12 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components;
 
-/// <summary>The document of every window: the one owner of <c>&lt;title&gt;</c>, the theme, the UI scale, and the language.</summary>
-/// <remarks>Render mode: Interactive Server (owner decision); the whole document is server-rendered first, so the first frame has the
-/// right theme without script. The appearance comes from the profile settings, run overrides included (<see cref="Appearance"/>,
-/// its one reader). The UI scale (the root font size) scales every rem length; borders, the focus ring, and touch floors are px tokens and do not scale.
-/// <para>Security: the session id of the document request travels to the browser that already holds it, inside the protected
+/// <summary>The document of every window: the one owner of <c>&lt;title&gt;</c>, the theme, the UI scale, and the
+/// language.</summary>
+/// <remarks>Render mode: Interactive Server (owner decision); the whole document is server-rendered first, so the first
+/// frame has the
+/// right theme without script. The appearance comes from the profile settings, run overrides included
+/// (<see cref="Appearance"/>,
+/// its one reader). The UI scale (the root font size) scales every rem length; borders, the focus ring, and touch
+/// floors are px tokens and do not scale.
+/// <para>Security: the session id of the document request travels to the browser that already holds it, inside the
+/// protected
 /// component-state payload of the interactive root; no other client receives it.</para></remarks>
 public partial class App
 {

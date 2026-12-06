@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Texts;
 
-/// <summary>A language switch by an agent reaches every window at once and keeps typed text, the scroll position, and open popups.</summary>
+/// <summary>A language switch by an agent reaches every window at once and keeps typed text, the scroll position, and
+/// open popups.</summary>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class LanguageSwitchTests : JourneyTest
 {

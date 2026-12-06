@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -638,7 +639,8 @@ internal sealed class ChunkedGrowOnlyStoreTests
     public async Task Append_ConcurrentSecondWriter_ThrowsInvalidOperationException()
     {
         // Fresh store per round; the probe repeats rounds until both writers overlapped once.
-        Collections.ChunkedAppendOnlyStore<KeyedItem>? rejected = await ConcurrentWriterProbe.SecondWriterIsRejectedAsync(
+        Collections.ChunkedAppendOnlyStore<KeyedItem>? rejected = await ConcurrentWriterProbe
+            .SecondWriterIsRejectedAsync(
             static () => new Collections.ChunkedAppendOnlyStore<KeyedItem>(chunkShift: 4),
             static (store, i) => store.Append(new KeyedItem(i, i)),
             static (store, i) => store.Append(new KeyedItem(unchecked(1_000_000 + i), i)),
@@ -777,7 +779,8 @@ internal sealed class ChunkedGrowOnlyStoreTests
         await Assert.That(outer.GetChunk(1)).IsNull();
     }
 
-    /// <summary><c>Clear</c> during an allocating call overlaps it and throws; the allocation then installs nothing.</summary>
+    /// <summary><c>Clear</c> during an allocating call overlaps it and throws; the allocation then installs
+    /// nothing.</summary>
     [Test]
     public async Task ChunkedOuterArrayClearDuringAllocationThrows()
     {
@@ -815,7 +818,8 @@ internal sealed class ChunkedGrowOnlyStoreTests
         await Assert.That(outer.GetChunk(5)).IsSameReferenceAs(second);
     }
 
-    /// <summary>A throwing factory installs nothing and releases the gate; the next allocation of the index succeeds.</summary>
+    /// <summary>A throwing factory installs nothing and releases the gate; the next allocation of the index
+    /// succeeds.</summary>
     [Test]
     public async Task ChunkedOuterArrayFailedFactoryLeavesTheArrayUsable()
     {
@@ -830,7 +834,8 @@ internal sealed class ChunkedGrowOnlyStoreTests
         await Assert.That(outer.GetChunk(3)).IsSameReferenceAs(chunk);
     }
 
-    /// <summary>Allocations one after the other on different threads are allowed; the second one grows the outer array.</summary>
+    /// <summary>Allocations one after the other on different threads are allowed; the second one grows the outer
+    /// array.</summary>
     [Test]
     public async Task ChunkedOuterArraySequentialAllocationsOnDifferentThreadsKeepEveryChunk()
     {

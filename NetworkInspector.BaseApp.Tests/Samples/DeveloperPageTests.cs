@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using DeveloperPage = Sample.Application.Pages.Demo.DeveloperPage;
 using PluginFault = Sample.Application.Pages.Demo.PluginFault;
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
-/// <summary>The parts of the sample's developer page that need no browser: the replay rule, the log file lookup and the status field
-/// <c>sampleLogFile</c> built on it, the link to the debugging guide, and the journal it writes for <c>journal.replay</c>.</summary>
+/// <summary>The parts of the sample's developer page that need no browser: the replay rule, the log file lookup and the
+/// status field
+/// <c>sampleLogFile</c> built on it, the link to the debugging guide, and the journal it writes for
+/// <c>journal.replay</c>.</summary>
 public sealed class DeveloperPageCodeTests
 {
     [Test]
@@ -39,7 +42,8 @@ public sealed class DeveloperPageCodeTests
 
         IReadOnlyList<PluginFault> faults = DeveloperPage.FaultsOf(plugins, errors, new());
 
-        await Assert.That(faults.Select(static fault => fault.UiName)).IsEquivalentTo(["Counted", "Broken", "Paged", "Emitting"], CollectionOrdering.Matching);
+        await Assert.That(faults.Select(static fault => fault.UiName)).IsEquivalentTo(["Counted", "Broken", "Paged", "Emitting"],
+            CollectionOrdering.Matching);
         await Assert.That(faults[0].Line).IsEqualTo("Counted · Loaded · 2 faults");
         await Assert.That(faults[1].Line).IsEqualTo("Broken · Failed · 0 faults · start threw");
         await Assert.That(faults[2].Line).IsEqualTo("Paged · Page paged failed to show: boom");
@@ -57,7 +61,8 @@ public sealed class DeveloperPageCodeTests
         await Assert.That(DeveloperPage.NamesPlugin(source, "Sample plugin")).IsEqualTo(expected);
 
     [Test]
-    public async Task AnEmptyUiNameNamesNoPlugin() => await Assert.That(DeveloperPage.NamesPlugin("plugin ", string.Empty)).IsFalse();
+    public async Task AnEmptyUiNameNamesNoPlugin() => await Assert.That(DeveloperPage.NamesPlugin("plugin ", string.Empty))
+        .IsFalse();
 
     /// <summary>A row of <c>plugins.list</c>.</summary>
     /// <param name="uiName">The UI name.</param>
@@ -66,7 +71,8 @@ public sealed class DeveloperPageCodeTests
     /// <param name="reason">The reason, or null.</param>
     /// <returns>The row.</returns>
     private static PluginItem _Plugin(string uiName, PluginState state, int faults, string? reason) =>
-        new(uiName, "test." + uiName.ToLowerInvariant(), "1.0.0", string.Empty, ["sample"], @"C:\plugins\" + uiName + ".dll", state, reason, "MIT", [], null,
+        new(uiName, "test." + uiName.ToLowerInvariant(), "1.0.0", string.Empty, ["sample"], @"C:\plugins\" + uiName + ".dll", state, reason, "MIT", [],
+            null,
             faults, PluginOrigin.Setting, []);
 
     /// <summary>An Error of <c>messages.list</c>.</summary>
@@ -74,7 +80,8 @@ public sealed class DeveloperPageCodeTests
     /// <param name="text">The text.</param>
     /// <returns>The entry.</returns>
     private static MessageItem _Error(string source, string text) =>
-        new(1, MessageType.Error, source, text, false, null, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null, null, false, null);
+        new(1, MessageType.Error, source, text, false, null, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch,
+            null, null, false, null);
 
     [Test]
     public async Task NewestLogIsTheLatestWrittenLogFile()
@@ -105,7 +112,8 @@ public sealed class DeveloperPageCodeTests
     }
 
     [Test]
-    public async Task LogFileFieldIsEmptyBeforeTheComposition() => await Assert.That(new SampleLogFile().Read()).IsEqualTo(string.Empty);
+    public async Task LogFileFieldIsEmptyBeforeTheComposition() => await Assert.That(new SampleLogFile().Read())
+        .IsEqualTo(string.Empty);
 
     [Test]
     [Category("Slow")] // Slow by design: a whole application in process.
@@ -123,7 +131,8 @@ public sealed class DeveloperPageCodeTests
         }
 
         await Assert.That(status).IsEqualTo(200);
-        await Assert.That(field).IsEqualTo(DeveloperPage.NewestLog(Path.Combine(sample.SettingsPath, DeveloperPage.LogFolder)));
+        await Assert.That(field).IsEqualTo(DeveloperPage.NewestLog(Path.Combine(sample.SettingsPath, DeveloperPage
+            .LogFolder)));
         await Assert.That(field).StartsWith(Path.Combine(sample.SettingsPath, "logs", "SampleApplication-"));
     }
 
@@ -133,9 +142,11 @@ public sealed class DeveloperPageCodeTests
         string path = Path.Combine(TestRunTemp.CreateFolder("ni-devpage-journal-").FullName, "replay.jsonl");
         CommandLogItem[] entries =
         [
-            new(1, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), CommandOrigin.Rest, null, "sample.counter.add", CommandOutcome.Ok, null, 1,
+            new(1, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), CommandOrigin.Rest, null, "sample.counter.add", CommandOutcome
+                .Ok, null, 1,
                 "{\"amount\":2}", false, 12),
-            new(2, new DateTimeOffset(2026, 1, 1, 0, 0, 1, TimeSpan.Zero), CommandOrigin.Ui, "counter:1", "sample.instance.end", CommandOutcome.Ok, null, 1,
+            new(2, new DateTimeOffset(2026, 1, 1, 0, 0, 1, TimeSpan.Zero), CommandOrigin.Ui, "counter:1", "sample.instance.end", CommandOutcome.Ok,
+                null, 1,
                 "{\"instance\":\"1\"}", false, 16),
         ];
 
@@ -151,8 +162,10 @@ public sealed class DeveloperPageCodeTests
         await Assert.That(first.RootElement.GetProperty("target").ValueKind).IsEqualTo(JsonValueKind.Null);
         await Assert.That(first.RootElement.GetProperty("parameters").GetProperty("amount").GetInt32()).IsEqualTo(2);
         await Assert.That(second.RootElement.GetProperty("target").GetString()).IsEqualTo("counter:1");
-        await Assert.That(async () => await DeveloperPage.WriteJournalAsync(string.Empty, entries)).Throws<ArgumentException>();
-        await Assert.That(async () => await DeveloperPage.WriteJournalAsync(path, null!)).Throws<ArgumentNullException>();
+        await Assert.That(async () => await DeveloperPage.WriteJournalAsync(string.Empty, entries))
+            .Throws<ArgumentException>();
+        await Assert.That(async () => await DeveloperPage.WriteJournalAsync(path, null!))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -164,10 +177,12 @@ public sealed class DeveloperPageCodeTests
         (_, JsonDocument reset) = await sample.PostCommandAsync("sample.counter.reset", "{}");
         reset.Dispose();
         string path = Path.Combine(TestRunTemp.CreateFolder("ni-devpage-replay-").FullName, "replay.jsonl");
-        CommandLogItem add = new(1, DateTimeOffset.UnixEpoch, CommandOrigin.Ui, null, "sample.counter.add", CommandOutcome.Ok, null, 1, "{\"amount\":3}", false, 12);
+        CommandLogItem add = new(1, DateTimeOffset.UnixEpoch, CommandOrigin.Ui, null, "sample.counter.add", CommandOutcome.Ok, null, 1,
+            "{\"amount\":3}", false, 12);
         await DeveloperPage.WriteJournalAsync(path, [add, add]);
 
-        (int status, JsonDocument answer) = await sample.PostCommandAsync("journal.replay", JsonSerializer.Serialize(new Dictionary<string, string> { ["path"] = path }));
+        (int status, JsonDocument answer) = await sample.PostCommandAsync("journal.replay", JsonSerializer.Serialize(
+            new Dictionary<string, string> { ["path"] = path }));
         int replayed;
         using (answer)
         {

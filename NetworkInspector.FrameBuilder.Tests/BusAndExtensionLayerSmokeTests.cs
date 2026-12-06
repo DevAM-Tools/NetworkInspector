@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
@@ -66,7 +67,8 @@ internal sealed class BusAndExtensionLayerSmokeTests
         await Assert.That(frame[15]).IsEqualTo((byte)0);
     }
 
-    /// <summary>An extended 29-bit CAN ID sets the EFF flag (bit 31) and keeps the full ID in the low 29 bits.</summary>
+    /// <summary>An extended 29-bit CAN ID sets the EFF flag (bit 31) and keeps the full ID in the low 29
+    /// bits.</summary>
     [Test]
     public async Task SocketCanExtendedSetsEffFlag()
     {
@@ -167,7 +169,8 @@ internal sealed class BusAndExtensionLayerSmokeTests
     {
         // frameId=42 (0x2A), cycleCount=3, 4-byte payload, channel A.
         // Total frame: 7 bytes header + 4 bytes payload = 11 bytes.
-        FB.FlexRayLayer flexray = new(frameId: 42, cycleCount: 3, payload: new byte[] { 0x01, 0x02, 0x03, 0x04 }.AsMemory());
+        FB.FlexRayLayer flexray = new(frameId: 42, cycleCount: 3, payload: new byte[] { 0x01, 0x02, 0x03, 0x04 }
+            .AsMemory());
 
         FB.CreatedStack<FB.StatelessStack<FB.FlexRayLayer, FB.StackEnd>, FB.NoTrailer, FB.NoInterceptor> stack
             = FB.FrameStack.Start(flexray).CreateWithFixedValues();
@@ -301,11 +304,14 @@ internal sealed class BusAndExtensionLayerSmokeTests
 
         // SOME/IP header starts at offset 14+20+8 = 42.
         const int SomeIpOffset = 42;
-        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(SomeIpOffset, 2))).IsEqualTo((ushort)0x1234);   // ServiceId
-        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(SomeIpOffset + 2, 2))).IsEqualTo((ushort)0x5678); // MethodId
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(SomeIpOffset, 2))).IsEqualTo(
+            (ushort)0x1234);   // ServiceId
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(SomeIpOffset + 2, 2))).IsEqualTo(
+            (ushort)0x5678); // MethodId
         // Length field: counts ClientId..end-of-payload = 8 + 4 = 12.
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(SomeIpOffset + 4, 4))).IsEqualTo(12u);
-        await Assert.That(frame[SomeIpOffset + 12]).IsEqualTo((byte)1);                                   // ProtocolVersion
+        await Assert.That(frame[SomeIpOffset + 12]).IsEqualTo(
+            (byte)1);                                   // ProtocolVersion
         await Assert.That(frame[SomeIpOffset + 14]).IsEqualTo(SomeIpMessageType.Request);                 // MessageType
     }
 
@@ -407,32 +413,38 @@ internal sealed class BusAndExtensionLayerSmokeTests
 
     #region Constructor validation
 
-    /// <summary>A classic CAN layer with standard ID 0x800 (12 bits) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A classic CAN layer with standard ID 0x800 (12 bits) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task SocketCanStandardIdAbove11BitsThrows()
     {
         await Assert.That(() => new FB.SocketCanLayer(0x800)).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>A classic CAN layer with extended ID 0x2000_0000 (30 bits) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A classic CAN layer with extended ID 0x2000_0000 (30 bits) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task SocketCanExtendedIdAbove29BitsThrows()
     {
-        await Assert.That(() => new FB.SocketCanLayer(0x2000_0000, extended: true)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new FB.SocketCanLayer(0x2000_0000, extended: true))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>A CAN FD layer with standard ID 0x800 (12 bits) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A CAN FD layer with standard ID 0x800 (12 bits) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task SocketCanFdStandardIdAbove11BitsThrows()
     {
         await Assert.That(() => new FB.SocketCanFdLayer(0x800)).Throws<ArgumentOutOfRangeException>();
     }
 
-    /// <summary>A CAN FD layer with extended ID 0x2000_0000 (30 bits) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A CAN FD layer with extended ID 0x2000_0000 (30 bits) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task SocketCanFdExtendedIdAbove29BitsThrows()
     {
-        await Assert.That(() => new FB.SocketCanFdLayer(0x2000_0000, extended: true)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new FB.SocketCanFdLayer(0x2000_0000, extended: true))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     /// <summary>
@@ -452,7 +464,8 @@ internal sealed class BusAndExtensionLayerSmokeTests
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(extended.AsSpan(0, 4))).IsEqualTo(0x9FFF_FFFFu);
     }
 
-    /// <summary>A FlexRay payload of 255 bytes (one above the maximum) throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>A FlexRay payload of 255 bytes (one above the maximum) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task FlexRayPayloadAbove254Throws()
     {

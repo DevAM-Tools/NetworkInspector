@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Listeners;
 
@@ -75,7 +76,8 @@ internal sealed class ListenerSlot : IDisposable
         _SessionReader = sessionReader;
         _DispatchGeneration = sessionReader.Generation;
         // Independent, generation -1: a listener is never ended by a restart. It rebinds on StackChanged and keeps
-        // delivering; waiting for it (or cancelling it) would stop the very notification that tells it about the new stack.
+        // delivering; waiting for it (or cancelling it) would stop the very notification that tells it about the new
+        // stack.
         _Job = new Job(
             jobId,
             listener.UiName,
@@ -107,7 +109,9 @@ internal sealed class ListenerSlot : IDisposable
     }
     /// <summary>
     /// The <see cref="ListenerInfo"/> associated with this slot.
-    /// Set by <see cref="Session.TryAddListener(ISessionListener, PacketFilter?, out ListenerInfo?, out SessionFailure?)"/> after construction so that
+    /// Set by
+    /// <see cref="Session.TryAddListener(ISessionListener, PacketFilter?, out ListenerInfo?, out SessionFailure?)"/>
+    /// after construction so that
     /// <see cref="Session.TryUnsubscribe"/> can locate the matching info without
     /// fragile name-based correlation.
     /// </summary>
@@ -148,7 +152,8 @@ internal sealed class ListenerSlot : IDisposable
     internal MatchingPrecheck? Precheck { get; set; }
 
     /// <summary>Installs the filter for this listener and clears any previous re-bind failure.</summary>
-    /// <param name="filter">The filter, already bound to the session stack; <see langword="null"/> means no filter.</param>
+    /// <param name="filter">The filter, already bound to the session stack; <see langword="null"/> means no
+    /// filter.</param>
     internal void SetFilter(PacketFilter? filter)
     {
         // The four fields describe one consistent filter state (the filter, its fault and the cached pre-check built
@@ -195,11 +200,13 @@ internal sealed class ListenerSlot : IDisposable
     }
 
     /// <summary>
-    /// Starts the slot's thread like <see cref="Start"/>, but returns <see langword="false"/> instead of throwing when the
+    /// Starts the slot's thread like <see cref="Start"/>, but returns <see langword="false"/> instead of throwing when
+    /// the
     /// thread cannot be started. The job is then already Failed with <paramref name="failure"/> recorded
     /// (<see cref="JobInfo.FailureException"/>), and the listener has been told it is unsubscribed.
     /// </summary>
-    /// <param name="failure">The exception that stopped the thread from starting; <see langword="null"/> on success.</param>
+    /// <param name="failure">The exception that stopped the thread from starting; <see langword="null"/> on
+    /// success.</param>
     /// <returns><see langword="true"/> when the slot is running or was started before.</returns>
     internal bool TryStart([NotNullWhen(false)] out Exception? failure)
     {
@@ -224,10 +231,12 @@ internal sealed class ListenerSlot : IDisposable
         }
     }
     /// <summary>
-    /// Requests cancellation of the listener slot and wakes the run loop. Safe on a disposed slot (shutdown may cancel a slot
+    /// Requests cancellation of the listener slot and wakes the run loop. Safe on a disposed slot (shutdown may cancel
+    /// a slot
     /// from its snapshot that a concurrent unsubscribe has already disposed).
     /// </summary>
-    /// <param name="reason">Why the slot is ended; recorded before the token fires (see <see cref="Job.Cancel(JobEndReason)"/>).</param>
+    /// <param name="reason">Why the slot is ended; recorded before the token fires (see
+    /// <see cref="Job.Cancel(JobEndReason)"/>).</param>
     internal void Cancel(JobEndReason reason)
     {
         _Job.Cancel(reason);
@@ -250,9 +259,11 @@ internal sealed class ListenerSlot : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Notify(NotifyFlags flags)
     {
-        // Safe on a disposed slot: a source thread that took its slot snapshot before TryUnsubscribe removed the slot may
+        // Safe on a disposed slot: a source thread that took its slot snapshot before TryUnsubscribe removed the slot
+        // may
         // still notify it after the session disposed it. The flag word is plain memory, and Set() on a disposed
-        // ManualResetEventSlim does not throw (it is only Wait and Reset that check disposal); a test pins this. No lock
+        // ManualResetEventSlim does not throw (it is only Wait and Reset that check disposal); a test pins this. No
+        // lock
         // is taken per frame to prevent the late call, and nobody can be waiting on the event any more (the slot is
         // disposed after its thread was joined).
         // Set the wake event only when none of these bits was already pending. A pending bit means the listener has
@@ -325,8 +336,10 @@ internal sealed class ListenerSlot : IDisposable
                     continue;
                 }
 
-                // Cancellation also interrupts this wait, so the loop needs no timeout and the idle listener costs no CPU.
-                // The interruption leaves the loop through the drain below instead of an exception: an exception would skip
+                // Cancellation also interrupts this wait, so the loop needs no timeout and the idle listener costs no
+                // CPU.
+                // The interruption leaves the loop through the drain below instead of an exception: an exception would
+                // skip
                 // the drain, and a flag raised just before the cancel (the last NewPackets window, ShuttingDown) would
                 // be lost for a listener that was idle at that moment.
                 if (!_WaitForWork(ct))
@@ -335,8 +348,10 @@ internal sealed class ListenerSlot : IDisposable
                 }
             }
 
-            // Drain once: whatever was raised before the cancellation took effect is delivered, whichever way the loop was
-            // left (loop condition or interrupted wait). One pass bounds the exit; flags raised from here on belong to a
+            // Drain once: whatever was raised before the cancellation took effect is delivered, whichever way the loop
+            // was
+            // left (loop condition or interrupted wait). One pass bounds the exit; flags raised from here on belong to
+            // a
             // session that is ending and are not promised.
             int remaining = Interlocked.Exchange(ref Flags, 0);
             if (remaining != 0)
@@ -360,7 +375,8 @@ internal sealed class ListenerSlot : IDisposable
     /// Blocks on the wake event until a producer signals or the job is cancelled.
     /// </summary>
     /// <returns>
-    /// <see langword="true"/> when the event was signalled; <see langword="false"/> when the cancellation ended the wait.
+    /// <see langword="true"/> when the event was signalled; <see langword="false"/> when the cancellation ended the
+    /// wait.
     /// </returns>
     private bool _WaitForWork(CancellationToken ct)
     {
@@ -371,7 +387,8 @@ internal sealed class ListenerSlot : IDisposable
         }
         catch (OperationCanceledException ex) when (ex.CancellationToken == ct)
         {
-            // Expected: this slot's own cancellation. Reported as a return value so the caller can still drain the flags
+            // Expected: this slot's own cancellation. Reported as a return value so the caller can still drain the
+            // flags
             // that were raised before it. A cancellation from any other token is not ours and propagates.
             return false;
         }
@@ -423,7 +440,8 @@ internal sealed class ListenerSlot : IDisposable
         if ((notify & NotifyFlags.AllSourcesCompleted) != 0)
         {
             int generation = _SessionReader.Generation;
-            if (_LastCompletedGeneration != generation && generation == _DispatchGeneration && _SessionReader.Phase != SessionPhase.Restarting)
+            if (_LastCompletedGeneration != generation && generation == _DispatchGeneration && _SessionReader.Phase
+                != SessionPhase.Restarting)
             {
                 _LastCompletedGeneration = generation;
                 _Listener.OnAllSourcesCompleted(_SessionReader);

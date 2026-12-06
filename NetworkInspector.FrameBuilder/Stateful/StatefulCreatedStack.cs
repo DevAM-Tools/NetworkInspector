@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -66,7 +67,8 @@ public readonly struct StatefulCreatedStack<TStack, TTrailer, TInterceptor>
     /// </remarks>
     public int MaxFrameSize => _Values.MaxFrameLength;
 
-    /// <summary>Creates the stack and reads its layout once.  Internal — produced by <see cref="StatefulFrameStack"/>.</summary>
+    /// <summary>Creates the stack and reads its layout once.  Internal — produced by
+    /// <see cref="StatefulFrameStack"/>.</summary>
     /// <param name="values">Fully configured layer values.</param>
     /// <param name="trailer">Trailer.</param>
     /// <param name="interceptor">Interceptor.</param>

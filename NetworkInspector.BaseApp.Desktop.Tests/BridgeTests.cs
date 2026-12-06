@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop.Tests;
 
-/// <summary>The clipboard bridge of a window on the headless platform: the platform's clipboard is in memory, so the person's stays
+/// <summary>The clipboard bridge of a window on the headless platform: the platform's clipboard is in memory, so the
+/// person's stays
 /// untouched.</summary>
 [NotInParallel("avalonia-headless")] // One headless UI thread for the process: one shell run at a time.
 public sealed class BridgeTests
@@ -102,7 +104,8 @@ public sealed class BridgeTests
         await Assert.That(webView.Attempted.Task.IsCompletedSuccessfully).IsTrue();
     }
 
-    /// <summary>Waits until a standalone <see cref="FakeShellWebView"/> recorded at least <paramref name="count"/> scripts.</summary>
+    /// <summary>Waits until a standalone <see cref="FakeShellWebView"/> recorded at least <paramref name="count"/>
+    /// scripts.</summary>
     /// <param name="webView">The web view.</param>
     /// <param name="count">The count.</param>
     /// <returns>A task.</returns>
@@ -163,7 +166,8 @@ public sealed class BridgeTests
         }
     }
 
-    /// <summary>Waits until the page got at least <paramref name="count"/> scripts (the bridge answers asynchronously); bounded, 10 s.</summary>
+    /// <summary>Waits until the page got at least <paramref name="count"/> scripts (the bridge answers asynchronously);
+    /// bounded, 10 s.</summary>
     /// <param name="run">The run.</param>
     /// <param name="count">The scripts to wait for.</param>
     /// <returns>A copy of the scripts.</returns>
@@ -172,7 +176,8 @@ public sealed class BridgeTests
         DateTime end = DateTime.UtcNow.AddSeconds(10);
         while (true)
         {
-            IReadOnlyList<string> scripts = await HeadlessDesktopPlatform.OnUiAsync(() => (IReadOnlyList<string>)[.. run.Main.Scripts]);
+            IReadOnlyList<string> scripts = await HeadlessDesktopPlatform.OnUiAsync(() => (IReadOnlyList<string>)[.. run
+                .Main.Scripts]);
             if (scripts.Count >= count)
             {
                 return scripts;
@@ -203,7 +208,8 @@ internal static class FakeShellWebViewExtensions
         });
 }
 
-/// <summary>The desktop window platform removes the engines' debugging and redirect variables and nothing else.</summary>
+/// <summary>The desktop window platform removes the engines' debugging and redirect variables and nothing
+/// else.</summary>
 [NotInParallel("process-environment")] // The test changes this process's environment and restores it.
 public sealed class EngineOverridesTests
 {

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Asc;
 
@@ -35,14 +36,19 @@ internal sealed class AscFrameIndex
 
     /// <summary>
     /// Largest read window the index can express: 2^30 bytes (1 GiB), the largest power of two below
-    /// <see cref="Array.MaxLength"/> (one window is read into one array). The window of a frame is not a bound of its own: the
-    /// scan sizes it from the record it saw, so its size follows <see cref="AscSource.MaxLineLengthLimit"/> (a line plus its
-    /// line end) and <see cref="AscSource.MaxEthernetRecordSizeLimit"/> (a packet plus the line that ends it), at most 128 KiB
-    /// with the default limits and below 2^27 with the largest values. Only with a limit off can a record need more; the scan
+    /// <see cref="Array.MaxLength"/> (one window is read into one array). The window of a frame is not a bound of its
+    /// own: the
+    /// scan sizes it from the record it saw, so its size follows <see cref="AscSource.MaxLineLengthLimit"/> (a line
+    /// plus its
+    /// line end) and <see cref="AscSource.MaxEthernetRecordSizeLimit"/> (a packet plus the line that ends it), at most
+    /// 128 KiB
+    /// with the default limits and below 2^27 with the largest values. Only with a limit off can a record need more;
+    /// the scan
     /// then refuses it with a sentence instead of cutting it (<see cref="RequireReadBytes"/> returns false).
     /// </summary>
     /// <remarks>
-    /// Sync: <see cref="AscSource.MaxLineLengthLimit"/>, <see cref="AscSource.MaxEthernetRecordSizeLimit"/> (maximum values).
+    /// Sync: <see cref="AscSource.MaxLineLengthLimit"/>, <see cref="AscSource.MaxEthernetRecordSizeLimit"/>
+    /// (maximum values).
     /// </remarks>
     internal const int MaxWindowShift = 30;
 
@@ -55,13 +61,15 @@ internal sealed class AscFrameIndex
 
     private readonly PackedLongSequence _LineOffsets = new();
 
-    /// <summary>Read-window shift per group of <see cref="PackedLongSequence.GroupSize"/> frames; null when not tracked.</summary>
+    /// <summary>Read-window shift per group of <see cref="PackedLongSequence.GroupSize"/> frames; null when not
+    /// tracked.</summary>
     private byte[]? _WindowShifts;
 
     /// <summary>Relative clock per frame in nanoseconds (0 where an override applies); null in absolute mode.</summary>
     private readonly PackedLongSequence? _ClockNanos;
 
-    /// <summary>Clocks that cannot be re-derived or stored as nanoseconds, in ascending frame order. Normally empty.</summary>
+    /// <summary>Clocks that cannot be re-derived or stored as nanoseconds, in ascending frame order. Normally
+    /// empty.</summary>
     private readonly List<(int FrameIndex, AscTimestamp Clock)> _ClockOverrides = [];
 
     #endregion
@@ -71,7 +79,8 @@ internal sealed class AscFrameIndex
     /// <summary>Creates an empty index.</summary>
     /// <param name="relativeClock">True when the header says <c>timestamps relative</c>.</param>
     /// <param name="trackReadWindows">
-    /// True for the disk backend, which re-reads records from the file; the in-memory backend slices its buffer and needs
+    /// True for the disk backend, which re-reads records from the file; the in-memory backend slices its buffer and
+    /// needs
     /// no windows.
     /// </param>
     internal AscFrameIndex(bool relativeClock, bool trackReadWindows = false)
@@ -103,7 +112,8 @@ internal sealed class AscFrameIndex
     /// <param name="lineOffset">Byte offset of the line start in the file (or the in-memory buffer).</param>
     /// <param name="clock">The clock the scanner assigned to the frame.</param>
     /// <param name="folded">The scanner's <see cref="AscTimestamp.TryFold"/> result for that line.</param>
-    /// <exception cref="InvalidOperationException">The next frame index would exceed <see cref="ArrayIndexIdRange.MaxValue"/>.</exception>
+    /// <exception cref="InvalidOperationException">The next frame index would exceed
+    /// <see cref="ArrayIndexIdRange.MaxValue"/>.</exception>
     internal void Add(long lineOffset, AscTimestamp clock, bool folded)
     {
         int frameIndex = _LineOffsets.Count;
@@ -132,14 +142,16 @@ internal sealed class AscFrameIndex
     }
 
     /// <summary>
-    /// Records that the record of <paramref name="frameIndex"/> spans <paramref name="bytes"/> bytes from its line offset
+    /// Records that the record of <paramref name="frameIndex"/> spans <paramref name="bytes"/> bytes from its line
+    /// offset
     /// (the line end included). Raises the read window of the frame's group to the next power of two, at least
     /// 2^<see cref="MinWindowShift"/>. Always true when windows are not tracked. Builder thread.
     /// </summary>
     /// <param name="frameIndex">An index already passed to <see cref="Add"/>.</param>
     /// <param name="bytes">Record span in bytes; values below 1 count as 1.</param>
     /// <returns>
-    /// False when the span exceeds <see cref="MaxWindow"/>: the group gets the largest window, which cannot hold the record, and
+    /// False when the span exceeds <see cref="MaxWindow"/>: the group gets the largest window, which cannot hold the
+    /// record, and
     /// the caller reports it (possible only with a limit off).
     /// </returns>
     internal bool RequireReadBytes(int frameIndex, long bytes)
@@ -149,13 +161,15 @@ internal sealed class AscFrameIndex
             return true;
         }
 
-        // Ceiling log2 of the clamped span: 1 → 0, 2 → 1, 65 → 7, 2^30 → 30. The clamp keeps the uint cast exact; a larger
+        // Ceiling log2 of the clamped span: 1 → 0, 2 → 1, 65 → 7, 2^30 → 30. The clamp keeps the uint cast exact; a
+        // larger
         // span is refused below, never cut silently.
         bool fits = bytes <= MaxWindow;
         uint span = (uint)Math.Clamp(bytes, 1L, MaxWindow);
         int shift = Math.Max(MinWindowShift, 32 - BitOperations.LeadingZeroCount(span - 1));
 
-        // The shifts array grows by doubling while the scan adds frames (amortised O(1) per group); Complete trims it. The
+        // The shifts array grows by doubling while the scan adds frames (amortised O(1) per group); Complete trims it.
+        // The
         // window of a group only ever rises: it must cover the largest record in the group.
         int group = frameIndex >> PackedLongSequence.GroupShift;
         if (group >= _WindowShifts.Length)
@@ -172,14 +186,16 @@ internal sealed class AscFrameIndex
     }
 
     /// <summary>
-    /// Read window of <paramref name="frameIndex"/> in bytes: a power of two that covers the frame's record. The largest
+    /// Read window of <paramref name="frameIndex"/> in bytes: a power of two that covers the frame's record. The
+    /// largest
     /// window when windows are not tracked. Any thread after the build; the caller passes an index below
     /// <see cref="Count"/>.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int ReadWindow(int frameIndex)
     {
-        // A single read of the field and an unsigned bounds test; an untracked or unknown group falls back to the largest
+        // A single read of the field and an unsigned bounds test; an untracked or unknown group falls back to the
+        // largest
         // window, which is always large enough.
         byte[]? shifts = _WindowShifts;
         int group = frameIndex >> PackedLongSequence.GroupShift;
@@ -188,7 +204,8 @@ internal sealed class AscFrameIndex
             : 1 << shifts[group];
     }
 
-    /// <summary>Seals the sequences and trims the read windows to the group count. Called once at the end of the open-time scan.</summary>
+    /// <summary>Seals the sequences and trims the read windows to the group count. Called once at the end of the
+    /// open-time scan.</summary>
     internal void Complete()
     {
         _LineOffsets.Complete();
@@ -200,7 +217,8 @@ internal sealed class AscFrameIndex
         }
     }
 
-    /// <summary>Byte offset of the line of frame <paramref name="frameIndex"/>; false for an id outside the index.</summary>
+    /// <summary>Byte offset of the line of frame <paramref name="frameIndex"/>; false for an id outside the
+    /// index.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryGetLineOffset(int frameIndex, out long lineOffset) =>
         _LineOffsets.TryGetCached(frameIndex, out lineOffset);
@@ -274,9 +292,12 @@ internal sealed class AscFrameIndex
     {
         nanos = 0;
 
-        // One second of margin on each side: the multiply is then in range and adding the fraction (< 1e9) cannot overflow,
-        // so no checked arithmetic is needed. A clock outside the range (about ±292 years) is stored as an override instead.
-        if (clock.WholeSeconds > (long.MaxValue / 1_000_000_000L) - 1 || clock.WholeSeconds < (long.MinValue / 1_000_000_000L) + 1)
+        // One second of margin on each side: the multiply is then in range and adding the fraction (< 1e9) cannot
+        // overflow,
+        // so no checked arithmetic is needed. A clock outside the range (about ±292 years) is stored as an override
+        // instead.
+        if (clock.WholeSeconds > (long.MaxValue / 1_000_000_000L) - 1 || clock.WholeSeconds < (long.MinValue
+            / 1_000_000_000L) + 1)
         {
             return false;
         }

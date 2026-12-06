@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
 /// <summary>
 /// Trust-boundary tests for <see cref="LibPcapLoader"/> confirming Windows native library probing excludes the current
-/// working directory and only inspects <c>&lt;System32&gt;\Npcap\wpcap.dll</c> and <see cref="DllImportSearchPath.System32"/>.
+/// working directory and only inspects <c>&lt;System32&gt;\Npcap\wpcap.dll</c> and
+/// <see cref="DllImportSearchPath.System32"/>.
 /// Thread-safety: stateless test fixture; never loads any host capture DLL.
 /// </summary>
 internal sealed class LibPcapLoaderTests
 {
-    /// <summary>Proves Windows probe order targets only System32\Npcap and DllImportSearchPath.System32, never CWD.</summary>
+    /// <summary>Proves Windows probe order targets only System32\Npcap and DllImportSearchPath.System32, never
+    /// CWD.</summary>
     [Test]
     [Property("Card", "TEST-LIVE-SAFE-LOAD")]
     public async Task WindowsProbeOrderTargetsOnlySystemNpcapAndSystem32NeverWorkingDirectory()

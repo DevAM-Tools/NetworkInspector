@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
-/// <summary>The text clipboard one window's page reaches through the bridge: the operating system clipboard in a real run
-/// (<see cref="WindowClipboard"/>), an in-memory one in the shell's tests, so a test never writes the person's clipboard.</summary>
+/// <summary>The text clipboard one window's page reaches through the bridge: the operating system clipboard in a real
+/// run
+/// (<see cref="WindowClipboard"/>), an in-memory one in the shell's tests, so a test never writes the person's
+/// clipboard.</summary>
 /// <remarks>UI thread only.</remarks>
 /// <seealso cref="DesktopBridge"/>
 /// <seealso cref="IDesktopPlatform.CreateClipboard"/>
@@ -21,7 +24,8 @@ internal interface IShellClipboard
 
 /// <summary>The operating system clipboard of one window (Avalonia's <see cref="TopLevel.Clipboard"/>).</summary>
 /// <param name="window">The window.</param>
-/// <remarks>UI thread only. A window without a clipboard (none on this platform) fails each call, so the page gets a failed answer.</remarks>
+/// <remarks>UI thread only. A window without a clipboard (none on this platform) fails each call, so the page gets a
+/// failed answer.</remarks>
 internal sealed class WindowClipboard(TopLevel window) : IShellClipboard
 {
     /// <inheritdoc/>

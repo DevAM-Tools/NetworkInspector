@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The <c>SampleGen</c> source created through its registration: frames, options, statistics, errors, threads.</summary>
+/// <summary>The <c>SampleGen</c> source created through its registration: frames, options, statistics, errors,
+/// threads.</summary>
 internal sealed class SampleGeneratorSourceTests
 {
     #region Helpers
@@ -12,12 +14,14 @@ internal sealed class SampleGeneratorSourceTests
     {
         using SettingsManager options = OptionManager.Create(SampleSource.RegisterOptions);
         configure(options);
-        if (!SampleSource.Registration.Create(OptionManager.SourceRequest(options), out IFrameSource? source, out PluginError? error))
+        if (!SampleSource.Registration.Create(OptionManager.SourceRequest(options), out IFrameSource? source,
+            out PluginError? error))
         {
             throw new InvalidOperationException(Expect.NotNull(error).Message);
         }
 
-        // A session registers the source in the interface registry before it starts it; the source then adds its interface.
+        // A session registers the source in the interface registry before it starts it; the source then adds its
+        // interface.
         registry = new();
         source.Start(registry.RegisterSource(source), registry);
         return source;
@@ -53,10 +57,12 @@ internal sealed class SampleGeneratorSourceTests
         await Assert.That(frames.Count).IsEqualTo(5);
         for (int i = 0; i < frames.Count; i++)
         {
-            byte[] expected = SampleFrameWriter.Write((ulong)(10 + i), (byte)(i % 5), SampleFrameWriter.SpeedFor(i), 41234);
+            byte[] expected = SampleFrameWriter.Write((ulong)(10 + i), (byte)(i % 5), SampleFrameWriter.SpeedFor(i),
+                41234);
             await Assert.That(frames[i].Id.Value).IsEqualTo(i);
             await Assert.That(frames[i].Data.Span.SequenceEqual(expected)).IsTrue();
-            await Assert.That(frames[i].Timestamp.AsNanos).IsEqualTo((1_767_225_600L * 1_000_000_000L) + (i * 1_000_000L));
+            await Assert.That(frames[i].Timestamp.AsNanos).IsEqualTo((1_767_225_600L * 1_000_000_000L) + (i
+                * 1_000_000L));
         }
     }
 
@@ -76,7 +82,8 @@ internal sealed class SampleGeneratorSourceTests
         uint[] sequences = [1, 15, 29];
         for (int i = 0; i < 3; i++)
         {
-            byte[] expected = SampleFrameWriter.WriteTcp((ulong)i, (byte)(i % 5), SampleFrameWriter.SpeedFor(i), 41234, sequences[i]);
+            byte[] expected = SampleFrameWriter.WriteTcp((ulong)i, (byte)(i % 5), SampleFrameWriter.SpeedFor(i), 41234,
+                sequences[i]);
             await Assert.That(frames[i].Data.Span.SequenceEqual(expected)).IsTrue();
         }
     }
@@ -84,7 +91,8 @@ internal sealed class SampleGeneratorSourceTests
     [Test]
     public async Task RandomAccessReturnsTheSameBytesAsSequentialReading()
     {
-        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(5)), out _);
+        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(5)),
+            out _);
         IRandomAccessFrameSource random = (IRandomAccessFrameSource)source;
         List<Frame> sequential = _ReadAll(source);
 
@@ -98,7 +106,8 @@ internal sealed class SampleGeneratorSourceTests
     [Test]
     public async Task RandomAccessOutsideTheRangeReturnsNull()
     {
-        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(5)), out _);
+        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(5)),
+            out _);
         IRandomAccessFrameSource random = (IRandomAccessFrameSource)source;
 
         await Assert.That(random.FrameById(5)).IsNull();
@@ -108,7 +117,8 @@ internal sealed class SampleGeneratorSourceTests
     [Test]
     public async Task StatisticsCountReadFramesOnly()
     {
-        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(5)), out _);
+        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(5)),
+            out _);
         IFrameSourceStatistics statistics = (IFrameSourceStatistics)source;
 
         _ReadAll(source);
@@ -123,7 +133,8 @@ internal sealed class SampleGeneratorSourceTests
     [Test]
     public async Task ZeroCountYieldsNoFrame()
     {
-        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(0)), out _);
+        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(0)),
+            out _);
 
         await Assert.That(source.NextFrame()).IsNull();
         await Assert.That(source.EstimatedFrameCount).IsEqualTo(0);
@@ -132,7 +143,8 @@ internal sealed class SampleGeneratorSourceTests
     [Test]
     public async Task SpeedsFollowThePatternAcrossTwoHundredFramesWhenDecoded()
     {
-        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(200)), out FrameInterfaceRegistry registry);
+        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(200)),
+            out FrameInterfaceRegistry registry);
         using Stack stack = SampleStack.Build();
 
         List<Frame> frames = _ReadAll(source);
@@ -140,7 +152,8 @@ internal sealed class SampleGeneratorSourceTests
         await Assert.That(frames.Count).IsEqualTo(200);
         for (int i = 0; i < frames.Count; i++)
         {
-            // The source registered its own interface in its own registry; the stack parses the bytes with its registry.
+            // The source registered its own interface in its own registry; the stack parses the bytes with its
+            // registry.
             Packet packet = SampleStack.Parse(stack, SampleStack.MakeFrame(stack, frames[i].Data.ToArray(), i));
             await Assert.That(SampleStack.U64(stack, packet, "sample.speed")).IsEqualTo((ulong)SampleFrameWriter.SpeedFor(i));
         }
@@ -157,7 +170,8 @@ internal sealed class SampleGeneratorSourceTests
     {
         using SettingsManager options = OptionManager.Create(SampleSource.RegisterOptions);
 
-        bool created = SampleSource.Registration.Create(OptionManager.SourceRequest(options, "x.bin"), out IFrameSource? source, out PluginError? error);
+        bool created = SampleSource.Registration.Create(OptionManager.SourceRequest(options, "x.bin"),
+            out IFrameSource? source, out PluginError? error);
 
         await Assert.That(created).IsFalse();
         await Assert.That(source).IsNull();
@@ -189,7 +203,8 @@ internal sealed class SampleGeneratorSourceTests
     [Test]
     public async Task CancelledTokenStopsNextFrame()
     {
-        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(2)), out _);
+        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(2)),
+            out _);
         using CancellationTokenSource cancelled = new();
         await cancelled.CancelAsync();
 
@@ -203,7 +218,8 @@ internal sealed class SampleGeneratorSourceTests
     [Test]
     public async Task RandomAccessFromFourThreadsEqualsSequentialFrames()
     {
-        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(1000)), out _);
+        using IFrameSource source = _Start(static options => OptionManager.Set(options, "count", SettingValue.I64(1000)),
+            out _);
         IRandomAccessFrameSource random = (IRandomAccessFrameSource)source;
         List<Frame> sequential = _ReadAll(source);
         using Barrier start = new(4);

@@ -1,14 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
-/// <summary>Allocation behaviour of the restart re-parse: it must recycle one packet instead of allocating one per frame.</summary>
+/// <summary>Allocation behaviour of the restart re-parse: it must recycle one packet instead of allocating one per
+/// frame.</summary>
 [Category("Slow")]
 internal sealed class SessionRestartAllocationTests
 {
     /// <summary>
-    /// Bytes the calling thread allocates while <see cref="Session.Restart"/> re-parses <paramref name="frameCount"/> frames.
-    /// The re-parse runs on the calling thread, so the per-thread counter sees all of it. The packet index is off: it grows
+    /// Bytes the calling thread allocates while <see cref="Session.Restart"/> re-parses <paramref name="frameCount"/>
+    /// frames.
+    /// The re-parse runs on the calling thread, so the per-thread counter sees all of it. The packet index is off: it
+    /// grows
     /// with every packet by design and would hide the packet allocation this test is about.
     /// </summary>
     private static long _MeasureRestartAllocation(int frameCount)
@@ -80,7 +84,8 @@ internal sealed class SessionRestartAllocationTests
         return all;
     }
 
-    private static bool _ReadBare(TestFrameSource source, Stack stack, in ParseOptions options, ref Packet? recycle, int frameCount)
+    private static bool _ReadBare(TestFrameSource source, Stack stack, in ParseOptions options, ref Packet? recycle,
+        int frameCount)
     {
         bool all = true;
         for (int i = 0; i < frameCount; i++)
@@ -91,7 +96,8 @@ internal sealed class SessionRestartAllocationTests
         return all;
     }
 
-    private static bool _ReadBareOne(TestFrameSource source, Stack stack, in ParseOptions options, ref Packet? recycle, int index)
+    private static bool _ReadBareOne(TestFrameSource source, Stack stack, in ParseOptions options, ref Packet? recycle,
+        int index)
     {
         Frame? frame = source.FrameById(index);
         if (frame is null)
@@ -112,8 +118,10 @@ internal sealed class SessionRestartAllocationTests
     [Test]
     public async Task RestartReparseAllocatesNoPacketPerFrame()
     {
-        // The stack the factory builds is a fixed cost; only the re-parse scales with the frame count. Comparing two sizes
-        // cancels the fixed part. Without recycling, every frame costs a new Packet (about 400 bytes); with it, what is left
+        // The stack the factory builds is a fixed cost; only the re-parse scales with the frame count. Comparing two
+        // sizes
+        // cancels the fixed part. Without recycling, every frame costs a new Packet (about 400 bytes); with it, what is
+        // left
         // is the skip parse itself (about 110 bytes per frame in the parser), well below that.
         const int small = 200;
         const int large = 2200;

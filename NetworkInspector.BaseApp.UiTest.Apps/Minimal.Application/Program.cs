@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Minimal.Application;
 
-/// <summary>A test application that states only its identity: every base page must work without application content.</summary>
+/// <summary>A test application that states only its identity: every base page must work without application
+/// content.</summary>
 public static class Program
 {
     /// <summary>Starts the application.</summary>

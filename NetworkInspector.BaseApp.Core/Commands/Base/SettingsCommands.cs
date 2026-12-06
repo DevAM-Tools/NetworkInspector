@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
@@ -7,7 +8,8 @@ namespace NetworkInspector.BaseApp.Core.Commands.Base;
 /// <param name="Group">One group name, or null.</param>
 /// <param name="Key">One key, or null.</param>
 /// <param name="Search">A text found ignoring case in key, UI name, description, or group UI name, or null.</param>
-public sealed record SettingsReadParameters(string? Scope = null, string? Group = null, string? Key = null, string? Search = null);
+public sealed record SettingsReadParameters(string? Scope = null, string? Group = null, string? Key = null,
+    string? Search = null);
 
 /// <summary>The answer of <c>settings.read</c>.</summary>
 /// <param name="Rows">The rows; each row marks its own untrusted texts.</param>
@@ -29,8 +31,10 @@ public sealed record SettingsScopeParameters(string Scope);
 public sealed record SettingsKeyParameters(string Scope, string Key);
 
 /// <summary>The commands of the settings: read, set pending, apply, discard, restore the default.</summary>
-/// <remarks>Before the licenses are accepted only the plugin paths can be read and set and only the application scope applied or
-/// discarded, so a person can fix a plugin path before any plugin code runs; every other use answers the gate's refusal.</remarks>
+/// <remarks>Before the licenses are accepted only the plugin paths can be read and set and only the application scope
+/// applied or
+/// discarded, so a person can fix a plugin path before any plugin code runs; every other use answers the gate's
+/// refusal.</remarks>
 public static class SettingsCommands
 {
     /// <summary>Longest scope, key, group, or search text.</summary>
@@ -44,17 +48,21 @@ public static class SettingsCommands
             ?? BaseCommandSet.CheckLength(parameters.Key, _MaxName, "key")
             ?? BaseCommandSet.CheckLength(parameters.Search, _MaxName, "search"));
 
-    /// <summary><c>settings.set</c>: makes a value pending in one scope; nothing is saved before <c>settings.apply</c>.</summary>
+    /// <summary><c>settings.set</c>: makes a value pending in one scope; nothing is saved before
+    /// <c>settings.apply</c>.</summary>
     public static CommandDefinition<SettingsSetParameters, SettingRow> Set { get; } = new("settings.set",
         "Sets the pending value of one setting in one scope, shared by every window and agent; settings.apply makes it effective.",
-        CommandKind.Change, reachableBeforeAcceptance: true, validate: static parameters => _CheckScope(parameters.Scope, optional: false)
+        CommandKind.Change, reachableBeforeAcceptance: true, validate: static parameters => _CheckScope(parameters
+            .Scope, optional: false)
             ?? _CheckKey(parameters.Key),
         examples: [new CommandExample("Light theme", "{\"scope\":\"profile\",\"key\":\"ui.theme\",\"value\":\"light\"}")]);
 
-    /// <summary><c>settings.apply</c>: applies every pending value of one scope and saves the persisted scopes.</summary>
+    /// <summary><c>settings.apply</c>: applies every pending value of one scope and saves the persisted
+    /// scopes.</summary>
     public static CommandDefinition<SettingsScopeParameters, ApplyResult> Apply { get; } = new("settings.apply",
         "Applies every pending value of one scope; lists the keys in effect now and those waiting for a reset or a restart.",
-        CommandKind.Change, reachableBeforeAcceptance: true, validate: static parameters => _CheckScope(parameters.Scope, optional: false));
+        CommandKind.Change, reachableBeforeAcceptance: true, validate: static parameters => _CheckScope(parameters
+            .Scope, optional: false));
 
     /// <summary><c>settings.discard</c>: drops every pending value of one scope.</summary>
     public static CommandDefinition<SettingsScopeParameters, Done> Discard { get; } = new("settings.discard",
@@ -103,9 +111,11 @@ internal sealed class SettingsCommandHandlers(BaseServices services)
     /// <param name="parameters">The narrowing.</param>
     /// <param name="context">The call.</param>
     /// <returns>The rows, or the refusal.</returns>
-    internal ValueTask<CommandResult<SettingsReadResult>> ReadAsync(SettingsReadParameters parameters, CommandContext context)
+    internal ValueTask<CommandResult<SettingsReadResult>> ReadAsync(SettingsReadParameters parameters,
+        CommandContext context)
     {
-        if (!services.Gate.IsOpen && !string.Equals(parameters.Group, PluginPathsSetting.GroupName, StringComparison.Ordinal))
+        if (!services.Gate.IsOpen && !string.Equals(parameters.Group, PluginPathsSetting.GroupName, StringComparison
+            .Ordinal))
         {
             return _Refuse<SettingsReadResult>(CommandPipeline.LicenseNotAccepted);
         }
@@ -123,7 +133,8 @@ internal sealed class SettingsCommandHandlers(BaseServices services)
             scope = parsed;
         }
 
-        IReadOnlyList<SettingRow> rows = services.Settings.Read(new SettingsQuery(scope, parameters.Group, parameters.Key, parameters.Search));
+        IReadOnlyList<SettingRow> rows = services.Settings.Read(new SettingsQuery(scope, parameters.Group, parameters
+            .Key, parameters.Search));
         return ValueTask.FromResult(CommandResult.Ok(new SettingsReadResult(rows)));
     }
 
@@ -154,14 +165,16 @@ internal sealed class SettingsCommandHandlers(BaseServices services)
             return _Refuse<SettingRow>(new CommandError(CommandErrorCode.InvalidParameters, problem, parameter));
         }
 
-        return ValueTask.FromResult(CommandResult.Ok(_RowOf(scope, parameters.Key)!)); // Non-null: the key exists, the set succeeded.
+        return ValueTask.FromResult(CommandResult.Ok(_RowOf(scope, parameters
+            .Key)!)); // Non-null: the key exists, the set succeeded.
     }
 
     /// <summary>Applies the pending values of a scope; before acceptance only the application scope.</summary>
     /// <param name="parameters">The scope.</param>
     /// <param name="context">The call.</param>
     /// <returns>The keys by activation.</returns>
-    internal async ValueTask<CommandResult<ApplyResult>> ApplyAsync(SettingsScopeParameters parameters, CommandContext context)
+    internal async ValueTask<CommandResult<ApplyResult>> ApplyAsync(SettingsScopeParameters parameters,
+        CommandContext context)
     {
         if (_ScopeRefusal(parameters.Scope, out SettingScopeId scope) is { } refusal)
         {
@@ -189,8 +202,10 @@ internal sealed class SettingsCommandHandlers(BaseServices services)
     /// <summary>Restores the default of one key.</summary>
     /// <param name="parameters">Scope and key.</param>
     /// <param name="context">The call.</param>
-    /// <returns>The row afterwards, or the refusal of an access key from an agent (see <see cref="_AccessRefusal"/>).</returns>
-    internal async ValueTask<CommandResult<SettingRow>> RestoreDefaultAsync(SettingsKeyParameters parameters, CommandContext context)
+    /// <returns>The row afterwards, or the refusal of an access key from an agent (see
+    /// <see cref="_AccessRefusal"/>).</returns>
+    internal async ValueTask<CommandResult<SettingRow>> RestoreDefaultAsync(SettingsKeyParameters parameters,
+        CommandContext context)
     {
         if (_AccessRefusal("settings.restoreDefault", parameters.Key, context) is { } refused)
         {
@@ -203,7 +218,8 @@ internal sealed class SettingsCommandHandlers(BaseServices services)
             string parameter = services.Settings.Exists(scope, out _)
                 ? "key"
                 : "scope";
-            return CommandResult.Fail<SettingRow>(new CommandError(CommandErrorCode.InvalidParameters, problem, parameter));
+            return CommandResult.Fail<SettingRow>(new CommandError(CommandErrorCode.InvalidParameters, problem,
+                parameter));
         }
 
         return CommandResult.Ok(_RowOf(scope, parameters.Key)!); // Non-null: the key exists.
@@ -213,18 +229,26 @@ internal sealed class SettingsCommandHandlers(BaseServices services)
     /// <param name="command">The command name for the sentence.</param>
     /// <param name="key">The key the call changes.</param>
     /// <param name="context">The call: its origin and whether it came over HTTP.</param>
-    /// <returns><see cref="CommandErrorCode.NotAllowed"/> naming <c>key</c> for a key that starts with <see cref="AccessPrefix"/>
+    /// <returns><see cref="CommandErrorCode.NotAllowed"/> naming <c>key</c> for a key that starts with
+    /// <see cref="AccessPrefix"/>
     /// from origin REST, MCP, or replay, or from any call over HTTP; else null.</returns>
-    /// <remarks>Security: the access settings bound what agents may do, and both switches are open by default, so a restore
-    /// loosens them as much as a set. Threat: an agent turns off the file restriction or the token check, or adds a folder to
-    /// its own list. Mitigation: set and restore of an access key are refused for REST, MCP, and replay, and for every call over
-    /// HTTP, because the <c>cli</c> label of an attached command line is a header any local process can send; the window and
-    /// the standalone command line may. Rejected: refusing the whole family for agents (they may change every other setting);
-    /// trusting the label (it turns the restriction into a request to well-behaved agents). Residual risk: a person who applies
+    /// <remarks>Security: the access settings bound what agents may do, and both switches are open by default, so a
+    /// restore
+    /// loosens them as much as a set. Threat: an agent turns off the file restriction or the token check, or adds a
+    /// folder to
+    /// its own list. Mitigation: set and restore of an access key are refused for REST, MCP, and replay, and for every
+    /// call over
+    /// HTTP, because the <c>cli</c> label of an attached command line is a header any local process can send; the
+    /// window and
+    /// the standalone command line may. Rejected: refusing the whole family for agents (they may change every other
+    /// setting);
+    /// trusting the label (it turns the restriction into a request to well-behaved agents). Residual risk: a person who
+    /// applies
     /// a pending value an agent cannot set is the person's choice.</remarks>
     private static CommandError? _AccessRefusal(string command, string key, CommandContext context)
     {
-        bool agent = context.ViaHttp || context.Origin is CommandOrigin.Rest or CommandOrigin.Mcp or CommandOrigin.Replay;
+        bool agent = context.ViaHttp || context.Origin is CommandOrigin.Rest or CommandOrigin.Mcp or CommandOrigin
+            .Replay;
         if (!agent || !key.StartsWith(AccessPrefix, StringComparison.Ordinal))
         {
             return null;
@@ -239,7 +263,8 @@ internal sealed class SettingsCommandHandlers(BaseServices services)
             Invariant($"{command} of {StrictParameters.Clip(key)} is not allowed from origin {origin}: {Where}"), "key");
     }
 
-    /// <summary>The refusal of a scope of apply or discard: the closed gate for every scope but the application, or a missing scope.</summary>
+    /// <summary>The refusal of a scope of apply or discard: the closed gate for every scope but the application, or a
+    /// missing scope.</summary>
     /// <param name="text">The scope text (parsed by the validator).</param>
     /// <param name="scope">The parsed scope.</param>
     /// <returns>The refusal, or null.</returns>
@@ -261,13 +286,17 @@ internal sealed class SettingsCommandHandlers(BaseServices services)
         ? null
         : new CommandError(CommandErrorCode.InvalidParameters, problem, "scope");
 
-    /// <summary>Whether a set is the one allowed before acceptance: <c>plugins.paths</c> of the application scope.</summary>
+    /// <summary>Whether a set is the one allowed before acceptance: <c>plugins.paths</c> of the application
+    /// scope.</summary>
     /// <param name="scope">The scope.</param>
     /// <param name="key">The key.</param>
     /// <returns><see langword="true"/> for the plugin paths.</returns>
-    /// <remarks>Security: before acceptance no plugin code runs, and the plugin paths are the one setting a person may need to fix
-    /// to get there. Threat: a gate hole for every other setting. Rejected: making the whole family unreachable (a broken plugin
-    /// path could then not be fixed through any client). Residual risk: none; the paths are checked by the value rules.</remarks>
+    /// <remarks>Security: before acceptance no plugin code runs, and the plugin paths are the one setting a person may
+    /// need to fix
+    /// to get there. Threat: a gate hole for every other setting. Rejected: making the whole family unreachable (a
+    /// broken plugin
+    /// path could then not be fixed through any client). Residual risk: none; the paths are checked by the value
+    /// rules.</remarks>
     private static bool _IsPluginPaths(SettingScopeId scope, string key) =>
         scope == SettingScopeId.Application && string.Equals(key, PluginPathsSetting.Name, StringComparison.Ordinal);
 

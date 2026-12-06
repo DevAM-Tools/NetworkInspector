@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tables;
 
@@ -14,7 +15,8 @@ namespace NetworkInspector.Core.Tables;
 /// </para>
 /// <para>
 /// Several protocols can be registered under one key (in registration order, no duplicates); the dispatcher treats more
-/// than one as ambiguous. A table has exactly one key type, chosen at creation from its info; only the structure matching
+/// than one as ambiguous. A table has exactly one key type, chosen at creation from its info; only the structure
+/// matching
 /// that type exists (<c>Bool</c> uses two lists, <c>Any</c> uses one list without keys).
 /// </para>
 /// </summary>
@@ -22,22 +24,28 @@ internal sealed class ProtocolTable
 {
     #region Configuration and state
 
-    /// <summary>Protocols per numeric key, in registration order; null unless the key type is <see cref="ProtocolTableKeyType.U64"/>.</summary>
+    /// <summary>Protocols per numeric key, in registration order; null unless the key type is
+    /// <see cref="ProtocolTableKeyType.U64"/>.</summary>
     private readonly Dictionary<ulong, List<ProtocolId>>? _U64Map;
 
-    /// <summary>Protocols per text key (ordinal), in registration order; null unless the key type is <see cref="ProtocolTableKeyType.String"/>.</summary>
+    /// <summary>Protocols per text key (ordinal), in registration order; null unless the key type is
+    /// <see cref="ProtocolTableKeyType.String"/>.</summary>
     private readonly Dictionary<string, List<ProtocolId>>? _StringMap;
 
-    /// <summary>Protocols per byte-sequence key, in registration order; null unless the key type is <see cref="ProtocolTableKeyType.Bytes"/>.</summary>
+    /// <summary>Protocols per byte-sequence key, in registration order; null unless the key type is
+    /// <see cref="ProtocolTableKeyType.Bytes"/>.</summary>
     private readonly Dictionary<BytesKey, List<ProtocolId>>? _BytesMap;
 
-    /// <summary>Protocols under the key <see langword="true"/>; created by the first registration of a Bool table.</summary>
+    /// <summary>Protocols under the key <see langword="true"/>; created by the first registration of a Bool
+    /// table.</summary>
     private List<ProtocolId>? _BoolTrue;
 
-    /// <summary>Protocols under the key <see langword="false"/>; created by the first registration of a Bool table.</summary>
+    /// <summary>Protocols under the key <see langword="false"/>; created by the first registration of a Bool
+    /// table.</summary>
     private List<ProtocolId>? _BoolFalse;
 
-    /// <summary>Protocols of the key-less list; created with the table or by the first registration of an Any table.</summary>
+    /// <summary>Protocols of the key-less list; created with the table or by the first registration of an Any
+    /// table.</summary>
     private List<ProtocolId>? _AnyList;
 
     /// <summary>Creates a protocol dispatch table from its metadata.</summary>
@@ -89,15 +97,19 @@ internal sealed class ProtocolTable
 
     #region Registration
 
-    // Registration (build phase only, see the class remarks). Each member adds the protocol to the key's list unless it is
-    // already there, so registering the same protocol twice under one key is harmless, while different protocols under one
-    // key are kept in registration order. The lists start with capacity 1 because most keys map to a single protocol (the
+    // Registration (build phase only, see the class remarks). Each member adds the protocol to the key's list unless it
+    // is
+    // already there, so registering the same protocol twice under one key is harmless, while different protocols under
+    // one
+    // key are kept in registration order. The lists start with capacity 1 because most keys map to a single protocol
+    // (the
     // default capacity would allocate four slots per key). The linear Contains is fine for such short lists.
     // Every Register* member rejects a table of another key type with InvalidOperationException.
 
     /// <summary>Registers <paramref name="protocolId"/> under a numeric key.</summary>
     /// <param name="key">The numeric key.</param>
-    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a second time.</param>
+    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a
+    /// second time.</param>
     /// <exception cref="InvalidOperationException">This is not a U64-keyed table.</exception>
     internal void RegisterU64(ulong key, ProtocolId protocolId)
     {
@@ -119,7 +131,8 @@ internal sealed class ProtocolTable
 
     /// <summary>Registers <paramref name="protocolId"/> under a text key (ordinal comparison).</summary>
     /// <param name="key">The text key; compared ordinally.</param>
-    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a second time.</param>
+    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a
+    /// second time.</param>
     /// <exception cref="InvalidOperationException">This is not a String-keyed table.</exception>
     internal void RegisterString(string key, ProtocolId protocolId)
     {
@@ -139,9 +152,11 @@ internal sealed class ProtocolTable
         }
     }
 
-    /// <summary>Registers <paramref name="protocolId"/> under a byte-sequence key (value equality, see <see cref="BytesKey"/>).</summary>
+    /// <summary>Registers <paramref name="protocolId"/> under a byte-sequence key (value equality, see
+    /// <see cref="BytesKey"/>).</summary>
     /// <param name="key">The byte-sequence key.</param>
-    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a second time.</param>
+    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a
+    /// second time.</param>
     /// <exception cref="InvalidOperationException">This is not a Bytes-keyed table.</exception>
     internal void RegisterBytes(BytesKey key, ProtocolId protocolId)
     {
@@ -165,12 +180,15 @@ internal sealed class ProtocolTable
     /// Registers <paramref name="protocolId"/> under <see langword="true"/> or <see langword="false"/>.
     /// </summary>
     /// <param name="key">The bool key.</param>
-    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a second time.</param>
+    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a
+    /// second time.</param>
     /// <exception cref="InvalidOperationException">This is not a Bool-keyed table.</exception>
     internal void RegisterBool(bool key, ProtocolId protocolId)
     {
-        // The two lists are created lazily, so there is no null structure to test as in the other Register* members; the key type
-        // is checked instead. Without the check a registration on a table of another key type would succeed silently and be
+        // The two lists are created lazily, so there is no null structure to test as in the other Register* members;
+        // the key type
+        // is checked instead. Without the check a registration on a table of another key type would succeed silently
+        // and be
         // found by no lookup of that table.
         if (KeyType != ProtocolTableKeyType.Bool)
         {
@@ -190,7 +208,8 @@ internal sealed class ProtocolTable
     }
 
     /// <summary>Registers <paramref name="protocolId"/> in the key-less list of an Any table.</summary>
-    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a second time.</param>
+    /// <param name="protocolId">The protocol to register; a protocol that is already under this key is not added a
+    /// second time.</param>
     /// <exception cref="InvalidOperationException">This is not an Any-keyed table.</exception>
     internal void RegisterAny(ProtocolId protocolId)
     {
@@ -212,12 +231,14 @@ internal sealed class ProtocolTable
 
     #region Single-Value Lookups
 
-    // Single-value lookups (first protocol): the first registered protocol of a key, or null when the key is unknown, has no
+    // Single-value lookups (first protocol): the first registered protocol of a key, or null when the key is unknown,
+    // has no
     // protocol, or the table has another key type. Tiny, hence AggressiveInlining. Allocation-free.
 
     /// <summary>First protocol registered under a numeric key, or <see langword="null"/>.</summary>
     /// <param name="key">The numeric key.</param>
-    /// <returns>The first protocol of the key; null when the key is unknown, has no protocol, or the table has another key type.</returns>
+    /// <returns>The first protocol of the key; null when the key is unknown, has no protocol, or the table has another
+    /// key type.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ProtocolId? GetU64(ulong key)
     {
@@ -230,7 +251,8 @@ internal sealed class ProtocolTable
 
     /// <summary>First protocol registered under a text key, or <see langword="null"/>.</summary>
     /// <param name="key">The text key; compared ordinally.</param>
-    /// <returns>The first protocol of the key; null when the key is unknown, has no protocol, or the table has another key type.</returns>
+    /// <returns>The first protocol of the key; null when the key is unknown, has no protocol, or the table has another
+    /// key type.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ProtocolId? GetString(string key)
     {
@@ -243,7 +265,8 @@ internal sealed class ProtocolTable
 
     /// <summary>First protocol registered under a byte-sequence key, or <see langword="null"/>.</summary>
     /// <param name="key">The byte-sequence key.</param>
-    /// <returns>The first protocol of the key; null when the key is unknown, has no protocol, or the table has another key type.</returns>
+    /// <returns>The first protocol of the key; null when the key is unknown, has no protocol, or the table has another
+    /// key type.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ProtocolId? GetBytes(BytesKey key)
     {
@@ -254,9 +277,11 @@ internal sealed class ProtocolTable
         return null;
     }
 
-    /// <summary>First protocol registered under <see langword="true"/> or <see langword="false"/>, or <see langword="null"/>.</summary>
+    /// <summary>First protocol registered under <see langword="true"/> or <see langword="false"/>, or
+    /// <see langword="null"/>.</summary>
     /// <param name="key">The bool key.</param>
-    /// <returns>The first protocol of the key; null when the key is unknown, has no protocol, or the table has another key type.</returns>
+    /// <returns>The first protocol of the key; null when the key is unknown, has no protocol, or the table has another
+    /// key type.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ProtocolId? GetBool(bool key)
     {
@@ -277,7 +302,8 @@ internal sealed class ProtocolTable
     }
 
     /// <summary>First protocol registered in the key-less list, or <see langword="null"/>.</summary>
-    /// <returns>The first protocol of the list; null when the list is empty or the table has another key type.</returns>
+    /// <returns>The first protocol of the list; null when the list is empty or the table has another key
+    /// type.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ProtocolId? GetAny()
     {
@@ -292,14 +318,16 @@ internal sealed class ProtocolTable
 
     #region Multi-Value Lookups
 
-    // Multi-value lookups (all protocols), used by the dispatcher on every dispatch. They return a span directly over the
+    // Multi-value lookups (all protocols), used by the dispatcher on every dispatch. They return a span directly over
+    // the
     // key's list storage (CollectionsMarshal.AsSpan): no copy and no allocation, in registration order, empty for an
     // unknown key or another key type. The span is a view, valid only while the table is not modified (see the class
     // remarks); callers must not keep it beyond the dispatch.
 
     /// <summary>All protocols registered under a numeric key, in registration order; empty when none.</summary>
     /// <param name="key">The numeric key.</param>
-    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is none.</returns>
+    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is
+    /// none.</returns>
     internal ReadOnlySpan<ProtocolId> GetAllU64(ulong key)
     {
         if (_U64Map is not null && _U64Map.TryGetValue(key, out List<ProtocolId>? list))
@@ -311,7 +339,8 @@ internal sealed class ProtocolTable
 
     /// <summary>All protocols registered under a text key, in registration order; empty when none.</summary>
     /// <param name="key">The text key; compared ordinally.</param>
-    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is none.</returns>
+    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is
+    /// none.</returns>
     internal ReadOnlySpan<ProtocolId> GetAllString(string key)
     {
         if (_StringMap is not null && _StringMap.TryGetValue(key, out List<ProtocolId>? list))
@@ -323,7 +352,8 @@ internal sealed class ProtocolTable
 
     /// <summary>All protocols registered under a byte-sequence key, in registration order; empty when none.</summary>
     /// <param name="key">The byte-sequence key.</param>
-    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is none.</returns>
+    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is
+    /// none.</returns>
     internal ReadOnlySpan<ProtocolId> GetAllBytes(BytesKey key)
     {
         if (_BytesMap is not null && _BytesMap.TryGetValue(key, out List<ProtocolId>? list))
@@ -333,9 +363,11 @@ internal sealed class ProtocolTable
         return [];
     }
 
-    /// <summary>All protocols registered under <see langword="true"/> or <see langword="false"/>, in registration order; empty when none.</summary>
+    /// <summary>All protocols registered under <see langword="true"/> or <see langword="false"/>, in registration
+    /// order; empty when none.</summary>
     /// <param name="key">The bool key.</param>
-    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is none.</returns>
+    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is
+    /// none.</returns>
     internal ReadOnlySpan<ProtocolId> GetAllBool(bool key)
     {
         List<ProtocolId>? list;
@@ -355,7 +387,8 @@ internal sealed class ProtocolTable
     }
 
     /// <summary>All protocols of the key-less list, in registration order; empty when none.</summary>
-    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is none.</returns>
+    /// <returns>A span over the internal list (valid only while nothing registers into the table); empty when there is
+    /// none.</returns>
     internal ReadOnlySpan<ProtocolId> GetAllAny()
     {
         if (_AnyList is not null)
@@ -425,12 +458,14 @@ internal sealed class ProtocolTable
     /// <summary>Whether <see cref="Count"/> is 0.</summary>
     internal bool IsEmpty => Count == 0;
 
-    // Iterators. These serve introspection (listing a table in tools and tests), not dispatch, so they favor safety over
+    // Iterators. These serve introspection (listing a table in tools and tests), not dispatch, so they favor safety
+    // over
     // speed: every entry carries a copy of the protocol list (ToArray), which keeps callers from reaching the internal
     // lists, and the sequence is lazy over the live dictionary, so it must not be enumerated while the table is being
     // registered into. They return null for a table of another key type.
 
-    /// <summary>Entries of a U64-keyed table with a copy of each protocol list; <see langword="null"/> for another key type.</summary>
+    /// <summary>Entries of a U64-keyed table with a copy of each protocol list; <see langword="null"/> for another key
+    /// type.</summary>
     internal IEnumerable<KeyValuePair<ulong, ReadOnlyMemory<ProtocolId>>>? IterU64Entries()
     {
         if (_U64Map is null)
@@ -441,7 +476,8 @@ internal sealed class ProtocolTable
             kvp.Key, kvp.Value.ToArray()));
     }
 
-    /// <summary>Entries of a String-keyed table with a copy of each protocol list; <see langword="null"/> for another key type.</summary>
+    /// <summary>Entries of a String-keyed table with a copy of each protocol list; <see langword="null"/> for another
+    /// key type.</summary>
     internal IEnumerable<KeyValuePair<string, ReadOnlyMemory<ProtocolId>>>? IterStringEntries()
     {
         if (_StringMap is null)
@@ -452,7 +488,8 @@ internal sealed class ProtocolTable
             kvp.Key, kvp.Value.ToArray()));
     }
 
-    /// <summary>Entries of a Bytes-keyed table with a copy of each protocol list; <see langword="null"/> for another key type.</summary>
+    /// <summary>Entries of a Bytes-keyed table with a copy of each protocol list; <see langword="null"/> for another
+    /// key type.</summary>
     internal IEnumerable<KeyValuePair<BytesKey, ReadOnlyMemory<ProtocolId>>>? IterBytesEntries()
     {
         if (_BytesMap is null)
@@ -477,7 +514,8 @@ internal sealed class ProtocolTable
         return _YieldBoolEntries();
     }
 
-    /// <summary>Lazily yields the false entry (when it has protocols), then the true entry, each with a copy of its list.</summary>
+    /// <summary>Lazily yields the false entry (when it has protocols), then the true entry, each with a copy of its
+    /// list.</summary>
     private IEnumerable<KeyValuePair<bool, ReadOnlyMemory<ProtocolId>>> _YieldBoolEntries()
     {
         if (_BoolFalse?.Count > 0)
@@ -513,7 +551,8 @@ internal sealed class ProtocolTable
 /// <summary>
 /// Byte-array key with value equality and hashing.
 /// <para>
-/// Immutable after construction (thread-safe) provided nobody mutates the backing array: the public constructor copies its
+/// Immutable after construction (thread-safe) provided nobody mutates the backing array: the public constructor copies
+/// its
 /// input, and the internal one wraps an array the caller promises not to change. The default value and an empty key are
 /// equal. The hash code uses <see cref="HashCode"/>, which is seeded randomly per process, so hash codes differ between
 /// runs and must never be persisted or compared across processes.
@@ -522,7 +561,8 @@ internal sealed class ProtocolTable
 public readonly struct BytesKey : IEquatable<BytesKey>
 {
     /// <summary>Creates a bytes key by copying the given span.</summary>
-    /// <param name="data">The key bytes; copied, so later changes of the source do not affect the key. Empty is allowed.</param>
+    /// <param name="data">The key bytes; copied, so later changes of the source do not affect the key. Empty is
+    /// allowed.</param>
     public BytesKey(ReadOnlySpan<byte> data)
     {
         Data = data.ToArray();
@@ -571,7 +611,8 @@ public readonly struct BytesKey : IEquatable<BytesKey>
 
     /// <inheritdoc/>
     public bool Equals(BytesKey other) =>
-        // A default key has null Data; treating null as empty makes default and empty keys equal. SequenceEqual on spans
+        // A default key has null Data; treating null as empty makes default and empty keys equal. SequenceEqual on
+        // spans
         // compares the bytes without allocating.
         (Data ?? []).AsSpan().SequenceEqual((other.Data ?? []).AsSpan());
 

@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests for DTLS parsing of records that do not follow the plaintext layout: records of a later epoch (normally encrypted)
+/// Tests for DTLS parsing of records that do not follow the plaintext layout: records of a later epoch (normally
+/// encrypted)
 /// and records that carry a connection ID (content type 25, RFC 9146), whose header has a variable length.
 /// </summary>
 internal sealed class DtlsHardeningTests
@@ -83,7 +85,8 @@ internal sealed class DtlsHardeningTests
     public async Task EpochZeroHandshakeBehindALaterEpochRecordIsStillDecoded()
     {
         // The datagram holds an encrypted record followed by a plaintext one; each record is judged by its own epoch.
-        byte[] datagram = [.. _Record(_Handshake, 1, _HandshakeMessage()), .. _Record(_Handshake, 0, _HandshakeMessage())];
+        byte[] datagram = [.. _Record(_Handshake, 1, _HandshakeMessage()), .. _Record(_Handshake, 0,
+            _HandshakeMessage())];
         byte[] frame = _Frame(datagram);
 
         await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame).ConfigureAwait(false);

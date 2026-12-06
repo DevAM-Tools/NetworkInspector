@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Samples;
 
-/// <summary>The sample counter's close line names the value that closing loses, only while there is one to lose (above 0).</summary>
+/// <summary>The sample counter's close line names the value that closing loses, only while there is one to lose (above
+/// 0).</summary>
 public sealed class SampleCounterTests
 {
     [Test]

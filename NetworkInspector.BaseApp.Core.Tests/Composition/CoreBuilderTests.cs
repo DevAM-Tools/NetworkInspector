@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
-/// <summary>The composition of the core foundation: refused starts, settings groups, the log file, and shutdown.</summary>
+/// <summary>The composition of the core foundation: refused starts, settings groups, the log file, and
+/// shutdown.</summary>
 [Category("Slow")] // Slow by design: every test composes the core with a settings folder and a log file.
 internal sealed class CoreBuilderTests
 {
@@ -16,7 +18,8 @@ internal sealed class CoreBuilderTests
     /// <param name="identity">The identity, or null for the valid one.</param>
     /// <param name="overrides">The run overrides.</param>
     /// <returns>The builder with a manual clock.</returns>
-    private static CoreBuilder _Builder(string folder, ApplicationIdentity? identity = null, params RunOverride[] overrides) =>
+    private static CoreBuilder _Builder(string folder, ApplicationIdentity? identity = null,
+        params RunOverride[] overrides) =>
         new(new CoreOptions(identity ?? _Identity, StartMode.NoUi, folder, null, overrides, null))
         {
             Time = new ManualTimeProvider(),
@@ -35,7 +38,8 @@ internal sealed class CoreBuilderTests
         CoreStartResult first = await builder.BuildAsync(CancellationToken.None);
         await using CoreComposition composition = Expect.NotNull(first.Composition);
 
-        await Assert.That(async () => await builder.BuildAsync(CancellationToken.None)).Throws<InvalidOperationException>()
+        await Assert.That(async () => await builder.BuildAsync(CancellationToken.None))
+            .Throws<InvalidOperationException>()
             .WithMessage("BuildAsync runs once per builder.");
     }
 
@@ -44,7 +48,8 @@ internal sealed class CoreBuilderTests
     {
         using TempFolder folder = new();
 
-        CoreStartResult result = await _Builder(folder.Path, _Identity with { Version = "1.0" }).BuildAsync(CancellationToken.None);
+        CoreStartResult result = await _Builder(folder.Path, _Identity with { Version = "1.0" }).BuildAsync(
+            CancellationToken.None);
 
         await Assert.That(result).IsEqualTo(new CoreStartResult(null, 1, "Version is not a semantic version."));
     }
@@ -54,7 +59,8 @@ internal sealed class CoreBuilderTests
     {
         using TempFolder folder = new();
 
-        CoreStartResult result = await _Builder(folder.Path, null, new RunOverride("messages.entries", "5")).BuildAsync(CancellationToken.None);
+        CoreStartResult result = await _Builder(folder.Path, null, new RunOverride("messages.entries", "5")).BuildAsync(CancellationToken
+            .None);
 
         await Assert.That(result.Composition).IsNull();
         await Assert.That(result.ExitCode).IsEqualTo(2);
@@ -90,7 +96,8 @@ internal sealed class CoreBuilderTests
         using CancellationTokenSource cancelled = new();
         await cancelled.CancelAsync();
 
-        await Assert.That(async () => await _Builder(folder.Path).BuildAsync(cancelled.Token)).Throws<OperationCanceledException>();
+        await Assert.That(async () => await _Builder(folder.Path).BuildAsync(cancelled.Token))
+            .Throws<OperationCanceledException>();
         await Assert.That(() => new CoreBuilder(null!)).Throws<ArgumentNullException>();
     }
 
@@ -144,7 +151,8 @@ internal sealed class CoreBuilderTests
     {
         using TempFolder folder = new();
 
-        CoreStartResult result = await _Builder(folder.Path, null, new RunOverride("messages.entries", "20")).BuildAsync(CancellationToken.None);
+        CoreStartResult result = await _Builder(folder.Path, null, new RunOverride("messages.entries", "20")).BuildAsync(CancellationToken
+            .None);
         await using CoreComposition composition = Expect.NotNull(result.Composition);
 
         await Assert.That(composition.Parts.LimitOf(BaseAppLimits.MessagesEntries).Ceiling).IsEqualTo(20);
@@ -182,12 +190,14 @@ internal sealed class CoreBuilderTests
             File.WriteAllText(Path.Combine(logs, name), "earlier\n");
         }
 
-        CoreStartResult result = await _Builder(folder.Path, null, new RunOverride("log.files", "2")).BuildAsync(CancellationToken.None);
+        CoreStartResult result = await _Builder(folder.Path, null, new RunOverride("log.files", "2")).BuildAsync(CancellationToken
+            .None);
         CoreComposition composition = Expect.NotNull(result.Composition);
         composition.Messages.Emit(MessageType.Info, "test", "first line");
         await composition.DisposeAsync();
 
-        MessageEntry[] warnings = [.. composition.Messages.Read().Where(static entry => entry.Type == MessageType.Warning)];
+        MessageEntry[] warnings = [.. composition.Messages.Read().Where(static entry => entry.Type == MessageType
+            .Warning)];
         await Assert.That(warnings.Length).IsEqualTo(1);
         await Assert.That(warnings[0].Source).IsEqualTo("log");
         await Assert.That(warnings[0].Text).Contains("(setting log.files)");

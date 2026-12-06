@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The trust boundary of application icons: each refusal reason of <see cref="ApplicationIconCheck.TryClean"/>, the order in
-/// which the reasons win, and the re-serialization (only allow-listed elements and attributes survive, values and text are escaped,
+/// <summary>The trust boundary of application icons: each refusal reason of
+/// <see cref="ApplicationIconCheck.TryClean"/>, the order in
+/// which the reasons win, and the re-serialization (only allow-listed elements and attributes survive, values and text
+/// are escaped,
 /// the root's parts land where they belong).</summary>
-/// <remarks>Host effect: Contained (in-process, no I/O). Sync: the reasons and the allow list of <c>ApplicationIconCheck</c> and
+/// <remarks>
+/// Host effect: Contained (in-process, no I/O). Sync: the reasons and the allow list of <c>ApplicationIconCheck</c>
+/// and
 /// NetworkInspector.BaseApp/README.md § Application icons.</remarks>
 public sealed class ApplicationIconCheckTests
 {
@@ -22,7 +27,8 @@ public sealed class ApplicationIconCheckTests
     /// <param name="svg">The SVG text.</param>
     /// <returns>The drawing.</returns>
     /// <exception cref="InvalidOperationException">The SVG was refused (the sentence).</exception>
-    private static IconDrawing _Drawing(string svg) => ApplicationIconCheck.TryClean("test.icon", svg, out IconDrawing? drawing, out string? problem)
+    private static IconDrawing _Drawing(string svg) => ApplicationIconCheck.TryClean("test.icon", svg, out IconDrawing? drawing,
+        out string? problem)
         ? drawing
         : throw new InvalidOperationException(problem);
 
@@ -90,8 +96,10 @@ public sealed class ApplicationIconCheckTests
     [Test]
     public async Task NullArgumentsAreRefused()
     {
-        await Assert.That(static () => ApplicationIconCheck.TryClean(null!, "<svg/>", out _, out _)).Throws<ArgumentNullException>();
-        await Assert.That(static () => ApplicationIconCheck.TryClean("test.icon", null!, out _, out _)).Throws<ArgumentNullException>();
+        await Assert.That(static () => ApplicationIconCheck.TryClean(null!, "<svg/>", out _, out _))
+            .Throws<ArgumentNullException>();
+        await Assert.That(static () => ApplicationIconCheck.TryClean("test.icon", null!, out _, out _))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion

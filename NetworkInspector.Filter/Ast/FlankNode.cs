@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Filter.Ast;
 
@@ -21,7 +22,8 @@ internal readonly record struct FlankWindow
 
     /// <summary>
     /// Creates a duration window. No range check here (omitted on purpose): the window literal parser is the trust
-    /// boundary; it rejects negative amounts and amounts above <see cref="long.MaxValue"/> nanoseconds (about 292 years)
+    /// boundary; it rejects negative amounts and amounts above <see cref="long.MaxValue"/> nanoseconds (about 292
+    /// years)
     /// before this factory is reached, so callers other than the parser must pass a non-negative value.
     /// </summary>
     public static FlankWindow FromNanoseconds(long nanoseconds) => new(false, nanoseconds, 0);
@@ -120,7 +122,8 @@ internal sealed class FlankNode(
     /// <summary>The qualified field whose samples are tracked.</summary>
     public string FieldName { get; } = fieldName;
 
-    /// <summary>Start offset of <see cref="FieldName"/>, so bind errors underline the name rather than the whole flank.</summary>
+    /// <summary>Start offset of <see cref="FieldName"/>, so bind errors underline the name rather than the whole
+    /// flank.</summary>
     public int FieldPosition { get; } = fieldPosition;
 
     /// <summary>Optional predecessor-region endpoint.</summary>

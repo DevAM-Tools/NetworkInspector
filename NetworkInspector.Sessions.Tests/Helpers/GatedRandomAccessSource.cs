@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests.Helpers;
 
 /// <summary>
-/// A live random-access source for the fault and ingest tests: the first <c>freeFrames</c> frames are handed out at once; every
+/// A live random-access source for the fault and ingest tests: the first <c>freeFrames</c> frames are handed out at
+/// once; every
 /// later frame is handed out only after the test called <see cref="ReleaseNextFrame"/>, so ingest can be stopped and
 /// resumed at exact points without sleeps. <see cref="FailFrameId"/> makes <see cref="FrameById"/> return
 /// <see langword="null"/> for one id, which makes a restart's re-parse fail ("a frame that cannot be re-read").
 ///
 /// <para>
-/// Thread-safety: the frame store is guarded by a lock; the failure id is volatile; the gate is a semaphore. A source thread
+/// Thread-safety: the frame store is guarded by a lock; the failure id is volatile; the gate is a semaphore. A source
+/// thread
 /// blocked in <see cref="NextFrame"/> ends with <see cref="OperationCanceledException"/> when its token fires.
 /// </para>
 /// </summary>
@@ -28,7 +31,8 @@ internal sealed class GatedRandomAccessSource : IRandomAccessFrameSource
 
     /// <summary>Creates the source.</summary>
     /// <param name="freeFrames">Frames handed out without a release.</param>
-    /// <param name="totalFrames">Frames the source ever produces; afterwards <see cref="NextFrame"/> returns <see langword="null"/>.</param>
+    /// <param name="totalFrames">Frames the source ever produces; afterwards <see cref="NextFrame"/> returns
+    /// <see langword="null"/>.</param>
     internal GatedRandomAccessSource(int freeFrames, int totalFrames)
     {
         _FreeFrames = freeFrames;
@@ -128,7 +132,8 @@ internal sealed class GatedRandomAccessSource : IRandomAccessFrameSource
     }
 }
 
-/// <summary>A value-cache listener that ignores everything; for the tests whose subject is the registration, not the rows.</summary>
+/// <summary>A value-cache listener that ignores everything; for the tests whose subject is the registration, not the
+/// rows.</summary>
 internal sealed class NullValueCacheListener : IValueCacheListener
 {
     /// <inheritdoc/>

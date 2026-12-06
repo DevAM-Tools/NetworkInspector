@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
 /// <summary>Links to Settings: the Plugin paths tool of the Plugins page, the address with tab, group, and search, and
-/// <c>ui.navigate</c> open their target; an unknown tab opens the first tab (Profile) and an unknown group closes every group, each
+/// <c>ui.navigate</c> open their target; an unknown tab opens the first tab (Profile) and an unknown group closes every
+/// group, each
 /// named in a sentence, a hostile text shows cut and literal, and <c>ui.navigate</c> refuses an unknown tab.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
+/// <remarks>
+/// Host effect: Contained. Each test runs the sample in the test process and drives headless Edge. Sync: the hooks of
 /// Components/Pages/Settings/SettingsPage.razor (data-scope, data-group, ni-settings-group-head with aria-expanded,
-/// settings-link-unknown), the Plugins page tool (data-tool=plugin-paths), the address parameters of the Settings page (tab, group,
-/// search), the display cut of address text (64 characters and an ellipsis), and the sentences of BaseTexts named at each test.</remarks>
+/// settings-link-unknown), the Plugins page tool (data-tool=plugin-paths), the address parameters of the Settings page
+/// (tab, group,
+/// search), the display cut of address text (64 characters and an ellipsis), and the sentences of BaseTexts named at
+/// each test.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class SettingsLinkTests : JourneyTest
 {
@@ -39,8 +44,10 @@ public sealed class SettingsLinkTests : JourneyTest
 
     #region Link, address, ui.navigate
 
-    /// <summary>The Plugin paths tool opens the Application tab with the plugin group open and <c>plugins.paths</c> in view; the address
-    /// opens the tab of counter 1 with the counter group open and the search; <c>ui.navigate</c> with tab and group moves the window
+    /// <summary>The Plugin paths tool opens the Application tab with the plugin group open and <c>plugins.paths</c> in
+    /// view; the address
+    /// opens the tab of counter 1 with the counter group open and the search; <c>ui.navigate</c> with tab and group
+    /// moves the window
     /// there.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-OPEN-TARGET")]
@@ -83,8 +90,10 @@ public sealed class SettingsLinkTests : JourneyTest
 
     #region Unknown targets
 
-    /// <summary>An unknown tab opens the Profile tab, the first tab, with a sentence naming it; an unknown group closes every group of
-    /// the tab (the Appearance group that opens by default too) with a sentence naming it; a hostile tab text of 2,000 characters shows
+    /// <summary>An unknown tab opens the Profile tab, the first tab, with a sentence naming it; an unknown group closes
+    /// every group of
+    /// the tab (the Appearance group that opens by default too) with a sentence naming it; a hostile tab text of 2,000
+    /// characters shows
     /// cut and literal; <c>ui.navigate</c> refuses an unknown tab.</summary>
     /// <returns>A task.</returns>
     [Test, Property("Card", "TEST-SETTINGS-OPEN-TARGET-UNKNOWN")]
@@ -93,13 +102,15 @@ public sealed class SettingsLinkTests : JourneyTest
         await using UiSample sample = await Shells.StartAcceptedAsync();
         await Page.SetViewportSizeAsync(1280, 900);
 
-        // The tab nope: the Profile tab, the first tab, and a sentence. Sync: BaseTexts (There is no settings tab "{tab}".).
+        // The tab nope: the Profile tab, the first tab, and a sentence.
+        // Sync: BaseTexts (There is no settings tab "{tab}".).
         await OpenInteractiveAsync(Page, new Uri(sample.Root, "settings?tab=nope").AbsoluteUri);
         await Assertions.Expect(_Tab(Page, "profile")).ToHaveAttributeAsync("aria-selected", "true");
         await Assertions.Expect(Page.Locator(".ni-tab").First).ToHaveAttributeAsync("data-scope", "profile");
         await Assertions.Expect(_Unknown(Page)).ToHaveTextAsync("There is no settings tab \"nope\".");
 
-        // The group nothing on the Profile tab: every group closed, Appearance too, and a sentence. Sync: BaseTexts (There is no
+        // The group nothing on the Profile tab: every group closed, Appearance too, and a sentence.
+        // Sync: BaseTexts (There is no
         // settings group "{group}".).
         await OpenInteractiveAsync(Page, new Uri(sample.Root, "settings?tab=profile&group=nothing").AbsoluteUri);
         await Assertions.Expect(_Unknown(Page)).ToHaveTextAsync("There is no settings group \"nothing\".");

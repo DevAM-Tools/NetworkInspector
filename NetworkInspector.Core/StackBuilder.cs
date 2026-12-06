@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -36,18 +37,23 @@ public sealed class StackBuilder : IStackBuilder
     private readonly List<FieldAliasGroupInfo> _FieldAliasGroups = [];
 
     /// <summary>
-    /// Field alias group name to id. The map is the group's own, but the name still shares the conflict namespace of protocols
+    /// Field alias group name to id. The map is the group's own, but the name still shares the conflict namespace of
+    /// protocols
     /// and fields (see <see cref="RegisterProtocol(IProtocol)"/>).
     /// </summary>
     private readonly Dictionary<string, FieldAliasGroupId> _FieldAliasGroupNameMap = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Snapshot cache of <see cref="FieldAliasGroups"/>. All <c>_*Snapshot</c> fields serve the build-phase property getters
+    /// Snapshot cache of <see cref="FieldAliasGroups"/>. All <c>_*Snapshot</c> fields serve the build-phase property
+    /// getters
     /// (<see cref="Protocols"/>, <see cref="Fields"/>, <see cref="FieldAliasGroups"/>, <see cref="PostParsers"/>, ...).
     /// <see cref="IStack"/> exposes these collections as <see cref="ReadOnlyMemory{T}"/>, which cannot wrap a
-    /// <see cref="List{T}"/>, so a getter copies the list into an array. The copy is cached and dropped (set to null) by
-    /// every registration that changes the list, so protocols that read a collection repeatedly while registering do not pay
-    /// an O(n) copy per read, and a returned memory stays a stable view of the registrations made up to that moment (later
+    /// <see cref="List{T}"/>, so a getter copies the list into an array. The copy is cached and dropped (set to null)
+    /// by
+    /// every registration that changes the list, so protocols that read a collection repeatedly while registering do
+    /// not pay
+    /// an O(n) copy per read, and a returned memory stays a stable view of the registrations made up to that moment
+    /// (later
     /// registrations create a new array instead of altering it). Single-threaded like the rest of the builder; no
     /// synchronization.
     /// </summary>
@@ -62,16 +68,19 @@ public sealed class StackBuilder : IStackBuilder
     /// <summary>Snapshot cache of <see cref="PostParsers"/>; see <see cref="_FieldAliasGroupsSnapshot"/>.</summary>
     private PostParserInfo[]? _PostParsersSnapshot;
 
-    /// <summary>Snapshot cache of <see cref="ProtocolTableInfos"/>; see <see cref="_FieldAliasGroupsSnapshot"/>.</summary>
+    /// <summary>Snapshot cache of <see cref="ProtocolTableInfos"/>; see
+    /// <see cref="_FieldAliasGroupsSnapshot"/>.</summary>
     private ProtocolTableInfo[]? _ProtocolTableInfosSnapshot;
 
-    /// <summary>Snapshot cache of <see cref="HeuristicProtocolTableInfos"/>; see <see cref="_FieldAliasGroupsSnapshot"/>.</summary>
+    /// <summary>Snapshot cache of <see cref="HeuristicProtocolTableInfos"/>; see
+    /// <see cref="_FieldAliasGroupsSnapshot"/>.</summary>
     private HeuristicProtocolTableInfo[]? _HeuristicTableInfosSnapshot;
 
     /// <summary>Snapshot cache of <see cref="IndexGroups"/>; see <see cref="_FieldAliasGroupsSnapshot"/>.</summary>
     private IndexGroupInfo[]? _IndexGroupsSnapshot;
 
-    /// <summary>Registered dispatch tables; same index as <see cref="_ProtocolTableInfos"/>. The built stack shares these objects.</summary>
+    /// <summary>Registered dispatch tables; same index as <see cref="_ProtocolTableInfos"/>. The built stack shares
+    /// these objects.</summary>
     private readonly List<ProtocolTable> _ProtocolTables = [];
 
     /// <summary>Registered protocol table infos; the list index is the <see cref="ProtocolTableId"/>.</summary>
@@ -80,10 +89,12 @@ public sealed class StackBuilder : IStackBuilder
     /// <summary>Protocol table name to id. Ordinal; frozen into the built stack.</summary>
     private readonly Dictionary<string, ProtocolTableId> _ProtocolTableNameMap = new(StringComparer.Ordinal);
 
-    /// <summary>Registered heuristic tables; same index as <see cref="_HeuristicTableInfos"/>. The built stack shares these objects.</summary>
+    /// <summary>Registered heuristic tables; same index as <see cref="_HeuristicTableInfos"/>. The built stack shares
+    /// these objects.</summary>
     private readonly List<HeuristicProtocolTable> _HeuristicTables = [];
 
-    /// <summary>Registered heuristic table infos; the list index is the <see cref="HeuristicProtocolTableId"/>.</summary>
+    /// <summary>Registered heuristic table infos; the list index is the
+    /// <see cref="HeuristicProtocolTableId"/>.</summary>
     private readonly List<HeuristicProtocolTableInfo> _HeuristicTableInfos = [];
 
     /// <summary>Heuristic table name to id. Ordinal; frozen into the built stack.</summary>
@@ -96,23 +107,28 @@ public sealed class StackBuilder : IStackBuilder
     private readonly SettingsManager _SettingsManager;
 
     /// <summary>
-    /// Set by <see cref="Build"/>; a second Build and every registration after it are refused (<see cref="_ThrowIfBuilt"/>).
+    /// Set by <see cref="Build"/>; a second Build and every registration after it are refused
+    /// (<see cref="_ThrowIfBuilt"/>).
     /// Single-threaded like the rest of the builder.
     /// </summary>
     private bool _Built;
 
-    /// <summary>The live holders of the limits of Core, created from the settings the builder registered them in.</summary>
+    /// <summary>The live holders of the limits of Core, created from the settings the builder registered them
+    /// in.</summary>
     private readonly CoreLimitSet _Limits;
 
-    /// <summary>Stored settings refused during catalog registration, preserved for the host's build diagnostics.</summary>
+    /// <summary>Stored settings refused during catalog registration, preserved for the host's build
+    /// diagnostics.</summary>
     private readonly List<BuildDiagnostic> _RegistrationDiagnostics = [];
 
     /// <summary>Stream reassembly configs keyed by protocol id.</summary>
     private readonly Dictionary<ProtocolId, StreamReassemblyConfig> _ReassemblyConfigs = [];
 
     /// <summary>
-    /// Index group name to id. Unlike the other entities there is no list: an index group is just a name with a dense id, so
-    /// the next id is a counter (<see cref="_NextIndexGroupId"/>) and the id-to-name direction is a linear scan of the map
+    /// Index group name to id. Unlike the other entities there is no list: an index group is just a name with a dense
+    /// id, so
+    /// the next id is a counter (<see cref="_NextIndexGroupId"/>) and the id-to-name direction is a linear scan of the
+    /// map
     /// (build phase only).
     /// </summary>
     private readonly Dictionary<string, IndexGroupId> _IndexGroupMap = new(StringComparer.Ordinal);
@@ -121,9 +137,11 @@ public sealed class StackBuilder : IStackBuilder
     private int _NextIndexGroupId;
 
     /// <summary>
-    /// Callbacks waiting for a protocol name that is not registered yet, in subscription order. An entry is removed when its
+    /// Callbacks waiting for a protocol name that is not registered yet, in subscription order. An entry is removed
+    /// when its
     /// name is registered and its callbacks have run, so what is left at <see cref="Build"/> time is exactly the set of
-    /// callbacks that never fired (reported as warnings). <see cref="_DeferredField"/> and <see cref="_DeferredTable"/> do the
+    /// callbacks that never fired (reported as warnings). <see cref="_DeferredField"/> and <see cref="_DeferredTable"/>
+    /// do the
     /// same for fields and protocol tables.
     /// </summary>
     private readonly Dictionary<string, List<Action<ProtocolId>>> _DeferredProtocol = new(StringComparer.Ordinal);
@@ -137,19 +155,24 @@ public sealed class StackBuilder : IStackBuilder
     /// <summary>The id of the root field, owned by the built-in root protocol; set by the constructor.</summary>
     private readonly FieldId _RootFieldId = FieldId.Invalid;
 
-    /// <summary>The id of the <c>packet.error</c> field, owned by the packet protocol; set by the constructor.</summary>
+    /// <summary>The id of the <c>packet.error</c> field, owned by the packet protocol; set by the
+    /// constructor.</summary>
     private readonly FieldId _PacketErrorFieldId = FieldId.Invalid;
 
-    /// <summary>The id of the <c>packet.choice</c> field, owned by the packet protocol; set by the constructor.</summary>
+    /// <summary>The id of the <c>packet.choice</c> field, owned by the packet protocol; set by the
+    /// constructor.</summary>
     private readonly FieldId _PacketChoiceFieldId = FieldId.Invalid;
 
-    /// <summary>The id of the built-in packet protocol, the top-level parse entry point; set by the constructor.</summary>
+    /// <summary>The id of the built-in packet protocol, the top-level parse entry point; set by the
+    /// constructor.</summary>
     private readonly ProtocolId _PacketProtocolId = ProtocolId.Invalid;
 
     /// <summary>
     /// Protocol name used to auto-discover the frame protocol during <see cref="Build"/>.
-    /// Must match <c>FrameProtocol.ProtocolName</c> from <c>NetworkInspector.Protocols</c>. The name is repeated here because
-    /// that project depends on this one, so the constant cannot be referenced from Core. A mismatch is not silent: Build
+    /// Must match <c>FrameProtocol.ProtocolName</c> from <c>NetworkInspector.Protocols</c>. The name is repeated here
+    /// because
+    /// that project depends on this one, so the constant cannot be referenced from Core. A mismatch is not silent:
+    /// Build
     /// then reports <see cref="BuildCallbackWarningKind.MissingFrameProtocol"/>.
     /// </summary>
     private const string _FrameProtocolName = "frame";
@@ -167,18 +190,21 @@ public sealed class StackBuilder : IStackBuilder
     /// <remarks>The registry is shared with the built <see cref="Stack"/>.</remarks>
     public FrameInterfaceRegistry FrameInterfaceRegistry { get; }
 
-    /// <summary>Creates a new stack builder with externally provided dependencies and registers built-in root and error fields.</summary>
+    /// <summary>Creates a new stack builder with externally provided dependencies and registers built-in root and error
+    /// fields.</summary>
     /// <param name="settingsManager">
     /// The settings manager instance for managing protocol settings. It is handed on to the built
     /// <see cref="Stack"/>, whose <see cref="Stack.Dispose"/> releases it.
     /// </param>
-    /// <param name="frameInterfaceRegistry">The frame interface registry for managing capture interfaces (shared with the built stack).</param>
+    /// <param name="frameInterfaceRegistry">The frame interface registry for managing capture interfaces (shared with
+    /// the built stack).</param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="settingsManager"/> or <paramref name="frameInterfaceRegistry"/> is <see langword="null"/>.
     /// </exception>
     public StackBuilder(SettingsManager settingsManager, FrameInterfaceRegistry frameInterfaceRegistry)
     {
-        // Both are dereferenced later (the registration of the built-in protocols, the settings of every protocol, Build); a
+        // Both are dereferenced later (the registration of the built-in protocols, the settings of every protocol,
+        // Build); a
         // null here would otherwise surface as a NullReferenceException far from the cause, or only after Build.
         ArgumentNullException.ThrowIfNull(settingsManager);
         ArgumentNullException.ThrowIfNull(frameInterfaceRegistry);
@@ -189,7 +215,8 @@ public sealed class StackBuilder : IStackBuilder
         // Register built-in protocols:
         // RootProtocol is an empty dummy that owns the root field.
         // PacketProtocol is the top-level parse entry point (appends packet metadata, dispatches to frame).
-        // They are registered in the constructor, before any caller can register anything, so every stack has them and no
+        // They are registered in the constructor, before any caller can register anything, so every stack has them and
+        // no
         // later registration can take their names ("root", "packet.error", "packet.choice").
         RootProtocol rootProtocol = new();
         ProtocolId rootProtocolId = RegisterProtocol(
@@ -209,10 +236,13 @@ public sealed class StackBuilder : IStackBuilder
             _PacketProtocolId, "packet.choice", "Choice", FieldType.String,
             "Groups alternative parse results from ambiguous protocol dispatch");
 
-        // The limits of Core are settings, registered before any protocol registers its own: a user changes them with the
-        // settings file, `ni settings set`, or `--set`, and the live holders below follow the values. Limits that are read when
+        // The limits of Core are settings, registered before any protocol registers its own: a user changes them with
+        // the
+        // settings file, `ni settings set`, or `--set`, and the live holders below follow the values. Limits that are
+        // read when
         // an owner is built (the reassembly limits: the stack starts the reassemblers and a connection resolves its
-        // configuration) are SessionReset; the others are read at every decision and are Immediate. A stored value that is not
+        // configuration) are SessionReset; the others are read at every decision and are Immediate. A stored value that
+        // is not
         // valid is reported by the settings manager as a load problem; the limit then keeps its default.
         SettingsRegistrar registrar = SettingsRegistrar;
         foreach (LimitDefinition definition in CoreLimits.All)
@@ -519,7 +549,8 @@ public sealed class StackBuilder : IStackBuilder
     public ReadOnlySettingsManagerView Settings => _SettingsManager.ReadOnly;
 
     /// <inheritdoc/>
-    /// <remarks>Always empty: diagnostics are produced by <see cref="Build"/> and live on the built <see cref="Stack"/>.</remarks>
+    /// <remarks>Always empty: diagnostics are produced by <see cref="Build"/> and live on the built
+    /// <see cref="Stack"/>.</remarks>
     public ReadOnlyMemory<BuildDiagnostic> BuildDiagnostics => ReadOnlyMemory<BuildDiagnostic>.Empty;
 
     #endregion
@@ -538,9 +569,12 @@ public sealed class StackBuilder : IStackBuilder
     private static bool _IsValidIndex(int idValue, int count) => (uint)idValue < (uint)count;
 
     /// <summary>
-    /// Throws when <paramref name="nextIndex"/> exceeds <see cref="ArrayIndexIdRange.MaxValue"/>. IDs are dense array indexes
-    /// of an entity list, so the number of entries is bounded by the largest array the runtime can allocate; the guard turns
-    /// that overflow into a clear error before an ID is issued. Constant by nature (a runtime fact, not a host setting).
+    /// Throws when <paramref name="nextIndex"/> exceeds <see cref="ArrayIndexIdRange.MaxValue"/>. IDs are dense array
+    /// indexes
+    /// of an entity list, so the number of entries is bounded by the largest array the runtime can allocate; the guard
+    /// turns
+    /// that overflow into a clear error before an ID is issued. Constant by nature (a runtime fact, not a host
+    /// setting).
     /// </summary>
     /// <param name="nextIndex">The index the next entry would receive; the current number of entries.</param>
     /// <param name="entityName">The kind of entity, named in the error message (for example "protocol").</param>
@@ -549,8 +583,10 @@ public sealed class StackBuilder : IStackBuilder
         ArrayIndexIdRange.ThrowIfInvalidNextIndex(nextIndex, entityName);
 
     /// <summary>
-    /// Refuses a registration after <see cref="Build"/>. The built stack shares the dispatch tables with this builder and copied
-    /// every other list, so a late registration would either mutate a table that parse threads read (a data race) or be ignored.
+    /// Refuses a registration after <see cref="Build"/>. The built stack shares the dispatch tables with this builder
+    /// and copied
+    /// every other list, so a late registration would either mutate a table that parse threads read (a data race) or be
+    /// ignored.
     /// The guard catches sequential misuse; the builder stays single-threaded by contract (see the type doc).
     /// </summary>
     /// <exception cref="InvalidOperationException"><see cref="Build"/> was already called.</exception>
@@ -566,7 +602,8 @@ public sealed class StackBuilder : IStackBuilder
     /// <summary>Refuses a protocol id that this builder did not issue.</summary>
     /// <param name="protocolId">The id a registration refers to.</param>
     /// <param name="what">The registration, as the start of the message (for example "Post-parser").</param>
-    /// <exception cref="NotFoundRegistrationException">The id is invalid or not registered with this builder.</exception>
+    /// <exception cref="NotFoundRegistrationException">The id is invalid or not registered with this
+    /// builder.</exception>
     private void _ThrowIfUnknownProtocol(ProtocolId protocolId, string what)
     {
         if (!_IsValidIndex(protocolId.Value, _Protocols.Count))
@@ -575,7 +612,8 @@ public sealed class StackBuilder : IStackBuilder
         }
     }
 
-    /// <summary>Throws <see cref="InvalidNameRegistrationException"/> when the name is not a valid dot-separated C-style identifier.</summary>
+    /// <summary>Throws <see cref="InvalidNameRegistrationException"/> when the name is not a valid dot-separated
+    /// C-style identifier.</summary>
     /// <param name="name">The protocol, field, group, or table name to check.</param>
     /// <exception cref="InvalidNameRegistrationException"><paramref name="name"/> is not a valid name.</exception>
     private static void _ValidateName(string name)
@@ -586,9 +624,11 @@ public sealed class StackBuilder : IStackBuilder
         }
     }
 
-    /// <summary>Throws <see cref="InvalidUiNameRegistrationException"/> when the UI name is empty or contains control characters.</summary>
+    /// <summary>Throws <see cref="InvalidUiNameRegistrationException"/> when the UI name is empty or contains control
+    /// characters.</summary>
     /// <param name="uiName">The display name to check.</param>
-    /// <exception cref="InvalidUiNameRegistrationException"><paramref name="uiName"/> is empty or has control characters.</exception>
+    /// <exception cref="InvalidUiNameRegistrationException"><paramref name="uiName"/> is empty or has control
+    /// characters.</exception>
     private static void _ValidateUiName(string uiName)
     {
         if (!NameValidation.IsValidUiName(uiName))
@@ -607,15 +647,18 @@ public sealed class StackBuilder : IStackBuilder
         _ThrowIfBuilt();
         ArgumentNullException.ThrowIfNull(protocol);
 
-        // Validate everything before touching any list, so a rejected registration leaves the builder unchanged. The ID is
+        // Validate everything before touching any list, so a rejected registration leaves the builder unchanged. The ID
+        // is
         // the dense list index, which is what lets the built Stack resolve it by array indexing.
         string name = protocol.Name;
         _ValidateName(name);
         _ValidateUiName(protocol.UiName);
 
         // One name, one registration: protocols, fields and aliases share one namespace for conflicts, and the first
-        // registration keeps the name. Rejected: three independent namespaces (the filter resolves protocol → field → alias, so
-        // the later of two holders silently lost or won depending on its kind). A field cannot be this protocol's own container
+        // registration keeps the name. Rejected: three independent namespaces (the filter resolves protocol → field →
+        // alias, so
+        // the later of two holders silently lost or won depending on its kind). A field cannot be this protocol's own
+        // container
         // yet, because a field needs the protocol id, so any field with this name belongs to someone else.
         if (_ProtocolNameMap.ContainsKey(name))
         {
@@ -642,7 +685,8 @@ public sealed class StackBuilder : IStackBuilder
         _ProtocolNameMap[name] = id;
         _ProtocolsSnapshot = null;
 
-        // Subscribers run after the state is committed, so they can already look the protocol up. An AggregateException from
+        // Subscribers run after the state is committed, so they can already look the protocol up. An AggregateException
+        // from
         // a subscriber leaves the protocol registered.
         _InvokeDeferredCallbacks(_DeferredProtocol, name, id, "Protocol");
 
@@ -656,8 +700,10 @@ public sealed class StackBuilder : IStackBuilder
         where TProtocol : IProtocol
     {
         // Both arguments are checked before the registration: a null callback found afterwards would leave the protocol
-        // registered although the call failed. The typed overload hands the concrete protocol instance back to the callback,
-        // so the caller needs no cast and (with a static lambda) no closure to register the protocol's fields and tables
+        // registered although the call failed. The typed overload hands the concrete protocol instance back to the
+        // callback,
+        // so the caller needs no cast and (with a static lambda) no closure to register the protocol's fields and
+        // tables
         // right after its ID exists.
         ArgumentNullException.ThrowIfNull(protocol);
         ArgumentNullException.ThrowIfNull(callback);
@@ -685,8 +731,10 @@ public sealed class StackBuilder : IStackBuilder
         _RegisterFieldCore(protocolId, name, uiName, fieldType, description, indexGroup: null);
 
     /// <summary>
-    /// Registers a field, with its index group when <paramref name="indexGroup"/> is given. Validates everything first, commits
-    /// the field together with its group, and only then runs the subscribers, so no subscriber sees a field without its group.
+    /// Registers a field, with its index group when <paramref name="indexGroup"/> is given. Validates everything first,
+    /// commits
+    /// the field together with its group, and only then runs the subscribers, so no subscriber sees a field without its
+    /// group.
     /// </summary>
     /// <param name="protocolId">The owning protocol, or <see cref="ProtocolId.Invalid"/> for "no owner".</param>
     /// <param name="name">The unique dotted field name.</param>
@@ -697,15 +745,18 @@ public sealed class StackBuilder : IStackBuilder
     /// <returns>The id of the new field.</returns>
     /// <exception cref="InvalidOperationException"><see cref="Build"/> was already called.</exception>
     /// <exception cref="NotFoundRegistrationException">The owning protocol is not registered.</exception>
-    /// <exception cref="DuplicateNameRegistrationException">The name is already taken in the shared namespace.</exception>
+    /// <exception cref="DuplicateNameRegistrationException">The name is already taken in the shared
+    /// namespace.</exception>
     private FieldId _RegisterFieldCore(
         ProtocolId protocolId, string name, string uiName, FieldType fieldType, string? description, string? indexGroup)
     {
         _ThrowIfBuilt();
 
-        // Field names share one namespace across all protocols (by convention prefixed with the protocol name, for example
+        // Field names share one namespace across all protocols (by convention prefixed with the protocol name, for
+        // example
         // "packet.error"), and the field ID is the dense list index. Validation comes first so a rejected registration
-        // changes nothing. The group name is validated here too, so a bad group name cannot leave behind a registered field
+        // changes nothing. The group name is validated here too, so a bad group name cannot leave behind a registered
+        // field
         // that has no group.
         _ValidateName(name);
         _ValidateUiName(uiName);
@@ -714,8 +765,10 @@ public sealed class StackBuilder : IStackBuilder
             _ValidateName(indexGroup);
         }
 
-        // The owning protocol must exist, or be the documented "no owner" sentinel ProtocolId.Invalid (IStackBuilder). Any other
-        // unknown ID (for example one that came from another builder) would be stored as it is and later break everything
+        // The owning protocol must exist, or be the documented "no owner" sentinel ProtocolId.Invalid (IStackBuilder).
+        // Any other
+        // unknown ID (for example one that came from another builder) would be stored as it is and later break
+        // everything
         // that resolves a field's protocol, such as the alias group membership check.
         if (protocolId != ProtocolId.Invalid && !_IsValidIndex(protocolId.Value, _Protocols.Count))
         {
@@ -733,15 +786,18 @@ public sealed class StackBuilder : IStackBuilder
             throw DuplicateNameRegistrationException.For(name, RegistrationHolderKind.FieldAliasGroup);
         }
 
-        // The container-field convention: a protocol's own field may carry the protocol's name (protocol "someip", field
-        // "someip"); the filter then resolves the name to the protocol, which is the intent. Any other owner would make the
+        // The container-field convention: a protocol's own field may carry the protocol's name (protocol "someip",
+        // field
+        // "someip"); the filter then resolves the name to the protocol, which is the intent. Any other owner would make
+        // the
         // field unreachable, so it is refused.
         if (_ProtocolNameMap.TryGetValue(name, out ProtocolId holder) && holder != protocolId)
         {
             throw DuplicateNameRegistrationException.For(name, RegistrationHolderKind.Protocol);
         }
 
-        // Commit. The group is resolved (or created) before the FieldInfo exists, so the stored info is complete from the start
+        // Commit. The group is resolved (or created) before the FieldInfo exists, so the stored info is complete from
+        // the start
         // and no subscriber below can observe a field without its group.
         _GuardIndexAllocation(_Fields.Count, "field");
         IndexGroupId? groupId = null;
@@ -756,7 +812,8 @@ public sealed class StackBuilder : IStackBuilder
         _FieldNameMap[name] = id;
         _FieldsSnapshot = null;
 
-        // Subscribers run after the state is committed; an AggregateException from a subscriber leaves the field registered.
+        // Subscribers run after the state is committed; an AggregateException from a subscriber leaves the field
+        // registered.
         _InvokeDeferredCallbacks(_DeferredField, name, id, "Field");
 
         return id;
@@ -771,7 +828,8 @@ public sealed class StackBuilder : IStackBuilder
         ProtocolId protocolId, string name, string? description, FieldId[] fieldIds)
     {
         _ThrowIfBuilt();
-        // An alias shares the conflict namespace of protocols and fields (see RegisterProtocol); protocol tables keep their own.
+        // An alias shares the conflict namespace of protocols and fields (see RegisterProtocol); protocol tables keep
+        // their own.
         _ValidateName(name);
         if (_FieldAliasGroupNameMap.ContainsKey(name))
         {
@@ -796,8 +854,10 @@ public sealed class StackBuilder : IStackBuilder
                 nameof(fieldIds));
         }
 
-        // Defensive copy: callers must not influence stored membership after registration. Members are validated while they
-        // are copied, and the alias group is added to the lists only after every member passed, so a rejected group leaves
+        // Defensive copy: callers must not influence stored membership after registration. Members are validated while
+        // they
+        // are copied, and the alias group is added to the lists only after every member passed, so a rejected group
+        // leaves
         // no partial registration.
         FieldId[] members = new FieldId[fieldIds.Length];
         for (int i = 0; i < fieldIds.Length; i++)
@@ -859,7 +919,8 @@ public sealed class StackBuilder : IStackBuilder
         string indexGroup,
         string? description = null)
     {
-        // Groups are created on first use and shared by name. Fields that always appear together are registered into one group
+        // Groups are created on first use and shared by name. Fields that always appear together are registered into
+        // one group
         // so that they share a single presence bitmap in the cross-packet index. The group is resolved inside the core
         // registration, before the subscribers of the field run.
         ArgumentNullException.ThrowIfNull(indexGroup);
@@ -901,7 +962,8 @@ public sealed class StackBuilder : IStackBuilder
             throw DuplicateNameRegistrationException.For(name);
         }
 
-        // The info list and the table list advance together, so one ID indexes both (Stack finds the table by array index).
+        // The info list and the table list advance together, so one ID indexes both (Stack finds the table by array
+        // index).
         _GuardIndexAllocation(_ProtocolTableInfos.Count, "protocol table");
         ProtocolTableId id = new(_ProtocolTableInfos.Count);
         ProtocolTableInfo info = new(id, name, uiName, keyType, description);
@@ -916,9 +978,12 @@ public sealed class StackBuilder : IStackBuilder
     }
 
     // The RegisterParserIn* members share one shape: an unknown table ID or name is a registration bug and throws
-    // NotFoundRegistrationException; the ByName variants resolve the name and delegate to the ID variant. The table itself
-    // rejects a key of the wrong type for U64, String, and Bytes tables (an InvalidOperationException from ProtocolTable)
-    // and ignores a protocol that is already registered under the same key. Several protocols under one key are allowed;
+    // NotFoundRegistrationException; the ByName variants resolve the name and delegate to the ID variant. The table
+    // itself
+    // rejects a key of the wrong type for U64, String, and Bytes tables (an InvalidOperationException from
+    // ProtocolTable)
+    // and ignores a protocol that is already registered under the same key. Several protocols under one key are
+    // allowed;
     // they are kept in registration order and the dispatcher treats such a key as ambiguous (packet.choice).
 
     /// <inheritdoc/>
@@ -1053,7 +1118,8 @@ public sealed class StackBuilder : IStackBuilder
         // Re-sort after every registration to keep the list in the order defined by
         // IStack.PostParsers (Priority asc, then Id asc as tie-breaker). Registration
         // lists are small so the O(n log n) cost per call is negligible. List<T>.Sort is not a stable sort, which is
-        // why the Id tie-breaker is part of the comparison: it makes the order total and therefore deterministic. The Id
+        // why the Id tie-breaker is part of the comparison: it makes the order total and therefore deterministic. The
+        // Id
         // is the registration number, not the list position, so it stays unique after the list is reordered.
         _PostParsers.Sort(static (a, b) =>
         {
@@ -1127,11 +1193,13 @@ public sealed class StackBuilder : IStackBuilder
 
     #region Deferred Registration
 
-    // The WhenXRegistered members let a protocol depend on an entity of another protocol without caring about registration
+    // The WhenXRegistered members let a protocol depend on an entity of another protocol without caring about
+    // registration
     // order. If the name is already registered the callback runs
     // right away; otherwise it is queued under the name and runs when the entity is registered (see
     // _InvokeDeferredCallbacks). A callback that is still queued at Build time is reported as a warning, not an error,
-    // because the other protocol may legitimately be absent. The name is validated so a typo with invalid characters fails
+    // because the other protocol may legitimately be absent. The name is validated so a typo with invalid characters
+    // fails
     // at once instead of silently never firing.
 
     /// <inheritdoc/>
@@ -1209,7 +1277,8 @@ public sealed class StackBuilder : IStackBuilder
         T id,
         string callbackKind)
     {
-        // Removing the entry first means each callback list fires at most once, and that a callback which subscribes to the
+        // Removing the entry first means each callback list fires at most once, and that a callback which subscribes to
+        // the
         // same name again (the name is now registered) is answered immediately by WhenXRegistered instead of being
         // appended to the list that is being iterated.
         if (!deferred.Remove(name, out List<Action<T>>? callbacks))
@@ -1252,7 +1321,8 @@ public sealed class StackBuilder : IStackBuilder
         ArgumentNullException.ThrowIfNull(config);
         _ThrowIfUnknownProtocol(protocolId, "Stream reassembly config");
 
-        // A PDU larger than the buffer can never complete: the buffer refuses its bytes first. Refuse the pair here, once.
+        // A PDU larger than the buffer can never complete: the buffer refuses its bytes first. Refuse the pair here,
+        // once.
         if (config.ProtocolBufferLimit is null && config.ProtocolPduLimit is null && config.WirePduMaximum is null
             && config.MaxBufferSize < config.MaxPduSize)
         {
@@ -1346,7 +1416,8 @@ public sealed class StackBuilder : IStackBuilder
     }
 
     /// <inheritdoc/>
-    public IEnumerable<KeyValuePair<BytesKey, ReadOnlyMemory<ProtocolId>>>? GetBytesTableEntries(ProtocolTableId tableId)
+    public IEnumerable<KeyValuePair<BytesKey, ReadOnlyMemory<ProtocolId>>>? GetBytesTableEntries(
+        ProtocolTableId tableId)
     {
         if (_IsValidIndex(tableId.Value, _ProtocolTables.Count))
         {
@@ -1376,7 +1447,8 @@ public sealed class StackBuilder : IStackBuilder
     }
 
     /// <inheritdoc/>
-    public bool TryMatchHeuristic(HeuristicProtocolTableId tableId, ReadOnlyMemory<byte> data, out ProtocolId protocolId)
+    public bool TryMatchHeuristic(HeuristicProtocolTableId tableId, ReadOnlyMemory<byte> data,
+        out ProtocolId protocolId)
     {
         if (_IsValidIndex(tableId.Value, _HeuristicTables.Count))
         {
@@ -1408,18 +1480,22 @@ public sealed class StackBuilder : IStackBuilder
     /// Call it once per builder. The returned stack shares the protocol instances, the (mutable) dispatch tables, the
     /// settings manager, and the frame interface registry with this builder, and a second call would run
     /// <see cref="IProtocol.OnStart(Stack)"/> again on the same protocol instances. Every registration member throws
-    /// <see cref="InvalidOperationException"/> after Build, because a late registration would mutate a dispatch table that
+    /// <see cref="InvalidOperationException"/> after Build, because a late registration would mutate a dispatch table
+    /// that
     /// parse threads read. A second call throws <see cref="InvalidOperationException"/> and starts nothing.
     /// </para>
     /// </summary>
     /// <returns>
-    /// The started stack. Startup failures and unresolved deferred callbacks are on <see cref="Stack.BuildDiagnostics"/>.
+    /// The started stack. Startup failures and unresolved deferred callbacks are on
+    /// <see cref="Stack.BuildDiagnostics"/>.
     /// </returns>
     /// <exception cref="InvalidOperationException">Build was already called on this builder.</exception>
     public Stack Build()
     {
-        // Refuse a second build before anything is touched: it would give two stacks that share the mutable dispatch tables and
-        // the protocol instances, and OnStart would run twice on the same instances. The mark is set before the work so that a
+        // Refuse a second build before anything is touched: it would give two stacks that share the mutable dispatch
+        // tables and
+        // the protocol instances, and OnStart would run twice on the same instances. The mark is set before the work so
+        // that a
         // build that fails midway cannot be repeated on a half-used builder either.
         if (_Built)
         {
@@ -1448,8 +1524,10 @@ public sealed class StackBuilder : IStackBuilder
             parseDelegates[i] = protocolInstances[i].Parse;
         }
 
-        // The arrays are fresh copies, but the table objects inside them are the builder's own (mutable) instances: every
-        // registration member refuses to run after Build (_ThrowIfBuilt), so nothing writes into them while the stack reads.
+        // The arrays are fresh copies, but the table objects inside them are the builder's own (mutable) instances:
+        // every
+        // registration member refuses to run after Build (_ThrowIfBuilt), so nothing writes into them while the stack
+        // reads.
         ProtocolTable[] tables = [.. _ProtocolTables];
         ProtocolTableInfo[] tableInfos = [.. _ProtocolTableInfos];
         HeuristicProtocolTable[] heuristicTables = [.. _HeuristicTables];
@@ -1457,7 +1535,8 @@ public sealed class StackBuilder : IStackBuilder
 
         // Sort post-parsers deterministically: ascending by Priority, then ascending by Id
         // (registration order) as a stable tie-breaker. Sorting at build time means zero
-        // overhead in the per-packet parse hot path. RegisterPostParser already keeps the list in this order, so this sort
+        // overhead in the per-packet parse hot path. RegisterPostParser already keeps the list in this order, so this
+        // sort
         // changes nothing today; it keeps the stack's order independent of how the list was filled.
         PostParserInfo[] postParsers = [.. _PostParsers];
         Array.Sort(postParsers, static (a, b) =>
@@ -1470,13 +1549,18 @@ public sealed class StackBuilder : IStackBuilder
 
         // Freeze name maps using FrozenDictionary: one-time build cost for faster lookups, and read-only data that any
         // number of threads can read without locking. Ordinal comparison matches the builder's maps and the name rules.
-        FrozenDictionary<string, ProtocolId> protocolNameMap = _ProtocolNameMap.ToFrozenDictionary(StringComparer.Ordinal);
+        FrozenDictionary<string, ProtocolId> protocolNameMap = _ProtocolNameMap.ToFrozenDictionary(StringComparer
+            .Ordinal);
         FrozenDictionary<string, FieldId> fieldNameMap = _FieldNameMap.ToFrozenDictionary(StringComparer.Ordinal);
-        FrozenDictionary<string, ProtocolTableId> tableNameMap = _ProtocolTableNameMap.ToFrozenDictionary(StringComparer.Ordinal);
-        FrozenDictionary<string, HeuristicProtocolTableId> heuristicTableNameMap = _HeuristicTableNameMap.ToFrozenDictionary(StringComparer.Ordinal);
-        FrozenDictionary<string, IndexGroupId> indexGroupNameMap = _IndexGroupMap.ToFrozenDictionary(StringComparer.Ordinal);
+        FrozenDictionary<string, ProtocolTableId> tableNameMap = _ProtocolTableNameMap.ToFrozenDictionary(StringComparer
+            .Ordinal);
+        FrozenDictionary<string, HeuristicProtocolTableId> heuristicTableNameMap = _HeuristicTableNameMap
+            .ToFrozenDictionary(StringComparer.Ordinal);
+        FrozenDictionary<string, IndexGroupId> indexGroupNameMap = _IndexGroupMap.ToFrozenDictionary(StringComparer
+            .Ordinal);
 
-        // Build index group info array sorted by ID for direct indexing. The map enumerates in no useful order, so each entry
+        // Build index group info array sorted by ID for direct indexing. The map enumerates in no useful order, so each
+        // entry
         // is placed at its own ID; IDs are dense (0 .. count - 1), so every slot is filled exactly once.
         IndexGroupInfo[] indexGroups = new IndexGroupInfo[_IndexGroupMap.Count];
         foreach (KeyValuePair<string, IndexGroupId> kvp in _IndexGroupMap)
@@ -1503,7 +1587,8 @@ public sealed class StackBuilder : IStackBuilder
                 0));
         }
 
-        // The stack exists before OnStart runs so that protocols can resolve IDs, tables, and settings in OnStart. Apart from
+        // The stack exists before OnStart runs so that protocols can resolve IDs, tables, and settings in OnStart.
+        // Apart from
         // those OnStart calls it is not shared yet, so the diagnostics can still be attached after the loop without
         // racing a reader.
         Stack stack = new(
@@ -1529,7 +1614,8 @@ public sealed class StackBuilder : IStackBuilder
         FrameInterfaceRegistry.CachedPayloadLimit = _Limits.MaxCachedPayload;
 
         // Start protocols in registration order. A failing OnStart (protocols may come from plugins) is recorded as a
-        // diagnostic and the build continues: one broken protocol must not take down the whole stack, and the host decides
+        // diagnostic and the build continues: one broken protocol must not take down the whole stack, and the host
+        // decides
         // from BuildDiagnostics whether the failure matters. The cost is that a started stack may have a protocol whose
         // OnStart did not complete.
         for (int i = 0; i < protocolInstances.Length; i++)
@@ -1556,7 +1642,8 @@ public sealed class StackBuilder : IStackBuilder
         return stack;
     }
 
-    /// <summary>Collects unresolved deferred callbacks as structured <see cref="BuildCallbackWarning"/> entries.</summary>
+    /// <summary>Collects unresolved deferred callbacks as structured <see cref="BuildCallbackWarning"/>
+    /// entries.</summary>
     /// <typeparam name="T">The id type the callbacks would have received.</typeparam>
     /// <param name="deferred">The callbacks that are still waiting, by name.</param>
     /// <param name="entityKind">The kind of entity named in each warning.</param>

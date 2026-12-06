@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -8,7 +9,8 @@ internal sealed class ValueCacheInternalsCoverageTests
     [Test]
     public async Task Series_NegativeObservedCount_ReturnsEmpty()
     {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);
+        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence,
+            chunkShift: 4);
         series.Record(0, 1, 1UL);
         bool got = series.TryGetValueChunk(0, -1, out ReadOnlySpan<ulong> span);
         int spanLength = got ? span.Length : 0;

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -45,7 +46,8 @@ internal sealed class DtlsProtocolTests
     private static byte[] _GenerateDtlsClientHello()
     {
         // Minimal DTLS Client Hello handshake body
-        // DTLS handshake header: type(1) + length(3) + message_seq(2) + fragment_offset(3) + fragment_length(3) = 12 bytes
+        // DTLS handshake header: type(1) + length(3) + message_seq(2) + fragment_offset(3) + fragment_length(3) = 12
+        // bytes
         byte[] hsBody = new byte[12];
         hsBody[0] = 1; // Client Hello
         hsBody[1] = 0;
@@ -257,7 +259,8 @@ internal sealed class DtlsProtocolTests
         {
             FieldId? ctField = stack.GetFieldId("dtls.record.content_type");
             await Assert.That(ctField).IsNotNull();
-            bool has = packet.TryGetFieldValue(ctField!.Value, out _, materialize: true); // materialize: true — need complete field tree for assertion
+            bool has = packet.TryGetFieldValue(ctField!.Value, out _,
+                materialize: true); // materialize: true — need complete field tree for assertion
             await Assert.That(has).IsFalse();
         }
     }

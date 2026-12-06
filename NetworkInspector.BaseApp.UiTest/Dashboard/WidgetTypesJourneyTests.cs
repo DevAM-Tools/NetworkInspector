@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 
@@ -23,7 +24,8 @@ public sealed class WidgetTypesJourneyTests : JourneyTest
         using JsonDocument created = await sample.PostCommandAsync("widget.create", "{\"type\":\"sample.counter\",\"state\":{\"value\":7}}");
         UiSample.ThrowUnlessOk(created);
         await Assertions.Expect(Page.Locator(".ni-dash-cols > .ni-widget")).ToHaveCountAsync(2);
-        IReadOnlyList<(long Id, string Type, double Share, string State)> read = await DashboardJourneys.ReadAsync(sample);
+        IReadOnlyList<(long Id, string Type, double Share, string State)> read = await DashboardJourneys.ReadAsync(
+            sample);
 
         // A third add is refused with the hit sentence of ui.widgets.
         await _AddCounterAsync(Page, "5");

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Headers;
 
@@ -39,7 +40,8 @@ internal readonly struct IPv6FragmentExtensionHeader
         get; init;
     }
 
-    /// <summary>Writes the 8 header bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
+    /// <summary>Writes the 8 header bytes in network order; <see langword="false"/> and 0 when the destination is
+    /// shorter.</summary>
     /// <remarks>
     /// Perf: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
     /// per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.

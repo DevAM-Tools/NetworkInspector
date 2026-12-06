@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -16,8 +17,12 @@ namespace NetworkInspector.Core;
 /// <para>
 /// Construction is constrained to valid values only — the constructor is private:
 /// <list type="bullet">
-/// <item><c>return consumed;</c> — Ok: implicit from <see cref="int"/> (consumed in <c>[0, int.MaxValue - 1]</c>)</item>
-/// <item><c>return ParseError.XXX(…);</c> — Error: implicit from <see cref="ParseError"/> (always TLS + error encoding)</item>
+/// <item>
+/// <c>return consumed;</c> — Ok: implicit from <see cref="int"/> (consumed in <c>[0, int.MaxValue - 1]</c>)
+/// </item>
+/// <item>
+/// <c>return ParseError.XXX(…);</c> — Error: implicit from <see cref="ParseError"/> (always TLS + error encoding)
+/// </item>
 /// <item><c>return ParseResult.NotDispatched;</c> — named miss: table present, no protocol for the key</item>
 /// <item><c>return existingResult;</c> — 4-byte copy for error propagation (TLS already set when Error)</item>
 /// </list>
@@ -70,7 +75,8 @@ public readonly struct ParseResult
     /// </summary>
     private const int _NotDispatchedEncodedValue = -2;
 
-    /// <summary>The tagged value; the only state, so a result is four bytes. See <see cref="_NotDispatchedEncodedValue"/>.</summary>
+    /// <summary>The tagged value; the only state, so a result is four bytes. See
+    /// <see cref="_NotDispatchedEncodedValue"/>.</summary>
     private readonly int _EncodedValue;
 
     /// <summary>
@@ -83,7 +89,8 @@ public readonly struct ParseResult
     private static readonly ParseError _UninitializedError =
         ParseError.InternalError("Uninitialized ParseResult (missing return statement or return default)");
 
-    /// <summary>Creates a result from an already encoded value; the public way in is the implicit operators and <see cref="NotDispatched"/>.</summary>
+    /// <summary>Creates a result from an already encoded value; the public way in is the implicit operators and
+    /// <see cref="NotDispatched"/>.</summary>
     /// <param name="encodedValue">The encoding described at <see cref="_NotDispatchedEncodedValue"/>.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ParseResult(int encodedValue)
@@ -139,8 +146,10 @@ public readonly struct ParseResult
     /// this result and may be returned directly when the method returns <see langword="true"/>
     /// (TLS slot is not read or overwritten).
     /// </summary>
-    /// <param name="propagate">Always <c>this</c>. Meaningful to return only when the method returns <see langword="true"/>.</param>
-    /// <returns><see langword="true"/> for Error (including uninitialized); <see langword="false"/> for Ok and <see cref="NotDispatched"/>.</returns>
+    /// <param name="propagate">Always <c>this</c>. Meaningful to return only when the method returns
+    /// <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> for Error (including uninitialized); <see langword="false"/> for Ok and
+    /// <see cref="NotDispatched"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryPropagateError(out ParseResult propagate)
     {
@@ -156,7 +165,8 @@ public readonly struct ParseResult
     /// <see cref="NotDispatched"/>.
     /// </summary>
     /// <param name="consumed">Consumed bytes on Ok; 0 on Error and <see cref="NotDispatched"/>.</param>
-    /// <returns><see langword="true"/> for Ok; <see langword="false"/> for Error and <see cref="NotDispatched"/>.</returns>
+    /// <returns><see langword="true"/> for Ok; <see langword="false"/> for Error and
+    /// <see cref="NotDispatched"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetConsumed(out int consumed)
     {
@@ -173,14 +183,17 @@ public readonly struct ParseResult
     /// <summary>
     /// Tries to get the error details. Returns <see langword="false"/> for Ok and for
     /// <see cref="NotDispatched"/>. Use this immediately when a caller must retain the error across another parse or
-    /// callback on the same thread, for example to finish emitting independent fields before propagating the original error.
+    /// callback on the same thread, for example to finish emitting independent fields before propagating the original
+    /// error.
     /// </summary>
     /// <param name="error">
-    /// The error of an Error result: the uninitialized-result error for encoding 0, otherwise the thread-local last error of the
+    /// The error of an Error result: the uninitialized-result error for encoding 0, otherwise the thread-local last
+    /// error of the
     /// calling thread (which must be the thread that produced the result). <c>default</c> when the method returns
     /// <see langword="false"/>.
     /// </param>
-    /// <returns><see langword="true"/> for Error; <see langword="false"/> for Ok and <see cref="NotDispatched"/>.</returns>
+    /// <returns><see langword="true"/> for Error; <see langword="false"/> for Ok and
+    /// <see cref="NotDispatched"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetError(out ParseError error)
     {
@@ -215,7 +228,8 @@ public readonly struct ParseResult
     /// </summary>
     /// <param name="consumed">The number of bytes the protocol consumed, in <c>[0, int.MaxValue - 1]</c>.</param>
     /// <returns>The Ok result that carries <paramref name="consumed"/>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="consumed"/> is negative or <see cref="int.MaxValue"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="consumed"/> is negative or
+    /// <see cref="int.MaxValue"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator ParseResult(int consumed)
     {
@@ -324,8 +338,10 @@ public readonly struct ParseResult<T>
     public bool IsSuccess { get; }
 
     /// <summary>Creates a parse result with the given value, error, and success state.</summary>
-    /// <param name="value">The success value; ignored by readers when <paramref name="isSuccess"/> is <see langword="false"/>.</param>
-    /// <param name="error">The error; ignored by readers when <paramref name="isSuccess"/> is <see langword="true"/>.</param>
+    /// <param name="value">The success value; ignored by readers when <paramref name="isSuccess"/> is
+    /// <see langword="false"/>.</param>
+    /// <param name="error">The error; ignored by readers when <paramref name="isSuccess"/> is
+    /// <see langword="true"/>.</param>
     /// <param name="isSuccess">Which of the two parts is meaningful.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ParseResult(T? value, ParseError error, bool isSuccess)
@@ -346,7 +362,8 @@ public readonly struct ParseResult<T>
         get => !IsSuccess;
     }
 
-    /// <summary>The success value. Throws if this is an error result; use <see cref="TryGetValue"/> to avoid the throw.</summary>
+    /// <summary>The success value. Throws if this is an error result; use <see cref="TryGetValue"/> to avoid the
+    /// throw.</summary>
     /// <exception cref="InvalidOperationException">This is an error result.</exception>
     public T Value
     {
@@ -355,14 +372,17 @@ public readonly struct ParseResult<T>
         {
             if (IsSuccess)
             {
-                return _Value!; // Invariant: a success result was built with a value; T? only adds the nullable annotation.
+                return
+                    // T? only adds the nullable annotation.
+                    _Value!; // Invariant: a success result was built with a value.
             }
 
             return ThrowHelpers.ThrowParseResultNoValue<T>();
         }
     }
 
-    /// <summary>The parse error. Throws if this is a success result; use <see cref="TryGetError"/> to avoid the throw.</summary>
+    /// <summary>The parse error. Throws if this is a success result; use <see cref="TryGetError"/> to avoid the
+    /// throw.</summary>
     /// <exception cref="InvalidOperationException">This is a success result.</exception>
     public ParseError Error
     {
@@ -389,7 +409,8 @@ public readonly struct ParseResult<T>
     }
 
     /// <summary>Tries to get the error.</summary>
-    /// <param name="error">The error when this is an error result; otherwise the default error value, which carries no information.</param>
+    /// <param name="error">The error when this is an error result; otherwise the default error value, which carries no
+    /// information.</param>
     /// <returns><see langword="true"/> when this is an error result.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetError(out ParseError error)

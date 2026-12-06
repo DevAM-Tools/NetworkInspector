@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -24,7 +25,8 @@ public sealed class UiStateFileTests
     /// <param name="json">The file content, or null for no file.</param>
     /// <param name="overrides">The run overrides.</param>
     /// <returns>The composition.</returns>
-    private static ValueTask<CoreComposition> _RestoreAsync(TempFolder folder, string? json, IReadOnlyList<RunOverride>? overrides = null)
+    private static ValueTask<CoreComposition> _RestoreAsync(TempFolder folder, string? json,
+        IReadOnlyList<RunOverride>? overrides = null)
     {
         if (json is not null)
         {
@@ -51,7 +53,8 @@ public sealed class UiStateFileTests
     [Test, Property("Card", "TEST-APP-UI-STATE-HOSTILE")]
     public async Task HostileFilesGiveDefaultsOrEntryDefaults()
     {
-        // Entry level: an unknown page, an unknown widget type, and a share of -1 each give one Warning and keep the rest.
+        // Entry level: an unknown page, an unknown widget type, and a share of -1 each give one Warning and keep the
+        // rest.
         using (TempFolder folder = new())
         {
             await using CoreComposition core = await _RestoreAsync(folder, """
@@ -105,7 +108,8 @@ public sealed class UiStateFileTests
 
         using TempFolder off = new();
         RunOverride[] unboundedLimit = [new RunOverride(BaseAppLimits.UiStateFileSize.Key, "off")];
-        await using CoreComposition unbounded = await _RestoreAsync(off, _ValidOfSize(5 * 1_024 * 1_024), unboundedLimit);
+        await using CoreComposition unbounded = await _RestoreAsync(off, _ValidOfSize(5 * 1_024 * 1_024),
+            unboundedLimit);
         await Assert.That(unbounded.Pages.OpenPage.Value.Id).IsEqualTo("jobs");
     }
 
@@ -121,9 +125,11 @@ public sealed class UiStateFileTests
                 {"widget":3,"type":"sample.clock","share":"abc","state":{"zone":"UTC"}}],"parts":{}}
                 """);
             IReadOnlyList<DashboardColumn> columns = core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns;
-            await Assert.That(columns.Select(static column => column.TypeId)).IsEquivalentTo(["sample.counter", "sample.clock"], CollectionOrdering.Matching);
+            await Assert.That(columns.Select(static column => column.TypeId)).IsEquivalentTo(["sample.counter", "sample.clock"],
+                CollectionOrdering.Matching);
             await Assert.That(columns[1].WidthShare).IsEqualTo(DashboardState.DefaultShare);
-            await Assert.That(SampleUi.UiWarnings(core).Any(static warning => warning.Text.StartsWith("Dashboard entry 2 ", StringComparison.Ordinal))).IsTrue();
+            await Assert.That(SampleUi.UiWarnings(core).Any(static warning => warning.Text.StartsWith("Dashboard entry 2 ",
+                StringComparison.Ordinal))).IsTrue();
         }
 
         using TempFolder cut = new();
@@ -238,7 +244,8 @@ public sealed class UiStateFileTests
         IReadOnlyList<DashboardColumn> columns = core.Parts.Runtime.Ui.Dashboard.Part.Value.Columns;
         string[] warnings = [.. SampleUi.UiWarnings(core).Select(static warning => warning.Text)];
 
-        await Assert.That(columns.Select(static column => column.Color)).IsEquivalentTo((int?[])[null, null, 1, 10, null, null, null, null],
+        await Assert.That(columns.Select(static column => column.Color)).IsEquivalentTo((int?[])[null, null, 1, 10,
+            null, null, null, null],
             CollectionOrdering.Matching);
         await Assert.That(warnings).IsEquivalentTo([
             "Widget 5: stored color 0 is not in the palette; shown without color.",
@@ -264,7 +271,8 @@ public sealed class UiStateFileTests
         }
 
         await using CoreComposition again = await new SampleUi().BuildAsync(folder.Path, StartMode.Web);
-        await Assert.That(again.Parts.Runtime.Ui.Dashboard.Part.Value.Columns.Select(static column => column.Color)).IsEquivalentTo((int?[])[3, null],
+        await Assert.That(again.Parts.Runtime.Ui.Dashboard.Part.Value.Columns.Select(static column => column.Color))
+            .IsEquivalentTo((int?[])[3, null],
             CollectionOrdering.Matching);
         await Assert.That(SampleUi.UiWarnings(again).Length).IsEqualTo(0);
     }
@@ -293,7 +301,8 @@ public sealed class UiStateFileTests
     [Test]
     public async Task BadDetailsShareEntriesGiveOneWarningEachAndTheDefault()
     {
-        // Out of range, not a number, and a key longer than 256: each left out with one Warning; the valid entries stay.
+        // Out of range, not a number, and a key longer than 256: each left out with one Warning; the valid entries
+        // stay.
         using TempFolder folder = new();
         string longKey = new('k', 257);
         await using CoreComposition core = await _RestoreAsync(folder, Invariant($$$"""
@@ -364,7 +373,8 @@ public sealed class UiStateFileTests
         _ = Directory.CreateDirectory(folder.Combine("ui-state.json"));
         core.Parts.Runtime.Ui.File.SaveNow();
         core.Parts.Runtime.Ui.File.SaveNow();
-        await Assert.That(SampleUi.UiWarnings(core).Count(static warning => warning.Text.StartsWith("The UI state cannot be saved", StringComparison.Ordinal)))
+        await Assert.That(SampleUi.UiWarnings(core).Count(static warning => warning.Text.StartsWith("The UI state cannot be saved", StringComparison
+            .Ordinal)))
             .IsEqualTo(1);
     }
 
@@ -378,12 +388,14 @@ public sealed class UiStateFileTests
             configure: builder => _ = builder.UiState.AddPart("sample.exploding", part, SampleUi.Owner));
         await TestComposition.AcceptAndLoadAsync(core);
 
-        // A part that fails while it is written: the save must report it instead of ending the process from the timer thread.
+        // A part that fails while it is written: the save must report it instead of ending the process from the timer
+        // thread.
         part.Explode = true;
         core.Parts.Runtime.Ui.File.SaveNow();
         core.Parts.Runtime.Ui.File.SaveNow();
 
-        await Assert.That(SampleUi.UiWarnings(core).Count(static warning => warning.Text.StartsWith("The UI state cannot be saved", StringComparison.Ordinal)))
+        await Assert.That(SampleUi.UiWarnings(core).Count(static warning => warning.Text.StartsWith("The UI state cannot be saved", StringComparison
+            .Ordinal)))
             .IsEqualTo(1);
         await Assert.That(Directory.GetFiles(folder.Path, "ui-state.json.*.tmp").Length).IsEqualTo(0);
     }
@@ -418,7 +430,8 @@ public sealed class UiStateFileTests
     #endregion
 }
 
-/// <summary>An application part whose value throws while it is written once <see cref="Explode"/> is set: a converter fault
+/// <summary>An application part whose value throws while it is written once <see cref="Explode"/> is set: a converter
+/// fault
 /// that only shows at save time, after the part was registered.</summary>
 public sealed class ExplodingPart
 {

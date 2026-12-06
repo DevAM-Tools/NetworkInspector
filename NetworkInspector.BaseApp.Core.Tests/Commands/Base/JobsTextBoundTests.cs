@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands.Base;
 
-/// <summary>The bound of job texts as agents read them: <c>jobs.list</c> and <c>jobs.read</c> answer a status text or a failure
-/// reason longer than <c>jobs.textLength</c> as its first characters and a mark, never half a character, and whole with the limit
+/// <summary>The bound of job texts as agents read them: <c>jobs.list</c> and <c>jobs.read</c> answer a status text or a
+/// failure
+/// reason longer than <c>jobs.textLength</c> as its first characters and a mark, never half a character, and whole with
+/// the limit
 /// off.</summary>
 /// <remarks>Host effect: Contained (in-process jobs and pipeline). The answers are read as the JSON an agent receives
-/// (<see cref="BaseJson.Options"/>), by their field names <c>status</c>, <c>statusShortened</c>, <c>failureReason</c>, and
+/// (<see cref="BaseJson.Options"/>), by their field names <c>status</c>, <c>statusShortened</c>, <c>failureReason</c>,
+/// and
 /// <c>failureReasonShortened</c>. Sync: docs/agents.md (the job answer fields).</remarks>
 internal sealed class JobsTextBoundTests
 {
@@ -25,7 +29,8 @@ internal sealed class JobsTextBoundTests
     private static string _Mark(long kept, long original) =>
         Invariant($"shortened · {DisplayFormat.Count(kept)} of {DisplayFormat.Count(original)} characters kept · jobs.textLength");
 
-    /// <summary>A job of the agent's view: one entry of <c>jobs.list</c> and the answer of <c>jobs.read</c> for the same id.</summary>
+    /// <summary>A job of the agent's view: one entry of <c>jobs.list</c> and the answer of <c>jobs.read</c> for the
+    /// same id.</summary>
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="id">The job id.</param>
     /// <returns>The two JSON objects.</returns>
@@ -34,14 +39,16 @@ internal sealed class JobsTextBoundTests
         CommandResult<ReadPage<JobItem>> list = await pipeline.Run(JobCommands.List, new());
         CommandResult<JobItem> read = await pipeline.Run(JobCommands.Read, new JobIdParameters(id));
         JobItem listed = list.Value!.Entries.Single(job => job.Id == id); // Non-null: the list read succeeds.
-        return (JsonSerializer.SerializeToElement(listed, BaseJson.Options), JsonSerializer.SerializeToElement(read.Value, BaseJson.Options));
+        return (JsonSerializer.SerializeToElement(listed, BaseJson.Options), JsonSerializer.SerializeToElement(read
+            .Value, BaseJson.Options));
     }
 
     /// <summary>A string field of an answer, or null when it is absent or null.</summary>
     /// <param name="item">The answer.</param>
     /// <param name="name">The field name.</param>
     /// <returns>The text.</returns>
-    private static string? _Field(JsonElement item, string name) => item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
+    private static string? _Field(JsonElement item, string name) => item.TryGetProperty(name, out JsonElement value)
+        && value.ValueKind == JsonValueKind.String
         ? value.GetString()
         : null;
 

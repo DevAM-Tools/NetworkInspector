@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.UserSettings;
 
@@ -18,7 +19,8 @@ public sealed class ProfileServiceTests
     /// <param name="folder">The settings root.</param>
     /// <returns>The names, sorted.</returns>
     private static string[] _Folders(string folder) =>
-        [.. Directory.GetDirectories(folder).Select(static path => Path.GetFileName(path)).Order(StringComparer.Ordinal)];
+        [.. Directory.GetDirectories(folder).Select(static path => Path.GetFileName(path)).Order(StringComparer
+            .Ordinal)];
 
     #endregion
 
@@ -179,7 +181,8 @@ public sealed class ProfileServiceTests
         using (TempFolder fresh = new())
         {
             await using CoreComposition core = await TestComposition.BuildAsync(fresh.Path);
-            await Assert.That(await File.ReadAllBytesAsync(Path.Combine(fresh.Path, ProfileService.ActiveFileName))).IsEquivalentTo("default"u8.ToArray());
+            await Assert.That(await File.ReadAllBytesAsync(Path.Combine(fresh.Path, ProfileService.ActiveFileName)))
+                .IsEquivalentTo("default"u8.ToArray());
         }
 
         // A file saved with a mark (a text editor) names the profile without a Warning.
@@ -212,7 +215,8 @@ public sealed class ProfileServiceTests
         await Assert.That(core.Profiles.TrySwitch("work", out _)).IsTrue();
         await Assert.That(changes.Single().DiscardedPendingKeys).IsEquivalentTo([BaseSettings.Scale]);
         await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Scale).PendingText).IsNull();
-        await Assert.That(await File.ReadAllTextAsync(Path.Combine(folder.Path, ProfileService.ActiveFileName))).IsEqualTo("work");
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(folder.Path, ProfileService.ActiveFileName)))
+            .IsEqualTo("work");
     }
 
     #endregion

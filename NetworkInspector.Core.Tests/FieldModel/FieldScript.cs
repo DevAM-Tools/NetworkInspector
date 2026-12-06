@@ -1,10 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests.FieldModel;
 
 #region Operation generation
 
-/// <summary>One write against the root (zero) or a previously created node, named by its unique numeric value.</summary>
+/// <summary>One write against the root (zero) or a previously created node, named by its unique numeric
+/// value.</summary>
 internal readonly record struct FieldScript(int Anchor, int Kind, int Slot, int Token)
 {
     /// <summary>Generates valid append, prepend, sibling and deferred writes against a deterministic tree.</summary>
@@ -39,7 +41,8 @@ internal readonly record struct FieldScript(int Anchor, int Kind, int Slot, int 
 
 #region Script replay protocol
 
-/// <summary>Replays writes through public writable cursors. Every node carries a unique token so a wrong link is observable.</summary>
+/// <summary>Replays writes through public writable cursors. Every node carries a unique token so a wrong link is
+/// observable.</summary>
 internal sealed class ScriptProtocol(FieldScript[] script) : IProtocol
 {
     /// <summary>Six ordinary fields and two deferred container fields.</summary>
@@ -71,7 +74,8 @@ internal sealed class ScriptProtocol(FieldScript[] script) : IProtocol
                 bool found = false;
                 foreach (MutField child in parentField.Descendants(materialize: false))
                 {
-                    if (Array.IndexOf(Ids, child.FieldId) >= 0 && child.Value.Data.TryGetAsU64(out ulong token) && token == (ulong)op.Anchor)
+                    if (Array.IndexOf(Ids, child.FieldId) >= 0 && child.Value.Data.TryGetAsU64(out ulong token) && token
+                        == (ulong)op.Anchor)
                     {
                         target = child;
                         found = true;

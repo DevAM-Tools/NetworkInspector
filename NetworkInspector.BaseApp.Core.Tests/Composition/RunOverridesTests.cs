@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
@@ -67,7 +68,8 @@ internal sealed class RunOverridesTests
         bool applied = overrides.TryApplyTo(manager, out _);
 
         await Assert.That(applied).IsTrue();
-        await Assert.That(overrides.Unapplied.Select(static item => item.Key).ToArray()).IsEquivalentTo(["nope.missing"], CollectionOrdering.Matching);
+        await Assert.That(overrides.Unapplied.Select(static item => item.Key).ToArray()).IsEquivalentTo(["nope.missing"],
+            CollectionOrdering.Matching);
         await Assert.That(overrides.IsSetForThisRun("nope.missing")).IsFalse();
     }
 
@@ -119,7 +121,8 @@ internal sealed class RunOverridesTests
         using SettingsManager manager = _Manager(folder);
         RunOverrides overrides = new([new RunOverride("test.flag", "false")])
         {
-            ExtraRule = static (string key, SettingValue _, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? problem) =>
+            ExtraRule = static (string key, SettingValue _, [System.Diagnostics.CodeAnalysis.NotNullWhen(
+                false)] out string? problem) =>
             {
                 problem = key + ": false is not allowed.";
                 return false;

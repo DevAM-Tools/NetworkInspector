@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Tests;
 
-/// <summary>The live holder of a limit: start value, changes, read-only, allocation-free reads, and concurrent readers.</summary>
+/// <summary>The live holder of a limit: start value, changes, read-only, allocation-free reads, and concurrent
+/// readers.</summary>
 internal sealed class LimitTests
 {
     private const long _KiB = 1L << 10;
@@ -85,7 +87,8 @@ internal sealed class LimitTests
     [Test]
     public async Task ANullDefinitionIsRefusedWithTheNullException()
     {
-        await Assert.That(() => new LimitWriter(null!)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => new LimitWriter(null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     [Test]
@@ -100,13 +103,16 @@ internal sealed class LimitTests
     public async Task TheReadSideOffersNoPublicConstructorAndNoPublicWayToChangeTheValue()
     {
         System.Reflection.BindingFlags declared =
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly;
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection
+                .BindingFlags.DeclaredOnly;
 
-        string[] publicMethods = [.. typeof(Limit).GetMethods(declared).Select(static method => method.Name).Order(StringComparer.Ordinal)];
+        string[] publicMethods = [.. typeof(Limit).GetMethods(declared).Select(static method => method.Name).Order(
+            StringComparer.Ordinal)];
         System.Reflection.PropertyInfo[] settable =
             [.. typeof(Limit).GetProperties(declared).Where(static property => property.GetSetMethod() is not null)];
 
-        await Assert.That(typeof(Limit).GetConstructors(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)).IsEmpty();
+        await Assert.That(typeof(Limit).GetConstructors(System.Reflection.BindingFlags.Public | System.Reflection
+            .BindingFlags.Instance)).IsEmpty();
         await Assert.That(publicMethods).IsEquivalentTo(["get_Ceiling", "get_Definition", "get_IsOff", "get_Value"]);
         await Assert.That(settable).IsEmpty();
     }
@@ -162,7 +168,8 @@ internal sealed class LimitTests
 
     /// <summary>Reads the ceiling a million times and returns the bytes this thread allocated while doing so.</summary>
     /// <param name="limit">The holder to read.</param>
-    /// <returns>The smallest number of allocated bytes of five rounds, so that a one-time JIT or tiering allocation does not count.</returns>
+    /// <returns>The smallest number of allocated bytes of five rounds, so that a one-time JIT or tiering allocation
+    /// does not count.</returns>
     private static long _AllocatedByAMillionReads(Limit limit)
     {
         long smallest = long.MaxValue;
@@ -232,7 +239,8 @@ internal sealed class LimitTests
                 long ceiling = limit.Limit.Ceiling;
                 long value = limit.Limit.Value.Value;
 
-                // Before the first write the holder shows the default; after it only A or B (the writer never writes anything else).
+                // Before the first write the holder shows the default; after it only A or B (the writer never writes
+                // anything else).
                 bool ceilingOk = ceiling is valueA or valueB || ceiling == definition.Default;
                 bool valueOk = value is valueA or valueB || value == definition.Default;
                 if (!ceilingOk || !valueOk)

@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>The clipboard is read only from a click on the paste button and only up to <c>ui.clipboardReadSize</c>; no command
-/// reads it. The browser's clipboard is the in-page stand-in (<see cref="PageClipboard"/>), so the person's clipboard stays untouched.</summary>
+/// <summary>The clipboard is read only from a click on the paste button and only up to <c>ui.clipboardReadSize</c>; no
+/// command
+/// reads it. The browser's clipboard is the in-page stand-in (<see cref="PageClipboard"/>), so the person's clipboard
+/// stays untouched.</summary>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class ClipboardJourneyTests : JourneyTest
 {
@@ -20,7 +23,8 @@ public sealed class ClipboardJourneyTests : JourneyTest
         await ListJourneys.OpenAsync(Page, sample);
         await PageClipboard.WriteAsync(Page, "secret text");
 
-        // A click() from a timer is not a user action: refused, nothing reaches the server. The listener must be attached first,
+        // A click() from a timer is not a user action: refused, nothing reaches the server. The listener must be
+        // attached first,
         // or the click does nothing and the refusal never shows.
         await Page.Locator("[data-test=paste][data-paste-ready=true]").WaitForAsync();
         _ = await Page.EvaluateAsync("() => setTimeout(() => document.querySelector('[data-test=paste]').click(), 10)");
@@ -86,8 +90,10 @@ public sealed class ClipboardJourneyTests : JourneyTest
     }
 
     /// <summary>
-    /// A second click while the first click's clipboard read still runs is ignored: one read, and the first paste arrives whole.
-    /// A second in-page stand-in (it replaces the frozen one of <see cref="PageClipboard"/>) holds its read open until the test
+    /// A second click while the first click's clipboard read still runs is ignored: one read, and the first paste
+    /// arrives whole.
+    /// A second in-page stand-in (it replaces the frozen one of <see cref="PageClipboard"/>) holds its read open until
+    /// the test
     /// releases it. Catches a button that claims itself only after the read
     /// (two reads overwrite each other's bytes, and the length check then refuses the first paste).
     /// </summary>
@@ -123,7 +129,8 @@ public sealed class ClipboardJourneyTests : JourneyTest
         await Assert.That(await Page.Locator("[data-test=paste-problem]").IsVisibleAsync()).IsFalse();
     }
 
-    /// <summary>Puts <paramref name="bytes"/> ASCII bytes on the clipboard, clicks Paste, and reads the pasted byte count.</summary>
+    /// <summary>Puts <paramref name="bytes"/> ASCII bytes on the clipboard, clicks Paste, and reads the pasted byte
+    /// count.</summary>
     /// <param name="page">The page.</param>
     /// <param name="bytes">The bytes.</param>
     /// <returns>The count the page shows.</returns>

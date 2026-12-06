@@ -1,10 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The filter bar without a browser: the filter state (empty, pressed values, mode and matcher), a chip press in a multiple
-/// and a single-choice facet, the state of a text and mode with its problem, the field's bound per mode, the mode names and words, the
-/// stored form and its restore filter (unknown facet, unknown value, mode, long text, long pattern, unreadable text), the check of the
+/// <summary>The filter bar without a browser: the filter state (empty, pressed values, mode and matcher), a chip press
+/// in a multiple
+/// and a single-choice facet, the state of a text and mode with its problem, the field's bound per mode, the mode names
+/// and words, the
+/// stored form and its restore filter (unknown facet, unknown value, mode, long text, long pattern, unreadable text),
+/// the check of the
 /// page's facets, and the chip cap (20, 21, equal counts, pressed choices beyond the cap). The static render is
 /// <see cref="NarrowBarRenderTests"/>.</summary>
 /// <remarks>Host effect: Contained (in-process values only).</remarks>
@@ -42,7 +46,8 @@ public sealed class NarrowBarTests
     /// <param name="state">The state.</param>
     /// <param name="facet">The facet id.</param>
     /// <returns>The values, sorted.</returns>
-    private static string[] _Pressed(NarrowState state, string facet) => state.Picked.TryGetValue(facet, out IReadOnlySet<string>? values)
+    private static string[] _Pressed(NarrowState state, string facet) => state.Picked.TryGetValue(facet,
+        out IReadOnlySet<string>? values)
         ? [.. values.Order(StringComparer.Ordinal)]
         : [];
 
@@ -91,9 +96,11 @@ public sealed class NarrowBarTests
     [Test]
     public async Task AStateRefusesNullParts()
     {
-        await Assert.That(static () => new NarrowState(null!, FrozenDictionary<string, IReadOnlySet<string>>.Empty, TextMatchMode.Contains, null))
+        await Assert.That(static () => new NarrowState(null!, FrozenDictionary<string, IReadOnlySet<string>>.Empty,
+            TextMatchMode.Contains, null))
             .Throws<ArgumentNullException>();
-        await Assert.That(static () => new NarrowState(string.Empty, null!, TextMatchMode.Contains, null)).Throws<ArgumentNullException>();
+        await Assert.That(static () => new NarrowState(string.Empty, null!, TextMatchMode.Contains, null))
+            .Throws<ArgumentNullException>();
         await Assert.That(static () => NarrowState.Empty.Has(null!, "x")).Throws<ArgumentNullException>();
         await Assert.That(static () => NarrowState.Empty.Has("type", null!)).Throws<ArgumentNullException>();
     }
@@ -104,10 +111,12 @@ public sealed class NarrowBarTests
         FrozenDictionary<string, IReadOnlySet<string>> none = FrozenDictionary<string, IReadOnlySet<string>>.Empty;
         TextMatcher disk = TestMatchers.Of("disk")!;
 
-        await Assert.That(() => new NarrowState("disk", none, (TextMatchMode)4, null)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new NarrowState("disk", none, (TextMatchMode)4, null))
+            .Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => new NarrowState("Disk", none, TextMatchMode.Contains, disk)).Throws<ArgumentException>();
         await Assert.That(() => new NarrowState("disk", none, TextMatchMode.StartsWith, disk)).Throws<ArgumentException>();
-        await Assert.That(() => new NarrowState(string.Empty, none, TextMatchMode.Contains, TestMatchers.Of("x"))).Throws<ArgumentException>();
+        await Assert.That(() => new NarrowState(string.Empty, none, TextMatchMode.Contains, TestMatchers.Of("x")))
+            .Throws<ArgumentException>();
         await Assert.That(new NarrowState("disk", none, TextMatchMode.Contains, disk).Matcher).IsSameReferenceAs(disk);
         await Assert.That(new NarrowState("disk", none, TextMatchMode.Contains, null).IsEmpty).IsFalse();
         await Assert.That(new NarrowState(string.Empty, none, TextMatchMode.Pattern, null).IsEmpty).IsTrue();
@@ -120,8 +129,10 @@ public sealed class NarrowBarTests
     [Test]
     public async Task TheStateOfATextBuildsItsMatcherOnceAndAnEmptyTextNone()
     {
-        NarrowState empty = NarrowBar.StateOf(string.Empty, NarrowState.Empty.Picked, TextMatchMode.Pattern, TestMatchers.PatternSize, out string? none);
-        NarrowState port = NarrowBar.StateOf("^port", NarrowState.Empty.Picked, TextMatchMode.Pattern, TestMatchers.PatternSize, out string? fine);
+        NarrowState empty = NarrowBar.StateOf(string.Empty, NarrowState.Empty.Picked, TextMatchMode.Pattern,
+            TestMatchers.PatternSize, out string? none);
+        NarrowState port = NarrowBar.StateOf("^port", NarrowState.Empty.Picked, TextMatchMode.Pattern, TestMatchers
+            .PatternSize, out string? fine);
 
         await Assert.That(empty.Matcher).IsNull();
         await Assert.That(none).IsNull();
@@ -135,11 +146,15 @@ public sealed class NarrowBarTests
     {
         string tooLong = new('a', 1_025);
 
-        NarrowState invalid = NarrowBar.StateOf("(", NarrowState.Empty.Picked, TextMatchMode.Pattern, TestMatchers.PatternSize, out string? parse);
-        NarrowState longPattern = NarrowBar.StateOf(tooLong, NarrowState.Empty.Picked, TextMatchMode.Pattern, TestMatchers.PatternSize, out string? hit);
-        NarrowState longText = NarrowBar.StateOf(new string('a', 1_001), NarrowState.Empty.Picked, TextMatchMode.Contains, TestMatchers.PatternSize,
+        NarrowState invalid = NarrowBar.StateOf("(", NarrowState.Empty.Picked, TextMatchMode.Pattern, TestMatchers
+            .PatternSize, out string? parse);
+        NarrowState longPattern = NarrowBar.StateOf(tooLong, NarrowState.Empty.Picked, TextMatchMode.Pattern,
+            TestMatchers.PatternSize, out string? hit);
+        NarrowState longText = NarrowBar.StateOf(new string('a', 1_001), NarrowState.Empty.Picked, TextMatchMode
+            .Contains, TestMatchers.PatternSize,
             out string? length);
-        _ = TextMatcher.TryCreate(tooLong, TextMatchMode.Pattern, TestMatchers.PatternSize, out _, out string? expectedHit);
+        _ = TextMatcher.TryCreate(tooLong, TextMatchMode.Pattern, TestMatchers.PatternSize, out _,
+            out string? expectedHit);
 
         await Assert.That(invalid.Matcher).IsNull();
         await Assert.That(invalid.Text).IsEqualTo("(");
@@ -155,9 +170,11 @@ public sealed class NarrowBarTests
     [Test]
     public async Task TheStateOfATextRefusesNullParts()
     {
-        await Assert.That(static () => NarrowBar.StateOf(null!, NarrowState.Empty.Picked, TextMatchMode.Contains, TestMatchers.PatternSize, out _))
+        await Assert.That(static () => NarrowBar.StateOf(null!, NarrowState.Empty.Picked, TextMatchMode.Contains,
+            TestMatchers.PatternSize, out _))
             .Throws<ArgumentNullException>();
-        await Assert.That(static () => NarrowBar.StateOf("a", NarrowState.Empty.Picked, TextMatchMode.Contains, null!, out _))
+        await Assert.That(static () => NarrowBar.StateOf("a", NarrowState.Empty.Picked, TextMatchMode.Contains, null!,
+            out _))
             .Throws<ArgumentNullException>();
     }
 
@@ -179,7 +196,8 @@ public sealed class NarrowBarTests
     [Test]
     public async Task EachModeHasItsAgentNameAndItsWordInBothLanguages()
     {
-        TextMatchMode[] modes = [TextMatchMode.Contains, TextMatchMode.StartsWith, TextMatchMode.EndsWith, TextMatchMode.Pattern];
+        TextMatchMode[] modes = [TextMatchMode.Contains, TextMatchMode.StartsWith, TextMatchMode.EndsWith, TextMatchMode
+            .Pattern];
         BaseTexts english = new();
         BaseTexts german = new BaseTextsGerman();
 
@@ -200,7 +218,8 @@ public sealed class NarrowBarTests
         await Assert.That(roundTrip).IsEquivalentTo(modes, CollectionOrdering.Matching);
         await Assert.That(NarrowBar.ModeWord(english, (TextMatchMode)9)).IsEqualTo("Contains");
         await Assert.That(static () => NarrowBar.ModeName((TextMatchMode)4)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(static () => NarrowBar.ModeWord(null!, TextMatchMode.Contains)).Throws<ArgumentNullException>();
+        await Assert.That(static () => NarrowBar.ModeWord(null!, TextMatchMode.Contains))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion
@@ -353,7 +372,8 @@ public sealed class NarrowBarTests
     [Arguments("{\"text\":\"5101\",\"match\":null}", TextMatchMode.Contains)]
     [Arguments("{\"text\":\"5101\",\"match\":\"regex\"}", TextMatchMode.Contains)]
     [Arguments("{\"text\":\"5101\",\"match\":\"\"}", TextMatchMode.Contains)]
-    public async Task TheStoredModeRestoresWithItsMatcherAndAnAbsentOrUnknownOneReadsAsContains(string json, TextMatchMode expected)
+    public async Task TheStoredModeRestoresWithItsMatcherAndAnAbsentOrUnknownOneReadsAsContains(string json,
+        TextMatchMode expected)
     {
         NarrowState restored = _Restore(json, _Both);
 
@@ -370,7 +390,8 @@ public sealed class NarrowBarTests
         string json = JsonSerializer.Serialize(new { text = longPattern, match = "pattern" });
 
         NarrowState tooLong = NarrowBar.Restore(json, _Both, TestMatchers.PatternSize, out string? hit);
-        NarrowState kept = NarrowBar.Restore(JsonSerializer.Serialize(new { text = withinLimit, match = "pattern" }), _Both, TestMatchers.PatternSize,
+        NarrowState kept = NarrowBar.Restore(JsonSerializer.Serialize(new { text = withinLimit, match = "pattern" }), _Both,
+            TestMatchers.PatternSize,
             out string? none);
         NarrowState invalid = NarrowBar.Restore("{\"text\":\"(\",\"match\":\"pattern\"}", _Both, TestMatchers.PatternSize, out string? parse);
 
@@ -411,7 +432,8 @@ public sealed class NarrowBarTests
     [Test]
     public async Task ARepeatedFacetIdIsRefused()
     {
-        ArgumentException? refused = await Assert.That(static () => NarrowBar.CheckFacets([_Types, _Types])).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(static () => NarrowBar.CheckFacets([_Types, _Types]))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).StartsWith("The narrow bar has the facet type twice.");
     }
@@ -421,7 +443,8 @@ public sealed class NarrowBarTests
     {
         NarrowFacet twice = new("type", "Type", [new NarrowChoice("error", "Error", 1), new NarrowChoice("error", "Fault", 2)]);
 
-        ArgumentException? refused = await Assert.That(() => NarrowBar.CheckFacets([twice])).Throws<ArgumentException>();
+        ArgumentException? refused = await Assert.That(() => NarrowBar.CheckFacets([twice]))
+            .Throws<ArgumentException>();
 
         await Assert.That(refused!.Message).StartsWith("The facet type has the choice error twice.");
     }
@@ -434,8 +457,10 @@ public sealed class NarrowBarTests
         await Assert.That(static () => NarrowBar.CheckFacets([null!])).Throws<ArgumentNullException>();
         await Assert.That(() => NarrowBar.CheckFacets([new NarrowFacet("", "Type", [ok])])).Throws<ArgumentException>();
         await Assert.That(() => NarrowBar.CheckFacets([new NarrowFacet("type", " ", [ok])])).Throws<ArgumentException>();
-        await Assert.That(static () => NarrowBar.CheckFacets([new NarrowFacet("type", "Type", null!)])).Throws<ArgumentNullException>();
-        await Assert.That(static () => NarrowBar.CheckFacets([new NarrowFacet("type", "Type", [null!])])).Throws<ArgumentNullException>();
+        await Assert.That(static () => NarrowBar.CheckFacets([new NarrowFacet("type", "Type", null!)]))
+            .Throws<ArgumentNullException>();
+        await Assert.That(static () => NarrowBar.CheckFacets([new NarrowFacet("type", "Type", [null!])]))
+            .Throws<ArgumentNullException>();
         await Assert.That(static () => NarrowBar.CheckFacets([new NarrowFacet("type", "Type", [new NarrowChoice("", "Error", 0)])]))
             .Throws<ArgumentException>();
         await Assert.That(static () => NarrowBar.CheckFacets([new NarrowFacet("type", "Type", [new NarrowChoice("error", "", 0)])]))
@@ -467,7 +492,8 @@ public sealed class NarrowBarTests
     {
         NarrowFacet colored = new("origin", "Origin", [new NarrowChoice("ui", "ui", 1, color)]);
 
-        ArgumentOutOfRangeException? refused = await Assert.That(() => NarrowBar.CheckFacets([colored])).Throws<ArgumentOutOfRangeException>();
+        ArgumentOutOfRangeException? refused = await Assert.That(() => NarrowBar.CheckFacets([colored]))
+            .Throws<ArgumentOutOfRangeException>();
 
         await Assert.That(refused!.Message).StartsWith("The color of the choice ui of the facet origin is no data palette color.");
     }
@@ -476,18 +502,21 @@ public sealed class NarrowBarTests
 
     #region Chip cap
 
-    /// <summary>A facet of <paramref name="count"/> choices <c>c0</c>, <c>c1</c>, … with the counts <paramref name="countOf"/> gives.</summary>
+    /// <summary>A facet of <paramref name="count"/> choices <c>c0</c>, <c>c1</c>, … with the counts
+    /// <paramref name="countOf"/> gives.</summary>
     /// <param name="count">How many choices.</param>
     /// <param name="countOf">The count of the choice at an index.</param>
     /// <returns>The facet (id <c>source</c>, single choice).</returns>
     private static NarrowFacet _Sources(int count, Func<int, long> countOf) => new("source", "Source",
-        [.. Enumerable.Range(0, count).Select(index => new NarrowChoice(Invariant($"c{index}"), Invariant($"C{index}"), countOf(index)))],
+        [.. Enumerable.Range(0, count).Select(index => new NarrowChoice(Invariant($"c{index}"), Invariant($"C{index}"),
+            countOf(index)))],
         Multiple: false);
 
     /// <summary>The values of shown choices, in their order.</summary>
     /// <param name="shown">The shown choices.</param>
     /// <returns>The values.</returns>
-    private static string[] _Values(IReadOnlyList<NarrowChoice> shown) => [.. shown.Select(static choice => choice.Value)];
+    private static string[] _Values(IReadOnlyList<NarrowChoice> shown) => [.. shown.Select(static choice => choice
+        .Value)];
 
     [Test]
     public async Task AFacetOfTwentyChoicesShowsItsOwnListAndNoMore()
@@ -509,7 +538,8 @@ public sealed class NarrowBarTests
 
         IReadOnlyList<NarrowChoice> shown = NarrowBar.ShownChoices(facet, NarrowState.Empty, out int more);
 
-        await Assert.That(_Values(shown)).IsEquivalentTo([.. Enumerable.Range(1, 20).Select(static index => Invariant($"c{index}"))],
+        await Assert.That(_Values(shown)).IsEquivalentTo([.. Enumerable.Range(1, 20).Select(static index => Invariant(
+            $"c{index}"))],
             CollectionOrdering.Matching);
         await Assert.That(more).IsEqualTo(1);
     }
@@ -534,7 +564,8 @@ public sealed class NarrowBarTests
 
         IReadOnlyList<NarrowChoice> shown = NarrowBar.ShownChoices(facet, _State("", ("source", ["c24"])), out int more);
 
-        await Assert.That(_Values(shown)).IsEquivalentTo([.. Enumerable.Range(0, 19).Select(static index => Invariant($"c{index}")), "c24"],
+        await Assert.That(_Values(shown)).IsEquivalentTo([.. Enumerable.Range(0, 19).Select(static index => Invariant(
+            $"c{index}")), "c24"],
             CollectionOrdering.Matching);
         await Assert.That(more).IsEqualTo(5);
     }
@@ -554,7 +585,8 @@ public sealed class NarrowBarTests
     [Test]
     public async Task TheShownChoicesRefuseANullFacetOrState()
     {
-        await Assert.That(static () => NarrowBar.ShownChoices(null!, NarrowState.Empty, out _)).Throws<ArgumentNullException>();
+        await Assert.That(static () => NarrowBar.ShownChoices(null!, NarrowState.Empty, out _))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => NarrowBar.ShownChoices(_Types, null!, out _)).Throws<ArgumentNullException>();
     }
 

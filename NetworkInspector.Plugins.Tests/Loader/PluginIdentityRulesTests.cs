@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The rules of a plugin's name, UI name, and description, the bounded echo of untrusted values, and the kind name grammar.</summary>
+/// <summary>The rules of a plugin's name, UI name, and description, the bounded echo of untrusted values, and the kind
+/// name grammar.</summary>
 internal sealed class PluginIdentityRulesTests
 {
     #region Helpers

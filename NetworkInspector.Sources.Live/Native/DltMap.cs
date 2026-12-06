@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Native;
 
 /// <summary>
-/// Translates operating-system <c>libpcap</c> <c>DLT_*</c> codes into platform-independent PCAPNG <see cref="LinkType"/>
+/// Translates operating-system <c>libpcap</c> <c>DLT_*</c> codes into platform-independent PCAPNG
+/// <see cref="LinkType"/>
 /// (<c>LINKTYPE_*</c>) values. Stateless and thread-safe.
 /// </summary>
 /// <remarks>
@@ -17,7 +19,8 @@ internal static class DltMap
 {
     #region Constants
 
-    /// <summary><c>DLT_RAW</c> on Linux, Windows (Npcap), macOS, and FreeBSD (maps to <c>LINKTYPE_RAW = 101</c>). Format fact.</summary>
+    /// <summary><c>DLT_RAW</c> on Linux, Windows (Npcap), macOS, and FreeBSD (maps to <c>LINKTYPE_RAW = 101</c>).
+    /// Format fact.</summary>
     private const int _DltRawStandard = 12;
 
     /// <summary><c>DLT_RAW</c> on OpenBSD (maps to <c>LINKTYPE_RAW = 101</c>). Format fact.</summary>
@@ -30,9 +33,11 @@ internal static class DltMap
     /// <summary>Translates a native <c>DLT_*</c> code into a <see cref="LinkType"/>.</summary>
     /// <param name="dlt">Raw value returned by <c>pcap_datalink</c>.</param>
     /// <param name="nativeMappedLinkType">
-    /// Value returned by <c>pcap_dlt_to_linktype(dlt)</c>, or <c>-1</c> when that symbol is unavailable or returned an error.
+    /// Value returned by <c>pcap_dlt_to_linktype(dlt)</c>, or <c>-1</c> when that symbol is unavailable or returned an
+    /// error.
     /// </param>
-    /// <returns>The platform-independent <see cref="LinkType"/> (falling back to <see cref="LinkType.Null"/> when negative).</returns>
+    /// <returns>The platform-independent <see cref="LinkType"/> (falling back to <see cref="LinkType.Null"/> when
+    /// negative).</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static LinkType ToLinkType(int dlt, int nativeMappedLinkType)
     {

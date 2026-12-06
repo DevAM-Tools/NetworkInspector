@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
@@ -11,8 +12,10 @@ internal sealed record ShellNotice(string Id, string Text, string? ActionLabel, 
 
 /// <summary>View details of one window that are never shared with other windows: the one open popover,
 /// the drawer, document visibility, notices, the open and the maximized details panels.</summary>
-/// <remarks>Registered scoped (one per circuit). Used on the circuit's dispatcher only; not thread-safe by design, except
-/// <see cref="Visible"/>, which a refresh timer reads from a pool thread (a volatile flag), and <see cref="BecameVisible"/>,
+/// <remarks>Registered scoped (one per circuit). Used on the circuit's dispatcher only; not thread-safe by design,
+/// except
+/// <see cref="Visible"/>, which a refresh timer reads from a pool thread (a volatile flag), and
+/// <see cref="BecameVisible"/>,
 /// whose add and remove are the compiler's thread-safe event accessors.</remarks>
 internal sealed class ShellSession
 {
@@ -25,10 +28,12 @@ internal sealed class ShellSession
     /// <summary>Whether the document is visible; read by refresh timers on pool threads.</summary>
     private volatile bool _Visible = true;
 
-    /// <summary>The page ids whose details panel is open in this window. A plain set: only the circuit's dispatcher touches it.</summary>
+    /// <summary>The page ids whose details panel is open in this window. A plain set: only the circuit's dispatcher
+    /// touches it.</summary>
     private readonly HashSet<string> _DetailsOpen = new(StringComparer.Ordinal);
 
-    /// <summary>The page ids whose details panel is maximized in this window. A plain set: only the circuit's dispatcher touches it.</summary>
+    /// <summary>The page ids whose details panel is maximized in this window. A plain set: only the circuit's
+    /// dispatcher touches it.</summary>
     private readonly HashSet<string> _DetailsMaximized = new(StringComparer.Ordinal);
 
     /// <summary>The id of the open popover, or null.</summary>
@@ -49,7 +54,8 @@ internal sealed class ShellSession
     /// <summary>Raised when the document became visible again; refresh coalescers signal on it.</summary>
     internal event Action? BecameVisible;
 
-    /// <summary>Opens <paramref name="id"/> and closes any other popover: one popover per window; the open one closes.</summary>
+    /// <summary>Opens <paramref name="id"/> and closes any other popover: one popover per window; the open one
+    /// closes.</summary>
     /// <param name="id">The popover id.</param>
     internal void TogglePopover(string id)
     {
@@ -130,11 +136,14 @@ internal sealed class ShellSession
         }
     }
 
-    /// <summary>Whether the details panel of a page is open in this window. The open state belongs to the window, as the selection
-    /// does: another window keeps its own, and a reload starts closed; only the panel's height share is shared (the UI state part
+    /// <summary>Whether the details panel of a page is open in this window. The open state belongs to the window, as
+    /// the selection
+    /// does: another window keeps its own, and a reload starts closed; only the panel's height share is shared (the UI
+    /// state part
     /// <c>ui.detailsShares</c>).</summary>
     /// <param name="page">The page id (ordinal).</param>
-    /// <returns><see langword="true"/> after <see cref="SetDetailsOpen"/> recorded the page as open; <see langword="false"/> for a
+    /// <returns><see langword="true"/> after <see cref="SetDetailsOpen"/> recorded the page as open;
+    /// <see langword="false"/> for a
     /// page never opened in this window.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="page"/> is null.</exception>
     /// <seealso cref="DetailsPanel{TItem}"/>
@@ -144,8 +153,10 @@ internal sealed class ShellSession
         return _DetailsOpen.Contains(page);
     }
 
-    /// <summary>Records whether the details panel of a page is open in this window; recording the state it has already changes
-    /// nothing. Raises no <see cref="Changed"/>: only the panel of that page reads the state, and it renders itself.</summary>
+    /// <summary>Records whether the details panel of a page is open in this window; recording the state it has already
+    /// changes
+    /// nothing. Raises no <see cref="Changed"/>: only the panel of that page reads the state, and it renders
+    /// itself.</summary>
     /// <param name="page">The page id (ordinal).</param>
     /// <param name="open">Whether the panel is open.</param>
     /// <exception cref="ArgumentNullException"><paramref name="page"/> is null.</exception>
@@ -162,12 +173,15 @@ internal sealed class ShellSession
         }
     }
 
-    /// <summary>Whether the details panel of a page is maximized in this window: it takes the whole list area while open. The state
-    /// belongs to the window and the page as the open state does, and it outlives a close: the next open of that page is maximized
+    /// <summary>Whether the details panel of a page is maximized in this window: it takes the whole list area while
+    /// open. The state
+    /// belongs to the window and the page as the open state does, and it outlives a close: the next open of that page
+    /// is maximized
     /// again. The panel keeps it over a reload in the tab's session storage and records it here again after the reload
     /// (<see cref="DetailsPanel{TItem}"/>).</summary>
     /// <param name="page">The page id (ordinal).</param>
-    /// <returns><see langword="true"/> after <see cref="SetDetailsMaximized"/> recorded the page as maximized; <see langword="false"/>
+    /// <returns><see langword="true"/> after <see cref="SetDetailsMaximized"/> recorded the page as maximized;
+    /// <see langword="false"/>
     /// for a page never maximized in this window.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="page"/> is null.</exception>
     /// <seealso cref="IsDetailsOpen"/>
@@ -177,8 +191,10 @@ internal sealed class ShellSession
         return _DetailsMaximized.Contains(page);
     }
 
-    /// <summary>Records whether the details panel of a page is maximized in this window; recording the state it has already changes
-    /// nothing. Raises no <see cref="Changed"/>: only the panel of that page reads the state, and it renders itself.</summary>
+    /// <summary>Records whether the details panel of a page is maximized in this window; recording the state it has
+    /// already changes
+    /// nothing. Raises no <see cref="Changed"/>: only the panel of that page reads the state, and it renders
+    /// itself.</summary>
     /// <param name="page">The page id (ordinal).</param>
     /// <param name="maximized">Whether the panel is maximized.</param>
     /// <exception cref="ArgumentNullException"><paramref name="page"/> is null.</exception>

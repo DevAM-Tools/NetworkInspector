@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Status;
 
-/// <summary>The status fields: names, concurrent use, and plugin fields that throw, hang, or belong to a disabled plugin.</summary>
+/// <summary>The status fields: names, concurrent use, and plugin fields that throw, hang, or belong to a disabled
+/// plugin.</summary>
 internal sealed class StatusRegistryTests
 {
     /// <summary>The fixture plugin.</summary>
@@ -80,7 +82,8 @@ internal sealed class StatusRegistryTests
         harness.Status.AddPluginField("plugin.hung", () => gate.Wait(_Wait), "Test Status", _Plugin);
         try
         {
-            IReadOnlyList<StatusField> fields = await harness.Status.ReadAsync(harness.Containment).AsTask().WaitAsync(_Wait);
+            IReadOnlyList<StatusField> fields = await harness.Status.ReadAsync(harness.Containment).AsTask().WaitAsync(
+                _Wait);
 
             await Assert.That(fields[0].Value!.Value.GetInt32()).IsEqualTo(42);
             await Assert.That(fields[1].Value).IsNull();
@@ -107,7 +110,8 @@ internal sealed class StatusRegistryTests
         try
         {
             _ = await harness.Status.ReadAsync(harness.Containment).AsTask().WaitAsync(_Wait);
-            IReadOnlyList<StatusField> second = await harness.Status.ReadAsync(harness.Containment).AsTask().WaitAsync(_Wait);
+            IReadOnlyList<StatusField> second = await harness.Status.ReadAsync(harness.Containment).AsTask().WaitAsync(
+                _Wait);
 
             await Assert.That(Volatile.Read(ref calls)).IsEqualTo(1);
             await Assert.That(second.Single().Problem).IsEqualTo("The status field plugin.hung is still running its previous read.");
@@ -130,10 +134,12 @@ internal sealed class StatusRegistryTests
         try
         {
             Stopwatch watch = Stopwatch.StartNew();
-            IReadOnlyList<StatusField> fields = await harness.Status.ReadAsync(harness.Containment).AsTask().WaitAsync(_Wait);
+            IReadOnlyList<StatusField> fields = await harness.Status.ReadAsync(harness.Containment).AsTask().WaitAsync(
+                _Wait);
             watch.Stop();
 
-            await Assert.That(fields.All(static field => field.Problem is not null && field.Problem.Contains("did not answer", StringComparison.Ordinal))).IsTrue();
+            await Assert.That(fields.All(static field => field.Problem is not null && field.Problem.Contains("did not answer",
+                StringComparison.Ordinal))).IsTrue();
             await Assert.That(watch.Elapsed).IsLessThan(TimeSpan.FromSeconds(1.9));
         }
         finally

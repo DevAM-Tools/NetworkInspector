@@ -1,14 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>Turns <c>--param name=value</c> texts into the JSON parameters of a command, by the types of its parameter schema.</summary>
+/// <summary>Turns <c>--param name=value</c> texts into the JSON parameters of a command, by the types of its parameter
+/// schema.</summary>
 /// <remarks>
-/// <c>integer</c> and <c>number</c> are written raw when the text is a valid JSON number, else as a string, so the pipeline names
-/// the parameter (<c>amount=x</c> → <c>"x"</c> → InvalidParameters naming amount); <c>boolean</c> raw for <c>true</c>/<c>false</c>,
-/// else a string; <c>array</c> from the text split at commas (each item by the item type, same rule); <c>object</c> raw when the
+/// <c>integer</c> and <c>number</c> are written raw when the text is a valid JSON number, else as a string, so the
+/// pipeline names
+/// the parameter (<c>amount=x</c> → <c>"x"</c> → InvalidParameters naming amount); <c>boolean</c> raw for
+/// <c>true</c>/<c>false</c>,
+/// else a string; <c>array</c> from the text split at commas (each item by the item type, same rule); <c>object</c> raw
+/// when the
 /// text parses as JSON, else a string; an unknown name or no type → a string (the strict reader refuses unknown names).
-/// Security: the value texts are untrusted; they are written through Utf8JsonWriter, so no text can change the shape around it.
+/// Security: the value texts are untrusted; they are written through Utf8JsonWriter, so no text can change the shape
+/// around it.
 /// Stateless; thread-safe.
 /// </remarks>
 internal static class ParameterText
@@ -22,7 +28,8 @@ internal static class ParameterText
         ArgumentNullException.ThrowIfNull(parametersSchemaJson);
         ArgumentNullException.ThrowIfNull(parameters);
         using JsonDocument schema = JsonDocument.Parse(parametersSchemaJson);
-        JsonElement properties = schema.RootElement.ValueKind == JsonValueKind.Object && schema.RootElement.TryGetProperty("properties", out JsonElement found)
+        JsonElement properties = schema.RootElement.ValueKind == JsonValueKind.Object && schema.RootElement
+            .TryGetProperty("properties", out JsonElement found)
             ? found
             : default;
         ArrayBufferWriter<byte> buffer = new(256);
@@ -32,7 +39,8 @@ internal static class ParameterText
             foreach ((string name, string text) in parameters)
             {
                 writer.WritePropertyName(name);
-                JsonElement property = properties.ValueKind == JsonValueKind.Object && properties.TryGetProperty(name, out JsonElement member)
+                JsonElement property = properties.ValueKind == JsonValueKind.Object && properties.TryGetProperty(name,
+                    out JsonElement member)
                     ? member
                     : default;
                 _WriteValue(writer, property, text);
@@ -80,7 +88,8 @@ internal static class ParameterText
         }
     }
 
-    /// <summary>The first non-null type of a schema: <c>"type":"integer"</c> or <c>"type":["integer","null"]</c>.</summary>
+    /// <summary>The first non-null type of a schema: <c>"type":"integer"</c> or
+    /// <c>"type":["integer","null"]</c>.</summary>
     /// <param name="schema">The schema.</param>
     /// <returns>The type word, or null.</returns>
     private static string? _TypeOf(JsonElement schema)
@@ -96,7 +105,8 @@ internal static class ParameterText
         }
 
         return type.ValueKind == JsonValueKind.Array
-            ? type.EnumerateArray().Select(static item => item.GetString()).FirstOrDefault(static item => item is not null and not "null")
+            ? type.EnumerateArray().Select(static item => item.GetString()).FirstOrDefault(static item =>
+                item is not null and not "null")
             : null;
     }
 

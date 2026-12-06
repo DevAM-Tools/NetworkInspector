@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings;
 
@@ -43,7 +44,8 @@ public enum SettingsLoadWarningKind
     InvalidGroupFileShape,
 
     /// <summary>
-    /// A group settings JSON file contains syntactically invalid JSON or repeats a property name; a file that nests deeper than
+    /// A group settings JSON file contains syntactically invalid JSON or repeats a property name; a file that nests
+    /// deeper than
     /// <see cref="SettingsLimitValues.MaxJsonDepth"/> is <see cref="JsonTooDeep"/>.
     /// The file is skipped entirely and no settings in that group are changed.
     /// </summary>
@@ -64,25 +66,29 @@ public enum SettingsLoadWarningKind
     ExternalConfigUnavailable,
 
     /// <summary>
-    /// A group settings file is larger than <see cref="SettingsLimitValues.MaxFileSize"/>. The message is the standard hit
+    /// A group settings file is larger than <see cref="SettingsLimitValues.MaxFileSize"/>. The message is the standard
+    /// hit
     /// sentence with the limit and its key. The file is skipped entirely and no settings in that group are changed.
     /// </summary>
     FileTooLarge,
 
     /// <summary>
-    /// A group settings file nests deeper than <see cref="SettingsLimitValues.MaxJsonDepth"/>. The message is the standard hit
+    /// A group settings file nests deeper than <see cref="SettingsLimitValues.MaxJsonDepth"/>. The message is the
+    /// standard hit
     /// sentence with the limit and its key. The file is skipped entirely and no settings in that group are changed.
     /// </summary>
     JsonTooDeep,
 
     /// <summary>
-    /// The settings folder holds more group files than <see cref="SettingsLimitValues.MaxGroupFiles"/>. The message is the standard
+    /// The settings folder holds more group files than <see cref="SettingsLimitValues.MaxGroupFiles"/>. The message is
+    /// the standard
     /// hit sentence with the limit and its key. The files after the limit are not read; the files before it are loaded.
     /// </summary>
     TooManyGroupFiles,
 
     /// <summary>
-    /// A key of a registered setting stands in the file of another group. The value is not applied (the order of the directory
+    /// A key of a registered setting stands in the file of another group. The value is not applied (the order of the
+    /// directory
     /// listing would decide which file wins); it stays with the file as an orphan, so a save keeps it.
     /// </summary>
     WrongGroupFile,

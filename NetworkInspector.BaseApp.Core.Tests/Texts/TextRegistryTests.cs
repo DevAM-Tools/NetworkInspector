@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
@@ -20,7 +21,8 @@ internal sealed class TextRegistryTests
     /// <summary>A hub that collects the registry's messages.</summary>
     /// <returns>The hub.</returns>
     private static MessageHub _Hub() =>
-        new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits
+            .MessagesTextSize), null);
 
     #endregion
 
@@ -118,7 +120,8 @@ internal sealed class TextRegistryTests
 
         texts.AddLanguage(new TextLanguage("pt-BR", "Português"));
 
-        await Assert.That(texts.Languages.Select(static language => language.Code).ToArray()).IsEquivalentTo(["en", "de", "pt-BR"],
+        await Assert.That(texts.Languages.Select(static language => language.Code).ToArray()).IsEquivalentTo(["en", "de",
+            "pt-BR"],
             CollectionOrdering.Matching);
         await Assert.That(() => texts.AddLanguage(new TextLanguage("de", "Deutsch"))).Throws<ArgumentException>();
         await Assert.That(() => texts.AddLanguage(new TextLanguage("DE", "Deutsch"))).Throws<ArgumentException>();

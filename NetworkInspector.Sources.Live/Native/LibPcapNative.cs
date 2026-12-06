@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Native;
 
@@ -17,7 +18,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
 {
     #region Constants and native structs
 
-    /// <summary>Fixed error buffer size required by <c>libpcap</c> (<c>PCAP_ERRBUF_SIZE = 256</c>). Format fact.</summary>
+    /// <summary>Fixed error buffer size required by <c>libpcap</c> (<c>PCAP_ERRBUF_SIZE = 256</c>). Format
+    /// fact.</summary>
     private const int _PcapErrBufSize = 256;
 
     /// <summary><c>PCAP_TSTAMP_PRECISION_NANO</c> constant from <c>pcap/pcap.h</c>. Format fact.</summary>
@@ -44,7 +46,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
     /// <summary>macOS/Darwin <c>AF_LINK</c> link-layer address family. Format fact.</summary>
     private const ushort _AfLinkMacOs = 18;
 
-    /// <summary>Process-wide lazy singleton; loads the host library only when live capture is actually requested.</summary>
+    /// <summary>Process-wide lazy singleton; loads the host library only when live capture is actually
+    /// requested.</summary>
     private static readonly Lazy<LibPcapNative> _Instance = new(static () => new LibPcapNative());
 
     /// <summary>Returns the lazy singleton native adapter.</summary>
@@ -72,7 +75,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
         public byte* DstAddr;
     }
 
-    /// <summary>Native <c>struct bpf_program</c> layout (<c>uint bf_len</c> + padding + <c>nint bf_insns</c>).</summary>
+    /// <summary>Native <c>struct bpf_program</c> layout (<c>uint bf_len</c> + padding +
+    /// <c>nint bf_insns</c>).</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeBpfProgram
     {
@@ -167,7 +171,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
         _Close = (delegate* unmanaged[Cdecl]<nint, void>)pClose;
         _GetErr = (delegate* unmanaged[Cdecl]<nint, byte*>)pGetErr;
 
-        // Optional symbols on older libpcap builds: absence simply falls back to microsecond timestamps and DltMap table.
+        // Optional symbols on older libpcap builds: absence simply falls back to microsecond timestamps and DltMap
+        // table.
         if (NativeLibrary.TryGetExport(libHandle, "pcap_set_tstamp_precision", out nint pNano))
         {
             _SetTstampPrecision = (delegate* unmanaged[Cdecl]<nint, int, int>)pNano;
@@ -348,7 +353,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
         : -1;
 
     /// <inheritdoc/>
-    public bool TryApplyFilter(nint handle, ReadOnlySpan<byte> filterUtf8NullTerminated, [NotNullWhen(false)] out string? errorMessage)
+    public bool TryApplyFilter(nint handle, ReadOnlySpan<byte> filterUtf8NullTerminated, [NotNullWhen(
+        false)] out string? errorMessage)
     {
         NativeBpfProgram program = default;
         bool compiled = false;
@@ -429,7 +435,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
     private static bool _TryResolveRequired(nint libHandle, string name, out nint address) =>
         NativeLibrary.TryGetExport(libHandle, name, out address);
 
-    /// <summary>Decodes a null-terminated unmanaged UTF-8 string, or returns <see langword="null"/> for null/empty pointers.</summary>
+    /// <summary>Decodes a null-terminated unmanaged UTF-8 string, or returns <see langword="null"/> for null/empty
+    /// pointers.</summary>
     private static string? _ReadNullTerminatedUtf8(byte* ptr)
     {
         if (ptr is null)
@@ -443,7 +450,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
             : text;
     }
 
-    /// <summary>Walks a native <c>pcap_addr_t</c> linked list extracting IPv4, IPv6, and 6-byte hardware addresses.</summary>
+    /// <summary>Walks a native <c>pcap_addr_t</c> linked list extracting IPv4, IPv6, and 6-byte hardware
+    /// addresses.</summary>
     private static List<NativePcapAddress> _ReadAddresses(NativePcapAddr* head)
     {
         List<NativePcapAddress> addresses = [];
@@ -466,7 +474,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
             // Security: Threat = truncated BSD/Darwin variable-length sockaddr or sockaddr_dl causing unmanaged
             // out-of-bounds reads past sa. Mitigation = validate sa_len (sa[0]) before slicing any family-specific
             // offset on macOS. Rejected alternative = trusting sdl_nlen/sdl_alen without checking sa_len.
-            // Residual risk = Windows/Linux sockaddr structs carry no sa_len byte and rely on kernel fixed struct sizes.
+            // Residual risk = Windows/Linux sockaddr structs carry no sa_len byte and rely on kernel fixed struct
+            // sizes.
             byte bsdLen = isMacOs
                 ? sa[0]
                 : (byte)0;
@@ -527,7 +536,8 @@ internal sealed unsafe class LibPcapNative : IPcapNative
     /// <summary>Extracts a 6-byte Ethernet MAC address from a bounded BSD/macOS <c>sockaddr_dl</c> buffer.</summary>
     /// <param name="sockaddrDl">Raw <c>sockaddr_dl</c> bytes starting at <c>sdl_len</c> (offset 0).</param>
     /// <param name="mac">6-byte hardware address when returning <see langword="true"/>.</param>
-    /// <returns><see langword="true"/> when <c>sdl_alen == 6</c> and both <c>sdl_len</c> and the buffer cover the address bytes.</returns>
+    /// <returns><see langword="true"/> when <c>sdl_alen == 6</c> and both <c>sdl_len</c> and the buffer cover the
+    /// address bytes.</returns>
     internal static bool TryExtractMacOsLinkMac(ReadOnlySpan<byte> sockaddrDl, [NotNullWhen(true)] out byte[]? mac)
     {
         mac = null;

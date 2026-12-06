@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -25,7 +26,8 @@ internal sealed class RunContainer : IContainer
     #region Configuration and state
 
     /// <summary>
-    /// The runs, sorted by <c>Start</c>; only the first <see cref="RunCount"/> entries are valid. <c>Length</c> is the run
+    /// The runs, sorted by <c>Start</c>; only the first <see cref="RunCount"/> entries are valid. <c>Length</c> is the
+    /// run
     /// length minus one (the end is inclusive), so a full 65 536-value run fits a <see cref="ushort"/>.
     /// </summary>
     private (ushort Start, ushort Length)[] _Runs;
@@ -40,8 +42,10 @@ internal sealed class RunContainer : IContainer
         RunCount = 0;
     }
 
-    /// <summary>Creates a run container that takes over existing runs (used by <see cref="Clone"/> and <see cref="FromContainer"/>).</summary>
-    /// <param name="runs">The backing array; sorted, non-overlapping, non-touching runs; ownership passes to the container.</param>
+    /// <summary>Creates a run container that takes over existing runs (used by <see cref="Clone"/> and
+    /// <see cref="FromContainer"/>).</summary>
+    /// <param name="runs">The backing array; sorted, non-overlapping, non-touching runs; ownership passes to the
+    /// container.</param>
     /// <param name="count">The number of valid entries at the start of <paramref name="runs"/>.</param>
     private RunContainer((ushort Start, ushort Length)[] runs, int count)
     {
@@ -142,7 +146,8 @@ internal sealed class RunContainer : IContainer
     #region Adding values
 
     /// <inheritdoc/>
-    /// <remarks>Mutates in place and always returns <see langword="this"/>; a run container never changes its type.</remarks>
+    /// <remarks>Mutates in place and always returns <see langword="this"/>; a run container never changes its
+    /// type.</remarks>
     public IContainer Add(ushort value)
     {
         // Duplicate add: nothing to change (callers rely on an unchanged cardinality to detect this).
@@ -200,7 +205,8 @@ internal sealed class RunContainer : IContainer
     /// starts at most one value after this run's end). Called after an add widened a run, to restore the invariant that
     /// runs never touch.
     /// </summary>
-    /// <param name="idx">The index of the run to merge with its successor; a value at or above <c>RunCount - 1</c> does nothing.</param>
+    /// <param name="idx">The index of the run to merge with its successor; a value at or above <c>RunCount - 1</c> does
+    /// nothing.</param>
     private void _TryMergeAt(int idx)
     {
         if (idx + 1 >= RunCount)
@@ -217,7 +223,8 @@ internal sealed class RunContainer : IContainer
         }
     }
 
-    /// <summary>Inserts a run at position <paramref name="idx"/>, shifting later runs up and growing the backing array when full.</summary>
+    /// <summary>Inserts a run at position <paramref name="idx"/>, shifting later runs up and growing the backing array
+    /// when full.</summary>
     /// <param name="idx">The insertion index, 0 to <c>RunCount</c>; <c>RunCount</c> appends without shifting.</param>
     /// <param name="start">The first value of the run; the caller keeps the runs sorted and non-touching.</param>
     /// <param name="length">The run length minus one (the end is inclusive).</param>
@@ -239,7 +246,8 @@ internal sealed class RunContainer : IContainer
         RunCount++;
     }
 
-    /// <summary>Removes the run at <paramref name="idx"/> by shifting later runs down. The backing array keeps its capacity.</summary>
+    /// <summary>Removes the run at <paramref name="idx"/> by shifting later runs down. The backing array keeps its
+    /// capacity.</summary>
     /// <param name="idx">The index of the run to remove, 0 to <c>RunCount - 1</c>.</param>
     private void _RemoveRunAt(int idx)
     {
@@ -258,7 +266,8 @@ internal sealed class RunContainer : IContainer
     /// <inheritdoc/>
     public IContainer And(IContainer other)
     {
-        // Pick the cheapest strategy per operand type: run-vs-run is O(runs) on the run lists, run-vs-array binary-searches
+        // Pick the cheapest strategy per operand type: run-vs-run is O(runs) on the run lists, run-vs-array
+        // binary-searches
         // each run's bounds in the array, run-vs-bitmap expands this side into a bitmap with word masks and uses the
         // bitmap AND. Only an unknown IContainer implementation takes the value-by-value fallback.
         if (other is RunContainer otherRun)
@@ -307,8 +316,10 @@ internal sealed class RunContainer : IContainer
     /// <returns>A new run container that holds the values present in both; empty when they share none.</returns>
     private RunContainer _AndRunContainer(RunContainer other)
     {
-        // Two-pointer sweep: intersect the current pair of runs, then advance the run that ends first (both when they end
-        // together). Ends are widened to int so start + length cannot wrap at 65535. Overlaps of non-adjacent input runs
+        // Two-pointer sweep: intersect the current pair of runs, then advance the run that ends first (both when they
+        // end
+        // together). Ends are widened to int so start + length cannot wrap at 65535. Overlaps of non-adjacent input
+        // runs
         // are themselves non-adjacent, so appending with _InsertRunAt keeps the "no touching runs" invariant.
         RunContainer result = new();
         int i = 0;
@@ -382,11 +393,13 @@ internal sealed class RunContainer : IContainer
     /// <inheritdoc/>
     public IContainer Or(IContainer other)
     {
-        // Convert to bitmap for large unions, add both sides. The sum of cardinalities is an upper bound of the union; above
+        // Convert to bitmap for large unions, add both sides. The sum of cardinalities is an upper bound of the union;
+        // above
         // ArrayContainer.MaxCapacity (4096) the result could not be a valid array container, so go through a bitmap.
         if (Cardinality + other.Cardinality > ArrayContainer.MaxCapacity)
         {
-            // Perf: set whole runs with word masks (at most 1 024 word stores per chunk) instead of one Add per value (up to
+            // Perf: set whole runs with word masks (at most 1 024 word stores per chunk) instead of one Add per value
+            // (up to
             // 65 536). Run with run stays in the word domain; FromPopcount then counts once and picks the result kind.
             BitmapContainer bitmap = new();
             SetRangesIn(bitmap.Bitmap);
@@ -396,7 +409,8 @@ internal sealed class RunContainer : IContainer
                 return BitmapContainer.FromPopcount(bitmap);
             }
 
-            // FromPopcount first: SetRangesIn does not maintain the cached cardinality that the receiver's Or relies on.
+            // FromPopcount first: SetRangesIn does not maintain the cached cardinality that the receiver's Or relies
+            // on.
             return BitmapContainer.FromPopcount(bitmap).Or(other);
         }
 
@@ -490,7 +504,8 @@ internal sealed class RunContainer : IContainer
     /// <inheritdoc/>
     public IContainer Xor(IContainer other)
     {
-        // Symmetric difference in the word domain: set this side's runs with word masks, then toggle (run operand) or let the
+        // Symmetric difference in the word domain: set this side's runs with word masks, then toggle (run operand) or
+        // let the
         // counted container do the XOR (array or bitmap operand). Perf: word masks instead of one Add per value.
         BitmapContainer bitmap = new();
         SetRangesIn(bitmap.Bitmap);
@@ -523,7 +538,8 @@ internal sealed class RunContainer : IContainer
     /// (must be sized <see cref="BitmapContainer.BitmapSize"/>). Used by
     /// <c>BitmapContainer.Or(RunContainer)</c> to avoid the value-by-value loop.
     /// </summary>
-    /// <param name="bitmap">The words to change; exactly <see cref="BitmapContainer.BitmapSize"/> entries; not range-checked.</param>
+    /// <param name="bitmap">The words to change; exactly <see cref="BitmapContainer.BitmapSize"/> entries; not
+    /// range-checked.</param>
     internal void SetRangesIn(ulong[] bitmap)
     {
         for (int i = 0; i < RunCount; i++)
@@ -537,7 +553,8 @@ internal sealed class RunContainer : IContainer
     /// Clears all bits covered by this container's runs in <paramref name="bitmap"/>.
     /// Used by <c>BitmapContainer.AndNot(RunContainer)</c>.
     /// </summary>
-    /// <param name="bitmap">The words to change; exactly <see cref="BitmapContainer.BitmapSize"/> entries; not range-checked.</param>
+    /// <param name="bitmap">The words to change; exactly <see cref="BitmapContainer.BitmapSize"/> entries; not
+    /// range-checked.</param>
     internal void ClearRangesIn(ulong[] bitmap)
     {
         for (int i = 0; i < RunCount; i++)
@@ -551,7 +568,8 @@ internal sealed class RunContainer : IContainer
     /// Toggles all bits covered by this container's runs in <paramref name="bitmap"/>.
     /// Used by <c>BitmapContainer.Xor(RunContainer)</c>.
     /// </summary>
-    /// <param name="bitmap">The words to change; exactly <see cref="BitmapContainer.BitmapSize"/> entries; not range-checked.</param>
+    /// <param name="bitmap">The words to change; exactly <see cref="BitmapContainer.BitmapSize"/> entries; not
+    /// range-checked.</param>
     internal void ToggleRangesIn(ulong[] bitmap)
     {
         for (int i = 0; i < RunCount; i++)
@@ -644,7 +662,8 @@ internal sealed class RunContainer : IContainer
 
     #region Rank and select
 
-    /// <summary>Counts the values of this container that are at most <paramref name="threshold"/>. O(runs), no allocation.</summary>
+    /// <summary>Counts the values of this container that are at most <paramref name="threshold"/>. O(runs), no
+    /// allocation.</summary>
     /// <param name="threshold">The largest value to count.</param>
     /// <returns>The number of contained values in <c>0..threshold</c>.</returns>
     internal int Rank(ushort threshold)
@@ -667,9 +686,11 @@ internal sealed class RunContainer : IContainer
         return count;
     }
 
-    /// <summary>Returns the value at position <paramref name="n"/> (0-based, ascending). O(runs), no allocation.</summary>
+    /// <summary>Returns the value at position <paramref name="n"/> (0-based, ascending). O(runs), no
+    /// allocation.</summary>
     /// <param name="n">The position; the caller guarantees <c>0 &lt;= n &lt; Cardinality</c>.</param>
-    /// <returns>The n-th smallest contained value; 0 when <paramref name="n"/> is out of range (the caller's check prevents it).</returns>
+    /// <returns>The n-th smallest contained value; 0 when <paramref name="n"/> is out of range (the caller's check
+    /// prevents it).</returns>
     internal ushort Select(int n)
     {
         int remaining = n;
@@ -703,7 +724,8 @@ internal sealed class RunContainer : IContainer
     internal static int SerializedSize(int runCount) => 2 + (4 * runCount);
 
     /// <summary>
-    /// Size in bytes used to decide whether the run form is smaller: arrays count a 2-byte header plus 2 bytes per value,
+    /// Size in bytes used to decide whether the run form is smaller: arrays count a 2-byte header plus 2 bytes per
+    /// value,
     /// bitmaps a fixed 8192 bytes, run containers <see cref="SerializedSize"/>. The conversion in
     /// <see cref="RoaringBitmap.RunOptimizeKeys"/> happens only when the run size is strictly smaller. This is a sizing
     /// heuristic for in-memory choice; nothing is serialized.

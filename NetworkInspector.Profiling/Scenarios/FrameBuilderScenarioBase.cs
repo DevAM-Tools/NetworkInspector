@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -19,10 +20,12 @@ namespace NetworkInspector.Profiling.Scenarios;
 /// </remarks>
 internal abstract class FrameBuilderScenarioBase : IProfilingScenario
 {
-    /// <summary>Pre-allocated payload buffer; sized to <see cref="PayloadSize"/> by <see cref="InitializeBuffers"/>.</summary>
+    /// <summary>Pre-allocated payload buffer; sized to <see cref="PayloadSize"/> by
+    /// <see cref="InitializeBuffers"/>.</summary>
     protected byte[] _Payload = [];
 
-    /// <summary>Output frame buffer; sized by the subclass in <see cref="IProfilingScenario.Setup"/> after the stack header size is known.</summary>
+    /// <summary>Output frame buffer; sized by the subclass in <see cref="IProfilingScenario.Setup"/> after the stack
+    /// header size is known.</summary>
     protected byte[] _Buffer = [];
 
     /// <summary>Payload size in bytes for each frame build.</summary>

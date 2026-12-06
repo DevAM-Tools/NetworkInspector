@@ -1,14 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using Texts = NetworkInspector.Exporters.Tests.Helpers.TextProbePacketFactory.Texts;
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
 /// <summary>
-/// Reads the custom texts of the probe fields (<see cref="TextProbePacketFactory"/>) back from the output of every packet exporter,
-/// so one assertion can compare what each format stored: a <see langword="null"/> text is what the format writes for "no
-/// dissector set one", the empty string is "set but empty". Each reader states the format's encoding itself (a NULL, a missing
-/// field, an absent-run entry, a missing key, an empty unquoted cell) and never shares code with the exporter, so a change of the
+/// Reads the custom texts of the probe fields (<see cref="TextProbePacketFactory"/>) back from the output of every
+/// packet exporter,
+/// so one assertion can compare what each format stored: a <see langword="null"/> text is what the format writes for
+/// "no
+/// dissector set one", the empty string is "set but empty". Each reader states the format's encoding itself (a NULL, a
+/// missing
+/// field, an absent-run entry, a missing key, an empty unquoted cell) and never shares code with the exporter, so a
+/// change of the
 /// writer fails a test instead of the reader following it.
 /// </summary>
 /// <remarks>Thread safety: stateless; every method works on its own file or text.</remarks>
@@ -17,8 +22,10 @@ internal static class TextPresenceReaders
     #region PBF field numbers
 
     /// <summary>
-    /// The PBF field numbers the readers of this class rely on, spelled as literals from the PBF README (§ Field record, § Columnar
-    /// layout, § Texts) and not taken from the exporter's constants class, so a changed or swapped constant in the exporter fails a
+    /// The PBF field numbers the readers of this class rely on, spelled as literals from the PBF README (§ Field
+    /// record, § Columnar
+    /// layout, § Texts) and not taken from the exporter's constants class, so a changed or swapped constant in the
+    /// exporter fails a
     /// test instead of the reader following it.
     /// </summary>
     /// <remarks>
@@ -27,7 +34,8 @@ internal static class TextPresenceReaders
     /// </remarks>
     internal static class PbfNumbers
     {
-        /// <summary>Packet field of a block payload, and the field records inside a packet (length-delimited).</summary>
+        /// <summary>Packet field of a block payload, and the field records inside a packet
+        /// (length-delimited).</summary>
         internal const int PacketField = 5;
 
         /// <summary>Frame bytes of a standard packet record (length-delimited).</summary>
@@ -39,7 +47,8 @@ internal static class TextPresenceReaders
         /// <summary>Custom representation inside a field record (present only for a set text).</summary>
         internal const int FieldValueText = 6;
 
-        /// <summary>Custom text inside a field record (present only for a set text; the text of a layer node is here too).</summary>
+        /// <summary>Custom text inside a field record (present only for a set text; the text of a layer node is here
+        /// too).</summary>
         internal const int FieldCustomText = 7;
 
         /// <summary>Same-as-previous flags of a field record.</summary>
@@ -86,7 +95,8 @@ internal static class TextPresenceReaders
 
     #region DuckDB and Parquet
 
-    /// <summary>Reads <c>custom_repr</c> and <c>custom_text</c> of every probe field table of a DuckDB export.</summary>
+    /// <summary>Reads <c>custom_repr</c> and <c>custom_text</c> of every probe field table of a DuckDB
+    /// export.</summary>
     /// <param name="path">The <c>.duckdb</c> file; the export must be finished.</param>
     /// <param name="factory">The factory that parsed the exported packet (names the field tables).</param>
     /// <returns>The texts per probe field name; a field with no row is absent from the map.</returns>
@@ -108,7 +118,8 @@ internal static class TextPresenceReaders
         return result;
     }
 
-    /// <summary>Reads the same texts from the per-field files of a Parquet dataset, through an in-memory DuckDB.</summary>
+    /// <summary>Reads the same texts from the per-field files of a Parquet dataset, through an in-memory
+    /// DuckDB.</summary>
     /// <param name="directory">The dataset directory; the export must be finished.</param>
     /// <param name="factory">The factory that parsed the exported packet (names the field files).</param>
     /// <returns>The texts per probe field name; a field with no file is absent from the map.</returns>
@@ -119,7 +130,8 @@ internal static class TextPresenceReaders
         Dictionary<string, Texts> result = [];
         foreach (string name in TextProbePacketFactory.FieldNames)
         {
-            string file = Path.Combine(directory, "fields", Invariant($"field_{factory.IdOf(name).Value.ToString(CultureInfo.InvariantCulture)}.parquet"));
+            string file = Path.Combine(directory, "fields", Invariant(
+                $"field_{factory.IdOf(name).Value.ToString(CultureInfo.InvariantCulture)}.parquet"));
             if (!File.Exists(file))
             {
                 continue;
@@ -135,11 +147,13 @@ internal static class TextPresenceReaders
         return result;
     }
 
-    /// <summary>Reads the same texts from the per-field entries of a Parquet dataset held in memory, without a database.</summary>
+    /// <summary>Reads the same texts from the per-field entries of a Parquet dataset held in memory, without a
+    /// database.</summary>
     /// <param name="target">The target after the export; the export must be finished.</param>
     /// <param name="factory">The factory that parsed the exported packet (names the field entries).</param>
     /// <returns>The texts per probe field name; a field with no entry is absent from the map.</returns>
-    internal static async Task<Dictionary<string, Texts>> ReadParquetAsync(MemoryExportTarget target, TextProbePacketFactory factory)
+    internal static async Task<Dictionary<string, Texts>> ReadParquetAsync(MemoryExportTarget target,
+        TextProbePacketFactory factory)
     {
         Dictionary<string, Texts> result = [];
         foreach (string name in TextProbePacketFactory.FieldNames)
@@ -150,7 +164,8 @@ internal static class TextPresenceReaders
                 continue;
             }
 
-            // The first row decides, as the first row of the file; an entry without a row has no texts. A NULL is an absent text.
+            // The first row decides, as the first row of the file; an entry without a row has no texts. A NULL is an
+            // absent text.
             byte[] file = target.Bytes(entry);
             string?[] representations = await ParquetReads.TextsAsync(file, "custom_repr");
             string?[] texts = await ParquetReads.TextsAsync(file, "custom_text");
@@ -186,7 +201,8 @@ internal static class TextPresenceReaders
         return new Texts(representation, text);
     }
 
-    /// <summary>The custom text of a topology row (a node without a value); <see langword="null"/> when NULL or no such node.</summary>
+    /// <summary>The custom text of a topology row (a node without a value); <see langword="null"/> when NULL or no such
+    /// node.</summary>
     /// <param name="path">The <c>.duckdb</c> file.</param>
     /// <param name="fieldId">The field id of the node.</param>
     /// <returns>The text, or <see langword="null"/>.</returns>
@@ -224,14 +240,17 @@ internal static class TextPresenceReaders
 
     #region Topology texts
 
-    /// <summary>One topology row as an export stored it: the node, its field, its parent, and the display line of a node without a value.</summary>
+    /// <summary>One topology row as an export stored it: the node, its field, its parent, and the display line of a
+    /// node without a value.</summary>
     /// <param name="NodeId">The depth-first node id, unique within its packet.</param>
     /// <param name="FieldId">The field id of the node.</param>
     /// <param name="ParentNodeId">The node id of the parent, -1 for a top-level node.</param>
-    /// <param name="Text">The stored text; <see langword="null"/> for an absent text (a value node, or a dissector that set none).</param>
+    /// <param name="Text">The stored text; <see langword="null"/> for an absent text (a value node, or a dissector that
+    /// set none).</param>
     internal readonly record struct TopologyRow(int NodeId, int FieldId, int ParentNodeId, string? Text);
 
-    /// <summary>Reads the topology rows (with the text column) of a DuckDB export in node order of its packets.</summary>
+    /// <summary>Reads the topology rows (with the text column) of a DuckDB export in node order of its
+    /// packets.</summary>
     /// <param name="path">The <c>.duckdb</c> file; the export must be finished.</param>
     /// <returns>The rows.</returns>
     internal static List<TopologyRow> ReadDuckDbTopology(string path)
@@ -241,7 +260,8 @@ internal static class TextPresenceReaders
         return _ReadTopologyRows(connection, "SELECT node_id, field_id, parent_node_id, custom_text FROM topology ORDER BY packet_id, node_id");
     }
 
-    /// <summary>Reads the rows of <c>topology.parquet</c> (with the <c>custom_text</c> column) in node order, through an in-memory DuckDB.</summary>
+    /// <summary>Reads the rows of <c>topology.parquet</c> (with the <c>custom_text</c> column) in node order, through
+    /// an in-memory DuckDB.</summary>
     /// <param name="directory">The dataset directory; the export must be finished.</param>
     /// <returns>The rows.</returns>
     internal static List<TopologyRow> ReadParquetTopology(string directory)
@@ -254,7 +274,8 @@ internal static class TextPresenceReaders
             Invariant($"SELECT node_id, field_id, parent_node_id, custom_text FROM read_parquet('{file}') ORDER BY packet_id, node_id"));
     }
 
-    /// <summary>Reads the rows of <c>topology.parquet</c> held in memory (with the <c>custom_text</c> column) in node order, without a database.</summary>
+    /// <summary>Reads the rows of <c>topology.parquet</c> held in memory (with the <c>custom_text</c> column) in node
+    /// order, without a database.</summary>
     /// <param name="target">The target after the export; the export must be finished.</param>
     /// <returns>The rows ordered by packet id, then node id.</returns>
     internal static async Task<List<TopologyRow>> ReadParquetTopologyAsync(MemoryExportTarget target)
@@ -290,9 +311,11 @@ internal static class TextPresenceReaders
         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) > 0;
     }
 
-    /// <summary>Runs a topology query of four columns (node, field, parent, text) and returns its rows in result order.</summary>
+    /// <summary>Runs a topology query of four columns (node, field, parent, text) and returns its rows in result
+    /// order.</summary>
     /// <param name="connection">The open connection to query.</param>
-    /// <param name="sql">The query; it selects the node id, the field id, the parent node id, and the text, in that order.</param>
+    /// <param name="sql">The query; it selects the node id, the field id, the parent node id, and the text, in that
+    /// order.</param>
     /// <returns>The rows in result order.</returns>
     private static List<TopologyRow> _ReadTopologyRows(DuckDBConnection connection, string sql)
     {
@@ -315,9 +338,12 @@ internal static class TextPresenceReaders
     }
 
     /// <summary>
-    /// Reads the topology message (field 14) of every columnar block of an uncompressed PBF file: node ids (field 2), field ids
-    /// (field 3), and parents (field 4, zigzag), one entry per row, and the presence-encoded text column (field 5): a present entry
-    /// (also an empty one) is a text, an absent-run entry is that many rows without a text, and a missing column is every row absent.
+    /// Reads the topology message (field 14) of every columnar block of an uncompressed PBF file: node ids (field 2),
+    /// field ids
+    /// (field 3), and parents (field 4, zigzag), one entry per row, and the presence-encoded text column (field 5): a
+    /// present entry
+    /// (also an empty one) is a text, an absent-run entry is that many rows without a text, and a missing column is
+    /// every row absent.
     /// </summary>
     /// <param name="file">The bytes of the PBF file written without compression, columnar layout.</param>
     /// <returns>The rows in file order.</returns>
@@ -332,8 +358,10 @@ internal static class TextPresenceReaders
             {
                 List<PbfField> topology = PbfFileScanner.Fields(topologyField.Payload!);
                 List<PbfField> nodes = [.. topology.Where(static field => field.Number == PbfNumbers.TopologyNodeIds)];
-                List<PbfField> fieldIds = [.. topology.Where(static field => field.Number == PbfNumbers.TopologyFieldIds)];
-                List<PbfField> parents = [.. topology.Where(static field => field.Number == PbfNumbers.TopologyParentNodeIds)];
+                List<PbfField> fieldIds = [.. topology.Where(static field => field.Number == PbfNumbers
+                    .TopologyFieldIds)];
+                List<PbfField> parents = [.. topology.Where(static field => field.Number == PbfNumbers
+                    .TopologyParentNodeIds)];
                 string?[] texts = _TextColumn(topology, PbfNumbers.TopologyCustomTexts, nodes.Count);
                 if (fieldIds.Count != nodes.Count || parents.Count != nodes.Count || texts.Length != nodes.Count)
                 {
@@ -345,7 +373,8 @@ internal static class TextPresenceReaders
                 for (int i = 0; i < nodes.Count; i++)
                 {
                     long parent = checked((long)(parents[i].Varint >> 1)) ^ -checked((long)(parents[i].Varint & 1));
-                    rows.Add(new TopologyRow(checked((int)nodes[i].Varint), checked((int)fieldIds[i].Varint), checked((int)parent), texts[i]));
+                    rows.Add(new TopologyRow(checked((int)nodes[i].Varint), checked((int)fieldIds[i].Varint),
+                        checked((int)parent), texts[i]));
                 }
             }
         }
@@ -383,12 +412,14 @@ internal static class TextPresenceReaders
         return result;
     }
 
-    /// <summary>Collects the field records of a packet or a field message (children included) into <paramref name="result"/>.</summary>
+    /// <summary>Collects the field records of a packet or a field message (children included) into
+    /// <paramref name="result"/>.</summary>
     /// <param name="fields">The fields of a packet message or a field message.</param>
     /// <param name="factory">The factory that names the field ids.</param>
     /// <param name="result">The map to fill; the first record of a field wins.</param>
     /// <param name="packetLevel">
-    /// Whether <paramref name="fields"/> are the fields of a packet message (its field records are field 5) or of a field message
+    /// Whether <paramref name="fields"/> are the fields of a packet message (its field records are field 5) or of a
+    /// field message
     /// (its children are field 9; its field 5 is the value, which is no record).
     /// </param>
     private static void _CollectStandardFields(
@@ -418,10 +449,12 @@ internal static class TextPresenceReaders
         }
     }
 
-    /// <summary>The string of the first field with a number, or <see langword="null"/> when the message has none.</summary>
+    /// <summary>The string of the first field with a number, or <see langword="null"/> when the message has
+    /// none.</summary>
     /// <param name="fields">The fields of one message.</param>
     /// <param name="number">The field number.</param>
-    /// <returns>The decoded UTF-8 text (empty for a zero-length field), or <see langword="null"/> when absent.</returns>
+    /// <returns>The decoded UTF-8 text (empty for a zero-length field), or <see langword="null"/> when
+    /// absent.</returns>
     private static string? _StringField(List<PbfField> fields, int number)
     {
         foreach (PbfField field in fields)
@@ -436,13 +469,15 @@ internal static class TextPresenceReaders
     }
 
     /// <summary>
-    /// Reads the texts of the probe fields from an uncompressed PBF file in the columnar layout: the representation and text columns
+    /// Reads the texts of the probe fields from an uncompressed PBF file in the columnar layout: the representation and
+    /// text columns
     /// of every field column, decoded row by row.
     /// </summary>
     /// <param name="file">The bytes of the PBF file.</param>
     /// <param name="factory">The factory that parsed the exported packet (names the field ids).</param>
     /// <returns>
-    /// The texts of the first row per probe field name; a missing text column is the absent text of every row, an absent-run entry
+    /// The texts of the first row per probe field name; a missing text column is the absent text of every row, an
+    /// absent-run entry
     /// an absent row, a present entry (also an empty one) a present text.
     /// </returns>
     internal static Dictionary<string, Texts> ReadPbfColumnar(byte[] file, TextProbePacketFactory factory)
@@ -477,7 +512,8 @@ internal static class TextPresenceReaders
         return result;
     }
 
-    /// <summary>The decoded rows of a text column of a field column; a missing column is <paramref name="rows"/> absent rows.</summary>
+    /// <summary>The decoded rows of a text column of a field column; a missing column is <paramref name="rows"/> absent
+    /// rows.</summary>
     /// <param name="column">The fields of one field column message.</param>
     /// <param name="number">The field number of the text column.</param>
     /// <param name="rows">The number of rows of the field column.</param>
@@ -495,7 +531,8 @@ internal static class TextPresenceReaders
         return new string?[rows];
     }
 
-    /// <summary>Whether a field column message of the file holds a column with the given number for any probe field.</summary>
+    /// <summary>Whether a field column message of the file holds a column with the given number for any probe
+    /// field.</summary>
     /// <param name="file">The bytes of the PBF file (columnar layout).</param>
     /// <param name="number">The column number, for example <see cref="PbfNumbers.ColumnCustomTexts"/>.</param>
     /// <returns><see langword="true"/> when some field column carries it.</returns>
@@ -517,7 +554,8 @@ internal static class TextPresenceReaders
         return false;
     }
 
-    /// <summary>Whether a field record of a standard-layout file carries a field with the given number, anywhere in its packets.</summary>
+    /// <summary>Whether a field record of a standard-layout file carries a field with the given number, anywhere in its
+    /// packets.</summary>
     /// <param name="file">The bytes of the PBF file (standard layout).</param>
     /// <param name="number">The field number, for example <see cref="PbfNumbers.FieldCustomText"/>.</param>
     /// <returns><see langword="true"/> when some field record carries it.</returns>
@@ -543,7 +581,8 @@ internal static class TextPresenceReaders
     /// <param name="fields">The fields of a packet message or a field message.</param>
     /// <param name="number">The field number to look for in field records.</param>
     /// <param name="packetLevel">
-    /// Whether <paramref name="fields"/> are the fields of a packet message (records are field 5) or of a field message (children
+    /// Whether <paramref name="fields"/> are the fields of a packet message (records are field 5) or of a field message
+    /// (children
     /// are field 9).
     /// </param>
     /// <returns><see langword="true"/> when found.</returns>
@@ -578,7 +617,8 @@ internal static class TextPresenceReaders
     /// <param name="Quoted">Whether the cell was enclosed in quotes (so an empty quoted cell is <c>""</c>).</param>
     internal readonly record struct CsvCell(string Text, bool Quoted);
 
-    /// <summary>Splits one CSV line (comma delimiter, RFC 4180 quoting) and keeps whether each cell was quoted.</summary>
+    /// <summary>Splits one CSV line (comma delimiter, RFC 4180 quoting) and keeps whether each cell was
+    /// quoted.</summary>
     /// <param name="line">One record without its line terminator.</param>
     /// <returns>The cells in order.</returns>
     internal static List<CsvCell> SplitCsv(string line)
@@ -640,7 +680,8 @@ internal static class TextPresenceReaders
     }
 
     /// <summary>
-    /// The texts of one probe field from a CSV text: an empty unquoted cell is absent, any other cell (also <c>""</c>) is present.
+    /// The texts of one probe field from a CSV text: an empty unquoted cell is absent, any other cell (also <c>""</c>)
+    /// is present.
     /// </summary>
     /// <param name="cell">The cell.</param>
     /// <returns>The text, or <see langword="null"/> for an empty unquoted cell.</returns>
@@ -682,7 +723,8 @@ internal static class TextPresenceReaders
         return result;
     }
 
-    /// <summary>Reads the probe texts from a CSV export of the wide layout: the <c>.repr</c> and <c>.text</c> cells of the first row.</summary>
+    /// <summary>Reads the probe texts from a CSV export of the wide layout: the <c>.repr</c> and <c>.text</c> cells of
+    /// the first row.</summary>
     /// <param name="csv">The whole CSV text (CRLF terminated records, a header row, no BOM).</param>
     /// <returns>The texts per probe field name.</returns>
     internal static Dictionary<string, Texts> ReadCsvWide(string csv)
@@ -712,7 +754,8 @@ internal static class TextPresenceReaders
     #region JSON
 
     /// <summary>
-    /// Reads the probe texts from the JSON output of any format and shape: the tree (pretty and array keys, or the compact short
+    /// Reads the probe texts from the JSON output of any format and shape: the tree (pretty and array keys, or the
+    /// compact short
     /// keys), the selected-fields map, and the all-fields list. A missing key is an absent text.
     /// </summary>
     /// <param name="json">The whole JSON document (an array of packets).</param>
@@ -720,7 +763,8 @@ internal static class TextPresenceReaders
     /// <param name="format">The JSON style of the document (decides the tree keys).</param>
     /// <param name="shape">The shape of the document.</param>
     /// <returns>The texts per probe field name (the first occurrence).</returns>
-    internal static Dictionary<string, Texts> ReadJson(string json, TextProbePacketFactory factory, JsonExportFormat format, ExportShape shape)
+    internal static Dictionary<string, Texts> ReadJson(string json, TextProbePacketFactory factory,
+        JsonExportFormat format, ExportShape shape)
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement packet = document.RootElement[0];
@@ -762,7 +806,8 @@ internal static class TextPresenceReaders
     /// <param name="factory">The factory that names the compact field ids.</param>
     /// <param name="compact">Whether the document uses the compact short keys.</param>
     /// <param name="result">The map to fill; the first object of a field wins.</param>
-    private static void _CollectJsonTree(JsonElement fields, TextProbePacketFactory factory, bool compact, Dictionary<string, Texts> result)
+    private static void _CollectJsonTree(JsonElement fields, TextProbePacketFactory factory, bool compact,
+        Dictionary<string, Texts> result)
     {
         foreach (JsonElement field in fields.EnumerateArray())
         {
@@ -797,10 +842,12 @@ internal static class TextPresenceReaders
     }
 
     /// <summary>
-    /// The text under a key of a field object: an absent key is an absent text. A key must hold a string; a JSON <c>null</c> is no text
+    /// The text under a key of a field object: an absent key is an absent text. A key must hold a string; a JSON
+    /// <c>null</c> is no text
     /// (the writers omit the key for an absent text), so it fails here instead of reading as absent.
     /// </summary>
-    /// <param name="field">The field or occurrence object (a scalar occurrence of a selected field has no keys).</param>
+    /// <param name="field">The field or occurrence object (a scalar occurrence of a selected field has no
+    /// keys).</param>
     /// <param name="key">The key.</param>
     /// <returns>The text, or <see langword="null"/> when the key is absent.</returns>
     /// <exception cref="InvalidOperationException">The key holds something other than a string.</exception>

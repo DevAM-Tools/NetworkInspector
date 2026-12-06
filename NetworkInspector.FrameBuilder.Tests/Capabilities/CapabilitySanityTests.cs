@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 // CA2007: helpers below await TUnit assertion tasks via small Task-returning
 // methods; ConfigureAwait is irrelevant inside an in-process test runner and
@@ -24,9 +25,11 @@ internal sealed class CapabilitySanityTests
     private static readonly string[] _RemovedSlotInterfaces =
         ["ILinkLayer", "INetworkLayer", "ITransportLayer", "IApplicationLayer"];
 
-    /// <summary>Asserts that <paramref name="layer"/> implements no interface named in <see cref="_RemovedSlotInterfaces"/>.</summary>
+    /// <summary>Asserts that <paramref name="layer"/> implements no interface named in
+    /// <see cref="_RemovedSlotInterfaces"/>.</summary>
     /// <param name="layer">Layer type to inspect.</param>
-    /// <returns>A task that completes when every name has been checked; the assertion fails on the first match.</returns>
+    /// <returns>A task that completes when every name has been checked; the assertion fails on the first
+    /// match.</returns>
     private static async Task _AssertNoSlotInterfaces(
         [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(
             System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)] Type layer)
@@ -57,7 +60,8 @@ internal sealed class CapabilitySanityTests
 
     #region Link and network layers
 
-    /// <summary><see cref="EthernetLayer"/> is a stateless root that accepts link children and provides an MTU.</summary>
+    /// <summary><see cref="EthernetLayer"/> is a stateless root that accepts link children and provides an
+    /// MTU.</summary>
     [Test]
     public async Task EthernetLayerHasRootAndEtherTypeProvider()
     {
@@ -69,7 +73,8 @@ internal sealed class CapabilitySanityTests
         await _AssertNoSlotInterfaces(t);
     }
 
-    /// <summary><see cref="VlanLayer"/> is a link child that itself accepts link children (EtherType in and out).</summary>
+    /// <summary><see cref="VlanLayer"/> is a link child that itself accepts link children (EtherType in and
+    /// out).</summary>
     [Test]
     public async Task VlanLayerBridgesEtherTypeNamespace()
     {
@@ -80,7 +85,8 @@ internal sealed class CapabilitySanityTests
     }
 
     /// <summary>
-    /// <see cref="IPv4Layer"/> is a root and a link and network child, accepts network children, publishes a pseudo-header
+    /// <see cref="IPv4Layer"/> is a root and a link and network child, accepts network children, publishes a
+    /// pseudo-header
     /// and is fragmentable.
     /// </summary>
     [Test]
@@ -189,7 +195,8 @@ internal sealed class CapabilitySanityTests
         await _AssertNoSlotInterfaces(t);
     }
 
-    /// <summary><see cref="IPv6RoutingLayer"/> is an IPv6 extension that is a network child and accepts network children.</summary>
+    /// <summary><see cref="IPv6RoutingLayer"/> is an IPv6 extension that is a network child and accepts network
+    /// children.</summary>
     [Test]
     public async Task IPv6RoutingLayerIsExtensionLayerInIpNextProtocolNamespace()
     {
@@ -214,7 +221,8 @@ internal sealed class CapabilitySanityTests
         await _AssertNoSlotInterfaces(t);
     }
 
-    /// <summary><see cref="IPv6FragmentExtensionLayer"/> is a fragmentable IPv6 extension that chains network children.</summary>
+    /// <summary><see cref="IPv6FragmentExtensionLayer"/> is a fragmentable IPv6 extension that chains network
+    /// children.</summary>
     [Test]
     public async Task IPv6FragmentExtensionLayerIsFragmentableExtension()
     {
@@ -282,7 +290,8 @@ internal sealed class CapabilitySanityTests
     #region Stateful layers
 
     /// <summary>
-    /// <see cref="IPv4LayerWithAutoIpId"/> carries the capabilities of <see cref="IPv4Layer"/> as a stateful root layer.
+    /// <see cref="IPv4LayerWithAutoIpId"/> carries the capabilities of <see cref="IPv4Layer"/> as a stateful root
+    /// layer.
     /// </summary>
     [Test]
     public async Task IPv4LayerWithAutoIpIdIsStatefulRootInIpNextProtocolNamespace()
@@ -297,7 +306,8 @@ internal sealed class CapabilitySanityTests
         await _AssertNoSlotInterfaces(t);
     }
 
-    /// <summary><see cref="TcpLayerWithAutoSequence"/> is a stateful network child that requires a pseudo-header.</summary>
+    /// <summary><see cref="TcpLayerWithAutoSequence"/> is a stateful network child that requires a
+    /// pseudo-header.</summary>
     [Test]
     public async Task TcpLayerWithAutoSequenceIsStatefulIpNextProtocolConsumer()
     {
@@ -309,7 +319,8 @@ internal sealed class CapabilitySanityTests
     }
 
     /// <summary>
-    /// <see cref="IPv6FragmentExtensionLayerWithAutoId"/> is a stateful, fragmentable IPv6 extension that chains network
+    /// <see cref="IPv6FragmentExtensionLayerWithAutoId"/> is a stateful, fragmentable IPv6 extension that chains
+    /// network
     /// children.
     /// </summary>
     [Test]

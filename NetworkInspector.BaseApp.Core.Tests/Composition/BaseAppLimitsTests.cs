@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Composition;
 
@@ -22,7 +23,8 @@ internal sealed class BaseAppLimitsTests
     {
         IReadOnlyList<LimitDefinition> all = BaseAppLimits.All;
 
-        await Assert.That(all.Select(static definition => definition.Key).ToArray()).IsEquivalentTo(_Keys, CollectionOrdering.Matching);
+        await Assert.That(all.Select(static definition => definition.Key).ToArray()).IsEquivalentTo(_Keys,
+            CollectionOrdering.Matching);
         await Assert.That(all.Any(static definition => definition.Key == "messages.rate")).IsFalse();
         await Assert.That(LimitCatalog.Check(all)).IsEmpty();
         foreach (LimitDefinition definition in all)
@@ -31,7 +33,8 @@ internal sealed class BaseAppLimitsTests
             await Assert.That(definition.Default).IsBetween(definition.Minimum, definition.Maximum);
             await Assert.That(definition.Maximum).IsLessThan(long.MaxValue);
             await Assert.That(definition.AllowOff).IsTrue();
-            await Assert.That(BaseAppLimits.HitMessage(definition, "It happened", definition.DefaultValue)).Contains(definition.Key);
+            await Assert.That(BaseAppLimits.HitMessage(definition, "It happened", definition.DefaultValue)).Contains(definition
+                .Key);
         }
     }
 
@@ -45,14 +48,16 @@ internal sealed class BaseAppLimitsTests
         await Assert.That(sentence).IsEqualTo("The queue holds 10 commands. Limit: 10 (setting commands.queuePerTarget). Change it on the Settings page, "
             + "with the command settings.set, or for one run with --set commands.queuePerTarget=<value>.");
         await Assert.That(() => BaseAppLimits.HitMessage((Limit)null!, "x")).Throws<ArgumentNullException>();
-        await Assert.That(() => BaseAppLimits.HitMessage(BaseAppLimits.LogFiles, null!, LimitValue.Of(1))).Throws<ArgumentNullException>();
+        await Assert.That(() => BaseAppLimits.HitMessage(BaseAppLimits.LogFiles, null!, LimitValue.Of(1)))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
     public async Task JobTextsAreBoundedAtTwoThousandCharactersFromOneHundredToOneMillionImmediately()
     {
         LimitDefinition definition = BaseAppLimits.JobsTextLength;
-        SettingActivation activation = BaseAppLimits.Registrations.Single(static pair => pair.Definition.Key == "jobs.textLength").Activation;
+        SettingActivation activation = BaseAppLimits.Registrations.Single(static pair => pair.Definition.Key == "jobs.textLength")
+            .Activation;
 
         await Assert.That(definition.Key).IsEqualTo("jobs.textLength");
         await Assert.That(definition.Default).IsEqualTo(2_000);
@@ -66,7 +71,8 @@ internal sealed class BaseAppLimitsTests
     public async Task ClosingWaitIsFiveSecondsFromOneSecondToTenMinutesImmediately()
     {
         LimitDefinition definition = BaseAppLimits.AppClosingWait;
-        SettingActivation activation = BaseAppLimits.Registrations.Single(static pair => pair.Definition.Key == "app.closingWait").Activation;
+        SettingActivation activation = BaseAppLimits.Registrations.Single(static pair => pair.Definition.Key == "app.closingWait")
+            .Activation;
         LimitTexts texts = definition.Texts;
 
         await Assert.That(definition.Key).IsEqualTo("app.closingWait");
@@ -89,7 +95,8 @@ internal sealed class BaseAppLimitsTests
     public async Task LayoutImportsAreBoundedAtOneMebibyteFromSixteenKibibytesToTwoHundredFiftySixMebibytesImmediately()
     {
         LimitDefinition definition = BaseAppLimits.UiLayoutImportSize;
-        SettingActivation activation = BaseAppLimits.Registrations.Single(static pair => pair.Definition.Key == "ui.layoutImportSize").Activation;
+        SettingActivation activation = BaseAppLimits.Registrations.Single(static pair => pair.Definition.Key == "ui.layoutImportSize")
+            .Activation;
 
         await Assert.That(definition.Key).IsEqualTo("ui.layoutImportSize");
         await Assert.That(definition.Default).IsEqualTo(1L << 20);
@@ -103,10 +110,11 @@ internal sealed class BaseAppLimitsTests
     }
 
     [Test]
-    public async Task FilterPatternsAreBoundedAtOneThousandTwentyFourCharactersFromSixteenToSixtyFiveThousandFiveHundredThirtySixImmediately()
+    public async Task FilterPatternsAreBoundedFrom16To65536WithDefault1024Immediate()
     {
         LimitDefinition definition = BaseAppLimits.UiFilterPatternSize;
-        SettingActivation activation = BaseAppLimits.Registrations.Single(static pair => pair.Definition.Key == "ui.filterPatternSize").Activation;
+        SettingActivation activation = BaseAppLimits.Registrations.Single(static pair => pair.Definition.Key == "ui.filterPatternSize")
+            .Activation;
         LimitTexts texts = definition.Texts;
 
         await Assert.That(definition.Key).IsEqualTo("ui.filterPatternSize");
@@ -127,11 +135,13 @@ internal sealed class BaseAppLimitsTests
     [Test]
     public async Task RegistrationsCoverAll()
     {
-        IReadOnlyList<(LimitDefinition Definition, SettingActivation Activation)> registrations = BaseAppLimits.Registrations;
+        IReadOnlyList<(LimitDefinition Definition, SettingActivation Activation)> registrations = BaseAppLimits
+            .Registrations;
 
         await Assert.That(registrations.Select(static pair => pair.Definition).ToArray())
             .IsEquivalentTo(BaseAppLimits.All.ToArray(), CollectionOrdering.Matching);
-        string[] restart = [.. registrations.Where(static pair => pair.Activation == SettingActivation.Restart).Select(static pair => pair.Definition.Key)];
+        string[] restart = [.. registrations.Where(static pair => pair.Activation == SettingActivation.Restart).Select(
+            static pair => pair.Definition.Key)];
         await Assert.That(restart).IsEquivalentTo(["plugins.metadataSize", "ui.stateFileSize", "licenses.inventorySize"], CollectionOrdering.Matching);
     }
 
@@ -145,7 +155,8 @@ internal sealed class BaseAppLimitsTests
         await Assert.That(entries.Minimum).IsEqualTo(10);
         await Assert.That(entries.Maximum).IsEqualTo(10_000_000);
         await Assert.That(entries.AllowOff).IsTrue();
-        string[] all = [texts.Title, texts.Description, texts.Reason, texts.Benefit, texts.SmallerValues, texts.LargerValues, texts.OffEffect];
+        string[] all = [texts.Title, texts.Description, texts.Reason, texts.Benefit, texts.SmallerValues, texts
+            .LargerValues, texts.OffEffect];
         await Assert.That(all.All(static text => !string.IsNullOrWhiteSpace(text))).IsTrue();
         await Assert.That(entries.TryParse("9", out _, out _)).IsFalse();
         await Assert.That(entries.TryParse("off", out LimitValue off, out _)).IsTrue();

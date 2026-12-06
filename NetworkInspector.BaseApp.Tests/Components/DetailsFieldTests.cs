@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The fields of a details template: the absent value, the Messages fields, and the tooltips of their names.</summary>
+/// <summary>The fields of a details template: the absent value, the Messages fields, and the tooltips of their
+/// names.</summary>
 public sealed class DetailsFieldTests
 {
     [Test]
@@ -60,8 +62,10 @@ public sealed class DetailsFieldTests
         DateTimeOffset now = new(2026, 11, 20, 8, 0, 0, TimeSpan.Zero);
         MessageEntry entry = new(new MessageId(1), MessageType.Info, "", "note", false, null, 1, now, now);
 
-        await Assert.That(() => MessagesPage.DetailsOf(null!, new(), TimeZoneInfo.Utc, null)).Throws<ArgumentNullException>();
-        await Assert.That(() => MessagesPage.DetailsOf(entry, null!, TimeZoneInfo.Utc, null)).Throws<ArgumentNullException>();
+        await Assert.That(() => MessagesPage.DetailsOf(null!, new(), TimeZoneInfo.Utc, null))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => MessagesPage.DetailsOf(entry, null!, TimeZoneInfo.Utc, null))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => MessagesPage.DetailsOf(entry, new(), null!, null)).Throws<ArgumentNullException>();
     }
 
@@ -71,7 +75,8 @@ public sealed class DetailsFieldTests
         DateTimeOffset now = new(2026, 11, 20, 8, 0, 0, TimeSpan.Zero);
         MessageEntry entry = new(new MessageId(1), MessageType.Info, "", "note", false, null, 1, now, now);
 
-        IReadOnlyList<DetailsField> fields = MessagesPage.DetailsOf(entry, new BaseTextsGerman(), TimeZoneInfo.Utc, null);
+        IReadOnlyList<DetailsField> fields = MessagesPage.DetailsOf(entry, new BaseTextsGerman(), TimeZoneInfo.Utc,
+            null);
 
         await Assert.That(fields.Single(static field => field.Id == "instance").Label).IsEqualTo("Instanz");
         await Assert.That(fields.Single(static field => field.Id == "stack").Label).IsEqualTo("Aufrufliste");
@@ -84,9 +89,11 @@ public sealed class DetailsFieldTests
         MessageEntry entry = new(new MessageId(1), MessageType.Info, "", "note", false, null, 4, now, now);
 
         IReadOnlyList<DetailsField> fields = MessagesPage.DetailsOf(entry, new(), TimeZoneInfo.Utc, null);
-        IReadOnlyList<DetailsField> german = MessagesPage.DetailsOf(entry, new BaseTextsGerman(), TimeZoneInfo.Utc, null);
+        IReadOnlyList<DetailsField> german = MessagesPage.DetailsOf(entry, new BaseTextsGerman(), TimeZoneInfo.Utc,
+            null);
 
-        await Assert.That(fields.Where(static field => field.Tip is null).Select(static field => field.Id)).IsEquivalentTo(["type", "text"],
+        await Assert.That(fields.Where(static field => field.Tip is null).Select(static field => field.Id))
+            .IsEquivalentTo(["type", "text"],
             CollectionOrdering.Matching);
         await Assert.That(fields.Single(static field => field.Id == "count").Tip)
             .IsEqualTo("Counts the arrivals of equal messages: an equal message adds to this entry instead of starting a new one");
@@ -106,7 +113,8 @@ public sealed class DetailsFieldTests
     }
 }
 
-/// <summary>The details fields of Jobs, Commands, and Plugins: every field of a full entry, dashes for absent values.</summary>
+/// <summary>The details fields of Jobs, Commands, and Plugins: every field of a full entry, dashes for absent
+/// values.</summary>
 public sealed class ListPageDetailsTests
 {
     /// <summary>A fixed instant.</summary>
@@ -124,7 +132,8 @@ public sealed class ListPageDetailsTests
             ["Name", "Description", "Owner", "State", "End reason", "Created", "Started", "Ended", "Count", "Rate", "Status", "Failure"],
             CollectionOrdering.Matching);
         await Assert.That(fields.Select(static field => field.Value)).IsEquivalentTo(["Import", "Imports.", "Sample", "failed", "failed",
-            DisplayFormat.Time(_At, TimeZoneInfo.Utc), DisplayFormat.Time(_At, TimeZoneInfo.Utc), DisplayFormat.Time(_At.AddSeconds(90), TimeZoneInfo.Utc),
+            DisplayFormat.Time(_At, TimeZoneInfo.Utc), DisplayFormat.Time(_At, TimeZoneInfo.Utc), DisplayFormat.Time(_At
+                .AddSeconds(90), TimeZoneInfo.Utc),
             "40 / 100 rows", "2/s rows", DetailsField.Absent, "InvalidOperationException: disk full"], CollectionOrdering.Matching);
         await Assert.That(fields[^1].Long).IsTrue();
     }
@@ -173,7 +182,8 @@ public sealed class ListPageDetailsTests
             .Select(static field => field.Value)).IsEquivalentTo(["—", "—", "—", "—", "—"], CollectionOrdering.Matching);
         await Assert.That(waiting.Single(static field => field.Id == "count").Value).IsEqualTo("0");
         await Assert.That(running.Single(static field => field.Id == "count").Value).IsEqualTo("12 steps");
-        await Assert.That(running.Single(static field => field.Id == "started").Value).IsEqualTo(DisplayFormat.Time(_At, TimeZoneInfo.Utc));
+        await Assert.That(running.Single(static field => field.Id == "started").Value).IsEqualTo(DisplayFormat.Time(_At,
+            TimeZoneInfo.Utc));
     }
 
     [Test]
@@ -186,7 +196,8 @@ public sealed class ListPageDetailsTests
 
         await Assert.That(fields.Select(static field => field.Label)).IsEquivalentTo(
             ["No.", "Time", "Origin", "Target", "Command", "Outcome", "Duration"], CollectionOrdering.Matching);
-        await Assert.That(fields.Select(static field => field.Value)).IsEquivalentTo(["12", DisplayFormat.Time(_At, TimeZoneInfo.Utc), "REST",
+        await Assert.That(fields.Select(static field => field.Value)).IsEquivalentTo(["12", DisplayFormat.Time(_At,
+            TimeZoneInfo.Utc), "REST",
             "—", "sample.counter.add", "refused · InvalidParameters", "3 ms"], CollectionOrdering.Matching);
         await Assert.That(fields.Any(static field => field.Long)).IsFalse();
         await Assert.That(() => CommandsPage.DetailsOf(null!, new(), TimeZoneInfo.Utc)).Throws<ArgumentNullException>();
@@ -200,7 +211,8 @@ public sealed class ListPageDetailsTests
 
         IReadOnlyList<DetailsField> fields = JobsPage.DetailsOf(job, new(), TimeZoneInfo.Utc);
 
-        await Assert.That(fields.Where(static field => field.Tip is not null).Select(static field => field.Id)).IsEquivalentTo(
+        await Assert.That(fields.Where(static field => field.Tip is not null).Select(static field => field.Id))
+            .IsEquivalentTo(
             ["owner", "count", "rate"], CollectionOrdering.Matching);
         await Assert.That(fields.Single(static field => field.Id == "owner").Tip).IsEqualTo("Who started the job");
         await Assert.That(fields.Single(static field => field.Id == "count").Tip).IsEqualTo("What the job counted so far, with its total when it knows one");
@@ -215,7 +227,8 @@ public sealed class ListPageDetailsTests
         IReadOnlyList<DetailsField> fields = CommandsPage.DetailsOf(entry, new(), TimeZoneInfo.Utc);
         IReadOnlyList<DetailsField> german = CommandsPage.DetailsOf(entry, new BaseTextsGerman(), TimeZoneInfo.Utc);
 
-        await Assert.That(fields.Where(static field => field.Tip is not null).Select(static field => field.Id)).IsEquivalentTo(
+        await Assert.That(fields.Where(static field => field.Tip is not null).Select(static field => field.Id))
+            .IsEquivalentTo(
             ["origin", "target", "outcome", "duration"], CollectionOrdering.Matching);
         await Assert.That(fields.Single(static field => field.Id == "outcome").Tip)
             .IsEqualTo("How the call ended, with the error code when it did not end ok");

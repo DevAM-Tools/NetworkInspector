@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
 /// <summary>
-/// Malformed persisted content and file-system failures end in warnings or a <see cref="PersistenceSettingsException"/>,
-/// never in an exception that escapes <see cref="SettingsManager.Load"/> or <see cref="SettingsManager.RegisterSetting"/>
+/// Malformed persisted content and file-system failures end in warnings or a
+/// <see cref="PersistenceSettingsException"/>,
+/// never in an exception that escapes <see cref="SettingsManager.Load"/> or
+/// <see cref="SettingsManager.RegisterSetting"/>
 /// half-way.
 /// </summary>
 internal sealed class SettingsManagerRobustnessTests
@@ -125,9 +128,12 @@ internal sealed class SettingsManagerRobustnessTests
     }
 
     /// <summary>
-    /// While a load runs, each bulk member refuses before it changes anything: the pending values stay, no event is raised, and
-    /// <c>Unset</c> writes no file. Catches a member that resets half of the settings and then meets the load guard of one.
-    /// The load is simulated through the flag, as the neighbors do, because a real load cannot be held open without a seam.
+    /// While a load runs, each bulk member refuses before it changes anything: the pending values stay, no event is
+    /// raised, and
+    /// <c>Unset</c> writes no file. Catches a member that resets half of the settings and then meets the load guard of
+    /// one.
+    /// The load is simulated through the flag, as the neighbors do, because a real load cannot be held open without a
+    /// seam.
     /// </summary>
     [Test]
     [Arguments("ResetChanges")]

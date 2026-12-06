@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>Plugin-owned commands run through the pipeline: thrown, hung, blocked, disabled, and the queue goes on.</summary>
+/// <summary>Plugin-owned commands run through the pipeline: thrown, hung, blocked, disabled, and the queue goes
+/// on.</summary>
 internal sealed class PluginCommandContainmentTests
 {
     #region Helpers
@@ -27,7 +29,8 @@ internal sealed class PluginCommandContainmentTests
     /// <param name="json">The parameters.</param>
     /// <returns>The pending answer.</returns>
     private static Task<JsonCommandAnswer> _Run(CommandPipeline pipeline, string name, string json = "{}") =>
-        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), CommandOrigin.Mcp, _Default, CancellationToken.None).AsTask();
+        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), CommandOrigin.Mcp, _Default, CancellationToken.None)
+            .AsTask();
 
     #endregion
 
@@ -70,20 +73,24 @@ internal sealed class PluginCommandContainmentTests
     /// <summary>A wait long enough for a slow machine.</summary>
     private static readonly TimeSpan _Wait = TimeSpan.FromSeconds(30);
 
-    /// <summary><c>test.plugin.wait</c>: a plugin read that waits on its token, so its caller's cancel ends it.</summary>
+    /// <summary><c>test.plugin.wait</c>: a plugin read that waits on its token, so its caller's cancel ends
+    /// it.</summary>
     private static readonly CommandDefinition<NoParameters, Done> _WaitOnToken = new("test.plugin.wait", "Waits on its token.", CommandKind.Read);
 
     /// <summary><c>test.plugin.stuck</c>: a plugin read that ignores its token, so only the bound ends it.</summary>
     private static readonly CommandDefinition<NoParameters, Done> _Stuck = new("test.plugin.stuck", "Ignores its token.", CommandKind.Read);
 
-    /// <summary>Registers a plugin read of <see cref="TestCommands.Plugin"/> that releases <paramref name="started"/> and then waits
+    /// <summary>Registers a plugin read of <see cref="TestCommands.Plugin"/> that releases <paramref name="started"/>
+    /// and then waits
     /// on its token or forever.</summary>
     /// <param name="harness">The harness.</param>
     /// <param name="definition">The definition.</param>
     /// <param name="started">Released when the handler runs.</param>
     /// <param name="observeToken">Whether the handler ends when its token is cancelled.</param>
-    private static void _AddWaiting(CoreHarness harness, CommandDefinition<NoParameters, Done> definition, SemaphoreSlim started, bool observeToken) =>
-        harness.Commands.Add(RegisteredCommand.ForPlugin(definition, (_, context) => _WaitingAsync(started, observeToken, context), "Test Faulty",
+    private static void _AddWaiting(CoreHarness harness, CommandDefinition<NoParameters, Done> definition,
+        SemaphoreSlim started, bool observeToken) =>
+        harness.Commands.Add(RegisteredCommand.ForPlugin(definition, (_, context) => _WaitingAsync(started,
+            observeToken, context), "Test Faulty",
             TestCommands.Plugin));
 
     /// <summary>The handler of <see cref="_AddWaiting"/>.</summary>
@@ -91,7 +98,8 @@ internal sealed class PluginCommandContainmentTests
     /// <param name="observeToken">Whether the handler ends when its token is cancelled.</param>
     /// <param name="context">The call.</param>
     /// <returns>Never ok: the wait ends only by the token.</returns>
-    private static async ValueTask<CommandResult<Done>> _WaitingAsync(SemaphoreSlim started, bool observeToken, CommandContext context)
+    private static async ValueTask<CommandResult<Done>> _WaitingAsync(SemaphoreSlim started, bool observeToken,
+        CommandContext context)
     {
         _ = started.Release();
         CancellationToken token = observeToken
@@ -106,10 +114,12 @@ internal sealed class PluginCommandContainmentTests
     /// <param name="name">The command.</param>
     /// <param name="started">Released by the handler.</param>
     /// <returns>The answer.</returns>
-    private static async Task<JsonCommandAnswer> _RunAndCancelAsync(CommandPipeline pipeline, string name, SemaphoreSlim started)
+    private static async Task<JsonCommandAnswer> _RunAndCancelAsync(CommandPipeline pipeline, string name,
+        SemaphoreSlim started)
     {
         using CancellationTokenSource caller = new();
-        Task<JsonCommandAnswer> answer = pipeline.RunJsonAsync(name, "{}"u8.ToArray(), CommandOrigin.Mcp, _Default, caller.Token).AsTask();
+        Task<JsonCommandAnswer> answer = pipeline.RunJsonAsync(name, "{}"u8.ToArray(), CommandOrigin.Mcp, _Default, caller
+            .Token).AsTask();
         if (!await started.WaitAsync(_Wait))
         {
             throw new TimeoutException(Invariant($"{name} did not start."));
@@ -140,7 +150,8 @@ internal sealed class PluginCommandContainmentTests
         }
 
         await Assert.That(pipeline.Log.Read().Select(static entry => entry.Outcome).ToArray())
-            .IsEquivalentTo([CommandOutcome.Cancelled, CommandOutcome.Cancelled, CommandOutcome.Cancelled], CollectionOrdering.Matching);
+            .IsEquivalentTo([CommandOutcome.Cancelled, CommandOutcome.Cancelled, CommandOutcome.Cancelled],
+                CollectionOrdering.Matching);
         await Assert.That(pipeline.Log.Read()[0].Error).IsEqualTo(CommandErrorCode.Cancelled);
         await Assert.That(harness.Containment.FaultsOf(TestCommands.Plugin)).IsEqualTo(0);
         await Assert.That(harness.Containment.IsDisabled(TestCommands.Plugin, out _)).IsFalse();
@@ -215,7 +226,8 @@ internal sealed class PluginCommandContainmentTests
 
         _ = await _Run(pipeline, "test.plugin.never").WaitAsync(TimeSpan.FromSeconds(30));
 
-        // The release after the token write orders it before this read; a handler that never started fails here, not later.
+        // The release after the token write orders it before this read; a handler that never started fails here, not
+        // later.
         await Assert.That(await commands.NeverStarted.WaitAsync(TimeSpan.FromSeconds(30))).IsTrue();
         await Assert.That(commands.LastPluginToken.IsCancellationRequested).IsTrue();
     }

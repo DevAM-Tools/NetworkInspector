@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>A plugin kind checks its name and interface when it is declared and forwards builder creation and configuration.</summary>
+/// <summary>A plugin kind checks its name and interface when it is declared and forwards builder creation and
+/// configuration.</summary>
 internal sealed class PluginKindTests
 {
     #region Helpers
@@ -51,22 +53,28 @@ internal sealed class PluginKindTests
 
     [Test]
     public async Task ANameWithUpperCaseIsRefused() =>
-        await Assert.That(() => new PluginKind<IStagePlugin, StageBuilder>("Stage", static (_, _) => new StageBuilder())).Throws<ArgumentException>();
+        await Assert.That(() => new PluginKind<IStagePlugin, StageBuilder>("Stage", static (_, _) => new StageBuilder()))
+            .Throws<ArgumentException>();
 
     [Test]
     public async Task ANameOf64CharactersIsAcceptedAnd65Refused()
     {
         string name64 = "a" + new string('b', 63);
 
-        await Assert.That(new PluginKind<IStagePlugin, StageBuilder>(name64, static (_, _) => new StageBuilder()).Name).IsEqualTo(name64);
-        await Assert.That(() => new PluginKind<IStagePlugin, StageBuilder>(name64 + "c", static (_, _) => new StageBuilder())).Throws<ArgumentException>();
-        await Assert.That(() => new PluginKind<IStagePlugin, StageBuilder>("1stage", static (_, _) => new StageBuilder())).Throws<ArgumentException>();
-        await Assert.That(() => new PluginKind<IStagePlugin, StageBuilder>(string.Empty, static (_, _) => new StageBuilder())).Throws<ArgumentException>();
+        await Assert.That(new PluginKind<IStagePlugin, StageBuilder>(name64, static (_, _) => new StageBuilder()).Name)
+            .IsEqualTo(name64);
+        await Assert.That(() => new PluginKind<IStagePlugin, StageBuilder>(name64 + "c", static (_, _) =>
+            new StageBuilder())).Throws<ArgumentException>();
+        await Assert.That(() => new PluginKind<IStagePlugin, StageBuilder>("1stage", static (_, _) => new StageBuilder()))
+            .Throws<ArgumentException>();
+        await Assert.That(() => new PluginKind<IStagePlugin, StageBuilder>(string.Empty, static (_, _) =>
+            new StageBuilder())).Throws<ArgumentException>();
     }
 
     [Test]
     public async Task ANonInterfaceIsRefused() =>
-        await Assert.That(() => new PluginKind<ClassModule, StageBuilder>("stage", static (_, _) => new StageBuilder())).Throws<ArgumentException>();
+        await Assert.That(() => new PluginKind<ClassModule, StageBuilder>("stage", static (_, _) => new StageBuilder()))
+            .Throws<ArgumentException>();
 
     [Test]
     public async Task CreateBuilderPassesIdentityAndRecorder()

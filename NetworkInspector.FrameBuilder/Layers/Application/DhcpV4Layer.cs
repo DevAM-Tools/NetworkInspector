@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -80,7 +81,8 @@ public readonly struct DhcpV4Layer : IFixPhaseParticipant, IStatelessLayer, IPay
         _Message = buf;
     }
 
-    /// <summary>Appends a DHCPv4 message (the bytes of the <see cref="DhcpV4Layer"/> constructor) to <paramref name="writer"/>.</summary>
+    /// <summary>Appends a DHCPv4 message (the bytes of the <see cref="DhcpV4Layer"/> constructor) to
+    /// <paramref name="writer"/>.</summary>
     /// <param name="writer">Destination; advanced by the message length. Unchanged when the call throws.</param>
     /// <param name="op">Operation code: 1 = BOOTREQUEST, 2 = BOOTREPLY.</param>
     /// <param name="xid">Transaction identifier.</param>
@@ -90,7 +92,8 @@ public readonly struct DhcpV4Layer : IFixPhaseParticipant, IStatelessLayer, IPay
     /// <param name="yiaddr">Your (client) IP address (default 0.0.0.0).</param>
     /// <param name="siaddr">Next server IP address (default 0.0.0.0).</param>
     /// <param name="giaddr">Relay agent IP address (default 0.0.0.0).</param>
-    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="options"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="options"/> is
+    /// <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A Pad (0) or End (255) option carries data.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An option's data exceeds 255 bytes.</exception>
     /// <exception cref="OverflowException">The options together exceed the 32-bit message length.</exception>
@@ -164,7 +167,8 @@ public readonly struct DhcpV4Layer : IFixPhaseParticipant, IStatelessLayer, IPay
         return checked(240 + optionsLen);
     }
 
-    /// <summary>Writes the fixed header, the magic cookie and the validated options into a zeroed <paramref name="dst"/>.</summary>
+    /// <summary>Writes the fixed header, the magic cookie and the validated options into a zeroed
+    /// <paramref name="dst"/>.</summary>
     /// <param name="dst">Zeroed destination of at least <see cref="_MessageLength"/> bytes.</param>
     /// <param name="op">Operation code.</param>
     /// <param name="xid">Transaction identifier.</param>
@@ -246,7 +250,8 @@ public readonly struct DhcpV4Layer : IFixPhaseParticipant, IStatelessLayer, IPay
     public void WriteHeader(scoped Span<byte> dst)
         => _Message.Span.CopyTo(dst);
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -254,7 +259,8 @@ public readonly struct DhcpV4Layer : IFixPhaseParticipant, IStatelessLayer, IPay
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed.
     }

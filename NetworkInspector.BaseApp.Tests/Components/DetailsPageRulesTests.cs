@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The shared rules of the base list pages with a details panel: the Details tool by open state and selection, its guards,
+/// <summary>The shared rules of the base list pages with a details panel: the Details tool by open state and selection,
+/// its guards,
 /// Details in the menu of each entry, and the gone mark after the list dropped its selection.</summary>
 public sealed class DetailsPageRulesTests
 {
@@ -17,7 +19,8 @@ public sealed class DetailsPageRulesTests
         await Assert.That(tool.Label).IsEqualTo("Details");
         await Assert.That(tool.Icon).IsEqualTo(Icons.About);
         await Assert.That(tool.Tooltip).IsEqualTo("Show the details of the selected entry");
-        await Assert.That(tool.State!()).IsEqualTo(new ToolState(true, null, false)); // Non-null: the rule always sets a state.
+        await Assert.That(tool.State!()).IsEqualTo(new ToolState(true, null,
+            false)); // Non-null: the rule always sets a state.
     }
 
     [Test]
@@ -26,7 +29,8 @@ public sealed class DetailsPageRulesTests
         Tool tool = DetailsPageRules.DetailsTool(new(), open: true, selected: true, static () => Task.CompletedTask);
 
         await Assert.That(tool.Tooltip).IsEqualTo("Hide the details");
-        await Assert.That(tool.State!()).IsEqualTo(new ToolState(true, null, true)); // Non-null: the rule always sets a state.
+        await Assert.That(tool.State!()).IsEqualTo(new ToolState(true, null,
+            true)); // Non-null: the rule always sets a state.
     }
 
     [Test]
@@ -57,8 +61,10 @@ public sealed class DetailsPageRulesTests
     [Test]
     public async Task GermanToolSpeaksOfEinzelheiten()
     {
-        Tool closed = DetailsPageRules.DetailsTool(new BaseTextsGerman(), open: false, selected: true, static () => Task.CompletedTask);
-        Tool open = DetailsPageRules.DetailsTool(new BaseTextsGerman(), open: true, selected: true, static () => Task.CompletedTask);
+        Tool closed = DetailsPageRules.DetailsTool(new BaseTextsGerman(), open: false, selected: true, static () => Task
+            .CompletedTask);
+        Tool open = DetailsPageRules.DetailsTool(new BaseTextsGerman(), open: true, selected: true, static () => Task
+            .CompletedTask);
 
         await Assert.That(closed.Label).IsEqualTo("Einzelheiten");
         await Assert.That(closed.Tooltip).IsEqualTo("Einzelheiten des gewählten Eintrags zeigen");
@@ -68,8 +74,10 @@ public sealed class DetailsPageRulesTests
     [Test]
     public async Task MissingTextsOrToggleAreRefused()
     {
-        await Assert.That(() => DetailsPageRules.DetailsTool(null!, false, true, static () => Task.CompletedTask)).Throws<ArgumentNullException>();
-        await Assert.That(() => DetailsPageRules.DetailsTool(new(), false, true, null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => DetailsPageRules.DetailsTool(null!, false, true, static () => Task.CompletedTask))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => DetailsPageRules.DetailsTool(new(), false, true, null!))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion

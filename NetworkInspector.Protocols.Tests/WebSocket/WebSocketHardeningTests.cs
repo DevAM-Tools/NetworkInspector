@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using EagerIndex = NetworkInspector.Protocols.Tests.Index.EagerIndexGroupRegistrationTests;
 
@@ -21,16 +22,19 @@ internal sealed class WebSocketHardeningTests
     private static readonly byte[] _Http101 = Encoding.ASCII.GetBytes(
         "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
 
-    /// <summary>Wraps WebSocket bytes behind a 101 response in one server to client TCP segment (the way WebSocket is reached).</summary>
+    /// <summary>Wraps WebSocket bytes behind a 101 response in one server to client TCP segment (the way WebSocket is
+    /// reached).</summary>
     private static byte[] _Segment(byte[] webSocketBytes)
     {
         EthernetLayer eth = new(_ServerMac, _ClientMac);
         IPv4Layer ip = new(_ServerIp, _ClientIp);
         TcpLayer tcp = new(80, 49152, seqNum: 1, ackNum: 1, flags: TcpFlags.PshAck, windowSize: 65535);
-        return FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().EmitFrame([.. _Http101, .. webSocketBytes]);
+        return FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().EmitFrame([.. _Http101,
+            .. webSocketBytes]);
     }
 
-    /// <summary>An unmasked frame with the first header octet <paramref name="first"/> and a payload below 126 octets.</summary>
+    /// <summary>An unmasked frame with the first header octet <paramref name="first"/> and a payload below 126
+    /// octets.</summary>
     private static byte[] _Frame(byte first, params byte[] payload) => [first, (byte)payload.Length, .. payload];
 
     /// <summary>An unmasked frame with the 16-bit extended length form.</summary>
@@ -48,7 +52,8 @@ internal sealed class WebSocketHardeningTests
         byte[] compressed = output.ToArray();
 
         // The decoder appends the sync-flush tail itself, so strip the one that the compressor wrote.
-        return compressed.Length >= 4 && compressed[^4] == 0 && compressed[^3] == 0 && compressed[^2] == 0xFF && compressed[^1] == 0xFF
+        return compressed.Length >= 4 && compressed[^4] == 0 && compressed[^3] == 0 && compressed[^2] == 0xFF
+            && compressed[^1] == 0xFF
             ? compressed[..^4]
             : compressed;
     }
@@ -67,7 +72,8 @@ internal sealed class WebSocketHardeningTests
         await Assert.That(setting!.Value.TryGetAsU64(out ulong value)).IsTrue();
         await Assert.That(value).IsEqualTo(64UL * 1024 * 1024);
         await Assert.That(setting.MinValue!.Value.TryGetAsU64(out ulong min) && min == 1024).IsTrue();
-        await Assert.That(setting.MaxValue!.Value.TryGetAsU64(out ulong max) && max == 128UL * 1024 * 1024 * 1024).IsTrue();
+        await Assert.That(setting.MaxValue!.Value.TryGetAsU64(out ulong max) && max == 128UL * 1024 * 1024 * 1024)
+            .IsTrue();
     }
 
     [Test]
@@ -148,14 +154,16 @@ internal sealed class WebSocketHardeningTests
     {
         byte[] frame = _Segment(_LongFrame(0xC2, _RawDeflate(new byte[200_000])));
 
-        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame, (_LimitSetting, SettingValue.U64(1024))).ConfigureAwait(false);
+        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame, (_LimitSetting, SettingValue.U64(1024)))
+            .ConfigureAwait(false);
     }
 
     #endregion
 
     #region Exact index groups
 
-    /// <summary>Segments whose frames expose every way the first frame can differ from the frames that follow.</summary>
+    /// <summary>Segments whose frames expose every way the first frame can differ from the frames that
+    /// follow.</summary>
     public static IEnumerable<Func<(string, byte[])>> ExactnessCorpus()
     {
         yield return static () => ("declared-length-without-bytes", _Segment([0x81, 0x05]));

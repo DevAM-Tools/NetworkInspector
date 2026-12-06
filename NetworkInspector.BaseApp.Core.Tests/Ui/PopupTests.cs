@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -10,7 +11,8 @@ public sealed class PopupCommandTests
     /// <param name="core">The composition.</param>
     /// <param name="origin">The origin.</param>
     /// <returns>The answer.</returns>
-    internal static Task<JsonCommandAnswer> OpenRename(CoreComposition core, CommandOrigin origin = CommandOrigin.Mcp) =>
+    internal static Task<JsonCommandAnswer> OpenRename(CoreComposition core, CommandOrigin origin = CommandOrigin
+        .Mcp) =>
         core.Commands.Run("ui.popup.open", "{\"type\":\"sample.rename\",\"parameters\":{\"name\":\"Alpha\"}}", origin);
 
     /// <summary>The id of an opened popup.</summary>
@@ -51,13 +53,16 @@ public sealed class PopupCommandTests
     public async Task ParallelOpensStopAtTheLimit()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(BaseAppLimits.UiPopupsOpen.Key, "32")]);
-        Task<JsonCommandAnswer>[] runs = [.. Enumerable.Range(0, 8).SelectMany(_ => Enumerable.Range(0, 10)).Select(_ => Task.Run(() => OpenRename(core)))];
+        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(
+            BaseAppLimits.UiPopupsOpen.Key, "32")]);
+        Task<JsonCommandAnswer>[] runs = [.. Enumerable.Range(0, 8).SelectMany(_ => Enumerable.Range(0, 10)).Select(_ =>
+            Task.Run(() => OpenRename(core)))];
         JsonCommandAnswer[] answers = await Task.WhenAll(runs);
         long[] ids = [.. answers.Where(static answer => answer.Ok).Select(IdOf)];
         await Assert.That(ids.Length).IsEqualTo(32);
         await Assert.That(ids.Distinct().Count()).IsEqualTo(32);
-        await Assert.That(answers.Count(static answer => !answer.Ok && answer.Error?.Code == CommandErrorCode.LimitExceeded)).IsEqualTo(48);
+        await Assert.That(answers.Count(static answer => !answer.Ok && answer.Error?.Code == CommandErrorCode
+            .LimitExceeded)).IsEqualTo(48);
         await Assert.That(core.Popups.Stack.Value.Stack.Select(static popup => popup.Id.Value)).IsEquivalentTo(ids);
     }
 
@@ -79,7 +84,8 @@ public sealed class PopupCommandTests
             await Assert.That(over.Message).Contains("4 popups");
         }
 
-        await using (CoreComposition off = await new SampleUi().OpenAsync(folder.Combine("off"), overrides: [new RunOverride(BaseAppLimits.UiPopupsOpen.Key, "off")]))
+        await using (CoreComposition off = await new SampleUi().OpenAsync(folder.Combine("off"), overrides: [
+            new RunOverride(BaseAppLimits.UiPopupsOpen.Key, "off")]))
         {
             for (int i = 0; i < 40; i++)
             {
@@ -106,7 +112,8 @@ public sealed class PopupServiceTests
     {
         using TempFolder folder = new();
         await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path);
-        _ = Assert.Throws<InvalidOperationException>(() => core.Popups.TryOpen(SampleUi.Rename, new RenameParameters("a"), out _, out _));
+        _ = Assert.Throws<InvalidOperationException>(() => core.Popups.TryOpen(SampleUi.Rename, new RenameParameters(
+            "a"), out _, out _));
         await Assert.That(core.Popups.Stack.Value.Stack.Count).IsEqualTo(0);
     }
 
@@ -164,7 +171,8 @@ public sealed class PopupServiceTests
     }
 }
 
-/// <summary>The page of each popup: the defaults per origin, an explicit page and its refusals, the gate of no page, the cancel of a
+/// <summary>The page of each popup: the defaults per origin, an explicit page and its refusals, the gate of no page,
+/// the cancel of a
 /// removed page's popups, and one limit over every page.</summary>
 [Category("Slow")] // Slow by design: every test composes the whole core.
 public sealed class PopupPageTests
@@ -182,9 +190,11 @@ public sealed class PopupPageTests
     /// <param name="core">The composition.</param>
     /// <param name="id">The popup id.</param>
     /// <returns>The page, or null for a gate.</returns>
-    private static string? _PageOf(CoreComposition core, long id) => core.Popups.Stack.Value.Stack.Single(popup => popup.Id.Value == id).Page;
+    private static string? _PageOf(CoreComposition core, long id) => core.Popups.Stack.Value.Stack.Single(popup => popup
+        .Id.Value == id).Page;
 
-    /// <summary>Runs an action as if inside a changing command handler of an origin (the async-local scope of the pipeline).</summary>
+    /// <summary>Runs an action as if inside a changing command handler of an origin (the async-local scope of the
+    /// pipeline).</summary>
     /// <param name="origin">The origin of the pretended command.</param>
     /// <param name="action">The action.</param>
     private static void _InHandler(CommandOrigin origin, Action action)
@@ -201,17 +211,21 @@ public sealed class PopupPageTests
         }
     }
 
-    /// <summary>Composes the sample UI with two removable pages of the owner <c>Test</c>: <c>extra</c> and <c>other</c>.</summary>
+    /// <summary>Composes the sample UI with two removable pages of the owner <c>Test</c>: <c>extra</c> and
+    /// <c>other</c>.</summary>
     /// <param name="folder">The settings folder.</param>
     /// <param name="overrides">The run overrides.</param>
     /// <returns>The accepted composition.</returns>
-    private static async Task<CoreComposition> _WithPagesAsync(string folder, IReadOnlyList<RunOverride>? overrides = null)
+    private static async Task<CoreComposition> _WithPagesAsync(string folder, IReadOnlyList<RunOverride>? overrides =
+        null)
     {
-        CoreComposition core = await new SampleUi().BuildAsync(folder, overrides: overrides, configure: static builder =>
+        CoreComposition core = await new SampleUi().BuildAsync(folder, overrides: overrides,
+            configure: static builder =>
         {
             foreach (string id in (string[])["extra", "other"])
             {
-                if (!builder.Pages.TryAdd(new PageDeclaration(id, LocalText.Fixed(id), "file", MenuPlace.Application, 5, false, null, "Test"), out string? problem))
+                if (!builder.Pages.TryAdd(new PageDeclaration(id, LocalText.Fixed(id), "file", MenuPlace.Application, 5,
+                    false, null, "Test"), out string? problem))
                 {
                     throw new InvalidOperationException(problem);
                 }
@@ -262,8 +276,10 @@ public sealed class PopupPageTests
         PopupHandle<RenameResult>? fromUi = null;
         PopupHandle<RenameResult>? fromPlugin = null;
 
-        _InHandler(CommandOrigin.Ui, () => _ = core.Popups.TryOpen(SampleUi.Rename, new RenameParameters("a"), out fromUi, out _));
-        _InHandler(CommandOrigin.Plugin, () => _ = core.Popups.TryOpen(SampleUi.Rename, new RenameParameters("b"), out fromPlugin, out _));
+        _InHandler(CommandOrigin.Ui, () => _ = core.Popups.TryOpen(SampleUi.Rename, new RenameParameters("a"),
+            out fromUi, out _));
+        _InHandler(CommandOrigin.Plugin, () => _ = core.Popups.TryOpen(SampleUi.Rename, new RenameParameters("b"),
+            out fromPlugin, out _));
 
         await Assert.That(_PageOf(core, Expect.NotNull(fromUi).Id.Value)).IsEqualTo("jobs");
         await Assert.That(_PageOf(core, Expect.NotNull(fromPlugin).Id.Value)).IsEqualTo(BasePages.WelcomeId);
@@ -277,7 +293,8 @@ public sealed class PopupPageTests
         await Assert.That((await core.Commands.Run("ui.navigate", "{\"page\":\"extra\"}", CommandOrigin.Ui)).Ok).IsTrue();
         PopupHandle<RenameResult>? handle = null;
 
-        // The removal queues the return to the start page; the open in the same handler still sees the removed page as open.
+        // The removal queues the return to the start page; the open in the same handler still sees the removed page as
+        // open.
         _InHandler(CommandOrigin.Ui, () =>
         {
             _ = core.Pages.TryRemove("extra", "Test", out _);
@@ -322,7 +339,8 @@ public sealed class PopupPageTests
     public async Task HiddenPageIsRefusedNamingPage()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path, configure: static builder => builder.Pages.Hide("commands"));
+        await using CoreComposition core = await new SampleUi().BuildAsync(folder.Path, configure: static builder =>
+            builder.Pages.Hide("commands"));
         await TestComposition.AcceptAndLoadAsync(core);
 
         CommandError refused = Expect.Error(await _OpenOn(core, "commands"));
@@ -408,14 +426,16 @@ public sealed class PopupPageTests
                 : -1)));
 
         await Assert.That(ids.Distinct().Count()).IsEqualTo(1);
-        await Assert.That(core.Popups.Stack.Value.Stack.Select(static popup => popup.Id.Value)).IsEquivalentTo([ids[0]]);
+        await Assert.That(core.Popups.Stack.Value.Stack.Select(static popup => popup.Id.Value)).IsEquivalentTo([ids[
+            0]]);
     }
 
     [Test]
     public async Task CloseQuestionAtTheLimitIsRefused()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(BaseAppLimits.UiPopupsOpen.Key, "1")]);
+        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(
+            BaseAppLimits.UiPopupsOpen.Key, "1")]);
         await Assert.That((await _OpenOn(core, "counter")).Ok).IsTrue();
 
         bool asked = core.Popups.TryAskToClose(_Close, out _, out CommandError? refused);
@@ -429,7 +449,8 @@ public sealed class PopupPageTests
     public async Task LimitCountsThePopupsOfEveryPageAndTheCloseQuestion()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(BaseAppLimits.UiPopupsOpen.Key, "3")]);
+        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(
+            BaseAppLimits.UiPopupsOpen.Key, "3")]);
         await Assert.That((await _OpenOn(core, "counter")).Ok).IsTrue();
         await Assert.That((await _OpenOn(core, "jobs")).Ok).IsTrue();
         bool asked = core.Popups.TryAskToClose(_Close, out _, out _);
@@ -469,7 +490,8 @@ public sealed class PopupPageTests
         Task<PopupAnswer> secondWait = core.Popups.WaitAsync(new PopupId(second), CancellationToken.None);
         await Assert.That((await core.Commands.Run("ui.navigate", "{\"page\":\"extra\"}", CommandOrigin.Ui)).Ok).IsTrue();
         PopupHandle<RenameResult>? typed = null;
-        _InHandler(CommandOrigin.Ui, () => _ = core.Popups.TryOpen(SampleUi.Rename, new RenameParameters("t"), out typed, out _));
+        _InHandler(CommandOrigin.Ui, () => _ = core.Popups.TryOpen(SampleUi.Rename, new RenameParameters("t"), out typed,
+            out _));
 
         // The remover is a changing command: the cancel is done when the removal returns.
         _InHandler(CommandOrigin.Ui, () => _ = core.Pages.TryRemove("extra", "Test", out _));
@@ -509,7 +531,8 @@ public sealed class PopupPageTests
         await using CoreComposition core = await _WithPagesAsync(folder.Path);
         long id = PopupCommandTests.IdOf(await _OpenOn(core, "extra"));
 
-        await Assert.That(core.Pages.TryAdd(new PageDeclaration("late", LocalText.Fixed("Late"), "file", MenuPlace.Application, 9, false, null, "Test"),
+        await Assert.That(core.Pages.TryAdd(new PageDeclaration("late", LocalText.Fixed("Late"), "file", MenuPlace.Application, 9,
+            false, null, "Test"),
             out _)).IsTrue();
 
         await Assert.That(core.Popups.Stack.Value.Stack.Select(static popup => popup.Id.Value)).IsEquivalentTo([id]);
@@ -527,7 +550,8 @@ public sealed class PopupAnswerCheckGuardTests
     public async Task ThrowingCheckFailsTheAnswerAndKeepsThePopupOpen()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await TestComposition.ComposeWithAsync(folder.Path, static kinds => kinds.AddBuiltIn<ThrowingContributionsPlugin>());
+        await using CoreComposition core = await TestComposition.ComposeWithAsync(folder.Path, static kinds => kinds
+            .AddBuiltIn<ThrowingContributionsPlugin>());
         await TestComposition.AcceptAndLoadAsync(core);
         long id = PopupCommandTests.IdOf(await core.Commands.Run("ui.popup.open", "{\"type\":\"throwing.popup\"}"));
         CommandError failed = Expect.Error(await core.Commands.Run("ui.popup.answer", Invariant($"{{\"id\":{id},\"button\":\"OK\"}}")));
@@ -545,8 +569,10 @@ public sealed class PopupAnswerCheckGuardTests
     public async Task SecondAttachThrows()
     {
         PopupType<RenameParameters, RenameResult> popup = new("test.attach", LocalText.Fixed("Attach"), "Test");
-        PluginContainment containment = new(TestLimits.Live(PluginLimits.AbandonedCalls), TestLimits.Live(PluginLimits.CallTimeout),
-            PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint), new MessageHub(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries),
+        PluginContainment containment = new(TestLimits.Live(PluginLimits.AbandonedCalls), TestLimits.Live(PluginLimits
+            .CallTimeout),
+            PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint), new MessageHub(TimeProvider.System, TestLimits
+                .Live(BaseAppLimits.MessagesEntries),
                 TestLimits.Live(BaseAppLimits.MessagesTextSize), null), static name => name);
         popup.AttachContainment(containment, "Test.A");
         popup.AttachContainment(containment, "Test.A");
@@ -555,7 +581,8 @@ public sealed class PopupAnswerCheckGuardTests
     }
 }
 
-/// <summary>Widget popups: one per widget, the refusal of a second, the cancel with the widget, and the checks of the widget id.</summary>
+/// <summary>Widget popups: one per widget, the refusal of a second, the cancel with the widget, and the checks of the
+/// widget id.</summary>
 [Category("Slow")] // Slow by design: every test composes the whole core.
 public sealed class PopupWidgetTests
 {
@@ -575,7 +602,8 @@ public sealed class PopupWidgetTests
     private static long[] _PopupsOf(CoreComposition core, long widget)
     {
         string id = widget.ToString(CultureInfo.InvariantCulture);
-        return [.. core.Popups.Stack.Value.Stack.Where(popup => popup.WidgetId == id).Select(static popup => popup.Id.Value)];
+        return [.. core.Popups.Stack.Value.Stack.Where(popup => popup.WidgetId == id).Select(static popup => popup.Id
+            .Value)];
     }
 
     #endregion
@@ -629,10 +657,12 @@ public sealed class PopupWidgetTests
         await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path);
         long a = WidgetCommandTests.IdOf(await WidgetCommandTests.CreateCounter(core));
 
-        JsonCommandAnswer[] answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => OpenOn(core, a))));
+        JsonCommandAnswer[] answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => OpenOn(core,
+            a))));
 
         await Assert.That(answers.Count(static answer => answer.Ok)).IsEqualTo(1);
-        await Assert.That(answers.Count(static answer => answer.Error?.Code == CommandErrorCode.InvalidState)).IsEqualTo(7);
+        await Assert.That(answers.Count(static answer => answer.Error?.Code == CommandErrorCode.InvalidState))
+            .IsEqualTo(7);
         await Assert.That(_PopupsOf(core, a).Length).IsEqualTo(1);
     }
 
@@ -640,7 +670,8 @@ public sealed class PopupWidgetTests
     public async Task WidgetPopupsCountTowardTheOneLimit()
     {
         using TempFolder folder = new();
-        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(BaseAppLimits.UiPopupsOpen.Key, "2")]);
+        await using CoreComposition core = await new SampleUi().OpenAsync(folder.Path, overrides: [new RunOverride(
+            BaseAppLimits.UiPopupsOpen.Key, "2")]);
         long a = WidgetCommandTests.IdOf(await WidgetCommandTests.CreateCounter(core));
         long b = WidgetCommandTests.IdOf(await WidgetCommandTests.CreateCounter(core));
         _ = PopupCommandTests.IdOf(await PopupCommandTests.OpenRename(core));
@@ -686,7 +717,8 @@ public sealed class PopupWidgetTests
         long unnamed = PopupCommandTests.IdOf(await OpenOn(core, b));
 
         await Assert.That(core.Popups.Stack.Value.Stack.Single(popup => popup.Id.Value == named).Page).IsEqualTo("counter");
-        await Assert.That(core.Popups.Stack.Value.Stack.Single(popup => popup.Id.Value == unnamed).Page).IsEqualTo(core.Pages.StartPage);
+        await Assert.That(core.Popups.Stack.Value.Stack.Single(popup => popup.Id.Value == unnamed).Page).IsEqualTo(core
+            .Pages.StartPage);
     }
 
     #endregion
@@ -716,7 +748,8 @@ public sealed class PopupWidgetTests
         await Assert.That(afterDry).IsEquivalentTo([ofA]);
         await Assert.That(close.Ok).IsTrue();
         await Assert.That(answer.Answered).IsFalse();
-        await Assert.That(core.Popups.Stack.Value.Stack.Select(static popup => popup.Id.Value)).IsEquivalentTo([ofB, page]);
+        await Assert.That(core.Popups.Stack.Value.Stack.Select(static popup => popup.Id.Value)).IsEquivalentTo([ofB,
+            page]);
     }
 
     [Test]
@@ -728,9 +761,11 @@ public sealed class PopupWidgetTests
         long ofA = PopupCommandTests.IdOf(await OpenOn(core, a));
         long page = PopupCommandTests.IdOf(await PopupCommandTests.OpenRename(core));
 
-        JsonCommandAnswer dry = await core.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp, new CommandCallOptions(Confirm: true, DryRun: true));
+        JsonCommandAnswer dry = await core.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp, new CommandCallOptions(Confirm: true,
+            DryRun: true));
         long[] afterDry = _PopupsOf(core, a);
-        JsonCommandAnswer reset = await core.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp, new CommandCallOptions(Confirm: true));
+        JsonCommandAnswer reset = await core.Commands.Run("dashboard.reset", "{}", CommandOrigin.Mcp, new CommandCallOptions(
+            Confirm: true));
 
         await Assert.That(dry.Ok).IsTrue();
         await Assert.That(afterDry).IsEquivalentTo([ofA]);

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Actions;
 
-/// <summary>The base actions: <c>base.jobs.clearEnded</c> as the start publishes it, its state before and after a job ended, and an
+/// <summary>The base actions: <c>base.jobs.clearEnded</c> as the start publishes it, its state before and after a job
+/// ended, and an
 /// application that takes its id.</summary>
 internal sealed class BaseActionsTests
 {
@@ -52,7 +54,8 @@ internal sealed class BaseActionsTests
     {
         using TempFolder folder = new();
 
-        CoreStartResult start = await TestComposition.StartAsync(folder.Path, static builder => builder.Actions.AddAction(new ActionDefinition(
+        CoreStartResult start = await TestComposition.StartAsync(folder.Path, static builder => builder.Actions
+            .AddAction(new ActionDefinition(
             "base.jobs.clearEnded", LocalText.Fixed("Mine"), null, LocalText.Fixed("Mine"), null, "jobs.clearEnded", static _ => "{}")));
 
         await Assert.That(start.Composition).IsNull();

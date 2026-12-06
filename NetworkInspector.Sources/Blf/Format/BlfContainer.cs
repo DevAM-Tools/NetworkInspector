@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format;
 
@@ -54,7 +55,8 @@ internal static class BlfContainer
         }
 
         // A .NET array holds at most Array.MaxLength bytes. Without this guard a size above it (possible with the limit
-        // disabled) would surface as OverflowException or OutOfMemoryException instead of the format error callers catch.
+        // disabled) would surface as OverflowException or OutOfMemoryException instead of the format error callers
+        // catch.
         if (uncompressedSize > (uint)Array.MaxLength)
         {
             throw new BlfException(
@@ -63,14 +65,16 @@ internal static class BlfContainer
 
         if (compressionMethod == BlfConstants.CompressionNone)
         {
-            // The copy is as large as the payload, so the limit is also applied to the payload length itself (the declared
+            // The copy is as large as the payload, so the limit is also applied to the payload length itself (the
+            // declared
             // size is checked above, but a forged header can declare less than it carries).
             if (maxUncompressedSize > 0 && compressedData.Length > maxUncompressedSize)
             {
                 throw new BlfDecompressionLimitExceededException(maxUncompressedSize, compressedData.Length);
             }
 
-            // The zlib and LZ4 paths reject a container whose decoded size differs from the declared one; method 0 has to
+            // The zlib and LZ4 paths reject a container whose decoded size differs from the declared one; method 0 has
+            // to
             // do the same. Otherwise a header that understates its payload would be accepted silently and the
             // declared size (which the scanner and the size limit rely on) would no longer describe the container.
             if ((uint)compressedData.Length != uncompressedSize)

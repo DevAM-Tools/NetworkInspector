@@ -1,16 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The Messages page as an entry list: one counted entry per repeated message with its type, count, arrivals, text, source,
-/// and instance; Copy and Delete in each entry's menu, Copy all and a Clear all in two presses; the empty sentence, current counts, the
+/// <summary>The Messages page as an entry list: one counted entry per repeated message with its type, count, arrivals,
+/// text, source,
+/// and instance; Copy and Delete in each entry's menu, Copy all and a Clear all in two presses; the empty sentence,
+/// current counts, the
 /// phone card form, plugin markup shown as text, and the mark of a message that arrived again after a delete.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; the clipboard is the in-page
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives headless Edge; the
+/// clipboard is the in-page
 /// stand-in (<see cref="PageClipboard"/>), so the person's clipboard stays untouched. Sync: the hooks of
 /// Components/Pages/MessagesPage.razor (messages-page, messages-hint, data-tool messages-copy-all, messages-clear,
-/// messages-clear-cancel), of Lists/EntryList.razor (ni-entry, data-tone, ni-entry-state, ni-entry-title, ni-entry-detail, ni-entry-fact
+/// messages-clear-cancel), of Lists/EntryList.razor (ni-entry, data-tone, ni-entry-state, ni-entry-title,
+/// ni-entry-detail, ni-entry-fact
 /// with data-fact-index, entry-mark, ni-entry-empty, list-more), the entry's menu (<see cref="ListPageJourneys"/>), of
-/// Components/Shared/InstanceBadge (instance-badge), of Components/Shared/DetailsPanel.razor (details-panel, dd[data-field]), and the
+/// Components/Shared/InstanceBadge (instance-badge), of Components/Shared/DetailsPanel.razor (details-panel,
+/// dd[data-field]), and the
 /// texts of BaseTexts named at each constant.</remarks>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class MessagesPageTests : JourneyTest
@@ -23,13 +29,17 @@ public sealed class MessagesPageTests : JourneyTest
     /// <summary>The empty sentence, in English. Sync: <c>BaseTexts.MessagesEmpty</c>.</summary>
     private const string _EmptyText = "No messages. New ones appear here; the Messages entry of the page rail counts errors and warnings.";
 
-    /// <summary>The reason of a disabled Copy all and Clear all, in English. Sync: <c>BaseTexts.NoMessages</c>.</summary>
+    /// <summary>
+    /// The reason of a disabled Copy all and Clear all, in English. Sync: <c>BaseTexts.NoMessages</c>.
+    /// </summary>
     private const string _NoMessages = "No messages";
 
     /// <summary>The tooltip of the arrival fact, in English. Sync: <c>BaseTexts.ArrivalTip</c>.</summary>
     private const string _ArrivalTip = "First · latest arrival";
 
-    /// <summary>The tooltip of Details in an entry's menu, in English. Sync: <c>BaseTexts.ShowEntryDetails</c>.</summary>
+    /// <summary>
+    /// The tooltip of Details in an entry's menu, in English. Sync: <c>BaseTexts.ShowEntryDetails</c>.
+    /// </summary>
     private const string _DetailsTip = "Show the details of this entry";
 
     /// <summary>The toast of the list's Copy of one entry, in English. Sync: <c>BaseTexts.ListCopied</c>.</summary>
@@ -50,13 +60,16 @@ public sealed class MessagesPageTests : JourneyTest
     /// <summary>The tooltip of the returned mark, in English. Sync: <c>BaseTexts.ReturnedMarkTip</c>.</summary>
     private const string _ReturnedMarkTip = "Arrived again after it was deleted";
 
-    /// <summary>The note at the end of a bounded tooltip, in English. Sync: <c>BaseTexts.TooltipContinues</c>.</summary>
+    /// <summary>
+    /// The note at the end of a bounded tooltip, in English. Sync: <c>BaseTexts.TooltipContinues</c>.
+    /// </summary>
     private const string _TipContinues = "… the text continues.";
 
     /// <summary>The most characters a tooltip shows before the note. Sync: <c>tipChars</c> of shell.js.</summary>
     private const int _TipChars = 600;
 
-    /// <summary>One arrival time or <c>first · latest</c> as an entry shows it: a time of the current day as its time of day, an older
+    /// <summary>One arrival time or <c>first · latest</c> as an entry shows it: a time of the current day as its time
+    /// of day, an older
     /// one with its date (DisplayFormat.TimeOfDayOrFull).</summary>
     private static readonly Regex _Arrival = new("^(\\d{4}-\\d\\d-\\d\\d )?\\d\\d:\\d\\d:\\d\\d( · (\\d{4}-\\d\\d-\\d\\d )?\\d\\d:\\d\\d:\\d\\d)?$");
 
@@ -66,8 +79,10 @@ public sealed class MessagesPageTests : JourneyTest
     /// <summary>One time with its date, as the copy line and the details keep it.</summary>
     private static readonly Regex _FullTime = new("^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d$");
 
-    /// <summary>The parts of one entry row, separated by <c>|</c>: tone, state word, title, detail, whether the stripe has the tone's
-    /// color, whether the detail is muted, then each fact by its <c>data-fact-index</c>; <c>no entry</c> for a row without entry.
+    /// <summary>The parts of one entry row, separated by <c>|</c>: tone, state word, title, detail, whether the stripe
+    /// has the tone's
+    /// color, whether the detail is muted, then each fact by its <c>data-fact-index</c>; <c>no entry</c> for a row
+    /// without entry.
     /// The colors are computed from the tokens on a probe, so a theme value change keeps the test valid.</summary>
     private const string _PartsScript = """
         (row) => {
@@ -98,7 +113,8 @@ public sealed class MessagesPageTests : JourneyTest
         }
         """;
 
-    /// <summary>The lines one card takes (parts whose vertical centers lie within 6 px share a line) and whether its state word shows,
+    /// <summary>The lines one card takes (parts whose vertical centers lie within 6 px share a line) and whether its
+    /// state word shows,
     /// separated by <c>|</c>.</summary>
     private const string _CardScript = """
         (row) => {
@@ -138,7 +154,8 @@ public sealed class MessagesPageTests : JourneyTest
     /// <param name="title">The entry title (the message text).</param>
     /// <returns>The locator.</returns>
     private static ILocator _Entry(IPage page, string title) =>
-        _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-title", new() { HasTextRegex = new Regex("^" + Regex.Escape(title) + "$") }) });
+        _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-title", new() { HasTextRegex = new Regex("^" + Regex.Escape(title)
+            + "$") }) });
 
     /// <summary>One fact of an entry row by its position.</summary>
     /// <param name="row">The row.</param>
@@ -146,7 +163,8 @@ public sealed class MessagesPageTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Fact(ILocator row, int index) => row.Locator(Invariant($".ni-entry-fact[data-fact-index='{index}']"));
 
-    /// <summary>A text expectation on the shown text: a fact's element also holds its name (EntryList.FactNames), which only the card
+    /// <summary>A text expectation on the shown text: a fact's element also holds its name (EntryList.FactNames), which
+    /// only the card
     /// form shows, so a row's fact reads as its value only through its rendered text.</summary>
     private static readonly LocatorAssertionsToHaveTextOptions _Shown = new() { UseInnerText = true };
 
@@ -164,7 +182,8 @@ public sealed class MessagesPageTests : JourneyTest
     /// <summary>The parts of one entry row (<see cref="_PartsScript"/>), split.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The parts.</returns>
-    private static async Task<string[]> _PartsAsync(ILocator row) => (await row.EvaluateAsync<string>(_PartsScript)).Split('|');
+    private static async Task<string[]> _PartsAsync(ILocator row) => (await row.EvaluateAsync<string>(_PartsScript))
+        .Split('|');
 
     /// <summary>Removes every message of the start, so a test sees only its own.</summary>
     /// <param name="sample">The sample.</param>
@@ -175,24 +194,33 @@ public sealed class MessagesPageTests : JourneyTest
         UiSample.ThrowUnlessOk(cleared);
     }
 
-    /// <summary>The start of the Error the Faulty Parts test plugin's status item emits once per run, when a window first renders the
-    /// status bar. Sync: StatusBar.razor.cs (<c>Status item {id} failed: …</c>), FaultyPartsPlugin (<c>faulty.status</c>).</summary>
+    /// <summary>The start of the Error the Faulty Parts test plugin's status item emits once per run, when a window
+    /// first renders the
+    /// status bar.
+    /// Sync: StatusBar.razor.cs (<c>Status item {id} failed: …</c>), FaultyPartsPlugin (<c>faulty.status</c>).
+    /// </summary>
     private const string _FaultyStatusText = "Status item faulty.status failed";
 
-    /// <summary>The <c>--set</c> value that turns <c>messages.stackTraces</c> on for the run, so an error keeps its stack trace (off by
+    /// <summary>The <c>--set</c> value that turns <c>messages.stackTraces</c> on for the run, so an error keeps its
+    /// stack trace (off by
     /// default); the key is the one an agent or a person sets.</summary>
     private const string _StackTracesOn = "messages.stackTraces=true";
 
     /// <summary>Starts the sample with the agent test plugin, clears the start messages, and emits the messages of
-    /// TEST-MSG-PAGE-ENTRIES: the Error <c>Sample failed</c> from the source <c>Sample plugin</c> with a thrown exception for counter 1,
+    /// TEST-MSG-PAGE-ENTRIES: the Error <c>Sample failed</c> from the source <c>Sample plugin</c> with a thrown
+    /// exception for counter 1,
     /// five times, then one Info <c>Sample plugin recovered</c> without instance.</summary>
     /// <param name="page">The browser page that renders the window once before the seed.</param>
-    /// <param name="stackTraces">Whether the run starts with <c>messages.stackTraces</c> on, so the error keeps its stack trace; off
+    /// <param name="stackTraces">Whether the run starts with <c>messages.stackTraces</c> on, so the error keeps its
+    /// stack trace; off
     /// like the default otherwise.</param>
     /// <returns>The sample.</returns>
-    /// <remarks>The agent test plugin's assembly also holds the Faulty Parts plugin, and no setting loads one plugin of an assembly alone:
-    /// its status item emits one Error per run when a window first renders. So the window renders first, that Error arrives and is
-    /// cleared, and only then the seed runs; the page opened again shows exactly the two seeded entries, which proves the item does
+    /// <remarks>The agent test plugin's assembly also holds the Faulty Parts plugin, and no setting loads one plugin of
+    /// an assembly alone:
+    /// its status item emits one Error per run when a window first renders. So the window renders first, that Error
+    /// arrives and is
+    /// cleared, and only then the seed runs; the page opened again shows exactly the two seeded entries, which proves
+    /// the item does
     /// not emit again.</remarks>
     private static async Task<UiSample> _StartWithEntriesAsync(IPage page, bool stackTraces = false)
     {
@@ -202,7 +230,8 @@ public sealed class MessagesPageTests : JourneyTest
             : await Shells.StartAcceptedAsync("--set", plugins.Set);
         await Shells.WaitSettledAsync(sample);
 
-        // The first window renders the status bar: the faulty item's one Error of this run arrives, then everything is cleared.
+        // The first window renders the status bar: the faulty item's one Error of this run arrives, then everything is
+        // cleared.
         await ListPageJourneys.OpenAsync(page, sample, "messages");
         ILocator faulty = _Rows(page).Filter(new() { Has = page.Locator(".ni-entry-title", new() { HasText = _FaultyStatusText }) });
         await Assertions.Expect(faulty).ToHaveCountAsync(1);
@@ -221,7 +250,8 @@ public sealed class MessagesPageTests : JourneyTest
         return sample;
     }
 
-    /// <summary>Empties the clipboard stand-in, clicks a tool that copies, and returns the text once the page wrote it.</summary>
+    /// <summary>Empties the clipboard stand-in, clicks a tool that copies, and returns the text once the page wrote
+    /// it.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="tool">The tool.</param>
     /// <returns>The copied text with <c>\n</c> line ends.</returns>
@@ -239,7 +269,8 @@ public sealed class MessagesPageTests : JourneyTest
         return (await PageClipboard.ReadAsync(page)).ReplaceLineEndings("\n");
     }
 
-    /// <summary>The tooltip of an action in the open menu: its own, or for the list's Copy the tooltip of its submenu's Text (the line it
+    /// <summary>The tooltip of an action in the open menu: its own, or for the list's Copy the tooltip of its submenu's
+    /// Text (the line it
     /// copies).</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="label">The action's label.</param>
@@ -360,7 +391,8 @@ public sealed class MessagesPageTests : JourneyTest
         ILocator error = _Entry(Page, "Sample failed");
         ILocator info = _Entry(Page, "Sample plugin recovered");
 
-        // The parts of both entries; the error's arrivals name both times in one cell with their tooltip; the badge of counter 1.
+        // The parts of both entries; the error's arrivals name both times in one cell with their tooltip; the badge of
+        // counter 1.
         await Assertions.Expect(error).ToHaveCountAsync(1);
         string[] errorParts = await _PartsAsync(error);
         string[] infoParts = await _PartsAsync(info);
@@ -381,7 +413,8 @@ public sealed class MessagesPageTests : JourneyTest
         IReadOnlyList<string> emptyTips = await Page.Locator("[data-test=messages-page] [data-tool]")
             .EvaluateAllAsync<string[]>("(tools) => tools.filter((tool) => !tool.getAttribute('data-tip')).map((tool) => tool.dataset.tool)");
 
-        // Every action of the error's menu states what it does: Copy (its Text names the line it copies), Delete, Details.
+        // Every action of the error's menu states what it does: Copy (its Text names the line it copies), Delete,
+        // Details.
         await ListPageJourneys.OpenMenuAsync(error);
         string? copyTip = await _MenuTipAsync(Page, "Copy");
         string? deleteTip = await _MenuTipAsync(Page, "Delete");
@@ -389,7 +422,8 @@ public sealed class MessagesPageTests : JourneyTest
         await Page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(ListPageJourneys.Menu(Page)).ToHaveCountAsync(0);
 
-        // Copy in the error's menu: one tab-separated line and a toast that names the copy. Copy all: two lines, newest first.
+        // Copy in the error's menu: one tab-separated line and a toast that names the copy. Copy all: two lines, newest
+        // first.
         string line = await _CopyAsync(Page, () => ListPageJourneys.CopyFromMenuAsync(error));
         await Assertions.Expect(Page.Locator("#ni-toast")).ToHaveTextAsync(_CopiedOne);
         string all = await _CopyAsync(Page, copyAll);
@@ -421,7 +455,8 @@ public sealed class MessagesPageTests : JourneyTest
         await Assert.That(infoParts[..3]).IsEquivalentTo(["info", "Info", "Sample plugin recovered"], CollectionOrdering.Matching);
         await Assert.That(infoParts[3]).EndsWith("Sample plugin");
         await Assert.That(infoParts[6]).IsEqualTo("1");
-        await Assert.That(_Arrival.IsMatch(infoParts[7]) && !infoParts[7].Contains(" · ", StringComparison.Ordinal)).IsTrue().Because(infoParts[7]);
+        await Assert.That(_Arrival.IsMatch(infoParts[7]) && !infoParts[7].Contains(" · ", StringComparison.Ordinal))
+            .IsTrue().Because(infoParts[7]);
         await Assert.That(infoBadges).IsEqualTo(0);
         await Assert.That(copyTip).IsEqualTo(line.TrimEnd('\n')).Because("Copy ▸ Text names the line it copies");
         await Assert.That(deleteTip).IsEqualTo(_DeleteTip);
@@ -449,7 +484,8 @@ public sealed class MessagesPageTests : JourneyTest
     [NotInParallel] // A timing card: the one-second bound holds only without other journeys loading the machine.
     public async Task CountFollowsWithinOneSecondWhileInViewAndAtOnceAfterReopening()
     {
-        await using UiSample sample = await UiSample.StartAsync(static builder => builder.DisplayTimeZone = TimeZoneInfo.Utc);
+        await using UiSample sample = await UiSample.StartAsync(static builder => builder.DisplayTimeZone = TimeZoneInfo
+            .Utc);
         await sample.AcceptLicensesAsync();
         await Shells.WaitSettledAsync(sample);
         await _ClearAsync(sample);
@@ -459,15 +495,20 @@ public sealed class MessagesPageTests : JourneyTest
         ILocator w = _Entry(Page, "w");
         await Assertions.Expect(_Fact(w, 0)).ToHaveTextAsync("3", _Shown);
 
-        // 1,000 more: the hub notifies only at the powers of two; within one second the entry shows the count and the last arrival.
+        // 1,000 more: the hub notifies only at the powers of two; within one second the entry shows the count and the
+        // last arrival.
         _ = await Shells.RunAsync(sample, "sample.messages.emit", "{\"text\":\"w\",\"count\":1000,\"type\":\"warning\"}");
         string expected = NetworkInspector.BaseApp.Core.Texts.DisplayFormat.Count(1_003);
         await Assertions.Expect(_Fact(w, 0)).ToHaveTextAsync(expected, new() { Timeout = 1_000, UseInnerText = true });
-        // The entry ends with the latest arrival's time of day (with its date only when it is no time of the current day).
-        string latest = NetworkInspector.BaseApp.Core.Texts.DisplayFormat.Time(await _LastAsync(sample, "w"), TimeZoneInfo.Utc)[^8..];
-        await Assertions.Expect(_Fact(w, 1)).ToHaveTextAsync(new Regex(Regex.Escape(latest) + "$"), new() { Timeout = 1_000, UseInnerText = true });
+        // The entry ends with the latest arrival's time of day (with its date only when it is no time of the current
+        // day).
+        string latest = NetworkInspector.BaseApp.Core.Texts.DisplayFormat.Time(await _LastAsync(sample, "w"),
+            TimeZoneInfo.Utc)[^8..];
+        await Assertions.Expect(_Fact(w, 1)).ToHaveTextAsync(new Regex(Regex.Escape(latest) + "$"), new() { Timeout =
+            1_000, UseInnerText = true });
 
-        // The same with the page closed: v at 3 in view, 1,000 more while closed; opened again, the entry shows 1,003 at once.
+        // The same with the page closed: v at 3 in view, 1,000 more while closed; opened again, the entry shows 1,003
+        // at once.
         _ = await Shells.RunAsync(sample, "sample.messages.emit", "{\"text\":\"v\",\"count\":3,\"type\":\"warning\"}");
         ILocator v = _Entry(Page, "v");
         await Assertions.Expect(_Fact(v, 0)).ToHaveTextAsync("3", _Shown);
@@ -480,7 +521,8 @@ public sealed class MessagesPageTests : JourneyTest
         await Assert.That(reopened).IsEqualTo(expected);
     }
 
-    /// <summary>The latest arrival of the message with the text <paramref name="text"/>, read with <c>messages.list</c>.</summary>
+    /// <summary>The latest arrival of the message with the text <paramref name="text"/>, read with
+    /// <c>messages.list</c>.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="text">The message text.</param>
     /// <returns>The time.</returns>
@@ -492,7 +534,8 @@ public sealed class MessagesPageTests : JourneyTest
         {
             if (entry.GetProperty("text").GetString() == text)
             {
-                string last = entry.GetProperty("last").GetString()!; // Non-null: last is a required field of a message item.
+                string last = entry.GetProperty("last")
+                    .GetString()!; // Non-null: last is a required field of a message item.
                 return DateTimeOffset.Parse(last, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
             }
         }
@@ -508,12 +551,14 @@ public sealed class MessagesPageTests : JourneyTest
     public async Task EachEntryIsACardWithItsTypeWordAndReachableToolsOnAPhone()
     {
         await using UiSample sample = await _StartWithEntriesAsync(Page);
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 390, Height = 844 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 390, Height = 844 } });
         IPage phone = await touch.NewPageAsync();
         await ListPageJourneys.OpenAsync(phone, sample, "messages");
         await Assertions.Expect(_Rows(phone).Locator(".ni-entry")).ToHaveCountAsync(2);
 
-        // Each card: at most three lines, its type word shown, Copy and Delete reachable through its More button with a 40 × 40 px
+        // Each card: at most three lines, its type word shown, Copy and Delete reachable through its More button with a
+        // 40 × 40 px
         // target.
         List<string> problems = [];
         int count = await _Rows(phone).CountAsync();
@@ -522,7 +567,8 @@ public sealed class MessagesPageTests : JourneyTest
             ILocator row = _Rows(phone).Nth(i);
             string[] card = (await row.EvaluateAsync<string>(_CardScript)).Split('|');
             string word = (await row.Locator(".ni-entry-state").InnerTextAsync()).Trim();
-            if (card.Length != 2 || int.Parse(card[0], CultureInfo.InvariantCulture) > 3 || card[1] != "true" || word is not ("Error" or "Warning" or "Info"))
+            if (card.Length != 2 || int.Parse(card[0], CultureInfo.InvariantCulture) > 3 || card[1] != "true"
+                || word is not ("Error" or "Warning" or "Info"))
             {
                 problems.Add(Invariant($"row {i}: card {string.Join('|', card)}, word '{word}'"));
             }
@@ -542,7 +588,8 @@ public sealed class MessagesPageTests : JourneyTest
         await Assert.That(sideways).IsLessThanOrEqualTo(0);
     }
 
-    /// <summary>The actions a card does not offer through its More button: all of them when More is not shown or is no 40 × 40 px
+    /// <summary>The actions a card does not offer through its More button: all of them when More is not shown or is no
+    /// 40 × 40 px
     /// target, else those its menu does not list. The menu opened here is closed again.</summary>
     /// <param name="page">The phone page.</param>
     /// <param name="row">The card's row.</param>

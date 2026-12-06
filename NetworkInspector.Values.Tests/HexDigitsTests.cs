@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
 /// <summary>
-/// The shared hex-pair writer and the letter-case choice of the four value types that use it: digit values, offsets, the
+/// The shared hex-pair writer and the letter-case choice of the four value types that use it: digit values, offsets,
+/// the
 /// default (upper case), the lower-case opt-in through <see cref="HexCase"/> and through the format specifier, and the
 /// rejection of unknown specifiers.
 /// </summary>

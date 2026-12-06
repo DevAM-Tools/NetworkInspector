@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BuiltInPlugins;
 
@@ -18,7 +19,8 @@ internal static class AscSourceRegistration
 
     #region Internal API
 
-    /// <summary>Creates the registration the file sources plugin adds with <see cref="IPluginBuilder.AddSource"/>.</summary>
+    /// <summary>Creates the registration the file sources plugin adds with
+    /// <see cref="IPluginBuilder.AddSource"/>.</summary>
     /// <returns>The registration record.</returns>
     internal static SourceRegistration Create() => new(
         Kind: Kind,

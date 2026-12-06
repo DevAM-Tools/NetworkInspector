@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// The BLF frames scenario in <see cref="ExportWriteMode.Synchronous"/>: the caller's thread compresses and writes each full
+/// The BLF frames scenario in <see cref="ExportWriteMode.Synchronous"/>: the caller's thread compresses and writes each
+/// full
 /// container itself.
 /// <para>
-/// <b>Why:</b> control for the background default (<c>export-blf-frames</c>): the same workload, one open container, no overlap.
+/// <b>Why:</b> control for the background default (<c>export-blf-frames</c>): the same workload, one open container, no
+/// overlap.
 /// The writer thread must never make an export slower than this.
 /// </para>
 /// </summary>

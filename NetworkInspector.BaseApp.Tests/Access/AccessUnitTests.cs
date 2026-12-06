@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Access;
 
-/// <summary>The in-memory access token: off at first, one line per switch-on and rotation, exact matching, redaction, no file.</summary>
+/// <summary>The in-memory access token: off at first, one line per switch-on and rotation, exact matching, redaction,
+/// no file.</summary>
 public sealed class AccessTokenTests
 {
     /// <summary>A token over a string writer.</summary>
     /// <param name="output">The writer.</param>
     /// <param name="redactor">The redactor.</param>
     /// <returns>The token.</returns>
-    private static AccessToken _Token(TextWriter output, SecretRedactor redactor) => new(output, redactor, new RecordingSink());
+    private static AccessToken _Token(TextWriter output, SecretRedactor redactor) => new(output, redactor,
+        new RecordingSink());
 
     /// <summary>The non-empty lines of a writer.</summary>
     /// <param name="output">The writer.</param>
@@ -189,7 +192,8 @@ public sealed class AccessTokenTests
     }
 }
 
-/// <summary>The browser sessions: random ids, a bound of 64, end all, end all but one, and the keep reservation.</summary>
+/// <summary>The browser sessions: random ids, a bound of 64, end all, end all but one, and the keep
+/// reservation.</summary>
 public sealed class AccessSessionsTests
 {
     [Test]
@@ -323,7 +327,8 @@ public sealed class WindowSessionTests
     {
         WebRegistrations web = new();
         AccessSessions sessions = new();
-        StartLinks links = new(TimeProvider.System, new LimitWriter(BaseAppLimits.AccessStartLinkLifetime).Limit, web.Redactor);
+        StartLinks links = new(TimeProvider.System, new LimitWriter(BaseAppLimits.AccessStartLinkLifetime).Limit, web
+            .Redactor);
         AccessToken token = new(output, web.Redactor, new RecordingSink());
         token.Replaced += WebSessionParts.OnTokenReplaced(sessions, links);
         web.Token = token;
@@ -342,7 +347,8 @@ public sealed class WindowSessionTests
         string? during = await window.RunKeepingSessionAsync(() => ValueTask.FromResult(web.Sessions.TakeKeep()));
         await Assert.That(during).IsEqualTo("w");
 
-        await Assert.That(async () => await window.RunKeepingSessionAsync<int>(static () => throw new InvalidOperationException("x")))
+        await Assert.That(async () => await window.RunKeepingSessionAsync<int>(static () =>
+            throw new InvalidOperationException("x")))
             .Throws<InvalidOperationException>();
         await Assert.That(web.Sessions.TakeKeep()).IsNull();
     }

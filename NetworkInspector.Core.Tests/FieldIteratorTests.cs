@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -94,11 +95,13 @@ internal sealed class FieldIteratorTests
 
             Field root = packet.RootField();
             // Navigate past packet container (first child) to eth container (second child)
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container); // eth container (lazy)
 
             int childCount = 0;
-            foreach (Field _ in container.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in container.Children(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 childCount++;
             }
@@ -119,12 +122,14 @@ internal sealed class FieldIteratorTests
 
             Field root = packet.RootField();
             // Navigate past packet container to eth container
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
             bool lazyBefore = container.NeedsLazyMaterialization;
 
             // Iterating with materialize=true (default) populates the container
-            foreach (Field _ in container.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in container.Children(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
             }
 
@@ -146,12 +151,14 @@ internal sealed class FieldIteratorTests
 
             Field root = packet.RootField();
             // Navigate past packet container to eth container (lazy)
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
             // Iterate container's children without materializing
             int childCount = 0;
-            foreach (Field _ in container.Children(materialize: false)) // materialize: false — eager-only; do not populate lazy containers
+            foreach (Field _ in container.Children(
+                materialize: false)) // materialize: false — eager-only; do not populate lazy containers
             {
                 childCount++;
             }
@@ -174,7 +181,8 @@ internal sealed class FieldIteratorTests
             // Root itself is not lazy — iterating its eager children works
             Field root = packet.RootField();
             int childCount = 0;
-            foreach (Field _ in root.Children(materialize: false)) // materialize: false — eager-only; do not populate lazy containers
+            foreach (Field _ in root.Children(
+                materialize: false)) // materialize: false — eager-only; do not populate lazy containers
             {
                 childCount++;
             }
@@ -199,7 +207,8 @@ internal sealed class FieldIteratorTests
 
             Field root = packet.RootField();
             int count = 0;
-            foreach (Field _ in root.Descendants(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in root.Descendants(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 count++;
             }
@@ -220,7 +229,8 @@ internal sealed class FieldIteratorTests
 
             Field root = packet.RootField();
             int count = 0;
-            foreach (Field _ in root.Descendants(materialize: false)) // materialize: false — eager-only; do not populate lazy containers
+            foreach (Field _ in root.Descendants(
+                materialize: false)) // materialize: false — eager-only; do not populate lazy containers
             {
                 count++;
             }
@@ -242,7 +252,8 @@ internal sealed class FieldIteratorTests
 
             Field root = packet.RootField();
             bool rootFound = false;
-            foreach (Field f in root.Descendants(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field f in root.Descendants(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 if (f.IsRoot)
                 {
@@ -269,7 +280,8 @@ internal sealed class FieldIteratorTests
             Packet packet = _ParseFrame(stack, data, protoId);
 
             int count = 0;
-            foreach (Field _ in packet.IterFieldsDfs(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in packet.IterFieldsDfs(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 count++;
             }
@@ -289,7 +301,8 @@ internal sealed class FieldIteratorTests
             Packet packet = _ParseFrame(stack, data, protoId);
 
             int count = 0;
-            foreach (Field _ in packet.IterFieldsDfs(materialize: false)) // materialize: false — eager-only; do not populate lazy containers
+            foreach (Field _ in packet.IterFieldsDfs(
+                materialize: false)) // materialize: false — eager-only; do not populate lazy containers
             {
                 count++;
             }
@@ -310,7 +323,8 @@ internal sealed class FieldIteratorTests
             Packet packet = _ParseFrame(stack, data, protoId);
 
             bool rootFound = false;
-            foreach (Field f in packet.IterFieldsDfs(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field f in packet.IterFieldsDfs(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 if (f.IsRoot)
                 {
@@ -332,7 +346,8 @@ internal sealed class FieldIteratorTests
             Packet packet = _ParseFrame(stack, data, protoId);
 
             List<FieldId> order = [];
-            foreach (Field f in packet.IterFieldsDfs(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field f in packet.IterFieldsDfs(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 order.Add(f.FieldId);
             }
@@ -363,7 +378,8 @@ internal sealed class FieldIteratorTests
             Packet packet = _ParseFrame(stack, data, protoId);
 
             int count = 0;
-            foreach (Field _ in packet.IterFieldsFlat(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in packet.IterFieldsFlat(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 count++;
             }
@@ -383,7 +399,8 @@ internal sealed class FieldIteratorTests
             Packet packet = _ParseFrame(stack, data, protoId);
 
             int count = 0;
-            foreach (Field _ in packet.IterFieldsFlat(materialize: false)) // materialize: false — eager-only; do not populate lazy containers
+            foreach (Field _ in packet.IterFieldsFlat(
+                materialize: false)) // materialize: false — eager-only; do not populate lazy containers
             {
                 count++;
             }
@@ -403,7 +420,8 @@ internal sealed class FieldIteratorTests
             byte[] data = new byte[14];
             Packet packet = _ParseFrame(stack, data, protoId);
 
-            foreach (Field _ in packet.IterFieldsFlat(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in packet.IterFieldsFlat(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
             }
 
@@ -422,7 +440,8 @@ internal sealed class FieldIteratorTests
             Packet packet = _ParseFrame(stack, data, protoId);
 
             List<ushort> indices = [];
-            foreach (Field f in packet.IterFieldsFlat(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field f in packet.IterFieldsFlat(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 indices.Add(f.StorageIndex);
             }
@@ -450,11 +469,13 @@ internal sealed class FieldIteratorTests
 
             // Navigate past packet container to eth container via MutField APIs
             MutField root = packet.RootFieldMut();
-            root.TryGetFirstChild(out MutField packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out MutField packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out MutField container);
 
             int count = 0;
-            foreach (MutField _ in container.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (MutField _ in container.Children(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 count++;
             }
@@ -522,12 +543,16 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
-            container.TryGetLastChild(out Field leaf, materialize: true); // materialize: true — navigate/populate children including lazy
+            container.TryGetLastChild(out Field leaf,
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
-            await Assert.That(leaf.TryGetFirstChild(out _, materialize: true)).IsFalse(); // materialize: true — navigate/populate children including lazy
-            await Assert.That(leaf.TryGetLastChild(out _, materialize: true)).IsFalse(); // materialize: true — navigate/populate children including lazy
+            await Assert.That(leaf.TryGetFirstChild(out _, materialize: true))
+                .IsFalse(); // materialize: true — navigate/populate children including lazy
+            await Assert.That(leaf.TryGetLastChild(out _, materialize: true))
+                .IsFalse(); // materialize: true — navigate/populate children including lazy
             await Assert.That(leaf.TryGetNext(out _)).IsFalse();
             await Assert.That(leaf.Value.Type).IsNotEqualTo(FieldType.None);
         }
@@ -541,7 +566,8 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
             await Assert.That(container.TryGetLastChild(out Field lastChild,
@@ -581,10 +607,12 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
-            IEnumerable nonGeneric = container.Children(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable nonGeneric = container.Children(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             IEnumerator enumerator = nonGeneric.GetEnumerator();
             bool moved = enumerator.MoveNext();
             _ = enumerator.Current;
@@ -606,10 +634,12 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
-            IEnumerable<Field> enumerable = container.Children(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable<Field> enumerable = container.Children(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             using IEnumerator<Field> enumerator = enumerable.GetEnumerator();
             int count = 0;
             while (enumerator.MoveNext())
@@ -631,7 +661,8 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
             FieldChildEnumerator enumerator = container.Children(materialize: true)
@@ -656,7 +687,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable nonGeneric = packet.RootField().Descendants(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable nonGeneric = packet.RootField().Descendants(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             IEnumerator enumerator = nonGeneric.GetEnumerator();
             bool moved = enumerator.MoveNext();
             if (enumerator is IDisposable disposable)
@@ -675,7 +707,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable nonGeneric = packet.IterFieldsDfs(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable nonGeneric = packet.IterFieldsDfs(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             IEnumerator enumerator = nonGeneric.GetEnumerator();
             bool moved = enumerator.MoveNext();
             if (enumerator is IDisposable disposable)
@@ -694,7 +727,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable nonGeneric = packet.IterFieldsFlat(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable nonGeneric = packet.IterFieldsFlat(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             IEnumerator enumerator = nonGeneric.GetEnumerator();
             bool moved = enumerator.MoveNext();
             if (enumerator is IDisposable disposable)
@@ -747,10 +781,12 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
-            IEnumerable<Field> enumerable = container.Children(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable<Field> enumerable = container.Children(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             await Assert.That(enumerable.Count()).IsEqualTo(3);
 
             using IEnumerator<Field> enumerator = enumerable.GetEnumerator();
@@ -772,7 +808,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable<Field> enumerable = packet.RootField().Descendants(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable<Field> enumerable = packet.RootField().Descendants(
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
             await Assert.That(enumerable.Count()).IsEqualTo(9);
 
@@ -791,7 +828,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable<Field> enumerable = packet.IterFieldsDfs(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable<Field> enumerable = packet.IterFieldsDfs(
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
             await Assert.That(enumerable.Count()).IsGreaterThan(5);
 
@@ -810,7 +848,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable<Field> enumerable = packet.IterFieldsFlat(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable<Field> enumerable = packet.IterFieldsFlat(
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
             await Assert.That(enumerable.Count()).IsGreaterThan(5);
 
@@ -834,11 +873,14 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
-            container.TryGetLastChild(out Field leaf, materialize: true); // materialize: true — navigate/populate children including lazy
+            container.TryGetLastChild(out Field leaf,
+                materialize: true); // materialize: true — navigate/populate children including lazy
 
-            FieldChildEnumerator enumerator = leaf.Children(materialize: true).GetEnumerator(); // materialize: true — navigate/populate children including lazy
+            FieldChildEnumerator enumerator = leaf.Children(materialize: true)
+                .GetEnumerator(); // materialize: true — navigate/populate children including lazy
             bool first = enumerator.MoveNext();
             bool second = enumerator.MoveNext();
 
@@ -855,16 +897,19 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
             int count = 0;
-            foreach (Field _ in container.Children(materialize: true)) // materialize: true — navigate/populate children including lazy
+            foreach (Field _ in container.Children(
+                materialize: true)) // materialize: true — navigate/populate children including lazy
             {
                 count++;
             }
 
-            FieldChildEnumerator tail = container.Children(materialize: true).GetEnumerator(); // materialize: true — navigate/populate children including lazy
+            FieldChildEnumerator tail = container.Children(materialize: true)
+                .GetEnumerator(); // materialize: true — navigate/populate children including lazy
             while (tail.MoveNext())
             {
             }
@@ -882,7 +927,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable nonGeneric = packet.RootField().Children(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable nonGeneric = packet.RootField().Children(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             IEnumerator enumerator = nonGeneric.GetEnumerator();
             bool moved = enumerator.MoveNext();
             object current = enumerator.Current;
@@ -928,7 +974,8 @@ internal sealed class FieldIteratorTests
             bool flatValidAfter = flat.Current.IsValid;
             bool flatMoveAgain = flat.MoveNext();
 
-            using IEnumerator<Field> boxedFlat = ((IEnumerable<Field>)packet.IterFieldsFlat(materialize: false)).GetEnumerator();
+            using IEnumerator<Field> boxedFlat = ((IEnumerable<Field>)packet.IterFieldsFlat(materialize: false))
+                .GetEnumerator();
             bool boxedValidBefore = boxedFlat.Current.IsValid;
             while (boxedFlat.MoveNext())
             {
@@ -965,7 +1012,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable nonGeneric = packet.RootField().Descendants(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable nonGeneric = packet.RootField().Descendants(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             IEnumerator enumerator = nonGeneric.GetEnumerator();
             bool moved = enumerator.MoveNext();
             if (enumerator is IDisposable disposable)
@@ -984,7 +1032,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable nonGeneric = packet.IterFieldsDfs(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable nonGeneric = packet.IterFieldsDfs(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             IEnumerator enumerator = nonGeneric.GetEnumerator();
             bool moved = enumerator.MoveNext();
             if (enumerator is IDisposable disposable)
@@ -1003,7 +1052,8 @@ internal sealed class FieldIteratorTests
         using (stack)
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
-            IEnumerable nonGeneric = packet.IterFieldsFlat(materialize: true); // materialize: true — navigate/populate children including lazy
+            IEnumerable nonGeneric = packet.IterFieldsFlat(
+                materialize: true); // materialize: true — navigate/populate children including lazy
             IEnumerator enumerator = nonGeneric.GetEnumerator();
             bool moved = enumerator.MoveNext();
             if (enumerator is IDisposable disposable)
@@ -1023,11 +1073,14 @@ internal sealed class FieldIteratorTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
             Field root = packet.RootField();
-            root.TryGetFirstChild(out Field packetContainer, materialize: true); // materialize: true — navigate/populate children including lazy
+            root.TryGetFirstChild(out Field packetContainer,
+                materialize: true); // materialize: true — navigate/populate children including lazy
             packetContainer.TryGetNext(out Field container);
 
-            await Assert.That(container.HasChildren(materialize: true)).IsTrue(); // materialize: true — navigate/populate children including lazy
-            await Assert.That(container.ChildCount(materialize: true)).IsEqualTo((ushort)3); // materialize: true — navigate/populate children including lazy
+            await Assert.That(container.HasChildren(materialize: true))
+                .IsTrue(); // materialize: true — navigate/populate children including lazy
+            await Assert.That(container.ChildCount(materialize: true)).IsEqualTo(
+                (ushort)3); // materialize: true — navigate/populate children including lazy
         }
     }
 
@@ -1050,7 +1103,8 @@ internal sealed class FieldIteratorTests
     [Test]
     public async Task InlineStack16_PushAfterShrinkingBelowInlineCapacity_ReturnsPushedValue()
     {
-        // Spill to the heap, shrink below the inline capacity, then push again: the pushed value must come back from Pop.
+        // Spill to the heap, shrink below the inline capacity, then push again: the pushed value must come back from
+        // Pop.
         InlineStack16 stack = default;
         for (int i = 0; i < 20; i++)
         {

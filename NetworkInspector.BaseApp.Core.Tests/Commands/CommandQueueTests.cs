@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
-/// <summary>The serial queues: one per target instance, the queue limit, re-entrancy, ended targets, and shutdown.</summary>
+/// <summary>The serial queues: one per target instance, the queue limit, re-entrancy, ended targets, and
+/// shutdown.</summary>
 internal sealed class CommandQueueTests
 {
     #region Helpers
@@ -39,7 +41,8 @@ internal sealed class CommandQueueTests
     /// <param name="step">The step.</param>
     /// <param name="cancellationToken">The caller's token.</param>
     /// <returns>The pending answer.</returns>
-    private static Task<JsonCommandAnswer> _Slow(CommandPipeline pipeline, string target, int step, CancellationToken cancellationToken = default) =>
+    private static Task<JsonCommandAnswer> _Slow(CommandPipeline pipeline, string target, int step,
+        CancellationToken cancellationToken = default) =>
         pipeline.RunJsonAsync("test.counter.slow", Encoding.UTF8.GetBytes(Invariant($"{{\"step\":{step}}}")), CommandOrigin.Mcp,
             new CommandCallOptions(target), cancellationToken).AsTask();
 
@@ -97,7 +100,8 @@ internal sealed class CommandQueueTests
         TestCommands commands = new();
         CommandPipeline pipeline = _Pipeline(harness, commands, "1", "2");
 
-        // Two calls for counter:1, one for counter:2: counter:2 runs and ends while the first counter:1 call holds its gate.
+        // Two calls for counter:1, one for counter:2: counter:2 runs and ends while the first counter:1 call holds its
+        // gate.
         Task<JsonCommandAnswer> first = _Slow(pipeline, "counter:1", 1);
         await _Started(commands);
         Task<JsonCommandAnswer> second = _Slow(pipeline, "counter:1", 2);
@@ -176,14 +180,16 @@ internal sealed class CommandQueueTests
         CommandError inner = default;
         harness.Commands.Add(outer, async (_, _) =>
         {
-            CommandResult<CounterValue> nested = await Expect.NotNull(pipeline).RunAsync(TestCommands.Add, new CounterAddParameters(1), CommandOrigin.Ui,
+            CommandResult<CounterValue> nested = await Expect.NotNull(pipeline).RunAsync(TestCommands.Add,
+                new CounterAddParameters(1), CommandOrigin.Ui,
                 _Default, CancellationToken.None);
             inner = nested.Error;
             return CommandResult.Ok<Done>(new());
         }, "Test Owner");
         pipeline = _Pipeline(harness, new());
 
-        CommandResult<Done> result = await pipeline.RunAsync(outer, _None, CommandOrigin.Ui, _Default, CancellationToken.None);
+        CommandResult<Done> result = await pipeline.RunAsync(outer, _None, CommandOrigin.Ui, _Default, CancellationToken
+            .None);
 
         await Assert.That(result.IsOk).IsTrue();
         await Assert.That(inner.Code).IsEqualTo(CommandErrorCode.InvalidState);
@@ -202,19 +208,22 @@ internal sealed class CommandQueueTests
         {
             if (context.Origin == CommandOrigin.Ui)
             {
-                _ = await Expect.NotNull(pipeline).RunAsync(b, _None, CommandOrigin.Plugin, new CommandCallOptions("counter:1"), CancellationToken.None);
+                _ = await Expect.NotNull(pipeline).RunAsync(b, _None, CommandOrigin.Plugin, new CommandCallOptions("counter:1"),
+                    CancellationToken.None);
             }
 
             return CommandResult.Ok<Done>(new());
         }, "Test Owner");
         harness.Commands.Add(b, async (_, _) =>
         {
-            back = (await Expect.NotNull(pipeline).RunAsync(a, _None, CommandOrigin.Plugin, _Default, CancellationToken.None)).Error;
+            back = (await Expect.NotNull(pipeline).RunAsync(a, _None, CommandOrigin.Plugin, _Default, CancellationToken
+                .None)).Error;
             return CommandResult.Ok<Done>(new());
         }, "Test Owner");
         pipeline = _Pipeline(harness, new(), "1");
 
-        CommandResult<Done> result = await pipeline.RunAsync(a, _None, CommandOrigin.Ui, _Default, CancellationToken.None);
+        CommandResult<Done> result = await pipeline.RunAsync(a, _None, CommandOrigin.Ui, _Default, CancellationToken
+            .None);
 
         await Assert.That(result.IsOk).IsTrue();
         await Assert.That(back.Code).IsEqualTo(CommandErrorCode.InvalidState);
@@ -252,7 +261,8 @@ internal sealed class CommandQueueTests
         CommandPipeline pipeline = _Pipeline(harness, commands, "1");
         commands.ReleaseSlow(15);
 
-        // Sixteen threads submit the first commands of counter:1 at once; one queue must win, so the runs never overlap.
+        // Sixteen threads submit the first commands of counter:1 at once; one queue must win, so the runs never
+        // overlap.
         using Barrier start = new(16);
         Task<JsonCommandAnswer>[] runs = [.. Enumerable.Range(0, 16).Select(_ => Task.Run(() =>
         {
@@ -264,7 +274,9 @@ internal sealed class CommandQueueTests
         await Assert.That(answers.All(static answer => answer.Ok)).IsTrue();
         string[] order = commands.Order;
         await Assert.That(order.Length).IsEqualTo(32);
-        await Assert.That(order.Where((line, index) => !line.StartsWith(index % 2 == 0 ? "start" : "end", StringComparison.Ordinal)).Count())
+        await Assert.That(order.Where((line, index) => !line.StartsWith(index % 2 == 0
+            ? "start"
+            : "end", StringComparison.Ordinal)).Count())
             .IsEqualTo(0);
     }
 
@@ -295,7 +307,8 @@ internal sealed class CommandQueueTests
         _ = await running.WaitAsync(_Wait);
 
         // Either reason may win the race, but one wins for every queued command.
-        await Assert.That(answers.Select(static answer => Expect.Error(answer).Message).Distinct().Count()).IsEqualTo(1);
+        await Assert.That(answers.Select(static answer => Expect.Error(answer).Message).Distinct().Count()).IsEqualTo(
+            1);
     }
 
     [Test]

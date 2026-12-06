@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Desktop;
 
-/// <summary>Whether this machine has the WebView engine the desktop window needs, and what to install when not.</summary>
+/// <summary>Whether this machine has the WebView engine the desktop window needs, and what to install when
+/// not.</summary>
 /// <remarks>Stateless; safe from any thread. The names are shown to people in the fallback Warning.
 /// Sync: NetworkInspector.BaseApp.Desktop/README.md § Platforms (the three names).</remarks>
 internal static class WebViewRuntime
@@ -46,7 +48,8 @@ internal static class WebViewRuntime
     /// <param name="runtime">What to install when none is.</param>
     /// <param name="missing">The runtime when the method returns <see langword="false"/>.</param>
     /// <returns>Whether one engine is usable.</returns>
-    private static bool _TryAny(IReadOnlyList<WebViewAdapterType> types, string runtime, [NotNullWhen(false)] out string? missing)
+    private static bool _TryAny(IReadOnlyList<WebViewAdapterType> types, string runtime, [NotNullWhen(
+        false)] out string? missing)
     {
         foreach (WebViewAdapterType type in types)
         {

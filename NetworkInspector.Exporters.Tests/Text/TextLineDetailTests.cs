@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Text;
 
@@ -12,7 +13,8 @@ internal sealed class TextLineDetailTests
     #region Single-line detail level
 
     /// <summary>
-    /// Verifies that <see cref="TextDetailLevel.Line"/> requests packet-only parsing without a field tree, escapes C0, DEL, C1,
+    /// Verifies that <see cref="TextDetailLevel.Line"/> requests packet-only parsing without a field tree, escapes C0,
+    /// DEL, C1,
     /// and backslash characters in packet summaries, truncates at 256 escaped characters by default while honoring
     /// <c>WithMaxTextLength(0)</c>, and appends optional frame and buffer hex dumps without requiring a field tree.
     /// </summary>
@@ -22,11 +24,13 @@ internal sealed class TextLineDetailTests
     {
         using CustomFieldPacketFactory factory = new();
 
-        // Build a hostile summary > 256 characters containing C0 (\r, \n, \t, \u001b), DEL (\u007f), C1 CSI (\u009b), and backslash.
+        // Build a hostile summary > 256 characters containing C0 (\r, \n, \t, \u001b), DEL (\u007f), C1 CSI (\u009b),
+        // and backslash.
         string prefix = "DNS\r\n\t\u001b[31m\u007f\u009b2J\\query ";
         string longInfo = prefix + new string('A', 300);
 
-        // Parse a tree-free packet (FieldTreeMode.Skip -> HasFieldTree == false) on a fresh stack with dense PacketId(0).
+        // Parse a tree-free packet (FieldTreeMode.Skip -> HasFieldTree == false) on a fresh stack with dense
+        // PacketId(0).
         Packet fullPacket = factory.Create(1, "hello", info: longInfo, frameData: new byte[42]);
         FrameInterfaceRegistry freshReg = new();
         StackBuilder stackBuilder = new(new SettingsManager(), freshReg);
@@ -50,7 +54,8 @@ internal sealed class TextLineDetailTests
         await Assert.That(skipParsed).IsTrue().Because(failure.ToString());
         await Assert.That(treeFreePacket!.HasFieldTree).IsFalse();
 
-        // 1. Default MaxTextLength (256): demands ParseDepth.Packet, accepts HasFieldTree == false, escapes controls, and truncates with ellipsis.
+        // 1. Default MaxTextLength (256): demands ParseDepth.Packet, accepts HasFieldTree == false, escapes controls,
+        // and truncates with ellipsis.
         using (MemoryStream defaultStream = new())
         {
             using TextExporter exporter = TextExporter.CreateBuilder()
@@ -126,7 +131,8 @@ internal sealed class TextLineDetailTests
         }
     }
 
-    /// <summary>Covers undefined detail-level guard, empty packet info formatting, flat-shape collector demand, and non-Line skip-packet rejection.</summary>
+    /// <summary>Covers undefined detail-level guard, empty packet info formatting, flat-shape collector demand, and
+    /// non-Line skip-packet rejection.</summary>
     [Test]
     public async Task LineDetailCoversUndefinedEnumGuardEmptyInfoFlatDemandAndNonLineTreeGuard()
     {
@@ -149,7 +155,8 @@ internal sealed class TextLineDetailTests
             await Assert.That(line.EndsWith("  12 B\n", StringComparison.Ordinal)).IsTrue();
         }
 
-        // Flat shape combined with DetailLevel.Line still attaches the collector's parse observer rather than bare packet-only demand.
+        // Flat shape combined with DetailLevel.Line still attaches the collector's parse observer rather than bare
+        // packet-only demand.
         using (MemoryStream flatStream = new())
         {
             using TextExporter flatExporter = TextExporter.CreateBuilder()

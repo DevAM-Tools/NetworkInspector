@@ -1,15 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>Turns any number of change signals from any thread into at most <c>maxPerSecond</c> refreshes of one view.</summary>
-/// <remarks>Thread-safe and lock-free: signals come from event handlers on job, command, and plugin threads. Primitive: two
+/// <summary>Turns any number of change signals from any thread into at most <c>maxPerSecond</c> refreshes of one
+/// view.</summary>
+/// <remarks>Thread-safe and lock-free: signals come from event handlers on job, command, and plugin threads. Primitive:
+/// two
 /// Interlocked flags and one timer armed only while a change is pending (atomics before a lock). The refresh runs
 /// fire-and-observe, so a blocked circuit never holds the signalling thread or another window. A hidden window (its
 /// <see cref="ShellSession.Visible"/> false) keeps the change pending and refreshes when it becomes visible again.
 /// Cost: no allocation per signal.
-/// <para>Wiring rule of every view: a UI state part is watched through <c>UiStateStore.Watch</c> (the store coalesces); every
-/// other source signals one coalescer per view, subscribed after the first interactive render and removed in Dispose.</para></remarks>
+/// <para>Wiring rule of every view: a UI state part is watched through <c>UiStateStore.Watch</c> (the store coalesces);
+/// every
+/// other source signals one coalescer per view, subscribed after the first interactive render and removed in
+/// Dispose.</para></remarks>
 internal sealed class RefreshCoalescer : IDisposable
 {
     /// <summary>The message source of a failed refresh.</summary>
@@ -51,9 +56,11 @@ internal sealed class RefreshCoalescer : IDisposable
     /// <param name="maxPerSecond">At most this many refreshes per second; 1 to 1000.</param>
     /// <param name="session">The window's view state for the visibility rule, or null.</param>
     /// <param name="messages">Where a failing refresh becomes one Error, or null.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="time"/> or <paramref name="refresh"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="time"/> or <paramref name="refresh"/> is
+    /// null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPerSecond"/> is outside 1 to 1000.</exception>
-    internal RefreshCoalescer(TimeProvider time, Func<Task> refresh, int maxPerSecond = 10, ShellSession? session = null, IMessageSink? messages = null)
+    internal RefreshCoalescer(TimeProvider time, Func<Task> refresh, int maxPerSecond = 10, ShellSession? session =
+        null, IMessageSink? messages = null)
     {
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(refresh);
@@ -98,7 +105,8 @@ internal sealed class RefreshCoalescer : IDisposable
         }
     }
 
-    /// <summary>Timer callback: records the fire time, disarms, and runs the refresh when a change is pending and the window is
+    /// <summary>Timer callback: records the fire time, disarms, and runs the refresh when a change is pending and the
+    /// window is
     /// visible; a hidden window keeps the change pending.</summary>
     /// <param name="state">Unused.</param>
     private void _OnTimer(object? state)
@@ -125,7 +133,8 @@ internal sealed class RefreshCoalescer : IDisposable
         }
     }
 
-    /// <summary>Runs the refresh; a gone circuit ends quietly, other exceptions become one Error message (source <c>Shell</c>).</summary>
+    /// <summary>Runs the refresh; a gone circuit ends quietly, other exceptions become one Error message (source
+    /// <c>Shell</c>).</summary>
     /// <returns>A task that never faults.</returns>
     private async Task _RunAsync()
     {
@@ -133,7 +142,9 @@ internal sealed class RefreshCoalescer : IDisposable
         {
             await _Refresh().ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is ObjectDisposedException or JSDisconnectedException or TaskCanceledException)
+        catch (Exception exception) when (exception is ObjectDisposedException
+            or JSDisconnectedException
+            or TaskCanceledException)
         {
             // The circuit is gone; nothing to refresh.
         }

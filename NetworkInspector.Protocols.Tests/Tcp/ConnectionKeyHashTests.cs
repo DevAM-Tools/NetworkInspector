@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using TcpConnectionKey = NetworkInspector.Protocols.Tcp.TcpConnectionKey;
 using UdpConnectionKey = NetworkInspector.Protocols.Udp.UdpConnectionKey;
@@ -37,8 +38,10 @@ internal sealed class ConnectionKeyHashTests
     [Test]
     public async Task TcpKeyBothDirectionsHashAlike()
     {
-        TcpConnectionKey forward = TcpConnectionKey.FromIPv4(0x0A000001, 0x0A000002, 49152, 80, lastVlanId: 7, frameIdentity: 3);
-        TcpConnectionKey reverse = TcpConnectionKey.FromIPv4(0x0A000002, 0x0A000001, 80, 49152, lastVlanId: 7, frameIdentity: 3);
+        TcpConnectionKey forward = TcpConnectionKey.FromIPv4(0x0A000001, 0x0A000002, 49152, 80, lastVlanId: 7,
+            frameIdentity: 3);
+        TcpConnectionKey reverse = TcpConnectionKey.FromIPv4(0x0A000002, 0x0A000001, 80, 49152, lastVlanId: 7,
+            frameIdentity: 3);
 
         await Assert.That(forward).IsEqualTo(reverse);
         await Assert.That(forward.GetHashCode()).IsEqualTo(reverse.GetHashCode());

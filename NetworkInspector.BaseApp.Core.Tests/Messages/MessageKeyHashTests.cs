@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Messages;
 
@@ -18,7 +19,8 @@ internal sealed class MessageKeyHashTests
     public async Task NoExceptionDiffersFromEmptyException()
     {
         ulong none = MessageKeyHash.Compute(MessageType.Error, "s", null, "t", null, null, MessageKeyHash.SlotSeed);
-        ulong empty = MessageKeyHash.Compute(MessageType.Error, "s", null, "t", string.Empty, string.Empty, MessageKeyHash.SlotSeed);
+        ulong empty = MessageKeyHash.Compute(MessageType.Error, "s", null, "t", string.Empty, string.Empty, MessageKeyHash
+            .SlotSeed);
 
         await Assert.That(none).IsNotEqualTo(empty);
     }
@@ -27,7 +29,8 @@ internal sealed class MessageKeyHashTests
     public async Task NoInstanceEmptyInstanceAndTwoInstancesHashApart()
     {
         ulong none = MessageKeyHash.Compute(MessageType.Info, "s", null, "t", null, null, MessageKeyHash.SlotSeed);
-        ulong empty = MessageKeyHash.Compute(MessageType.Info, "s", string.Empty, "t", null, null, MessageKeyHash.SlotSeed);
+        ulong empty = MessageKeyHash.Compute(MessageType.Info, "s", string.Empty, "t", null, null, MessageKeyHash
+            .SlotSeed);
         ulong one = MessageKeyHash.Compute(MessageType.Info, "s", "counter:1", "t", null, null, MessageKeyHash.SlotSeed);
         ulong two = MessageKeyHash.Compute(MessageType.Info, "s", "counter:2", "t", null, null, MessageKeyHash.SlotSeed);
         ulong oneAgain = MessageKeyHash.Compute(MessageType.Info, "s", "counter:1", "t", null, null, MessageKeyHash.SlotSeed);
@@ -41,7 +44,8 @@ internal sealed class MessageKeyHashTests
     {
         string text = new('x', 13);
         ulong first = MessageKeyHash.Compute(MessageType.Warning, "s", null, text, "T", "m", MessageKeyHash.SlotSeed);
-        ulong second = MessageKeyHash.Compute(MessageType.Warning, "s", null, new string('x', 13), "T", "m", MessageKeyHash.SlotSeed);
+        ulong second = MessageKeyHash.Compute(MessageType.Warning, "s", null, new string('x', 13), "T", "m", MessageKeyHash
+            .SlotSeed);
         ulong seeded = MessageKeyHash.Compute(MessageType.Warning, "s", null, text, "T", "m", MessageKeyHash.SecondSeed);
         ulong typed = MessageKeyHash.Compute(MessageType.Error, "s", null, text, "T", "m", MessageKeyHash.SlotSeed);
 

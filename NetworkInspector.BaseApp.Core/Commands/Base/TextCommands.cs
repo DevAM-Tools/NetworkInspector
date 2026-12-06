@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands.Base;
 
@@ -36,23 +37,27 @@ internal sealed class TextCommandHandlers(BaseServices services)
     /// <param name="parameters">None.</param>
     /// <param name="context">The call.</param>
     /// <returns>The languages.</returns>
-    internal ValueTask<CommandResult<TextLanguagesResult>> LanguagesAsync(NoParameters parameters, CommandContext context) =>
+    internal ValueTask<CommandResult<TextLanguagesResult>> LanguagesAsync(NoParameters parameters,
+        CommandContext context) =>
         ValueTask.FromResult(CommandResult.Ok(new TextLanguagesResult(services.Texts.Languages)));
 
     /// <summary>Lists what a language does not translate.</summary>
     /// <param name="parameters">The language.</param>
     /// <param name="context">The call.</param>
     /// <returns>The untranslated members, or InvalidParameters listing the codes.</returns>
-    internal ValueTask<CommandResult<TextCoverageResult>> CoverageAsync(TextCoverageParameters parameters, CommandContext context)
+    internal ValueTask<CommandResult<TextCoverageResult>> CoverageAsync(TextCoverageParameters parameters,
+        CommandContext context)
     {
         IReadOnlyList<TextLanguage> languages = services.Texts.Languages;
         if (!languages.Any(language => string.Equals(language.Code, parameters.Language, StringComparison.Ordinal)))
         {
             string codes = string.Join(", ", languages.Select(static language => language.Code));
-            return ValueTask.FromResult(CommandResult.Fail<TextCoverageResult>(new CommandError(CommandErrorCode.InvalidParameters,
+            return ValueTask.FromResult(CommandResult.Fail<TextCoverageResult>(new CommandError(CommandErrorCode
+                .InvalidParameters,
                 Invariant($"Unknown language '{StrictParameters.Clip(parameters.Language)}'; the languages are: {codes}."), "language")));
         }
 
-        return ValueTask.FromResult(CommandResult.Ok(new TextCoverageResult(parameters.Language, services.Texts.Untranslated(parameters.Language))));
+        return ValueTask.FromResult(CommandResult.Ok(new TextCoverageResult(parameters.Language, services.Texts
+            .Untranslated(parameters.Language))));
     }
 }

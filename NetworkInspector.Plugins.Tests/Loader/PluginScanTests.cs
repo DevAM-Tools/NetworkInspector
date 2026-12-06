@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The card tests of the metadata scan: identity, kinds, limits, and paths, all read without running plugin code.</summary>
+/// <summary>The card tests of the metadata scan: identity, kinds, limits, and paths, all read without running plugin
+/// code.</summary>
 [ClassDataSource<KindContracts>(Shared = SharedType.PerTestSession)]
 [Category("Slow")] // Slow by design: every test compiles or copies plugin assemblies (Roslyn, 0.1–0.5 s each).
 internal sealed class PluginScanTests(KindContracts contracts)
@@ -54,7 +56,8 @@ internal sealed class PluginScanTests(KindContracts contracts)
         await Assert.That(row.Identity.Version).IsEqualTo("1.2.3");
         await Assert.That(row.Identity.RequiresHost).IsEqualTo("1.0.0 ≤ host");
         await Assert.That(row.Identity.Kinds).IsEquivalentTo(["networkinspector"]);
-        LicenseEntry own = Expect.NotNull(row.Licenses).Entries.Single(static entry => entry.Kind == LicenseEntryKind.Plugin);
+        LicenseEntry own = Expect.NotNull(row.Licenses).Entries.Single(static entry => entry.Kind == LicenseEntryKind
+            .Plugin);
         await Assert.That(own.Name + ":" + own.License).IsEqualTo("NetworkInspector.Plugins.Tests.TestPlugins:MIT");
         await Assert.That(_IsLoaded(copied)).IsFalse();
         await Assert.That(File.Exists(Path.Combine(folder, "static-ctor-ran.txt"))).IsFalse();
@@ -117,11 +120,14 @@ internal sealed class PluginScanTests(KindContracts contracts)
         _ = VersionedPlugins.Write(folder, "Limit.Large", "1.0.0", fileName: "large",
             resources: [(LicenseInventory.ResourceName, _Inventory(5 * 1024 * 1024))]);
 
-        PluginScan limited = harness.Scan([folder], [KindContracts.SampleKind()], metadataSize: ScanHarness.MetadataSize(LimitValue.Of(64 * 1024)));
-        PluginScan unbounded = harness.Scan([folder], [KindContracts.SampleKind()], metadataSize: ScanHarness.MetadataSize(LimitValue.Off));
+        PluginScan limited = harness.Scan([folder], [KindContracts.SampleKind()], metadataSize: ScanHarness
+            .MetadataSize(LimitValue.Of(64 * 1024)));
+        PluginScan unbounded = harness.Scan([folder], [KindContracts.SampleKind()], metadataSize: ScanHarness
+            .MetadataSize(LimitValue.Off));
 
         ScannedPlugin atBound = _Row(limited, "Limit.AtBound");
-        ScannedPlugin over = limited.Plugins.Single(row => string.Equals(row.Path, overPath, StringComparison.OrdinalIgnoreCase));
+        ScannedPlugin over = limited.Plugins.Single(row => string.Equals(row.Path, overPath, StringComparison
+            .OrdinalIgnoreCase));
         await Assert.That(atBound.State).IsEqualTo(PluginState.Waiting);
         await Assert.That(atBound.Licenses!.Entries).Count().IsEqualTo(1);
         await Assert.That(over.State).IsEqualTo(PluginState.Failed);
@@ -157,7 +163,8 @@ internal sealed class PluginScanTests(KindContracts contracts)
         }
 
         PluginScan scan = harness.Scan([folder], [KindContracts.SampleKind()]);
-        ScannedPlugin Row(string file) => scan.Plugins.Single(row => Path.GetFileNameWithoutExtension(row.Path) == file);
+        ScannedPlugin Row(string file) => scan.Plugins.Single(row => Path.GetFileNameWithoutExtension(row.Path)
+            == file);
 
         await Assert.That(Row("n256").State).IsEqualTo(PluginState.Waiting);
         await Assert.That(Row("n257").State).IsEqualTo(PluginState.Skipped);
@@ -190,8 +197,10 @@ internal sealed class PluginScanTests(KindContracts contracts)
         string escape = VersionedPlugins.Write(folder, "Hostile.Ui", "1.0.0", "a\nb\u001b[31m", fileName: "escape");
         string host = VersionedPlugins.Write(folder, "Hostile.Host", "1.0.0", requiresMinimum: new string('9', 10_000), fileName: "host");
 
-        PluginScan scan = harness.Scan([folder], [KindContracts.SampleKind()], metadataSize: ScanHarness.MetadataSize(LimitValue.Of(64 * 1024)));
-        ScannedPlugin Row(string path) => scan.Plugins.Single(row => string.Equals(row.Path, path, StringComparison.OrdinalIgnoreCase));
+        PluginScan scan = harness.Scan([folder], [KindContracts.SampleKind()], metadataSize: ScanHarness.MetadataSize(
+            LimitValue.Of(64 * 1024)));
+        ScannedPlugin Row(string path) => scan.Plugins.Single(row => string.Equals(row.Path, path, StringComparison
+            .OrdinalIgnoreCase));
 
         await Assert.That(Row(huge).State).IsEqualTo(PluginState.Failed);
         await Assert.That(Row(huge).Reason!).Contains("plugins.metadataSize");

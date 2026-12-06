@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests.SomeIp;
 
 /// <summary>
-/// The texts of SOME/IP arrays and unions are final when the node is appended: the decoder never replaces them later. These
-/// tests read the texts from the field tree, including the edges (zero elements, the element prefix inside arrays, the empty
-/// union). Together with the unchanged payload tests they prove that moving the decisions in front of the append changed no text
+/// The texts of SOME/IP arrays and unions are final when the node is appended: the decoder never replaces them later.
+/// These
+/// tests read the texts from the field tree, including the edges (zero elements, the element prefix inside arrays, the
+/// empty
+/// union). Together with the unchanged payload tests they prove that moving the decisions in front of the append
+/// changed no text
 /// a user sees, except that the empty union inside an array now keeps its element prefix.
 /// </summary>
 internal sealed class SomeIpCustomTextTests : SomeIpPayloadKit
@@ -38,7 +42,8 @@ internal sealed class SomeIpCustomTextTests : SomeIpPayloadKit
         string methods = Method(1, "rows", Sites(Site("values", "rows_t")), "[]");
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, types));
 
-        // Two inner arrays: [1, 2] and [7]. The outer length counts both inner lengths and their bytes: (4 + 2) + (4 + 1).
+        // Two inner arrays: [1, 2] and [7]. The outer length counts both inner lengths and their bytes: (4 + 2) + (4 +
+        // 1).
         byte[] payload = new SomeIpBytes().U32(11).U32(2).U8(1).U8(2).U32(1).U8(7).ToArray();
         Packet packet = s.Parse(UdpFrame(payload));
 
@@ -69,7 +74,8 @@ internal sealed class SomeIpCustomTextTests : SomeIpPayloadKit
         string methods = Method(1, "ch", Sites(Site("value", "choice_t")), "[]");
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, types));
 
-        // Only two bytes of the four-byte selector were captured: no alternative can be named, so the node is not the "empty" union.
+        // Only two bytes of the four-byte selector were captured: no alternative can be named, so the node is not the
+        // "empty" union.
         Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U32(0).U8(0).U8(0).ToArray()));
 
         await Assert.That(Texts(s, packet, InName("ch", "value"))).IsEquivalentTo(One("union choice_t"));
@@ -129,7 +135,8 @@ internal sealed class SomeIpCustomTextTests : SomeIpPayloadKit
         TextCollector collector = new(id);
         ParseObserver[] entries =
         [
-            new() { Observer = collector, Watch = FieldWatch.ForExtraction(s.Stack, id), DisplayText = FieldWatch.Only(s.Stack, id) },
+            new() { Observer = collector, Watch = FieldWatch.ForExtraction(s.Stack, id), DisplayText = FieldWatch.Only(s
+                .Stack, id) },
         ];
         ParseOptions options = new(FieldTreeMode.Skip, observers: entries);
         Frame frame = Frame.Create(

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values;
 
@@ -28,7 +29,8 @@ public readonly record struct Timestamp :
     #region Constructor
 
     /// <summary>Creates a <see cref="Timestamp"/> from nanoseconds since Unix epoch.</summary>
-    /// <param name="nanos">Nanoseconds since 1970-01-01T00:00:00Z; negative before. Every value is valid (1677 to 2262).</param>
+    /// <param name="nanos">Nanoseconds since 1970-01-01T00:00:00Z; negative before. Every value is valid (1677 to
+    /// 2262).</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Timestamp(long nanos) => AsNanos = nanos;
 
@@ -83,7 +85,8 @@ public readonly record struct Timestamp :
         get => AsNanos / _NanosPerSecond;
     }
     /// <summary>
-    /// The nanoseconds within the second, with the sign of the timestamp: −1.5 s gives −500,000,000. <see cref="Secs"/> times
+    /// The nanoseconds within the second, with the sign of the timestamp: −1.5 s gives −500,000,000. <see cref="Secs"/>
+    /// times
     /// 10^9 plus this value is <see cref="AsNanos"/>.
     /// </summary>
     public int SubsecNanos
@@ -104,9 +107,11 @@ public readonly record struct Timestamp :
 
     /// <summary>Creates a timestamp from microseconds when representable in nanoseconds.</summary>
     /// <param name="micros">Microseconds since the epoch; negative before 1970.</param>
-    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when <paramref name="micros"/> overflows the nanosecond range.</returns>
-    public static bool TryFromMicros(long micros, out Timestamp timestamp) => _TryScale(micros, _NanosPerMicro, out timestamp);
+    public static bool TryFromMicros(long micros, out Timestamp timestamp) => _TryScale(micros, _NanosPerMicro,
+        out timestamp);
 
     /// <summary>Creates a timestamp from microseconds.</summary>
     /// <param name="micros">Microseconds since the epoch; negative before 1970.</param>
@@ -123,9 +128,11 @@ public readonly record struct Timestamp :
 
     /// <summary>Creates a timestamp from milliseconds when representable in nanoseconds.</summary>
     /// <param name="millis">Milliseconds since the epoch; negative before 1970.</param>
-    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when <paramref name="millis"/> overflows the nanosecond range.</returns>
-    public static bool TryFromMillis(long millis, out Timestamp timestamp) => _TryScale(millis, _NanosPerMilli, out timestamp);
+    public static bool TryFromMillis(long millis, out Timestamp timestamp) => _TryScale(millis, _NanosPerMilli,
+        out timestamp);
 
     /// <summary>Creates a timestamp from milliseconds.</summary>
     /// <param name="millis">Milliseconds since the epoch; negative before 1970.</param>
@@ -142,9 +149,11 @@ public readonly record struct Timestamp :
 
     /// <summary>Creates a timestamp from seconds when representable in nanoseconds.</summary>
     /// <param name="secs">Seconds since the epoch; negative before 1970.</param>
-    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when <paramref name="secs"/> overflows the nanosecond range.</returns>
-    public static bool TryFromSecs(long secs, out Timestamp timestamp) => _TryScale(secs, _NanosPerSecond, out timestamp);
+    public static bool TryFromSecs(long secs, out Timestamp timestamp) => _TryScale(secs, _NanosPerSecond,
+        out timestamp);
 
     /// <summary>Creates a timestamp from seconds.</summary>
     /// <param name="secs">Seconds since the epoch; negative before 1970.</param>
@@ -161,15 +170,18 @@ public readonly record struct Timestamp :
 
     /// <summary>Creates a timestamp from seconds and nanoseconds when representable.</summary>
     /// <param name="secs">Seconds since the epoch.</param>
-    /// <param name="nanos">Nanoseconds added as given; may be negative or 10^9 and more (1 s and 1,500,000,000 ns give 2.5 s).</param>
-    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="nanos">Nanoseconds added as given; may be negative or 10^9 and more (1 s and 1,500,000,000 ns give
+    /// 2.5 s).</param>
+    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when the combined value overflows the nanosecond range.</returns>
     public static bool TryFromSecsAndNanos(long secs, int nanos, out Timestamp timestamp) =>
         _TryFromWide(((Int128)secs * _NanosPerSecond) + nanos, out timestamp);
 
     /// <summary>Creates a timestamp from seconds and nanoseconds.</summary>
     /// <param name="secs">Seconds since the epoch.</param>
-    /// <param name="nanos">Nanoseconds added as given; may be negative or 10^9 and more (1 s and 1,500,000,000 ns give 2.5 s).</param>
+    /// <param name="nanos">Nanoseconds added as given; may be negative or 10^9 and more (1 s and 1,500,000,000 ns give
+    /// 2.5 s).</param>
     /// <returns>The timestamp.</returns>
     /// <exception cref="OverflowException">The combined value overflows the nanosecond range.</exception>
     public static Timestamp FromSecsAndNanos(long secs, int nanos)
@@ -182,7 +194,8 @@ public readonly record struct Timestamp :
     }
 
     /// <summary>
-    /// Parses a timestamp from ISO 8601 UTC nanosecond format <c>yyyy-MM-ddTHH:mm:ss.nnnnnnnnnZ</c>; <c>T</c> and <c>Z</c> may
+    /// Parses a timestamp from ISO 8601 UTC nanosecond format <c>yyyy-MM-ddTHH:mm:ss.nnnnnnnnnZ</c>; <c>T</c> and
+    /// <c>Z</c> may
     /// be lower case (RFC 3339 § 5.6), and space, tab, CR, and LF around the text are ignored.
     /// </summary>
     /// <param name="text">Input to parse; exactly 30 characters after the surrounding whitespace.</param>
@@ -211,8 +224,10 @@ public readonly record struct Timestamp :
         if (!_TryParse2Digits(text[17..19], out int second)) { return false; }
         if (!_TryParse9Digits(text[20..29], out int nanos)) { return false; }
 
-        // Validate calendar bounds before the date is built, so no exception can occur: year 0 and a day past the end of its
-        // month (February 30) are refused here. Perf: refused input from an untrusted source costs a few comparisons, not a
+        // Validate calendar bounds before the date is built, so no exception can occur: year 0 and a day past the end
+        // of its
+        // month (February 30) are refused here. Perf: refused input from an untrusted source costs a few comparisons,
+        // not a
         // thrown and caught exception.
         if (month < 1 || month > 12 || day < 1 || day > 31) { return false; }
         if (hour > 23 || minute > 59 || second > 59) { return false; }
@@ -223,21 +238,23 @@ public readonly record struct Timestamp :
         return _TryFromWide(((Int128)epochSecs * _NanosPerSecond) + nanos, out result);
     }
 
-    /// <summary>Multiplies a count by a unit factor in 128 bits and refuses a result outside the signed 64-bit range.</summary>
+    /// <summary>Multiplies a count by a unit factor in 128 bits and refuses a result outside the signed 64-bit
+    /// range.</summary>
     /// <param name="count">The count in the unit.</param>
     /// <param name="factor">Nanoseconds per unit.</param>
     /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="false"/> when the nanoseconds do not fit.</returns>
     /// <remarks>
-    /// Perf: the 128-bit product cannot overflow (|count| and factor are below 2⁶³ and 2³⁰), so the range check replaces a
-    /// <c>checked</c> multiplication that would throw and be caught on every refused value.
+    /// Perf: the 128-bit product cannot overflow (|count| and factor are below 2⁶³ and 2³⁰), so the range check
+    /// replaces a <c>checked</c> multiplication that would throw and be caught on every refused value.
     /// </remarks>
     private static bool _TryScale(long count, long factor, out Timestamp timestamp) =>
         _TryFromWide((Int128)count * factor, out timestamp);
 
     /// <summary>Narrows a nanosecond count computed in 128 bits to a timestamp.</summary>
     /// <param name="nanos">Nanoseconds since the epoch, possibly outside the signed 64-bit range.</param>
-    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
+    /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>; <see langword="default"/>
+    /// otherwise.</param>
     /// <returns><see langword="false"/> when <paramref name="nanos"/> does not fit a signed 64-bit integer.</returns>
     private static bool _TryFromWide(Int128 nanos, out Timestamp timestamp)
     {
@@ -299,7 +316,8 @@ public readonly record struct Timestamp :
     public static Timestamp operator +(Timestamp ts, TimeSpan duration) => Add(ts, duration);
     /// <summary>Subtracts a <see cref="TimeSpan"/> from the timestamp.</summary>
     public static Timestamp operator -(Timestamp ts, TimeSpan duration) => Subtract(ts, duration);
-    /// <summary>Returns the duration between two timestamps, cut toward zero to 100 ns ticks; see <see cref="Subtract(Timestamp, Timestamp)"/>.</summary>
+    /// <summary>Returns the duration between two timestamps, cut toward zero to 100 ns ticks; see
+    /// <see cref="Subtract(Timestamp, Timestamp)"/>.</summary>
     public static TimeSpan operator -(Timestamp a, Timestamp b) => Subtract(a, b);
 
     /// <summary>Adds a <see cref="TimeSpan"/> to a timestamp.</summary>
@@ -330,7 +348,8 @@ public readonly record struct Timestamp :
     /// <param name="b">The earlier timestamp for a positive duration.</param>
     /// <returns><paramref name="a"/> − <paramref name="b"/>, cut toward zero to whole 100 ns ticks.</returns>
     /// <remarks>
-    /// A <see cref="TimeSpan"/> counts 100 ns ticks, so the nanoseconds below 100 are cut toward zero (150 ns gives 100 ns). Use
+    /// A <see cref="TimeSpan"/> counts 100 ns ticks, so the nanoseconds below 100 are cut toward zero (150 ns gives 100
+    /// ns). Use
     /// <see cref="SubtractNanos"/> for the exact difference.
     /// </remarks>
     /// <exception cref="OverflowException">The nanosecond delta overflows a signed 64-bit integer.</exception>
@@ -347,7 +366,8 @@ public readonly record struct Timestamp :
 
     #region Binary Form
 
-    /// <summary>Creates a timestamp from the first 8 bytes of <paramref name="bytes"/>: nanoseconds, big-endian two's complement.</summary>
+    /// <summary>Creates a timestamp from the first 8 bytes of <paramref name="bytes"/>: nanoseconds, big-endian two's
+    /// complement.</summary>
     /// <param name="bytes">At least 8 bytes; further bytes are ignored.</param>
     /// <param name="timestamp">The timestamp when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="false"/> when fewer than 8 bytes are available.</returns>
@@ -380,11 +400,13 @@ public readonly record struct Timestamp :
 
     /// <summary>
     /// Writes the raw nanosecond value as 8-byte big-endian; <see langword="false"/> and 0 when the destination is
-    /// shorter. A plain method (no interface) because every caller names the concrete type. <see cref="TryFromBytes"/> reads it.
+    /// shorter. A plain method (no interface) because every caller names the concrete type. <see cref="TryFromBytes"/>
+    /// reads it.
     /// </summary>
     /// <param name="destination">Target buffer of at least 8 bytes.</param>
     /// <param name="bytesWritten">8 when the method returns <see langword="true"/>; 0 otherwise.</param>
-    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 8 bytes; nothing is written then.</returns>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 8 bytes; nothing is written
+    /// then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -403,7 +425,8 @@ public readonly record struct Timestamp :
     #region ISpanFormattable
 
     /// <inheritdoc/>
-    /// <exception cref="FormatException"><paramref name="format"/> is not empty: a timestamp has no format options.</exception>
+    /// <exception cref="FormatException"><paramref name="format"/> is not empty: a timestamp has no format
+    /// options.</exception>
     public bool TryFormat(
         Span<char> destination, out int charsWritten,
         ReadOnlySpan<char> format, IFormatProvider? provider)
@@ -426,7 +449,8 @@ public readonly record struct Timestamp :
             nanos += (int)_NanosPerSecond;
         }
 
-        // Invariant: ±2^63 ns span 1677-09-21 to 2262-04-11, inside the DateTimeOffset range, so the tick sum neither overflows
+        // Invariant: ±2^63 ns span 1677-09-21 to 2262-04-11, inside the DateTimeOffset range, so the tick sum neither
+        // overflows
         // nor leaves the range for any timestamp.
         DateTimeOffset dto = new(DateTimeOffset.UnixEpoch.Ticks + (secs * TimeSpan.TicksPerSecond), TimeSpan.Zero);
 
@@ -465,7 +489,8 @@ public readonly record struct Timestamp :
     #region IUtf8SpanFormattable
 
     /// <inheritdoc/>
-    /// <exception cref="FormatException"><paramref name="format"/> is not empty: a timestamp has no format options.</exception>
+    /// <exception cref="FormatException"><paramref name="format"/> is not empty: a timestamp has no format
+    /// options.</exception>
     public bool TryFormat(
         Span<byte> utf8Destination, out int bytesWritten,
         ReadOnlySpan<char> format, IFormatProvider? provider)
@@ -499,7 +524,8 @@ public readonly record struct Timestamp :
     /// Character count of the default text (always 30, exact); lets a caller size a buffer once. Kept without an
     /// interface because every caller names the concrete type.
     /// </summary>
-    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks
+    /// it.</param>
     /// <param name="provider">Not read: the text does not depend on a culture.</param>
     /// <param name="size">The exact character count of the text.</param>
     /// <returns>Always <see langword="true"/>.</returns>
@@ -517,7 +543,8 @@ public readonly record struct Timestamp :
 
     /// <summary>Writes the ISO 8601 UTC timestamp into the destination span.</summary>
     /// <param name="destination">Target buffer of at least <see cref="MaxFormattedLength"/> characters.</param>
-    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written
+    /// then.</returns>
     public int FormatInto(Span<char> destination)
     {
         TryFormat(destination, out int written, default, null);
@@ -527,7 +554,8 @@ public readonly record struct Timestamp :
     /// <summary>Returns the formatted timestamp as a new string.</summary>
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
-    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a
+    /// buffer.
     /// </remarks>
     /// <returns>The 30-character text, such as <c>2023-11-14T22:13:20.000000000Z</c>.</returns>
     public string Format()
@@ -538,7 +566,8 @@ public readonly record struct Timestamp :
     }
 
     /// <inheritdoc/>
-    /// <exception cref="FormatException"><paramref name="format"/> is not empty: a timestamp has no format options.</exception>
+    /// <exception cref="FormatException"><paramref name="format"/> is not empty: a timestamp has no format
+    /// options.</exception>
     public string ToString(string? format, IFormatProvider? formatProvider)
     {
         HexDigits.RequireNoOptions(format, "A timestamp");
@@ -568,22 +597,26 @@ public readonly record struct Timestamp :
 
     #region Operators
 
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <(Timestamp left, Timestamp right) => left.AsNanos < right.AsNanos;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator >(Timestamp left, Timestamp right) => left.AsNanos > right.AsNanos;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is less than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>
     public static bool operator <=(Timestamp left, Timestamp right) => left.AsNanos <= right.AsNanos;
-    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to <paramref name="right"/>.</summary>
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> is greater than or equal to
+    /// <paramref name="right"/>.</summary>
     /// <param name="left">The left operand.</param>
     /// <param name="right">The right operand.</param>
     /// <returns><see langword="true"/> if the condition holds; otherwise <see langword="false"/>.</returns>

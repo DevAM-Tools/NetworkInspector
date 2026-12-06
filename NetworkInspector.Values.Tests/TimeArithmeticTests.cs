@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Values.Tests;
 
@@ -54,7 +55,8 @@ internal sealed class TimeArithmeticTests
     [Test, Property("Card", "TEST-VALUES-TIME-PARTS")]
     [Arguments(-1_500_000_000L, -1L, -1_500L, -1_500_000L, -500_000_000)]
     [Arguments(1_500_000_000L, 1L, 1_500L, 1_500_000L, 500_000_000)]
-    public async Task ThePartsAreCutTowardZeroAndAddUpToTheValue(long nanos, long secs, long millis, long micros, int subsecNanos)
+    public async Task ThePartsAreCutTowardZeroAndAddUpToTheValue(long nanos, long secs, long millis, long micros,
+        int subsecNanos)
     {
         Timestamp time = new(nanos);
 

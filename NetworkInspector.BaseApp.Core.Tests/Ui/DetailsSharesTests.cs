@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
-/// <summary>The details share of a page: its bounds, the stored value with its default, and the change of the part. In-process
+/// <summary>The details share of a page: its bounds, the stored value with its default, and the change of the part.
+/// In-process
 /// only (Contained).</summary>
 public sealed class DetailsSharesTests
 {
     #region Helpers
 
-    /// <summary>Runs an action as if inside a changing command handler (the async-local scope of the pipeline).</summary>
+    /// <summary>Runs an action as if inside a changing command handler (the async-local scope of the
+    /// pipeline).</summary>
     /// <param name="action">The action.</param>
     private static void _InHandler(Action action)
     {
@@ -78,7 +81,8 @@ public sealed class DetailsSharesTests
     [Test]
     public async Task ShareOfAPageWithAnInvalidEntryIsTheDefault()
     {
-        DetailsShares shares = new(new Dictionary<string, double>(StringComparer.Ordinal) { ["messages"] = 2.0, ["jobs"] = double.NaN });
+        DetailsShares shares = new(new Dictionary<string, double>(StringComparer.Ordinal) { ["messages"] = 2.0, ["jobs"] = double
+            .NaN });
 
         await Assert.That(shares.ShareOf("messages")).IsEqualTo(0.5);
         await Assert.That(shares.ShareOf("jobs")).IsEqualTo(0.5);
@@ -87,13 +91,15 @@ public sealed class DetailsSharesTests
     [Test]
     public async Task ShareOfANullPageThrows()
     {
-        await Assert.That(() => DetailsShares.Empty.ShareOf(null!)).Throws<ArgumentNullException>(); // Null on purpose: the guard.
+        await Assert.That(() => DetailsShares.Empty.ShareOf(null!))
+            .Throws<ArgumentNullException>(); // Null on purpose: the guard.
     }
 
     [Test]
     public async Task ANullDictionaryThrows()
     {
-        await Assert.That(() => new DetailsShares(null!)).Throws<ArgumentNullException>(); // Null on purpose: the guard.
+        await Assert.That(() => new DetailsShares(null!))
+            .Throws<ArgumentNullException>(); // Null on purpose: the guard.
     }
 
     #endregion
@@ -162,7 +168,8 @@ public sealed class DetailsSharesTests
         UiStateStore store = new(TimeProvider.System);
         DetailsSharesState state = new(store);
 
-        await Assert.That(() => _InHandler(() => state.Set(store, null!, 0.5))).Throws<ArgumentNullException>(); // Null on purpose: the guard.
+        await Assert.That(() => _InHandler(() => state.Set(store, null!, 0.5)))
+            .Throws<ArgumentNullException>(); // Null on purpose: the guard.
     }
 
     #endregion

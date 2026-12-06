@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
@@ -18,7 +19,9 @@ public sealed class ListSelectJourneyTests : JourneyTest
         string toggle = OperatingSystem.IsMacOS() ? "Meta" : "Control";
         await ListJourneys.Row(Page, 5).ClickAsync();
         await ListJourneys.Row(Page, 9).ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
-        await ListJourneys.Row(Page, 20).ClickAsync(new() { Modifiers = [toggle == "Meta" ? KeyboardModifier.Meta : KeyboardModifier.Control] });
+        await ListJourneys.Row(Page, 20).ClickAsync(new() { Modifiers = [toggle == "Meta"
+            ? KeyboardModifier.Meta
+            : KeyboardModifier.Control] });
         await ListJourneys.SettledAsync(Page);
         List<string> selected = [];
         foreach (ILocator row in await Page.Locator(".ni-list-row[aria-selected=true]").AllAsync())
@@ -46,7 +49,8 @@ public sealed class ListSelectJourneyTests : JourneyTest
         string? count = await Page.Locator("[data-test=list-selected]").TextContentAsync();
 
         // A tap at 320 × 568 selects only row 3.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 320, Height = 568 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 320, Height = 568 } });
         IPage phone = await touch.NewPageAsync();
         await ListJourneys.OpenAsync(phone, sample);
         await ListJourneys.Row(phone, 3).TapAsync();

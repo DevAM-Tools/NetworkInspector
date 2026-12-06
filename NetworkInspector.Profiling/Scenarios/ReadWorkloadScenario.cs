@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -66,7 +67,8 @@ internal sealed class ReadWorkloadScenario : IProfilingScenario
     /// <inheritdoc/>
     public void Run()
     {
-        using IRandomAccessFrameSource source = CaptureWorkloads.Open(_Workload, _Path!, CaptureWorkloads.DefaultBlfCacheBudget);
+        using IRandomAccessFrameSource source = CaptureWorkloads.Open(_Workload, _Path!, CaptureWorkloads
+            .DefaultBlfCacheBudget);
         _ = CaptureWorkloads.StartAndDrain(source);
     }
 

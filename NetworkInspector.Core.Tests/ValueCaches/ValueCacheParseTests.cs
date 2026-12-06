@@ -1,14 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
-/// <summary>Parse-time record, <see cref="Packet.TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/>,
+/// <summary>Parse-time record,
+/// <see cref="Packet.TryParse(PacketId, Stack, Frame, in ParseOptions, out Packet?, out ParseFailure)"/>,
 /// recycle, and custom-text mutation.</summary>
 internal sealed class ValueCacheParseTests
 {
     #region Helpers
 
-    private static (Stack Stack, Packet Packet, FieldId PortId) _ParseUdp(ValueCache? cache = null, PacketIndex? index = null)
+    private static (Stack Stack, Packet Packet, FieldId PortId) _ParseUdp(ValueCache? cache = null, PacketIndex? index =
+        null)
     {
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
@@ -124,7 +127,8 @@ internal sealed class ValueCacheParseTests
             await Assert.That(push.GetSeries<byte>(root).Count).IsEqualTo(1);
         }
 
-        // A fresh pull must open its own producer. Reusing the Build-push packet would exercise an already expanded tree.
+        // A fresh pull must open its own producer. Reusing the Build-push packet would exercise an already expanded
+        // tree.
         ParseOptions unrecorded = new(FieldTreeMode.Build, firstProtocol: protocol);
         bool built = Packet.TryParse(2, stack, frame, in unrecorded, out Packet? packet, out ParseFailure _);
         await Assert.That(built).IsTrue();
@@ -780,7 +784,8 @@ internal sealed class ValueCacheParseTests
         using Stack stack = builder.Build();
         ValueCache cache = new(
             stack,
-            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence, RecordValue: false, RecordCustomText: true)]);
+            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence, RecordValue: false,
+                RecordCustomText: true)]);
         ParseOptions options = new(tree, cache, firstProtocol: protoId);
         if (!Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? _, out ParseFailure failure))
         {
@@ -807,10 +812,12 @@ internal sealed class ValueCacheParseTests
         using Stack stack = builder.Build();
         ValueCache first = new(
             stack,
-            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence, RecordValue: false, RecordCustomText: true)]);
+            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence, RecordValue: false,
+                RecordCustomText: true)]);
         ValueCache all = new(
             stack,
-            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.AllOccurrences, RecordValue: false, RecordCustomText: true)]);
+            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.AllOccurrences, RecordValue: false,
+                RecordCustomText: true)]);
         proto.MixedOccurrences = true;
         ParseOptions firstOptions = new(tree, first, firstProtocol: protoId);
         ParseOptions allOptions = new(tree, all, firstProtocol: protoId);
@@ -820,7 +827,8 @@ internal sealed class ValueCacheParseTests
         ValueCacheSeries<string> firstSeries = first.GetCustomTextSeries(proto.NumberId);
         ValueCacheSeries<string> allSeries = all.GetCustomTextSeries(proto.NumberId);
 
-        // The deferred text of occurrence 1 is recorded at the end of the parse; the plain text of occurrence 2 must wait behind
+        // The deferred text of occurrence 1 is recorded at the end of the parse; the plain text of occurrence 2 must
+        // wait behind
         // it, or FirstOccurrence keeps occurrence 2 and AllOccurrences swaps the rows.
         await Assert.That(firstParsed && allParsed).IsTrue();
         await Assert.That(firstSeries.Count).IsEqualTo(1);
@@ -944,7 +952,8 @@ internal sealed class CustomTextExerciseProtocol : IProtocol
 {
     public FieldId NumberId;
 
-    /// <summary>Appends the field twice: first with a deferred text completed to "final", then with the plain text "plain".</summary>
+    /// <summary>Appends the field twice: first with a deferred text completed to "final", then with the plain text
+    /// "plain".</summary>
     public bool MixedOccurrences;
 
     private int _Resets;

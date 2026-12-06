@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests;
 
 /// <summary>
-/// Tests for <see cref="ExportOutput"/>: the lazy open of the main entry, the refusal of an open as an I/O error, the byte
+/// Tests for <see cref="ExportOutput"/>: the lazy open of the main entry, the refusal of an open as an I/O error, the
+/// byte
 /// count, and the ownership rule of the closing dispose.
 /// </summary>
 internal sealed class ExportOutputTests

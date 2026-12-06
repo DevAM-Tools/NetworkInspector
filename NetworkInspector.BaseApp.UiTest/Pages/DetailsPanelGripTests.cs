@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The grip and the Maximize tool of the details panel: the grip on the panel's upper edge shows without hover, with a finger
-/// and with a mouse, and a drag of it sets the share; Maximize gives the panel the whole list area and turns into Restore, which gives
-/// the list its share back; the maximized state stays with the window over a reload; a UI state file without it opens the panel at its
+/// <summary>The grip and the Maximize tool of the details panel: the grip on the panel's upper edge shows without
+/// hover, with a finger
+/// and with a mouse, and a drag of it sets the share; Maximize gives the panel the whole list area and turns into
+/// Restore, which gives
+/// the list its share back; the maximized state stays with the window over a reload; a UI state file without it opens
+/// the panel at its
 /// stored share.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives a headless browser; the finger is a touch
-/// context of that browser, its drags and presses go through the browser's own input protocol, and the UI state file lives in the
-/// test's own folder under <see cref="TestRunTemp"/>. Sync: the data-test hooks of Components/Shared/DetailsPanel.razor (details-split,
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives a headless browser; the
+/// finger is a touch
+/// context of that browser, its drags and presses go through the browser's own input protocol, and the UI state file
+/// lives in the
+/// test's own folder under <see cref="TestRunTemp"/>.
+/// Sync: the data-test hooks of Components/Shared/DetailsPanel.razor (details-split,
 /// details-panel, details-divider, details-maximize) and its root attribute data-maximized.</remarks>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class DetailsPanelGripTests : JourneyTest
@@ -47,7 +54,8 @@ public sealed class DetailsPanelGripTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Row(IPage page, string text) => page.Locator(".ni-list-row[data-state='ready']", new() { HasText = text }).First;
 
-    /// <summary>Starts a sample with accepted licenses whose messages are the distinct Infos <c>note 1</c> to <c>note 10</c>.</summary>
+    /// <summary>Starts a sample with accepted licenses whose messages are the distinct Infos <c>note 1</c> to
+    /// <c>note 10</c>.</summary>
     /// <returns>The sample.</returns>
     private static async Task<UiSample> _StartAsync()
     {
@@ -70,7 +78,8 @@ public sealed class DetailsPanelGripTests : JourneyTest
         await locator.BoundingBoxAsync()
             ?? throw new InvalidOperationException("The element has no box: it is not shown.");
 
-    /// <summary>The drawn grip of the open panel without hover or focus: its color and size as the browser computes them for the
+    /// <summary>The drawn grip of the open panel without hover or focus: its color and size as the browser computes
+    /// them for the
     /// divider's bar (<c>::after</c>).</summary>
     /// <param name="page">The browser page.</param>
     /// <returns><c>color width×height</c>, for example <c>rgb(157, 157, 157) 40×4</c>.</returns>
@@ -81,7 +90,8 @@ public sealed class DetailsPanelGripTests : JourneyTest
         }
         """);
 
-    /// <summary>Whether a drawn grip is visible: a color that is not transparent, at least 16 px wide and 2 px high.</summary>
+    /// <summary>Whether a drawn grip is visible: a color that is not transparent, at least 16 px wide and 2 px
+    /// high.</summary>
     /// <param name="look">The look of <see cref="_GripLookAsync"/>.</param>
     /// <returns><see langword="true"/> when the grip shows.</returns>
     private static bool _Shows(string look)
@@ -99,14 +109,17 @@ public sealed class DetailsPanelGripTests : JourneyTest
             && int.Parse(match.Groups["height"].Value, CultureInfo.InvariantCulture) >= 2;
     }
 
-    /// <summary>Drags the grip with a finger from its middle by <paramref name="dy"/> CSS px (negative: up), through the browser's
+    /// <summary>Drags the grip with a finger from its middle by <paramref name="dy"/> CSS px (negative: up), through
+    /// the browser's
     /// touch input: ten moves over half a second, then the finger rests at the end before it lifts.</summary>
     /// <param name="cdp">The input session of the touch page.</param>
     /// <param name="phone">The touch page.</param>
     /// <param name="dy">The travel in CSS px.</param>
     /// <returns>A task.</returns>
-    /// <remarks>The events carry their own time stamps instead of real waits. The rest at the end matters: a finger that lifts while
-    /// it moves fast starts a fling, and the browser then spends the next tap on stopping the fling, as a phone does.</remarks>
+    /// <remarks>The events carry their own time stamps instead of real waits. The rest at the end matters: a finger
+    /// that lifts while
+    /// it moves fast starts a fling, and the browser then spends the next tap on stopping the fling, as a phone
+    /// does.</remarks>
     private static async Task _DragGripAsync(ICDPSession cdp, IPage phone, float dy)
     {
         LocatorBoundingBoxResult grip = await _BoxAsync(_Grip(phone));
@@ -183,7 +196,8 @@ public sealed class DetailsPanelGripTests : JourneyTest
         int raised = await _ShareAsync(phone);
         LocatorBoundingBoxResult shared = await _BoxAsync(_Panel(phone));
 
-        // Maximize gives the panel the whole list area and then reads Restore; the grip goes while the list has no room.
+        // Maximize gives the panel the whole list area and then reads Restore; the grip goes while the list has no
+        // room.
         await _Maximize(phone).TapAsync();
         await Assertions.Expect(_Split(phone)).ToHaveAttributeAsync("data-maximized", "true");
         await Assertions.Expect(_Maximize(phone)).ToHaveAttributeAsync("aria-label", _RestoreLabel);
@@ -226,10 +240,13 @@ public sealed class DetailsPanelGripTests : JourneyTest
         await Assert.That(coarse).IsTrue().Because("touch emulation did not make (pointer: coarse) match");
         await Assert.That(_Shows(touchGrip)).IsTrue().Because(Invariant($"the grip at 390 with touch: {touchGrip}"));
         await Assert.That(raised).IsGreaterThan(before);
-        await Assert.That(whole.Y).IsLessThanOrEqualTo(split.Y + 1).Because(Invariant($"split {split.Y}+{split.Height}, panel {whole.Y}+{whole.Height}"));
-        await Assert.That(whole.Height).IsGreaterThanOrEqualTo(split.Height - 1).Because(Invariant($"split {split.Height}, panel {whole.Height}"));
+        await Assert.That(whole.Y).IsLessThanOrEqualTo(split.Y + 1).Because(Invariant(
+            $"split {split.Y}+{split.Height}, panel {whole.Y}+{whole.Height}"));
+        await Assert.That(whole.Height).IsGreaterThanOrEqualTo(split.Height - 1).Because(Invariant(
+            $"split {split.Height}, panel {whole.Height}"));
         await Assert.That(restored).IsEqualTo(raised);
-        await Assert.That(Math.Abs(back.Height - shared.Height)).IsLessThanOrEqualTo(2).Because(Invariant($"before {shared.Height}, restored {back.Height}"));
+        await Assert.That(Math.Abs(back.Height - shared.Height)).IsLessThanOrEqualTo(2).Because(Invariant(
+            $"before {shared.Height}, restored {back.Height}"));
         await Assert.That(_Shows(mouseGrip)).IsTrue().Because(Invariant($"the grip at 1920 with a mouse: {mouseGrip}"));
     }
 
@@ -243,7 +260,8 @@ public sealed class DetailsPanelGripTests : JourneyTest
         string folder = TestRunTemp.CreateFolder("ni-details-grip-").FullName;
         try
         {
-            // A UI state file as a version before the Maximize tool wrote it: the share of Messages, nothing about a maximized panel.
+            // A UI state file as a version before the Maximize tool wrote it: the share of Messages, nothing about a
+            // maximized panel.
             await using (UiSample first = await UiSample.StartInAsync(folder))
             {
                 await first.AcceptLicensesAsync();
@@ -252,7 +270,8 @@ public sealed class DetailsPanelGripTests : JourneyTest
 
             string file = Path.Combine(folder, "ui-state.json");
             System.Text.Json.Nodes.JsonObject root = File.Exists(file)
-                ? System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(file))!.AsObject() // The run wrote a valid file.
+                ? System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(file))!
+                    .AsObject() // The run wrote a valid file.
                 : new System.Text.Json.Nodes.JsonObject { ["formatVersion"] = 1 };
             root["detailsShares"] = System.Text.Json.Nodes.JsonNode.Parse("{\"messages\":0.3}");
             await File.WriteAllTextAsync(file, root.ToJsonString());
@@ -262,9 +281,11 @@ public sealed class DetailsPanelGripTests : JourneyTest
             await sample.AcceptLicensesAsync();
             await Shells.WaitSamplePluginStartedAsync(sample);
             IReadOnlyList<ListedMessage> messages = await Shells.MessagesAsync(sample);
-            string[] warnings = [.. messages.Where(static message => message.Type is "warning" or "error").Select(static message => message.Text)
+            string[] warnings = [.. messages.Where(static message => message.Type is "warning" or "error").Select(static message =>
+                message.Text)
                 .Where(static text => text.Contains("UI state", StringComparison.OrdinalIgnoreCase)
-                    || text.Contains("ui-state", StringComparison.OrdinalIgnoreCase) || text.Contains("details share", StringComparison.OrdinalIgnoreCase))];
+                    || text.Contains("ui-state", StringComparison.OrdinalIgnoreCase) || text.Contains("details share", StringComparison
+                        .OrdinalIgnoreCase))];
             _ = await Shells.RunAsync(sample, "sample.messages.emit", "{\"text\":\"note\",\"count\":3,\"distinct\":true}");
             await Page.SetViewportSizeAsync(1280, 900);
             await ListPageJourneys.OpenAsync(Page, sample, "messages");

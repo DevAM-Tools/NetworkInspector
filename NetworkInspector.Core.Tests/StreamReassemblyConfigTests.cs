@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -34,7 +35,8 @@ internal sealed class StreamReassemblyConfigTests
     [Arguments(int.MinValue)]
     public async Task NonPositiveMaxPduSizeIsRejected(int value)
     {
-        await Assert.That(() => new StreamReassemblyConfig { MaxPduSize = value }).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new StreamReassemblyConfig { MaxPduSize = value })
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
@@ -43,12 +45,14 @@ internal sealed class StreamReassemblyConfigTests
     [Arguments(int.MinValue)]
     public async Task NonPositiveMaxBufferSizeIsRejected(int value)
     {
-        await Assert.That(() => new StreamReassemblyConfig { MaxBufferSize = value }).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new StreamReassemblyConfig { MaxBufferSize = value })
+            .Throws<ArgumentOutOfRangeException>();
     }
     [Test]
     public async Task WireMaximumRejectsZeroAndSuppliesTheRegistrationDefault()
     {
-        await Assert.That(() => new StreamReassemblyConfig { WirePduMaximum = 0 }).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new StreamReassemblyConfig { WirePduMaximum = 0 })
+            .Throws<ArgumentOutOfRangeException>();
         StreamReassemblyConfig config = new() { WirePduMaximum = 65537 };
         await Assert.That(config.MaxPduSize).IsEqualTo(65537);
     }

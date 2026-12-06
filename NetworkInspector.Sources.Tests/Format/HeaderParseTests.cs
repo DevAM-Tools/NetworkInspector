@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Format;
 
@@ -59,7 +60,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(BlfContainerHeader.Size);
 
         bool ok = BlfContainerHeader.TryParse(bytes, out BlfContainerHeader value);
-        bool shortOk = BlfContainerHeader.TryParse(bytes.AsSpan(0, BlfContainerHeader.Size - 1), out BlfContainerHeader shortValue);
+        bool shortOk = BlfContainerHeader.TryParse(bytes.AsSpan(0, BlfContainerHeader.Size - 1),
+            out BlfContainerHeader shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(16);
         await Assert.That(ok).IsTrue();
@@ -100,7 +102,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(BlfFileHeaderPrefix.Size);
 
         bool ok = BlfFileHeaderPrefix.TryParse(bytes, out BlfFileHeaderPrefix value);
-        bool shortOk = BlfFileHeaderPrefix.TryParse(bytes.AsSpan(0, BlfFileHeaderPrefix.Size - 1), out BlfFileHeaderPrefix shortValue);
+        bool shortOk = BlfFileHeaderPrefix.TryParse(bytes.AsSpan(0, BlfFileHeaderPrefix.Size - 1),
+            out BlfFileHeaderPrefix shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(12);
         await Assert.That(ok).IsTrue();
@@ -117,7 +120,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(BlfLogObjectHeaderV1.Size);
 
         bool ok = BlfLogObjectHeaderV1.TryParse(bytes, out BlfLogObjectHeaderV1 value);
-        bool shortOk = BlfLogObjectHeaderV1.TryParse(bytes.AsSpan(0, BlfLogObjectHeaderV1.Size - 1), out BlfLogObjectHeaderV1 shortValue);
+        bool shortOk = BlfLogObjectHeaderV1.TryParse(bytes.AsSpan(0, BlfLogObjectHeaderV1.Size - 1),
+            out BlfLogObjectHeaderV1 shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(16);
         await Assert.That(ok).IsTrue();
@@ -135,7 +139,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(BlfLogObjectHeaderV2.Size);
 
         bool ok = BlfLogObjectHeaderV2.TryParse(bytes, out BlfLogObjectHeaderV2 value);
-        bool shortOk = BlfLogObjectHeaderV2.TryParse(bytes.AsSpan(0, BlfLogObjectHeaderV2.Size - 1), out BlfLogObjectHeaderV2 shortValue);
+        bool shortOk = BlfLogObjectHeaderV2.TryParse(bytes.AsSpan(0, BlfLogObjectHeaderV2.Size - 1),
+            out BlfLogObjectHeaderV2 shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(24);
         await Assert.That(ok).IsTrue();
@@ -154,7 +159,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(BlfLogObjectHeaderV3.Size);
 
         bool ok = BlfLogObjectHeaderV3.TryParse(bytes, out BlfLogObjectHeaderV3 value);
-        bool shortOk = BlfLogObjectHeaderV3.TryParse(bytes.AsSpan(0, BlfLogObjectHeaderV3.Size - 1), out BlfLogObjectHeaderV3 shortValue);
+        bool shortOk = BlfLogObjectHeaderV3.TryParse(bytes.AsSpan(0, BlfLogObjectHeaderV3.Size - 1),
+            out BlfLogObjectHeaderV3 shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(16);
         await Assert.That(ok).IsTrue();
@@ -176,7 +182,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(EnhancedPacketBlock.Size);
 
         bool ok = EnhancedPacketBlock.TryParse(bytes, out EnhancedPacketBlock value);
-        bool shortOk = EnhancedPacketBlock.TryParse(bytes.AsSpan(0, EnhancedPacketBlock.Size - 1), out EnhancedPacketBlock shortValue);
+        bool shortOk = EnhancedPacketBlock.TryParse(bytes.AsSpan(0, EnhancedPacketBlock.Size - 1),
+            out EnhancedPacketBlock shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(28);
         await Assert.That(ok).IsTrue();
@@ -197,7 +204,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(InterfaceDescriptionBlock.Size);
 
         bool ok = InterfaceDescriptionBlock.TryParse(bytes, out InterfaceDescriptionBlock value);
-        bool shortOk = InterfaceDescriptionBlock.TryParse(bytes.AsSpan(0, InterfaceDescriptionBlock.Size - 1), out InterfaceDescriptionBlock shortValue);
+        bool shortOk = InterfaceDescriptionBlock.TryParse(bytes.AsSpan(0, InterfaceDescriptionBlock.Size - 1),
+            out InterfaceDescriptionBlock shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(16);
         await Assert.That(ok).IsTrue();
@@ -216,7 +224,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(ObsoletePacketBlock.Size);
 
         bool ok = ObsoletePacketBlock.TryParse(bytes, out ObsoletePacketBlock value);
-        bool shortOk = ObsoletePacketBlock.TryParse(bytes.AsSpan(0, ObsoletePacketBlock.Size - 1), out ObsoletePacketBlock shortValue);
+        bool shortOk = ObsoletePacketBlock.TryParse(bytes.AsSpan(0, ObsoletePacketBlock.Size - 1),
+            out ObsoletePacketBlock shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(28);
         await Assert.That(ok).IsTrue();
@@ -254,7 +263,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(PcapGlobalHeader.Size);
 
         bool ok = PcapGlobalHeader.TryParse(bytes, out PcapGlobalHeader value);
-        bool shortOk = PcapGlobalHeader.TryParse(bytes.AsSpan(0, PcapGlobalHeader.Size - 1), out PcapGlobalHeader shortValue);
+        bool shortOk = PcapGlobalHeader.TryParse(bytes.AsSpan(0, PcapGlobalHeader.Size - 1),
+            out PcapGlobalHeader shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(24);
         await Assert.That(ok).IsTrue();
@@ -275,7 +285,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(PcapPacketHeader.Size);
 
         bool ok = PcapPacketHeader.TryParse(bytes, out PcapPacketHeader value);
-        bool shortOk = PcapPacketHeader.TryParse(bytes.AsSpan(0, PcapPacketHeader.Size - 1), out PcapPacketHeader shortValue);
+        bool shortOk = PcapPacketHeader.TryParse(bytes.AsSpan(0, PcapPacketHeader.Size - 1),
+            out PcapPacketHeader shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(16);
         await Assert.That(ok).IsTrue();
@@ -291,10 +302,12 @@ internal sealed class HeaderParseTests
     public async Task SectionHeaderBlockParsesEveryFieldIncludingNegativeSectionLength()
     {
         byte[] bytes = _Pattern(SectionHeaderBlock.Size);
-        bytes[SectionHeaderBlock.Size - 1] = 0xFF; // top byte set: the section length is signed and must come out negative
+        bytes[SectionHeaderBlock.Size - 1] =
+            0xFF; // top byte set: the section length is signed and must come out negative
 
         bool ok = SectionHeaderBlock.TryParse(bytes, out SectionHeaderBlock value);
-        bool shortOk = SectionHeaderBlock.TryParse(bytes.AsSpan(0, SectionHeaderBlock.Size - 1), out SectionHeaderBlock shortValue);
+        bool shortOk = SectionHeaderBlock.TryParse(bytes.AsSpan(0, SectionHeaderBlock.Size - 1),
+            out SectionHeaderBlock shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(24);
         await Assert.That(ok).IsTrue();
@@ -315,7 +328,8 @@ internal sealed class HeaderParseTests
         byte[] bytes = _Pattern(SimplePacketBlock.Size);
 
         bool ok = SimplePacketBlock.TryParse(bytes, out SimplePacketBlock value);
-        bool shortOk = SimplePacketBlock.TryParse(bytes.AsSpan(0, SimplePacketBlock.Size - 1), out SimplePacketBlock shortValue);
+        bool shortOk = SimplePacketBlock.TryParse(bytes.AsSpan(0, SimplePacketBlock.Size - 1),
+            out SimplePacketBlock shortValue);
 
         await Assert.That(bytes.Length).IsEqualTo(12);
         await Assert.That(ok).IsTrue();

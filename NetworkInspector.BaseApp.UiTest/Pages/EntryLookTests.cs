@@ -1,20 +1,30 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The entries of Plugins, Commands, Jobs, and Messages look like the mockup's cards at 1280 px and at 390 px: each entry
-/// has a rounded frame whose left edge is the stripe in its state's color, two entries stand a small gap apart, the state words of
-/// Jobs and Messages take one width, and the Jobs bar takes its width beside the main line. Saves a screenshot per page and width
+/// <summary>The entries of Plugins, Commands, Jobs, and Messages look like the mockup's cards at 1280 px and at 390 px:
+/// each entry
+/// has a rounded frame whose left edge is the stripe in its state's color, two entries stand a small gap apart, the
+/// state words of
+/// Jobs and Messages take one width, and the Jobs bar takes its width beside the main line. Saves a screenshot per page
+/// and width
 /// under <c>artifacts/ui-shots/</c> for a person's look.</summary>
-/// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it; the screenshots go to the
-/// git-ignored artifacts folder. Sync: Styles/lists.css § Entry list (the card: frame, --stripe, --radius-5, the row's --space-4 gap,
-/// the state word widths --entry-state-jobs and --entry-state-messages, the Jobs bar width of the table's progress column, 9.5rem in JobsPage), the hooks of
-/// Lists/EntryList.razor (ni-entry, ni-entry-stripe, ni-entry-state, ni-entry-progress), and the page hooks (*-page).</remarks>
+/// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it; the screenshots go
+/// to the
+/// git-ignored artifacts folder.
+/// Sync: Styles/lists.css § Entry list (the card: frame, --stripe, --radius-5, the row's --space-4 gap,
+/// the state word widths --entry-state-jobs and --entry-state-messages, the Jobs bar width of the table's progress
+/// column, 9.5rem in JobsPage), the hooks of
+/// Lists/EntryList.razor (ni-entry, ni-entry-stripe, ni-entry-state, ni-entry-progress), and the page hooks
+/// (*-page).</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class EntryLookTests : JourneyTest
 {
-    /// <summary>The look of the first two rendered entries as JSON: per entry the stripe's width, whether the stripe has the entry's
-    /// tone color, the frame's top width and corner radius, the state word's width in rem; the gap between the two cards in px; the
+    /// <summary>The look of the first two rendered entries as JSON: per entry the stripe's width, whether the stripe
+    /// has the entry's
+    /// tone color, the frame's top width and corner radius, the state word's width in rem; the gap between the two
+    /// cards in px; the
     /// width of the first progress area in rem, or 0 for none.</summary>
     private const string _LookScript = """
         () => {
@@ -78,7 +88,8 @@ public sealed class EntryLookTests : JourneyTest
             {
                 await ListPageJourneys.OpenAsync(Page, sample, id);
                 await Assertions.Expect(Page.Locator(".ni-list-row[data-state=ready] .ni-entry").Nth(1)).ToBeVisibleAsync();
-                PageLook look = JsonSerializer.Deserialize<PageLook>(await Page.EvaluateAsync<string>(_LookScript), _Json)!; // Non-null: an object.
+                PageLook look = JsonSerializer.Deserialize<PageLook>(await Page.EvaluateAsync<string>(_LookScript),
+                    _Json)!; // Non-null: an object.
                 await ShotAsync(Page, Invariant($"entries-{id}-{width}"));
                 string where = Invariant($"{id} at {width} px");
                 foreach (EntryLook entry in look.Look)

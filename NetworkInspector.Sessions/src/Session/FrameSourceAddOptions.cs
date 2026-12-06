@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions;
 
 /// <summary>
-/// Per-source options for <see cref="ISession.TryAddFrameSource(IFrameSource, FrameSourceAddOptions, out FrameSourceInfo?, out SessionFailure?)"/>.
+/// Per-source options for
+/// <see cref="ISession.TryAddFrameSource(IFrameSource, FrameSourceAddOptions,
+/// out FrameSourceInfo?, out SessionFailure?)"/>.
 /// </summary>
 /// <remarks>
 /// Immutable value type. Thread-safety is not applicable.

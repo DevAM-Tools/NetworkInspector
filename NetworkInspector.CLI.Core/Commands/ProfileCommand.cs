@@ -1,13 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// <c>ni profile list | create &lt;name&gt; [--copy-from &lt;profile&gt;] | rename &lt;old&gt; &lt;new&gt; | delete &lt;name&gt;</c>: manages
-/// the profile folders under the settings base. No plugins are loaded; only folders change. The rules (names, case-insensitive
-/// uniqueness, the last profile cannot be deleted, atomic create) live in <see cref="SettingsProfiles"/>. This command adds no
-/// check for a profile that a running application uses: it cannot see the application, so a rename or delete changes the folder
-/// under it (the file system may still refuse it). Results go to the output writer, errors to the error writer. Stateless;
+/// <c>ni profile list | create &lt;name&gt; [--copy-from &lt;profile&gt;] | rename &lt;old&gt; &lt;new&gt; |
+/// delete &lt;name&gt;</c>:
+/// manages
+/// the profile folders under the settings base. No plugins are loaded; only folders change. The rules (names,
+/// case-insensitive
+/// uniqueness, the last profile cannot be deleted, atomic create) live in <see cref="SettingsProfiles"/>. This command
+/// adds no
+/// check for a profile that a running application uses: it cannot see the application, so a rename or delete changes
+/// the folder
+/// under it (the file system may still refuse it). Results go to the output writer, errors to the error writer.
+/// Stateless;
 /// thread-safe.
 /// </summary>
 internal static class ProfileCommand
@@ -33,7 +40,8 @@ internal static class ProfileCommand
     /// <param name="args">The arguments after the command name.</param>
     /// <param name="io">Output and error writers.</param>
     /// <returns>The exit code.</returns>
-    /// <exception cref="ArgumentException">An option has no value or an invalid value; the caller maps it to exit code 1.</exception>
+    /// <exception cref="ArgumentException">An option has no value or an invalid value; the caller maps it to exit code
+    /// 1.</exception>
     private static int _RunCore(string[] args, CliIo io)
     {
         if (args.Length == 0)
@@ -80,9 +88,11 @@ internal static class ProfileCommand
             positional.Add(args[i]);
         }
 
-        // The base folder is made absolute so that every message and folder operation names one place. No profile name is passed
+        // The base folder is made absolute so that every message and folder operation names one place. No profile name
+        // is passed
         // to ResolvePath: the profiles are the folders below the base.
-        string settingsBase = Path.GetFullPath(SettingsManagerFactory.ResolvePath(CoreSettingsLayout.Instance, settingsPath, null));
+        string settingsBase = Path.GetFullPath(SettingsManagerFactory.ResolvePath(CoreSettingsLayout.Instance,
+            settingsPath, null));
         return command switch
         {
             "LIST" => _List(settingsBase, positional, io),
@@ -117,7 +127,8 @@ internal static class ProfileCommand
             return _UsageError("'profile create' needs exactly one profile name.", io);
         }
 
-        if (!SettingsProfiles.TryCreate(settingsBase, CoreSettingsLayout.Instance, positional[0], copyFrom, out string? error))
+        if (!SettingsProfiles.TryCreate(settingsBase, CoreSettingsLayout.Instance, positional[0], copyFrom,
+            out string? error))
         {
             return _Refuse(error, io);
         }
@@ -134,7 +145,8 @@ internal static class ProfileCommand
             return _UsageError("'profile rename' needs the old and the new profile name.", io);
         }
 
-        if (!SettingsProfiles.TryRename(settingsBase, CoreSettingsLayout.Instance, positional[0], positional[1], out string? error))
+        if (!SettingsProfiles.TryRename(settingsBase, CoreSettingsLayout.Instance, positional[0], positional[1],
+            out string? error))
         {
             return _Refuse(error, io);
         }
@@ -177,9 +189,12 @@ internal static class ProfileCommand
     }
 
     /// <summary>
-    /// Reports a refusal of the profile operation as one error line. A refusal by a rule (name, existence, last profile) is a
-    /// usage error (1); a failure of the file system (the folder cannot be created, moved, or deleted, the name file cannot be
-    /// written) is a runtime failure (3), like every other I/O failure of the tool, so a script can tell "fix the command" from
+    /// Reports a refusal of the profile operation as one error line. A refusal by a rule (name, existence, last
+    /// profile) is a
+    /// usage error (1); a failure of the file system (the folder cannot be created, moved, or deleted, the name file
+    /// cannot be
+    /// written) is a runtime failure (3), like every other I/O failure of the tool, so a script can tell "fix the
+    /// command" from
     /// "fix the environment".
     /// </summary>
     private static int _Refuse(string message, CliIo io)
@@ -191,10 +206,13 @@ internal static class ProfileCommand
     }
 
     /// <summary>
-    /// Whether the message of <see cref="SettingsProfiles"/> reports a file-system failure. The profile members return the error
+    /// Whether the message of <see cref="SettingsProfiles"/> reports a file-system failure. The profile members return
+    /// the error
     /// as text only, and they append the message of the exception after one of these phrases (<c>Profile 'x' cannot be
-    /// created: …</c>, <c>cannot be renamed: …</c>, <c>cannot be deleted: …</c>, <c>The name file '…' cannot be written: …</c>);
-    /// the rule refusals never contain them. Accepted risk: a changed wording in the library makes a failure fall back to the
+    /// created: …</c>, <c>cannot be renamed: …</c>, <c>cannot be deleted: …</c>,
+    /// <c>The name file '…' cannot be written: …</c>);
+    /// the rule refusals never contain them. Accepted risk: a changed wording in the library makes a failure fall back
+    /// to the
     /// usage error (1), the behavior before this check.
     /// </summary>
     private static bool _IsFileSystemFailure(string message) =>

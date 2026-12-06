@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -24,7 +25,8 @@ namespace NetworkInspector.Protocols.Tcp;
 internal readonly struct TcpConnectionKey : IEquatable<TcpConnectionKey>
 {
     // Normalized: lower (addr, port) pair is always stored first. VLAN id and frame identity are part of the
-    // identity (two captures or VLANs may reuse the same address pair) but are not endpoints, so they are never swapped.
+    // identity (two captures or VLANs may reuse the same address pair) but are not endpoints, so they are never
+    // swapped.
     private readonly UInt128 _Addr1;
     private readonly UInt128 _Addr2;
     private readonly ushort _Port1;
@@ -75,7 +77,8 @@ internal readonly struct TcpConnectionKey : IEquatable<TcpConnectionKey>
     internal bool IsForward(UInt128 srcAddr, ushort srcPort) =>
         _Addr1 == srcAddr && _Port1 == srcPort;
 
-    /// <summary>Creates a connection key from raw IPv4 addresses (as 32-bit values in host order, first octet in the high byte).</summary>
+    /// <summary>Creates a connection key from raw IPv4 addresses (as 32-bit values in host order, first octet in the
+    /// high byte).</summary>
     /// <param name="srcIp">Source IPv4 address.</param>
     /// <param name="dstIp">Destination IPv4 address.</param>
     /// <param name="srcPort">Source TCP port.</param>

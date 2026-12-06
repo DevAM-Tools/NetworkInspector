@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -40,7 +41,8 @@ internal sealed class CanBasicTests
             can.RegisterFields(builder, builder.RegisterProtocol(can));
 
             await Assert.That(can.ConfigLoadWarning).IsNotNull();
-            await Assert.That(can.ConfigLoadWarning!.Value.Kind).IsEqualTo(SettingsLoadWarningKind.DeserializationError);
+            await Assert.That(can.ConfigLoadWarning!.Value.Kind).IsEqualTo(SettingsLoadWarningKind
+                .DeserializationError);
             await Assert.That(can.ConfigLoadWarning!.Value.SettingName).IsEqualTo("can.config_file");
         }
         finally

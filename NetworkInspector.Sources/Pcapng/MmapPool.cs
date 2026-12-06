@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng;
 
@@ -21,9 +22,11 @@ namespace NetworkInspector.Sources.Pcapng;
 /// (<see cref="SafeHandle.DangerousAddRef"/>): the add fails once the handle is closed, and an unmap requested while
 /// leases are held is deferred until the last <see cref="SafeHandle.DangerousRelease"/>. The sequential thread uses
 /// a lease instead of a gate section because the error handler it raises (<c>FrameSkipped</c>) runs inside its call and
-/// may dispose the source: <see cref="ReaderGate.Close"/> from inside a section would wait for itself, while a lease only
+/// may dispose the source: <see cref="ReaderGate.Close"/> from inside a section would wait for itself, while a lease
+/// only
 /// defers the unmap until the call ends. The mapping is read-only, so concurrent readers need no mutual exclusion. One
-/// view instead of a pool of views keeps the reserved address space at one file size, independent of the core count (the
+/// view instead of a pool of views keeps the reserved address space at one file size, independent of the core count
+/// (the
 /// type name is historical: the class used to manage a pool of views).
 /// </para>
 /// <para><b>Thread-safety:</b> <see cref="TryAcquireScanLease"/> and <see cref="ReleaseScanLease"/> are safe from any
@@ -77,7 +80,8 @@ internal sealed class MmapPool : IDisposable
         {
             _FileSize = guard.Length;
 
-            // The mapping calls reject a zero-length file with an ArgumentException that says nothing about the file; this is
+            // The mapping calls reject a zero-length file with an ArgumentException that says nothing about the file;
+            // this is
             // an I/O-level condition of the capture, reported as one before any resource beyond the stream exists.
             if (_FileSize == 0)
             {
@@ -97,7 +101,8 @@ internal sealed class MmapPool : IDisposable
             SafeMemoryMappedViewHandle viewHandle = primary.SafeMemoryMappedViewHandle;
 
             // Acquire the pointer once and hold it for the mapping's lifetime (released in Dispose). The constructor's
-            // reference keeps the view mapped; every scan lease (TryAcquireScanLease) adds its own reference on top of it.
+            // reference keeps the view mapped; every scan lease (TryAcquireScanLease) adds its own reference on top of
+            // it.
             // A reader inside the owner's ReaderGate section needs no lease: Dispose waits for the gate first.
             byte* ptr = null;
             viewHandle.AcquirePointer(ref ptr);
@@ -108,9 +113,12 @@ internal sealed class MmapPool : IDisposable
         }
         catch
         {
-            // Problem avoided: a failure in the mapping calls (an empty file, an address-space or permission error) left the
-            // FileStream open, which on Windows kept the file locked against writers until the finalizer ran. Each object
-            // is disposed in reverse order of creation; disposing an object that was not created or already took over the
+            // Problem avoided: a failure in the mapping calls (an empty file, an address-space or permission error)
+            // left the
+            // FileStream open, which on Windows kept the file locked against writers until the finalizer ran. Each
+            // object
+            // is disposed in reverse order of creation; disposing an object that was not created or already took over
+            // the
             // stream is harmless.
             primary?.Dispose();
             mmapFile?.Dispose();
@@ -124,7 +132,8 @@ internal sealed class MmapPool : IDisposable
 
     /// <summary>
     /// Takes a reference on the view for the reads of one sequential step (<see cref="GetPrimarySpan"/> on the scanning
-    /// thread), so a concurrent <see cref="Dispose"/> defers the unmap until <see cref="ReleaseScanLease"/>. Returns false
+    /// thread), so a concurrent <see cref="Dispose"/> defers the unmap until <see cref="ReleaseScanLease"/>. Returns
+    /// false
     /// once disposal started; the caller must then not touch the view. Every true result needs exactly one release.
     /// </summary>
     internal bool TryAcquireScanLease()
@@ -153,7 +162,8 @@ internal sealed class MmapPool : IDisposable
         return added;
     }
 
-    /// <summary>Releases one lease of <see cref="TryAcquireScanLease"/>; the last release after a dispose unmaps the view.</summary>
+    /// <summary>Releases one lease of <see cref="TryAcquireScanLease"/>; the last release after a dispose unmaps the
+    /// view.</summary>
     internal void ReleaseScanLease() => _ViewHandle.DangerousRelease();
 
     /// <summary>
@@ -168,10 +178,12 @@ internal sealed class MmapPool : IDisposable
     /// <param name="length">Number of bytes to expose; clipped at EOF. Not validated: a negative value makes the
     /// <see cref="ReadOnlySpan{T}"/> constructor throw <see cref="ArgumentOutOfRangeException"/> (callers pass sizes
     /// derived from validated block or record lengths).</param>
-    /// <returns>A span over the requested file region; empty when <paramref name="offset"/> is outside the file.</returns>
+    /// <returns>A span over the requested file region; empty when <paramref name="offset"/> is outside the
+    /// file.</returns>
     internal unsafe ReadOnlySpan<byte> GetPrimarySpan(long offset, int length)
     {
-        // One unsigned compare rejects negative and past-end offsets alike, so no pointer arithmetic lands before the view.
+        // One unsigned compare rejects negative and past-end offsets alike, so no pointer arithmetic lands before the
+        // view.
         // The in-memory backend (DataBackend.GetScanSpan) returns an empty span for the same offsets.
         if ((ulong)offset >= (ulong)_FileSize)
         {
@@ -189,7 +201,8 @@ internal sealed class MmapPool : IDisposable
         return new ReadOnlySpan<byte>(_PrimaryPtr + offset, length);
     }
 
-    /// <summary>Requests the lines of a range of the view. Caller holds a lease or a gate section, and the range lies inside the file.</summary>
+    /// <summary>Requests the lines of a range of the view. Caller holds a lease or a gate section, and the range lies
+    /// inside the file.</summary>
     internal unsafe void PrefetchRange(long offset, int length) => CachePrefetch.Range(_PrimaryPtr + offset, length);
 
     #endregion

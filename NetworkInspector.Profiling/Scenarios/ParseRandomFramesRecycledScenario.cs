@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -10,7 +11,8 @@ namespace NetworkInspector.Profiling.Scenarios;
 /// Two variants exist:
 /// <list type="bullet">
 ///   <item>
-///     <b>parse-random-frames-recycled</b> — <see cref="Packet.TryParse(Packet, PacketId, Stack, Frame, in ParseOptions, out ParseFailure)"/>
+/// <b>parse-random-frames-recycled</b> —
+/// <see cref="Packet.TryParse(Packet, PacketId, Stack, Frame, in ParseOptions, out ParseFailure)"/>
 ///     only (lazy field tree). Equivalent to parse-random-frames but with zero <see cref="Packet"/> heap allocations.
 ///   </item>
 ///   <item>
@@ -89,7 +91,8 @@ internal sealed class ParseRandomFramesRecycledScenario : IProfilingScenario
         // This is the only Packet heap allocation in the entire scenario.
         ParseOptions seedOptions = new();
         PacketId seedId = 0;
-        if (!Packet.TryParse(seedId, _Stack, _Frames[0], in seedOptions, out Packet? seeded, out ParseFailure seedFailure))
+        if (!Packet.TryParse(seedId, _Stack, _Frames[0], in seedOptions, out Packet? seeded,
+            out ParseFailure seedFailure))
         {
             throw new InvalidOperationException(seedFailure.ToString());
         }

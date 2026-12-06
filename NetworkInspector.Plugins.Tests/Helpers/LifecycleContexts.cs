@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
@@ -52,7 +53,8 @@ internal sealed class LifecycleContexts : IDisposable
         if (!_Contexts.TryGetValue(record.Identity.Name, out PluginContext? context))
         {
             CapturingPluginLog log = new();
-            context = new PluginContext(record.Identity.Name, log, Path.Combine(_Folder.Path, record.Identity.Name), _ApplicationSettings, _ProfileSettings);
+            context = new PluginContext(record.Identity.Name, log, Path.Combine(_Folder.Path, record.Identity.Name),
+                _ApplicationSettings, _ProfileSettings);
             _Contexts[record.Identity.Name] = context;
             _Logs[record.Identity.Name] = log;
         }

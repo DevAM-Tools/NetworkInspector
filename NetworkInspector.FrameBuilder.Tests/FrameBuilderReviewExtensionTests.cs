@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
@@ -294,7 +295,8 @@ internal sealed class FrameBuilderReviewExtensionTests
     /// Interceptor that counts its calls in process-wide static counters, so every by-value copy the engine holds
     /// adds to the same totals.
     /// </summary>
-    /// <remarks>Not thread-safe: the class runs in the <c>NotInParallel</c> group, so only one build counts at a time.</remarks>
+    /// <remarks>Not thread-safe: the class runs in the <c>NotInParallel</c> group, so only one build counts at a
+    /// time.</remarks>
     private struct CountingInterceptor : FB.IFrameInterceptor
     {
         /// <summary>Number of <see cref="OnHeaderWritten{TLayer}"/> calls since the last <see cref="Reset"/>.</summary>

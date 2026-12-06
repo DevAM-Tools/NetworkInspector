@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
-/// Tests for <see cref="FragmentReassembler{TKey}"/>: the former IPv4/IPv6 defragmenter cases run against the two presets
+/// Tests for <see cref="FragmentReassembler{TKey}"/>: the former IPv4/IPv6 defragmenter cases run against the two
+/// presets
 /// with their original expectations, and the options, outcomes, byte budget, eviction orders, gap policy and allocation
 /// behavior that the generic type adds.
 /// </summary>
@@ -17,7 +19,8 @@ internal sealed class FragmentReassemblerTests
         public override int GetHashCode() => V;
     }
 
-    /// <summary>The options of the TP-like users: first wins, aligned, restart, gap prefix. Alignment 1 keeps the byte arrays small.</summary>
+    /// <summary>The options of the TP-like users: first wins, aligned, restart, gap prefix. Alignment 1 keeps the byte
+    /// arrays small.</summary>
     private static FragmentReassemblyOptions _KeepFirstOptions { get; } = new()
     {
         MaxPending = 16,
@@ -31,7 +34,8 @@ internal sealed class FragmentReassemblerTests
         GapPolicy = FragmentGapPolicy.PrefixOnLastThenComplete,
     };
 
-    private static FragmentOutcome _Add(FragmentReassembler<IntKey> reassembler, int key, long offset, bool more, byte[] data, int contributor = 0) =>
+    private static FragmentOutcome _Add(FragmentReassembler<IntKey> reassembler, int key, long offset, bool more,
+        byte[] data, int contributor = 0) =>
         reassembler.Add(new IntKey(key), offset, more, data, contributor);
 
     [Test]
@@ -93,7 +97,8 @@ internal sealed class FragmentReassemblerTests
 
     private static FragmentBuffer<IntKey> _Buffer() => new(new IntKey(0), FragmentPools.Shared);
 
-    private static FragmentDiscardReason _BufferAdd(FragmentBuffer<IntKey> buffer, int start, bool more, byte[] data, in FragmentReassemblyOptions options) =>
+    private static FragmentDiscardReason _BufferAdd(FragmentBuffer<IntKey> buffer, int start, bool more, byte[] data,
+        in FragmentReassemblyOptions options) =>
         buffer.Add(start, more, data, 0, in options, out _, out _);
 
     #region IP regression (former DatagramDefragmenterTests)
@@ -209,7 +214,8 @@ internal sealed class FragmentReassemblerTests
     [Test]
     public async Task OversizeTerminalRemovesBufferImmediately()
     {
-        // A terminal fragment whose offset + length exceeds 65535 (IPv4 max datagram payload) must be discarded immediately
+        // A terminal fragment whose offset + length exceeds 65535 (IPv4 max datagram payload) must be discarded
+        // immediately
         // and the pending buffer removed, preventing memory accumulation under malformed traffic.
         FragmentReassembler<IntKey> d = _Ipv4();
         _ = _Add(d, 1, 0, true, [0xAA, 0xBB]);
@@ -365,7 +371,8 @@ internal sealed class FragmentReassemblerTests
         _ = _BufferAdd(buffer, 2, true, [0x03, 0x04], in options);
         bool incomplete = buffer.IsComplete();
 
-        // The same offset again, now marked as the last fragment: it is the first fragment to say where the datagram ends.
+        // The same offset again, now marked as the last fragment: it is the first fragment to say where the datagram
+        // ends.
         _ = _BufferAdd(buffer, 2, false, [0x03, 0x04], in options);
 
         await Assert.That(incomplete).IsFalse();
@@ -382,7 +389,8 @@ internal sealed class FragmentReassemblerTests
         _ = _BufferAdd(buffer, 0, true, [0x01, 0x02], in options);
         _ = _BufferAdd(buffer, 2, false, [0x03, 0x04], in options);
 
-        // A duplicate at an existing offset claims a different end; the known end stays and the datagram is not discarded.
+        // A duplicate at an existing offset claims a different end; the known end stays and the datagram is not
+        // discarded.
         FragmentDiscardReason duplicate = _BufferAdd(buffer, 0, false, [0x01], in options);
 
         await Assert.That(duplicate).IsEqualTo(FragmentDiscardReason.None);
@@ -557,7 +565,8 @@ internal sealed class FragmentReassemblerTests
     [Arguments(1, 1L, int.MaxValue, 1, 1, "MaxDatagramLength")]
     [Arguments(1, 1L, 1, 0, 1, "MaxFragments")]
     [Arguments(1, 1L, 1, 1, 0, "NonLastAlignment")]
-    public async Task InvalidOptionsAreRefusedByName(int maxPending, long maxBuffered, int maxLength, int maxFragments, int alignment, string name)
+    public async Task InvalidOptionsAreRefusedByName(int maxPending, long maxBuffered, int maxLength, int maxFragments,
+        int alignment, string name)
     {
         FragmentReassemblyOptions options = new()
         {
@@ -588,8 +597,10 @@ internal sealed class FragmentReassemblerTests
     [Test]
     public async Task UndefinedPolicyValuesAreRefused()
     {
-        FragmentReassemblyOptions options = FragmentReassemblyOptions.IPv4 with { OverlapPolicy = (FragmentOverlapPolicy)99 };
-        FragmentReassemblyOptions eviction = FragmentReassemblyOptions.IPv4 with { EvictionPolicy = (FragmentEvictionPolicy)99 };
+        FragmentReassemblyOptions options = FragmentReassemblyOptions.IPv4 with { OverlapPolicy =
+            (FragmentOverlapPolicy)99 };
+        FragmentReassemblyOptions eviction = FragmentReassemblyOptions.IPv4 with { EvictionPolicy =
+            (FragmentEvictionPolicy)99 };
         FragmentReassemblyOptions gap = FragmentReassemblyOptions.IPv4 with { GapPolicy = (FragmentGapPolicy)99 };
 
         await Assert.That(options.TryValidate(out string? overlapProblem)).IsFalse();
@@ -603,7 +614,8 @@ internal sealed class FragmentReassemblerTests
     [Test]
     public async Task PresetsAndBoundaryValuesAreValid()
     {
-        FragmentReassemblyOptions minimal = FragmentReassemblyOptions.IPv4 with { MaxDatagramLength = 1, NonLastAlignment = 1 };
+        FragmentReassemblyOptions minimal = FragmentReassemblyOptions.IPv4 with { MaxDatagramLength = 1,
+            NonLastAlignment = 1 };
         FragmentReassemblyOptions maximal = FragmentReassemblyOptions.IPv4 with { MaxDatagramLength = Array.MaxLength };
 
         await Assert.That(FragmentReassemblyOptions.IPv4.TryValidate(out _)).IsTrue();
@@ -714,7 +726,8 @@ internal sealed class FragmentReassemblerTests
     [Test]
     public async Task RestartOnZeroOffsetReleasesTheEarlierFragments()
     {
-        FragmentReassembler<IntKey> d = new(_KeepFirstOptions with { GapPolicy = FragmentGapPolicy.WaitForCompletion, RestartOnZeroOffset = true });
+        FragmentReassembler<IntKey> d = new(_KeepFirstOptions with { GapPolicy = FragmentGapPolicy.WaitForCompletion,
+            RestartOnZeroOffset = true });
         _ = _Add(d, 1, 0, true, [1, 2, 3, 4]);
         _ = _Add(d, 1, 4, true, [5, 6, 7, 8]);
         await Assert.That(d.BufferedBytes).IsEqualTo(8);
@@ -733,7 +746,8 @@ internal sealed class FragmentReassemblerTests
     [Test]
     public async Task AnOffsetZeroFragmentThatArrivesLateIsTheMissingStartAndNotARestart()
     {
-        FragmentReassembler<IntKey> d = new(_KeepFirstOptions with { GapPolicy = FragmentGapPolicy.WaitForCompletion, RestartOnZeroOffset = true });
+        FragmentReassembler<IntKey> d = new(_KeepFirstOptions with { GapPolicy = FragmentGapPolicy.WaitForCompletion,
+            RestartOnZeroOffset = true });
         _ = _Add(d, 1, 4, true, [5, 6, 7, 8]);
 
         FragmentOutcome start = _Add(d, 1, 0, true, [1, 2, 3, 4]);
@@ -777,7 +791,8 @@ internal sealed class FragmentReassemblerTests
         FragmentReassembler<IntKey> d = new(_KeepFirstOptions with { GapPolicy = FragmentGapPolicy.WaitForCompletion });
         _ = _Add(d, 1, 4, true, [4, 5, 6, 7], contributor: 1);
 
-        // [0, 12) straddles the kept [4, 8): the pieces [0, 4) and [8, 12) are stored, the kept fragments stay disjoint.
+        // [0, 12) straddles the kept [4, 8): the pieces [0, 4) and [8, 12) are stored, the kept fragments stay
+        // disjoint.
         _ = _Add(d, 1, 0, true, _Pattern(12, 0), contributor: 2);
         await Assert.That(d.BufferedBytes).IsEqualTo(12);
 
@@ -841,7 +856,8 @@ internal sealed class FragmentReassemblerTests
         FragmentReassembler<IntKey> d = _Ipv4();
         _ = _Add(d, 1, 8, true, new byte[8]);
 
-        // The last fragment ends before the stored fragment: the stored bytes lie past the end, the datagram cannot be built.
+        // The last fragment ends before the stored fragment: the stored bytes lie past the end, the datagram cannot be
+        // built.
         FragmentOutcome outcome = _Add(d, 1, 0, false, new byte[8]);
 
         await Assert.That(outcome.DiscardReason).IsEqualTo(FragmentDiscardReason.BeyondEnd);
@@ -952,7 +968,8 @@ internal sealed class FragmentReassemblerTests
     [Test]
     public async Task LeastRecentlyUsedEvictsTheUntouchedDatagram()
     {
-        FragmentReassembler<IntKey> d = new(_KeepFirstOptions with { MaxPending = 2, GapPolicy = FragmentGapPolicy.WaitForCompletion });
+        FragmentReassembler<IntKey> d = new(_KeepFirstOptions with { MaxPending = 2, GapPolicy = FragmentGapPolicy
+            .WaitForCompletion });
         _ = _Add(d, 1, 0, true, [1]);
         _ = _Add(d, 2, 0, true, [2]);
         _ = _Add(d, 1, 1, true, [3]); // touch A
@@ -998,7 +1015,8 @@ internal sealed class FragmentReassemblerTests
         _ = _Add(d, 1, 0, true, data);
         _ = _Add(d, 2, 0, true, data);
 
-        // A duplicate of an equal size changes nothing but the recency; a stamp-based queue would grow with every touch.
+        // A duplicate of an equal size changes nothing but the recency; a stamp-based queue would grow with every
+        // touch.
         for (int i = 0; i < 1_000_000; i++)
         {
             _ = d.Add(new IntKey((i & 1) + 1), 0, true, data, 0);
@@ -1094,7 +1112,8 @@ internal sealed class FragmentReassemblerTests
     {
         FragmentReassembler<IntKey> d = new(_KeepFirstOptions);
 
-        // Nothing is decodable without the bytes from offset 0, so a lone last fragment is not reported as a partial datagram.
+        // Nothing is decodable without the bytes from offset 0, so a lone last fragment is not reported as a partial
+        // datagram.
         FragmentOutcome last = _Add(d, 1, 1024, false, new byte[512]);
         FragmentOutcome start = _Add(d, 1, 0, true, new byte[256]);
 
@@ -1111,8 +1130,10 @@ internal sealed class FragmentReassemblerTests
     #region Randomized consistency
 
     /// <summary>
-    /// Feeds random, overlapping, duplicated fragments of one known datagram in random order under the first-wins policy. The
-    /// bytes of every fragment are consistent with the datagram, so whatever the arrival order the result must be the datagram,
+    /// Feeds random, overlapping, duplicated fragments of one known datagram in random order under the first-wins
+    /// policy. The
+    /// bytes of every fragment are consistent with the datagram, so whatever the arrival order the result must be the
+    /// datagram,
     /// no conflict may be reported, every contributor appears once, and the byte counter returns to zero.
     /// </summary>
     [Test]
@@ -1146,18 +1167,21 @@ internal sealed class FragmentReassemblerTests
                 ranges.Add((start, Math.Min(total, start + random.Next(1, 120))));
             }
 
-            // The range that ends at the total length is the last fragment (more = false); copies of it stay "last" too.
+            // The range that ends at the total length is the last fragment (more = false); copies of it stay "last"
+            // too.
             List<int> order = [.. Enumerable.Range(0, ranges.Count).OrderBy(_ => random.Next())];
             FragmentReassembler<IntKey> d = new(_KeepFirstOptions with { GapPolicy = gapPolicy });
             FragmentOutcome result = default;
             foreach (int index in order)
             {
                 (int start, int end) = ranges[index];
-                FragmentOutcome outcome = d.Add(new IntKey(round), start, end != total, original.AsSpan(start, end - start), index);
+                FragmentOutcome outcome = d.Add(new IntKey(round), start, end != total, original.AsSpan(start, end
+                    - start), index);
                 await Assert.That(outcome.Flags.HasFlag(FragmentOutcomeFlags.OverlapConflict)).IsFalse();
                 if (outcome.Kind == FragmentOutcomeKind.PartialPrefix)
                 {
-                    await Assert.That(outcome.Payload![..outcome.PrefixLength]).IsEquivalentTo(original[..outcome.PrefixLength]);
+                    await Assert.That(outcome.Payload![..outcome.PrefixLength]).IsEquivalentTo(original[..outcome
+                        .PrefixLength]);
                 }
 
                 if (outcome.Kind == FragmentOutcomeKind.Complete)
@@ -1183,7 +1207,8 @@ internal sealed class FragmentReassemblerTests
     [Test]
     public async Task InOrderFragmentsAllocateNothingPerFragment()
     {
-        // Injected pools that keep every array: the shared pools retain only a few arrays per size, so 7,500 simultaneous
+        // Injected pools that keep every array: the shared pools retain only a few arrays per size, so 7,500
+        // simultaneous
         // rentals would miss them and the measurement would depend on the machine.
         FragmentPools pools = new(ArrayPool<byte>.Create(4096, 16_384), ArrayPool<FragmentSlot>.Create(1 << 16, 4));
         FragmentReassemblyOptions options = FragmentReassemblyOptions.IPv4 with
@@ -1211,7 +1236,8 @@ internal sealed class FragmentReassemblerTests
 
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        // The completing payload and the contributor array leave the type (array headers added); everything else must be small.
+        // The completing payload and the contributor array leave the type (array headers added); everything else must
+        // be small.
         long allowed = last.Payload!.Length + 24 + (last.Contributors!.Length * 4L) + 24;
         long beyond = allocated - allowed;
         await Assert.That(last.Kind).IsEqualTo(FragmentOutcomeKind.Complete);

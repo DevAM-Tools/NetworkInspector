@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
@@ -18,7 +19,8 @@ namespace NetworkInspector.Profiling.Scenarios;
 /// </remarks>
 internal abstract class ReadScenarioBase : IProfilingScenario
 {
-    /// <summary>The stack used to generate sample frames; allocated in <see cref="Setup"/>, disposed in <see cref="Cleanup"/>.</summary>
+    /// <summary>The stack used to generate sample frames; allocated in <see cref="Setup"/>, disposed in
+    /// <see cref="Cleanup"/>.</summary>
     protected Stack? _Stack;
 
     /// <summary>Path to the sample file written in <see cref="Setup"/>; cleared in <see cref="Cleanup"/>.</summary>

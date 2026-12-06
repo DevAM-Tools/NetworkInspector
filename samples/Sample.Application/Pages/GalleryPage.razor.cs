@@ -1,20 +1,31 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.Pages;
 
-/// <summary>The sample's Gallery page: its own top row with a classic menu bar (File ▸ New counter, View ▸ Counter) and six declared
+/// <summary>The sample's Gallery page: its own top row with a classic menu bar (File ▸ New counter, View ▸ Counter) and
+/// six declared
 /// tools of the priorities 6 to 1 (on a phone the row gives them the room of two, so the fold shows), and one card per
-/// base component, titled with the component's type name, each showing the component working: buttons, badges, tool bars, a popover,
-/// a tooltip, the busy pulse, the paste button, a list of 100 rows with a row menu, the same list with its details panel at the bottom
+/// base component, titled with the component's type name, each showing the component working: buttons, badges, tool
+/// bars, a popover,
+/// a tooltip, the busy pulse, the paste button, a list of 100 rows with a row menu, the same list with its details
+/// panel at the bottom
 /// (Enter or a double click opens it), an entry list of
-/// 100,000 entries (also in a 300 px column) whose tools run a command on their entry, with a progress bar, a pulse, a toned mark, and
+/// 100,000 entries (also in a 300 px column) whose tools run a command on their entry, with a progress bar, a pulse, a
+/// toned mark, and
 /// a narrow bar over both lists, a list of texts at and past the tooltip bound,
 /// a context menu,
-/// buttons that open the confirm popup, an option form, and the file browser, the base's data palette with each color's spread
-/// and contrast and the muted verdict, and the icon catalog: every bundled icon with its name, a search, and Copy name.</summary>
-/// <remarks>The menu bar is page content, not application chrome: the base offers <see cref="MenuBar"/> as a component. The roots are
-/// rebuilt on each parameters pass, so a language change re-labels them. Every action runs a command with origin ui. Render mode: the
-/// shell's (Interactive Server). Not thread-safe: the renderer calls it on its dispatcher. Sync: SampleTryoutTests.GalleryComponents.</remarks>
+/// buttons that open the confirm popup, an option form, and the file browser, the base's data palette with each color's
+/// spread
+/// and contrast and the muted verdict, and the icon catalog: every bundled icon with its name, a search, and Copy
+/// name.</summary>
+/// <remarks>The menu bar is page content, not application chrome: the base offers <see cref="MenuBar"/> as a component.
+/// The roots are
+/// rebuilt on each parameters pass, so a language change re-labels them. Every action runs a command with origin ui.
+/// Render mode: the
+/// shell's (Interactive Server). Not thread-safe: the renderer calls it on its dispatcher.
+/// Sync: SampleTryoutTests.GalleryComponents.
+/// </remarks>
 public partial class GalleryPage : IDisposable
 {
     #region Configuration and state
@@ -40,7 +51,8 @@ public partial class GalleryPage : IDisposable
     [Inject]
     private ITexts<BaseTexts> _BaseT { get; set; } = null!;
 
-    /// <summary>The fact tooltips of the entry lists and the base texts they were built from; built again only on a language change,
+    /// <summary>The fact tooltips of the entry lists and the base texts they were built from; built again only on a
+    /// language change,
     /// so the lists serialize them once per language.</summary>
     private (BaseTexts? Texts, IReadOnlyList<string?> Tips) _EntryFactTips = (null, []);
 
@@ -67,7 +79,8 @@ public partial class GalleryPage : IDisposable
     /// <summary>The tooltip of the 5,000-character target; built once (display text of the demo).</summary>
     private static readonly string _LongTip = TipBoundRows.Words(5000);
 
-    /// <summary>The registration of the counter's computed tooltip; set in <see cref="OnInitialized"/>, ended in <see cref="Dispose"/>.</summary>
+    /// <summary>The registration of the counter's computed tooltip; set in <see cref="OnInitialized"/>, ended in
+    /// <see cref="Dispose"/>.</summary>
     private TipSource? _CounterTip;
 
     /// <summary>The window's appearance: a language change re-renders the page.</summary>
@@ -77,7 +90,8 @@ public partial class GalleryPage : IDisposable
     /// <summary>The menu bar's roots.</summary>
     private IReadOnlyList<MenuBarItem> _Roots = [];
 
-    /// <summary>The text of the messages the Gallery's message tools write (data of the command, not shown chrome).</summary>
+    /// <summary>The text of the messages the Gallery's message tools write (data of the command, not shown
+    /// chrome).</summary>
     private const string _MessageText = "From a Gallery tool";
 
     /// <summary>The rows of both lists.</summary>
@@ -105,7 +119,8 @@ public partial class GalleryPage : IDisposable
 
     #region Lifecycle
 
-    /// <summary>Creates the rows of the lists (the icon catalog's included), registers the counter's computed tooltip, and follows the
+    /// <summary>Creates the rows of the lists (the icon catalog's included), registers the counter's computed tooltip,
+    /// and follows the
     /// counter (the Reset tools' state).</summary>
     protected override void OnInitialized()
     {
@@ -143,7 +158,8 @@ public partial class GalleryPage : IDisposable
         _Popovers.Changed += _OnPopovers;
     }
 
-    /// <summary>Ends the counter's tooltip and subscription, the context menu registration, and the popover subscription.</summary>
+    /// <summary>Ends the counter's tooltip and subscription, the context menu registration, and the popover
+    /// subscription.</summary>
     public void Dispose()
     {
         _CounterTip?.Dispose();
@@ -169,8 +185,11 @@ public partial class GalleryPage : IDisposable
 
     #region Tools
 
-    /// <summary>The top row's six tools, priorities 6 to 1, built per render in the window language; each runs a command with
-    /// origin ui. Reset is disabled at 0 with its reason. Sync: ToolFoldTests (ids, priorities, labels, commands).</summary>
+    /// <summary>The top row's six tools, priorities 6 to 1, built per render in the window language; each runs a
+    /// command with
+    /// origin ui. Reset is disabled at 0 with its reason.
+    /// Sync: ToolFoldTests (ids, priorities, labels, commands).
+    /// </summary>
     private IReadOnlyList<Tool> _Tools
     {
         get
@@ -212,13 +231,15 @@ public partial class GalleryPage : IDisposable
     /// <param name="type"><c>info</c>, <c>warning</c>, or <c>error</c>.</param>
     /// <returns>A task.</returns>
     private async Task _EmitAsync(string type) =>
-        _ = await _Composition.Commands.RunAsync(SampleExtraCommands.MessagesEmit, new SampleMessagesEmitParameters(_MessageText, 1, Type: type),
+        _ = await _Composition.Commands.RunAsync(SampleExtraCommands.MessagesEmit, new SampleMessagesEmitParameters(
+            _MessageText, 1, Type: type),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
 
     /// <summary>Starts the job Count to 10, one step per 100 ms (origin ui).</summary>
     /// <returns>A task.</returns>
     private async Task _CountAsync() =>
-        _ = await _Composition.Commands.RunAsync(SamplePopupCommands.JobCount, new SampleCountParameters(10, 100), CommandOrigin.Ui, _Options,
+        _ = await _Composition.Commands.RunAsync(SamplePopupCommands.JobCount, new SampleCountParameters(10, 100),
+            CommandOrigin.Ui, _Options,
             CancellationToken.None).ConfigureAwait(true);
 
     #endregion
@@ -228,13 +249,15 @@ public partial class GalleryPage : IDisposable
     /// <summary>Adds one to the sample counter (origin ui).</summary>
     /// <returns>A task.</returns>
     private async Task _AddAsync() =>
-        _ = await _Composition.Commands.RunAsync(SampleCommands.CounterAdd, new CounterAddParameters(1), CommandOrigin.Ui, _Options, CancellationToken.None)
+        _ = await _Composition.Commands.RunAsync(SampleCommands.CounterAdd, new CounterAddParameters(1), CommandOrigin
+            .Ui, _Options, CancellationToken.None)
             .ConfigureAwait(true);
 
     /// <summary>Sets the sample counter to 0 (origin ui).</summary>
     /// <returns>A task.</returns>
     private async Task _ResetAsync() =>
-        _ = await _Composition.Commands.RunAsync(SampleCommands.CounterReset, new(), CommandOrigin.Ui, _Options, CancellationToken.None)
+        _ = await _Composition.Commands.RunAsync(SampleCommands.CounterReset, new(), CommandOrigin.Ui, _Options,
+            CancellationToken.None)
             .ConfigureAwait(true);
 
     /// <summary>Opens or closes the Gallery's popover.</summary>
@@ -258,7 +281,8 @@ public partial class GalleryPage : IDisposable
     /// <returns>The number and the text, tab-separated.</returns>
     private static string _CopyText(GalleryRow row) => Invariant($"{row.Number}\t{row.Text}");
 
-    /// <summary>The details of a row in the DetailsPanel card: its number, and its info as a long field, so the card shows the Copy
+    /// <summary>The details of a row in the DetailsPanel card: its number, and its info as a long field, so the card
+    /// shows the Copy
     /// tool of a long field.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The fields in their shown order.</returns>
@@ -277,9 +301,11 @@ public partial class GalleryPage : IDisposable
     /// <param name="row">The row.</param>
     /// <returns>The entries.</returns>
     private IReadOnlyList<ContextMenuEntry> _RowMenu(GalleryRow row) =>
-        [new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.ShowRowNumber), Local: () => _ToastRow(row.Number))];
+        [new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.ShowRowNumber), Local: () => _ToastRow(row
+            .Number))];
 
-    /// <summary>The active row of the DetailsPanel card becomes its selected row (a row that cannot be read: none).</summary>
+    /// <summary>The active row of the DetailsPanel card becomes its selected row (a row that cannot be read:
+    /// none).</summary>
     /// <param name="selection">The selection.</param>
     /// <returns>A task.</returns>
     private async Task _OnSelectionAsync(ListSelection selection)
@@ -296,7 +322,8 @@ public partial class GalleryPage : IDisposable
             : null;
     }
 
-    /// <summary>Enter or a double click on a row of the DetailsPanel card opens the row's details (the list reported the selection
+    /// <summary>Enter or a double click on a row of the DetailsPanel card opens the row's details (the list reported
+    /// the selection
     /// first, so the panel opens the row it was asked to).</summary>
     /// <returns>A task.</returns>
     private Task _OnEnterAsync() => _Details is { } details
@@ -312,9 +339,12 @@ public partial class GalleryPage : IDisposable
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>The four rows of the tooltip bound card, in this order: a text of exactly 600 characters (the tooltip shows it
-    /// whole), one of 601 and one of 5,000 (the tooltip shows the first 600 and the note), and one of 13 short lines (the tooltip
-    /// shows the first 12 and the note). Each row's copy is the whole text. Thread-safe: immutable after construction.</summary>
+    /// <summary>The four rows of the tooltip bound card, in this order: a text of exactly 600 characters (the tooltip
+    /// shows it
+    /// whole), one of 601 and one of 5,000 (the tooltip shows the first 600 and the note), and one of 13 short lines
+    /// (the tooltip
+    /// shows the first 12 and the note). Each row's copy is the whole text. Thread-safe: immutable after
+    /// construction.</summary>
     /// <param name="messages">Where a throwing change handler is reported (the base contract of a row source).</param>
     /// <remarks>Sync: TooltipTests (the order and the lengths).</remarks>
     private sealed class TipBoundRows(IMessageSink messages) : RowSource<string>(messages)
@@ -342,7 +372,8 @@ public partial class GalleryPage : IDisposable
             return ValueTask.FromResult(count);
         }
 
-        /// <summary>A text of exactly <paramref name="length"/> characters that names its length, then repeats a sentence.</summary>
+        /// <summary>A text of exactly <paramref name="length"/> characters that names its length, then repeats a
+        /// sentence.</summary>
         /// <param name="length">The length; larger than the leading words.</param>
         /// <returns>The text.</returns>
         internal static string Words(int length)
@@ -381,14 +412,19 @@ public partial class GalleryPage : IDisposable
 
     #region Entry list
 
-    /// <summary>What a Gallery entry shows, in the window language: the states cycle running, done, failed by number; a complete
-    /// entry has a second line and two facts, a bare one only its main line; every entry has the tools Restart and Remove, which run
-    /// their command with the entry as the target. Entry 1 also shows every optional part of the main line and the progress: the badge
-    /// of its target <c>entry:1</c>, the mark <c>new</c> with its tooltip, and a bar at 42 %; entry 2 shows a toned mark (the outcome
+    /// <summary>What a Gallery entry shows, in the window language: the states cycle running, done, failed by number; a
+    /// complete
+    /// entry has a second line and two facts, a bare one only its main line; every entry has the tools Restart and
+    /// Remove, which run
+    /// their command with the entry as the target. Entry 1 also shows every optional part of the main line and the
+    /// progress: the badge
+    /// of its target <c>entry:1</c>, the mark <c>new</c> with its tooltip, and a bar at 42 %; entry 2 shows a toned
+    /// mark (the outcome
     /// <c>ok</c> in the done color), entry 4 the pulse of work without a known total.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The entry's view.</returns>
-    /// <remarks>Perf: called by the entry list once per rendered row and render, so the tools are built for the rendered rows only.</remarks>
+    /// <remarks>Perf: called by the entry list once per rendered row and render, so the tools are built for the
+    /// rendered rows only.</remarks>
     private EntryView _EntryOf(GalleryEntry entry)
     {
         SampleTexts t = _T.Current;
@@ -400,8 +436,10 @@ public partial class GalleryPage : IDisposable
         };
         Tool[] tools =
         [
-            new("restart", t.EntryRestart, Icons.Rotate, t.EntryRestartTip, () => _RunEntryAsync(SampleEntryCommands.Restart, entry)),
-            new("remove", t.EntryRemove, Icons.Delete, t.EntryRemoveTip, () => _RunEntryAsync(SampleEntryCommands.Remove, entry), destructive: true),
+            new("restart", t.EntryRestart, Icons.Rotate, t.EntryRestartTip, () => _RunEntryAsync(SampleEntryCommands.Restart,
+                entry)),
+            new("remove", t.EntryRemove, Icons.Delete, t.EntryRemoveTip, () => _RunEntryAsync(SampleEntryCommands.Remove,
+                entry), destructive: true),
         ];
         if (entry.Bare)
         {
@@ -413,18 +451,22 @@ public partial class GalleryPage : IDisposable
         BaseTexts b = _BaseT.Current;
         switch (entry.Number)
         {
-            // The first entry shows the optional parts: the badge of the target its tools use, the base's mark chip, and a bar.
+            // The first entry shows the optional parts: the badge of the target its tools use, the base's mark chip,
+            // and a bar.
             case 1:
             {
                 TargetInstanceId target = new(SampleEntryCommands.Kind, "1");
-                EntryProgress progress = new(_ShownFraction, _ShownFraction.ToString("P0", CultureInfo.InvariantCulture)); // "42 %"
-                return new EntryView(tone, word, t.EntryTitle(entry.Number), t.EntryDetail(entry.Number), facts, tools, target, b.ReturnedMark,
+                EntryProgress progress = new(_ShownFraction, _ShownFraction.ToString("P0", CultureInfo
+                    .InvariantCulture)); // "42 %"
+                return new EntryView(tone, word, t.EntryTitle(entry.Number), t.EntryDetail(entry.Number), facts, tools,
+                    target, b.ReturnedMark,
                     b.ReturnedMarkTip, progress: progress);
             }
 
             // A toned mark: an outcome word in its tone's color, as the Commands page shows outcomes.
             case 2:
-                return new EntryView(tone, word, t.EntryTitle(entry.Number), t.EntryDetail(entry.Number), facts, tools, mark: b.Word("ok"),
+                return new EntryView(tone, word, t.EntryTitle(entry.Number), t.EntryDetail(entry.Number), facts, tools,
+                    mark: b.Word("ok"),
                     markTone: EntryTone.Done);
 
             // Work without a known total: the pulse with its words.
@@ -448,7 +490,8 @@ public partial class GalleryPage : IDisposable
     /// <summary>The <c>data-choice</c> values of the state chips, by state (<see cref="_StateOf"/>).</summary>
     private static readonly string[] _StateValues = ["running", "done", "failed"];
 
-    /// <summary>The narrow bar's state chips with the counts of the entries that pass the text, in the window language.</summary>
+    /// <summary>The narrow bar's state chips with the counts of the entries that pass the text, in the window
+    /// language.</summary>
     private IReadOnlyList<NarrowFacet> _NarrowFacets
     {
         get
@@ -467,13 +510,16 @@ public partial class GalleryPage : IDisposable
         }
     }
 
-    /// <summary>The empty text of the entry lists: how to clear the filter while it hides every entry, else how entries appear.</summary>
-    /// <remarks>The sample has no lower-case plural for its entries; its label <c>Entries</c> names them in the sentence.</remarks>
+    /// <summary>The empty text of the entry lists: how to clear the filter while it hides every entry, else how entries
+    /// appear.</summary>
+    /// <remarks>The sample has no lower-case plural for its entries; its label <c>Entries</c> names them in the
+    /// sentence.</remarks>
     private string _EntriesEmptyText => _Entries.IsNarrowed
         ? _BaseT.Current.NoMatch(_T.Current.EntryListSize)
         : _T.Current.EntriesEmpty;
 
-    /// <summary>Narrows both entry lists to the entries whose main line the bar's matcher matches and whose state chip is pressed.</summary>
+    /// <summary>Narrows both entry lists to the entries whose main line the bar's matcher matches and whose state chip
+    /// is pressed.</summary>
     /// <param name="state">The narrowing of the bar.</param>
     private void _OnNarrow(NarrowState state)
     {
@@ -486,7 +532,8 @@ public partial class GalleryPage : IDisposable
         _Entries.Narrow(state.Matcher, states, _T.Current.EntryTitle);
     }
 
-    /// <summary>The fact tooltips of the entry lists: the duration's tooltip on the first fact, none on the size, in the window
+    /// <summary>The fact tooltips of the entry lists: the duration's tooltip on the first fact, none on the size, in
+    /// the window
     /// language; the same list instance until the language changes.</summary>
     private IReadOnlyList<string?> _FactTips
     {
@@ -507,8 +554,10 @@ public partial class GalleryPage : IDisposable
     /// <returns>The line.</returns>
     private string _EntryCopy(GalleryEntry entry) => _T.Current.EntryTitle(entry.Number);
 
-    /// <summary>The row menu of a Gallery entry: Restart and Remove, which run the entry's tools' commands with the entry as the target.
-    /// The card form of an entry list shows only an entry's Details tool, so a narrow list reaches these two through its card's More.</summary>
+    /// <summary>The row menu of a Gallery entry: Restart and Remove, which run the entry's tools' commands with the
+    /// entry as the target.
+    /// The card form of an entry list shows only an entry's Details tool, so a narrow list reaches these two through
+    /// its card's More.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The two entries.</returns>
     private IReadOnlyList<ContextMenuEntry> _EntryMenu(GalleryEntry entry) =>
@@ -519,7 +568,8 @@ public partial class GalleryPage : IDisposable
             Local: () => new ValueTask(_RunEntryAsync(SampleEntryCommands.Remove, entry))),
     ];
 
-    /// <summary>Takes the choice how many entries both lists hold; a value the choice does not offer changes nothing.</summary>
+    /// <summary>Takes the choice how many entries both lists hold; a value the choice does not offer changes
+    /// nothing.</summary>
     /// <param name="args">The change; its value comes from the browser.</param>
     private void _OnEntrySize(ChangeEventArgs args)
     {
@@ -541,7 +591,8 @@ public partial class GalleryPage : IDisposable
     /// <param name="command">The command.</param>
     /// <param name="entry">The entry.</param>
     /// <returns>A task.</returns>
-    /// <remarks>The target <c>entry:&lt;number&gt;</c> is added when a tool first uses it (an existing one is kept): 100,000 targets
+    /// <remarks>The target <c>entry:&lt;number&gt;</c> is added when a tool first uses it (an existing one is kept):
+    /// 100,000 targets
     /// at start would fill the registry for a demo of which a person uses a few.</remarks>
     private async Task _RunEntryAsync(CommandDefinition<NoParameters, Done> command, GalleryEntry entry)
     {
@@ -560,9 +611,12 @@ public partial class GalleryPage : IDisposable
     /// <param name="Bare">Whether the entry shows its main line only (no second line, no facts).</param>
     private sealed record GalleryEntry(long Number, bool Bare);
 
-    /// <summary>The entries of the Gallery's entry lists: <see cref="AllCount"/> at start, or none, one, or two by the size choice; with
-    /// two, the second is bare. Entries are made when read, so no array of 100,000 exists until a narrowing needs the numbers of the
-    /// matching entries. Thread-safe: the total, the generation, the narrowed numbers, and the state counts are published together as
+    /// <summary>The entries of the Gallery's entry lists: <see cref="AllCount"/> at start, or none, one, or two by the
+    /// size choice; with
+    /// two, the second is bare. Entries are made when read, so no array of 100,000 exists until a narrowing needs the
+    /// numbers of the
+    /// matching entries. Thread-safe: the total, the generation, the narrowed numbers, and the state counts are
+    /// published together as
     /// one immutable snapshot; writers take a short lock, readers read the snapshot.</summary>
     /// <param name="messages">Where a throwing change handler is reported (the base contract of a row source).</param>
     private sealed class GalleryEntries(IMessageSink messages) : RowSource<GalleryEntry>(messages)
@@ -570,17 +624,21 @@ public partial class GalleryPage : IDisposable
         /// <summary>The entries of the choice All.</summary>
         internal const long AllCount = 100_000;
 
-        /// <summary>Serializes the writers (two windows may choose at once); held only to build the next snapshot.</summary>
+        /// <summary>Serializes the writers (two windows may choose at once); held only to build the next
+        /// snapshot.</summary>
         private readonly Lock _Gate = new();
 
-        /// <summary>The text matcher of the filter bar; null when the text hides nothing. Written under <see cref="_Gate"/>.</summary>
+        /// <summary>The text matcher of the filter bar; null when the text hides nothing. Written under
+        /// <see cref="_Gate"/>.</summary>
         private TextMatcher? _Matcher;
 
-        /// <summary>The pressed state chips by state (<see cref="_StateOf"/>); none pressed narrows nothing. Written under
+        /// <summary>The pressed state chips by state (<see cref="_StateOf"/>); none pressed narrows nothing. Written
+        /// under
         /// <see cref="_Gate"/>.</summary>
         private bool[] _States = new bool[3];
 
-        /// <summary>The main line of an entry in the window language, which the text narrows; set with the first narrowing.</summary>
+        /// <summary>The main line of an entry in the window language, which the text narrows; set with the first
+        /// narrowing.</summary>
         private Func<long, string>? _Title;
 
         /// <summary>The entries now.</summary>
@@ -606,7 +664,8 @@ public partial class GalleryPage : IDisposable
         /// <summary>The entries per state (running, done, failed) that pass the narrowing text.</summary>
         internal IReadOnlyList<long> StateCounts => Volatile.Read(ref _Now).StateCounts;
 
-        /// <summary>Replaces the entries by <paramref name="count"/> new ones, keeps the narrowing, and tells the lists.</summary>
+        /// <summary>Replaces the entries by <paramref name="count"/> new ones, keeps the narrowing, and tells the
+        /// lists.</summary>
         /// <param name="count">0, 1, 2, or <see cref="AllCount"/>.</param>
         internal void SetCount(long count)
         {
@@ -620,13 +679,17 @@ public partial class GalleryPage : IDisposable
             RaiseChanged(new RowSourceChange(next.Count, next.Generation, true));
         }
 
-        /// <summary>Narrows the entries to those whose main line <paramref name="matcher"/> matches (the filter bar's mode) and whose state
+        /// <summary>Narrows the entries to those whose main line <paramref name="matcher"/> matches (the filter bar's
+        /// mode) and whose state
         /// chip is pressed (any state while none is), and tells the lists.</summary>
-        /// <param name="matcher">The text matcher of the filter bar (<see cref="NarrowState.Matcher"/>); null when the text hides nothing.</param>
+        /// <param name="matcher">The text matcher of the filter bar (<see cref="NarrowState.Matcher"/>); null when the
+        /// text hides nothing.</param>
         /// <param name="states">The pressed state chips by state (<see cref="_StateOf"/>); copied.</param>
         /// <param name="title">The main line of an entry in the window language.</param>
-        /// <remarks>Cost: O(entries) once per narrowing change (the bar waits for 150 ms of quiet after typing), with one main line
-        /// per entry while a text narrows: a demonstration of the bar, not of a narrowed source; the base pages keep reused buffers.</remarks>
+        /// <remarks>Cost: O(entries) once per narrowing change (the bar waits for 150 ms of quiet after typing), with
+        /// one main line
+        /// per entry while a text narrows: a demonstration of the bar, not of a narrowed source; the base pages keep
+        /// reused buffers.</remarks>
         internal void Narrow(TextMatcher? matcher, bool[] states, Func<long, string> title)
         {
             Snapshot next;
@@ -642,10 +705,12 @@ public partial class GalleryPage : IDisposable
             RaiseChanged(new RowSourceChange(next.Count, next.Generation, true));
         }
 
-        /// <summary>The snapshot of <paramref name="total"/> entries under the narrowing now; called under <see cref="_Gate"/>.</summary>
+        /// <summary>The snapshot of <paramref name="total"/> entries under the narrowing now; called under
+        /// <see cref="_Gate"/>.</summary>
         /// <param name="total">The entries before the narrowing.</param>
         /// <param name="generation">The new generation.</param>
-        /// <returns>The snapshot: without narrowing no numbers and the counts by arithmetic; else one pass that counts each state's
+        /// <returns>The snapshot: without narrowing no numbers and the counts by arithmetic; else one pass that counts
+        /// each state's
         /// entries passing the text and keeps the numbers that also pass the state chips.</returns>
         private Snapshot _Build(long total, long generation)
         {
@@ -675,13 +740,15 @@ public partial class GalleryPage : IDisposable
             return new Snapshot(total, generation, [.. rows], counts);
         }
 
-        /// <summary>The entries per state of <paramref name="total"/> entries without narrowing: the states cycle from running.</summary>
+        /// <summary>The entries per state of <paramref name="total"/> entries without narrowing: the states cycle from
+        /// running.</summary>
         /// <param name="total">The entries.</param>
         /// <returns>The counts of running, done, and failed.</returns>
         private static long[] _AllCounts(long total) => [(total + 2) / 3, (total + 1) / 3, total / 3];
 
         /// <inheritdoc/>
-        public override ValueTask<int> ReadAsync(long first, Memory<GalleryEntry> buffer, CancellationToken cancellationToken)
+        public override ValueTask<int> ReadAsync(long first, Memory<GalleryEntry> buffer,
+            CancellationToken cancellationToken)
         {
             // A read past the end copies nothing; first is in [0, Count) for every row the list asks for.
             Snapshot now = Volatile.Read(ref _Now);
@@ -709,7 +776,8 @@ public partial class GalleryPage : IDisposable
             ArgumentNullException.ThrowIfNull(item);
             Snapshot now = Volatile.Read(ref _Now);
 
-            // The narrowed numbers ascend, so a binary search finds the row of a number; without narrowing the row is the number - 1.
+            // The narrowed numbers ascend, so a binary search finds the row of a number; without narrowing the row is
+            // the number - 1.
             if (now.Rows is { } rows)
             {
                 int found = item.Number is >= 1 and <= AllCount
@@ -730,8 +798,10 @@ public partial class GalleryPage : IDisposable
         /// <summary>The entries of one generation.</summary>
         /// <param name="Total">The entries before the narrowing.</param>
         /// <param name="Generation">+1 on every replace.</param>
-        /// <param name="Rows">The ascending numbers of the entries that pass the narrowing, or null while nothing is narrowed.</param>
-        /// <param name="StateCounts">The entries per state that pass the narrowing text; never changed after construction.</param>
+        /// <param name="Rows">The ascending numbers of the entries that pass the narrowing, or null while nothing is
+        /// narrowed.</param>
+        /// <param name="StateCounts">The entries per state that pass the narrowing text; never changed after
+        /// construction.</param>
         private sealed record Snapshot(long Total, long Generation, int[]? Rows, long[] StateCounts)
         {
             /// <summary>The entries the lists show.</summary>
@@ -744,8 +814,10 @@ public partial class GalleryPage : IDisposable
 
     #region Data palette
 
-    /// <summary>The sentences of the base's muted check for the palette colors whose dark value misses a bound against the dark panel,
-    /// joined by a space; null when every color is muted (the card then reads <see cref="SampleTexts.AllMuted"/>). Computed once: the
+    /// <summary>The sentences of the base's muted check for the palette colors whose dark value misses a bound against
+    /// the dark panel,
+    /// joined by a space; null when every color is muted (the card then reads <see cref="SampleTexts.AllMuted"/>).
+    /// Computed once: the
     /// palette is constant.</summary>
     private static readonly string? _PaletteProblems = _CheckPalette();
 
@@ -758,23 +830,28 @@ public partial class GalleryPage : IDisposable
 
     /// <summary>The contrast of a palette color's dark value to the dark panel, as the card shows it.</summary>
     /// <param name="color">The palette color.</param>
-    /// <returns>The ratio with two decimals (display only; the check compares unrounded); empty for a value that is no color.</returns>
+    /// <returns>The ratio with two decimals (display only; the check compares unrounded); empty for a value that is no
+    /// color.</returns>
     private static string _ContrastText(NetworkInspector.BaseApp.Styling.PaletteColor color) =>
-        NetworkInspector.BaseApp.Styling.PaletteColors.Contrast(color.Dark, NetworkInspector.BaseApp.Styling.PaletteColors.DarkPanel)
+        NetworkInspector.BaseApp.Styling.PaletteColors.Contrast(color.Dark, NetworkInspector.BaseApp.Styling
+            .PaletteColors.DarkPanel)
             ?.ToString("F2", CultureInfo.InvariantCulture)
             ?? string.Empty;
 
-    /// <summary>The verdict line of the palette card in the window language: <see cref="SampleTexts.AllMuted"/>, or the sentences of
+    /// <summary>The verdict line of the palette card in the window language: <see cref="SampleTexts.AllMuted"/>, or the
+    /// sentences of
     /// the colors that miss a bound (the base's check answers in English).</summary>
     private string _PaletteVerdict => _PaletteProblems
         ?? _T.Current.AllMuted;
 
-    /// <summary>Runs <see cref="NetworkInspector.BaseApp.Styling.PaletteColors.CheckMuted"/> on each palette color.</summary>
+    /// <summary>Runs <see cref="NetworkInspector.BaseApp.Styling.PaletteColors.CheckMuted"/> on each palette
+    /// color.</summary>
     /// <returns>The joined sentences, or null when every color is muted.</returns>
     private static string? _CheckPalette()
     {
         List<string> problems = [];
-        foreach (NetworkInspector.BaseApp.Styling.PaletteColor color in NetworkInspector.BaseApp.Styling.PaletteColors.All)
+        foreach (NetworkInspector.BaseApp.Styling.PaletteColor color in NetworkInspector.BaseApp.Styling.PaletteColors
+            .All)
         {
             string? problem = NetworkInspector.BaseApp.Styling.PaletteColors.CheckMuted(color.Dark,
                 NetworkInspector.BaseApp.Styling.PaletteColors.DarkPanel);
@@ -793,8 +870,11 @@ public partial class GalleryPage : IDisposable
 
     #region Icon catalog
 
-    /// <summary>The test hook of each row's Copy name button. Sync: IconCatalogPageTests (data-test=icon-copy).</summary>
-    private static readonly IReadOnlyDictionary<string, object> _CopyNameHook = new Dictionary<string, object>(StringComparer.Ordinal)
+    /// <summary>
+    /// The test hook of each row's Copy name button. Sync: IconCatalogPageTests (data-test=icon-copy).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, object> _CopyNameHook = new Dictionary<string, object>(
+        StringComparer.Ordinal)
     {
         ["data-test"] = "icon-copy",
     };
@@ -820,13 +900,19 @@ public partial class GalleryPage : IDisposable
         await using IJSObjectReference clipboard = await _Js.InvokeAsync<IJSObjectReference>("import", "./_content/NetworkInspector.BaseApp/clipboard.js")
             .ConfigureAwait(true);
         bool copied = await clipboard.InvokeAsync<bool>("writeText", name).ConfigureAwait(true);
-        _Toasts.Show(copied ? _T.Current.Copied : _T.Current.CopyRefused, copied ? ToastKind.Success : ToastKind.Warning);
+        _Toasts.Show(copied
+            ? _T.Current.Copied
+            : _T.Current.CopyRefused, copied
+            ? ToastKind.Success
+            : ToastKind.Warning);
     }
 
-    /// <summary>The icons of the bundled set (<see cref="Icons.Names"/>, in ordinal order) whose name holds a search text, as rows of
+    /// <summary>The icons of the bundled set (<see cref="Icons.Names"/>, in ordinal order) whose name holds a search
+    /// text, as rows of
     /// the icon card's list.</summary>
     /// <param name="messages">Where a throwing change handler is reported (the base contract of a row source).</param>
-    /// <remarks>Thread safety: one window's page writes it on its dispatcher; the list reads the immutable snapshot published with
+    /// <remarks>Thread safety: one window's page writes it on its dispatcher; the list reads the immutable snapshot
+    /// published with
     /// <see cref="Volatile"/>, so a read never sees half a search.</remarks>
     internal sealed class IconRows(IMessageSink messages) : RowSource<string>(messages)
     {
@@ -844,10 +930,12 @@ public partial class GalleryPage : IDisposable
         /// <inheritdoc/>
         public override long Generation => Volatile.Read(ref _Now).Generation;
 
-        /// <summary>Keeps the icons whose name holds <paramref name="text"/> (trimmed, ignoring case: names are lower-case, a person may
+        /// <summary>Keeps the icons whose name holds <paramref name="text"/> (trimmed, ignoring case: names are
+        /// lower-case, a person may
         /// type <c>Plug</c>); an empty text keeps every icon. Tells the lists the rows were replaced.</summary>
         /// <param name="text">The search text; null counts as empty.</param>
-        /// <remarks>Cost: one pass over about 2,400 names and one new array per change of the text, not per render.</remarks>
+        /// <remarks>Cost: one pass over about 2,400 names and one new array per change of the text, not per
+        /// render.</remarks>
         internal void Search(string? text)
         {
             string part = (text ?? string.Empty).Trim();
@@ -892,14 +980,17 @@ public partial class GalleryPage : IDisposable
 
     #region Context menu and popups
 
-    /// <summary>The entries of the ContextMenu card's target: the long value the target stands for as a wrapping text block, then
+    /// <summary>The entries of the ContextMenu card's target: the long value the target stands for as a wrapping text
+    /// block, then
     /// reset the counter (a command) and show the counter as a toast (local).</summary>
     /// <returns>The entries; the text block is resolved in the window language when the menu opens.</returns>
     /// <remarks>Sync: ContextMenuPartsTests (data-test=gallery-target, the text block).</remarks>
     private IReadOnlyList<ContextMenuEntry> _ContextEntries() =>
     [
-        new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.EntryExpanded(1))) { TextBlock = _T.Current.EntryExpanded(1) },
-        new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.ResetCounter), CommandName: SampleCommands.CounterReset.Name),
+        new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.EntryExpanded(1))) { TextBlock = _T.Current
+            .EntryExpanded(1) },
+        new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.ResetCounter), CommandName: SampleCommands
+            .CounterReset.Name),
         new ContextMenuEntry(LocalText.Of<SampleTexts>(static t => t.ShowRowNumber), Local: () => _ToastRow(1)),
     ];
 
@@ -908,19 +999,22 @@ public partial class GalleryPage : IDisposable
     private Task _OpenConfirmAsync()
     {
         SampleTexts t = _T.Current;
-        ConfirmParameters confirm = new(t.StackConfirmTitle, t.StackConfirmStatement, t.StackConfirm, t.StackCancel, Destructive: false);
+        ConfirmParameters confirm = new(t.StackConfirmTitle, t.StackConfirmStatement, t.StackConfirm, t.StackCancel,
+            Destructive: false);
         return _OpenAsync(BasePopups.Confirm.Id, JsonSerializer.SerializeToElement(confirm, BaseJson.Options));
     }
 
     /// <summary>Opens the sample's New counter form (an option form) with its declared defaults.</summary>
     /// <returns>A task.</returns>
     private Task _OpenFormAsync() =>
-        _OpenAsync(SamplePopups.NewCounter.Popup.Id, JsonSerializer.SerializeToElement<OptionFormParameters>(new(), BaseJson.Options));
+        _OpenAsync(SamplePopups.NewCounter.Popup.Id, JsonSerializer.SerializeToElement<OptionFormParameters>(new(),
+            BaseJson.Options));
 
     /// <summary>Opens the base file browser to open a file.</summary>
     /// <returns>A task.</returns>
     private Task _OpenBrowserAsync() =>
-        _OpenAsync(BasePopups.FileBrowser.Id, JsonSerializer.SerializeToElement(new FileBrowserParameters(FileBrowserMode.Open), BaseJson.Options));
+        _OpenAsync(BasePopups.FileBrowser.Id, JsonSerializer.SerializeToElement(new FileBrowserParameters(
+            FileBrowserMode.Open), BaseJson.Options));
 
     /// <summary>Opens a popup on this page with <c>ui.popup.open</c> (origin ui); a refusal shows as a toast.</summary>
     /// <param name="type">The popup type id.</param>
@@ -928,7 +1022,8 @@ public partial class GalleryPage : IDisposable
     /// <returns>A task.</returns>
     private async Task _OpenAsync(string type, JsonElement parameters)
     {
-        CommandResult<PopupOpened> opened = await _Composition.Commands.RunAsync(PopupCommands.Open, new PopupOpenParameters(type, parameters),
+        CommandResult<PopupOpened> opened = await _Composition.Commands.RunAsync(PopupCommands.Open,
+            new PopupOpenParameters(type, parameters),
             CommandOrigin.Ui, _Options, CancellationToken.None).ConfigureAwait(true);
         if (!opened.IsOk)
         {

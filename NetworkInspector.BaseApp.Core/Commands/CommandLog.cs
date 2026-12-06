@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Commands;
 
@@ -11,19 +12,26 @@ namespace NetworkInspector.BaseApp.Core.Commands;
 /// <param name="Outcome">How it ended.</param>
 /// <param name="Error">The error code when it did not end ok.</param>
 /// <param name="Duration">From submit to answer.</param>
-/// <param name="ParametersJson">The parameters, compact, secrets masked, cut at <c>commands.logEntrySize</c>: the kept part, <c>…</c>,
+/// <param name="ParametersJson">The parameters, compact, secrets masked, cut at <c>commands.logEntrySize</c>: the kept
+/// part, <c>…</c>,
 /// and the hit sentence when cut.</param>
-/// <param name="ParametersShortened">Whether <paramref name="ParametersJson"/> was cut at <c>commands.logEntrySize</c>; the command
+/// <param name="ParametersShortened">Whether <paramref name="ParametersJson"/> was cut at <c>commands.logEntrySize</c>;
+/// the command
 /// ran with its full parameters either way.</param>
 /// <param name="ParametersBytes">The UTF-8 size of the compact parameters before any cut; without a cut, the size of
-/// <paramref name="ParametersJson"/> (also for a text that stands for parameters that were not read or are not JSON).</param>
-public sealed record CommandLogEntry(long Sequence, DateTimeOffset Time, CommandOrigin Origin, string? Target, string Name,
-    CommandOutcome Outcome, CommandErrorCode? Error, TimeSpan Duration, string ParametersJson, bool ParametersShortened = false,
+/// <paramref name="ParametersJson"/> (also for a text that stands for parameters that were not read or are not
+/// JSON).</param>
+public sealed record CommandLogEntry(long Sequence, DateTimeOffset Time, CommandOrigin Origin, string? Target,
+    string Name,
+    CommandOutcome Outcome, CommandErrorCode? Error, TimeSpan Duration, string ParametersJson,
+        bool ParametersShortened = false,
     long ParametersBytes = 0);
 
 /// <summary>
-/// The newest submissions of every command, a ring of <c>commands.logEntries</c> entries. Thread-safe: append and read take one
-/// short lock that only moves references; strings and arrays are allocated outside it (a moved count retries); events are raised
+/// The newest submissions of every command, a ring of <c>commands.logEntries</c> entries. Thread-safe: append and read
+/// take one
+/// short lock that only moves references; strings and arrays are allocated outside it (a moved count retries); events
+/// are raised
 /// after it.
 /// </summary>
 /// <seealso cref="CommandPipeline"/>
@@ -31,7 +39,8 @@ public sealed class CommandLog
 {
     #region State
 
-    /// <summary>The first capacity; the ring doubles up to the ceiling, so a large stored value allocates nothing at start.</summary>
+    /// <summary>The first capacity; the ring doubles up to the ceiling, so a large stored value allocates nothing at
+    /// start.</summary>
     private const int _InitialCapacity = 64;
 
     /// <summary>Guards the ring.</summary>
@@ -159,15 +168,19 @@ public sealed class CommandLog
 
     /// <summary>Places an entry in sequence order; the caller holds the lock and made room for one more.</summary>
     /// <param name="entry">The entry.</param>
-    /// <remarks>Invariant: the ring is ordered by <see cref="CommandLogEntry.Sequence"/> from <see cref="_Start"/>, oldest first, so
-    /// the trim removes the oldest submission and a page is one binary search away. Perf: commands mostly finish in submission
-    /// order, so the entry usually stays at the end; a late finisher moves past the few entries that finished before it. No
+    /// <remarks>Invariant: the ring is ordered by <see cref="CommandLogEntry.Sequence"/> from <see cref="_Start"/>,
+    /// oldest first, so
+    /// the trim removes the oldest submission and a page is one binary search away. Perf: commands mostly finish in
+    /// submission
+    /// order, so the entry usually stays at the end; a late finisher moves past the few entries that finished before
+    /// it. No
     /// allocation.</remarks>
     private void _InsertLocked(CommandLogEntry entry)
     {
         int length = _Ring.Length;
         int position = _Count;
-        while (position > 0 && _Ring[(_Start + position - 1) % length]!.Sequence > entry.Sequence) // Non-null: inside the count.
+        while (position > 0 && _Ring[(_Start + position - 1) % length]!.Sequence > entry
+            .Sequence) // Non-null: inside the count.
         {
             _Ring[(_Start + position) % length] = _Ring[(_Start + position - 1) % length];
             position--;
@@ -222,7 +235,8 @@ public sealed class CommandLog
     /// <returns>A copy.</returns>
     public IReadOnlyList<CommandLogEntry> Read()
     {
-        // The copy is allocated outside the lock for the count seen; a count that moved in between retries with the new count.
+        // The copy is allocated outside the lock for the count seen; a count that moved in between retries with the new
+        // count.
         CommandLogEntry[] copy = [];
         bool copied = false;
         while (!copied)
@@ -238,10 +252,12 @@ public sealed class CommandLog
             {
                 if (_Count == count)
                 {
-                    // The ring is in sequence order (_InsertLocked), so newest first is the ring read backwards; no sort.
+                    // The ring is in sequence order (_InsertLocked), so newest first is the ring read backwards; no
+                    // sort.
                     for (int index = 0; index < count; index++)
                     {
-                        copy[index] = _Ring[(_Start + count - 1 - index) % _Ring.Length]!; // Non-null: inside the count.
+                        copy[index] = _Ring[(_Start + count - 1 - index) % _Ring
+                            .Length]!; // Non-null: inside the count.
                     }
 
                     copied = true;

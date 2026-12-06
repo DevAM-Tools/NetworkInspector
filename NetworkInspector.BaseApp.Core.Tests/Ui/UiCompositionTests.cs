@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Ui;
 
@@ -34,7 +35,8 @@ public sealed class StrictCasesCompositionTests
         }
 
         await Assert.That(Expect.Error(await core.Commands.Run("ui.theme.set", "{\"value\":\"blue\"}")).Message).Contains("dark, light");
-        JsonCommandAnswer delete = await core.Commands.Run("messages.delete", "{\"id\":999999}", CommandOrigin.Mcp, new CommandCallOptions(Confirm: true));
+        JsonCommandAnswer delete = await core.Commands.Run("messages.delete", "{\"id\":999999}", CommandOrigin.Mcp, new CommandCallOptions(
+            Confirm: true));
         await Assert.That(Expect.Error(delete).Code).IsEqualTo(CommandErrorCode.NotFound);
 
         long id = PopupCommandTests.IdOf(await PopupCommandTests.OpenRename(core));
@@ -54,7 +56,8 @@ public sealed class GateCatalogTests
         using TempFolder folder = new();
         await using CoreComposition core = await TestComposition.BuildAsync(folder.Path);
         await Assert.That(core.Licenses.IsOpen).IsFalse();
-        CommandDescriptor[] commands = [.. core.Parts.Services.Registry.Catalog.All.Where(static command => command.Owner == BaseCommandSet.Owner)];
+        CommandDescriptor[] commands = [.. core.Parts.Services.Registry.Catalog.All.Where(static command => command
+            .Owner == BaseCommandSet.Owner)];
         await Assert.That(commands.Length).IsGreaterThan(30);
         foreach (CommandDescriptor command in commands)
         {
@@ -62,7 +65,8 @@ public sealed class GateCatalogTests
             JsonCommandAnswer answer = await core.Commands.Run(command.Name, "{}", CommandOrigin.Rest, options);
             bool gated = !answer.Ok && answer.Error?.Code == CommandErrorCode.LicenseNotAccepted;
 
-            // A reachable command may refuse its parameters or narrow itself (settings.*), but never by the gate's own check order.
+            // A reachable command may refuse its parameters or narrow itself (settings.*), but never by the gate's own
+            // check order.
             if (!command.ReachableBeforeAcceptance)
             {
                 await Assert.That(gated).IsTrue().Because(command.Name);
@@ -93,14 +97,16 @@ public sealed class PluginContributionContainmentTests
         try
         {
             await using CoreComposition core = await TestComposition.BuildAsync(folder.Path,
-                static builder => TestComposition.WithTestKind(builder, static kinds => kinds.AddBuiltIn<ThrowingContributionsPlugin>()),
+                static builder => TestComposition.WithTestKind(builder, static kinds => kinds
+                    .AddBuiltIn<ThrowingContributionsPlugin>()),
                 overrides: [new RunOverride(PluginLimits.CallTimeout.Key, "1 s")]);
             await TestComposition.AcceptAndLoadAsync(core);
             TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _ = core.Jobs.TryStart(new JobRequest("Waiting job", "Waits for the test.", "test", "Test Owner"),
                 async context => await release.Task.WaitAsync(context.Cancellation), out _, out _);
 
-            // The availability answers in the background: a read starts the bounded call, PagesChanged says the failed answer
+            // The availability answers in the background: a read starts the bounded call, PagesChanged says the failed
+            // answer
             // arrived. A read that shows the page off already needs no wait.
             TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
             core.Pages.PagesChanged += (_, _) => answered.TrySetResult();
@@ -110,12 +116,14 @@ public sealed class PluginContributionContainmentTests
             }
 
             // The page: listed as not enabled with a reason; navigating to it is refused with that reason.
-            PageListResult pages = Expect.NotNull(JsonSerializer.Deserialize<PageListResult>(Expect.NotNull((await core.Commands.Run("ui.pages")).ResultJson),
+            PageListResult pages = Expect.NotNull(JsonSerializer.Deserialize<PageListResult>(Expect.NotNull((await core
+                .Commands.Run("ui.pages")).ResultJson),
                 BaseJson.Options));
             PageItem page = pages.Pages.Single(static item => item.Id == "throwing.page");
             await Assert.That(page.Enabled).IsFalse();
             await Assert.That(page.DisabledReason).IsNotNull();
-            await Assert.That(pages.Pages.Where(static item => item.Owner == BaseCommandSet.Owner).All(static item => item.Enabled)).IsTrue();
+            await Assert.That(pages.Pages.Where(static item => item.Owner == BaseCommandSet.Owner).All(static item =>
+                item.Enabled)).IsTrue();
             CommandError navigate = Expect.Error(await core.Commands.Run("ui.navigate", "{\"page\":\"throwing.page\"}"));
             await Assert.That(navigate.Code).IsEqualTo(CommandErrorCode.InvalidState);
             await Assert.That(navigate.Message).StartsWith("Page 'throwing.page' is disabled: ");
@@ -138,7 +146,8 @@ public sealed class PluginContributionContainmentTests
             _ = await core.Settings.ApplyAsync(SettingScopeId.Profile);
             await Assert.That(watch.Elapsed).IsLessThan(TimeSpan.FromMilliseconds(500));
 
-            // One Error per contributor: availability, answer check, close impact, settings handler (the last one arrives from a
+            // One Error per contributor: availability, answer check, close impact, settings handler (the last one
+            // arrives from a
             // pool thread, so the test waits for the hub to change).
             TaskCompletionSource four = new(TaskCreationOptions.RunContinuationsAsynchronously);
             void Check(object? sender, EventArgs args)
@@ -176,8 +185,10 @@ public sealed class CloseImpactRegistryTests
     public async Task ThrowingProviderSkippedAndReportedOnce()
     {
         CloseImpactRegistry registry = new();
-        MessageHub hub = new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
-        PluginContainment containment = new(TestLimits.Live(PluginLimits.AbandonedCalls), TestLimits.Live(PluginLimits.CallTimeout),
+        MessageHub hub = new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(
+            BaseAppLimits.MessagesTextSize), null);
+        PluginContainment containment = new(TestLimits.Live(PluginLimits.AbandonedCalls), TestLimits.Live(PluginLimits
+            .CallTimeout),
             PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint), hub, static name => name);
         registry.Attach(containment, hub);
         CloseImpactLine line = new("Jobs", "1 running job will be stopped.");
@@ -192,8 +203,10 @@ public sealed class CloseImpactRegistryTests
     public async Task DisabledPluginProviderIsNotCalled()
     {
         CloseImpactRegistry registry = new();
-        MessageHub hub = new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
-        PluginContainment containment = new(TestLimits.Live(PluginLimits.AbandonedCalls), TestLimits.Live(PluginLimits.CallTimeout),
+        MessageHub hub = new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(
+            BaseAppLimits.MessagesTextSize), null);
+        PluginContainment containment = new(TestLimits.Live(PluginLimits.AbandonedCalls), TestLimits.Live(PluginLimits
+            .CallTimeout),
             PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint), hub, static name => name);
         registry.Attach(containment, hub);
         int calls = 0;
@@ -216,8 +229,10 @@ public sealed class CloseImpactRegistryTests
         try
         {
             CloseImpactRegistry registry = new();
-            MessageHub hub = new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
-            PluginContainment containment = new(TestLimits.Live(PluginLimits.AbandonedCalls), TestLimits.Live(PluginLimits.CallTimeout, "1 s"),
+            MessageHub hub = new(TimeProvider.System, TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(
+                BaseAppLimits.MessagesTextSize), null);
+            PluginContainment containment = new(TestLimits.Live(PluginLimits.AbandonedCalls), TestLimits.Live(
+                PluginLimits.CallTimeout, "1 s"),
                 PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint), hub, static name => name);
             registry.Attach(containment, hub);
             registry.Add(static () =>

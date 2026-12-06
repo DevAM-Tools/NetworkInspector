@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Load contexts: one collectible context per plugin assembly, shared contracts, and private dependencies.</summary>
+/// <summary>Load contexts: one collectible context per plugin assembly, shared contracts, and private
+/// dependencies.</summary>
 [Category("Slow")]
 internal sealed class PluginLoadContextTests
 {
@@ -21,9 +23,12 @@ internal sealed class PluginLoadContextTests
         PluginLoadReport report = await harness.LoadAsync([folder]);
 
         PluginRecord sample = report.Plugins.Single(static record => record.Identity.Name == "Sample.Protocol");
-        PluginRecord healthy = report.Plugins.Single(static record => record.Identity.EntryType.EndsWith("HealthyTestPlugin", StringComparison.Ordinal));
-        AssemblyLoadContext? sampleContext = AssemblyLoadContext.GetLoadContext(Expect.NotNull(sample.Instance).GetType().Assembly);
-        AssemblyLoadContext? healthyContext = AssemblyLoadContext.GetLoadContext(Expect.NotNull(healthy.Instance).GetType().Assembly);
+        PluginRecord healthy = report.Plugins.Single(static record => record.Identity.EntryType.EndsWith("HealthyTestPlugin",
+            StringComparison.Ordinal));
+        AssemblyLoadContext? sampleContext = AssemblyLoadContext.GetLoadContext(Expect.NotNull(sample.Instance)
+            .GetType().Assembly);
+        AssemblyLoadContext? healthyContext = AssemblyLoadContext.GetLoadContext(Expect.NotNull(healthy.Instance)
+            .GetType().Assembly);
 
         await Assert.That(sampleContext).IsTypeOf<PluginLoadContext>();
         await Assert.That(Expect.NotNull(sampleContext).IsCollectible).IsTrue();
@@ -37,13 +42,16 @@ internal sealed class PluginLoadContextTests
     }
 
     [Test]
-    public async Task APluginRegistersASettingAndALimitThroughTheSettingsLibraryOfTheApplicationEvenWhenItsFolderShipsOwnCopies()
+    public async Task
+        APluginRegistersASettingAndALimitThroughTheSettingsLibraryOfTheApplicationEvenWhenItsFolderShipsOwnCopies()
     {
         using LoaderHarness harness = new("settings-identity");
         string folder = harness.Folder.FilePath("plugins");
 
-        // The plugin folder ships its own copies of both libraries. The loader must ignore them: a copy would be a second
-        // SettingsRegistrar and a second LimitDefinition, and the cast of the application's registrar to the plugin's would fail.
+        // The plugin folder ships its own copies of both libraries. The loader must ignore them: a copy would be a
+        // second
+        // SettingsRegistrar and a second LimitDefinition, and the cast of the application's registrar to the plugin's
+        // would fail.
         string settingsCopy = TestPluginFiles.CopyInto(typeof(SettingsRegistrar).Assembly.Location, folder);
         string limitsCopy = TestPluginFiles.CopyInto(typeof(LimitValue).Assembly.Location, folder);
         TestAssemblyCompiler.Compile(Path.Combine(folder, "IdentityPlugin.dll"), "IdentityPlugin", """
@@ -69,7 +77,8 @@ internal sealed class PluginLoadContextTests
 
         PluginLoadReport report = await harness.LoadAsync([folder]);
         using SettingsManager application = new();
-        IReadOnlyList<PluginContributionFailure> failures = harness.Registry.ApplySettings(SettingScope.Application, application);
+        IReadOnlyList<PluginContributionFailure> failures = harness.Registry.ApplySettings(SettingScope.Application,
+            application);
 
         PluginRecord identity = report.Plugins.Single(static record => record.Identity.Name == "Test.Identity");
         await Assert.That(identity.State).IsEqualTo(PluginState.Loaded);
@@ -111,14 +120,17 @@ internal sealed class PluginLoadContextTests
 
         // The dependency lives in the plugin's context, loaded from the plugin folder.
         Assembly loadedDependency = AppDomain.CurrentDomain.GetAssemblies()
-            .Single(assembly => !assembly.IsDynamic && string.Equals(assembly.Location, dependency, StringComparison.OrdinalIgnoreCase));
+            .Single(assembly => !assembly.IsDynamic && string.Equals(assembly.Location, dependency, StringComparison
+                .OrdinalIgnoreCase));
         AssemblyLoadContext? pluginContext = AssemblyLoadContext.GetLoadContext(instance.GetType().Assembly);
         await Assert.That(AssemblyLoadContext.GetLoadContext(loadedDependency)).IsSameReferenceAs(pluginContext);
     }
 
     /// <summary>
-    /// A loaded plugin keeps its load context across garbage collections: the first use of a private dependency after the
-    /// collections still resolves. Catches a loader that holds no reference to the collectible context, whose finalizer then
+    /// A loaded plugin keeps its load context across garbage collections: the first use of a private dependency after
+    /// the
+    /// collections still resolves. Catches a loader that holds no reference to the collectible context, whose finalizer
+    /// then
     /// unloads it ("AssemblyLoadContext is unloading").
     /// </summary>
     [Test]
@@ -154,7 +166,8 @@ internal sealed class PluginLoadContextTests
         TestPluginFiles.CopyInto(TestPluginFiles.Sample, folder);
 
         PluginRecord sample = (await harness.LoadAsync([folder])).Plugins.Single();
-        AssemblyLoadContext context = Expect.NotNull(AssemblyLoadContext.GetLoadContext(Expect.NotNull(sample.Instance).GetType().Assembly));
+        AssemblyLoadContext context = Expect.NotNull(AssemblyLoadContext.GetLoadContext(Expect.NotNull(sample.Instance)
+            .GetType().Assembly));
 
         await Assert.That(PluginLoadContext.NamePrefix).IsEqualTo("Plugin:");
         await Assert.That(Expect.NotNull(context.Name)).StartsWith(PluginLoadContext.NamePrefix);
@@ -166,7 +179,8 @@ internal sealed class PluginLoadContextTests
         using LoaderHarness harness = new("private-deps-card");
         string abstractions = typeof(IPluginModule).Assembly.Location;
 
-        // Two plugins, each with its own Test.PrivateLib (1.0.0 and 2.0.0) and a copy of the abstractions in its folder.
+        // Two plugins, each with its own Test.PrivateLib (1.0.0 and 2.0.0) and a copy of the abstractions in its
+        // folder.
         string[] folders = new string[2];
         for (int index = 0; index < 2; index++)
         {
@@ -184,7 +198,8 @@ internal sealed class PluginLoadContextTests
                 + "  public void Configure(NetworkInspector.Plugins.IPluginBuilder builder) { } }", [library], informationalVersion: "1.0.0");
         }
 
-        // A plugin built against a newer abstractions assembly: compiled against this one, then its reference raised to the next
+        // A plugin built against a newer abstractions assembly: compiled against this one, then its reference raised to
+        // the next
         // major version in the metadata (the AssemblyRef row starts with the major version, two bytes little-endian).
         Version available = Expect.NotNull(typeof(IPluginModule).Assembly.GetName().Version);
         Version newer = new(available.Major + 1, available.Minor, available.Build, available.Revision);
@@ -205,7 +220,8 @@ internal sealed class PluginLoadContextTests
             IPluginModule instance = Expect.NotNull(record.Instance);
             await Assert.That(record.State).IsEqualTo(PluginState.Loaded);
             await Assert.That(instance.GetType().GetProperty("PrivateVersion")!.GetValue(instance)).IsEqualTo(version);
-            System.Reflection.Assembly contract = Expect.NotNull(instance.GetType().GetInterface(nameof(IPluginModule))).Assembly;
+            System.Reflection.Assembly contract = Expect.NotNull(instance.GetType().GetInterface(nameof(IPluginModule)))
+                .Assembly;
             await Assert.That(contract).IsSameReferenceAs(typeof(IPluginModule).Assembly);
         }
 
@@ -216,7 +232,8 @@ internal sealed class PluginLoadContextTests
         await Assert.That(File.Exists(marker)).IsFalse();
     }
     /// <summary>The metadata table of assembly references.</summary>
-    private const System.Reflection.Metadata.Ecma335.TableIndex _AssemblyRef = System.Reflection.Metadata.Ecma335.TableIndex.AssemblyRef;
+    private const System.Reflection.Metadata.Ecma335.TableIndex _AssemblyRef = System.Reflection.Metadata.Ecma335
+        .TableIndex.AssemblyRef;
 
 
     /// <summary>Raises the major version of one assembly reference of a compiled file in place.</summary>
@@ -234,8 +251,10 @@ internal sealed class PluginLoadContextTests
                 reader.StringComparer.Equals(reader.GetAssemblyReference(candidate).Name, referenceName));
             int row = System.Reflection.Metadata.Ecma335.MetadataTokens.GetRowNumber(handle);
             offset = pe.PEHeaders.MetadataStartOffset
-                + System.Reflection.Metadata.Ecma335.MetadataReaderExtensions.GetTableMetadataOffset(reader, _AssemblyRef)
-                + ((row - 1) * System.Reflection.Metadata.Ecma335.MetadataReaderExtensions.GetTableRowSize(reader, _AssemblyRef));
+                + System.Reflection.Metadata.Ecma335.MetadataReaderExtensions.GetTableMetadataOffset(reader,
+                    _AssemblyRef)
+                + ((row - 1) * System.Reflection.Metadata.Ecma335.MetadataReaderExtensions.GetTableRowSize(reader,
+                    _AssemblyRef));
         }
 
         using FileStream write = new(path, FileMode.Open, FileAccess.Write);
@@ -253,10 +272,13 @@ internal sealed class PluginLoadContextTests
     public async Task APluginBuiltAgainstANewerSharedAssemblyFailsWithBothVersionsBeforeItsCodeRuns()
     {
         using LoaderHarness harness = new("newer-shared");
-        string available = string.Create(CultureInfo.InvariantCulture, $"{Expect.NotNull(typeof(NetworkInspectorBuiltIns).Assembly.GetName().Version)}");
+        string available = string.Create(CultureInfo.InvariantCulture,
+            $"{Expect.NotNull(typeof(NetworkInspectorBuiltIns).Assembly.GetName().Version)}");
 
-        // NetworkInspector.Protocols is an assembly of the application (it comes from the default context); the plugin is
-        // compiled against a stand-in of version 99 that is not shipped, exactly like a plugin built for a newer release.
+        // NetworkInspector.Protocols is an assembly of the application (it comes from the default context); the plugin
+        // is
+        // compiled against a stand-in of version 99 that is not shipped, exactly like a plugin built for a newer
+        // release.
         PluginRecord record = await _LoadAgainstSharedVersionAsync(harness, "99.0.0.0");
 
         await Assert.That(record.State).IsEqualTo(PluginState.Failed);
@@ -264,7 +286,8 @@ internal sealed class PluginLoadContextTests
         await Assert.That(Expect.NotNull(record.Reason)).Contains("this application provides " + available);
         await Assert.That(Expect.NotNull(record.Reason)).Contains("update the application");
 
-        // No plugin code ran: the instance was never created; the record carries the identity the scan read from metadata.
+        // No plugin code ran: the instance was never created; the record carries the identity the scan read from
+        // metadata.
         await Assert.That(record.Instance).IsNull();
         await Assert.That(record.Identity.Name).IsEqualTo("Versioned.Plugin");
     }
@@ -285,8 +308,10 @@ internal sealed class PluginLoadContextTests
     #region Helpers
 
     /// <summary>
-    /// Compiles a stand-in of <c>NetworkInspector.Protocols</c> with <paramref name="version"/> outside the plugin folder, then a
-    /// plugin that references it (from a method that never runs, so only the reference matters), and loads the plugin folder.
+    /// Compiles a stand-in of <c>NetworkInspector.Protocols</c> with <paramref name="version"/> outside the plugin
+    /// folder, then a
+    /// plugin that references it (from a method that never runs, so only the reference matters), and loads the plugin
+    /// folder.
     /// </summary>
     /// <param name="harness">The loader harness of the test.</param>
     /// <param name="version">The assembly version of the stand-in the plugin is built against.</param>

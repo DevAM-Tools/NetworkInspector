@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.PluginHosting;
 
-/// <summary>The plugin context of the base: data folder, live profile view, and contained settings-applied handlers.</summary>
+/// <summary>The plugin context of the base: data folder, live profile view, and contained settings-applied
+/// handlers.</summary>
 [Category("Slow")] // Slow by design: every test composes the whole core over a temporary settings folder.
 public sealed class CorePluginContextTests
 {
@@ -12,7 +14,8 @@ public sealed class CorePluginContextTests
     /// <param name="core">The composition.</param>
     /// <param name="name">The unique plugin name.</param>
     /// <returns>The context.</returns>
-    private static CorePluginContext _Context(CoreComposition core, string name) => new(name, name, core.SettingsFolder, core.Parts.ApplicationSettings,
+    private static CorePluginContext _Context(CoreComposition core, string name) => new(name, name, core.SettingsFolder,
+        core.Parts.ApplicationSettings,
         core.Settings, core.Profiles, core.Parts.Runtime.Containment, core.Messages);
 
     /// <summary>Applies one profile change, which raises the settings service's Applied once.</summary>
@@ -44,7 +47,9 @@ public sealed class CorePluginContextTests
             if (name.Length > StorageNames.MaxDirectLength)
             {
                 await Assert.That(StorageNames.IsMapped(storage)).IsTrue();
-                await Assert.That(StorageNames.TryReadName(parent, storage, out string? read) ? read : null).IsEqualTo(name);
+                await Assert.That(StorageNames.TryReadName(parent, storage, out string? read)
+                    ? read
+                    : null).IsEqualTo(name);
             }
         }
     }
@@ -84,7 +89,8 @@ public sealed class CorePluginContextTests
 
         await _ApplyThemeAsync(core, "light");
         await Task.WhenAll(faulted.Task, counted.Task).WaitAsync(TimeSpan.FromSeconds(30));
-        MessageEntry[] errors = [.. core.Messages.Read().Where(static entry => entry.Type == MessageType.Error && entry.Source == "plugin Test.Throws")];
+        MessageEntry[] errors = [.. core.Messages.Read().Where(static entry => entry.Type == MessageType.Error && entry
+            .Source == "plugin Test.Throws")];
         await Assert.That(errors.Length).IsEqualTo(1);
     }
 
@@ -125,7 +131,8 @@ public sealed class CorePluginContextTests
             await _ApplyThemeAsync(core, "light");
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
             await Assert.That(gate.IsSet).IsFalse();
-            await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme).ValueText).IsEqualTo("light");
+            await Assert.That(SampleSettings.Row(core, SettingScopeId.Profile, BaseSettings.Theme).ValueText).IsEqualTo(
+                "light");
         }
         finally
         {

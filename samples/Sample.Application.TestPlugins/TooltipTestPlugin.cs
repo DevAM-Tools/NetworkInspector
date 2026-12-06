@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application.TestPlugins;
 
-/// <summary>A test plugin for hostile tooltips: <c>testtips.hostile</c> emits a message and starts a job whose texts hold markup
-/// and a long word, and the page <c>testtips.page</c> has a tool whose tooltip holds the same, a tooltip function that throws, and
-/// one that works. The tooltip layer must show every text as text, run no script, and keep working past the throwing owner.</summary>
-/// <remarks>Sync: TooltipTests (the command, the page id, data-test=tip-hostile-tool, tip-throwing, tip-working, the owner name
+/// <summary>A test plugin for hostile tooltips: <c>testtips.hostile</c> emits a message and starts a job whose texts
+/// hold markup
+/// and a long word, and the page <c>testtips.page</c> has a tool whose tooltip holds the same, a tooltip function that
+/// throws, and
+/// one that works. The tooltip layer must show every text as text, run no script, and keep working past the throwing
+/// owner.</summary>
+/// <remarks>
+/// Sync: TooltipTests (the command, the page id, data-test=tip-hostile-tool, tip-throwing, tip-working, the owner name
 /// in the Error, the texts).</remarks>
 [PluginEntry("testplugins.tooltips", "Tooltip Test Plugin", "Hostile tooltip texts and a tooltip function that throws.")]
 public sealed class TooltipTestPlugin : ISamplePlugin
@@ -13,7 +18,8 @@ public sealed class TooltipTestPlugin : ISamplePlugin
     /// <summary>Markup that would add an image and run a script if a tooltip took it as HTML.</summary>
     internal const string Markup = "<img src=x onerror=alert(1)><b>x</b>";
 
-    /// <summary><c>testtips.hostile</c>: emits one Info message with <see cref="HostileText"/> and starts a job whose name holds
+    /// <summary><c>testtips.hostile</c>: emits one Info message with <see cref="HostileText"/> and starts a job whose
+    /// name holds
     /// <see cref="Markup"/> and whose status is <see cref="HostileText"/>.</summary>
     public static CommandDefinition<NoParameters, Done> Hostile { get; } = new("testtips.hostile",
         "Emits a message and starts a job whose texts hold markup and a long word.", CommandKind.Change);
@@ -31,7 +37,8 @@ public sealed class TooltipTestPlugin : ISamplePlugin
         IMessageSink messages = builder.Messages;
         JobManager jobs = builder.Jobs;
         string owner = builder.Plugin.UiName;
-        builder.AddPage<TooltipTestPage>(new PageDeclaration("testtips.page", LocalText.Fixed("Tooltip test"), Icons.Info, MenuPlace.Application, 420,
+        builder.AddPage<TooltipTestPage>(new PageDeclaration("testtips.page", LocalText.Fixed("Tooltip test"), Icons.Info, MenuPlace.Application,
+            420,
             ReachableBeforeAcceptance: false, ParametersType: null, builder.Plugin.Name));
         builder.AddCommand(Hostile, (_, _) =>
         {
@@ -50,10 +57,13 @@ public sealed class TooltipTestPlugin : ISamplePlugin
     }
 }
 
-/// <summary>The page of <see cref="TooltipTestPlugin"/>: a tool with a hostile tooltip, a target whose tooltip function throws,
-/// one whose function answers <c>Working tooltip</c>, one that answers <c>Stale tooltip</c>, a target without a tooltip, and a
+/// <summary>The page of <see cref="TooltipTestPlugin"/>: a tool with a hostile tooltip, a target whose tooltip function
+/// throws,
+/// one whose function answers <c>Working tooltip</c>, one that answers <c>Stale tooltip</c>, a target without a
+/// tooltip, and a
 /// list of three rows whose row tooltip throws.</summary>
-/// <remarks>Render mode: the shell's (Interactive Server). Not thread-safe: the renderer calls it on its dispatcher.</remarks>
+/// <remarks>Render mode: the shell's (Interactive Server). Not thread-safe: the renderer calls it on its
+/// dispatcher.</remarks>
 public partial class TooltipTestPage : IDisposable
 {
     /// <summary>The owner named in the Errors of the throwing function.</summary>
@@ -108,7 +118,8 @@ public partial class TooltipTestPage : IDisposable
 
     /// <summary>Three fixed rows (<c>Row 1</c> to <c>Row 3</c>). Thread-safe: immutable.</summary>
     /// <param name="messages">Where a throwing change handler is reported.</param>
-    private sealed class ThreeRows(IMessageSink messages) : NetworkInspector.BaseApp.Core.Rows.RowSource<string>(messages)
+    private sealed class ThreeRows(IMessageSink messages) : NetworkInspector.BaseApp.Core.Rows.RowSource<string>(
+        messages)
     {
         /// <summary>The rows.</summary>
         private static readonly string[] Texts = ["Row 1", "Row 2", "Row 3"];

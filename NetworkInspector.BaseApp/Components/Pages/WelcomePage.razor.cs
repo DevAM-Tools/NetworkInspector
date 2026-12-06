@@ -1,17 +1,24 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Pages;
 
-/// <summary>The Welcome page: the display name, the welcome content of the application and of each plugin in cards, and the agent
-/// card with the loopback address, the REST, OpenAPI, and MCP addresses, the command-line form, whether a token is required, and
+/// <summary>The Welcome page: the display name, the welcome content of the application and of each plugin in cards, and
+/// the agent
+/// card with the loopback address, the REST, OpenAPI, and MCP addresses, the command-line form, whether a token is
+/// required, and
 /// the connected agent clients.</summary>
 /// <remarks>
-/// <para>Security: the agent card never shows the token or the start key; it names where the token is printed instead. The client
+/// <para>Security: the agent card never shows the token or the start key; it names where the token is printed instead.
+/// The client
 /// names are untrusted text (cleaned by <see cref="AgentClients"/>: control and format characters replaced, at most 100
 /// characters) and render as text only.</para>
-/// <para>The client list follows <see cref="AgentClients.Changed"/> (a connect or a close) through one <see cref="RefreshCoalescer"/>
-/// and is re-read once a second while the page shows, because the last request moves without an event. It reads the in-process
-/// list, not the command <c>agents.list</c>, so showing the page writes nothing to the command log. Not thread-safe: used on its
+/// <para>The client list follows <see cref="AgentClients.Changed"/> (a connect or a close) through one
+/// <see cref="RefreshCoalescer"/>
+/// and is re-read once a second while the page shows, because the last request moves without an event. It reads the
+/// in-process
+/// list, not the command <c>agents.list</c>, so showing the page writes nothing to the command log. Not thread-safe:
+/// used on its
 /// circuit's dispatcher; the event handler and the timer only signal the coalescer, which is thread-safe.</para>
 /// </remarks>
 public partial class WelcomePage : IDisposable
@@ -19,7 +26,8 @@ public partial class WelcomePage : IDisposable
     #region Configuration and state
 
     /// <summary>The most client rows the card shows; a line names how many more exist.</summary>
-    /// <remarks>A display rule, not a limit: the full list is <c>agents.list</c>, bounded by <c>agent.clientsListed</c>; twenty rows
+    /// <remarks>A display rule, not a limit: the full list is <c>agents.list</c>, bounded by
+    /// <c>agent.clientsListed</c>; twenty rows
     /// keep the card readable beside the addresses.</remarks>
     private const int _MaxShownClients = 20;
 
@@ -104,7 +112,8 @@ public partial class WelcomePage : IDisposable
         _ReadClients();
     }
 
-    /// <summary>Follows plugin commits and the clients after the first interactive render; a change between the prerender and the
+    /// <summary>Follows plugin commits and the clients after the first interactive render; a change between the
+    /// prerender and the
     /// subscription is not lost (the first signal reads again).</summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     protected override void OnAfterRender(bool firstRender)
@@ -117,7 +126,8 @@ public partial class WelcomePage : IDisposable
         _Subscribed = true;
         _Web.Shell.Changed += _OnContributionsChanged;
         _OnContributionsChanged(this, EventArgs.Empty);
-        _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnClientsRefresh), 10, _Session, _Composition.Messages);
+        _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnClientsRefresh), 10, _Session,
+            _Composition.Messages);
         _Followed = _Web.Agents?.Clients;
         if (_Followed is not null)
         {
@@ -162,7 +172,8 @@ public partial class WelcomePage : IDisposable
         }
     }
 
-    /// <summary>Signals a re-read every second while the page shows: the last request of a client moves without an event.</summary>
+    /// <summary>Signals a re-read every second while the page shows: the last request of a client moves without an
+    /// event.</summary>
     /// <param name="cancellationToken">Ends the loop when the page leaves.</param>
     /// <returns>A task that never faults.</returns>
     private async Task _TickAsync(CancellationToken cancellationToken)
@@ -181,7 +192,8 @@ public partial class WelcomePage : IDisposable
         }
     }
 
-    /// <summary>The surface word of a client in the window language (<c>REST</c>, <c>MCP</c>, <c>Command line</c>).</summary>
+    /// <summary>The surface word of a client in the window language (<c>REST</c>, <c>MCP</c>,
+    /// <c>Command line</c>).</summary>
     /// <param name="client">The client.</param>
     /// <returns>The word.</returns>
     private string _Surface(AgentClientItem client) => _T.Word(client.Surface.ToString().ToLowerInvariant());

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Commands;
 
@@ -8,7 +9,8 @@ internal sealed class CommandLogTests
     /// <summary>A hub that collects the trim Warning.</summary>
     /// <returns>The hub.</returns>
     private static MessageHub _Hub() =>
-        new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits.MessagesTextSize), null);
+        new(new ManualTimeProvider(), TestLimits.Live(BaseAppLimits.MessagesEntries), TestLimits.Live(BaseAppLimits
+            .MessagesTextSize), null);
 
     /// <summary>An entry with a sequence number.</summary>
     /// <param name="sequence">The sequence number.</param>
@@ -36,9 +38,11 @@ internal sealed class CommandLogTests
     /// <param name="target">The target, or null.</param>
     /// <param name="cancellationToken">The caller's token.</param>
     /// <returns>The answer.</returns>
-    private static Task<JsonCommandAnswer> _Run(CommandPipeline pipeline, string name, string json = "{}", string? target = null,
+    private static Task<JsonCommandAnswer> _Run(CommandPipeline pipeline, string name, string json = "{}",
+        string? target = null,
         CancellationToken cancellationToken = default) =>
-        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), CommandOrigin.Mcp, new CommandCallOptions(target), cancellationToken).AsTask();
+        pipeline.RunJsonAsync(name, Encoding.UTF8.GetBytes(json), CommandOrigin.Mcp, new CommandCallOptions(target),
+            cancellationToken).AsTask();
 
     [Test, Property("Card", "TEST-CMD-LOG-OUTCOMES")]
     public async Task FourOutcomesNewestFirst()
@@ -59,16 +63,19 @@ internal sealed class CommandLogTests
         IReadOnlyList<CommandLogEntry> entries = pipeline.Log.Read();
         await Assert.That(entries.Count).IsEqualTo(4);
         await Assert.That(entries.Select(static entry => entry.Outcome).ToArray())
-            .IsEquivalentTo([CommandOutcome.Ok, CommandOutcome.Failed, CommandOutcome.Cancelled, CommandOutcome.Refused], CollectionOrdering.Matching);
+            .IsEquivalentTo([CommandOutcome.Ok, CommandOutcome.Failed, CommandOutcome.Cancelled, CommandOutcome
+                .Refused], CollectionOrdering.Matching);
         await Assert.That(entries.Select(static entry => entry.Name).ToArray())
             .IsEquivalentTo(["app.status", "sample.counter.fail", "test.counter.slow", "sample.counter.add"], CollectionOrdering.Matching);
-        await Assert.That(entries[0].Sequence > entries[1].Sequence && entries[1].Sequence > entries[2].Sequence && entries[2].Sequence > entries[3].Sequence)
+        await Assert.That(entries[0].Sequence > entries[1].Sequence && entries[1].Sequence > entries[2].Sequence
+            && entries[2].Sequence > entries[3].Sequence)
             .IsTrue();
         await Assert.That(entries[3].Error).IsEqualTo(CommandErrorCode.InvalidParameters);
         await Assert.That(entries[3].ParametersJson).IsEqualTo("{\"amount\":\"x\"}");
         await Assert.That(entries[2].Target).IsEqualTo("counter:1");
         await Assert.That(entries[2].ParametersJson).IsEqualTo("{\"step\":1}");
-        await Assert.That(entries.All(static entry => entry.Origin == CommandOrigin.Mcp && entry.Duration >= TimeSpan.Zero)).IsTrue();
+        await Assert.That(entries.All(static entry => entry.Origin == CommandOrigin.Mcp && entry.Duration >= TimeSpan
+            .Zero)).IsTrue();
     }
 
     [Test, Property("Card", "TEST-CMD-LIMIT-LOG-ENTRIES")]
@@ -161,7 +168,8 @@ internal sealed class CommandLogTests
         log.Append(_Entry(1));
         log.Append(_Entry(3));
 
-        await Assert.That(log.Read().Select(static entry => entry.Sequence).ToArray()).IsEquivalentTo([3L, 2L, 1L], CollectionOrdering.Matching);
+        await Assert.That(log.Read().Select(static entry => entry.Sequence).ToArray()).IsEquivalentTo([3L, 2L, 1L],
+            CollectionOrdering.Matching);
         await Assert.That(log.Version - before).IsEqualTo(3);
         await Assert.That(changed).IsEqualTo(3);
     }
@@ -177,7 +185,8 @@ internal sealed class CommandLogTests
             log.Append(_Entry(sequence));
         }
 
-        await Assert.That(log.Read().Select(static entry => entry.Sequence)).IsEquivalentTo([5L, 4L, 3L, 2L, 1L], CollectionOrdering.Matching);
+        await Assert.That(log.Read().Select(static entry => entry.Sequence)).IsEquivalentTo([5L, 4L, 3L, 2L, 1L],
+            CollectionOrdering.Matching);
     }
 
     [Test]

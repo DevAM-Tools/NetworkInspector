@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
-// Connection state of HTTP/2: the HPACK decoder of each direction and the header blocks that are still waiting for their last
-// CONTINUATION frame. Everything here is touched by the first parse of a packet only; later parses read the recorded result.
+// Connection state of HTTP/2: the HPACK decoder of each direction and the header blocks that are still waiting for
+// their last
+// CONTINUATION frame. Everything here is touched by the first parse of a packet only; later parses read the recorded
+// result.
 public sealed partial class Http2Protocol
 {
     #region Types and state
@@ -19,10 +22,12 @@ public sealed partial class Http2Protocol
         /// <summary>The HPACK decoder (dynamic table) of the header blocks this direction sends.</summary>
         internal HpackDecoder Decoder { get; set; } = new();
 
-        /// <summary>Fragments of a header block that has not seen END_HEADERS yet; null when no block is pending.</summary>
+        /// <summary>Fragments of a header block that has not seen END_HEADERS yet; null when no block is
+        /// pending.</summary>
         internal ArrayBufferWriter<byte>? Pending { get; set; }
 
-        /// <summary>The pending block exceeded <see cref="_MaxPendingHeaderBlockBytes"/>: its remaining fragments are discarded.</summary>
+        /// <summary>The pending block exceeded <see cref="_MaxPendingHeaderBlockBytes"/>: its remaining fragments are
+        /// discarded.</summary>
         internal bool PendingOverflow { get; set; }
         internal uint StreamId;
         internal bool LimitHit;
@@ -30,22 +35,28 @@ public sealed partial class Http2Protocol
     }
 
     /// <summary>
-    /// The decoded headers of the frames of one packet layer, recorded on the first parse. <c>Blocks[i]</c> belongs to the
-    /// i-th frame of the layer (after the preface); a missing or null entry means the frame shows no headers. The array is
+    /// The decoded headers of the frames of one packet layer, recorded on the first parse. <c>Blocks[i]</c> belongs to
+    /// the
+    /// i-th frame of the layer (after the preface); a missing or null entry means the frame shows no headers. The array
+    /// is
     /// shorter than the frame count when the last frames have none.
     /// </summary>
     private readonly record struct Http2LayerEffect(HpackDecoder.Header[]?[] Blocks, bool LimitHit);
 
     /// <summary>
-    /// Headers recorded per (packet, layer). Single ordered writer (the first parse), lock-free readers once an entry is
+    /// Headers recorded per (packet, layer). Single ordered writer (the first parse), lock-free readers once an entry
+    /// is
     /// published, the same contract as the TCP effect store. Its lifetime is the lifetime of this protocol instance.
     /// </summary>
     private readonly EffectStore<Http2LayerEffect> _Effects = new();
 
     /// <summary>
-    /// Per-direction state keyed by <c>(tcp stream index &lt;&lt; 1) | direction</c>. Written and read by the first parse only
-    /// (serialized by the session), never by a replay. A connection owns two entries for its lifetime: the connection ends
-    /// when the protocol instance does, the same lifetime rule as the TCP tracker, and the number of connections is bounded
+    /// Per-direction state keyed by <c>(tcp stream index &lt;&lt; 1) | direction</c>. Written and read by the first
+    /// parse only
+    /// (serialized by the session), never by a replay. A connection owns two entries for its lifetime: the connection
+    /// ends
+    /// when the protocol instance does, the same lifetime rule as the TCP tracker, and the number of connections is
+    /// bounded
     /// by <c>tcp.max_tracked_streams</c> (a connection that TCP did not track has no stream identity and no entry).
     /// </summary>
     private readonly Dictionary<ulong, DirectionState> _Directions = [];
@@ -55,18 +66,22 @@ public sealed partial class Http2Protocol
     #region Header block resolution
 
     /// <summary>
-    /// Returns the decoded headers of the frames in this layer: decodes them against the connection state on the first parse
+    /// Returns the decoded headers of the frames in this layer: decodes them against the connection state on the first
+    /// parse
     /// and records them, or returns the recorded ones on a replay.
     /// </summary>
     /// <param name="parentField">The TCP layer's field, used for the packet identity and the layer key.</param>
     /// <param name="data">The data of this layer (the bound buffer of the PDU).</param>
-    /// <param name="prefaceLength">Length of the connection preface at the start of <paramref name="data"/>, or 0.</param>
+    /// <param name="prefaceLength">Length of the connection preface at the start of <paramref name="data"/>, or
+    /// 0.</param>
     /// <returns>
-    /// The per-frame headers, or <see langword="null"/> when no connection state is available (no enclosing TCP stream, or no
+    /// The per-frame headers, or <see langword="null"/> when no connection state is available (no enclosing TCP stream,
+    /// or no
     /// recorded entry on a replay), in which case the caller decodes every block with a fresh decoder.
     /// </returns>
     /// <param name="limitHit">A block exceeded the configured memory bound in this layer.</param>
-    private HpackDecoder.Header[]?[]? _ResolveHeaderBlocks(in MutField parentField, ReadOnlyMemory<byte> data, int prefaceLength, out bool limitHit)
+    private HpackDecoder.Header[]?[]? _ResolveHeaderBlocks(in MutField parentField, ReadOnlyMemory<byte> data,
+        int prefaceLength, out bool limitHit)
     {
         limitHit = false;
         PacketId packetId = parentField.Packet.Id;
@@ -101,12 +116,15 @@ public sealed partial class Http2Protocol
     }
 
     /// <summary>
-    /// Decodes the header blocks of every HEADERS and CONTINUATION frame in <paramref name="span"/>, in frame order, against
+    /// Decodes the header blocks of every HEADERS and CONTINUATION frame in <paramref name="span"/>, in frame order,
+    /// against
     /// the direction's decoder.
     /// </summary>
     /// <remarks>
-    /// A frame whose payload is cut off (the plain per-segment path, where reassembly was not possible) is decoded with a
-    /// throw-away decoder: its fragment is incomplete, and feeding it to the connection's decoder would corrupt the dynamic
+    /// A frame whose payload is cut off (the plain per-segment path, where reassembly was not possible) is decoded with
+    /// a
+    /// throw-away decoder: its fragment is incomplete, and feeding it to the connection's decoder would corrupt the
+    /// dynamic
     /// table for every later block.
     /// </remarks>
     private HpackDecoder.Header[]?[] _DecodeFrames(DirectionState direction, ReadOnlySpan<byte> span)
@@ -114,7 +132,8 @@ public sealed partial class Http2Protocol
         List<HpackDecoder.Header[]?>? blocks = null;
         int ordinal = 0;
         int offset = 0;
-        while (offset + Http2FrameHeader.Size <= span.Length && Http2FrameHeader.TryParse(span[offset..], out Http2FrameHeader frame))
+        while (offset + Http2FrameHeader.Size <= span.Length && Http2FrameHeader.TryParse(span[offset..],
+            out Http2FrameHeader frame))
         {
             // The same clamping as the field walk: the declared length comes from the wire and never sizes anything.
             int payloadStart = offset + Http2FrameHeader.Size;
@@ -128,7 +147,8 @@ public sealed partial class Http2Protocol
             }
             if (frame.Type is 1 or 5 or 9)
             {
-                HpackDecoder.Header[]? headers = _DecodeHeaderFrame(direction, frame, span[payloadStart..payloadEnd], complete);
+                HpackDecoder.Header[]? headers = _DecodeHeaderFrame(direction, frame, span[payloadStart..payloadEnd],
+                    complete);
                 if (headers is not null)
                 {
                     blocks ??= [];
@@ -151,7 +171,8 @@ public sealed partial class Http2Protocol
     }
 
     /// <summary>
-    /// Decodes one HEADERS or CONTINUATION frame. A block that is not finished by this frame (no END_HEADERS) is collected,
+    /// Decodes one HEADERS or CONTINUATION frame. A block that is not finished by this frame (no END_HEADERS) is
+    /// collected,
     /// and its headers are returned by the frame that finishes it.
     /// </summary>
     /// <returns>The headers to show on this frame, or <see langword="null"/> when it shows none.</returns>
@@ -170,7 +191,8 @@ public sealed partial class Http2Protocol
 
         bool endHeaders = (frame.Flags & 0x04) != 0;
 
-        // A HEADERS frame starts a block; an earlier block that never saw its END_HEADERS is abandoned (the peer broke the
+        // A HEADERS frame starts a block; an earlier block that never saw its END_HEADERS is abandoned (the peer broke
+        // the
         // protocol or the capture lost frames), so a stale fragment cannot be glued to the new block.
         if (frame.Type is 1 or 5)
         {
@@ -185,7 +207,8 @@ public sealed partial class Http2Protocol
             return null;
         }
 
-        // CONTINUATION without a pending block (the HEADERS frame is not in the capture): the fragment can only be decoded
+        // CONTINUATION without a pending block (the HEADERS frame is not in the capture): the fragment can only be
+        // decoded
         // on its own, and only when it is the last one; an unfinished orphan fragment has nothing to attach to.
         if (direction.Pending is null)
         {
@@ -215,7 +238,8 @@ public sealed partial class Http2Protocol
             // A zero-size dynamic table update at block start synchronizes the decoder again.
             if (fragment.IsEmpty || fragment[0] != 0x20)
             {
-                // Literals and static indexes are still valid. A temporary decoder cannot resolve stale dynamic references.
+                // Literals and static indexes are still valid. A temporary decoder cannot resolve stale dynamic
+                // references.
                 return _ToArrayOrNull(new HpackDecoder().Decode(fragment));
             }
             direction.Decoder = new();
@@ -226,7 +250,8 @@ public sealed partial class Http2Protocol
 
     private void _StartPending(DirectionState direction, ReadOnlySpan<byte> fragment)
     {
-        direction.Pending ??= new ArrayBufferWriter<byte>((int)Math.Min(_MaxPendingHeaderBlockBytes, (ulong)Math.Max(fragment.Length, 256)));
+        direction.Pending ??= new ArrayBufferWriter<byte>((int)Math.Min(_MaxPendingHeaderBlockBytes, (ulong)Math.Max(
+            fragment.Length, 256)));
         direction.Pending.ResetWrittenCount();
         direction.PendingOverflow = false;
         _AppendPending(direction, fragment);
@@ -239,7 +264,8 @@ public sealed partial class Http2Protocol
             return;
         }
 
-        // The pending size never exceeds the cap (this check enforces it) and a fragment is at most one frame (2^24 - 1), so
+        // The pending size never exceeds the cap (this check enforces it) and a fragment is at most one frame (2^24 -
+        // 1), so
         // the sum cannot overflow an int.
         if ((ulong)direction.Pending!.WrittenCount + (uint)fragment.Length > _MaxPendingHeaderBlockBytes)
         {
@@ -273,15 +299,18 @@ public sealed partial class Http2Protocol
     /// <remarks>
     /// Layout (RFC 7540 section 6.2): <c>[Pad Length (1, if PADDED)] [Stream Dependency (4) + Weight (1), if PRIORITY]
     /// Header Block Fragment [Padding (Pad Length), if PADDED]</c>. CONTINUATION frames (section 6.10) carry only the
-    /// fragment. One definition for the index detection, the field walk and the connection decoding, so the three can never
+    /// fragment. One definition for the index detection, the field walk and the connection decoding, so the three can
+    /// never
     /// disagree about where the fragment is.
     /// </remarks>
     /// <param name="frameType">1 for HEADERS, 9 for CONTINUATION.</param>
     /// <param name="flags">The frame flags.</param>
     /// <param name="payload">The frame payload present in the data (possibly cut off).</param>
-    /// <param name="fragment">The header block fragment (empty when the payload holds only the optional fields).</param>
+    /// <param name="fragment">The header block fragment (empty when the payload holds only the optional
+    /// fields).</param>
     /// <returns><see langword="false"/> when the optional fields do not fit the payload (a malformed frame).</returns>
-    private static bool _TryGetHeaderBlockFragment(byte frameType, byte flags, ReadOnlySpan<byte> payload, out ReadOnlySpan<byte> fragment)
+    private static bool _TryGetHeaderBlockFragment(byte frameType, byte flags, ReadOnlySpan<byte> payload,
+        out ReadOnlySpan<byte> fragment)
     {
         fragment = default;
         int start = 0;
@@ -314,7 +343,8 @@ public sealed partial class Http2Protocol
             }
             if (priority)
             {
-                // Stream dependency (31 bits plus the exclusive flag) and weight are skipped, not shown; the 5 bytes must be
+                // Stream dependency (31 bits plus the exclusive flag) and weight are skipped, not shown; the 5 bytes
+                // must be
                 // skipped so the fragment starts at the right place.
                 if (payload.Length < start + 5)
                 {
@@ -324,7 +354,8 @@ public sealed partial class Http2Protocol
                 start += 5;
             }
 
-            // Padding is appended at the end of the payload and excluded from the fragment. Declared padding that exceeds the
+            // Padding is appended at the end of the payload and excluded from the fragment. Declared padding that
+            // exceeds the
             // remaining payload is malformed: refuse to decode instead of slicing out of range.
             if (padLength > 0 && payload.Length - start < padLength)
             {

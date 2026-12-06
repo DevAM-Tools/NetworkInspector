@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// A frame source whose reads fail on a schedule: reads <c>failAtRead</c> to <c>failAtRead + failCount - 1</c> (counted from 1)
-/// throw an <see cref="IOException"/>, every other read is passed on to the inner source (a source without an inner source
-/// ends with <see langword="null"/>). After <see cref="SafetyStop"/> reads it throws <see cref="OperationCanceledException"/>, so
+/// A frame source whose reads fail on a schedule: reads <c>failAtRead</c> to <c>failAtRead + failCount - 1</c> (counted
+/// from 1)
+/// throw an <see cref="IOException"/>, every other read is passed on to the inner source (a source without an inner
+/// source
+/// ends with <see langword="null"/>). After <see cref="SafetyStop"/> reads it throws
+/// <see cref="OperationCanceledException"/>, so
 /// a loop that never ends fails its test quickly instead of hanging it. Not thread-safe; one loop drives it.
 /// </summary>
 /// <param name="inner">The source that supplies the frames of the successful reads, or <see langword="null"/>.</param>

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Helpers;
 
 /// <summary>
-/// Builds packets with chosen field values on a private stack that holds one test protocol. The standard protocols cannot
+/// Builds packets with chosen field values on a private stack that holds one test protocol. The standard protocols
+/// cannot
 /// produce a negative integer or a text with a chosen first character, which several exporter tests need.
 /// </summary>
 internal sealed class CustomFieldPacketFactory : IDisposable
@@ -13,7 +15,8 @@ internal sealed class CustomFieldPacketFactory : IDisposable
     private readonly ProtocolId _ProtocolId;
     private int _NextPacketId;
 
-    /// <summary>Creates a factory with its own stack and a protocol that exposes a signed number and a text field.</summary>
+    /// <summary>Creates a factory with its own stack and a protocol that exposes a signed number and a text
+    /// field.</summary>
     internal CustomFieldPacketFactory()
     {
         SettingsManager settingsManager = new(); // ownership passes to the stack, which disposes it
@@ -24,11 +27,13 @@ internal sealed class CustomFieldPacketFactory : IDisposable
         _Stack = builder.Build();
     }
 
-    /// <summary>The factory's own stack: a field selection for the factory's packets must be resolved against it.</summary>
+    /// <summary>The factory's own stack: a field selection for the factory's packets must be resolved against
+    /// it.</summary>
     internal Stack Stack => _Stack;
 
     /// <summary>
-    /// The selected-fields content for the named fields of this factory's protocol, with the CSV defaults (no info, no frame
+    /// The selected-fields content for the named fields of this factory's protocol, with the CSV defaults (no info, no
+    /// frame
     /// bytes) and without the text columns, so a CSV export of it has exactly one column per field.
     /// </summary>
     /// <param name="names">Field names, for example <c>tst.text</c>.</param>
@@ -36,7 +41,8 @@ internal sealed class CustomFieldPacketFactory : IDisposable
     internal ExportContent SelectFields(params string[] names)
     {
         FieldRequest[] requests = [.. names.Select(static name => new FieldRequest(name))];
-        if (!FieldSelection.TryCreate(_Stack, requests, Occurrences.All, out FieldSelection? selection, out FieldSelectionError error))
+        if (!FieldSelection.TryCreate(_Stack, requests, Occurrences.All, out FieldSelection? selection,
+            out FieldSelectionError error))
         {
             throw new InvalidOperationException(error.Message);
         }
@@ -69,18 +75,22 @@ internal sealed class CustomFieldPacketFactory : IDisposable
     /// <param name="text">Value of the text field; <see langword="null"/> leaves the field out of the packet.</param>
     /// <param name="info">Packet info text (the CSV <c>Info</c> column).</param>
     /// <param name="frameData">
-    /// When given, the frame carries exactly this array (not copied) and the packet gets a bytes field that references it
-    /// without copying, like a parser that slices the frame. <see langword="null"/> uses 14 zero bytes and no bytes field.
+    /// When given, the frame carries exactly this array (not copied) and the packet gets a bytes field that references
+    /// it
+    /// without copying, like a parser that slices the frame. <see langword="null"/> uses 14 zero bytes and no bytes
+    /// field.
     /// </param>
     /// <param name="containerText">
     /// Custom text of the <c>tst</c> container, which has no value; <see langword="null"/> gives the container no text.
     /// </param>
     /// <param name="numberCount">
-    /// How many times the number field occurs in the packet (values <paramref name="number"/>, +1, +2, ...); more than one
+    /// How many times the number field occurs in the packet (values <paramref name="number"/>, +1, +2, ...); more than
+    /// one
     /// gives a repeated field.
     /// </param>
     /// <param name="faultyText">Whether the text field gets a custom text whose factory throws when it is read.</param>
-    /// <param name="faultyInfo">Whether the packet info is a deferred text whose factory throws a <see cref="FormatException"/> when read.</param>
+    /// <param name="faultyInfo">Whether the packet info is a deferred text whose factory throws a
+    /// <see cref="FormatException"/> when read.</param>
     /// <returns>The parsed packet.</returns>
     internal Packet Create(
         long number,
@@ -147,10 +157,12 @@ internal sealed class CustomFieldPacketFactory : IDisposable
         /// <summary>How many times the next parse appends the number field.</summary>
         internal int NumberCount { get; set; } = 1;
 
-        /// <summary>Custom text of the container set by the next parse; null leaves the container without text.</summary>
+        /// <summary>Custom text of the container set by the next parse; null leaves the container without
+        /// text.</summary>
         internal string? ContainerText { get; set; }
 
-        /// <summary>Whether the text field of the next parse gets a custom text whose factory throws when it is read.</summary>
+        /// <summary>Whether the text field of the next parse gets a custom text whose factory throws when it is
+        /// read.</summary>
         internal bool FaultyText { get; set; }
 
         /// <summary>Whether the packet info of the next parse is a deferred text that throws when it is read.</summary>
@@ -245,7 +257,8 @@ internal sealed class CustomFieldPacketFactory : IDisposable
             }
             else
             {
-                parentField.AppendLazyWithCustomText(_ContainerFieldId, FieldValue.None, new LazyString(containerText), populator);
+                parentField.AppendLazyWithCustomText(_ContainerFieldId, FieldValue.None, new LazyString(containerText),
+                    populator);
             }
 
             return data.Length;

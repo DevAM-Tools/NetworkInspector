@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>Long press, right click, Shift+F10, and the context menu key open the same row menu with Copy and the sample's
+/// <summary>Long press, right click, Shift+F10, and the context menu key open the same row menu with Copy and the
+/// sample's
 /// entries; the disabled entry shows its reason, ArrowRight opens the submenu, Escape closes the menu.</summary>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and a held touch.
 public sealed class ListContextMenuJourneyTests : JourneyTest
@@ -22,7 +24,8 @@ public sealed class ListContextMenuJourneyTests : JourneyTest
         await ListJourneys.Row(Page, 3).ClickAsync(new() { Button = MouseButton.Right });
         IReadOnlyList<string> byRightClick = await _EntriesAsync(menu);
 
-        // The disabled entry shows its reason on hover and on focus; ArrowRight opens the submenu; Escape closes the menu.
+        // The disabled entry shows its reason on hover and on focus; ArrowRight opens the submenu; Escape closes the
+        // menu.
         ILocator mark = menu.Locator("[role=menuitem]", new() { HasText = "Mark" });
         await mark.HoverAsync();
         await Assertions.Expect(Page.Locator(".ni-tip")).ToHaveTextAsync("Marking needs a writable source.");
@@ -54,7 +57,8 @@ public sealed class ListContextMenuJourneyTests : JourneyTest
         await Page.Keyboard.PressAsync("Escape");
 
         // A long press at 320 × 568 with touch.
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 320, Height = 568 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 320, Height = 568 } });
         IPage phone = await touch.NewPageAsync();
         await ListJourneys.OpenAsync(phone, sample);
         await ListJourneys.Row(phone, 3).ScrollIntoViewIfNeededAsync();

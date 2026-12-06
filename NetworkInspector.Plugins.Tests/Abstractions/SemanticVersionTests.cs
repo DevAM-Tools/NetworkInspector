@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Parsing and precedence of semantic versions: the accepted text, the refusals, and the SemVer 2.0.0 ordering.</summary>
+/// <summary>Parsing and precedence of semantic versions: the accepted text, the refusals, and the SemVer 2.0.0
+/// ordering.</summary>
 internal sealed class SemanticVersionTests
 {
     #region Helpers
@@ -177,10 +179,14 @@ internal sealed class SemanticVersionTests
     [Category("Slow")]
     public async Task CompareToAllocatesNothing()
     {
-        // Slow by design: the start-up tier of the JIT allocates in this loop on its own (zero with tiered compilation off), so
-        // the test runs batches of 1,000 compares until the optimized code is installed (about 0.2 s) and asserts that a batch
-        // then allocates nothing. The deadline keeps a regression from looping without end; it is generous because the test process
-        // runs below normal priority beside other test projects, and the JIT's background tier-up then waits for processor time.
+        // Slow by design: the start-up tier of the JIT allocates in this loop on its own (zero with tiered compilation
+        // off), so
+        // the test runs batches of 1,000 compares until the optimized code is installed (about 0.2 s) and asserts that
+        // a batch
+        // then allocates nothing. The deadline keeps a regression from looping without end; it is generous because the
+        // test process
+        // runs below normal priority beside other test projects, and the JIT's background tier-up then waits for
+        // processor time.
         SemanticVersion left = _V("1.0.0-alpha.12345678901234567890.beta");
         SemanticVersion right = _V("1.0.0-alpha.12345678901234567891.beta");
         System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();

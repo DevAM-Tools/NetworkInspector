@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
-/// <summary>The view of an option form: one <see cref="SettingEditor"/> per declared field, the Settings page's problem sentences,
+/// <summary>The view of an option form: one <see cref="SettingEditor"/> per declared field, the Settings page's problem
+/// sentences,
 /// OK disabled while a problem stands, and a discard confirmation when Cancel would lose edits.</summary>
 /// <typeparam name="TResult">The result record.</typeparam>
 /// <remarks>Not meant for direct use: the popup frame renders it for every option form type.</remarks>
@@ -82,7 +84,8 @@ public partial class OptionForm<TResult> : IDisposable
 
         BaseTexts t = _T;
         PopupOutcome<ConfirmResult> outcome = await OpenAsync(BasePopups.Confirm,
-            new ConfirmParameters(t.DiscardChanges, t.DiscardStatement, t.Discard, t.KeepEditing, Destructive: true)).ConfigureAwait(true);
+            new ConfirmParameters(t.DiscardChanges, t.DiscardStatement, t.Discard, t.KeepEditing, Destructive: true))
+                .ConfigureAwait(true);
         if (outcome is { Answered: true, Value.Confirmed: true })
         {
             await CancelAsync().ConfigureAwait(true);

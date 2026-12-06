@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Ids;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Core.Ids;
 /// <remarks>
 /// Creates a new <see cref="FrameId"/> with the specified raw value.
 /// <para>
-/// Valid values are <c>0</c> to <see cref="ArrayIndexIdRange.MaxValue"/> (the id is used as an array index) plus the single
+/// Valid values are <c>0</c> to <see cref="ArrayIndexIdRange.MaxValue"/> (the id is used as an array index) plus the
+/// single
 /// sentinel <c>-1</c> (<see cref="Invalid"/>). <c>default(FrameId)</c> is id <c>0</c>, which is a valid id and not
 /// <see cref="Invalid"/>; use <see cref="Invalid"/> explicitly to mean "no frame".
 /// </para>
@@ -57,39 +59,45 @@ public readonly struct FrameId(int value) : IEquatable<FrameId>, IComparable<Fra
     /// <summary>Whether the first id is smaller than the second. Compares the numbers only.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
-    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is smaller than that of <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is smaller than that of
+    /// <paramref name="right"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator <(FrameId left, FrameId right) => left.Value < right.Value;
 
     /// <summary>Whether the first id is larger than the second. Compares the numbers only.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
-    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is larger than that of <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is larger than that of
+    /// <paramref name="right"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator >(FrameId left, FrameId right) => left.Value > right.Value;
 
     /// <summary>Whether the first id is smaller than or equal to the second. Compares the numbers only.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
-    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is not larger than that of <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is not larger than that of
+    /// <paramref name="right"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator <=(FrameId left, FrameId right) => left.Value <= right.Value;
 
     /// <summary>Whether the first id is larger than or equal to the second. Compares the numbers only.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
-    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is not smaller than that of <paramref name="right"/>.</returns>
+    /// <returns><see langword="true"/> when the number of <paramref name="left"/> is not smaller than that of
+    /// <paramref name="right"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator >=(FrameId left, FrameId right) => left.Value >= right.Value;
 
-    /// <summary>Whether two ids have the same value. Ids of different stacks compare equal when their numbers match.</summary>
+    /// <summary>Whether two ids have the same value. Ids of different stacks compare equal when their numbers
+    /// match.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
     /// <returns><see langword="true"/> when both hold the same number.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator ==(FrameId left, FrameId right) => left.Value == right.Value;
 
-    /// <summary>Whether two ids have different values. Ids of different stacks compare equal when their numbers match.</summary>
+    /// <summary>Whether two ids have different values. Ids of different stacks compare equal when their numbers
+    /// match.</summary>
     /// <param name="left">The first id.</param>
     /// <param name="right">The second id.</param>
     /// <returns><see langword="true"/> when the numbers differ.</returns>
@@ -107,14 +115,17 @@ public readonly struct FrameId(int value) : IEquatable<FrameId>, IComparable<Fra
     /// <c>FrameId id = 7;</c> read like the plain index they are.
     /// </summary>
     /// <remarks>
-    /// The conversion runs the same range check as <c>new FrameId(int)</c> (motivation: an id is an array index and every
+    /// The conversion runs the same range check as <c>new FrameId(int)</c> (motivation: an id is an array index and
+    /// every
     /// existing id must be usable as one, so there is no unchecked path). Unlike most implicit conversions it therefore
     /// <b>can throw</b>: a value that is negative but not <c>-1</c>, or above <see cref="ArrayIndexIdRange.MaxValue"/>,
-    /// throws <see cref="ArgumentOutOfRangeException"/>. Accepted risk: a computed <c>int</c> that is out of range fails at the
+    /// throws <see cref="ArgumentOutOfRangeException"/>. Accepted risk: a computed <c>int</c> that is out of range
+    /// fails at the
     /// conversion instead of at a later array access, which is the earlier and clearer failure. Compare with a literal
     /// (<c>id == 5</c>) uses the <see cref="FrameId"/> operators, so the literal is range-checked as well.
     /// </remarks>
-    /// <param name="value">The raw id: <c>-1</c> for <see cref="Invalid"/>, otherwise an index in the valid range.</param>
+    /// <param name="value">The raw id: <c>-1</c> for <see cref="Invalid"/>, otherwise an index in the valid
+    /// range.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="value"/> is negative but not <c>-1</c>, or is above <see cref="ArrayIndexIdRange.MaxValue"/>.
     /// </exception>

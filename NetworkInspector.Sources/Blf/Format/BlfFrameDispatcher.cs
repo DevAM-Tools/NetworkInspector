@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format;
 
@@ -43,7 +44,8 @@ internal static class BlfFrameDispatcher
     /// FlexRay frames always get their own array (the frame builder is shared with the protocol layer).
     /// </param>
     /// <returns>True if a frame was produced; false if the object type is unknown or parsing failed.</returns>
-    internal static bool TryDispatch(in BlfObjectInfo objectInfo, out BlfFrameResult result, FrameSlabAllocator? slabs = null)
+    internal static bool TryDispatch(in BlfObjectInfo objectInfo, out BlfFrameResult result, FrameSlabAllocator? slabs =
+        null)
     {
         result = default;
 
@@ -51,7 +53,8 @@ internal static class BlfFrameDispatcher
         {
             #region Ethernet
             case BlfConstants.ObjTypeEthernetFrame:
-                if (!EthernetParser.TryParseType71(objectInfo.Payload, slabs, out ReadOnlyMemory<byte> ethFrame71, out ushort ethCh71))
+                if (!EthernetParser.TryParseType71(objectInfo.Payload, slabs, out ReadOnlyMemory<byte> ethFrame71,
+                    out ushort ethCh71))
                 {
                     return false;
                 }
@@ -70,7 +73,8 @@ internal static class BlfFrameDispatcher
             case BlfConstants.ObjTypeEthernetErrorForwarded:
                 // Types 121-123 share the Type 120 header; error frames carry the captured bytes like 120 does.
                 if (!EthernetParser.TryParseType120(
-                    objectInfo.Payload, objectInfo.PayloadMemory, slabs, out ReadOnlyMemory<byte> ethFrame120, out ushort ethCh120))
+                    objectInfo.Payload, objectInfo.PayloadMemory, slabs, out ReadOnlyMemory<byte> ethFrame120,
+                        out ushort ethCh120))
                 {
                     return false;
                 }
@@ -86,7 +90,8 @@ internal static class BlfFrameDispatcher
 
             case BlfConstants.ObjTypeEthernetRxError:
                 if (!EthernetParser.TryParseType102(
-                    objectInfo.Payload, objectInfo.PayloadMemory, slabs, out ReadOnlyMemory<byte> ethFrame102, out ushort ethCh102))
+                    objectInfo.Payload, objectInfo.PayloadMemory, slabs, out ReadOnlyMemory<byte> ethFrame102,
+                        out ushort ethCh102))
                 {
                     return false;
                 }
@@ -195,7 +200,8 @@ internal static class BlfFrameDispatcher
             default:
                 // Every other object type is not a frame this reader maps. That includes the CAN XL channel error frame
                 // (type 140): its payload layout is not specified anywhere in the repository, so guessing a SocketCAN
-                // mapping would invent data. BlfConstants.IsFrameProducingType is false for it, so the readers ignore the
+                // mapping would invent data. BlfConstants.IsFrameProducingType is false for it, so the readers ignore
+                // the
                 // object before it reaches this switch (an ignored non-frame object, not a counted skip).
                 return false;
         }
@@ -237,8 +243,10 @@ internal static class BlfFrameDispatcher
     /// frame bytes. Uses the same minimum payload sizes as the corresponding parsers.
     /// </summary>
     /// <remarks>
-    /// This is what lets the scanner build the frame index without allocating or copying any frame: it only checks that the
-    /// channel field can be read (an object that fails is counted as unparsable, not indexed), and the full parse happens
+    /// This is what lets the scanner build the frame index without allocating or copying any frame: it only checks that
+    /// the
+    /// channel field can be read (an object that fails is counted as unparsable, not indexed), and the full parse
+    /// happens
     /// later, when the frame is read. The size checks must stay in step with the parsers, otherwise an indexed object
     /// could fail to build later.
     /// </remarks>
@@ -251,7 +259,8 @@ internal static class BlfFrameDispatcher
             BlfConstants.ObjTypeEthernetFrameEx
                 or BlfConstants.ObjTypeEthernetFrameForwarded
                 or BlfConstants.ObjTypeEthernetErrorEx
-                or BlfConstants.ObjTypeEthernetErrorForwarded => EthernetParser.TryGetChannelType120(payload, out channel),
+                or BlfConstants.ObjTypeEthernetErrorForwarded => EthernetParser.TryGetChannelType120(payload,
+                    out channel),
             BlfConstants.ObjTypeEthernetRxError => EthernetParser.TryGetChannelType102(payload, out channel),
             BlfConstants.ObjTypeCanMessage
                 or BlfConstants.ObjTypeCanMessage2
@@ -290,7 +299,8 @@ internal static class BlfFrameDispatcher
 
     private static ushort? _HardwareChannelOrNull(in BlfObjectInfo objectInfo)
     {
-        if (!EthernetParser.TryReadHardwareChannel(objectInfo.ObjectType, objectInfo.Payload, out ushort hardwareChannel))
+        if (!EthernetParser.TryReadHardwareChannel(objectInfo.ObjectType, objectInfo.Payload,
+            out ushort hardwareChannel))
         {
             return null;
         }

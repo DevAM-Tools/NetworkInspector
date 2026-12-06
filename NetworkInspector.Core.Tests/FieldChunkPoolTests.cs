@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -11,11 +12,14 @@ internal sealed class FieldChunkPoolTests
 {
     #region Helpers
 
-    private static FieldBodyChunk _Chunk(int slots, int offset) => new() { Buffer = new FieldBody[slots], Offset = offset };
+    private static FieldBodyChunk _Chunk(int slots, int offset) => new() { Buffer = new FieldBody[slots], Offset =
+        offset };
 
-    /// <summary>The pool's backing array, read by reflection, to check that vacated entries no longer pin a buffer.</summary>
+    /// <summary>The pool's backing array, read by reflection, to check that vacated entries no longer pin a
+    /// buffer.</summary>
     private static FieldBodyChunk[] _Items(FieldChunkPool pool) =>
-        (FieldBodyChunk[])typeof(FieldChunkPool).GetField("_Items", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(pool)!;
+        (FieldBodyChunk[])typeof(FieldChunkPool).GetField("_Items", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(
+            pool)!;
 
     #endregion
 

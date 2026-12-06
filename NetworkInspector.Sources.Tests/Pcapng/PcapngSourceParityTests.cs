@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Pcapng;
 
@@ -338,7 +339,9 @@ internal sealed class PcapngSourceParityTests
         PcapNgFormat format = (PcapNgFormat)scanner.Format;
         await Assert.That(format.SectionCount).IsEqualTo(2);
         await Assert.That(format.TryGetSection(0, out SectionInfo? first) ? first.StartOffset : -1L).IsEqualTo(0L);
-        await Assert.That(format.TryGetSection(1, out SectionInfo? second) ? second.StartOffset : -1L).IsEqualTo((long)firstSection.Length);
+        await Assert.That(format.TryGetSection(1, out SectionInfo? second)
+            ? second.StartOffset
+            : -1L).IsEqualTo((long)firstSection.Length);
     }
 
     [Test]

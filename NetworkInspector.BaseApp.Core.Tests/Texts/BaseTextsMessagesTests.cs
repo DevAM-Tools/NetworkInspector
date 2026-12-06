@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Texts;
 
-/// <summary>The counted texts of the Messages page in English and German: singular for one, plural with the display count (a space
+/// <summary>The counted texts of the Messages page in English and German: singular for one, plural with the display
+/// count (a space
 /// groups the thousands) for more.</summary>
 public sealed class BaseTextsMessagesTests
 {

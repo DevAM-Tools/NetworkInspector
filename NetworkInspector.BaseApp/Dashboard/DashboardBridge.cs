@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Dashboard;
 
@@ -29,9 +30,12 @@ internal interface IDashboardInput
 
 /// <summary>The checks of the module's values before the page acts on them.</summary>
 /// <remarks>Security: threat — page script can forge sizes and ids (a tampered module or a console call on the bridge).
-/// Mitigation — every number must be finite and inside its range, every id must be 1 to 19 decimal digits, and the page looks the
-/// ids up in the current layout before it runs a command. Rejected — trusting the module (it runs in the browser). Residual — a
-/// forged share inside the range passes the command's own check and only changes the person's own layout. Stateless; thread-safe.
+/// Mitigation — every number must be finite and inside its range, every id must be 1 to 19 decimal digits, and the page
+/// looks the
+/// ids up in the current layout before it runs a command. Rejected — trusting the module (it runs in the browser).
+/// Residual — a
+/// forged share inside the range passes the command's own check and only changes the person's own layout. Stateless;
+/// thread-safe.
 /// Sync: the argument order and kinds of <c>DashboardPage.razor.js</c>.</remarks>
 internal static class DashboardInput
 {
@@ -49,7 +53,8 @@ internal static class DashboardInput
     /// <param name="remPx">The root font size.</param>
     /// <returns><see langword="true"/> when both are finite and inside their ranges.</returns>
     internal static bool IsMeasure(double widthPx, double remPx) =>
-        double.IsFinite(widthPx) && widthPx is >= 0 and <= MaxWidthPx && double.IsFinite(remPx) && remPx is >= MinRemPx and <= MaxRemPx;
+        double.IsFinite(widthPx) && widthPx is >= 0 and <= MaxWidthPx && double.IsFinite(remPx)
+            && remPx is >= MinRemPx and <= MaxRemPx;
 
     /// <summary>Reads a widget id sent as decimal text.</summary>
     /// <param name="text">The text.</param>
@@ -79,7 +84,8 @@ internal static class DashboardInput
 }
 
 /// <summary>The module's entry into the page: every call is checked by <see cref="DashboardInput"/> first.</summary>
-/// <remarks>Public because <c>[JSInvokable]</c> needs a public type; the constructor is internal, so only the page creates one. Not
+/// <remarks>Public because <c>[JSInvokable]</c> needs a public type; the constructor is internal, so only the page
+/// creates one. Not
 /// meant for direct use. Calls arrive on the circuit's dispatcher.</remarks>
 public sealed class DashboardBridge
 {
@@ -118,7 +124,8 @@ public sealed class DashboardBridge
     /// <returns>A task.</returns>
     [JSInvokable]
     public Task Resize(string left, string right, double leftShare) =>
-        DashboardInput.TryReadId(left, out WidgetId l) && DashboardInput.TryReadId(right, out WidgetId r) && DashboardInput.IsShare(leftShare)
+        DashboardInput.TryReadId(left, out WidgetId l) && DashboardInput.TryReadId(right, out WidgetId r)
+            && DashboardInput.IsShare(leftShare)
             ? _Input.ResizeAsync(l, r, leftShare)
             : Task.CompletedTask;
 }

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Licensing.Tests.Helpers;
 
@@ -6,7 +7,8 @@ namespace NetworkInspector.Licensing.Tests.Helpers;
 internal static class LocalPackageFeed
 {
     /// <summary>
-    /// Writes <c>{id}.{version}.nupkg</c>: a nuspec with the given metadata and one content file copied to the output, so the
+    /// Writes <c>{id}.{version}.nupkg</c>: a nuspec with the given metadata and one content file copied to the output,
+    /// so the
     /// package ships (its assets hold a <c>contentFiles</c> entry).
     /// </summary>
     /// <param name="folder">The feed folder.</param>

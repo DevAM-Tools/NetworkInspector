@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.PduTransport;
 
@@ -17,7 +18,8 @@ namespace NetworkInspector.Protocols.PduTransport;
 /// UDP parser selection (not a socket listen) uses <see cref="UdpDispatchPortsSetting"/>,
 /// a <c>U64Array</c>, not the names JSON. Empty means UDP never calls this parser.
 /// Host preload before <c>RegisterStandardProtocols</c>:
-/// <c>settings.PreloadValue(PduTransportRegistration.UdpDispatchPortsSetting, SettingValue.U64Array([47290UL, 47291UL]));</c>
+/// <c>settings.PreloadValue(PduTransportRegistration.UdpDispatchPortsSetting,
+/// SettingValue.U64Array([47290UL, 47291UL]));</c>
 /// A scalar <c>ulong</c> preload is ignored (type mismatch; default empty).
 /// </para>
 /// <para>
@@ -53,7 +55,8 @@ public static class PduTransportRegistration
     /// <param name="config">Deserialized config on success; otherwise <see langword="null"/>.</param>
     /// <param name="warning">Set when deserialization fails; <see langword="null"/> on success.</param>
     /// <returns><see langword="true"/> when the JSON was deserialized successfully.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is
+    /// <see langword="null"/>.</exception>
     public static bool TryLoadConfig(
         Stream stream,
         [NotNullWhen(true)] out PduTransportConfig? config,

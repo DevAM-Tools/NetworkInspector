@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
@@ -8,7 +9,8 @@ namespace NetworkInspector.CLI.Tests;
 /// <param name="Error">Everything written to the error writer.</param>
 internal sealed record CliResult(int Exit, string Out, string Error)
 {
-    /// <summary>Raw bytes written to <see cref="CliIo.OutStream"/> when binary/stream standard output was captured.</summary>
+    /// <summary>Raw bytes written to <see cref="CliIo.OutStream"/> when binary/stream standard output was
+    /// captured.</summary>
     internal byte[] OutBytes { get; init; } = [];
 
     /// <summary>The non-empty lines of the output writer.</summary>
@@ -17,15 +19,18 @@ internal sealed record CliResult(int Exit, string Out, string Error)
     /// <summary>The non-empty lines of the error writer.</summary>
     internal string[] ErrorLines => _Lines(Error);
 
-    /// <summary>The lines of the error writer that start with <c>Error:</c> (plugin log lines start with a level word).</summary>
-    internal string[] ErrorMessages => [.. ErrorLines.Where(static line => line.StartsWith("Error:", StringComparison.Ordinal))];
+    /// <summary>The lines of the error writer that start with <c>Error:</c> (plugin log lines start with a level
+    /// word).</summary>
+    internal string[] ErrorMessages => [.. ErrorLines.Where(static line => line.StartsWith("Error:", StringComparison
+        .Ordinal))];
 
     private static string[] _Lines(string text) =>
         text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
 }
 
 /// <summary>
-/// A private world for one test: a temporary folder with its own settings base and plugin folders, and a way to run the command
+/// A private world for one test: a temporary folder with its own settings base and plugin folders, and a way to run the
+/// command
 /// line in it with captured writers. Tests run in parallel, so nothing is shared. Not thread-safe; one test uses it.
 /// </summary>
 internal sealed class CliSandbox : IDisposable
@@ -39,7 +44,8 @@ internal sealed class CliSandbox : IDisposable
         Base = Path.Combine(Root, "settings");
     }
 
-    /// <summary>Deletes the folder with everything in it; a failure leaves the folder to the next run's sweep (<see cref="TestRunTemp"/>).</summary>
+    /// <summary>Deletes the folder with everything in it; a failure leaves the folder to the next run's sweep
+    /// (<see cref="TestRunTemp"/>).</summary>
     public void Dispose()
     {
         try
@@ -48,7 +54,8 @@ internal sealed class CliSandbox : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A loaded assembly or a scanner may still hold a file: the next run's sweep (TestRunTemp) removes what stays.
+            // A loaded assembly or a scanner may still hold a file: the next run's sweep (TestRunTemp) removes what
+            // stays.
         }
     }
 
@@ -84,16 +91,20 @@ internal sealed class CliSandbox : IDisposable
     {
         string[] withBase = [.. args, "--settings-path", Base];
 
-        // Relative path arguments resolve against the folder of the test, so no test has to change the process directory.
+        // Relative path arguments resolve against the folder of the test, so no test has to change the process
+        // directory.
         return await RunWithoutBaseAsync(withBase, cancellationToken, Root).ConfigureAwait(false);
     }
 
-    /// <summary>Runs the command line with <c>--settings-path</c> and optional test <see cref="CliIo"/> seams.</summary>
+    /// <summary>Runs the command line with <c>--settings-path</c> and optional test <see cref="CliIo"/>
+    /// seams.</summary>
     /// <param name="args">The arguments.</param>
-    /// <param name="configureIo">Optional modifier setting test seams such as <see cref="CliIo.InterfaceProbe"/> or <see cref="CliIo.BuiltInPlugins"/>.</param>
+    /// <param name="configureIo">Optional modifier setting test seams such as <see cref="CliIo.InterfaceProbe"/> or
+    /// <see cref="CliIo.BuiltInPlugins"/>.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
     /// <returns>What the run printed and returned.</returns>
-    internal async Task<CliResult> RunAsync(string[] args, Func<CliIo, CliIo>? configureIo, CancellationToken cancellationToken = default)
+    internal async Task<CliResult> RunAsync(string[] args, Func<CliIo, CliIo>? configureIo,
+        CancellationToken cancellationToken = default)
     {
         string[] withBase = [.. args, "--settings-path", Base];
         StringWriter output = new();
@@ -128,9 +139,11 @@ internal sealed class CliSandbox : IDisposable
     /// <summary>Runs the command line exactly as given.</summary>
     /// <param name="args">The arguments.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
-    /// <param name="baseDirectory">The folder for relative path arguments; the process directory when <see langword="null"/>.</param>
+    /// <param name="baseDirectory">The folder for relative path arguments; the process directory when
+    /// <see langword="null"/>.</param>
     /// <returns>What the run printed and returned.</returns>
-    internal static async Task<CliResult> RunWithoutBaseAsync(string[] args, CancellationToken cancellationToken, string? baseDirectory = null)
+    internal static async Task<CliResult> RunWithoutBaseAsync(string[] args, CancellationToken cancellationToken,
+        string? baseDirectory = null)
     {
         // Plugins may log from other threads, so the writers are synchronized.
         StringWriter output = new();
@@ -146,7 +159,8 @@ internal sealed class CliSandbox : IDisposable
     }
 
     /// <summary>Copies a test plugin assembly into a folder of this test and returns the folder.</summary>
-    /// <param name="plugin">Project name of the plugin (<c>Sample.Protocol</c> or <c>NetworkInspector.Plugins.Tests.TestPlugins</c>).</param>
+    /// <param name="plugin">Project name of the plugin (<c>Sample.Protocol</c> or
+    /// <c>NetworkInspector.Plugins.Tests.TestPlugins</c>).</param>
     /// <param name="folderName">Name of the folder under the root of the test.</param>
     /// <returns>The full path of the folder.</returns>
     internal string CopyPlugin(string plugin, string folderName)

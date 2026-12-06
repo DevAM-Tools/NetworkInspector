@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits;
 
@@ -20,8 +21,10 @@ public readonly struct LimitValue : IEquatable<LimitValue>
     #region Encoding
 
     /// <summary>
-    /// Invariant: -1 encodes off; every real value is &gt;= 0 because <see cref="Of"/> validates, so the encoding cannot collide with a
-    /// value. The default struct (all bits zero) is therefore <c>Of(0)</c>, never <see cref="Off"/>: forgetting to initialize a
+    /// Invariant: -1 encodes off; every real value is &gt;= 0 because <see cref="Of"/> validates, so the encoding
+    /// cannot collide with a
+    /// value. The default struct (all bits zero) is therefore <c>Of(0)</c>, never <see cref="Off"/>: forgetting to
+    /// initialize a
     /// field fails closed.
     /// </summary>
     private const long _OffBits = -1;
@@ -41,7 +44,8 @@ public readonly struct LimitValue : IEquatable<LimitValue>
     public static LimitValue Off { get; } = new(_OffBits);
 
     /// <summary>Creates an active limit.</summary>
-    /// <param name="value">The limit in the base unit of its definition; zero is a valid limit that refuses everything.</param>
+    /// <param name="value">The limit in the base unit of its definition; zero is a valid limit that refuses
+    /// everything.</param>
     /// <returns>The active limit.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
     public static LimitValue Of(long value)
@@ -59,13 +63,17 @@ public readonly struct LimitValue : IEquatable<LimitValue>
         ? throw new InvalidOperationException("The limit is off and has no value.")
         : _Bits;
 
-    /// <summary>The value to compare against: <see cref="long.MaxValue"/> when the limit is off, so "input &gt; Ceiling" is never true.</summary>
+    /// <summary>The value to compare against: <see cref="long.MaxValue"/> when the limit is off, so "input &gt;
+    /// Ceiling" is never true.</summary>
     public long Ceiling => IsOff
         ? long.MaxValue
         : _Bits;
 
-    /// <summary>The encoding that <see cref="Limit"/> stores in its one word: a non-negative value, or -1 for off.</summary>
-    /// <remarks>Sync: <see cref="Limit"/> reads and writes this encoding and tests <c>bits &lt; 0</c> for off.</remarks>
+    /// <summary>The encoding that <see cref="Limit"/> stores in its one word: a non-negative value, or -1 for
+    /// off.</summary>
+    /// <remarks>
+    /// Sync: <see cref="Limit"/> reads and writes this encoding and tests <c>bits &lt; 0</c> for off.
+    /// </remarks>
     internal long Bits => _Bits;
 
     /// <summary>Rebuilds a value from an encoding that <see cref="Bits"/> produced.</summary>

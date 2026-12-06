@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The limit <c>plugins.abandonedCalls</c>: refusal at the bound, recovery when a call ends, off never refuses, the range.</summary>
+/// <summary>The limit <c>plugins.abandonedCalls</c>: refusal at the bound, recovery when a call ends, off never
+/// refuses, the range.</summary>
 [NotInParallel(nameof(PluginCallLimitTests))] // wall-clock waits
 [Category("Slow")] // Slow by design: rounds of one-second timeouts.
 internal sealed class PluginCallLimitTests
@@ -36,7 +38,8 @@ internal sealed class PluginCallLimitTests
 
             // One abandoned call ends: the count is 1 and a new call is accepted (and hangs again).
             first.SetResult();
-            await Assert.That(SpinWait.SpinUntil(() => calls.AbandonedCount("Test.Hangs") == 1, TimeSpan.FromSeconds(5))).IsTrue();
+            await Assert.That(SpinWait.SpinUntil(() => calls.AbandonedCount("Test.Hangs") == 1, TimeSpan.FromSeconds(5)))
+                .IsTrue();
             PluginCallResult accepted = await _Hang(calls, rest.Task);
             await Assert.That(accepted.TimedOut).IsTrue();
 

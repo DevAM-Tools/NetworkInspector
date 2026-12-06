@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Licenses;
 
@@ -25,12 +26,16 @@ public enum LicenseGateState : byte
 public sealed record LicenseAcceptResult(string Hash, LicenseGateState State, string? MarkerProblem);
 
 /// <summary>
-/// The license gate: the inventory of the application and its admitted plugins, its hash, and whether this person accepted it.
-/// No plugin code runs and no gated command answers before it opens. Thread-safe: the state changes only by compare-exchange
+/// The license gate: the inventory of the application and its admitted plugins, its hash, and whether this person
+/// accepted it.
+/// No plugin code runs and no gated command answers before it opens. Thread-safe: the state changes only by
+/// compare-exchange
 /// from <see cref="LicenseGateState.Closed"/>, so <see cref="Changed"/> and the plugin load run once.
 /// </summary>
-/// <remarks>The acceptance is remembered by a marker file per hash (<see cref="LicenseMarker"/>); another process that accepts
-/// opens this gate too: a gate miss re-reads the marker, and a file watcher on the marker folder does the same without a call.
+/// <remarks>The acceptance is remembered by a marker file per hash (<see cref="LicenseMarker"/>); another process that
+/// accepts
+/// opens this gate too: a gate miss re-reads the marker, and a file watcher on the marker folder does the same without
+/// a call.
 /// <para>Architecture: docs/architecture.md § BaseApp.Core (start sequence, acceptance).</para></remarks>
 /// <seealso cref="LicenseAcceptResult"/>
 public sealed class LicenseGate : ICommandGate
@@ -105,10 +110,14 @@ public sealed class LicenseGate : ICommandGate
     /// <summary>The inventory of the application plus its admitted plugins.</summary>
     public LicenseInventory Inventory { get; }
 
-    /// <summary>Whether the licenses are accepted (remembered or for this run). A closed gate re-reads the marker when no watcher
-    /// runs, else at most once per second, so an acceptance by another process opens it at the next call or within a second.</summary>
-    /// <remarks>Perf: before acceptance every refused command and every render asks; the watcher reports a new marker at once, so
-    /// the poll only covers file systems whose watcher misses events. Cost while closed: one tick read per call.</remarks>
+    /// <summary>Whether the licenses are accepted (remembered or for this run). A closed gate re-reads the marker when
+    /// no watcher
+    /// runs, else at most once per second, so an acceptance by another process opens it at the next call or within a
+    /// second.</summary>
+    /// <remarks>Perf: before acceptance every refused command and every render asks; the watcher reports a new marker
+    /// at once, so
+    /// the poll only covers file systems whose watcher misses events. Cost while closed: one tick read per
+    /// call.</remarks>
     public bool IsOpen
     {
         get
@@ -124,12 +133,15 @@ public sealed class LicenseGate : ICommandGate
         }
     }
 
-    /// <summary>The next tick (<see cref="Environment.TickCount64"/>, ms) at which a closed gate with a watcher reads the marker again.</summary>
+    /// <summary>The next tick (<see cref="Environment.TickCount64"/>, ms) at which a closed gate with a watcher reads
+    /// the marker again.</summary>
     private long _NextPoll;
 
-    /// <summary>Whether a closed gate reads the marker now: always without a watcher; with one, once per second.</summary>
+    /// <summary>Whether a closed gate reads the marker now: always without a watcher; with one, once per
+    /// second.</summary>
     /// <returns><see langword="true"/> to read now.</returns>
-    /// <remarks>Two threads may both read at the edge of a second; the read is idempotent, so that is harmless.</remarks>
+    /// <remarks>Two threads may both read at the edge of a second; the read is idempotent, so that is
+    /// harmless.</remarks>
     private bool _PollDue()
     {
         if (Volatile.Read(ref _Watcher) is null)
@@ -160,14 +172,16 @@ public sealed class LicenseGate : ICommandGate
 
     #region Accept
 
-    /// <summary>The short form of a hash a caller gave; a text that is no hash is clipped instead (it came from outside).</summary>
+    /// <summary>The short form of a hash a caller gave; a text that is no hash is clipped instead (it came from
+    /// outside).</summary>
     /// <param name="hash">The given hash.</param>
     /// <returns>The short form.</returns>
     private static string _ShortOf(string hash) => LicenseMarker.IsHash(hash)
         ? LicenseHash.Short(hash)
         : StrictParameters.Clip(hash);
 
-    /// <summary>Accepts the inventory of <paramref name="hash"/>; there is no implicit acceptance: the caller names the hash it
+    /// <summary>Accepts the inventory of <paramref name="hash"/>; there is no implicit acceptance: the caller names the
+    /// hash it
     /// showed.</summary>
     /// <param name="hash">The hash, 64 lower-case hexadecimal characters.</param>
     /// <param name="origin">Who accepts; the pipeline records it in the command log of license.accept.</param>
@@ -178,19 +192,22 @@ public sealed class LicenseGate : ICommandGate
         ArgumentNullException.ThrowIfNull(hash);
         if (!LicenseMarker.IsHash(hash))
         {
-            return ValueTask.FromResult(CommandResult.Fail<LicenseAcceptResult>(new CommandError(CommandErrorCode.InvalidParameters,
+            return ValueTask.FromResult(CommandResult.Fail<LicenseAcceptResult>(new CommandError(CommandErrorCode
+                .InvalidParameters,
                 "The hash must be 64 lower-case hexadecimal characters.", "hash")));
         }
 
         if (State == LicenseGateState.Broken)
         {
-            return ValueTask.FromResult(CommandResult.Fail<LicenseAcceptResult>(new CommandError(CommandErrorCode.InvalidState,
+            return ValueTask.FromResult(CommandResult.Fail<LicenseAcceptResult>(new CommandError(CommandErrorCode
+                .InvalidState,
                 Invariant($"The licenses cannot be accepted: {BrokenReason}"))));
         }
 
         if (!string.Equals(hash, Hash, StringComparison.Ordinal))
         {
-            return ValueTask.FromResult(CommandResult.Fail<LicenseAcceptResult>(new CommandError(CommandErrorCode.InvalidState,
+            return ValueTask.FromResult(CommandResult.Fail<LicenseAcceptResult>(new CommandError(CommandErrorCode
+                .InvalidState,
                 Invariant($"The hash {_ShortOf(hash)} is not the hash of the shown licenses ({LicenseHash.Short(Hash)}); read them again with license.read."),
                 "hash")));
         }
@@ -228,11 +245,13 @@ public sealed class LicenseGate : ICommandGate
         }
     }
 
-    /// <summary>Moves from Closed to <paramref name="state"/> once: the event, one Info, the opened task, the watcher stops.</summary>
+    /// <summary>Moves from Closed to <paramref name="state"/> once: the event, one Info, the opened task, the watcher
+    /// stops.</summary>
     /// <param name="state">Accepted or AcceptedThisRunOnly.</param>
     private void _Open(LicenseGateState state)
     {
-        if (Interlocked.CompareExchange(ref _State, (int)state, (int)LicenseGateState.Closed) != (int)LicenseGateState.Closed)
+        if (Interlocked.CompareExchange(ref _State, (int)state, (int)LicenseGateState.Closed) != (int)LicenseGateState
+            .Closed)
         {
             return;
         }
@@ -243,7 +262,8 @@ public sealed class LicenseGate : ICommandGate
         Dispose();
     }
 
-    /// <summary>Starts the watcher on the marker folder; without the folder the per-call re-read stays the only check.</summary>
+    /// <summary>Starts the watcher on the marker folder; without the folder the per-call re-read stays the only
+    /// check.</summary>
     private void _Watch()
     {
         string folder = Path.Combine(_SettingsFolder, LicenseMarker.Folder);
@@ -261,9 +281,13 @@ public sealed class LicenseGate : ICommandGate
             watcher.EnableRaisingEvents = true;
             _Watcher = watcher;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException)
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or PlatformNotSupportedException)
         {
-            // No watcher: IsOpen still re-reads the marker on every miss, so an acceptance by another process is seen at the next call.
+            // No watcher: IsOpen still re-reads the marker on every miss, so an acceptance by another process is seen
+            // at the next call.
             _ = exception;
         }
     }

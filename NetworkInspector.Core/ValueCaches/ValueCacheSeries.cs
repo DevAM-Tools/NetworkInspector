@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.ValueCaches;
 
@@ -23,13 +24,15 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
     #region Configuration and state
 
     /// <summary>
-    /// Packet-id column of the structure-of-arrays layout. The store publishes its own count as soon as its append finishes,
+    /// Packet-id column of the structure-of-arrays layout. The store publishes its own count as soon as its append
+    /// finishes,
     /// which is before the value column (on the derived type) has the row. That is why readers must never use the store
     /// counts and why <see cref="_Count"/> is the only visibility boundary.
     /// </summary>
     private readonly ChunkedGrowOnlyStore<int> _PacketIds;
 
-    /// <summary>Timestamp column (nanoseconds) of the structure-of-arrays layout. Same publication rule as <see cref="_PacketIds"/>.</summary>
+    /// <summary>Timestamp column (nanoseconds) of the structure-of-arrays layout. Same publication rule as
+    /// <see cref="_PacketIds"/>.</summary>
     private readonly ChunkedGrowOnlyStore<long> _Timestamps;
 
     /// <summary>How the writer treats several occurrences of the field in one packet; fixed at construction.</summary>
@@ -44,30 +47,37 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
     /// <summary>
     /// 1 while every published packet id is at least its predecessor, 0 once one decreased; never goes back to 1
     /// for the lifetime of this series. Consumers use the flag to binary-search the column instead of scanning it. The
-    /// writer clears a flag before it publishes the offending row, so a flag read after <see cref="_Count"/> can only be too
-    /// pessimistic (0 although the loaded prefix is still sorted), never too optimistic. Hence <see cref="Handle"/> must
+    /// writer clears a flag before it publishes the offending row, so a flag read after <see cref="_Count"/> can only
+    /// be too
+    /// pessimistic (0 although the loaded prefix is still sorted), never too optimistic. Hence <see cref="Handle"/>
+    /// must
     /// load the count first.
     /// </summary>
     private volatile int _PacketIdsNonDecreasing = 1;
 
-    /// <summary>The same flag as <see cref="_PacketIdsNonDecreasing"/> for the timestamp column, with the same ordering rule.</summary>
+    /// <summary>The same flag as <see cref="_PacketIdsNonDecreasing"/> for the timestamp column, with the same ordering
+    /// rule.</summary>
     private volatile int _TimestampsNonDecreasing = 1;
 
     /// <summary>
-    /// Packet id of the last appended row, or -1 when empty. Writer-only state (guarded by the series append gate of the
+    /// Packet id of the last appended row, or -1 when empty. Writer-only state (guarded by the series append gate of
+    /// the
     /// derived type); readers never touch it.
     /// </summary>
     private int _LastPacketId = -1;
 
-    /// <summary>Timestamp of the last appended row. Writer-only state, same guard as <see cref="_LastPacketId"/>.</summary>
+    /// <summary>Timestamp of the last appended row. Writer-only state, same guard as
+    /// <see cref="_LastPacketId"/>.</summary>
     private long _LastTimestampNanos;
 
     /// <summary>Creates empty packet-id and timestamp stores.</summary>
     /// <param name="fieldId">The recorded field.</param>
-    /// <param name="fieldType">Payload type of the stack field, or <see cref="FieldType.String"/> for text series.</param>
+    /// <param name="fieldType">Payload type of the stack field, or <see cref="FieldType.String"/> for text
+    /// series.</param>
     /// <param name="captureMode">How several occurrences in one packet are captured.</param>
     /// <param name="chunkShift">Log₂ of rows per inner column chunk, in [4, 20].</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="chunkShift"/> is outside [4, 20] (rejected by the column stores).</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="chunkShift"/> is outside [4, 20] (rejected by the
+    /// column stores).</exception>
     private protected ValueCacheSeries(
         FieldId fieldId,
         FieldType fieldType,
@@ -137,7 +147,8 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
         return PacketIdAt(index);
     }
 
-    /// <summary>Timestamp (nanoseconds) at <paramref name="index"/> against the live published <see cref="Count"/>.</summary>
+    /// <summary>Timestamp (nanoseconds) at <paramref name="index"/> against the live published
+    /// <see cref="Count"/>.</summary>
     /// <param name="index">Row index in <c>[0, Count)</c>.</param>
     /// <returns>The packet timestamp of that row in nanoseconds.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in <c>[0, Count)</c>.</exception>
@@ -157,12 +168,15 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
     /// <paramref name="observedCount"/> (the caller's previously loaded <see cref="Count"/>).
     /// Prefer <see cref="Handle"/> for scans.
     /// </summary>
-    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by <see cref="ChunkShift"/>).</param>
+    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by
+    /// <see cref="ChunkShift"/>).</param>
     /// <param name="observedCount">
-    /// Exclusive upper bound of the rows to expose. A negative value is treated as 0; a value above the published count is
+    /// Exclusive upper bound of the rows to expose. A negative value is treated as 0; a value above the published count
+    /// is
     /// lowered to it, so unpublished rows are never exposed.
     /// </param>
-    /// <param name="span">The rows of the chunk below the bound; empty when the method returns <see langword="false"/>.</param>
+    /// <param name="span">The rows of the chunk below the bound; empty when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the chunk exists and holds at least one row below the bound.</returns>
     public bool TryGetPacketIdChunk(int chunkIndex, int observedCount, out ReadOnlySpan<int> span) =>
         _PacketIds.TryGetPublishedChunk(chunkIndex, ClipObservedCount(observedCount), out span);
@@ -171,12 +185,15 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
     /// Returns the published timestamp chunk at <paramref name="chunkIndex"/> clipped to
     /// <paramref name="observedCount"/>. Prefer <see cref="Handle"/> for scans.
     /// </summary>
-    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by <see cref="ChunkShift"/>).</param>
+    /// <param name="chunkIndex">Zero-based inner-chunk index (row index shifted right by
+    /// <see cref="ChunkShift"/>).</param>
     /// <param name="observedCount">
-    /// Exclusive upper bound of the rows to expose. A negative value is treated as 0; a value above the published count is
+    /// Exclusive upper bound of the rows to expose. A negative value is treated as 0; a value above the published count
+    /// is
     /// lowered to it, so unpublished rows are never exposed.
     /// </param>
-    /// <param name="span">The rows of the chunk below the bound; empty when the method returns <see langword="false"/>.</param>
+    /// <param name="span">The rows of the chunk below the bound; empty when the method returns
+    /// <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the chunk exists and holds at least one row below the bound.</returns>
     public bool TryGetTimestampChunk(int chunkIndex, int observedCount, out ReadOnlySpan<long> span) =>
         _Timestamps.TryGetPublishedChunk(chunkIndex, ClipObservedCount(observedCount), out span);
@@ -204,8 +221,10 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
 
 
     /// <summary>
-    /// Makes the next row addressable in the packet-id and timestamp columns (index check, chunk allocation) without writing
-    /// or publishing, so the following <see cref="AppendKeys"/> cannot fail. Writer only; caller holds the series append gate.
+    /// Makes the next row addressable in the packet-id and timestamp columns (index check, chunk allocation) without
+    /// writing
+    /// or publishing, so the following <see cref="AppendKeys"/> cannot fail. Writer only; caller holds the series
+    /// append gate.
     /// </summary>
     /// <exception cref="InvalidOperationException">The store reached its maximum number of rows.</exception>
     private protected void PrepareKeyColumns()
@@ -224,15 +243,20 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
     private protected void AppendKeys(int packetId, long timestampNanos)
     {
         // Precondition: PrepareKeyColumns ran under the same gate hold, so neither append below can fail.
-        // Monotonic flags: compare against the previous row only. The published count (not the store count) tells whether
-        // a previous row exists. The comparison is made first but the flag is cleared only after the first append succeeded:
-        // an index-limit failure must leave the series exactly as it was. The flag is still cleared before the new row is
+        // Monotonic flags: compare against the previous row only. The published count (not the store count) tells
+        // whether
+        // a previous row exists. The comparison is made first but the flag is cleared only after the first append
+        // succeeded:
+        // an index-limit failure must leave the series exactly as it was. The flag is still cleared before the new row
+        // is
         // published, see the flag fields.
         bool packetIdsDecrease = _Count != 0 && packetId < _LastPacketId;
         bool timestampsDecrease = _Count != 0 && timestampNanos < _LastTimestampNanos;
 
-        // AppendOwned skips the store's own writer gate: the derived series serializes all appends and clears with its gate.
-        // All stores share one row index, so an index-limit failure surfaces from this first append, before anything changed.
+        // AppendOwned skips the store's own writer gate: the derived series serializes all appends and clears with its
+        // gate.
+        // All stores share one row index, so an index-limit failure surfaces from this first append, before anything
+        // changed.
         _PacketIds.AppendOwned(packetId);
         _Timestamps.AppendOwned(timestampNanos);
         if (packetIdsDecrease)
@@ -261,23 +285,28 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
 
     #region Unchecked reads and bounds
 
-    /// <summary>Packet id with no live-<see cref="Count"/> check. Caller proved <paramref name="index"/> is in a snapshot prefix.</summary>
+    /// <summary>Packet id with no live-<see cref="Count"/> check. Caller proved <paramref name="index"/> is in a
+    /// snapshot prefix.</summary>
     /// <param name="index">Row index below a count the caller loaded earlier.</param>
     /// <returns>The packet id of that row; the unset default for an index that is not published.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int PacketIdAt(int index) =>
         _PacketIds.Get(index);
 
-    /// <summary>Timestamp with no live-<see cref="Count"/> check. Caller proved <paramref name="index"/> is in a snapshot prefix.</summary>
+    /// <summary>Timestamp with no live-<see cref="Count"/> check. Caller proved <paramref name="index"/> is in a
+    /// snapshot prefix.</summary>
     /// <param name="index">Row index below a count the caller loaded earlier.</param>
-    /// <returns>The timestamp of that row in nanoseconds; the unset default for an index that is not published.</returns>
+    /// <returns>The timestamp of that row in nanoseconds; the unset default for an index that is not
+    /// published.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal long TimestampAt(int index) =>
         _Timestamps.Get(index);
 
     /// <summary>
-    /// Clamps a caller-supplied snapshot count to [0, published <see cref="Count"/>]. Chunk readers pass the result as the
-    /// published bound, so a caller that passes a stale, negative, or <see cref="int.MaxValue"/> count can never see slots
+    /// Clamps a caller-supplied snapshot count to [0, published <see cref="Count"/>]. Chunk readers pass the result as
+    /// the
+    /// published bound, so a caller that passes a stale, negative, or <see cref="int.MaxValue"/> count can never see
+    /// slots
     /// the writer has not published yet.
     /// </summary>
     /// <param name="observedCount">The caller's count; any value.</param>
@@ -300,7 +329,8 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
     }
 
     /// <summary>
-    /// Throw helper kept out of line (NoInlining) so the inlined index getters stay small: the cold throw path adds no code
+    /// Throw helper kept out of line (NoInlining) so the inlined index getters stay small: the cold throw path adds no
+    /// code
     /// to the callers.
     /// </summary>
     /// <param name="index">The rejected index, reported in the exception.</param>

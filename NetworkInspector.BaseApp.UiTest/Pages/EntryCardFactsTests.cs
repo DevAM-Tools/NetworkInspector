@@ -1,15 +1,24 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The cards of the base list pages on a phone: the first line holds the state word, the main text, and More and nothing else;
-/// each fact below starts with its name, in the window language; in the one-line form of a wide window the facts show their values and
+/// <summary>The cards of the base list pages on a phone: the first line holds the state word, the main text, and More
+/// and nothing else;
+/// each fact below starts with its name, in the window language; in the one-line form of a wide window the facts show
+/// their values and
 /// name themselves in their tooltips.</summary>
-/// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it; the phone is a touch context of
-/// the same browser. Sync: the hooks of Lists/EntryList.razor (ni-entry, ni-entry-state, ni-entry-head, ni-entry-title, ni-entry-detail,
-/// ni-entry-note, ni-entry-facts, ni-entry-fact with data-fact-index, ni-entry-fact-name, ni-entry-progress, ni-entry-expand,
-/// data-test=list-more), of Components/Shared/ToolRow.razor (data-tool, data-test=tools-more), and the fact names of BaseTexts
-/// (<c>FactNameCount</c>, <c>FactNameArrivals</c>, <c>FactNameDuration</c>, <c>FactNameTime</c>, <c>FactNameOrigin</c>) named at each
+/// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it; the phone is a
+/// touch context of
+/// the same browser.
+/// Sync: the hooks of Lists/EntryList.razor (ni-entry, ni-entry-state, ni-entry-head, ni-entry-title,
+/// ni-entry-detail,
+/// ni-entry-note, ni-entry-facts, ni-entry-fact with data-fact-index, ni-entry-fact-name, ni-entry-progress,
+/// ni-entry-expand,
+/// data-test=list-more), of Components/Shared/ToolRow.razor (data-tool, data-test=tools-more), and the fact names of
+/// BaseTexts
+/// (<c>FactNameCount</c>, <c>FactNameArrivals</c>, <c>FactNameDuration</c>, <c>FactNameTime</c>, <c>FactNameOrigin</c>)
+/// named at each
 /// constant.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and a running job.
 public sealed class EntryCardFactsTests : JourneyTest
@@ -22,9 +31,12 @@ public sealed class EntryCardFactsTests : JourneyTest
     /// <summary>The name of the running job.</summary>
     private const string _JobName = "Card facts job";
 
-    /// <summary>The parts of one entry as JSON: the parts whose vertical centers lie within 6 px of the main text's center (the first
-    /// line), each fact's shown name (empty while hidden) and value (the fact's text without its name), and the share of the line's
-    /// room the main line's cell takes (the room: from the state word's end to the start of More, less the column gaps).</summary>
+    /// <summary>The parts of one entry as JSON: the parts whose vertical centers lie within 6 px of the main text's
+    /// center (the first
+    /// line), each fact's shown name (empty while hidden) and value (the fact's text without its name), and the share
+    /// of the line's
+    /// room the main line's cell takes (the room: from the state word's end to the start of More, less the column
+    /// gaps).</summary>
     private const string _CardScript = """
         (row) => {
           const shows = (element) => element !== null && element.getBoundingClientRect().height > 0 && element.checkVisibility();
@@ -72,7 +84,8 @@ public sealed class EntryCardFactsTests : JourneyTest
     /// <summary>The first line every card must hold, sorted: More, the state word, and the main text.</summary>
     private static readonly string[] _FirstLine = ["more", "state", "title"];
 
-    /// <summary>A time as an entry shows it: the time of day, with its date only when it is no time of the current day.</summary>
+    /// <summary>A time as an entry shows it: the time of day, with its date only when it is no time of the current
+    /// day.</summary>
     private static readonly Regex _Time = new("^(\\d{4}-\\d\\d-\\d\\d )?\\d\\d:\\d\\d:\\d\\d$");
 
     /// <summary>Two arrival times as an entry shows them: <c>first · latest</c>.</summary>
@@ -87,7 +100,8 @@ public sealed class EntryCardFactsTests : JourneyTest
     /// <summary>One entry as the card script reads it.</summary>
     /// <param name="First">The parts on the first line, sorted.</param>
     /// <param name="Facts">The facts in position order.</param>
-    /// <param name="Head">The share of the line's room the main line's cell takes; 1 when nothing but the state word and More shares the
+    /// <param name="Head">The share of the line's room the main line's cell takes; 1 when nothing but the state word
+    /// and More shares the
     /// line with it.</param>
     private sealed record CardParts(string[] First, CardFact[] Facts, double Head);
 
@@ -143,13 +157,15 @@ public sealed class EntryCardFactsTests : JourneyTest
         return row;
     }
 
-    /// <summary>The refused command's row on the Commands page: the entry of <c>sample.counter.add</c> with the state word
+    /// <summary>The refused command's row on the Commands page: the entry of <c>sample.counter.add</c> with the state
+    /// word
     /// <paramref name="word"/>.</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="sample">The sample.</param>
     /// <param name="word">The outcome word in the window language.</param>
     /// <returns>The row.</returns>
-    /// <remarks>The log grows with every page the test opens, so on a phone the entry may lie below the view: the keys page down the
+    /// <remarks>The log grows with every page the test opens, so on a phone the entry may lie below the view: the keys
+    /// page down the
     /// focused list until the entry's row is rendered, at most 20 pages.</remarks>
     private static async Task<ILocator> _OpenRefusedAsync(IPage page, UiSample sample, string word)
     {
@@ -168,8 +184,10 @@ public sealed class EntryCardFactsTests : JourneyTest
         return row;
     }
 
-    /// <summary>Starts the sample with the agent test plugin and seeds the three entries of the card: a warning that arrived four
-    /// times, a running job at 40 %, and a refused command (an agent's call over REST with a wrong parameter).</summary>
+    /// <summary>Starts the sample with the agent test plugin and seeds the three entries of the card: a warning that
+    /// arrived four
+    /// times, a running job at 40 %, and a refused command (an agent's call over REST with a wrong
+    /// parameter).</summary>
     /// <returns>The sample.</returns>
     private static async Task<UiSample> _StartWithEntriesAsync()
     {
@@ -191,7 +209,8 @@ public sealed class EntryCardFactsTests : JourneyTest
     public async Task CardsNameTheirFactsAndHoldOnlyStateTextAndMoreOnTheFirstLine()
     {
         await using UiSample sample = await _StartWithEntriesAsync();
-        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize = new() { Width = 390, Height = 844 } });
+        await using IBrowserContext touch = await Browser.NewContextAsync(new() { HasTouch = true, ViewportSize =
+            new() { Width = 390, Height = 844 } });
         IPage phone = await touch.NewPageAsync();
 
         // The phone in English: the message, the job, and the refused command as cards.
@@ -205,22 +224,26 @@ public sealed class EntryCardFactsTests : JourneyTest
         CardParts jobDe = await _PartsAsync(await _OpenEntryAsync(phone, sample, "jobs", "test.job · " + _JobName));
         CardParts commandDe = await _PartsAsync(await _OpenRefusedAsync(phone, sample, "abgelehnt"));
 
-        // The first line of every card: state word, main text, More, and nothing else; the main text takes all the width those leave
+        // The first line of every card: state word, main text, More, and nothing else; the main text takes all the
+        // width those leave
         // (half a pixel of sub-pixel layout per cell).
         foreach ((string what, CardParts card) in new[] { ("message", message), ("job", job), ("command", command), ("message de", messageDe),
             ("job de", jobDe), ("command de", commandDe) })
         {
-            await Assert.That(card.First).IsEquivalentTo(_FirstLine, CollectionOrdering.Matching).Because(what + ": " + string.Join(',', card.First));
+            await Assert.That(card.First).IsEquivalentTo(_FirstLine, CollectionOrdering.Matching).Because(what + ": "
+                + string.Join(',', card.First));
             await Assert.That(card.Head).IsGreaterThanOrEqualTo(0.99).Because(what + ": the main text is not squeezed by tools");
         }
 
         // Each fact starts with its name: Count 4, First · latest with two times, Duration, Time, Origin, Duration.
-        await Assert.That(message.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Count", "First · latest"], CollectionOrdering.Matching);
+        await Assert.That(message.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Count", "First · latest"], CollectionOrdering
+            .Matching);
         await Assert.That(message.Facts[0].Value).IsEqualTo("4");
         await Assert.That(_TwoTimes.IsMatch(message.Facts[1].Value)).IsTrue().Because(message.Facts[1].Value);
         await Assert.That(job.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Duration"], CollectionOrdering.Matching);
         await Assert.That(_Duration.IsMatch(job.Facts[0].Value)).IsTrue().Because(job.Facts[0].Value);
-        await Assert.That(command.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Time", "Origin", "Duration"], CollectionOrdering.Matching);
+        await Assert.That(command.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Time", "Origin", "Duration"],
+            CollectionOrdering.Matching);
         await Assert.That(_Time.IsMatch(command.Facts[0].Value)).IsTrue().Because(command.Facts[0].Value);
         await Assert.That(command.Facts[1].Value).IsEqualTo("rest");
 
@@ -228,21 +251,26 @@ public sealed class EntryCardFactsTests : JourneyTest
         foreach ((string what, CardParts card) in new[] { ("command", command), ("message", message), ("command de", commandDe),
             ("message de", messageDe) })
         {
-            string[] cut = [.. card.Facts.Where(static fact => fact.Cut).Select(static fact => fact.Name + " " + fact.Value)];
+            string[] cut = [.. card.Facts.Where(static fact => fact.Cut).Select(static fact => fact.Name + " " + fact
+                .Value)];
             await Assert.That(cut).IsEmpty().Because(what + ": cut facts " + string.Join(" | ", cut));
         }
 
         // German names in German.
-        await Assert.That(messageDe.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Anzahl", "Erste · letzte"], CollectionOrdering.Matching);
-        await Assert.That(jobDe.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Dauer"], CollectionOrdering.Matching);
-        await Assert.That(commandDe.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Zeit", "Herkunft", "Dauer"], CollectionOrdering.Matching);
+        await Assert.That(messageDe.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Anzahl", "Erste · letzte"], CollectionOrdering
+            .Matching);
+        await Assert.That(jobDe.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Dauer"], CollectionOrdering
+            .Matching);
+        await Assert.That(commandDe.Facts.Select(static fact => fact.Name)).IsEquivalentTo(["Zeit", "Herkunft", "Dauer"],
+            CollectionOrdering.Matching);
     }
 
     #endregion
 
     #region Rows
 
-    /// <summary>In the one-line form of a wide window the same entries are rows: their facts show their values only, and each fact's
+    /// <summary>In the one-line form of a wide window the same entries are rows: their facts show their values only,
+    /// and each fact's
     /// name is its tooltip (the arrivals keep their own tooltip).</summary>
     /// <returns>A task.</returns>
     [Test]

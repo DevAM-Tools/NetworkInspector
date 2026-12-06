@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CoreComposition = NetworkInspector.BaseApp.Core.CoreComposition;
 using SettingScopeId = NetworkInspector.BaseApp.Core.UserSettings.SettingScopeId;
@@ -6,9 +7,12 @@ using SettingsManager = NetworkInspector.Settings.SettingsManager;
 
 namespace NetworkInspector.BaseApp.UiTest.Settings;
 
-/// <summary>An instance scope whose settings live in the application's own manager: the Settings page, the pending set, apply, and
-/// the <c>settings.*</c> commands work on it as on a base-owned instance, and the base never stores or disposes it.</summary>
-/// <remarks>Host effect: contained. The sample runs in this process on a loopback port; the browser is headless; the settings folder is
+/// <summary>An instance scope whose settings live in the application's own manager: the Settings page, the pending set,
+/// apply, and
+/// the <c>settings.*</c> commands work on it as on a base-owned instance, and the base never stores or disposes
+/// it.</summary>
+/// <remarks>Host effect: contained. The sample runs in this process on a loopback port; the browser is headless; the
+/// settings folder is
 /// the run's own temporary folder.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class InstanceSettingsOwnerTests : JourneyTest
@@ -23,19 +27,23 @@ public sealed class InstanceSettingsOwnerTests : JourneyTest
     private static async Task<(UiSample Sample, CoreComposition Core)> _StartAsync()
     {
         TaskCompletionSource<CoreComposition> composed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        UiSample sample = await UiSample.StartAsync(builder => builder.Core.Composed += composition => composed.TrySetResult(composition));
+        UiSample sample = await UiSample.StartAsync(builder => builder.Core.Composed += composition => composed
+            .TrySetResult(composition));
         await sample.AcceptLicensesAsync();
         return (sample, await composed.Task.WaitAsync(TimeSpan.FromSeconds(30)));
     }
 
-    /// <summary>The value and the pending value of the step in the sample's own manager of counter 2, read by the sample itself.</summary>
+    /// <summary>The value and the pending value of the step in the sample's own manager of counter 2, read by the
+    /// sample itself.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>The value and the pending value (null when nothing is pending).</returns>
     private static async Task<(long Step, long? Pending)> _OwnStepAsync(UiSample sample)
     {
         using JsonDocument own = JsonDocument.Parse(await Shells.RunAsync(sample, "sample.instance.step", "{\"instance\":\"2\"}"));
         JsonElement pending = own.RootElement.GetProperty("pendingStep");
-        return (own.RootElement.GetProperty("step").GetInt64(), pending.ValueKind == JsonValueKind.Null ? null : pending.GetInt64());
+        return (own.RootElement.GetProperty("step").GetInt64(), pending.ValueKind == JsonValueKind.Null
+            ? null
+            : pending.GetInt64());
     }
 
     /// <summary>The refusal sentence of a value set over REST.</summary>
@@ -45,7 +53,8 @@ public sealed class InstanceSettingsOwnerTests : JourneyTest
     /// <returns>The error message.</returns>
     private static async Task<string> _RefusalAsync(UiSample sample, string scope, string value)
     {
-        using JsonDocument answer = await sample.PostCommandAsync("settings.set", JsonSerializer.Serialize(new { scope, key = _Step, value }));
+        using JsonDocument answer = await sample.PostCommandAsync("settings.set", JsonSerializer.Serialize(new { scope, key = _Step,
+            value }));
         return answer.RootElement.GetProperty("error").GetProperty("message").GetString()!;
     }
 
@@ -71,7 +80,8 @@ public sealed class InstanceSettingsOwnerTests : JourneyTest
             int counterTabs = await Page.Locator(".ni-tab[data-scope^='counter:']").CountAsync();
             await Assertions.Expect(SettingsJourneys.Input(Page, _Step)).ToHaveValueAsync("5");
 
-            // The user sets 7: both windows show it edited; Apply stores it in the sample's manager, whose change notice fires once.
+            // The user sets 7: both windows show it edited; Apply stores it in the sample's manager, whose change
+            // notice fires once.
             await SettingsJourneys.TypeAsync(Page, _Step, "7");
             foreach (IPage window in (IPage[])[Page, other])
             {
@@ -110,15 +120,18 @@ public sealed class InstanceSettingsOwnerTests : JourneyTest
             await Page.SetViewportSizeAsync(1280, 900);
             await SettingsJourneys.OpenAsync(Page, sample, "counter:2", _Step);
             await SettingsJourneys.SetAndApplyAsync(sample, "counter:2", _Step, "7");
-            _ = await Shells.RunAsync(sample, "settings.set", JsonSerializer.Serialize(new { scope = "counter:2", key = _Step, value = "9" }));
+            _ = await Shells.RunAsync(sample, "settings.set", JsonSerializer.Serialize(new { scope = "counter:2", key = _Step, value =
+                "9" }));
             (long Step, long? Pending) pending = await _OwnStepAsync(sample);
 
-            // Counter 2 ends: its tab goes, the pending edit is dropped with one Info, the manager still answers 7 to the sample.
+            // Counter 2 ends: its tab goes, the pending edit is dropped with one Info, the manager still answers 7 to
+            // the sample.
             _ = await Shells.RunAsync(sample, "sample.instance.end", "{\"instance\":\"2\"}");
             await Assertions.Expect(Page.Locator(".ni-tab[data-scope='counter:2']")).ToHaveCountAsync(0);
             (long Step, long? Pending) after = await _OwnStepAsync(sample);
             int dropped = await _MessagesAsync(sample, "1 pending value of counter:2 was dropped when its settings scope ended.");
-            // The settings files only: ui-state.json is the window's UI state, which a second after a navigation saves the open page
+            // The settings files only: ui-state.json is the window's UI state, which a second after a navigation saves
+            // the open page
             // with its address parameters, here the search text that is the key itself.
             string[] stored = [.. Directory.EnumerateFiles(sample.SettingsPath, "*.json", SearchOption.AllDirectories)
                 .Where(static path => !string.Equals(Path.GetFileName(path), "ui-state.json", StringComparison.Ordinal))

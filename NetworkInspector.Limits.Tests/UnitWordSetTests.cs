@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Tests;
 
-/// <summary>The composable word sets of the utility part: declaration rules, immutability, and the prefix ladders.</summary>
+/// <summary>The composable word sets of the utility part: declaration rules, immutability, and the prefix
+/// ladders.</summary>
 internal sealed class UnitWordSetTests
 {
     #region Declaration rules
@@ -99,9 +101,12 @@ internal sealed class UnitWordSetTests
         long[] factors = [.. set.Words.Select(word => word.Factor)];
 
         await Assert.That(words).IsEquivalentTo(["B", "KiB", "MiB", "GiB", "TiB"], CollectionOrdering.Matching);
-        await Assert.That(factors).IsEquivalentTo([1L, 1L << 10, 1L << 20, 1L << 30, 1L << 40], CollectionOrdering.Matching);
-        await Assert.That(set.Refused.Select(refused => refused.Text)).IsEquivalentTo(["KB", "MB", "GB", "TB"], CollectionOrdering.Matching);
-        await Assert.That(set.Refused.Select(refused => refused.Replacement)).IsEquivalentTo(["KiB", "MiB", "GiB", "TiB"], CollectionOrdering.Matching);
+        await Assert.That(factors).IsEquivalentTo([1L, 1L << 10, 1L << 20, 1L << 30, 1L << 40], CollectionOrdering
+            .Matching);
+        await Assert.That(set.Refused.Select(refused => refused.Text)).IsEquivalentTo(["KB", "MB", "GB", "TB"],
+            CollectionOrdering.Matching);
+        await Assert.That(set.Refused.Select(refused => refused.Replacement)).IsEquivalentTo(["KiB", "MiB", "GiB", "TiB"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -113,7 +118,8 @@ internal sealed class UnitWordSetTests
         long[] factors = [.. set.Words.Select(word => word.Factor)];
 
         await Assert.That(words).IsEquivalentTo(["bit/s", "kbit/s", "Mbit/s", "Gbit/s", "Tbit/s"], CollectionOrdering.Matching);
-        await Assert.That(factors).IsEquivalentTo([1L, 1_000L, 1_000_000L, 1_000_000_000L, 1_000_000_000_000L], CollectionOrdering.Matching);
+        await Assert.That(factors).IsEquivalentTo([1L, 1_000L, 1_000_000L, 1_000_000_000L, 1_000_000_000_000L],
+            CollectionOrdering.Matching);
         await Assert.That(set.Refused.Count).IsEqualTo(0);
     }
 

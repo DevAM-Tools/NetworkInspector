@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 #region System
 global using System;
@@ -18,7 +19,8 @@ global using System.Text.Json;
 global using System.Text.Json.Nodes;
 global using System.Threading;
 global using System.Threading.Tasks;
-// Gives the commands Invariant($"..."): interpolated user-facing text is formatted with the invariant culture, never with the
+// Gives the commands Invariant($"..."): interpolated user-facing text is formatted with the invariant culture, never
+// with the
 // culture of the machine.
 global using static InvariantStringHelper.InvariantText;
 #endregion
@@ -56,8 +58,10 @@ global using NetworkInspector.Protocols;
 #endregion
 
 #region NetworkInspector.Plugins
-// The commands reach sources and export formats through the plugin registry (SourceConfig, FrameFormatConfig, PacketFormatConfig);
-// the loader namespace supplies the plugin lifecycle; the registry namespace supplies the contributions and the export target
+// The commands reach sources and export formats through the plugin registry (SourceConfig, FrameFormatConfig,
+// PacketFormatConfig);
+// the loader namespace supplies the plugin lifecycle; the registry namespace supplies the contributions and the export
+// target
 // rules.
 global using NetworkInspector.BuiltInPlugins;
 global using NetworkInspector.Plugins;

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
 using RouterAdvertisementStack = FB.StatelessStack<
-    FB.IcmpV6RouterAdvertisementLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+    FB.IcmpV6RouterAdvertisementLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer,
+        FB.StackEnd>>>;
 
 /// <summary>
 /// Proves <see cref="IcmpV6RouterAdvertisementLayer"/> (RFC 4861 §4.2) on the wire: a fully specified advertisement,
@@ -27,10 +29,12 @@ internal sealed class IcmpV6RouterAdvertisementLayerTests
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
 
     /// <summary>Link-local router address fe80::1.</summary>
-    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1]);
 
     /// <summary>All-nodes destination address ff02::1.</summary>
-    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1]);
 
     /// <summary>Offset of the ICMPv6 header in an Ethernet / IPv6 frame.</summary>
     private const int _IcmpOffset = WireSizes.Ethernet + WireSizes.IPv6;
@@ -58,7 +62,8 @@ internal sealed class IcmpV6RouterAdvertisementLayerTests
     /// <returns>The frame bytes and the build status.</returns>
     private static (byte[] Frame, BuildStatus Status) _Emit(IcmpV6RouterAdvertisementLayer layer, byte[] options)
     {
-        CreatedStack<RouterAdvertisementStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+        CreatedStack<RouterAdvertisementStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(
+            _DstMac, _SrcMac))
             .Then(new IPv6Layer(_SrcIp, _DstIp, hopLimit: 255))
             .Then(layer)
             .CreateWithFixedValues();
@@ -79,7 +84,8 @@ internal sealed class IcmpV6RouterAdvertisementLayerTests
     public async Task TypicalConstructionWritesEveryField()
     {
         IcmpV6RouterAdvertisementLayer layer = new(
-            curHopLimit: 255, managed: true, other: true, routerLifetimeSec: 9000, reachableTimeMs: 30000, retransTimerMs: 1000);
+            curHopLimit: 255, managed: true, other: true, routerLifetimeSec: 9000, reachableTimeMs: 30000,
+                retransTimerMs: 1000);
 
         byte[] header = _Header(layer);
 
@@ -111,7 +117,8 @@ internal sealed class IcmpV6RouterAdvertisementLayerTests
     {
         byte[] lowest = _Header(new IcmpV6RouterAdvertisementLayer(curHopLimit: 0, routerLifetimeSec: 0));
         byte[] highest = _Header(new IcmpV6RouterAdvertisementLayer(
-            curHopLimit: 255, routerLifetimeSec: ushort.MaxValue, reachableTimeMs: uint.MaxValue, retransTimerMs: uint.MaxValue));
+            curHopLimit: 255, routerLifetimeSec: ushort.MaxValue, reachableTimeMs: uint.MaxValue, retransTimerMs: uint
+                .MaxValue));
 
         await Assert.That(Convert.ToHexString(lowest)).IsEqualTo("86000000" + "00000000" + "00000000" + "00000000");
         await Assert.That(Convert.ToHexString(highest)).IsEqualTo("86000000" + "FF00FFFF" + "FFFFFFFF" + "FFFFFFFF");
@@ -136,7 +143,8 @@ internal sealed class IcmpV6RouterAdvertisementLayerTests
         await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(WireSizes.Ethernet + 4, 2)))
             .IsEqualTo((ushort)(16 + _PrefixOption.Length));
         await Assert.That(Convert.ToHexString(frame.AsSpan(_IcmpOffset + 4, 4))).IsEqualTo("40000708");
-        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset)).IsEqualTo((ushort)0);
+        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset))
+            .IsEqualTo((ushort)0);
     }
 
     /// <summary>A pinned checksum is written verbatim under IPv6 instead of the computed value.</summary>

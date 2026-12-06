@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Style;
 
@@ -27,7 +28,8 @@ public sealed class StyleSharedTests : JourneyTest
         "yellowgreen",
     ];
 
-    /// <summary>The literals of a sheet outside comments, token blocks, font faces, media conditions, and var(...).</summary>
+    /// <summary>The literals of a sheet outside comments, token blocks, font faces, media conditions, and
+    /// var(...).</summary>
     /// <param name="css">The sheet.</param>
     /// <returns>The literals found.</returns>
     internal static IReadOnlyList<string> Literals(string css)
@@ -102,7 +104,8 @@ public sealed class StyleOptionalTests : JourneyTest
         _ = await Page.GotoAsync(replaced.Root.AbsoluteUri);
         await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        // Without the base sheet the shell still works: the app menu opens, and Welcome leads to About through the rail. Without the
+        // Without the base sheet the shell still works: the app menu opens, and Welcome leads to About through the
+        // rail. Without the
         // sheet both app-menu buttons show (no band hides one), so the route names the rail's.
         await replaced.AcceptLicensesAsync();
         await OpenInteractiveAsync(Page, replaced.Root.AbsoluteUri);
@@ -145,7 +148,8 @@ public sealed class FontsIconsTests : JourneyTest
         _ = await Page.EvaluateAsync("() => document.fonts.ready");
         bool fontLoaded = await Page.EvaluateAsync<bool>("() => document.fonts.check('1rem \"JetBrains Mono\"')");
 
-        // The platform font of the counter heading is the bundled face (CDP: DOM before CSS, Chromium refuses the reverse).
+        // The platform font of the counter heading is the bundled face (CDP: DOM before CSS, Chromium refuses the
+        // reverse).
         ICDPSession cdp = await Context.NewCDPSessionAsync(Page);
         _ = await cdp.SendAsync("DOM.enable");
         _ = await cdp.SendAsync("CSS.enable");

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>One plugin per name: host fit first, a built-in beats a file, the highest semantic version wins, ties keep the first.</summary>
+/// <summary>One plugin per name: host fit first, a built-in beats a file, the highest semantic version wins, ties keep
+/// the first.</summary>
 [ClassDataSource<KindContracts>(Shared = SharedType.PerTestSession)]
 [Category("Slow")] // Slow by design: every test compiles several plugin assemblies (Roslyn).
 internal sealed class PluginNameUniqueTests(KindContracts contracts)
@@ -24,7 +26,8 @@ internal sealed class PluginNameUniqueTests(KindContracts contracts)
     private static (string Name, byte[] Content)[] _Licenses(string pluginName, string version)
     {
         using MemoryStream stream = new();
-        new LicenseInventory([new LicenseEntry(LicenseEntryKind.Plugin, pluginName, version, "MIT", "Copyright (c) " + pluginName, "Text.", null, null)])
+        new LicenseInventory([new LicenseEntry(LicenseEntryKind.Plugin, pluginName, version, "MIT", "Copyright (c) " + pluginName, "Text.",
+            null, null)])
             .Write(stream);
         return [(LicenseInventory.ResourceName, stream.ToArray())];
     }
@@ -40,17 +43,21 @@ internal sealed class PluginNameUniqueTests(KindContracts contracts)
         string v21 = VersionedPlugins.Write(folder, "Test.Healthy", "2.1.0", requiresMinimum: "3.0.0");
         string clash = VersionedPlugins.Write(folder, "Test.Selection.BuiltIn", "9.0.0", fileName: "builtin-clash");
 
-        PluginLoadReport report = await harness.LoadAsync([folder], [typeof(SelectionBuiltInPlugin)], [KindContracts.SampleKind()],
+        PluginLoadReport report = await harness.LoadAsync([folder], [typeof(SelectionBuiltInPlugin)], [KindContracts
+            .SampleKind()],
             "Sample Application", _V("2.5.0"));
-        PluginRecord Row(string path) => report.Plugins.Single(record => string.Equals(record.Identity.Path, path, StringComparison.OrdinalIgnoreCase));
+        PluginRecord Row(string path) => report.Plugins.Single(record => string.Equals(record.Identity.Path, path,
+            StringComparison.OrdinalIgnoreCase));
 
         await Assert.That(Row(v20).State).IsEqualTo(PluginState.Loaded);
         await Assert.That(Row(v12).Reason).IsEqualTo("superseded by Test.Healthy 2.0.0 at " + Row(v20).Identity.Path);
         await Assert.That(Row(v110).Reason).IsEqualTo("superseded by Test.Healthy 2.0.0 at " + Row(v20).Identity.Path);
         await Assert.That(Row(v21).Reason).IsEqualTo("needs Sample Application 3.0.0 or newer, this is 2.5.0");
         await Assert.That(Row(clash).Reason).IsEqualTo("a built-in plugin has this name");
-        await Assert.That(new[] { Row(v12), Row(v110), Row(v21), Row(clash) }.All(static record => record.State == PluginState.Skipped)).IsTrue();
-        await Assert.That(report.Plugins.Single(static record => record.Identity.BuiltIn).State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(new[] { Row(v12), Row(v110), Row(v21), Row(clash) }.All(static record => record.State
+            == PluginState.Skipped)).IsTrue();
+        await Assert.That(report.Plugins.Single(static record => record.Identity.BuiltIn).State).IsEqualTo(PluginState
+            .Loaded);
     }
 
     [Test, Property("Card", "TEST-PLUGIN-NAME-UNIQUE-ORDER")]
@@ -68,7 +75,8 @@ internal sealed class PluginNameUniqueTests(KindContracts contracts)
         string b = VersionedPlugins.Write(folder, "Test.Order.Tie", "3.0.0+other", fileName: "b");
 
         PluginScan scan = harness.Scan([folder], [KindContracts.SampleKind()]);
-        ScannedPlugin Row(string path) => scan.Plugins.Single(row => string.Equals(row.Path, path, StringComparison.OrdinalIgnoreCase));
+        ScannedPlugin Row(string path) => scan.Plugins.Single(row => string.Equals(row.Path, path, StringComparison
+            .OrdinalIgnoreCase));
 
         await Assert.That(scan.Admitted.Select(static row => row.Path)).IsEquivalentTo([num110, pre, beta11, a]);
         await Assert.That(Row(num19).Reason).IsEqualTo("superseded by Test.Order.Num 1.10.0 at " + num110);
@@ -98,7 +106,8 @@ internal sealed class PluginNameUniqueTests(KindContracts contracts)
         PluginScan scan = harness.Scan([folder], [KindContracts.SampleKind()]);
 
         string[] paths = [.. scan.Plugins.Select(static row => row.Path)];
-        await Assert.That(paths).IsEquivalentTo(paths.Order(StringComparer.Ordinal).ToArray(), CollectionOrdering.Matching);
+        await Assert.That(paths).IsEquivalentTo(paths.Order(StringComparer.Ordinal).ToArray(), CollectionOrdering
+            .Matching);
         await Assert.That(scan.Admitted.Count()).IsEqualTo(4);
         await Assert.That(scan.Admitted.Select(static row => row.Identity!.Name + " " + row.Identity.Version))
             .IsEquivalentTo(["Test.Count.One 1.0.0", "Test.Count.Two 1.1.0", "Test.Count.Five 1.4.0", "test.case 2.0.0"]);
@@ -119,14 +128,16 @@ internal sealed class PluginNameUniqueTests(KindContracts contracts)
         string same = VersionedPlugins.Write(folder, "Test.Selection.BuiltIn", "99.0.0", fileName: "same-case");
         string upper = VersionedPlugins.Write(folder, "TEST.SELECTION.BUILTIN", "99.0.0", fileName: "upper-case");
 
-        PluginLoadReport report = await harness.LoadAsync([folder], [typeof(SelectionBuiltInPlugin)], [KindContracts.SampleKind()]);
+        PluginLoadReport report = await harness.LoadAsync([folder], [typeof(SelectionBuiltInPlugin)], [KindContracts
+            .SampleKind()]);
 
         PluginRecord builtIn = report.Plugins.Single(static record => record.Identity.BuiltIn);
         await Assert.That(builtIn.State).IsEqualTo(PluginState.Loaded);
         await Assert.That(builtIn.Instance).IsTypeOf<SelectionBuiltInPlugin>();
         foreach (string path in new[] { same, upper })
         {
-            PluginRecord file = report.Plugins.Single(record => string.Equals(record.Identity.Path, path, StringComparison.OrdinalIgnoreCase));
+            PluginRecord file = report.Plugins.Single(record => string.Equals(record.Identity.Path, path,
+                StringComparison.OrdinalIgnoreCase));
             await Assert.That(file.State).IsEqualTo(PluginState.Skipped);
             await Assert.That(file.Reason).IsEqualTo("a built-in plugin has this name");
             await Assert.That(file.Contributions).IsEmpty();

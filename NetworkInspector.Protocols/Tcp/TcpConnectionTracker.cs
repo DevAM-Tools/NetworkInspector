@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -65,15 +66,21 @@ internal sealed partial class TcpConnectionTracker
     #region Connection table
 
     /// <summary>
-    /// Gets or creates the connection state for the given key. A SYN that cannot belong to the connection recorded for the
-    /// key starts a new connection on the same address/port pair: this is how port reuse is recognized. The old state is
-    /// dropped, the stream index advances, and <paramref name="reusedPorts"/> tells the caller to flag the segment and to drop
+    /// Gets or creates the connection state for the given key. A SYN that cannot belong to the connection recorded for
+    /// the
+    /// key starts a new connection on the same address/port pair: this is how port reuse is recognized. The old state
+    /// is
+    /// dropped, the stream index advances, and <paramref name="reusedPorts"/> tells the caller to flag the segment and
+    /// to drop
     /// the reassembly stream of the old connection.
     /// </summary>
     /// <remarks>
-    /// A SYN or SYN-ACK starts a new connection when its sender already used a different initial sequence number on this
-    /// pair, or when the recorded connection has already seen a FIN or RST (a finished connection cannot be continued by a
-    /// SYN, and a retransmitted SYN with the same number before any close stays in the old connection). A replacement reuses
+    /// A SYN or SYN-ACK starts a new connection when its sender already used a different initial sequence number on
+    /// this
+    /// pair, or when the recorded connection has already seen a FIN or RST (a finished connection cannot be continued
+    /// by a
+    /// SYN, and a retransmitted SYN with the same number before any close stays in the old connection). A replacement
+    /// reuses
     /// the dictionary slot, so it does not consume a table slot and is also allowed when the table is full.
     /// </remarks>
     /// <param name="key">Normalized connection key of the segment.</param>
@@ -86,7 +93,8 @@ internal sealed partial class TcpConnectionTracker
     /// <param name="flags">TCP flags byte of the segment.</param>
     /// <param name="seqNum">Sequence number of the segment (the ISN when it is a SYN).</param>
     /// <param name="state">The connection state on success; <see langword="null"/> when the limit is reached.</param>
-    /// <param name="reusedPorts"><see langword="true"/> when the segment started a new connection on a known pair.</param>
+    /// <param name="reusedPorts"><see langword="true"/> when the segment started a new connection on a known
+    /// pair.</param>
     /// <returns><see langword="true"/> when a state is available.</returns>
     internal bool TryGetOrCreate(
         in TcpConnectionKey key,
@@ -160,7 +168,8 @@ internal sealed partial class TcpConnectionTracker
                     _CacheValues[0] = hitValue;
                 }
 
-                state = _CacheValues[0]!; // Invariant: slots 0.._CacheCount-1 hold a state, and a hit is inside that range.
+                state = _CacheValues[
+                    0]!; // Invariant: slots 0.._CacheCount-1 hold a state, and a hit is inside that range.
                 return true;
             }
         }
@@ -200,9 +209,12 @@ internal sealed partial class TcpConnectionTracker
     }
 
     /// <summary>
-    /// Points the cache slot that holds <paramref name="key"/> at a new state. The slot is found by key because the lookup
-    /// that preceded the replacement already moved the entry to slot 0, but the search keeps the method correct on its own.
-    /// A stale cache entry would resurrect the dropped connection on the next packet, which is why this must not be skipped.
+    /// Points the cache slot that holds <paramref name="key"/> at a new state. The slot is found by key because the
+    /// lookup
+    /// that preceded the replacement already moved the entry to slot 0, but the search keeps the method correct on its
+    /// own.
+    /// A stale cache entry would resurrect the dropped connection on the next packet, which is why this must not be
+    /// skipped.
     /// </summary>
     private void _ReplaceCache(in TcpConnectionKey key, TcpConnectionState state)
     {

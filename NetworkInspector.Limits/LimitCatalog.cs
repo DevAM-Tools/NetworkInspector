@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits;
 
 /// <summary>
-/// Checks a list of <see cref="LimitDefinition"/> objects as a whole: what no single definition can see about its siblings.
+/// Checks a list of <see cref="LimitDefinition"/> objects as a whole: what no single definition can see about its
+/// siblings.
 /// Stateless and thread-safe.
 /// </summary>
 /// <remarks>
-/// Call it from one test per project that owns limits, with the list the project publishes (its catalog class), so a copy-paste
+/// Call it from one test per project that owns limits, with the list the project publishes (its catalog class), so a
+/// copy-paste
 /// of a key fails the test and not a customer's machine.
 /// </remarks>
 /// <seealso cref="LimitCatalogProblem"/>
@@ -20,9 +23,11 @@ public static class LimitCatalog
     /// <param name="definitions">The definitions of one catalog; may be empty.</param>
     /// <returns>One problem per duplicated key; empty when the catalog is sound.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="definitions"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">An element of <paramref name="definitions"/> is <see langword="null"/>; the message names its index.</exception>
+    /// <exception cref="ArgumentException">An element of <paramref name="definitions"/> is <see langword="null"/>; the
+    /// message names its index.</exception>
     /// <remarks>
-    /// Cost: one pass over the list, linear in its size; a test-time tool, not a hot path. Keys compare case-sensitively, like
+    /// Cost: one pass over the list, linear in its size; a test-time tool, not a hot path. Keys compare
+    /// case-sensitively, like
     /// the key grammar (<c>maxItems</c> and <c>maxitems</c> are two keys).
     /// </remarks>
     public static IReadOnlyList<LimitCatalogProblem> Check(IReadOnlyList<LimitDefinition> definitions)
@@ -37,7 +42,8 @@ public static class LimitCatalog
             LimitDefinition? definition = definitions[index];
             if (definition is null)
             {
-                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The definition at index {index} is null."), nameof(definitions));
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The definition at index {index} is null."), nameof(
+                    definitions));
             }
 
             counts.TryGetValue(definition.Key, out int seen);

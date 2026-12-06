@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Hands the export-mix frames to the PCAPNG exporter without parsing — the frame-exporter reference (no parse work at all).
+/// Hands the export-mix frames to the PCAPNG exporter without parsing — the frame-exporter reference (no parse work at
+/// all).
 /// <para>
 /// <b>Hot path:</b> <see cref="Exporters.Pcapng.PcapngExporter"/> block writing into the reused stream.
 /// </para>

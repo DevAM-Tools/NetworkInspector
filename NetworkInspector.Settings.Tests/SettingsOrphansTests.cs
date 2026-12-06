@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
@@ -91,7 +92,8 @@ internal sealed class SettingsOrphansTests
         using SettingsTempFolder folder = new();
         string deep = new string('[', 70) + "1" + new string(']', 70);
         folder.Write("features.json", "{\"plugin.key\":" + deep + "}");
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(80) });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth =
+            LimitValue.Of(80) });
         await Assert.That(manager.Load()).IsEmpty();
         JsonElement stored = manager.Orphans.Single().Value;
         await Assert.That(stored.GetRawText()).IsEqualTo(deep);

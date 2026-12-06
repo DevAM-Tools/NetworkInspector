@@ -1,12 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The details panel component: its required parameters, the closed and the open form with the stored share, the maximized
-/// form with Restore, the window's open state, open, close, and toggle with their events, the resize call of the module (refused and
+/// <summary>The details panel component: its required parameters, the closed and the open form with the stored share,
+/// the maximized
+/// form with Restore, the window's open state, open, close, and toggle with their events, the resize call of the module
+/// (refused and
 /// stored), and dispose.</summary>
-/// <remarks>Renders with the static HTML renderer against the sample composed in process once for the class, with accepted licenses
-/// (the resize command needs them). Host effect: Contained; the share of the page <c>commands</c> is written to the sample's own
+/// <remarks>Renders with the static HTML renderer against the sample composed in process once for the class, with
+/// accepted licenses
+/// (the resize command needs them). Host effect: Contained; the share of the page <c>commands</c> is written to the
+/// sample's own
 /// settings folder, and no other test of the class reads that page's share.</remarks>
 [Category("Slow")] // Slow by design: composes the sample in process once for the class and accepts its licenses.
 public sealed class DetailsPanelCodeTests
@@ -46,7 +51,8 @@ public sealed class DetailsPanelCodeTests
     [Arguments(nameof(DetailsPanel<string>.Details))]
     [Arguments(nameof(DetailsPanel<string>.DetailsTitle))]
     public async Task AMissingRequiredParameterIsRefused(string missing) =>
-        await Assert.That(async () => await Rendered.StartAsync(new Options { Leave = missing })).Throws<ArgumentNullException>();
+        await Assert.That(async () => await Rendered.StartAsync(new Options { Leave = missing }))
+            .Throws<ArgumentNullException>();
 
     [Test]
     public async Task AnEmptyPageIdIsRefused() =>
@@ -110,7 +116,8 @@ public sealed class DetailsPanelCodeTests
     [Test]
     public async Task MaximizedInTheWindowRendersTheRootMarkAndRestoreAlsoAfterAClose()
     {
-        await using Rendered open = await Rendered.StartAsync(new Options { Selected = "seven", OpenBefore = true, MaximizedBefore = true });
+        await using Rendered open = await Rendered.StartAsync(new Options { Selected = "seven", OpenBefore = true,
+            MaximizedBefore = true });
         await using Rendered closed = await Rendered.StartAsync(new Options { Selected = "seven", MaximizedBefore = true });
         string openHtml = await open.HtmlAsync();
         string closedHtml = await closed.HtmlAsync();
@@ -216,7 +223,8 @@ public sealed class DetailsPanelCodeTests
     public async Task ResizeIgnoresAnInvalidShareAndStoresAValidOneForEveryWindow()
     {
         const string Page = "commands";
-        await using Rendered rendered = await Rendered.StartAsync(new Options { Page = Page, Selected = "seven", OpenBefore = true });
+        await using Rendered rendered = await Rendered.StartAsync(new Options { Page = Page, Selected = "seven", OpenBefore =
+            true });
         CoreComposition composition = _Sample!.Composition; // Non-null: the class start ran before every test.
 
         foreach (double invalid in new[] { double.NaN, double.PositiveInfinity, 0.1499, 0.8501 })
@@ -307,7 +315,8 @@ public sealed class DetailsPanelCodeTests
         /// <summary>The rendered panel.</summary>
         public DetailsPanel<string> Panel => _Panel!; // Non-null: StartAsync rendered.
 
-        /// <summary>Renders a panel with a list placeholder, the details <c>details of {entry}</c>, and the title <c>Entry {entry}</c>.</summary>
+        /// <summary>Renders a panel with a list placeholder, the details <c>details of {entry}</c>, and the title
+        /// <c>Entry {entry}</c>.</summary>
         /// <param name="options">The parameters.</param>
         /// <returns>The rendered panel; disposes itself when the render throws.</returns>
         public static async Task<Rendered> StartAsync(Options options)
@@ -331,7 +340,8 @@ public sealed class DetailsPanelCodeTests
                     [nameof(Host.Changed)] = (Action<bool>)rendered.Changes.Add,
                     [nameof(Host.Capture)] = (Action<DetailsPanel<string>>)(panel => rendered._Panel = panel),
                 });
-                rendered._Root = await rendered._Renderer.Dispatcher.InvokeAsync(() => rendered._Renderer.RenderComponentAsync<Host>(parameters));
+                rendered._Root = await rendered._Renderer.Dispatcher.InvokeAsync(() => rendered._Renderer
+                    .RenderComponentAsync<Host>(parameters));
                 return rendered;
             }
             catch (Exception)
@@ -348,7 +358,8 @@ public sealed class DetailsPanelCodeTests
         /// <summary>Runs a call on the panel on the renderer's dispatcher, as the circuit would.</summary>
         /// <param name="call">The call.</param>
         /// <returns>A task.</returns>
-        public Task RunAsync(Func<DetailsPanel<string>, Task> call) => _Renderer.Dispatcher.InvokeAsync(() => call(Panel));
+        public Task RunAsync(Func<DetailsPanel<string>, Task> call) => _Renderer.Dispatcher.InvokeAsync(() => call(
+            Panel));
 
         /// <inheritdoc/>
         public async ValueTask DisposeAsync()
@@ -358,7 +369,8 @@ public sealed class DetailsPanelCodeTests
         }
     }
 
-    /// <summary>The host of one panel: passes the parameters (leaving one out on request) and captures the panel.</summary>
+    /// <summary>The host of one panel: passes the parameters (leaving one out on request) and captures the
+    /// panel.</summary>
     private sealed class Host : ComponentBase
     {
         /// <summary>The parameters.</summary>
@@ -385,22 +397,29 @@ public sealed class DetailsPanelCodeTests
             };
             Func<string, string> title = static entry => Invariant($"Entry {entry}");
             builder.OpenComponent<DetailsPanel<string>>(0);
-            builder.AddComponentParameter(1, nameof(DetailsPanel<string>.PageId), _Unless(nameof(DetailsPanel<string>.PageId), Options.Page));
-            builder.AddComponentParameter(2, nameof(DetailsPanel<string>.List), _Unless(nameof(DetailsPanel<string>.List), list));
-            builder.AddComponentParameter(3, nameof(DetailsPanel<string>.Details), _Unless(nameof(DetailsPanel<string>.Details), details));
-            builder.AddComponentParameter(4, nameof(DetailsPanel<string>.DetailsTitle), _Unless(nameof(DetailsPanel<string>.DetailsTitle), title));
+            builder.AddComponentParameter(1, nameof(DetailsPanel<string>.PageId), _Unless(nameof(DetailsPanel<string>
+                .PageId), Options.Page));
+            builder.AddComponentParameter(2, nameof(DetailsPanel<string>.List), _Unless(nameof(DetailsPanel<string>
+                .List), list));
+            builder.AddComponentParameter(3, nameof(DetailsPanel<string>.Details), _Unless(nameof(DetailsPanel<string>
+                .Details), details));
+            builder.AddComponentParameter(4, nameof(DetailsPanel<string>.DetailsTitle), _Unless(nameof(
+                DetailsPanel<string>.DetailsTitle), title));
             builder.AddComponentParameter(5, nameof(DetailsPanel<string>.Selected), Options.Selected);
             builder.AddComponentParameter(6, nameof(DetailsPanel<string>.Gone), Options.Gone);
-            builder.AddComponentParameter(7, nameof(DetailsPanel<string>.OpenChanged), EventCallback.Factory.Create<bool>(this, open => Changed?.Invoke(open)));
+            builder.AddComponentParameter(7, nameof(DetailsPanel<string>.OpenChanged), EventCallback.Factory
+                .Create<bool>(this, open => Changed?.Invoke(open)));
             builder.AddComponentReferenceCapture(8, panel => Capture?.Invoke((DetailsPanel<string>)panel));
             builder.CloseComponent();
         }
 
-        /// <summary>The value of a required parameter, or null when the options leave it out (as a page that forgot it).</summary>
+        /// <summary>The value of a required parameter, or null when the options leave it out (as a page that forgot
+        /// it).</summary>
         /// <param name="name">The parameter name.</param>
         /// <param name="value">The value.</param>
         /// <returns>The value or null.</returns>
-        private object? _Unless(string name, object value) => string.Equals(Options.Leave, name, StringComparison.Ordinal)
+        private object? _Unless(string name, object value) => string.Equals(Options.Leave, name, StringComparison
+            .Ordinal)
             ? null
             : value;
     }
@@ -420,7 +439,8 @@ public sealed class DetailsPanelCodeTests
             throw new InvalidOperationException("No interop expected.");
 
         /// <inheritdoc/>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
             throw new InvalidOperationException("No interop expected.");
     }
 

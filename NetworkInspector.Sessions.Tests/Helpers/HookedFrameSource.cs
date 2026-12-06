@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests.Helpers;
 
 /// <summary>
 /// Random-access source whose <see cref="UiName"/> getter and <see cref="Start"/> run test callbacks on the calling
-/// thread. The session reads the name while it registers the source, listener-style registrations read it while they are
-/// half done, and the source thread calls <see cref="Start"/> first. A test uses the callbacks as a deterministic seam: it
+/// thread. The session reads the name while it registers the source, listener-style registrations read it while they
+/// are
+/// half done, and the source thread calls <see cref="Start"/> first. A test uses the callbacks as a deterministic seam:
+/// it
 /// triggers another session call (TryStart, Shutdown, TryUnsubscribe) at that exact point, without sleeps.
 /// </summary>
 internal sealed class HookedFrameSource : IRandomAccessFrameSource
@@ -15,10 +18,12 @@ internal sealed class HookedFrameSource : IRandomAccessFrameSource
 
     internal HookedFrameSource(TestFrameSource inner) => _Inner = inner;
 
-    /// <summary>Called with the 1-based count of <see cref="UiName"/> reads, on the reading thread. Set before use.</summary>
+    /// <summary>Called with the 1-based count of <see cref="UiName"/> reads, on the reading thread. Set before
+    /// use.</summary>
     internal Action<int>? OnNameRead { get; set; }
 
-    /// <summary>Called on the source thread inside <see cref="Start"/>, after the inner source started. Set before use.</summary>
+    /// <summary>Called on the source thread inside <see cref="Start"/>, after the inner source started. Set before
+    /// use.</summary>
     internal Action? OnStart { get; set; }
 
     internal Action? OnRead { get; init; }

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
 /// <summary>
-/// The <c>Get*</c> list members hand out views of the session's copy-on-write snapshot arrays. A view must not expose the
+/// The <c>Get*</c> list members hand out views of the session's copy-on-write snapshot arrays. A view must not expose
+/// the
 /// array itself (a cast to <c>T[]</c> would let a caller overwrite what every other reader sees), and an unchanged
 /// snapshot must give the same view back without a new allocation per call.
 /// </summary>

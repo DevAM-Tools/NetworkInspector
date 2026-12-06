@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -43,7 +44,8 @@ public sealed record BuildCallbackWarning(
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Gives the compact "[Severity] message" form used for diagnostics output instead of the compiler-generated record text,
+    /// Gives the compact "[Severity] message" form used for diagnostics output instead of the compiler-generated record
+    /// text,
     /// which would print every member, including the callback count.
     /// </remarks>
     public override string ToString() => Invariant($"[{Severity}] {Message}");

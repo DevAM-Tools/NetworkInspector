@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
 /// <summary>
-/// A classic CAN frame (EDL clear) must come out as the same SocketCAN bytes whichever BLF object type carried it: Type 1,
+/// A classic CAN frame (EDL clear) must come out as the same SocketCAN bytes whichever BLF object type carried it: Type
+/// 1,
 /// Type 100 (CAN FD message) or Type 101 (CAN FD message 64). Also the "set on success" contract of the AppText parser.
 /// </summary>
 internal sealed class BlfClassicFrameConsistencyTests
@@ -74,7 +76,8 @@ internal sealed class BlfClassicFrameConsistencyTests
     [Arguments(8, 8, 0)]
     [Arguments(9, 8, 9)]
     [Arguments(15, 8, 15)]
-    public async Task ClassicDataFrameInType100KeepsDlcAbove8InByte7LikeType1(int dlc, int expectedLen, int expectedLen8Dlc)
+    public async Task ClassicDataFrameInType100KeepsDlcAbove8InByte7LikeType1(int dlc, int expectedLen,
+        int expectedLen8Dlc)
     {
         bool type1 = CanParser.TryParseCanMessage(_Type1(0, (byte)dlc, 0x80000123), out byte[] expected, out _);
         bool type100 = CanParser.TryParseCanFdMessage(
@@ -104,10 +107,12 @@ internal sealed class BlfClassicFrameConsistencyTests
     [Test]
     [Arguments(6, 6, 0)]
     [Arguments(11, 8, 11)]
-    public async Task ClassicDataFrameInType101KeepsDlcAbove8InByte7LikeType1(int dlc, int expectedLen, int expectedLen8Dlc)
+    public async Task ClassicDataFrameInType101KeepsDlcAbove8InByte7LikeType1(int dlc, int expectedLen,
+        int expectedLen8Dlc)
     {
         bool type1 = CanParser.TryParseCanMessage(_Type1(0, (byte)dlc, 0x123), out byte[] expected, out _);
-        bool type101 = CanParser.TryParseCanFdMessage64(_Type101(0, (byte)dlc, 0x123, expectedLen), out byte[] actual, out _);
+        bool type101 = CanParser.TryParseCanFdMessage64(_Type101(0, (byte)dlc, 0x123, expectedLen), out byte[] actual,
+            out _);
 
         await Assert.That(type1).IsTrue();
         await Assert.That(type101).IsTrue();

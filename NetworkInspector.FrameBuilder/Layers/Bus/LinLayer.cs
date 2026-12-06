@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -56,7 +57,8 @@ public readonly struct LinLayer : IFixPhaseParticipant, IStatelessLayer, IRootLa
     /// <summary>Error-flags byte written verbatim into byte 7.</summary>
     private readonly byte _ErrorFlags;
 
-    /// <summary>Number of real data bytes, 0..<see cref="MaxDataLength"/>; the stored bytes beyond it are zero.</summary>
+    /// <summary>Number of real data bytes, 0..<see cref="MaxDataLength"/>; the stored bytes beyond it are
+    /// zero.</summary>
     private readonly int _DataLen;
 
     // Perf: up to 8 data bytes stored inline (LIN specification limit), so the layer owns no heap buffer.
@@ -180,7 +182,8 @@ public readonly struct LinLayer : IFixPhaseParticipant, IStatelessLayer, IRootLa
     }
 
     /// <summary>Writes the first <see cref="_DataLen"/> stored data bytes into <paramref name="data"/>.</summary>
-    /// <param name="data">Data area of the header, at least <see cref="_DataLen"/> bytes long; bytes beyond it are left as they are.</param>
+    /// <param name="data">Data area of the header, at least <see cref="_DataLen"/> bytes long; bytes beyond it are left
+    /// as they are.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _WriteData(scoped Span<byte> data)
     {
@@ -238,7 +241,8 @@ public readonly struct LinLayer : IFixPhaseParticipant, IStatelessLayer, IRootLa
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -246,7 +250,8 @@ public readonly struct LinLayer : IFixPhaseParticipant, IStatelessLayer, IRootLa
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed: the entire frame is written in WriteHeader.
     }

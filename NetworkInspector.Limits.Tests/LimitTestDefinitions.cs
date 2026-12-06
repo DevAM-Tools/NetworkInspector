@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Tests;
 
-/// <summary>Builds valid limit definitions for the limit tests; a test overrides only the argument it is about.</summary>
+/// <summary>Builds valid limit definitions for the limit tests; a test overrides only the argument it is
+/// about.</summary>
 internal static class LimitTestDefinitions
 {
     #region Texts
@@ -33,7 +35,8 @@ internal static class LimitTestDefinitions
     /// <returns>The definition.</returns>
     internal static LimitDefinition Bytes(string key = "demo.maxSize", long minimum = 1024, long maximum = 1L << 40,
         long? defaultValue = null, LimitTexts? texts = null, bool allowOff = true, bool readOnly = false) =>
-        new(key, LimitUnits.Bytes, defaultValue ?? (128L << 20), minimum, maximum, texts ?? Texts(), allowOff, readOnly);
+        new(key, LimitUnits.Bytes, defaultValue ?? (128L << 20), minimum, maximum, texts ?? Texts(), allowOff,
+            readOnly);
 
     /// <summary>A duration limit from 1 ms to <paramref name="maximum"/> with the default 30 s.</summary>
     /// <param name="key">The key.</param>

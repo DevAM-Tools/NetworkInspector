@@ -1,11 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.DuckDb;
 
 /// <summary>
-/// The three export shapes of the DuckDB exporter, fed the way the parse pipeline feeds them: a tree-free parse with the
-/// exporter's own observer. Covers the file layout of each shape (the position column, the shape marker, the topology, the
-/// catalog of selected fields), the occurrence choice on the one packet that holds a field twice (IPv4 in IPv4), and the commit
+/// The three export shapes of the DuckDB exporter, fed the way the parse pipeline feeds them: a tree-free parse with
+/// the
+/// exporter's own observer. Covers the file layout of each shape (the position column, the shape marker, the topology,
+/// the
+/// catalog of selected fields), the occurrence choice on the one packet that holds a field twice (IPv4 in IPv4), and
+/// the commit
 /// rule at exporter level (filter-rejected, muted, mismatched, and unobserved packets).
 /// </summary>
 [Category("Slow")]
@@ -16,9 +20,11 @@ internal sealed class DuckDbExportShapeTests
     /// <summary>Builds a DuckDB exporter for the content.</summary>
     /// <param name="path">The target file.</param>
     /// <param name="content">What the export contains, including its shape.</param>
-    /// <param name="mode">The write mode; synchronous by default, so the file is complete when <c>OnFinish</c> returns.</param>
+    /// <param name="mode">The write mode; synchronous by default, so the file is complete when <c>OnFinish</c>
+    /// returns.</param>
     /// <returns>The exporter; the caller disposes it.</returns>
-    private static DuckDbExporter _Build(string path, ExportContent content, ExportWriteMode mode = ExportWriteMode.Synchronous) =>
+    private static DuckDbExporter _Build(string path, ExportContent content, ExportWriteMode mode = ExportWriteMode
+        .Synchronous) =>
         DuckDbExporter.CreateBuilder().ToFile(path).WithContent(content).WithWriteMode(mode).Build();
 
     /// <summary>Whether the database has a table of the name.</summary>
@@ -80,7 +86,8 @@ internal sealed class DuckDbExportShapeTests
         using DuckDBDataReader reader = command.ExecuteReader();
         while (reader.Read())
         {
-            // An IPv4 address is a UINTEGER: the address as a number, whose four bytes (most significant first) are the dotted form.
+            // An IPv4 address is a UINTEGER: the address as a number, whose four bytes (most significant first) are the
+            // dotted form.
             uint address = (uint)reader.GetValue(2);
             rows.Add(Invariant($"{reader.GetInt32(1)}={ReaderRules.IPv4Text(address)}"));
         }
@@ -93,7 +100,8 @@ internal sealed class DuckDbExportShapeTests
     #region Layout of the shapes
 
     /// <summary>
-    /// A selected-fields export fed without a field tree writes one occurrence-keyed table for every selected field (also one no
+    /// A selected-fields export fed without a field tree writes one occurrence-keyed table for every selected field
+    /// (also one no
     /// packet had), the shape marker and the field list in the export info, a full catalog, and no topology.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -102,7 +110,8 @@ internal sealed class DuckDbExportShapeTests
     {
         using TestDir dir = new("duckdb_shape_selected");
         string path = dir.FilePath("capture.duckdb");
-        ExportContent content = ExportContents.Selected(new FieldRequest("ip.src"), new FieldRequest("udp.dstport"), new FieldRequest("dns.qry.name"));
+        ExportContent content = ExportContents.Selected(new FieldRequest("ip.src"), new FieldRequest("udp.dstport"), new FieldRequest(
+            "dns.qry.name"));
 
         using (DuckDbExporter exporter = _Build(path, content))
         {
@@ -124,7 +133,8 @@ internal sealed class DuckDbExportShapeTests
         await Assert.That(_TableExists(connection, "topology")).IsFalse();
         await Assert.That(DuckDbReadBack.Scalar(connection, "SELECT COUNT(*) FROM packets")).IsEqualTo(3L);
 
-        // Every selected field has its table with the occurrence column, also the one no packet had; the catalog lists all three.
+        // Every selected field has its table with the occurrence column, also the one no packet had; the catalog lists
+        // all three.
         await Assert.That(_Columns(connection, Invariant($"field_{_FieldId("ip.src")}"))).IsEqualTo("packet_id,occurrence,value,custom_repr,custom_text");
         await Assert.That(DuckDbReadBack.Scalar(connection, Invariant($"SELECT COUNT(*) FROM field_{_FieldId("dns.qry.name")}"))).IsEqualTo(0L);
         await Assert.That(DuckDbReadBack.Scalar(connection, "SELECT COUNT(*) FROM catalog")).IsEqualTo(3L);
@@ -132,7 +142,8 @@ internal sealed class DuckDbExportShapeTests
     }
 
     /// <summary>
-    /// The all-fields shape writes a table with the occurrence column for every cataloged value field, marks the export as
+    /// The all-fields shape writes a table with the occurrence column for every cataloged value field, marks the export
+    /// as
     /// <c>all_fields</c>, and writes no topology.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -159,7 +170,8 @@ internal sealed class DuckDbExportShapeTests
     }
 
     /// <summary>
-    /// The hierarchy shape asks the pipeline for the field tree, keys the field tables by node id, writes the topology, and marks
+    /// The hierarchy shape asks the pipeline for the field tree, keys the field tables by node id, writes the topology,
+    /// and marks
     /// the export as <c>hierarchy</c>.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -192,7 +204,8 @@ internal sealed class DuckDbExportShapeTests
 
     #region Occurrences
 
-    /// <summary>The tunnel packet exports the occurrences of <c>ip.src</c> that the choice names: the first, the last, or both.</summary>
+    /// <summary>The tunnel packet exports the occurrences of <c>ip.src</c> that the choice names: the first, the last,
+    /// or both.</summary>
     /// <param name="choice">The occurrence choice of the field request.</param>
     /// <param name="expected">The expected rows of the form <c>occurrence=address</c>.</param>
     /// <returns>The task that completes when the assertion is done.</returns>
@@ -200,7 +213,8 @@ internal sealed class DuckDbExportShapeTests
     [Arguments(Occurrences.First, new[] { "0=10.0.0.1" })]
     [Arguments(Occurrences.Last, new[] { "0=192.168.0.1" })]
     [Arguments(Occurrences.All, new[] { "0=10.0.0.1", "1=192.168.0.1" })]
-    public async Task TheTunnelPacketExportsTheChosenOccurrencesOfTheSourceAddress(Occurrences choice, string[] expected)
+    public async Task TheTunnelPacketExportsTheChosenOccurrencesOfTheSourceAddress(Occurrences choice,
+        string[] expected)
     {
         using TestDir dir = new("duckdb_shape_occurrence");
         string path = dir.FilePath("capture.duckdb");
@@ -219,7 +233,8 @@ internal sealed class DuckDbExportShapeTests
     }
 
     /// <summary>
-    /// A packet that holds the field once gives one row in every occurrence mode, and a packet without the field gives none while
+    /// A packet that holds the field once gives one row in every occurrence mode, and a packet without the field gives
+    /// none while
     /// it is counted in the packets table.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -246,7 +261,8 @@ internal sealed class DuckDbExportShapeTests
     }
 
     /// <summary>
-    /// Ordinary tree packets that bypass the exporter's parse demand give the same <c>ip.src</c> rows and the same <c>udp.dstport</c>
+    /// Ordinary tree packets that bypass the exporter's parse demand give the same <c>ip.src</c> rows and the same
+    /// <c>udp.dstport</c>
     /// values as the tree-free feed.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -263,7 +279,8 @@ internal sealed class DuckDbExportShapeTests
             exporter.OnFinish();
         }
 
-        // The library user ignores the parse demand and passes ordinary tree packets: the exporter walks them through the
+        // The library user ignores the parse demand and passes ordinary tree packets: the exporter walks them through
+        // the
         // same collector rules.
         using (DuckDbExporter exporter = _Build(withTree.FilePath("b.duckdb"), content))
         {
@@ -291,7 +308,8 @@ internal sealed class DuckDbExportShapeTests
 
     #region Commit rule
 
-    /// <summary>A packet whose fields were staged but that the filter never offered leaves no rows, and the next packet is written normally.</summary>
+    /// <summary>A packet whose fields were staged but that the filter never offered leaves no rows, and the next packet
+    /// is written normally.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task APacketTheFilterRejectedLeavesNoRowsAndTheNextPacketIsUnaffected()
@@ -299,7 +317,8 @@ internal sealed class DuckDbExportShapeTests
         using TestDir dir = new("duckdb_shape_commit_reject");
         string path = dir.FilePath("capture.duckdb");
         ExportContent content = ExportContents.Selected(new FieldRequest("udp.dstport"));
-        List<Frame> frames = [ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1]];
+        List<Frame> frames = [ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[
+            1]];
 
         using (DuckDbExporter exporter = _Build(path, content))
         {
@@ -320,7 +339,8 @@ internal sealed class DuckDbExportShapeTests
         await Assert.That(DuckDbReadBack.Scalar(connection, Invariant($"SELECT COUNT(*) FROM field_{_FieldId("udp.dstport")}"))).IsEqualTo(2L);
     }
 
-    /// <summary>Fields staged for a packet that was never offered are discarded by <c>OnFinish</c>, and no database file is created.</summary>
+    /// <summary>Fields staged for a packet that was never offered are discarded by <c>OnFinish</c>, and no database
+    /// file is created.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task AStagingOpenAtTheEndOfTheExportIsDiscardedByOnFinish()
@@ -343,7 +363,8 @@ internal sealed class DuckDbExportShapeTests
     }
 
     /// <summary>
-    /// A packet whose observer was muted by a failure is skipped with a serialization error that says the fields were not received
+    /// A packet whose observer was muted by a failure is skipped with a serialization error that says the fields were
+    /// not received
     /// completely, nothing of it is written, and the other packets are.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -368,7 +389,8 @@ internal sealed class DuckDbExportShapeTests
             ParseOptions options = TreeFreeFeed.CreateOptions(ParseDemand.Fields(wrapped));
 
             // Packet ordinal 1 makes the wrapper throw: the parse mutes it and ends the packet incomplete.
-            _ = TreeFreeFeed.Run(exporter, [ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1]], in options);
+            _ = TreeFreeFeed.Run(exporter, [ShapeFrames.TunnelUdpCan()[1], ShapeFrames.TunnelUdpCan()[1], ShapeFrames
+                .TunnelUdpCan()[1]], in options);
             exporter.OnFinish();
 
             await Assert.That(exporter.PacketCount).IsEqualTo(2);
@@ -386,7 +408,8 @@ internal sealed class DuckDbExportShapeTests
     }
 
     /// <summary>
-    /// A packet parsed with neither the observer nor a field tree is skipped with a serialization error whose message names both
+    /// A packet parsed with neither the observer nor a field tree is skipped with a serialization error whose message
+    /// names both
     /// missing sources.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -414,7 +437,8 @@ internal sealed class DuckDbExportShapeTests
     }
 
     /// <summary>
-    /// The hierarchy shape cannot write a packet parsed without a field tree: it is skipped and counted, with the error kind and
+    /// The hierarchy shape cannot write a packet parsed without a field tree: it is skipped and counted, with the error
+    /// kind and
     /// message that all columnar exporters use, no exception reaches the caller, and no row of the packet is written.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -450,7 +474,8 @@ internal sealed class DuckDbExportShapeTests
         await Assert.That(DuckDbReadBack.Scalar(connection, "SELECT COUNT(*) FROM packets")).IsEqualTo(0L);
     }
 
-    /// <summary>Strict mode ends the export at a hierarchy packet without a field tree, without an event and without a row.</summary>
+    /// <summary>Strict mode ends the export at a hierarchy packet without a field tree, without an event and without a
+    /// row.</summary>
     /// <returns>The task that completes when the assertions are done.</returns>
     [Test]
     public async Task AHierarchyPacketWithoutAFieldTreeEndsAStrictExport()
@@ -472,7 +497,8 @@ internal sealed class DuckDbExportShapeTests
     }
 
     /// <summary>
-    /// A packet offered while the staged fields belong to another packet is skipped with an error that names the staged packet, so
+    /// A packet offered while the staged fields belong to another packet is skipped with an error that names the staged
+    /// packet, so
     /// it is never written with the fields of the other one.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -489,7 +515,8 @@ internal sealed class DuckDbExportShapeTests
             ParseOptions withObserver = TreeFreeFeed.CreateOptions(exporter.ParseDemand);
             ParseOptions withoutObserver = new(FieldTreeMode.Skip);
 
-            // Packet A is parsed with the observer and not offered; packet B is parsed without it and offered: the staging
+            // Packet A is parsed with the observer and not offered; packet B is parsed without it and offered: the
+            // staging
             // belongs to A, so B must not be written with A's fields.
             Packet staged = TestHarness.ParseFrame(ShapeFrames.TunnelUdpCan()[1], in withObserver);
             Packet offered = TestHarness.ParseFrame(ShapeFrames.TunnelUdpCan()[1], in withoutObserver);
@@ -499,12 +526,14 @@ internal sealed class DuckDbExportShapeTests
             await Assert.That(accepted).IsTrue(); // tolerant mode: the packet is skipped and the export goes on
             await Assert.That(exporter.PacketCount).IsEqualTo(0);
             await Assert.That(errors.Count).IsEqualTo(1);
-            await Assert.That(errors[0].Message).Contains("while fields of packet " + staged.Id.Value.ToString(CultureInfo.InvariantCulture) + " are staged");
+            await Assert.That(errors[0].Message).Contains("while fields of packet " + staged.Id.Value.ToString(CultureInfo.InvariantCulture)
+                + " are staged");
         }
     }
 
     /// <summary>
-    /// A packet from a different stack than the one the field selection was resolved against is refused with a stack mismatch
+    /// A packet from a different stack than the one the field selection was resolved against is refused with a stack
+    /// mismatch
     /// error before any file is created.
     /// </summary>
     /// <returns>The task that completes when the assertions are done.</returns>
@@ -520,7 +549,8 @@ internal sealed class DuckDbExportShapeTests
         builder.RegisterStandardProtocols();
         using Stack otherStack = builder.Build();
         if (!FieldSelection.TryCreate(
-            otherStack, [new FieldRequest("udp.dstport")], Occurrences.All, out FieldSelection? selection, out FieldSelectionError error))
+            otherStack, [new FieldRequest("udp.dstport")], Occurrences.All, out FieldSelection? selection,
+                out FieldSelectionError error))
         {
             throw new InvalidOperationException(error.Message);
         }
@@ -542,9 +572,11 @@ internal sealed class DuckDbExportShapeTests
 
     #region Observer that fails once
 
-    /// <summary>Delegates to the exporter's observer and throws at the first field of one packet, which mutes it for that packet.</summary>
+    /// <summary>Delegates to the exporter's observer and throws at the first field of one packet, which mutes it for
+    /// that packet.</summary>
     /// <param name="inner">The exporter's observer that receives every call that does not fail.</param>
-    /// <param name="packetOrdinal">The zero-based position of the packet, counted from the first <c>BeginPacket</c>, whose first field fails.</param>
+    /// <param name="packetOrdinal">The zero-based position of the packet, counted from the first <c>BeginPacket</c>,
+    /// whose first field fails.</param>
     private sealed class FailingOnceObserver(IFieldObserver inner, int packetOrdinal) : IFieldObserver
     {
         /// <summary>The position of the current packet; -1 before the first packet begins.</summary>
@@ -563,9 +595,11 @@ internal sealed class DuckDbExportShapeTests
             inner.BeginPacket(id, timestamp);
         }
 
-        /// <summary>Throws at the first field of the packet at the failing position and forwards every other field.</summary>
+        /// <summary>Throws at the first field of the packet at the failing position and forwards every other
+        /// field.</summary>
         /// <param name="visit">The visited field.</param>
-        /// <exception cref="InvalidOperationException">The field is the first one of the packet at the failing position.</exception>
+        /// <exception cref="InvalidOperationException">The field is the first one of the packet at the failing
+        /// position.</exception>
         public void OnField(in FieldVisit visit)
         {
             if (_Ordinal == packetOrdinal && !_Thrown)

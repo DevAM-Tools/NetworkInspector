@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -42,7 +43,8 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
 {
     #region Configuration and state
 
-    /// <summary>The unique frame identifier; read through <see cref="Id"/> and compared by <see cref="Equals(Frame)"/>.</summary>
+    /// <summary>The unique frame identifier; read through <see cref="Id"/> and compared by
+    /// <see cref="Equals(Frame)"/>.</summary>
     private readonly FrameId _Id;
 
     /// <summary>The capture timestamp; read through <see cref="Timestamp"/>.</summary>
@@ -61,8 +63,10 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
     private readonly FrameInterfaceId _InterfaceId;
 
     /// <summary>
-    /// The mandatory registry doubles as the validity marker: Create rejects null, so a non-null registry means "created
-    /// through Create" and null means default(Frame). This avoids a separate flag field and lets IsValid be one null test.
+    /// The mandatory registry doubles as the validity marker: Create rejects null, so a non-null registry means
+    /// "created
+    /// through Create" and null means default(Frame). This avoids a separate flag field and lets IsValid be one null
+    /// test.
     /// </summary>
     private readonly FrameInterfaceRegistry _Registry;
 
@@ -72,7 +76,8 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
     /// <param name="data">Raw frame data, stored without a copy.</param>
     /// <param name="linkType">Link-layer header type of <paramref name="data"/>.</param>
     /// <param name="interfaceId">Capturing interface, or the invalid id.</param>
-    /// <param name="registry">The non-null registry that owns <paramref name="interfaceId"/>; also marks the frame valid.</param>
+    /// <param name="registry">The non-null registry that owns <paramref name="interfaceId"/>; also marks the frame
+    /// valid.</param>
     private Frame(
         FrameId id,
         Timestamp timestamp,
@@ -114,10 +119,13 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
     /// or a <see cref="ParseError"/> if <paramref name="interfaceId"/> is valid but not
     /// registered.
     /// </returns>
-    /// <exception cref="ArgumentNullException"><paramref name="registry"/> is <see langword="null"/> (a caller bug).</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="registry"/> is <see langword="null"/> (a caller
+    /// bug).</exception>
     /// <remarks>
-    /// <paramref name="id"/>, <paramref name="timestamp"/>, <paramref name="data"/> and <paramref name="linkType"/> are stored
-    /// as given and not validated here (<paramref name="id"/> may even be <see cref="FrameId.Invalid"/>). An unregistered
+    /// <paramref name="id"/>, <paramref name="timestamp"/>, <paramref name="data"/> and <paramref name="linkType"/> are
+    /// stored
+    /// as given and not validated here (<paramref name="id"/> may even be <see cref="FrameId.Invalid"/>). An
+    /// unregistered
     /// interface is an expected failure and is therefore returned as a <see cref="ParseError"/>, not thrown.
     /// </remarks>
     public static ParseResult<Frame> Create(
@@ -130,7 +138,8 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        // Validate: a valid interface ID must exist in the registry. FrameInterfaceId.Invalid is accepted without a lookup
+        // Validate: a valid interface ID must exist in the registry. FrameInterfaceId.Invalid is accepted without a
+        // lookup
         // (a frame may come from a source that has no interface concept).
         if (interfaceId.IsValid && registry.Get(interfaceId) is null)
         {
@@ -183,7 +192,8 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
     }
 
     /// <summary>
-    /// Raw frame data (zero-copy view). The bytes are shared with the capture source and must not be mutated; the view may be
+    /// Raw frame data (zero-copy view). The bytes are shared with the capture source and must not be mutated; the view
+    /// may be
     /// a slice of a larger buffer, so a held frame can keep that buffer alive.
     /// </summary>
     /// <exception cref="InvalidOperationException">The frame is the default sentinel.</exception>
@@ -273,21 +283,24 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
     }
 
     /// <summary>
-    /// Guards every property read: a default frame has no meaningful data, so reading it fails loudly instead of returning
+    /// Guards every property read: a default frame has no meaningful data, so reading it fails loudly instead of
+    /// returning
     /// zeros.
     /// </summary>
     /// <exception cref="InvalidOperationException">The frame is the default sentinel.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _ThrowIfInvalid()
     {
-        // Only a null test is inlined into each getter; the throw itself lives in a NoInlining helper to keep getters small.
+        // Only a null test is inlined into each getter; the throw itself lives in a NoInlining helper to keep getters
+        // small.
         if (_Registry is null)
         {
             _ThrowDefault();
         }
     }
 
-    /// <summary>Throw helper for <see cref="_ThrowIfInvalid"/>, kept out of line so the getters stay inlineable.</summary>
+    /// <summary>Throw helper for <see cref="_ThrowIfInvalid"/>, kept out of line so the getters stay
+    /// inlineable.</summary>
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void _ThrowDefault() =>
@@ -315,13 +328,15 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
         return _Id.CompareTo(other._Id);
     }
 
-    /// <summary>Whether <paramref name="left"/> sorts before <paramref name="right"/> (sentinel first, then by frame id).</summary>
+    /// <summary>Whether <paramref name="left"/> sorts before <paramref name="right"/> (sentinel first, then by frame
+    /// id).</summary>
     /// <param name="left">The first frame.</param>
     /// <param name="right">The second frame.</param>
     /// <returns><see langword="true"/> when <see cref="CompareTo(Frame)"/> of the two is negative.</returns>
     public static bool operator <(Frame left, Frame right) => left.CompareTo(right) < 0;
 
-    /// <summary>Whether <paramref name="left"/> sorts after <paramref name="right"/> (sentinel first, then by frame id).</summary>
+    /// <summary>Whether <paramref name="left"/> sorts after <paramref name="right"/> (sentinel first, then by frame
+    /// id).</summary>
     /// <param name="left">The first frame.</param>
     /// <param name="right">The second frame.</param>
     /// <returns><see langword="true"/> when <see cref="CompareTo(Frame)"/> of the two is positive.</returns>
@@ -351,7 +366,8 @@ public readonly struct Frame : IComparable<Frame>, IEquatable<Frame>
     /// <returns><see langword="true"/> when <see cref="Equals(Frame)"/> does not hold.</returns>
     public static bool operator !=(Frame left, Frame right) => !left.Equals(right);
 
-    /// <summary>Compares by <see cref="IsValid"/> then <see cref="FrameId"/> (payload and metadata are ignored).</summary>
+    /// <summary>Compares by <see cref="IsValid"/> then <see cref="FrameId"/> (payload and metadata are
+    /// ignored).</summary>
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Equals(Frame other) => IsValid == other.IsValid && _Id == other._Id;

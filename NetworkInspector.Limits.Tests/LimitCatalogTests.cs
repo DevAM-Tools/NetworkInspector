@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Tests;
 
@@ -38,7 +39,8 @@ internal sealed class LimitCatalogTests
     [Test]
     public async Task AKeyThatAppearsThreeTimesIsOneProblemWithTheCount()
     {
-        LimitDefinition[] definitions = [LimitTestDefinitions.Bytes(), LimitTestDefinitions.Bytes(), LimitTestDefinitions.Bytes()];
+        LimitDefinition[] definitions = [LimitTestDefinitions.Bytes(), LimitTestDefinitions.Bytes(),
+            LimitTestDefinitions.Bytes()];
 
         IReadOnlyList<LimitCatalogProblem> problems = LimitCatalog.Check(definitions);
 
@@ -73,7 +75,8 @@ internal sealed class LimitCatalogTests
     {
         LimitDefinition?[] definitions = [LimitTestDefinitions.Bytes(), null];
 
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => LimitCatalog.Check(definitions!)); // null element is the input under test
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => LimitCatalog.Check(
+            definitions!)); // null element is the input under test
 
         await Assert.That(exception.Message).Contains("index 1");
     }
@@ -81,7 +84,8 @@ internal sealed class LimitCatalogTests
     [Test]
     public async Task ANullListIsRefusedWithTheNullException()
     {
-        await Assert.That(() => LimitCatalog.Check(null!)).Throws<ArgumentNullException>(); // null! is the input under test
+        await Assert.That(() => LimitCatalog.Check(null!))
+            .Throws<ArgumentNullException>(); // null! is the input under test
     }
 
     #endregion

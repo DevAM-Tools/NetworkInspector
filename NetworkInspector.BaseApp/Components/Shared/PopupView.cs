@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shared;
 
 /// <summary>Base of every popup view: the parameters and the two ways to close.</summary>
 /// <typeparam name="TParameters">The parameters record of the popup type.</typeparam>
 /// <typeparam name="TResult">The answer values record.</typeparam>
-/// <remarks>The popup frame sets <see cref="Parameters"/> and cascades the frame context; both closes are commands with origin Ui
+/// <remarks>The popup frame sets <see cref="Parameters"/> and cascades the frame context; both closes are commands with
+/// origin Ui
 /// (<c>ui.popup.answer</c>, <c>ui.popup.cancel</c>), so every window and agent sees the same stack.</remarks>
 public abstract class PopupView<TParameters, TResult> : ComponentBase, IPopupCancel
     where TParameters : class
@@ -19,7 +21,8 @@ public abstract class PopupView<TParameters, TResult> : ComponentBase, IPopupCan
     [CascadingParameter]
     private PopupFrameContext? _Frame { get; set; }
 
-    /// <summary>Runs <c>ui.popup.answer</c> (origin Ui) with <paramref name="button"/> and <paramref name="value"/>.</summary>
+    /// <summary>Runs <c>ui.popup.answer</c> (origin Ui) with <paramref name="button"/> and
+    /// <paramref name="value"/>.</summary>
     /// <param name="button">One of the type's buttons.</param>
     /// <param name="value">The values.</param>
     /// <returns>The refusal sentence, shown by the view; null when accepted.</returns>
@@ -44,7 +47,8 @@ public abstract class PopupView<TParameters, TResult> : ComponentBase, IPopupCan
     /// <param name="type">The popup type.</param>
     /// <param name="parameters">Its parameters.</param>
     /// <returns>The outcome; not answered on cancel or when the open was refused.</returns>
-    protected Task<PopupOutcome<TOtherResult>> OpenAsync<TOtherParameters, TOtherResult>(PopupType<TOtherParameters, TOtherResult> type,
+    protected Task<PopupOutcome<TOtherResult>> OpenAsync<TOtherParameters, TOtherResult>(PopupType<TOtherParameters,
+        TOtherResult> type,
         TOtherParameters parameters)
         where TOtherParameters : class
         where TOtherResult : class => _Frame is { } frame
@@ -80,7 +84,8 @@ internal sealed record PopupFrameContext(PopupId Id, ShellCommands Commands, Pop
     internal async Task<string?> AnswerAsync(string button, string valuesJson)
     {
         JsonObject parameters = new() { ["id"] = Id.Value, ["button"] = button, ["values"] = JsonNode.Parse(valuesJson) };
-        JsonCommandAnswer answer = await Commands.RunAsync("ui.popup.answer", parameters.ToJsonString(), toastOnRefusal: false).ConfigureAwait(true);
+        JsonCommandAnswer answer = await Commands.RunAsync("ui.popup.answer", parameters.ToJsonString(), toastOnRefusal: false)
+            .ConfigureAwait(true);
         if (answer.Ok)
         {
             return null;

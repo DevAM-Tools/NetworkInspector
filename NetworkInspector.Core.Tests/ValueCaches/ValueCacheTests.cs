@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
-/// <summary>Construction, capture modes, flags, materialization, and RecordPacket for <see cref="ValueCache"/>.</summary>
+/// <summary>Construction, capture modes, flags, materialization, and RecordPacket for
+/// <see cref="ValueCache"/>.</summary>
 internal sealed class ValueCacheTests
 {
     #region Helpers
@@ -46,7 +48,8 @@ internal sealed class ValueCacheTests
         }
     }
 
-    private static Packet _ParseId(Stack stack, ProtocolId firstProtocolId, ValueCacheExerciseProtocol proto, int packetId, long timestampSecs)
+    private static Packet _ParseId(Stack stack, ProtocolId firstProtocolId, ValueCacheExerciseProtocol proto,
+        int packetId, long timestampSecs)
     {
         Frame frame = Frame.Create(
             packetId,
@@ -284,7 +287,8 @@ internal sealed class ValueCacheTests
         {
             proto.AppendTwice = true;
             Packet packet = _Parse(stack, protoId, proto);
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode
+                .FirstOccurrence)]);
             cache.RecordPacket(packet);
 
             ValueCacheSeries<ulong> series = cache.GetSeries<ulong>(proto.NumberId);

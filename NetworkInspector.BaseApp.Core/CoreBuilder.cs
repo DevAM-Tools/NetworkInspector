@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core;
 
-/// <summary>The outcome of <see cref="CoreBuilder.BuildAsync"/>: a composition, or the exit code and the problem of a refused start.</summary>
+/// <summary>The outcome of <see cref="CoreBuilder.BuildAsync"/>: a composition, or the exit code and the problem of a
+/// refused start.</summary>
 /// <param name="Composition">The composed core; <see langword="null"/> when the start was refused.</param>
-/// <param name="ExitCode">0 with a composition; 1 for an invalid identity or an unusable settings folder; 2 for a refused
+/// <param name="ExitCode">0 with a composition; 1 for an invalid identity or an unusable settings folder; 2 for a
+/// refused
 /// <c>--set</c> value (usage).</param>
 /// <param name="Problem">One sentence for the person; <see langword="null"/> with a composition.</param>
 public sealed record CoreStartResult(CoreComposition? Composition, int ExitCode, string? Problem);
@@ -54,8 +57,10 @@ public sealed class CoreBuilder
     /// <summary>The popup types.</summary>
     public PopupRegistry Popups { get; } = new();
 
-    /// <summary>The agent file rule (<c>access.restrictAgentFiles</c> and the folder lists); one instance, bound to the live
-    /// application settings by <see cref="BuildAsync"/>. A command that reads or writes a path an agent gave checks it here.</summary>
+    /// <summary>The agent file rule (<c>access.restrictAgentFiles</c> and the folder lists); one instance, bound to the
+    /// live
+    /// application settings by <see cref="BuildAsync"/>. A command that reads or writes a path an agent gave checks it
+    /// here.</summary>
     public AgentFileAccess Files { get; } = new();
 
     /// <summary>The widget types and the default dashboard.</summary>
@@ -74,20 +79,24 @@ public sealed class CoreBuilder
     /// <summary>The commands and target kinds of the application; frozen by <see cref="BuildAsync"/>.</summary>
     public CommandRegistry Commands { get; } = new();
 
-    /// <summary>The actions and subject kinds of the application, owner its display name; frozen by <see cref="BuildAsync"/>, which
+    /// <summary>The actions and subject kinds of the application, owner its display name; frozen by
+    /// <see cref="BuildAsync"/>, which
     /// refuses the start for an undeclared subject kind or a command that does not exist.</summary>
     public ActionRegistry Actions { get; }
 
-    /// <summary>The action references the start checks after the freeze: action id, the referrer's subject kind or none, and the
+    /// <summary>The action references the start checks after the freeze: action id, the referrer's subject kind or
+    /// none, and the
     /// referrer's name for the sentence.</summary>
     private readonly List<(string Id, string? SubjectKind, string Referrer)> _ActionReferences = [];
 
-    /// <summary>Records that something names an action (an app menu entry): the start refuses it (exit 1) with a sentence when the action
+    /// <summary>Records that something names an action (an app menu entry): the start refuses it (exit 1) with a
+    /// sentence when the action
     /// does not exist or takes a subject of another kind.</summary>
     /// <param name="id">The action id.</param>
     /// <param name="subjectKind">The kind of the subject the referrer gives, or null for none.</param>
     /// <param name="referrer">Who names it, for example <c>The app menu entry Sample/Reset counter 1</c>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="id"/> or <paramref name="referrer"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="id"/> or <paramref name="referrer"/> is
+    /// null.</exception>
     public void AddActionReference(string id, string? subjectKind, string referrer)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -95,7 +104,8 @@ public sealed class CoreBuilder
         _ActionReferences.Add((id, subjectKind, referrer));
     }
 
-    /// <summary>The fields of <c>app.status</c>; the application adds its own before <see cref="BuildAsync"/>.</summary>
+    /// <summary>The fields of <c>app.status</c>; the application adds its own before
+    /// <see cref="BuildAsync"/>.</summary>
     public StatusRegistry Status { get; } = new();
 
     /// <summary>The plugin kinds of the application and the plugins it ships.</summary>
@@ -105,15 +115,18 @@ public sealed class CoreBuilder
     public SettingsDeclarations Settings { get; } = new();
 
     /// <summary>Raised once on the composing thread after the composition is complete and before any plugin starts: the
-    /// application keeps the composition to reach the jobs, the messages, and the settings of this run from its handlers.
+    /// application keeps the composition to reach the jobs, the messages, and the settings of this run from its
+    /// handlers.
     /// A throwing handler refuses the start with exit 1.</summary>
     public event Action<CoreComposition>? Composed;
 
-    /// <summary>Test seam: the application's embedded license inventory (default: the resource of the entry assembly).</summary>
+    /// <summary>Test seam: the application's embedded license inventory (default: the resource of the entry
+    /// assembly).</summary>
     internal Func<Stream?> ApplicationInventory { get; set; } =
         static () => Assembly.GetEntryAssembly()?.GetManifestResourceStream(LicenseInventory.ResourceName);
 
-    /// <summary>Clock of the composition (messages, jobs, command log, UI state watches); default <see cref="TimeProvider.System"/>.
+    /// <summary>Clock of the composition (messages, jobs, command log, UI state watches); default
+    /// <see cref="TimeProvider.System"/>.
     /// The web package sets it from <c>BaseApplicationBuilder.Time</c>; tests pass a manual clock.</summary>
     /// <exception cref="ArgumentNullException">Set to null.</exception>
     public TimeProvider Time
@@ -126,17 +139,21 @@ public sealed class CoreBuilder
         }
     }
 
-    /// <summary>Test seam: opens the log file (a test passes a folder that fails or a liveness answer from a set).</summary>
-    internal Func<string, string, Limit, Limit, TimeProvider, (LogFile? Log, string? Problem)> OpenLog { get; set; } = _OpenLog;
+    /// <summary>Test seam: opens the log file (a test passes a folder that fails or a liveness answer from a
+    /// set).</summary>
+    internal Func<string, string, Limit, Limit, TimeProvider, (LogFile? Log, string? Problem)> OpenLog { get; set; } =
+        _OpenLog;
 
-    /// <summary>Opens the log file with <see cref="LogFile.TryOpen(string, string, Limit, Limit, TimeProvider, out LogFile?, out string?)"/>.</summary>
+    /// <summary>Opens the log file with
+    /// <see cref="LogFile.TryOpen(string, string, Limit, Limit, TimeProvider, out LogFile?, out string?)"/>.</summary>
     /// <param name="folder">The log folder.</param>
     /// <param name="baseName">The file name stem.</param>
     /// <param name="fileBytes">Live <c>log.fileSize</c>.</param>
     /// <param name="files">Live <c>log.files</c>.</param>
     /// <param name="time">The clock.</param>
     /// <returns>The log or the problem.</returns>
-    private static (LogFile? Log, string? Problem) _OpenLog(string folder, string baseName, Limit fileBytes, Limit files, TimeProvider time) =>
+    private static (LogFile? Log, string? Problem) _OpenLog(string folder, string baseName, Limit fileBytes,
+        Limit files, TimeProvider time) =>
         LogFile.TryOpen(folder, baseName, fileBytes, files, time, out LogFile? log, out string? problem)
             ? (log, null)
             : (null, problem);
@@ -145,10 +162,12 @@ public sealed class CoreBuilder
 
     #region Build
 
-    /// <summary>Composes the core in the order of the start sequence (identity, settings folder, application settings and limits,
+    /// <summary>Composes the core in the order of the start sequence (identity, settings folder, application settings
+    /// and limits,
     /// messages and log, registries) and returns it, or the exit code and problem of a refused start.</summary>
     /// <param name="cancellationToken">Cancels the start.</param>
-    /// <returns>Exit code 0 with a composition; 1 with a problem (invalid identity, unusable settings folder or settings); 2 with a
+    /// <returns>Exit code 0 with a composition; 1 with a problem (invalid identity, unusable settings folder or
+    /// settings); 2 with a
     /// problem for a refused <c>--set</c> value (usage).</returns>
     /// <exception cref="InvalidOperationException">Called a second time.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
@@ -171,7 +190,8 @@ public sealed class CoreBuilder
     {
         ApplicationIdentity identity = _Options.Identity;
 
-        // Identity: the version must be a semantic version, because plugins compare it with the host version they require.
+        // Identity: the version must be a semantic version, because plugins compare it with the host version they
+        // require.
         if (!identity.TryValidate(out string? identityProblem))
         {
             return new CoreStartResult(null, 1, identityProblem);
@@ -184,9 +204,11 @@ public sealed class CoreBuilder
         }
 
         // Settings folder: the layout reserves every root folder that is not a profile.
-        SettingsStorageLayout layout = SettingsStorageLayout.Create(identity.SettingsFolderName, BaseFolders.Reserved, ".settings.lock",
+        SettingsStorageLayout layout = SettingsStorageLayout.Create(identity.SettingsFolderName, BaseFolders.Reserved,
+            ".settings.lock",
             ".settings-owned");
-        // The path comes from the command line (--settings-path): an invalid path is an expected failure, never an exception.
+        // The path comes from the command line (--settings-path): an invalid path is an expected failure, never an
+        // exception.
         string requested = _Options.SettingsPath ?? SettingsManagerFactory.ResolvePath(layout);
         string folder = requested;
         try
@@ -194,12 +216,16 @@ public sealed class CoreBuilder
             folder = Path.GetFullPath(requested);
             _ = Directory.CreateDirectory(folder);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException)
         {
             return new CoreStartResult(null, 1, Invariant($"Settings folder {folder} cannot be used: {exception.Message}"));
         }
 
-        // Application settings and limits: groups first (no member creates one implicitly), then the limits, then the settings.
+        // Application settings and limits: groups first (no member creates one implicitly), then the limits, then the
+        // settings.
         SettingsManager app = SettingsManagerFactory.Create(layout, folder, "application");
         Files.Bind(app);
         List<SettingsLoadWarning> warnings = [];
@@ -223,7 +249,8 @@ public sealed class CoreBuilder
             PluginPathsSetting.Register(app);
             Settings.RecordBase(SettingScopeId.Application, app);
 
-            // The application's declarations: its limits first (activation at once), then its settings, all before the load.
+            // The application's declarations: its limits first (activation at once), then its settings, all before the
+            // load.
             foreach ((LimitDefinition definition, string owner) in Settings.Limits)
             {
                 _ = registrar.RegisterLimit(definition, SettingActivation.Immediate);
@@ -238,9 +265,12 @@ public sealed class CoreBuilder
             app.Dispose();
             return new CoreStartResult(null, 1, Invariant($"The settings in {folder} cannot be read: {exception.Message}"));
         }
-        catch (Exception exception) when (exception is SettingsException or ArgumentException or InvalidOperationException)
+        catch (Exception exception) when (exception is SettingsException
+            or ArgumentException
+            or InvalidOperationException)
         {
-            // A declaration of the application that breaks a rule (a name taken twice, a group missing) is a bug of the application.
+            // A declaration of the application that breaks a rule (a name taken twice, a group missing) is a bug of the
+            // application.
             app.Dispose();
             return new CoreStartResult(null, 1, Invariant($"The application settings cannot be registered: {exception.Message}"));
         }
@@ -251,13 +281,17 @@ public sealed class CoreBuilder
             return new CoreStartResult(null, 2, overrideProblem);
         }
 
-        // Messages and log: the log follows log.fileEnabled live; its failures and its file limit are Warnings of the hub.
+        // Messages and log: the log follows log.fileEnabled live; its failures and its file limit are Warnings of the
+        // hub.
         Limit Live(LimitDefinition definition) => app.GetLiveLimit(definition.Key)!; // Non-null: registered above.
-        (LogFile? log, string? logProblem) = OpenLog(Path.Combine(folder, BaseFolders.Logs), identity.SettingsFolderName,
+        (LogFile? log, string? logProblem) = OpenLog(Path.Combine(folder, BaseFolders.Logs), identity
+            .SettingsFolderName,
             Live(BaseAppLimits.LogFileSize), Live(BaseAppLimits.LogFiles), Time);
-        // messages.stackTraces is read through its Setting, which reads the value lock-free; the manager's GetBoolSetting would take the
+        // messages.stackTraces is read through its Setting, which reads the value lock-free; the manager's
+        // GetBoolSetting would take the
         // manager lock at every new entry with an exception.
-        Setting stackTraces = app.GetSetting(BaseSettings.MessagesStackTraces)!; // Non-null: BaseSettings.RegisterApplication registered it above.
+        Setting stackTraces = app.GetSetting(BaseSettings
+            .MessagesStackTraces)!; // Non-null: BaseSettings.RegisterApplication registered it above.
         MessageHub hub = new(Time, Live(BaseAppLimits.MessagesEntries), Live(BaseAppLimits.MessagesTextSize), log,
             () => stackTraces.TryGetAsBool(out bool keep) && keep);
         if (log is null)
@@ -297,7 +331,8 @@ public sealed class CoreBuilder
         jobs.HandlerFailed += (_, exception) => hub.Emit(MessageType.Error, "jobs",
             Invariant($"A handler of the job list failed: {SafeExceptionText.Message(exception)}"), exception);
 
-        // Profile: the requested or remembered profile opens with its declarations, its stored-value checks, and the overrides of
+        // Profile: the requested or remembered profile opens with its declarations, its stored-value checks, and the
+        // overrides of
         // the profile scope; a missing --profile or a refused override is a usage error (exit 2).
         ProfileOpener opener = new(folder, layout, () => app.Limits, Settings, rules, overrides, hub);
         ProfileService? profiles;
@@ -305,19 +340,24 @@ public sealed class CoreBuilder
         int profileExit;
         try
         {
-            _ = ProfileService.TryOpen(folder, layout, opener, hub, _Options.Profile, out profiles, out profileProblem, out profileExit);
+            _ = ProfileService.TryOpen(folder, layout, opener, hub, _Options.Profile, out profiles, out profileProblem,
+                out profileExit);
         }
-        catch (Exception exception) when (exception is SettingsException or ArgumentException or InvalidOperationException)
+        catch (Exception exception) when (exception is SettingsException
+            or ArgumentException
+            or InvalidOperationException)
         {
             (profiles, profileProblem, profileExit) = (null, Invariant($"The profile settings cannot be registered: {exception.Message}"), 1);
         }
 
         if (profiles is null)
         {
-            return await _RefuseAsync(profileProblem ?? "The profile cannot be opened.", jobs, log, app, null, null, null, profileExit).ConfigureAwait(false);
+            return await _RefuseAsync(profileProblem ?? "The profile cannot be opened.", jobs, log, app, null, null, null, profileExit)
+                .ConfigureAwait(false);
         }
 
-        // Commands: the base families join the application's commands, then every declaration is checked once; a name taken
+        // Commands: the base families join the application's commands, then every declaration is checked once; a name
+        // taken
         // twice or a destructive command without dry run refuses the start.
         BaseServices services = new(identity, _Options.Mode, hub, jobs, Texts, Status, Commands,
             new ReadPaging(Live(BaseAppLimits.AgentPageRows), Live(BaseAppLimits.AgentPageDataSize), BaseJson.Options),
@@ -326,7 +366,8 @@ public sealed class CoreBuilder
         try
         {
             BaseCommandSet.RegisterCore(Commands, services);
-            Commands.Add(FileCommands.List, new FileListing(Live(BaseAppLimits.UiFileListEntries), services.Paging, Files).ListAsync, BaseCommandSet.Owner);
+            Commands.Add(FileCommands.List, new FileListing(Live(BaseAppLimits.UiFileListEntries), services.Paging,
+                Files).ListAsync, BaseCommandSet.Owner);
         }
         catch (ArgumentException exception)
         {
@@ -338,8 +379,10 @@ public sealed class CoreBuilder
             return await _RefuseAsync(commandProblem, jobs, log, app, profiles, null, null, 1).ConfigureAwait(false);
         }
 
-        // Actions: the base's join the application's, then every one is checked once every command and target kind is known; an id
-        // taken twice, an undeclared subject kind, or a missing command refuses the start, so an action never fails only when a person
+        // Actions: the base's join the application's, then every one is checked once every command and target kind is
+        // known; an id
+        // taken twice, an undeclared subject kind, or a missing command refuses the start, so an action never fails
+        // only when a person
         // clicks it.
         string? actionProblem = null;
         try
@@ -356,13 +399,15 @@ public sealed class CoreBuilder
             return await _RefuseAsync(actionProblem, jobs, log, app, profiles, null, null, 1).ConfigureAwait(false);
         }
 
-        // What names an action (an app menu entry of the web package): checked once the actions are frozen, so an entry never names an
+        // What names an action (an app menu entry of the web package): checked once the actions are frozen, so an entry
+        // never names an
         // action that does not exist or a subject of another kind.
         foreach ((string id, string? subjectKind, string referrer) in _ActionReferences)
         {
             if (Actions.ReferenceProblem(id, subjectKind, referrer) is { } referenceProblem)
             {
-                return await _RefuseAsync(referenceProblem, jobs, log, app, profiles, null, null, 1).ConfigureAwait(false);
+                return await _RefuseAsync(referenceProblem, jobs, log, app, profiles, null, null, 1).ConfigureAwait(
+                    false);
             }
         }
 
@@ -371,18 +416,25 @@ public sealed class CoreBuilder
         TargetRegistry targets = new(Commands.TargetKindNames, Commands.TargetKindResets, hub);
         services.Targets = targets;
 
-        // Plugin scan: metadata only, no plugin code runs before the licenses are accepted. The host version and name come from
+        // Plugin scan: metadata only, no plugin code runs before the licenses are accepted. The host version and name
+        // come from
         // the identity, so a skip reason reads "needs Sample Application 2.0.0 or newer, this is 1.4.0".
         PluginLimitTexts limitTexts = PluginLimitTexts.WithChangeHint(BaseAppLimits.ChangeHint);
-        // The application's own plugin folders come first: the scan names each file once, by its first path, so a file the application
-        // ships keeps the origin application even when plugins.paths names it too (PluginHost decides the origin by this order).
+        // The application's own plugin folders come first: the scan names each file once, by its first path, so a file
+        // the application
+        // ships keeps the origin application even when plugins.paths names it too (PluginHost decides the origin by
+        // this order).
         IReadOnlyList<string> paths = [.. PluginKinds.ApplicationFolders,
             .. PluginPathsSetting.Read(app.ReadOnly, warning => hub.Emit(MessageType.Warning, "plugins", warning))];
-        _ = identity.TryGetSemanticVersion(out SemanticVersion hostVersion); // True: the identity passed TryValidate above.
+        _ = identity.TryGetSemanticVersion(
+            out SemanticVersion hostVersion); // True: the identity passed TryValidate above.
         System.Runtime.CompilerServices.StrongBox<CoreParts?> composed = new();
-        IReadOnlyList<PluginKind> kinds = PluginKinds.Build(() => composed.Value!); // Non-null: builders exist only in the load, after the build.
-        PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(folder, "plugin-scan-cache.json"), identity.DisplayName, hostVersion, kinds,
-            PluginKinds.BuiltIns, new PluginLoaderLimits(Live(PluginLimits.MetadataSize), Live(PluginLimits.CallTimeout)), limitTexts));
+        IReadOnlyList<PluginKind> kinds = PluginKinds.Build(() => composed
+            .Value!); // Non-null: builders exist only in the load, after the build.
+        PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(folder, "plugin-scan-cache.json"), identity.DisplayName, hostVersion,
+            kinds,
+            PluginKinds.BuiltIns, new PluginLoaderLimits(Live(PluginLimits.MetadataSize), Live(PluginLimits
+                .CallTimeout)), limitTexts));
         PluginScan scan;
         try
         {
@@ -390,29 +442,35 @@ public sealed class CoreBuilder
         }
         catch (OperationCanceledException)
         {
-            // A cancelled start releases what it opened (the log writer, the jobs, the settings lock), then reports the cancel.
+            // A cancelled start releases what it opened (the log writer, the jobs, the settings lock), then reports the
+            // cancel.
             _ = await _RefuseAsync("The start was cancelled.", jobs, log, app, profiles, null, null, 1).ConfigureAwait(false);
             throw;
         }
 
-        // Unknown overrides: a key no open scope holds is refused like settings.set refuses it. With admitted plugins, a key whose
+        // Unknown overrides: a key no open scope holds is refused like settings.set refuses it. With admitted plugins,
+        // a key whose
         // first word no setting uses may belong to a plugin; it waits for the load and then becomes one Warning.
         bool pluginsAdmitted = scan.Plugins.Any(static plugin => plugin.State == PluginState.Waiting);
-        if (_UnknownOverride(overrides, app, profiles.Current.Manager, Settings.InstanceKeys(), pluginsAdmitted) is { } unknown)
+        if (_UnknownOverride(overrides, app, profiles.Current.Manager, Settings.InstanceKeys(),
+            pluginsAdmitted) is { } unknown)
         {
             return await _RefuseAsync(unknown, jobs, log, app, profiles, null, null, 2).ConfigureAwait(false);
         }
 
         // Containment: built before any plugin builder exists, because BasePluginBuilder reads it.
         PluginHost plugins = new(scan, PluginKinds.ApplicationFolders);
-        PluginContainment containment = new(Live(PluginLimits.AbandonedCalls), Live(PluginLimits.CallTimeout), limitTexts, hub, plugins.UiNameOf);
+        PluginContainment containment = new(Live(PluginLimits.AbandonedCalls), Live(PluginLimits.CallTimeout),
+            limitTexts, hub, plugins.UiNameOf);
         plugins.Attach(containment, hub);
         Actions.Attach(containment, hub);
         services.Containment = containment;
         services.Plugins = plugins;
 
-        // Licenses: the application inventory (read bounded) plus the admitted plugins; an explicit hash of the run accepts.
-        string? broken = _ReadInventory(Live(BaseAppLimits.LicensesInventorySize), out LicenseInventory applicationInventory);
+        // Licenses: the application inventory (read bounded) plus the admitted plugins; an explicit hash of the run
+        // accepts.
+        string? broken = _ReadInventory(Live(BaseAppLimits.LicensesInventorySize),
+            out LicenseInventory applicationInventory);
         if (broken is not null)
         {
             hub.Emit(MessageType.Error, "licenses", broken);
@@ -422,19 +480,25 @@ public sealed class CoreBuilder
         services.Gate = gate;
         if (_Options.AcceptLicensesHash is { } acceptHash)
         {
-            CommandResult<LicenseAcceptResult> accepted = await gate.AcceptAsync(acceptHash, CommandOrigin.Cli).ConfigureAwait(false);
+            CommandResult<LicenseAcceptResult> accepted = await gate.AcceptAsync(acceptHash, CommandOrigin.Cli)
+                .ConfigureAwait(false);
             if (!accepted.IsOk)
             {
-                return await _RefuseAsync(Invariant($"--accept-licenses {StrictParameters.Clip(acceptHash)}: {accepted.Error.Message} The licenses of this installation have the hash {LicenseHash.Short(gate.Hash)}; read them with license show and accept that hash."),
+                return await _RefuseAsync(Invariant(
+                    $"--accept-licenses {StrictParameters.Clip(acceptHash)}: {accepted.Error.Message} The licenses of this installation have the hash {LicenseHash.Short(gate.Hash)}; read them with license show and accept that hash."),
                     jobs, log, app, profiles, gate, null, 1).ConfigureAwait(false);
             }
         }
 
         // Pipeline: every origin runs through it; the journal follows commands.journalEnabled live.
-        CommandJournal journal = new(Path.Combine(folder, BaseFolders.Journal), () => app.GetBoolSetting(BaseSettings.CommandsJournalEnabled) == true,
-            Live(BaseAppLimits.CommandsJournalFileSize), Live(BaseAppLimits.CommandsJournalFiles), Live(BaseAppLimits.CommandsJournalLineSize), hub, Time);
-        CommandPipeline pipeline = new(new CommandPipelineParts(Commands, targets, hub, gate, Time, Live(BaseAppLimits.CommandsQueuePerTarget),
-            Live(BaseAppLimits.CommandsParametersSize), Live(BaseAppLimits.CommandsLogEntries), Live(BaseAppLimits.CommandsLogEntrySize), _Options.Mode,
+        CommandJournal journal = new(Path.Combine(folder, BaseFolders.Journal), () => app.GetBoolSetting(BaseSettings
+            .CommandsJournalEnabled) == true,
+            Live(BaseAppLimits.CommandsJournalFileSize), Live(BaseAppLimits.CommandsJournalFiles), Live(BaseAppLimits
+                .CommandsJournalLineSize), hub, Time);
+        CommandPipeline pipeline = new(new CommandPipelineParts(Commands, targets, hub, gate, Time, Live(BaseAppLimits
+            .CommandsQueuePerTarget),
+            Live(BaseAppLimits.CommandsParametersSize), Live(BaseAppLimits.CommandsLogEntries), Live(BaseAppLimits
+                .CommandsLogEntrySize), _Options.Mode,
             containment, journal, identity.DisplayName));
         services.Pipeline = pipeline;
 
@@ -453,8 +517,10 @@ public sealed class CoreBuilder
             };
         }
 
-        // UI: the start page and the default dashboard are checked, the base parts join the store, the store freezes, and the
-        // state file restores the open page, the dashboard, the details shares, and the application parts (in a window mode only).
+        // UI: the start page and the default dashboard are checked, the base parts join the store, the store freezes,
+        // and the
+        // state file restores the open page, the dashboard, the details shares, and the application parts (in a window
+        // mode only).
         if (!Pages.TryFreeze(out string? uiProblem) || !Widgets.TryCheckDefault(out uiProblem))
         {
             return await _RefuseAsync(uiProblem, jobs, log, app, profiles, gate, journal, 1).ConfigureAwait(false);
@@ -462,11 +528,13 @@ public sealed class CoreBuilder
 
         PopupService popupService = new(UiState, Popups, Live(BaseAppLimits.UiPopupsOpen), Pages);
         popupService.Files = Files;
-        DashboardState dashboard = new(UiState, Widgets, Live(BaseAppLimits.UiWidgets), Live(BaseAppLimits.UiLayoutImportSize));
+        DashboardState dashboard = new(UiState, Widgets, Live(BaseAppLimits.UiWidgets), Live(BaseAppLimits
+            .UiLayoutImportSize));
         DetailsSharesState details = new(UiState);
         UiState.AttachMessages(hub);
         UiState.Freeze();
-        UiStateFile uiFile = new(folder, _Options.Mode, UiState, Pages, dashboard, details, Live(BaseAppLimits.UiStateFileSize), hub, Time);
+        UiStateFile uiFile = new(folder, _Options.Mode, UiState, Pages, dashboard, details, Live(BaseAppLimits
+            .UiStateFileSize), hub, Time);
         dashboard.ScheduleSave = uiFile.ScheduleSave;
         details.ScheduleSave = uiFile.ScheduleSave;
         uiFile.Restore();
@@ -477,7 +545,8 @@ public sealed class CoreBuilder
         UiRuntime ui = new(UiState, Pages, popupService, dashboard, uiFile, details);
         services.Ui = ui;
 
-        // A removed open page: every window goes to the start page through ui.navigate (one command, so every window hears it).
+        // A removed open page: every window goes to the start page through ui.navigate (one command, so every window
+        // hears it).
         Pages.PagesChanged += (_, _) => _ReturnToStart(Pages, pipeline, hub);
 
         // Status fields of the base: an application field of the same name refuses the start.
@@ -490,11 +559,14 @@ public sealed class CoreBuilder
         }
         catch (ArgumentException exception)
         {
-            return await _RefuseAsync(exception.Message, jobs, log, app, profiles, gate, journal, 1).ConfigureAwait(false);
+            return await _RefuseAsync(exception.Message, jobs, log, app, profiles, gate, journal, 1).ConfigureAwait(
+                false);
         }
 
-        CoreParts parts = new(identity, _Options.Mode, Time, folder, layout, app, overrides, hub, log, Texts, jobs, Status, services,
-            new CoreRuntime(targets, pipeline, gate, loader, scan, plugins, containment, journal, settingsService, profiles, ui, CloseImpact,
+        CoreParts parts = new(identity, _Options.Mode, Time, folder, layout, app, overrides, hub, log, Texts, jobs,
+            Status, services,
+            new CoreRuntime(targets, pipeline, gate, loader, scan, plugins, containment, journal, settingsService,
+                profiles, ui, CloseImpact,
                 Closing));
         composed.Value = parts;
         CoreComposition composition = new(parts);
@@ -502,7 +574,8 @@ public sealed class CoreBuilder
         // The answer commands of popups run on their own loop from now on (stopped in the shutdown).
         popupService.StartAnswers(pipeline, hub);
 
-        // The application's run-time hook: its handlers reach the jobs, the messages, and the settings of this run. A throwing
+        // The application's run-time hook: its handlers reach the jobs, the messages, and the settings of this run. A
+        // throwing
         // handler is a bug of the application: the start is refused with exit 1 and its message.
         try
         {
@@ -522,12 +595,14 @@ public sealed class CoreBuilder
     /// <param name="jobs">The job manager.</param>
     /// <param name="log">The log file, or null.</param>
     /// <param name="app">The application settings.</param>
-    /// <param name="profiles">The profile service once the profile opened, else null; released like at shutdown.</param>
+    /// <param name="profiles">The profile service once the profile opened, else null; released like at
+    /// shutdown.</param>
     /// <param name="gate">The gate, or null.</param>
     /// <param name="journal">The journal, or null.</param>
     /// <param name="exitCode">1, or 2 for a usage error.</param>
     /// <returns>The refused result.</returns>
-    private static async ValueTask<CoreStartResult> _RefuseAsync(string problem, JobManager jobs, LogFile? log, SettingsManager app,
+    private static async ValueTask<CoreStartResult> _RefuseAsync(string problem, JobManager jobs, LogFile? log,
+        SettingsManager app,
         ProfileService? profiles, LicenseGate? gate, CommandJournal? journal, int exitCode)
     {
         gate?.Dispose();
@@ -576,10 +651,14 @@ public sealed class CoreBuilder
             return;
         }
 
-        // Fire and forget on purpose: the event is raised by the remover, which must not wait for queue app. The message follows
-        // the answer, so it never claims a start page that the command could not open (the closed license gate refuses it).
-        // The flow of the remover's execution context is suppressed: a remover that is itself a command on queue app (for example
-        // sample.page.remove) would otherwise hand its queue marker to the navigate, which the pipeline then refuses as a call that
+        // Fire and forget on purpose: the event is raised by the remover, which must not wait for queue app. The
+        // message follows
+        // the answer, so it never claims a start page that the command could not open (the closed license gate refuses
+        // it).
+        // The flow of the remover's execution context is suppressed: a remover that is itself a command on queue app
+        // (for example
+        // sample.page.remove) would otherwise hand its queue marker to the navigate, which the pipeline then refuses as
+        // a call that
         // waits for itself. Without the flow the navigate simply queues behind the remover.
         string start = pages.StartPage;
         using (ExecutionContext.SuppressFlow())
@@ -594,9 +673,11 @@ public sealed class CoreBuilder
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="hub">The hub.</param>
     /// <returns>A task that completes after the message.</returns>
-    private static async Task _ReturnToStartAsync(string start, string removed, CommandPipeline pipeline, MessageHub hub)
+    private static async Task _ReturnToStartAsync(string start, string removed, CommandPipeline pipeline,
+        MessageHub hub)
     {
-        CommandResult<PageRef> result = await pipeline.RunAsync(UiCommands.Navigate, new NavigateParameters(start), CommandOrigin.Ui, _NoOptions,
+        CommandResult<PageRef> result = await pipeline.RunAsync(UiCommands.Navigate, new NavigateParameters(start),
+            CommandOrigin.Ui, _NoOptions,
             CancellationToken.None).ConfigureAwait(false);
         if (result.IsOk)
         {
@@ -610,7 +691,8 @@ public sealed class CoreBuilder
     /// <summary>The default call options.</summary>
     private static readonly CommandCallOptions _NoOptions = new();
 
-    /// <summary>The first run override no open scope holds, as the sentence of <c>settings.set</c>; null when every key is known
+    /// <summary>The first run override no open scope holds, as the sentence of <c>settings.set</c>; null when every key
+    /// is known
     /// or may belong to a plugin that is not loaded yet.</summary>
     /// <param name="overrides">The run overrides.</param>
     /// <param name="app">The application settings.</param>
@@ -618,7 +700,8 @@ public sealed class CoreBuilder
     /// <param name="instanceKeys">The keys of the instance scopes (applied when an instance starts).</param>
     /// <param name="pluginsAdmitted">Whether plugins wait for their load.</param>
     /// <returns>The refusal, or null.</returns>
-    private static string? _UnknownOverride(RunOverrides overrides, SettingsManager app, SettingsManager profile, HashSet<string> instanceKeys,
+    private static string? _UnknownOverride(RunOverrides overrides, SettingsManager app, SettingsManager profile,
+        HashSet<string> instanceKeys,
         bool pluginsAdmitted)
     {
         foreach (RunOverride item in overrides.Unapplied)
@@ -640,22 +723,27 @@ public sealed class CoreBuilder
                 continue;
             }
 
-            return SettingsService.UnknownKey(item.Key, _BestSimilar(item.Key, word, app.FindSimilar(item.Key, 1), profile.FindSimilar(item.Key, 1)));
+            return SettingsService.UnknownKey(item.Key, _BestSimilar(item.Key, word, app.FindSimilar(item.Key, 1),
+                profile.FindSimilar(item.Key, 1)));
         }
 
         return null;
     }
 
-    /// <summary>Picks the closer of the best application suggestion and the best profile suggestion of an unknown key.</summary>
+    /// <summary>Picks the closer of the best application suggestion and the best profile suggestion of an unknown
+    /// key.</summary>
     /// <param name="key">The unknown key.</param>
     /// <param name="word">The key's first word with its dot.</param>
     /// <param name="app">The best application suggestion, or none.</param>
     /// <param name="profile">The best profile suggestion, or none.</param>
     /// <returns>At most one suggestion.</returns>
-    /// <remarks>Each manager ranks only its own keys, so the two winners are compared here: a suggestion that starts with the key
-    /// beats one that does not (<c>ui.scal</c> → the profile's <c>ui.scale</c>, not an application key that only looks alike), then
+    /// <remarks>Each manager ranks only its own keys, so the two winners are compared here: a suggestion that starts
+    /// with the key
+    /// beats one that does not (<c>ui.scal</c> → the profile's <c>ui.scale</c>, not an application key that only looks
+    /// alike), then
     /// one with the key's first word; otherwise the application's wins.</remarks>
-    private static IReadOnlyList<string> _BestSimilar(string key, string word, IReadOnlyList<string> app, IReadOnlyList<string> profile)
+    private static IReadOnlyList<string> _BestSimilar(string key, string word, IReadOnlyList<string> app,
+        IReadOnlyList<string> profile)
     {
         if (app.Count == 0 || profile.Count == 0)
         {
@@ -692,7 +780,8 @@ public sealed class CoreBuilder
     /// <param name="ceiling">Live <c>licenses.inventorySize</c>.</param>
     /// <param name="inventory">The inventory; empty when broken.</param>
     /// <returns>Why the inventory is unusable, or null.</returns>
-    /// <remarks>Security: the embedded inventory is read bounded. Threat: a damaged resource exhausts memory at start. Rejected:
+    /// <remarks>Security: the embedded inventory is read bounded. Threat: a damaged resource exhausts memory at start.
+    /// Rejected:
     /// reading the whole resource. Residual risk: a non-seekable stream is read up to the ceiling.</remarks>
     private string? _ReadInventory(Limit ceiling, out LicenseInventory inventory)
     {
@@ -707,7 +796,8 @@ public sealed class CoreBuilder
         {
             if (stream.CanSeek && stream.Length > ceiling.Ceiling)
             {
-                return BaseAppLimits.HitMessage(ceiling, Invariant($"The license inventory is {ceiling.Definition.Format(LimitValue.Of(stream.Length))}"));
+                return BaseAppLimits.HitMessage(ceiling, Invariant(
+                    $"The license inventory is {ceiling.Definition.Format(LimitValue.Of(stream.Length))}"));
             }
 
             if (!LicenseInventory.TryRead(stream, ceiling.Ceiling, out LicenseInventory? read, out string? problem))

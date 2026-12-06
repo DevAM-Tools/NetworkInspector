@@ -1,15 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Status;
 
-/// <summary>The closing work registry: the name rule, uniqueness per owner, the order of the pieces, the step it names, failures,
+/// <summary>The closing work registry: the name rule, uniqueness per owner, the order of the pieces, the step it names,
+/// failures,
 /// the limit, the caller's cancel, and a disabled plugin's pieces; and the shutdown progress it sets.</summary>
 /// <remarks>Host effect: contained (in memory only).</remarks>
 public sealed class ClosingWorkRegistryTests
 {
     #region Helpers
 
-    /// <summary>Collects every emitted message as <c>Type|source|text</c>. Thread-safe: the list is guarded by a lock.</summary>
+    /// <summary>Collects every emitted message as <c>Type|source|text</c>. Thread-safe: the list is guarded by a
+    /// lock.</summary>
     private sealed class RecordingSink : IMessageSink
     {
         /// <summary>Guards <see cref="_Lines"/>.</summary>
@@ -44,13 +47,15 @@ public sealed class ClosingWorkRegistryTests
             Emit(type, source, text, exception);
     }
 
-    /// <summary>Runs every piece of <paramref name="registry"/> with <c>app.closingWait</c> at <paramref name="limit"/>.</summary>
+    /// <summary>Runs every piece of <paramref name="registry"/> with <c>app.closingWait</c> at
+    /// <paramref name="limit"/>.</summary>
     /// <param name="registry">The registry.</param>
     /// <param name="limit">The limit text.</param>
     /// <param name="sink">The messages.</param>
     /// <param name="progress">The progress.</param>
     /// <returns>A task.</returns>
-    private static Task _RunAsync(ClosingWorkRegistry registry, string limit, RecordingSink sink, ShutdownProgress progress) =>
+    private static Task _RunAsync(ClosingWorkRegistry registry, string limit, RecordingSink sink,
+        ShutdownProgress progress) =>
         registry.RunAsync(TestLimits.Live(BaseAppLimits.AppClosingWait, limit), sink, progress, CancellationToken.None);
 
     #endregion
@@ -75,7 +80,8 @@ public sealed class ClosingWorkRegistryTests
 
         registry.Add(new string('a', 64), static _ => Task.CompletedTask, "Owner");
 
-        await Assert.That(() => registry.Add(new string('b', 65), static _ => Task.CompletedTask, "Owner")).Throws<ArgumentException>()
+        await Assert.That(() => registry.Add(new string('b', 65), static _ => Task.CompletedTask, "Owner"))
+            .Throws<ArgumentException>()
             .WithMessageContaining("holds 65 characters; the most is 64");
     }
 

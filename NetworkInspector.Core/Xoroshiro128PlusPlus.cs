@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core;
 
@@ -17,7 +18,8 @@ namespace NetworkInspector.Core;
 /// <para>
 /// <b>Usage:</b> not cryptographically secure; it generates deterministic synthetic data (for example the random frame
 /// source), where the same seed must reproduce the same bytes. Mutable struct: <b>not thread-safe</b>, and a copy is an
-/// independent generator that replays the same sequence. A zero-initialized instance uses seed zero, so pass it by <c>ref</c> and keep one instance per stream.
+/// independent generator that replays the same sequence. A zero-initialized instance uses seed zero, so pass it by
+/// <c>ref</c> and keep one instance per stream.
 /// </para>
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -26,8 +28,10 @@ public struct Xoroshiro128PlusPlus
     #region Configuration and state
 
     /// <summary>
-    /// Rotation of the scrambler: <c>rotl(s0 + s1, 17)</c>. This and the three constants below are the rotation and shift
-    /// amounts of the xoroshiro128++ reference implementation. They ensure that the characteristic polynomial is primitive
+    /// Rotation of the scrambler: <c>rotl(s0 + s1, 17)</c>. This and the three constants below are the rotation and
+    /// shift
+    /// amounts of the xoroshiro128++ reference implementation. They ensure that the characteristic polynomial is
+    /// primitive
     /// over GF(2), which gives the generator its full period of 2^128 − 1.
     /// </summary>
     private const int _ScramblerRotation = 17;
@@ -42,14 +46,17 @@ public struct Xoroshiro128PlusPlus
     private const int _StateRotationB = 28;
 
     /// <summary>
-    /// Minimum buffer length that justifies 4-stream parallel generation. One iteration produces 4 × 8 = 32 bytes. The bulk
+    /// Minimum buffer length that justifies 4-stream parallel generation. One iteration produces 4 × 8 = 32 bytes. The
+    /// bulk
     /// setup (six SplitMix64 rounds for the extra streams) is only worthwhile once one full iteration fits, so shorter
-    /// buffers use the single-stream path. This constant is also the loop stride of every bulk path, and all paths store
+    /// buffers use the single-stream path. This constant is also the loop stride of every bulk path, and all paths
+    /// store
     /// the streams in the order A, B, C, D, so their output is identical.
     /// </summary>
     private const int _BulkThreshold = 32;
 
-    /// <summary>Whether a complete bulk write fits. Subtraction keeps the bound representable for every span length.</summary>
+    /// <summary>Whether a complete bulk write fits. Subtraction keeps the bound representable for every span
+    /// length.</summary>
     /// <param name="offset">Nonnegative offset reached by complete bulk writes.</param>
     /// <param name="length">Length of the destination span.</param>
     /// <returns>True when all bytes of the next block lie in the destination.</returns>
@@ -73,7 +80,8 @@ public struct Xoroshiro128PlusPlus
         _S0 = _SplitMix64(ref seed);
         _S1 = _SplitMix64(ref seed);
 
-        // The all-zero state is the only invalid one: it maps to itself and would output zeros forever. SplitMix64 makes
+        // The all-zero state is the only invalid one: it maps to itself and would output zeros forever. SplitMix64
+        // makes
         // it astronomically unlikely, but a deterministic seed must never produce a dead generator, so guard it.
         if (_S0 == 0 && _S1 == 0)
         {
@@ -137,7 +145,8 @@ public struct Xoroshiro128PlusPlus
     /// <see cref="int.MinValue"/> … <see cref="int.MaxValue"/>.
     /// </summary>
     /// <param name="minInclusive">Smallest value that can be returned.</param>
-    /// <param name="maxExclusive">Upper bound; never returned. A value not above <paramref name="minInclusive"/> makes the range empty.</param>
+    /// <param name="maxExclusive">Upper bound; never returned. A value not above <paramref name="minInclusive"/> makes
+    /// the range empty.</param>
     /// <returns>A value in the range, or <paramref name="minInclusive"/> for an empty or inverted range.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int NextRange(int minInclusive, int maxExclusive)
@@ -204,7 +213,8 @@ public struct Xoroshiro128PlusPlus
             return;
         }
 
-        // Bulk: three extra streams are derived from the current state (stream A is the instance itself). The derivation
+        // Bulk: three extra streams are derived from the current state (stream A is the instance itself). The
+        // derivation
         // does not advance A. The sub-streams are seeded through SplitMix64, not placed by jump-ahead, so their
         // independence is statistical (overlap in a 2^128 - 1 period is improbable) rather than guaranteed.
         _DeriveSubStreams(
@@ -299,8 +309,10 @@ public struct Xoroshiro128PlusPlus
         Vector256<ulong> vs0 = Vector256.Create(_S0, s0B, s0C, s0D);
         Vector256<ulong> vs1 = Vector256.Create(_S1, s1B, s1C, s1D);
 
-        // Raw ref + WriteUnaligned instead of Span slicing: no bounds check and no Span construction per iteration. Safe
-        // because the loop condition guarantees that 32 bytes remain at offset; the span may be unaligned for the vector.
+        // Raw ref + WriteUnaligned instead of Span slicing: no bounds check and no Span construction per iteration.
+        // Safe
+        // because the loop condition guarantees that 32 bytes remain at offset; the span may be unaligned for the
+        // vector.
         ref byte bufRef = ref MemoryMarshal.GetReference(buffer);
         int offset = 0;
 

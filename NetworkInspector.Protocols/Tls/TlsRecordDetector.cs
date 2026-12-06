@@ -1,29 +1,39 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
 /// <summary>
-/// Finds one TLS unit in a reassembled TCP byte stream: a single record, or the run of handshake records that completes a
+/// Finds one TLS unit in a reassembled TCP byte stream: a single record, or the run of handshake records that completes
+/// a
 /// handshake message which started in the first record.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why this exists:</b> TLS records are cut by the TCP segmentation, not by the TLS layer. A server certificate chain of a
-/// few kilobytes spans several segments, and a handshake message may even span several records (RFC 8446 section 5.1: the
-/// 24-bit handshake length is independent of the 16 KiB record limit). The TLS parser works on complete units, so without
+/// <b>Why this exists:</b> TLS records are cut by the TCP segmentation, not by the TLS layer. A server certificate
+/// chain of a
+/// few kilobytes spans several segments, and a handshake message may even span several records (RFC 8446 section 5.1:
+/// the
+/// 24-bit handshake length is independent of the 16 KiB record limit). The TLS parser works on complete units, so
+/// without
 /// framing every record that continues in the next segment, and everything that follows it, was dropped, and the server
 /// name, ALPN and certificates of most real captures were invisible.
 /// </para>
 /// <para>
-/// <b>What a unit is:</b> a non-handshake record (application data, alert, change cipher spec, heartbeat) is a unit of its
-/// own. A handshake record ends the unit when every handshake message in it is complete at the record end; otherwise the
-/// unit extends over the following records until a record ends exactly at a message boundary. A handshake header (4 bytes)
+/// <b>What a unit is:</b> a non-handshake record (application data, alert, change cipher spec, heartbeat) is a unit of
+/// its
+/// own. A handshake record ends the unit when every handshake message in it is complete at the record end; otherwise
+/// the
+/// unit extends over the following records until a record ends exactly at a message boundary. A handshake header (4
+/// bytes)
 /// that is itself split by a record boundary is handled the same way as a split body.
 /// </para>
 /// <para>
 /// <b>Cost:</b> the buffered cleartext prefix is walked again on every call. The walk reads only record headers and
-/// handshake headers (a few bytes per record), and a unit is bounded by the reassembly <c>MaxPduSize</c> of the registration, so
-/// the repeated walk is cheap compared with the segment copy the stream buffer makes. Only the prefix of the current unit is
+/// handshake headers (a few bytes per record), and a unit is bounded by the reassembly <c>MaxPduSize</c> of the
+/// registration, so
+/// the repeated walk is cheap compared with the segment copy the stream buffer makes. Only the prefix of the current
+/// unit is
 /// walked: the walk stops at the first record that ends a unit.
 /// </para>
 /// <para>Each stack owns a detector. Only its ordered TCP framing path updates directional protection state.</para>
@@ -39,8 +49,10 @@ internal sealed class TlsRecordDetector : IStreamPduBoundaryDetector
     private const int _HandshakeHeaderSize = 4;
 
     /// <summary>
-    /// Largest legal TLSCiphertext fragment: 2^14 plus 2048 bytes of expansion (RFC 5246 section 6.2.3). A format fact, so a
-    /// constant; a record that announces more is not TLS, which is what makes <see cref="PduBoundaryResult.Invalid"/> safe.
+    /// Largest legal TLSCiphertext fragment: 2^14 plus 2048 bytes of expansion (RFC 5246 section 6.2.3). A format fact,
+    /// so a
+    /// constant; a record that announces more is not TLS, which is what makes <see cref="PduBoundaryResult.Invalid"/>
+    /// safe.
     /// </summary>
     private const int _MaxFragment = 16384 + 2048;
 
@@ -95,32 +107,39 @@ internal sealed class TlsRecordDetector : IStreamPduBoundaryDetector
     }
 
     /// <summary>
-    /// Walks the unit that starts at <paramref name="start"/>: one record, or the run of handshake records that completes a
+    /// Walks the unit that starts at <paramref name="start"/>: one record, or the run of handshake records that
+    /// completes a
     /// handshake message.
     /// </summary>
     /// <remarks>
     /// Shared by the boundary detector and by the TLS parser, so the parser decides exactly where a message that spans
-    /// records is joined (the parser must join the same records the detector grouped). Allocation-free: it reads spans only.
+    /// records is joined (the parser must join the same records the detector grouped). Allocation-free: it reads spans
+    /// only.
     /// </remarks>
     /// <param name="data">Bytes that contain the unit.</param>
     /// <param name="start">Offset of the first record header of the unit.</param>
-    /// <param name="unitEnd">Offset after the last record of the unit when the result is <see cref="UnitState.Complete"/>.</param>
-    /// <param name="recordCount">Number of records in the unit when the result is <see cref="UnitState.Complete"/>.</param>
+    /// <param name="unitEnd">Offset after the last record of the unit when the result is
+    /// <see cref="UnitState.Complete"/>.</param>
+    /// <param name="recordCount">Number of records in the unit when the result is
+    /// <see cref="UnitState.Complete"/>.</param>
     /// <returns>Whether the unit is complete, needs more bytes, or is not TLS.</returns>
     /// <param name="encrypted">Only outer record framing is available for protected data.</param>
-    internal static UnitState TryGetUnit(ReadOnlySpan<byte> data, int start, out int unitEnd, out int recordCount, bool encrypted = false)
+    internal static UnitState TryGetUnit(ReadOnlySpan<byte> data, int start, out int unitEnd, out int recordCount,
+        bool encrypted = false)
     {
         unitEnd = start;
         recordCount = 0;
         int offset = start;
 
-        // Where the handshake message walk stands after the records walked so far. Not at a message boundary at a record
+        // Where the handshake message walk stands after the records walked so far. Not at a message boundary at a
+        // record
         // boundary means a message continues in the next record, so the unit cannot end there.
         HandshakeWalk walk = default;
 
         while (true)
         {
-            // A header that is not fully buffered cannot be judged yet. At the start of a unit that is "need more bytes";
+            // A header that is not fully buffered cannot be judged yet. At the start of a unit that is "need more
+            // bytes";
             // inside a unit that must still be completed it is the same.
             if (data.Length - offset < _RecordHeaderSize)
             {
@@ -129,7 +148,8 @@ internal sealed class TlsRecordDetector : IStreamPduBoundaryDetector
 
             byte contentType = data[offset];
             int length = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 3)..]);
-            bool plausible = contentType is >= 20 and <= 24 && data[offset + 1] == 3 && data[offset + 2] <= 4 && length <= _MaxFragment;
+            bool plausible = contentType is >= 20 and <= 24 && data[offset + 1] == 3 && data[offset + 2] <= 4 && length
+                <= _MaxFragment;
             if (!plausible)
             {
                 // At the start of a unit the bytes are not TLS at all. Inside a unit (a message that should continue in
@@ -145,7 +165,8 @@ internal sealed class TlsRecordDetector : IStreamPduBoundaryDetector
 
             if (encrypted || contentType != _ContentTypeHandshake)
             {
-                // A non-handshake record cannot continue a handshake message (RFC 8446 section 5.1): the unit is invalid when
+                // A non-handshake record cannot continue a handshake message (RFC 8446 section 5.1): the unit is
+                // invalid when
                 // a message was still pending, and this record alone otherwise.
                 if (!walk.AtMessageBoundary)
                 {
@@ -173,17 +194,21 @@ internal sealed class TlsRecordDetector : IStreamPduBoundaryDetector
     #region Handshake message walk
 
     /// <summary>
-    /// Follows the handshake messages across record payloads without copying them: it knows whether the walk currently stands
+    /// Follows the handshake messages across record payloads without copying them: it knows whether the walk currently
+    /// stands
     /// between two messages, inside a message body, or inside a message header that a record boundary split.
     /// </summary>
     /// <remarks>
-    /// Why a state and not just "bytes still missing": the 4-byte handshake header (type and 24-bit length) can itself be cut
-    /// by a record boundary. The length is only known once all four bytes are seen, so the bytes of a split header are kept
+    /// Why a state and not just "bytes still missing": the 4-byte handshake header (type and 24-bit length) can itself
+    /// be cut
+    /// by a record boundary. The length is only known once all four bytes are seen, so the bytes of a split header are
+    /// kept
     /// (at most three) until the next payload completes it. Value type, so the walk allocates nothing.
     /// </remarks>
     private struct HandshakeWalk
     {
-        /// <summary>Bytes of a split header seen so far, shifted in one by one (valid for <see cref="_headerHave"/> bytes).</summary>
+        /// <summary>Bytes of a split header seen so far, shifted in one by one (valid for <see cref="_headerHave"/>
+        /// bytes).</summary>
         private int _header;
 
         /// <summary>How many of the four header bytes were seen (0 when the walk is not inside a header).</summary>
@@ -234,7 +259,8 @@ internal sealed class TlsRecordDetector : IStreamPduBoundaryDetector
     #endregion
 }
 
-/// <summary>Tracks TLS 1.2 write cipher activation separately in each direction; TLS 1.3 compatibility CCS has no effect.</summary>
+/// <summary>Tracks TLS 1.2 write cipher activation separately in each direction; TLS 1.3 compatibility CCS has no
+/// effect.</summary>
 internal sealed class TlsProtection
 {
     private readonly HashSet<(ulong Stream, bool Forward)> _Protected = [];

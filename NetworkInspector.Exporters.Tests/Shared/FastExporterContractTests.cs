@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Shared;
 
 /// <summary>
-/// The shared exporter contract for the seven kinds that run in the fast set: they finish in well under 100 ms, so the class
+/// The shared exporter contract for the seven kinds that run in the fast set: they finish in well under 100 ms, so the
+/// class
 /// carries no <c>Slow</c> category. The tests are those of <see cref="ExporterContractTests"/>.
 /// </summary>
 /// <seealso cref="SlowExporterContractTests"/>

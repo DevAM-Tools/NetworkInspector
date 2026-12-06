@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
@@ -9,7 +10,8 @@ internal sealed class CliHostVersionTests
     public async Task ReadsTheInformationalVersionWithoutBuildMetadata()
     {
         string informational = Expect.NotNull(System.Reflection.CustomAttributeExtensions
-            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(CliHostVersion).Assembly))
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(CliHostVersion)
+                .Assembly))
             .InformationalVersion;
         int plus = informational.IndexOf('+', StringComparison.Ordinal);
         string expected = plus < 0

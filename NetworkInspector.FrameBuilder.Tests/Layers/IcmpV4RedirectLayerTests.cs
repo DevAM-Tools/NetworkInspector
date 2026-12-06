@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -38,7 +39,8 @@ internal sealed class IcmpV4RedirectLayerTests
         await Assert.That(buf[0]).IsEqualTo((byte)5);
     }
 
-    /// <summary>A layer built without a code writes <see cref="IcmpV4RedirectLayer.CodeRedirectForHost"/> into byte 1.</summary>
+    /// <summary>A layer built without a code writes <see cref="IcmpV4RedirectLayer.CodeRedirectForHost"/> into byte
+    /// 1.</summary>
     [Test]
     public async Task WriteHeaderDefaultCodeIsRedirectForHost()
     {

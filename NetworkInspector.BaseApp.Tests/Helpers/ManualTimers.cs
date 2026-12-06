@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Helpers;
 
-/// <summary>A clock with timers that only move when the test advances it: timestamps in 100 ns ticks, timers fire inside
+/// <summary>A clock with timers that only move when the test advances it: timestamps in 100 ns ticks, timers fire
+/// inside
 /// <see cref="Advance"/> on the calling thread in due order.</summary>
-/// <remarks>Thread-safe: one lock guards the timer list and the clock; callbacks run outside the lock, so a callback may arm a timer.</remarks>
+/// <remarks>Thread-safe: one lock guards the timer list and the clock; callbacks run outside the lock, so a callback
+/// may arm a timer.</remarks>
 internal sealed class ManualTimers : TimeProvider
 {
     /// <summary>Guards the clock and the timers.</summary>
@@ -53,7 +56,8 @@ internal sealed class ManualTimers : TimeProvider
         }
     }
 
-    /// <summary>Moves the clock and fires every timer that falls due, in due order (a timer armed by a callback fires too when due).</summary>
+    /// <summary>Moves the clock and fires every timer that falls due, in due order (a timer armed by a callback fires
+    /// too when due).</summary>
     /// <param name="delta">How far.</param>
     public void Advance(TimeSpan delta)
     {

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Helpers;
 
@@ -13,10 +14,12 @@ namespace NetworkInspector.Protocols.Helpers;
 /// header, owner-checked by the <see cref="Packet"/> object. Both are written by the IP parser before it dispatches and
 /// restored in its <c>finally</c>, so in a tunnel the reader sees the innermost layer, also when a non-IP protocol sits
 /// between IP and the reader. The rejected rule, "the dispatching protocol is IP" (<c>CallerProtocolId</c>), gives the
-/// same answer only when IP calls the reader directly and picks the outer IPv4 layer of an IPv6-in-IPv4 tunnel otherwise.
+/// same answer only when IP calls the reader directly and picks the outer IPv4 layer of an IPv6-in-IPv4 tunnel
+/// otherwise.
 /// </para>
 /// <para>
-/// <b>Why Parse only:</b> the per-thread state describes whatever this thread parses right now. A lazy populator can run
+/// <b>Why Parse only:</b> the per-thread state describes whatever this thread parses right now. A lazy populator can
+/// run
 /// after <c>Seal</c>, on another thread or while the thread parses another packet, so it must receive what it needs
 /// through <see cref="LazyContext.Shared"/> or its input (for checksums: <see cref="EnclosingIpFacts"/>).
 /// </para>
@@ -66,15 +69,18 @@ internal static class EnclosingIp
     }
 
     /// <summary>
-    /// Reads the enclosing IP layer from the per-thread cache, or from the field tree when the cache has no entry for this
+    /// Reads the enclosing IP layer from the per-thread cache, or from the field tree when the cache has no entry for
+    /// this
     /// packet.
     /// </summary>
-    /// <param name="parentField">The field the protocol was dispatched on; its children hold the enclosing IP container.</param>
+    /// <param name="parentField">The field the protocol was dispatched on; its children hold the enclosing IP
+    /// container.</param>
     /// <param name="ids">The IP field ids the stack resolved for the tree fallback.</param>
     /// <param name="layer">The layer when found; <see langword="default"/> otherwise.</param>
     /// <returns><see langword="true"/> when an enclosing IPv4 or IPv6 layer was found.</returns>
     /// <remarks>
-    /// Cost: the cache path as <see cref="TryGetActive"/>; the fallback walks the previous siblings without materializing
+    /// Cost: the cache path as <see cref="TryGetActive"/>; the fallback walks the previous siblings without
+    /// materializing
     /// any lazy container.
     /// </remarks>
     internal static bool TryGet(in MutField parentField, in IpTreeFieldIds ids, out EnclosingIpLayer layer)
@@ -84,7 +90,8 @@ internal static class EnclosingIp
             return true;
         }
 
-        // Fallback: the innermost IP container before this protocol. materialize: false, because the addresses are eager
+        // Fallback: the innermost IP container before this protocol. materialize: false, because the addresses are
+        // eager
         // children of the IP container and a lookup must not expand a sibling's lazy fields.
         if (!parentField.HasFieldTree
             || !parentField.TryGetLastChild(out MutField last, materialize: false)
@@ -103,7 +110,8 @@ internal static class EnclosingIp
         layer = ipv4.HasValue
             ? EnclosingIpLayer.FromIpv4(ipv4.Value.Src, ipv4.Value.Dst, declaredPayload: -1, hasHeaderFacts: false)
             : EnclosingIpLayer.FromIpv6(
-                ipv6!.Value.Src, ipv6.Value.Dst, upperLayerLength: -1, hopLimit: 0, hasHeaderFacts: false); // ! true return
+                ipv6!.Value.Src, ipv6.Value.Dst, upperLayerLength: -1, hopLimit: 0,
+                    hasHeaderFacts: false); // ! true return
         return true;
     }
 
@@ -119,9 +127,11 @@ internal static class EnclosingIp
     /// <param name="covered">The bytes the checksum covers, transmitted checksum included.</param>
     /// <param name="protocolNumber">The next-header / protocol number of the pseudo header (6, 17, 58).</param>
     /// <param name="pseudoLength">The upper-layer length of the pseudo header in bytes.</param>
-    /// <returns><see cref="TransportChecksum.Good"/> when the sum is zero; <see cref="TransportChecksum.Bad"/> otherwise.</returns>
+    /// <returns><see cref="TransportChecksum.Good"/> when the sum is zero; <see cref="TransportChecksum.Bad"/>
+    /// otherwise.</returns>
     /// <remarks>
-    /// The caller decides <see cref="TransportChecksum.Unverified"/> first (no layer, a message the capture cut, a wrong
+    /// The caller decides <see cref="TransportChecksum.Unverified"/> first (no layer, a message the capture cut, a
+    /// wrong
     /// family). Cost: one pass over <paramref name="covered"/>; no allocation.
     /// </remarks>
     internal static TransportChecksum Verify(
@@ -137,7 +147,8 @@ internal static class EnclosingIp
 }
 
 /// <summary>
-/// The IPv4 or IPv6 header that encloses a protocol: addresses, the upper-layer length it declares and the IPv6 hop limit.
+/// The IPv4 or IPv6 header that encloses a protocol: addresses, the upper-layer length it declares and the IPv6 hop
+/// limit.
 /// Produced by <see cref="EnclosingIp"/> during Parse.
 /// </summary>
 /// <seealso cref="EnclosingIp"/>
@@ -187,7 +198,8 @@ internal readonly struct EnclosingIpLayer
     /// <summary>Creates an IPv6 layer.</summary>
     /// <param name="source">Source address.</param>
     /// <param name="destination">Destination address.</param>
-    /// <param name="upperLayerLength">Payload length minus walked extension headers; <c>-1</c> when unknown (jumbogram).</param>
+    /// <param name="upperLayerLength">Payload length minus walked extension headers; <c>-1</c> when unknown
+    /// (jumbogram).</param>
     /// <param name="hopLimit">Hop limit; 0 when unknown.</param>
     /// <param name="hasHeaderFacts">Whether length and hop limit were read from the header.</param>
     /// <returns>The layer.</returns>
@@ -215,7 +227,8 @@ internal readonly struct EnclosingIpLayer
     internal IPv6Address Ipv6Destination { get; }
 
     /// <summary>
-    /// Upper-layer bytes the header declares (IPv4: total length minus header length; IPv6: payload length minus the walked
+    /// Upper-layer bytes the header declares (IPv4: total length minus header length; IPv6: payload length minus the
+    /// walked
     /// extension headers); zero or negative when the header declares none or the length is unknown.
     /// </summary>
     internal int DeclaredLength { get; }
@@ -229,9 +242,11 @@ internal readonly struct EnclosingIpLayer
     /// </summary>
     internal bool HasHeaderFacts { get; }
 
-    /// <summary>Whether the header declares more upper-layer bytes than the message holds: the capture cut it.</summary>
+    /// <summary>Whether the header declares more upper-layer bytes than the message holds: the capture cut
+    /// it.</summary>
     /// <param name="messageLength">Bytes of the upper-layer message that are present.</param>
-    /// <returns><see langword="true"/> when the message is known to be cut; <see langword="false"/> when unknown.</returns>
+    /// <returns><see langword="true"/> when the message is known to be cut; <see langword="false"/> when
+    /// unknown.</returns>
     internal bool IsCut(int messageLength) => DeclaredLength > messageLength;
 
     /// <summary>The ones' complement sum of the pseudo header (RFC 9293 section 3.1, RFC 8200 section 8.1).</summary>

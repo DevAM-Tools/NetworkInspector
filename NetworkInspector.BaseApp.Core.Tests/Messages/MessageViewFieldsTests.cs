@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Messages;
 
-/// <summary>The field read of a message row without its entry (<see cref="MessageView.TryReadFields"/>) and the agent read's peek on
-/// top of it: the first and the last row with the hub's own strings, past the end, a negative row, the empty view, a row the ring
+/// <summary>The field read of a message row without its entry (<see cref="MessageView.TryReadFields"/>) and the agent
+/// read's peek on
+/// top of it: the first and the last row with the hub's own strings, past the end, a negative row, the empty view, a
+/// row the ring
 /// overwrote since the view was taken, and no allocation per row.</summary>
 /// <remarks>Host effect: Contained (in-process hub).</remarks>
 internal sealed class MessageViewFieldsTests
@@ -14,7 +17,8 @@ internal sealed class MessageViewFieldsTests
     /// <param name="entries">The value of messages.entries.</param>
     /// <returns>The hub.</returns>
     private static MessageHub _Hub(string entries = "1000") =>
-        new(new ManualTimeProvider(), TestLimits.Writer(BaseAppLimits.MessagesEntries, entries).Limit, TestLimits.Live(BaseAppLimits.MessagesTextSize),
+        new(new ManualTimeProvider(), TestLimits.Writer(BaseAppLimits.MessagesEntries, entries).Limit, TestLimits.Live(
+            BaseAppLimits.MessagesTextSize),
             null);
 
     /// <summary>Emits Info messages <c>f 1</c> to <c>f {count}</c> from source <c>S</c>.</summary>
@@ -46,7 +50,8 @@ internal sealed class MessageViewFieldsTests
         bool last = view.TryReadFields(1, out MessageRowFields oldest);
 
         await Assert.That(first).IsTrue();
-        await Assert.That(newest).IsEqualTo(new MessageRowFields(entries[0].Id, MessageType.Error, "app", "newest", null, entries[0].ExceptionText));
+        await Assert.That(newest).IsEqualTo(new MessageRowFields(entries[0].Id, MessageType.Error, "app", "newest", null,
+            entries[0].ExceptionText));
         await Assert.That(newest.ExceptionText).Contains("System.IO.IOException: Disk");
         await Assert.That(last).IsTrue();
         await Assert.That(oldest).IsEqualTo(new MessageRowFields(entries[1].Id, MessageType.Warning, "plugin", "oldest", "counter:1", null));
@@ -131,7 +136,8 @@ internal sealed class MessageViewFieldsTests
         long smallest = long.MaxValue;
         long rows = 0;
 
-        // Several rounds, the smallest counts (the first warms up the code); a real per-row cost would show in every round.
+        // Several rounds, the smallest counts (the first warms up the code); a real per-row cost would show in every
+        // round.
         for (int round = 0; round < 5; round++)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();

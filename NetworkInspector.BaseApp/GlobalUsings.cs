@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 #region System
 global using System;
@@ -106,7 +107,8 @@ global using NetworkInspector.BaseApp.Logging;
 global using NetworkInspector.BaseApp.Styling;
 global using NetworkInspector.BaseApp.Widgets;
 
-// The declared tool of a top row wins over ModelContextProtocol.Protocol.Tool (both namespaces are imported); the MCP code names
+// The declared tool of a top row wins over ModelContextProtocol.Protocol.Tool (both namespaces are imported); the MCP
+// code names
 // its tool type in full.
 global using Tool = NetworkInspector.BaseApp.Components.Shared.Tool;
 #endregion

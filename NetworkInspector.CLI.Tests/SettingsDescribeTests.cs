@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary><c>ni settings describe</c> for one key and for every limit, and the unit forms of <c>get</c>, <c>set</c>, and <c>list</c>.</summary>
+/// <summary><c>ni settings describe</c> for one key and for every limit, and the unit forms of <c>get</c>, <c>set</c>,
+/// and <c>list</c>.</summary>
 internal sealed class SettingsDescribeTests
 {
     private static readonly string[] _Headings =
@@ -114,7 +116,8 @@ internal sealed class SettingsDescribeTests
 
     #region Every limit
 
-    /// <summary>Public keys contributed by Settings, Core, Filter, Plugins and the standard protocol registrations.</summary>
+    /// <summary>Public keys contributed by Settings, Core, Filter, Plugins and the standard protocol
+    /// registrations.</summary>
     private static string[] _AllLimitKeys() =>
     [
         .. NetworkInspector.Settings.SettingsLimits.All
@@ -142,7 +145,8 @@ internal sealed class SettingsDescribeTests
 
         CliResult result = await sandbox.RunAsync("settings", "describe", "--limits");
 
-        string[] keys = [.. result.OutLines.Skip(1).Select(static line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])];
+        string[] keys = [.. result.OutLines.Skip(1).Select(static line => line.Split(' ', StringSplitOptions
+            .RemoveEmptyEntries)[0])];
         await Assert.That(result.Exit).IsEqualTo(0);
         await Assert.That(result.OutLines[0]).StartsWith("Key");
         await Assert.That(keys).IsEquivalentTo(_AllLimitKeys(), CollectionOrdering.Matching);
@@ -165,8 +169,10 @@ internal sealed class SettingsDescribeTests
         await Assert.That(array.RootElement.GetArrayLength()).IsEqualTo(_AllLimitKeys().Length);
 
         // The two forms differ only in indentation, so the fields are compared one by one.
-        string[] listed = [.. fromList.EnumerateObject().Select(static property => property.Name + "=" + property.Value.GetRawText())];
-        string[] alone = [.. single.RootElement.EnumerateObject().Select(static property => property.Name + "=" + property.Value.GetRawText())];
+        string[] listed = [.. fromList.EnumerateObject().Select(static property => property.Name + "=" + property.Value
+            .GetRawText())];
+        string[] alone = [.. single.RootElement.EnumerateObject().Select(static property => property.Name + "="
+            + property.Value.GetRawText())];
         await Assert.That(listed).IsEquivalentTo(alone, CollectionOrdering.Matching);
     }
 
@@ -179,7 +185,8 @@ internal sealed class SettingsDescribeTests
 
         await Assert.That(result.Exit).IsEqualTo(0);
         await Assert.That(result.OutLines[0]).IsEqualTo("| Key | Title | Default | Unit | Range |");
-        await Assert.That(result.OutLines.Count(static line => line.StartsWith("## `", StringComparison.Ordinal))).IsEqualTo(_AllLimitKeys().Length);
+        await Assert.That(result.OutLines.Count(static line => line.StartsWith("## `", StringComparison.Ordinal)))
+            .IsEqualTo(_AllLimitKeys().Length);
         await Assert.That(result.Out).Contains("**Why it exists.** ");
     }
 

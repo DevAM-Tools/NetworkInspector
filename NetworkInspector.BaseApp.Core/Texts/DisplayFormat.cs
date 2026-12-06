@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Texts;
 
-/// <summary>The display forms of numbers and times in the UI; agent answers and editable values never use them (plain digits,
+/// <summary>The display forms of numbers and times in the UI; agent answers and editable values never use them (plain
+/// digits,
 /// UTC ISO 8601).</summary>
-/// <remarks>Pure; thread-safe; the group separator is U+0020 in every language, so a number reads the same in English and German
+/// <remarks>Pure; thread-safe; the group separator is U+0020 in every language, so a number reads the same in English
+/// and German
 /// and never carries a no-break or culture separator a person cannot type back.</remarks>
 public static class DisplayFormat
 {
@@ -14,12 +17,14 @@ public static class DisplayFormat
     /// <summary>Digits in groups of three separated by a plain space: <c>12 345</c>, <c>-1 234</c>.</summary>
     /// <param name="value">The number.</param>
     /// <returns>The display text.</returns>
-    /// <remarks>Perf: formats invariantly into a stack buffer and swaps the group comma for U+0020 there, so the result is the
+    /// <remarks>Perf: formats invariantly into a stack buffer and swaps the group comma for U+0020 there, so the result
+    /// is the
     /// only allocation.</remarks>
     public static string Count(long value)
     {
         Span<char> text = stackalloc char[_MaxCount];
-        _ = value.TryFormat(text, out int written, "#,0", CultureInfo.InvariantCulture); // True: 26 characters hold every long.
+        _ = value.TryFormat(text, out int written, "#,0", CultureInfo
+            .InvariantCulture); // True: 26 characters hold every long.
         text = text[..written];
         text.Replace(',', ' ');
         return new string(text);
@@ -36,16 +41,22 @@ public static class DisplayFormat
         return TimeZoneInfo.ConvertTime(time, zone).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>A time of a list entry: the local time of day alone (<c>14:05:09</c>) when the instant falls on the current local day
-    /// of <paramref name="zone"/>, else date and time as <see cref="Time"/> shows them (<c>2026-11-16 14:05:09</c>).</summary>
+    /// <summary>A time of a list entry: the local time of day alone (<c>14:05:09</c>) when the instant falls on the
+    /// current local day
+    /// of <paramref name="zone"/>, else date and time as <see cref="Time"/> shows them
+    /// (<c>2026-11-16 14:05:09</c>).</summary>
     /// <param name="time">The instant.</param>
-    /// <param name="zone">The display zone; both the instant and <paramref name="now"/> count in its local days.</param>
+    /// <param name="zone">The display zone; both the instant and <paramref name="now"/> count in its local
+    /// days.</param>
     /// <param name="now">The current instant (the page's clock), which decides the current local day.</param>
     /// <returns>The display text.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is null.</exception>
-    /// <remarks>Why: the date of today's entries repeats on every entry and fills a phone card's facts line, so the facts of one entry
-    /// no longer fit beside each other. The full form stays in the details, the copy lines, and the agent answers. An instant on
-    /// another local day (before midnight of today, or a later day) keeps its date, so no older time reads as today's. Pure; the
+    /// <remarks>Why: the date of today's entries repeats on every entry and fills a phone card's facts line, so the
+    /// facts of one entry
+    /// no longer fit beside each other. The full form stays in the details, the copy lines, and the agent answers. An
+    /// instant on
+    /// another local day (before midnight of today, or a later day) keeps its date, so no older time reads as today's.
+    /// Pure; the
     /// caller passes the clock, so a test needs no real time.</remarks>
     public static string TimeOfDayOrFull(DateTimeOffset time, TimeZoneInfo zone, DateTimeOffset now)
     {

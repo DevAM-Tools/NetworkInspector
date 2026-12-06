@@ -1,15 +1,19 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>Shared steps of the list journeys: open the sample's Lists page, choose a list, wait until the list is settled, and
+/// <summary>Shared steps of the list journeys: open the sample's Lists page, choose a list, wait until the list is
+/// settled, and
 /// read the visible rows.</summary>
-/// <remarks>Stateless; thread-safe. Sync: the data-* hooks of <c>VirtualList.razor</c> (data-count, data-seq, data-loading,
+/// <remarks>
+/// Stateless; thread-safe. Sync: the data-* hooks of <c>VirtualList.razor</c> (data-count, data-seq, data-loading,
 /// data-index), <c>data-pending</c> of <c>VirtualList.razor.js</c> (rendered only with the list probes on, which every
 /// <see cref="UiSample"/> start turns on), and the data-test hooks of the sample's <c>ListsPage.razor</c>.</remarks>
 internal static class ListJourneys
 {
-    /// <summary>The script that reads the 0-based indexes of the rows inside the view: first and last as decimal text.</summary>
+    /// <summary>The script that reads the 0-based indexes of the rows inside the view: first and last as decimal
+    /// text.</summary>
     private const string _VisibleScript = """
         () => {
           const list = document.querySelector('.ni-list');
@@ -68,7 +72,8 @@ internal static class ListJourneys
         }
         """, null, new() { Timeout = 15_000 });
 
-    /// <summary>The first and last visible rows (0-based decimal text) and how far the last row's bottom is below the view.</summary>
+    /// <summary>The first and last visible rows (0-based decimal text) and how far the last row's bottom is below the
+    /// view.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The indexes and the overhang in px.</returns>
     internal static async Task<(string First, string Last, double Overhang)> VisibleAsync(IPage page)
@@ -77,7 +82,8 @@ internal static class ListJourneys
         return (visible[0], visible[1], double.Parse(visible[2], CultureInfo.InvariantCulture));
     }
 
-    /// <summary>Types a 1-based row number into the go-to input, presses Enter, and waits until the list is settled.</summary>
+    /// <summary>Types a 1-based row number into the go-to input, presses Enter, and waits until the list is
+    /// settled.</summary>
     /// <param name="page">The page.</param>
     /// <param name="number">The typed text.</param>
     /// <returns>A task.</returns>
@@ -90,7 +96,8 @@ internal static class ListJourneys
         await SettledAsync(page);
     }
 
-    /// <summary>The server's view of the list (its data-* attributes) and the module's shift, for assertion messages.</summary>
+    /// <summary>The server's view of the list (its data-* attributes) and the module's shift, for assertion
+    /// messages.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The state text.</returns>
     internal static Task<string> StateAsync(IPage page) => page.EvaluateAsync<string>("""

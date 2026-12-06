@@ -1,12 +1,15 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// The Parquet hierarchy scenario in <see cref="ExportWriteMode.Synchronous"/>: the caller's thread encodes and writes each row
+/// The Parquet hierarchy scenario in <see cref="ExportWriteMode.Synchronous"/>: the caller's thread encodes and writes
+/// each row
 /// group itself.
 /// <para>
-/// <b>Why:</b> control for the background default (<c>export-parquet-hierarchy</c>): the same workload, one batch in memory, no
+/// <b>Why:</b> control for the background default (<c>export-parquet-hierarchy</c>): the same workload, one batch in
+/// memory, no
 /// overlap. The writer thread must never make an export slower than this.
 /// </para>
 /// </summary>

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>Configured paths: no search into subfolders, file entries, missing entries, overlapping entries, and no entries at all.</summary>
+/// <summary>Configured paths: no search into subfolders, file entries, missing entries, overlapping entries, and no
+/// entries at all.</summary>
 internal sealed class PluginLoaderPathTests
 {
     #region Constants
@@ -42,9 +44,11 @@ internal sealed class PluginLoaderPathTests
 
         PluginLoadReport report = await harness.LoadAsync([root, testPlugins]);
 
-        PluginRecord healthy = report.Plugins.Single(static record => record.Identity.EntryType.EndsWith("HealthyTestPlugin", StringComparison.Ordinal));
+        PluginRecord healthy = report.Plugins.Single(static record => record.Identity.EntryType.EndsWith("HealthyTestPlugin",
+            StringComparison.Ordinal));
         await Assert.That(healthy.State).IsEqualTo(PluginState.Loaded);
-        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Sample.Protocol").State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Sample.Protocol").State).IsEqualTo(
+            PluginState.Loaded);
     }
 
     [Test]
@@ -80,7 +84,8 @@ internal sealed class PluginLoaderPathTests
         PluginRecord failed = report.Plugins.Single(static record => record.State == PluginState.Failed);
         await Assert.That(failed.Identity.Path).IsEqualTo(Path.GetFullPath(missing));
         await Assert.That(failed.Reason).IsEqualTo("Configured plugin path not found.");
-        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Sample.Protocol").State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Sample.Protocol").State).IsEqualTo(
+            PluginState.Loaded);
     }
 
     [Test]
@@ -104,8 +109,10 @@ internal sealed class PluginLoaderPathTests
         string root = harness.Folder.FilePath("root");
         string sample = TestPluginFiles.CopyInto(TestPluginFiles.Sample, Path.Combine(root, "sub"));
 
-        // The folder, the file itself, and the folder again in a different spelling (a listed folder is searched directly only).
-        PluginLoadReport report = await harness.LoadAsync([Path.Combine(root, "sub"), sample, Path.Combine(root, "sub") + Path.DirectorySeparatorChar]);
+        // The folder, the file itself, and the folder again in a different spelling (a listed folder is searched
+        // directly only).
+        PluginLoadReport report = await harness.LoadAsync([Path.Combine(root, "sub"), sample, Path.Combine(root, "sub") + Path
+            .DirectorySeparatorChar]);
 
         await Assert.That(report.Summary.CandidateFiles).IsEqualTo(1);
         await Assert.That(report.Plugins.Count(static record => record.Identity.Name == "Sample.Protocol")).IsEqualTo(1);
@@ -127,7 +134,8 @@ internal sealed class PluginLoaderPathTests
         PluginLoadReport report = await harness.LoadAsync([], builtIns);
 
         await Assert.That(report.Plugins.Count).IsEqualTo(4);
-        await Assert.That(report.Plugins.All(static record => record.Identity.BuiltIn && record.State == PluginState.Loaded)).IsTrue();
+        await Assert.That(report.Plugins.All(static record => record.Identity.BuiltIn && record.State == PluginState
+            .Loaded)).IsTrue();
         await Assert.That(report.Summary.CandidateFiles).IsEqualTo(0);
         await Assert.That(report.Summary.InspectedFiles).IsEqualTo(0);
         await Assert.That(report.Summary.CachedFiles).IsEqualTo(0);

@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Generators;
 
@@ -106,13 +107,15 @@ internal static class FrameGenerators
     #region Frames for specific dissectors
 
     /// <summary>
-    /// Builds an Ethernet + IPv4 + TCP SYN frame with one option, the maximum segment size 1460, so the TCP dissector writes the
+    /// Builds an Ethernet + IPv4 + TCP SYN frame with one option, the maximum segment size 1460, so the TCP dissector
+    /// writes the
     /// field <c>tcp.options.mss</c> whose custom text is <c>Maximum Segment Size: 1460 bytes</c>.
     /// </summary>
     /// <returns>The frame bytes.</returns>
     internal static byte[] BuildEthernetIpv4TcpSynFrame()
     {
-        // 24-byte TCP header: ports, sequence 1, acknowledgment 0, data offset 6 words, flag SYN, window 65535, checksum 0, no
+        // 24-byte TCP header: ports, sequence 1, acknowledgment 0, data offset 6 words, flag SYN, window 65535,
+        // checksum 0, no
         // urgent pointer, then the option kind 2 (MSS), length 4, value 1460.
         byte[] tcp = new byte[24];
         BinaryPrimitives.WriteUInt16BigEndian(tcp, 1234);
@@ -129,10 +132,12 @@ internal static class FrameGenerators
     }
 
     /// <summary>
-    /// Builds an Ethernet frame that carries IPv4 in IPv4 (outer protocol 4) with a UDP datagram inside, so a packet has two
+    /// Builds an Ethernet frame that carries IPv4 in IPv4 (outer protocol 4) with a UDP datagram inside, so a packet
+    /// has two
     /// <c>ip.src</c> values: the outer source first, the inner source second.
     /// </summary>
-    /// <param name="outerSource">Outer source address (big-endian value, for example <c>0x0A000001</c> for 10.0.0.1).</param>
+    /// <param name="outerSource">Outer source address (big-endian value, for example <c>0x0A000001</c> for
+    /// 10.0.0.1).</param>
     /// <param name="innerSource">Inner source address.</param>
     /// <returns>The frame bytes.</returns>
     internal static byte[] BuildIpInIpUdpFrame(uint outerSource, uint innerSource)
@@ -164,9 +169,12 @@ internal static class FrameGenerators
     }
 
     /// <summary>
-    /// Builds an Ethernet + IPv4 frame that carries one fragment of a datagram (RFC 791 section 3.2): the identification, the more
-    /// fragments flag, and the fragment offset are set, the header checksum is zero. The IPv4 dissector holds a fragment until the
-    /// datagram is complete, and the fragment that completes it binds the reassembled payload as an additional packet buffer.
+    /// Builds an Ethernet + IPv4 frame that carries one fragment of a datagram (RFC 791 section 3.2): the
+    /// identification, the more
+    /// fragments flag, and the fragment offset are set, the header checksum is zero. The IPv4 dissector holds a
+    /// fragment until the
+    /// datagram is complete, and the fragment that completes it binds the reassembled payload as an additional packet
+    /// buffer.
     /// </summary>
     /// <param name="identification">The datagram's identification; all fragments of one datagram share it.</param>
     /// <param name="byteOffset">Offset of this fragment's payload in the datagram, in bytes; a multiple of 8.</param>
@@ -174,7 +182,8 @@ internal static class FrameGenerators
     /// <param name="protocol">The IP protocol number of the datagram.</param>
     /// <param name="payload">This fragment's slice of the datagram payload.</param>
     /// <returns>The frame bytes.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="byteOffset"/> is negative, not a multiple of 8, or above 65 528.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="byteOffset"/> is negative, not a multiple of 8, or
+    /// above 65 528.</exception>
     internal static byte[] BuildEthernetIpv4FragmentFrame(
         ushort identification, int byteOffset, bool moreFragments, byte protocol, ReadOnlySpan<byte> payload)
     {
@@ -188,7 +197,8 @@ internal static class FrameGenerators
         byte[] ipv4 = BuildIpv4Packet([192, 168, 7, 1], [192, 168, 7, 2], protocol, payload);
         BinaryPrimitives.WriteUInt16BigEndian(ipv4.AsSpan(4), identification);
 
-        // Flags and offset share one 16-bit field: the more-fragments flag is bit 13, the offset is in units of eight bytes.
+        // Flags and offset share one 16-bit field: the more-fragments flag is bit 13, the offset is in units of eight
+        // bytes.
         int moreFragmentsBit = moreFragments
             ? 0x2000
             : 0;
@@ -198,7 +208,8 @@ internal static class FrameGenerators
     }
 
     /// <summary>
-    /// Builds an Ethernet + IPv4 + TCP frame with the flags PSH and ACK, a 20-byte TCP header, and a zero checksum. A client to server
+    /// Builds an Ethernet + IPv4 + TCP frame with the flags PSH and ACK, a 20-byte TCP header, and a zero checksum. A
+    /// client to server
     /// frame (<paramref name="fromServer"/> false) goes from <c>192.168.8.1</c> to <c>192.168.8.2</c>.
     /// </summary>
     /// <param name="clientPort">The client's TCP port; the server side is always port 80.</param>
@@ -206,7 +217,8 @@ internal static class FrameGenerators
     /// <param name="payload">The TCP payload.</param>
     /// <param name="fromServer">Whether the frame travels from the server (port 80) to the client.</param>
     /// <returns>The frame bytes.</returns>
-    internal static byte[] BuildEthernetIpv4TcpDataFrame(ushort clientPort, uint sequence, ReadOnlySpan<byte> payload, bool fromServer)
+    internal static byte[] BuildEthernetIpv4TcpDataFrame(ushort clientPort, uint sequence, ReadOnlySpan<byte> payload,
+        bool fromServer)
     {
         byte[] tcp = new byte[20 + payload.Length];
         BinaryPrimitives.WriteUInt16BigEndian(
@@ -235,8 +247,10 @@ internal static class FrameGenerators
     }
 
     /// <summary>
-    /// Builds one masked WebSocket text frame (RFC 6455 section 5.2): FIN set, opcode 1, the mask bit set, the masking key, and the
-    /// payload XORed with the key. The WebSocket dissector unmasks it and binds the unmasked payload as an additional packet buffer.
+    /// Builds one masked WebSocket text frame (RFC 6455 section 5.2): FIN set, opcode 1, the mask bit set, the masking
+    /// key, and the
+    /// payload XORed with the key. The WebSocket dissector unmasks it and binds the unmasked payload as an additional
+    /// packet buffer.
     /// </summary>
     /// <param name="payload">The plain payload; at most 125 bytes (the short length form).</param>
     /// <param name="maskingKey">The masking key; non-zero, so unmasking changes the bytes.</param>
@@ -251,7 +265,8 @@ internal static class FrameGenerators
         BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(2), maskingKey);
         for (int i = 0; i < payload.Length; i++)
         {
-            // The masking key byte for this position, most significant first; the mask keeps exactly one byte of the shifted key.
+            // The masking key byte for this position, most significant first; the mask keeps exactly one byte of the
+            // shifted key.
             byte keyByte = checked((byte)((maskingKey >> (8 * (3 - (i % 4)))) & 0xFF));
             frame[6 + i] = checked((byte)(payload[i] ^ keyByte));
         }

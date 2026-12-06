@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -120,7 +121,8 @@ internal sealed class PacketTryParseTests
         await Assert.That(started).IsTrue();
 
         // Force the unsealed state the recycle gate rejects. The id must stay 0.
-        packet!.GetType().GetField("_Finalized", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+        packet!.GetType().GetField("_Finalized", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags
+            .NonPublic)!
             .SetValue(packet, 0);
 
         bool recycled = Packet.TryParse(

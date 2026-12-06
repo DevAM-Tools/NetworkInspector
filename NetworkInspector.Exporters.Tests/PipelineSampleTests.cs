@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests;
 
 /// <summary>
 /// The pipeline sample of the guides as a test: a DuckDB exporter with two selected fields and a filter share one
-/// <see cref="ParsePlan"/>, 100 frames are parsed once each with the plan's options, and no packet carries a field tree. The text
-/// between the sample markers is the one the Core guide and the exporter guide show; it is copied here so that a guide that no
+/// <see cref="ParsePlan"/>, 100 frames are parsed once each with the plan's options, and no packet carries a field
+/// tree. The text
+/// between the sample markers is the one the Core guide and the exporter guide show; it is copied here so that a guide
+/// that no
 /// longer compiles, or a plan that builds trees, fails a test (no test reads Markdown).
 /// </summary>
 [Category("Slow")]
@@ -29,7 +32,8 @@ internal sealed class PipelineSampleTests
                     : TestHarness.CreateFrame(i, i * 1_000_000L, FrameGenerators.BuildEthernetIpv4UdpFrame(8)));
         }
 
-        // Packet ids are a dense sequence per stack and thread (a repeated id is a replay): take a fresh range of 100 from the
+        // Packet ids are a dense sequence per stack and thread (a repeated id is a replay): take a fresh range of 100
+        // from the
         // harness so that this test neither replays ids of earlier tests nor makes later ones do so.
         int nextId = TestHarness.NextPacketId().Value;
         for (int reserved = 1; reserved < 100; reserved++)
@@ -69,7 +73,8 @@ internal sealed class PipelineSampleTests
             {
                 packet = recycle;
             }
-            else if (Packet.TryParse(nextId, stack, frame, in options, out Packet? created, out _) && created is not null)
+            else if (Packet.TryParse(nextId, stack, frame, in options, out Packet? created, out _)
+                && created is not null)
             {
                 packet = created;
             }
@@ -98,7 +103,8 @@ internal sealed class PipelineSampleTests
         await Assert.That(treeSeen.Count).IsEqualTo(100);
         await Assert.That(treeSeen.Contains(true)).IsFalse();
         await Assert.That(_Scalar(connection, "SELECT COUNT(*) FROM packets")).IsEqualTo(34L);
-        await Assert.That(_Scalar(connection, Invariant($"SELECT COUNT(*) FROM field_{stack.GetFieldId("udp.dstport")!.Value.Value}"))).IsEqualTo(34L);
+        await Assert.That(_Scalar(connection, Invariant($"SELECT COUNT(*) FROM field_{stack.GetFieldId("udp.dstport")!.Value.Value}"))).IsEqualTo(
+            34L);
         await Assert.That(_Scalar(connection, Invariant($"SELECT COUNT(*) FROM field_{stack.GetFieldId("ip.src")!.Value.Value}"))).IsEqualTo(34L);
         await Assert.That(plan.ToString()).Contains("no tree");
     }

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
 using RouterSolicitationStack = FB.StatelessStack<
-    FB.IcmpV6RouterSolicitationLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+    FB.IcmpV6RouterSolicitationLayer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer,
+        FB.StackEnd>>>;
 
 /// <summary>
 /// Proves <see cref="IcmpV6RouterSolicitationLayer"/> (RFC 4861 §4.1) in a stack: the hand-summed checksum of a bare
@@ -27,15 +29,18 @@ internal sealed class IcmpV6RouterSolicitationLayerTests
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
 
     /// <summary>Link-local source address fe80::1.</summary>
-    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1]);
 
     /// <summary>All-routers destination address ff02::2.</summary>
-    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 2]);
 
     /// <summary>Offset of the ICMPv6 header in an Ethernet / IPv6 frame.</summary>
     private const int _IcmpOffset = WireSizes.Ethernet + WireSizes.IPv6;
 
-    /// <summary>Source Link-Layer Address option (type 1, length 1 unit of 8 bytes) carrying <see cref="_SrcMac"/>.</summary>
+    /// <summary>Source Link-Layer Address option (type 1, length 1 unit of 8 bytes) carrying
+    /// <see cref="_SrcMac"/>.</summary>
     private static readonly byte[] _SourceLinkLayerOption = [0x01, 0x01, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55];
 
     /// <summary>Emits the single frame of <paramref name="layer"/> over Ethernet / IPv6 (fe80::1 to ff02::2).</summary>
@@ -44,7 +49,8 @@ internal sealed class IcmpV6RouterSolicitationLayerTests
     /// <returns>The frame bytes and the build status.</returns>
     private static (byte[] Frame, BuildStatus Status) _Emit(IcmpV6RouterSolicitationLayer layer, byte[] options)
     {
-        CreatedStack<RouterSolicitationStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+        CreatedStack<RouterSolicitationStack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(
+            _DstMac, _SrcMac))
             .Then(new IPv6Layer(_SrcIp, _DstIp, hopLimit: 255))
             .Then(layer)
             .CreateWithFixedValues();
@@ -86,15 +92,18 @@ internal sealed class IcmpV6RouterSolicitationLayerTests
         (byte[] frame, BuildStatus status) = _Emit(new(), _SourceLinkLayerOption);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);
-        await Assert.That(Convert.ToHexString(frame.AsSpan(_IcmpOffset + 8))).IsEqualTo(Convert.ToHexString(_SourceLinkLayerOption));
-        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset)).IsEqualTo((ushort)0);
+        await Assert.That(Convert.ToHexString(frame.AsSpan(_IcmpOffset + 8))).IsEqualTo(Convert.ToHexString(
+            _SourceLinkLayerOption));
+        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset))
+            .IsEqualTo((ushort)0);
     }
 
     /// <summary>A pinned checksum is written verbatim under IPv6 instead of the computed value.</summary>
     [Test]
     public async Task PinnedChecksumIsWrittenVerbatimUnderIPv6()
     {
-        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6RouterSolicitationLayer(Auto.Explicit((ushort)0x1234)), []);
+        (byte[] frame, BuildStatus status) = _Emit(new IcmpV6RouterSolicitationLayer(Auto.Explicit((ushort)0x1234)),
+            []);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);
         await Assert.That(Convert.ToHexString(frame.AsSpan(_IcmpOffset))).IsEqualTo("8500123400000000");
@@ -105,7 +114,8 @@ internal sealed class IcmpV6RouterSolicitationLayerTests
     #region Composition
 
     /// <summary>
-    /// Under Ethernet and IPv6 the frame carries Next Header 58, the configured hop limit 255 and a Payload Length of the
+    /// Under Ethernet and IPv6 the frame carries Next Header 58, the configured hop limit 255 and a Payload Length of
+    /// the
     /// 8-byte header plus the options.
     /// </summary>
     [Test]

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Tests.Helpers;
 
-/// <summary>Composes the whole core for a test: the host identity <c>Test.Application</c> 1.0.0 over a temporary settings folder.</summary>
+/// <summary>Composes the whole core for a test: the host identity <c>Test.Application</c> 1.0.0 over a temporary
+/// settings folder.</summary>
 internal static class TestComposition
 {
     /// <summary>The host identity of the composition tests.</summary>
@@ -14,10 +16,12 @@ internal static class TestComposition
     /// <param name="inventory">The application inventory; the small test inventory by default.</param>
     /// <param name="overrides">The <c>--set</c> values of the run.</param>
     /// <param name="acceptHash">The <c>--accept-licenses</c> hash, or null.</param>
-    /// <param name="mode">How the run starts; no UI by default (a window mode restores and saves the UI state file).</param>
+    /// <param name="mode">How the run starts; no UI by default (a window mode restores and saves the UI state
+    /// file).</param>
     /// <returns>The composition.</returns>
     /// <exception cref="InvalidOperationException">The start was refused.</exception>
-    internal static async ValueTask<CoreComposition> BuildAsync(string folder, Action<CoreBuilder>? configure = null, Func<Stream?>? inventory = null,
+    internal static async ValueTask<CoreComposition> BuildAsync(string folder, Action<CoreBuilder>? configure = null,
+        Func<Stream?>? inventory = null,
         IReadOnlyList<RunOverride>? overrides = null, string? acceptHash = null, StartMode mode = StartMode.NoUi)
     {
         CoreStartResult start = await StartAsync(folder, configure, inventory, overrides, acceptHash, mode);
@@ -37,7 +41,8 @@ internal static class TestComposition
     /// <param name="acceptHash">The <c>--accept-licenses</c> hash, or null.</param>
     /// <param name="mode">How the run starts.</param>
     /// <returns>The start result.</returns>
-    internal static ValueTask<CoreStartResult> StartAsync(string folder, Action<CoreBuilder>? configure = null, Func<Stream?>? inventory = null,
+    internal static ValueTask<CoreStartResult> StartAsync(string folder, Action<CoreBuilder>? configure = null,
+        Func<Stream?>? inventory = null,
         IReadOnlyList<RunOverride>? overrides = null, string? acceptHash = null, StartMode mode = StartMode.NoUi)
     {
         CoreBuilder builder = new(new CoreOptions(Identity, mode, folder, null, overrides ?? [], acceptHash))
@@ -73,7 +78,8 @@ internal static class TestComposition
     /// <returns>A task that completes when every plugin settled.</returns>
     internal static async Task AcceptAndLoadAsync(CoreComposition core)
     {
-        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin.Ui);
+        CommandResult<LicenseAcceptResult> accepted = await core.Licenses.AcceptAsync(core.Licenses.Hash, CommandOrigin
+            .Ui);
         if (!accepted.IsOk)
         {
             throw new InvalidOperationException(accepted.Error.Message);

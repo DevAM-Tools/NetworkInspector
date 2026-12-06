@@ -1,16 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using PacketIndex = NetworkInspector.Core.Index.PacketIndex;
 
 namespace NetworkInspector.Protocols.Tests.Infrastructure.SomeIp;
 
 /// <summary>
-/// A protocol stack for SOME/IP tests: all standard protocols, the SOME/IP settings preloaded before registration, and an optional
+/// A protocol stack for SOME/IP tests: all standard protocols, the SOME/IP settings preloaded before registration, and
+/// an optional
 /// service description written to a temporary file that the stack reads through <c>someip.config_file</c>.
 /// <para>
-/// Why a file and not the object overload: the file route is the one a user takes, so every test exercises the settings, the
-/// loader and the compiler as well as the parser. The temporary directory is unique per instance and removed on dispose, so tests
-/// share no file and leave none behind. Packet ids are handed out in order by <see cref="Parse"/>, which is what the ordered
+/// Why a file and not the object overload: the file route is the one a user takes, so every test exercises the
+/// settings, the
+/// loader and the compiler as well as the parser. The temporary directory is unique per instance and removed on
+/// dispose, so tests
+/// share no file and leave none behind. Packet ids are handed out in order by <see cref="Parse"/>, which is what the
+/// ordered
 /// first parse of a capture does. <b>Thread-safety:</b> not thread-safe, one instance per test.
 /// </para>
 /// </summary>
@@ -37,25 +42,31 @@ internal sealed class SomeIpTestStack : IDisposable
     /// <summary>
     /// Builds a stack with the standard protocols.
     /// </summary>
-    /// <param name="configJson">The service description as JSON text, or <see langword="null"/> for a stack without one.</param>
+    /// <param name="configJson">The service description as JSON text, or <see langword="null"/> for a stack without
+    /// one.</param>
     /// <param name="settings">Settings preloaded before the protocols register (name and value).</param>
-    internal static SomeIpTestStack Create(string? configJson = null, params (string Name, SettingValue Value)[] settings) =>
+    internal static SomeIpTestStack Create(string? configJson = null, params (string Name,
+        SettingValue Value)[] settings) =>
         Create(configJson, settings, customize: null);
 
     /// <summary>
     /// Builds a stack with the standard protocols and lets the caller add protocols before the stack is built.
     /// </summary>
-    /// <param name="configJson">The service description as JSON text, or <see langword="null"/> for a stack without one.</param>
+    /// <param name="configJson">The service description as JSON text, or <see langword="null"/> for a stack without
+    /// one.</param>
     /// <param name="settings">Settings preloaded before the protocols register (name and value).</param>
-    /// <param name="customize">Called after the standard protocols are registered and before the stack is built.</param>
-    /// <param name="prepare">Called before the standard protocols are registered (a table a protocol must find at its registration).</param>
+    /// <param name="customize">Called after the standard protocols are registered and before the stack is
+    /// built.</param>
+    /// <param name="prepare">Called before the standard protocols are registered (a table a protocol must find at its
+    /// registration).</param>
     internal static SomeIpTestStack Create(
         string? configJson,
         (string Name, SettingValue Value)[] settings,
         Action<StackBuilder>? customize,
         Action<StackBuilder>? prepare = null)
     {
-        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-" + Guid.NewGuid().ToString("N", CultureInfo
+            .InvariantCulture));
         Directory.CreateDirectory(directory);
         Directory.CreateDirectory(Path.Combine(directory, "folder"));
 
@@ -97,8 +108,10 @@ internal sealed class SomeIpTestStack : IDisposable
         ProtocolTestHelper.ParseFrame(Stack, frame, packetId, Timestamp.FromMillis(packetId));
 
     /// <summary>
-    /// Parses a frame as the next packet of the capture with an explicit capture time and, optionally, a capture interface. Timing
-    /// tests need both: the delay of a response is the difference of two capture times, and a request pairs only on its own
+    /// Parses a frame as the next packet of the capture with an explicit capture time and, optionally, a capture
+    /// interface. Timing
+    /// tests need both: the delay of a response is the difference of two capture times, and a request pairs only on its
+    /// own
     /// interface by default.
     /// </summary>
     /// <param name="frame">The frame bytes (Ethernet).</param>
@@ -110,7 +123,8 @@ internal sealed class SomeIpTestStack : IDisposable
         return ProtocolTestHelper.ParseFrame(Stack, frame, id, Timestamp.FromNanos(nanos), interfaceId: interfaceId);
     }
 
-    /// <summary>Parses a frame again under the id of its first parse, with the capture time and interface of that first parse.</summary>
+    /// <summary>Parses a frame again under the id of its first parse, with the capture time and interface of that first
+    /// parse.</summary>
     /// <param name="frame">The frame bytes.</param>
     /// <param name="packetId">The id of the first parse.</param>
     /// <param name="nanos">The capture time of the first parse.</param>
@@ -242,7 +256,8 @@ internal sealed class SomeIpTestStack : IDisposable
     }
 
     /// <summary>
-    /// Parses a frame as the next packet of the capture with a presence index attached, so a test can check which index groups
+    /// Parses a frame as the next packet of the capture with a presence index attached, so a test can check which index
+    /// groups
     /// the eager part of the parse recorded (before anything is materialized).
     /// </summary>
     /// <param name="frame">The frame bytes (Ethernet).</param>
@@ -259,7 +274,8 @@ internal sealed class SomeIpTestStack : IDisposable
             FrameInterfaceId.Invalid,
             Stack.FrameInterfaceRegistry).Value;
         ParseOptions options = new(index: index);
-        if (!Packet.TryParse(id, Stack, parsed, in options, out Packet? packet, out ParseFailure failure) || packet is null)
+        if (!Packet.TryParse(id, Stack, parsed, in options, out Packet? packet, out ParseFailure failure)
+            || packet is null)
         {
             throw new InvalidOperationException(failure.ToString());
         }
@@ -267,7 +283,8 @@ internal sealed class SomeIpTestStack : IDisposable
         return packet;
     }
 
-    /// <summary>Whether the index recorded the group; the group name is the one of a field's <c>IndexGroup</c>, for example <c>someip.name</c>.</summary>
+    /// <summary>Whether the index recorded the group; the group name is the one of a field's <c>IndexGroup</c>, for
+    /// example <c>someip.name</c>.</summary>
     /// <param name="index">The index of <see cref="ParseIndexed"/>.</param>
     /// <param name="packet">The packet that was parsed into the index.</param>
     /// <param name="groupName">The index group name.</param>
@@ -278,7 +295,8 @@ internal sealed class SomeIpTestStack : IDisposable
     }
 
     /// <summary>
-    /// Asserts that the groups the parse recorded eagerly are exactly the groups of the fields the fully materialized tree holds:
+    /// Asserts that the groups the parse recorded eagerly are exactly the groups of the fields the fully materialized
+    /// tree holds:
     /// no field without its group (a filter would miss it), no group without a field (a filter would waste the packet).
     /// </summary>
     /// <param name="index">The index of <see cref="ParseIndexed"/>.</param>

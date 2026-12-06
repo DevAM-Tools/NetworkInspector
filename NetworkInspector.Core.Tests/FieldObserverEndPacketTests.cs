@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
 /// <summary>
 /// The end-of-packet call of field observers: one <see cref="IFieldObserver.EndPacket"/> for every
-/// <see cref="IFieldObserver.BeginPacket"/> that ran, before <c>TryParse</c> returns, with <c>complete</c> telling whether the
-/// observer received every field. A consumer that stages fields during the parse (a tree-free export) relies on exactly this
+/// <see cref="IFieldObserver.BeginPacket"/> that ran, before <c>TryParse</c> returns, with <c>complete</c> telling
+/// whether the
+/// observer received every field. A consumer that stages fields during the parse (a tree-free export) relies on exactly
+/// this
 /// pairing to close or discard what it staged.
 /// </summary>
 internal sealed class FieldObserverEndPacketTests
@@ -33,7 +36,8 @@ internal sealed class FieldObserverEndPacketTests
 
     private static ParseOptions _Options(FieldTreeMode tree, ProtocolId first, params IFieldObserver[] observers)
     {
-        ParseObserver[] entries = [.. observers.Select(static o => new ParseObserver { Observer = o, Watch = FieldWatch.All })];
+        ParseObserver[] entries = [.. observers.Select(static o => new ParseObserver { Observer = o, Watch = FieldWatch
+            .All })];
         return new ParseOptions(tree, observers: entries, firstProtocol: first);
     }
 
@@ -78,9 +82,11 @@ internal sealed class FieldObserverEndPacketTests
         ParseObserver[] entries = [new() { Observer = recorder, Watch = FieldWatch.All }];
         ParseOptions options = new(FieldTreeMode.Skip, observers: entries);
 
-        // Three bytes are shorter than an Ethernet header: the dissector records an error field and the parse still succeeds.
+        // Three bytes are shorter than an Ethernet header: the dissector records an error field and the parse still
+        // succeeds.
         Frame frame = Frame.Create(
-            0, Timestamp.FromSecs(0), new byte[3], LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromSecs(0), new byte[3], LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
         bool parsed = Packet.TryParse(0, stack, frame, in options, out _, out _);
 
         await Assert.That(parsed).IsTrue();
@@ -103,7 +109,8 @@ internal sealed class FieldObserverEndPacketTests
             // Packet 0: the first observer throws on its second field. The mute stops every observer, so the second one
             // received fewer fields, and both are told the packet is incomplete.
             await Assert.That(thrower.Events.Last(static e => e.Contains(":end:0:", StringComparison.Ordinal))).IsEqualTo("t:end:0:False");
-            await Assert.That(bystander.Events.Last(static e => e.Contains(":end:0:", StringComparison.Ordinal))).IsEqualTo("b:end:0:False");
+            await Assert.That(bystander.Events.Last(static e => e.Contains(":end:0:", StringComparison.Ordinal))).IsEqualTo(
+                "b:end:0:False");
 
             // The caught error is a field of the packet.
             FieldId errorId = stack.GetFieldId("packet.error")!.Value;
@@ -112,7 +119,8 @@ internal sealed class FieldObserverEndPacketTests
             // Packet 1: the mute did not leak. Begin, every field, End complete.
             await Assert.That(thrower.Events.Last()).IsEqualTo("t:end:1:True");
             await Assert.That(bystander.Events.Last()).IsEqualTo("b:end:1:True");
-            await Assert.That(bystander.Events.Count(static e => e.StartsWith("b:field:1", StringComparison.Ordinal))).IsGreaterThan(1);
+            await Assert.That(bystander.Events.Count(static e => e.StartsWith("b:field:1", StringComparison.Ordinal)))
+                .IsGreaterThan(1);
         }
     }
 
@@ -129,7 +137,8 @@ internal sealed class FieldObserverEndPacketTests
 
             bool parsed = _Parse(stack, 0, options, out _);
 
-            // Parse still succeeds; the observers that began are ended incomplete, the one that never began gets nothing.
+            // Parse still succeeds; the observers that began are ended incomplete, the one that never began gets
+            // nothing.
             await Assert.That(parsed).IsTrue();
             await Assert.That(before.Events.Last()).IsEqualTo("a:end:0:False");
             await Assert.That(thrower.Events.Last()).IsEqualTo("b:end:0:False");
@@ -166,7 +175,8 @@ internal sealed class FieldObserverEndPacketTests
         proto.RegisterFields(builder, id);
         using Stack stack = builder.Build();
 
-        // B watches the lazy child only (no index group, so the parse does not expand the container for it) and is listed first,
+        // B watches the lazy child only (no index group, so the parse does not expand the container for it) and is
+        // listed first,
         // so its packet has ended when A expands the container in its own end call.
         EndRecorder bystander = new("b");
         ExpandingObserver expander = new(proto.ChildId);
@@ -199,7 +209,8 @@ internal sealed class FieldObserverEndPacketTests
         using Stack stack = builder.Build();
         EndRecorder recorder = new("reader");
         FieldId outer = stack.GetFieldId("lzend.container")!.Value;
-        ParseObserver[] observers = [new() { Observer = recorder, Watch = FieldWatch.Only(stack, outer, proto.ChildId) }];
+        ParseObserver[] observers = [new() { Observer = recorder, Watch = FieldWatch.Only(stack, outer, proto
+            .ChildId) }];
         ParseOptions options = new(tree, observers: observers, firstProtocol: id);
 
         bool parsed = _Parse(stack, 0, options, out Packet? packet);
@@ -215,7 +226,8 @@ internal sealed class FieldObserverEndPacketTests
         (Stack stack, ProbeProtocol _, ProtocolId id) = _Probe();
         using (stack)
         {
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(stack.PacketErrorFieldId, ValueCaptureMode.AllOccurrences)]);
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(stack.PacketErrorFieldId, ValueCaptureMode
+                .AllOccurrences)]);
             EndRecorder thrower = new("t") { ThrowInEnd = true };
             ParseObserver[] entries = [new() { Observer = thrower, Watch = FieldWatch.All }];
             ParseOptions options = new(FieldTreeMode.Skip, cache, observers: entries, firstProtocol: id);
@@ -282,7 +294,8 @@ internal sealed class FieldObserverEndPacketTests
         }
     }
 
-    /// <summary>Keeps the cursor of the plain field and, in its end call, expands the lazy container through a tree lookup.</summary>
+    /// <summary>Keeps the cursor of the plain field and, in its end call, expands the lazy container through a tree
+    /// lookup.</summary>
     private sealed class ExpandingObserver(FieldId childId) : IFieldObserver
     {
         private Packet? _Packet;

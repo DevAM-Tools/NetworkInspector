@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -229,7 +230,8 @@ public sealed partial class FlexRayProtocol : IProtocol
     /// </summary>
     /// <param name="parentField">Parent field that receives the FlexRay container and the dispatched payload.</param>
     /// <param name="data">Raw LINKTYPE_FLEXRAY frame starting at the measurement header.</param>
-    /// <param name="context">Parse context; records index presence and carries the stack used for payload dispatch.</param>
+    /// <param name="context">Parse context; records index presence and carries the stack used for payload
+    /// dispatch.</param>
     /// <returns>
     /// 2 for symbol and other non-data frames (only the measurement and error bytes are meaningful); otherwise the
     /// header size plus the declared payload, clamped to the available data (a truncated payload is not an error), or
@@ -333,7 +335,8 @@ public sealed partial class FlexRayProtocol : IProtocol
         byte cycle = (byte)(span[6] & 0x3F);
 
         // Total consumed: measurement header (2) + frame header (5) + payload.
-        // The payload length comes from the header (at most 254 bytes), so the sum cannot overflow. It is clamped to the
+        // The payload length comes from the header (at most 254 bytes), so the sum cannot overflow. It is clamped to
+        // the
         // available data instead of rejecting the frame: a capture that cut the payload short still shows its header
         // fields, and the container, data field and dispatch below only ever see bytes that exist.
         int totalConsumed = Math.Min(_MinHeaderSize + payloadSize, data.Length);
@@ -417,7 +420,8 @@ public sealed partial class FlexRayProtocol : IProtocol
             if (nfi)
             {
                 ulong dispatchKey = FlexRayLinkTypeFrame.EncodeDispatchKey(frameId, isChannelB, cycle);
-                ParseResult dispatchResult = parentField.TryCallNextProtocolU64(_IdTableId, dispatchKey, payload, in context);
+                ParseResult dispatchResult = parentField.TryCallNextProtocolU64(_IdTableId, dispatchKey, payload,
+                    in context);
                 if (dispatchResult.TryPropagateError(out ParseResult error))
                 {
                     return error;

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Asc;
 
@@ -248,8 +249,10 @@ internal sealed class AscHeaderTests
     public async Task ASingleDigitDayParsesWithAndWithoutPaddingAndFraction(
         string text, int year, int month, int day, int hour, int minute, int second, int millisecond)
     {
-        // The writer pads a single-digit day with a blank (ctime style); the reader must read that back, with and without a
-        // fraction and in both clock styles, or a file written on the first nine days of a month reads back with start 0.
+        // The writer pads a single-digit day with a blank (ctime style); the reader must read that back, with and
+        // without a
+        // fraction and in both clock styles, or a file written on the first nine days of a month reads back with start
+        // 0.
         long nanos = AscDateParser.TryParseToUnixNanos(text, TimeZoneInfo.Utc);
         DateTime civil = new(year, month, day, hour, minute, second, millisecond, DateTimeKind.Unspecified);
         long expected = (new DateTimeOffset(civil, TimeSpan.Zero).UtcDateTime.Ticks - DateTime.UnixEpoch.Ticks) * 100L;

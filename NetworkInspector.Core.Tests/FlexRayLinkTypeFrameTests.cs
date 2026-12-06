@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -45,7 +46,8 @@ internal sealed class FlexRayLinkTypeFrameTests
             sfi: true,
             ppi: true);
 
-        bool ok = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields, out ReadOnlySpan<byte> parsedPayload);
+        bool ok = FlexRayLinkTypeFrame.TryParseDataFrame(frame, out FlexRayLinkTypeFrame.Fields fields,
+            out ReadOnlySpan<byte> parsedPayload);
         byte[] parsedBytes = parsedPayload.ToArray();
 
         await Assert.That(ok).IsTrue();

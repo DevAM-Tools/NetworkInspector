@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
-/// <summary>The log file of the command line: line format, rotation, plugin log lines, failures, and concurrent appends.</summary>
+/// <summary>The log file of the command line: line format, rotation, plugin log lines, failures, and concurrent
+/// appends.</summary>
 internal sealed class CliLogFileTests
 {
     #region Helpers
@@ -36,7 +38,8 @@ internal sealed class CliLogFileTests
 
     private static CliLogFile _Open(string path, long maxBytes, int maxFiles)
     {
-        if (!CliLogFile.TryOpen(path, maxBytes, maxFiles, new FixedTimeProvider(_Start), out CliLogFile? file, out string? problem))
+        if (!CliLogFile.TryOpen(path, maxBytes, maxFiles, new FixedTimeProvider(_Start), out CliLogFile? file,
+            out string? problem))
         {
             throw new InvalidOperationException(problem);
         }
@@ -80,7 +83,8 @@ internal sealed class CliLogFileTests
             }
         }
 
-        string[] files = [.. Directory.EnumerateFiles(directory).Select(static name => Path.GetFileName(name)).Order(StringComparer.Ordinal)];
+        string[] files = [.. Directory.EnumerateFiles(directory).Select(static name => Path.GetFileName(name)).Order(
+            StringComparer.Ordinal)];
 
         await Assert.That(files).IsEquivalentTo(["ni.1.log", "ni.2.log", "ni.log"], CollectionOrdering.Matching);
         foreach (string name in files)
@@ -109,7 +113,8 @@ internal sealed class CliLogFileTests
 
         string[] lines = File.ReadAllLines(path);
 
-        await Assert.That(error.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)).IsEquivalentTo(
+        await Assert.That(error.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries))
+            .IsEquivalentTo(
             ["Error Sample.Protocol: it broke (InvalidOperationException: boom)",
                 "Error Sample.Protocol: StartAsync failed: InvalidOperationException: boom",
                 "Warning Sample.Protocol: careful"], CollectionOrdering.Matching);
@@ -122,7 +127,8 @@ internal sealed class CliLogFileTests
     {
         CliPluginLog log = new("Sample.Protocol", TextWriter.Null, null);
 
-        // The exception is looked at only after the text was checked, so a missing text is the bug of the plugin in both cases.
+        // The exception is looked at only after the text was checked, so a missing text is the bug of the plugin in
+        // both cases.
         await Assert.That(() => log.Error(null!)).Throws<ArgumentNullException>();
         await Assert.That(() => log.Error(null!, new InvalidOperationException("boom"))).Throws<ArgumentNullException>();
     }
@@ -134,7 +140,8 @@ internal sealed class CliLogFileTests
 
         CliPluginSession.WriteLogProblem(new CliIo(TextWriter.Null, error), "The log file 'ni.log' is switched off: boom");
 
-        // Same form as "Warning: The log file '...' cannot be used: ..." (a colon after the level), written under the writer lock.
+        // Same form as "Warning: The log file '...' cannot be used: ..." (a colon after the level), written under the
+        // writer lock.
         await Assert.That(error.ToString()).IsEqualTo("Warning: The log file 'ni.log' is switched off: boom" + Environment.NewLine);
         await Assert.That(error.WroteUnderLock).IsTrue();
     }
@@ -146,7 +153,8 @@ internal sealed class CliLogFileTests
 
         CliCommandSupport.WriteLocked(error, "Cancellation requested...");
 
-        // The plugin log and the session lock the error writer itself; an unlocked notice from the console thread could tear
+        // The plugin log and the session lock the error writer itself; an unlocked notice from the console thread could
+        // tear
         // their lines on a writer that is not synchronized.
         await Assert.That(error.ToString()).IsEqualTo("Cancellation requested..." + Environment.NewLine);
         await Assert.That(error.WroteUnderLock).IsTrue();
@@ -182,7 +190,8 @@ internal sealed class CliLogFileTests
         string blocker = sandbox.Combine("blocker");
         File.WriteAllText(blocker, "a file");
 
-        bool opened = CliLogFile.TryOpen(Path.Combine(blocker, "logs", "ni.log"), 1024, 3, TimeProvider.System, out CliLogFile? file, out string? problem);
+        bool opened = CliLogFile.TryOpen(Path.Combine(blocker, "logs", "ni.log"), 1024, 3, TimeProvider.System,
+            out CliLogFile? file, out string? problem);
 
         await Assert.That(opened).IsFalse();
         await Assert.That(file).IsNull();
@@ -247,7 +256,8 @@ internal sealed class CliLogFileTests
         using (CliLogFile first = _Open(path, 1_048_576, 3))
         using (CliLogFile second = _Open(path, 1_048_576, 3))
         {
-            // Both handles stay open while they write alternately: each one must write behind the other's line, not over it.
+            // Both handles stay open while they write alternately: each one must write behind the other's line, not
+            // over it.
             first.Append("Info", "A", "one");
             second.Append("Info", "B", "two");
             first.Append("Info", "A", "three");
@@ -272,7 +282,8 @@ internal sealed class CliLogFileTests
                 barrier.SignalAndWait();
                 for (int n = 0; n < 500; n++)
                 {
-                    file.Append("Info", "T" + thread.ToString(CultureInfo.InvariantCulture), n.ToString(CultureInfo.InvariantCulture));
+                    file.Append("Info", "T" + thread.ToString(CultureInfo.InvariantCulture), n.ToString(CultureInfo
+                        .InvariantCulture));
                 }
             }))];
             await Task.WhenAll(tasks);

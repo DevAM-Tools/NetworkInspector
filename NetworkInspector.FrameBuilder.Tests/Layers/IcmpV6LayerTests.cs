@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
-using IcmpV6Stack = FB.StatelessStack<FB.IcmpV6Layer, FB.StatelessStack<FB.IPv6Layer, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
+using IcmpV6Stack = FB.StatelessStack<FB.IcmpV6Layer, FB.StatelessStack<FB.IPv6Layer,
+    FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
 
 /// <summary>
 /// Proves the generic <see cref="IcmpV6Layer"/> on the wire: the zero-initialized and typical 4-byte header, the
@@ -11,7 +13,8 @@ using IcmpV6Stack = FB.StatelessStack<FB.IcmpV6Layer, FB.StatelessStack<FB.IPv6L
 /// </summary>
 /// <remarks>
 /// The layer has no parameter guard: every type and code is a valid header. The refusal without an IPv6
-/// pseudo-header is proven by <see cref="Stacks.PostFixStatusTests.IcmpV6WithoutIPv6PseudoHeaderReportsInvalidLayerState"/>.
+/// pseudo-header is proven by
+/// <see cref="Stacks.PostFixStatusTests.IcmpV6WithoutIPv6PseudoHeaderReportsInvalidLayerState"/>.
 /// </remarks>
 internal sealed class IcmpV6LayerTests
 {
@@ -24,10 +27,12 @@ internal sealed class IcmpV6LayerTests
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
 
     /// <summary>Link-local source address fe80::1.</summary>
-    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _SrcIp = IPv6Address.FromBytes([0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1]);
 
     /// <summary>All-nodes destination address ff02::1.</summary>
-    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    private static readonly IPv6Address _DstIp = IPv6Address.FromBytes([0xFF, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1]);
 
     /// <summary>Offset of the ICMPv6 header in an Ethernet / IPv6 frame.</summary>
     private const int _IcmpOffset = WireSizes.Ethernet + WireSizes.IPv6;
@@ -48,7 +53,8 @@ internal sealed class IcmpV6LayerTests
     /// <returns>The frame bytes and the build status.</returns>
     private static (byte[] Frame, BuildStatus Status) _Emit(IcmpV6Layer icmp, byte[] body)
     {
-        CreatedStack<IcmpV6Stack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+        CreatedStack<IcmpV6Stack, NoTrailer, NoInterceptor> stack = FrameStack.Start(new EthernetLayer(_DstMac,
+            _SrcMac))
             .Then(new IPv6Layer(_SrcIp, _DstIp))
             .Then(icmp)
             .CreateWithFixedValues();
@@ -131,8 +137,10 @@ internal sealed class IcmpV6LayerTests
         (byte[] frame, BuildStatus status) = _Emit(new IcmpV6Layer(type: 1, code: 4), body);
 
         await Assert.That(status).IsEqualTo(BuildStatus.Success);
-        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(_IcmpOffset + 2, 2))).IsNotEqualTo((ushort)0);
-        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset)).IsEqualTo((ushort)0);
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(_IcmpOffset + 2, 2))).IsNotEqualTo(
+            (ushort)0);
+        await Assert.That(FrameTestHelpers.VerifyIPv6UpperLayerChecksum(frame, WireSizes.Ethernet, 58, _IcmpOffset))
+            .IsEqualTo((ushort)0);
     }
 
     /// <summary>A pinned checksum is written verbatim under IPv6 instead of the computed value.</summary>

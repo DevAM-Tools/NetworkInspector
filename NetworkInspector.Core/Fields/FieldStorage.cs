@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Fields;
 
@@ -42,22 +43,26 @@ internal struct FieldStorage
     /// </summary>
     internal const int ChunkSize = 16;
 
-    /// <summary>Slots of the root plus a materialized frame without interface: root, frame node, five frame fields.</summary>
+    /// <summary>Slots of the root plus a materialized frame without interface: root, frame node, five frame
+    /// fields.</summary>
     internal const int FrameFieldBudget = 7;
 
     /// <summary>Follow-up slots a recycle keeps at most (64 × 64 B = 4 KiB); the surplus goes to the pool.</summary>
     internal const int RetainedSlots = 64;
 
-    /// <summary>Whole follow-up chunks a recycle keeps, so the kept slots never exceed <see cref="RetainedSlots"/>.</summary>
+    /// <summary>Whole follow-up chunks a recycle keeps, so the kept slots never exceed
+    /// <see cref="RetainedSlots"/>.</summary>
     private const int _RetainedChunks = RetainedSlots / ChunkSize;
 
     /// <summary>
-    /// Descriptors of the first table. Equal to <see cref="_RetainedChunks"/>, so the small table a recycle keeps is also the
+    /// Descriptors of the first table. Equal to <see cref="_RetainedChunks"/>, so the small table a recycle keeps is
+    /// also the
     /// table a fresh packet starts with, and a packet that stays within the retained chunks never grows it.
     /// </summary>
     private const int _InitialDescriptors = 4;
 
-    /// <summary>Descriptor capacity a recycle keeps: enough for the retained chunks, at least the initial table.</summary>
+    /// <summary>Descriptor capacity a recycle keeps: enough for the retained chunks, at least the initial
+    /// table.</summary>
     private const int _RetainedDescriptors = _RetainedChunks > _InitialDescriptors
         ? _RetainedChunks
         : _InitialDescriptors;
@@ -69,13 +74,16 @@ internal struct FieldStorage
     [ThreadStatic]
     private static SlabAllocator<FieldBody>? _Slab;
 
-    /// <summary>Per-thread pool of zeroed follow-up chunks; created by the first recycle that releases surplus.</summary>
+    /// <summary>Per-thread pool of zeroed follow-up chunks; created by the first recycle that releases
+    /// surplus.</summary>
     [ThreadStatic]
     private static FieldChunkPool? _Pool;
 
     /// <summary>
-    /// The array that holds the first chunk, which is <c>[_FirstOffset, _FirstOffset + FirstChunkSize)</c> of it. Written only by
-    /// <see cref="Initialize"/> (construction, or the exclusive recycle that switches a never-built packet to Build); null
+    /// The array that holds the first chunk, which is <c>[_FirstOffset, _FirstOffset + FirstChunkSize)</c> of it.
+    /// Written only by
+    /// <see cref="Initialize"/> (construction, or the exclusive recycle that switches a never-built packet to Build);
+    /// null
     /// until then.
     /// </summary>
     private FieldBody[]? _First;
@@ -83,7 +91,8 @@ internal struct FieldStorage
     /// <summary>Start of the first chunk inside <see cref="_First"/>.</summary>
     private int _FirstOffset;
 
-    /// <summary>Follow-up descriptors; null until the first follow-up chunk. Volatile: a grown table is published as a new object.</summary>
+    /// <summary>Follow-up descriptors; null until the first follow-up chunk. Volatile: a grown table is published as a
+    /// new object.</summary>
     private volatile ChunkTable? _Chunks;
 
     /// <summary>
@@ -106,10 +115,12 @@ internal struct FieldStorage
         internal int Allocated;
     }
 
-    /// <summary>Whether <see cref="Initialize"/> ran (Build-mode packets; a Skip-only packet never initializes).</summary>
+    /// <summary>Whether <see cref="Initialize"/> ran (Build-mode packets; a Skip-only packet never
+    /// initializes).</summary>
     internal readonly bool IsInitialized => _First is not null;
 
-    /// <summary>Follow-up chunks that own a buffer (kept or in use). For tests and diagnostics; not synchronized.</summary>
+    /// <summary>Follow-up chunks that own a buffer (kept or in use). For tests and diagnostics; not
+    /// synchronized.</summary>
     internal readonly int AllocatedChunks
     {
         get
@@ -139,19 +150,22 @@ internal struct FieldStorage
     /// <see cref="RetainedSlots"/> to the thread's pool. Caller holds the packet writer; no reader exists.
     /// </summary>
     /// <param name="usedSlots">Published slots of the previous parse (root included); at least 1.</param>
-    /// <exception cref="NullReferenceException">The storage was never initialized (a caller bug; recycle checks <see cref="IsInitialized"/> first).</exception>
+    /// <exception cref="NullReferenceException">The storage was never initialized (a caller bug; recycle checks
+    /// <see cref="IsInitialized"/> first).</exception>
     internal void ResetForReuse(int usedSlots)
     {
         // 1. Clear GC-visible references in the used first-chunk slots (unused tail slots are still zero).
         int firstUsed = Math.Min(usedSlots, FirstChunkSize);
-        Array.Clear(_First!, _FirstOffset, firstUsed); // Invariant: a packet that is reset was initialized (Build mode) first.
+        Array.Clear(_First!, _FirstOffset,
+            firstUsed); // Invariant: a packet that is reset was initialized (Build mode) first.
         ChunkTable? table = _Chunks;
         if (table is null)
         {
             return;
         }
 
-        // 2. Clear the used slots of the visible follow-up chunks. Chunks past Count were cleared by an earlier recycle,
+        // 2. Clear the used slots of the visible follow-up chunks. Chunks past Count were cleared by an earlier
+        // recycle,
         //    so after this loop every slot of every kept chunk is zero.
         int remaining = usedSlots - firstUsed;
         for (int c = 0; c < table.Count && remaining > 0; c++)
@@ -186,10 +200,12 @@ internal struct FieldStorage
         if ((uint)index < FirstChunkSize)
         {
             // Checked array access on purpose: a torn or stale state stays inside the array or throws.
-            return ref _First![_FirstOffset + index]; // Invariant: slots are only addressed on an initialized (Build-mode) packet.
+            return ref _First![_FirstOffset
+                + index]; // Invariant: slots are only addressed on an initialized (Build-mode) packet.
         }
 
-        return ref _ChunkSlot(_Chunks!, (uint)(index - FirstChunkSize)); // Invariant: _AppendChunk initialized _Chunks for index >= FirstChunkSize.
+        return ref _ChunkSlot(_Chunks!, (uint)(index
+            - FirstChunkSize)); // Invariant: _AppendChunk initialized _Chunks for index >= FirstChunkSize.
     }
 
     /// <summary>
@@ -202,7 +218,8 @@ internal struct FieldStorage
     {
         if ((uint)index < FirstChunkSize)
         {
-            return ref _First![_FirstOffset + index]; // Invariant: EnsureSlot is only called on an initialized Build-mode packet.
+            return ref _First![_FirstOffset
+                + index]; // Invariant: EnsureSlot is only called on an initialized Build-mode packet.
         }
 
         uint relative = (uint)(index - FirstChunkSize);
@@ -214,7 +231,8 @@ internal struct FieldStorage
             table = _Chunks;
         }
         // Growth publishes an immutable descriptor for this slot. A concurrent later resize preserves it.
-        return ref _ChunkSlot(table!, relative); // Invariant: _AppendChunk ensures _Chunks is non-null with room for chunkIndex.
+        return ref _ChunkSlot(table!,
+            relative); // Invariant: _AppendChunk ensures _Chunks is non-null with room for chunkIndex.
     }
 
     /// <summary>
@@ -238,7 +256,8 @@ internal struct FieldStorage
 
     #region Chunk growth and release
 
-    /// <summary>Appends one follow-up chunk on the packet's sole writing thread. Existing slot addresses stay valid.</summary>
+    /// <summary>Appends one follow-up chunk on the packet's sole writing thread. Existing slot addresses stay
+    /// valid.</summary>
     private void _AppendChunk()
     {
         // Count first (acquire), then the plain fields it orders.
@@ -248,7 +267,8 @@ internal struct FieldStorage
             : table.Count;
         if (table is null || count == table.Chunks.Length)
         {
-            // Doubling from 4: a packet at the field limit (65 535 slots) needs 4 095 follow-up chunks of 16 slots, so the table
+            // Doubling from 4: a packet at the field limit (65 535 slots) needs 4 095 follow-up chunks of 16 slots, so
+            // the table
             // grows to 4 096 descriptors × 16 B = 64 KiB — still below the large-object threshold.
             int capacity = table is null
                 ? _InitialDescriptors
@@ -294,7 +314,8 @@ internal struct FieldStorage
     /// Passes kept chunks beyond the retention limit to this thread's pool and replaces a grown descriptor table with a
     /// small one. Caller holds the packet writer.
     /// </summary>
-    /// <param name="table">The current descriptor table; chunks from <see cref="_RetainedChunks"/> on are released.</param>
+    /// <param name="table">The current descriptor table; chunks from <see cref="_RetainedChunks"/> on are
+    /// released.</param>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _ReleaseSurplus(ChunkTable table)
     {
@@ -313,9 +334,12 @@ internal struct FieldStorage
 
         table.Allocated = _RetainedChunks;
 
-        // This method runs only when the table holds more chunks than it retains (Allocated > _RetainedChunks), and a table with
-        // that many chunks always has more descriptors than the small table (_RetainedDescriptors), so the table is always
-        // replaced here. A large frame grew it (up to 4 096 entries, 64 KiB, at the field limit); a small table with the
+        // This method runs only when the table holds more chunks than it retains (Allocated > _RetainedChunks), and a
+        // table with
+        // that many chunks always has more descriptors than the small table (_RetainedDescriptors), so the table is
+        // always
+        // replaced here. A large frame grew it (up to 4 096 entries, 64 KiB, at the field limit); a small table with
+        // the
         // retained chunks replaces it, and the next large frame grows it again.
         if (table.Chunks.Length > _RetainedDescriptors)
         {

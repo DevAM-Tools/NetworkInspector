@@ -1,9 +1,12 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Components;
 
-/// <summary>The Commands page's code: what an entry shows (<see cref="CommandsPage.EntryOf"/> and its parts), the plain fields of the
-/// details, the shortened mark, the hint line, the copy line, the narrowing of the rows and its chips, and the find of the selected call
+/// <summary>The Commands page's code: what an entry shows (<see cref="CommandsPage.EntryOf"/> and its parts), the plain
+/// fields of the
+/// details, the shortened mark, the hint line, the copy line, the narrowing of the rows and its chips, and the find of
+/// the selected call
 /// by its sequence number.</summary>
 /// <remarks>Host effect: Contained (in-process values, no browser).</remarks>
 public sealed class CommandsPageEntryTests
@@ -31,7 +34,8 @@ public sealed class CommandsPageEntryTests
     /// <param name="name">The command name.</param>
     /// <param name="parameters">The stored parameters.</param>
     /// <returns>The entry, 3.4 ms long, at <see cref="_At"/>.</returns>
-    private static CommandLogEntry _Entry(long sequence, CommandOrigin origin = CommandOrigin.Ui, CommandOutcome outcome = CommandOutcome.Ok,
+    private static CommandLogEntry _Entry(long sequence, CommandOrigin origin = CommandOrigin.Ui,
+        CommandOutcome outcome = CommandOutcome.Ok,
         CommandErrorCode? error = null, string? target = null, string name = "sample.counter.add", string parameters = "{\"amount\":1}") =>
         new(sequence, _At, origin, target, name, outcome, error, TimeSpan.FromMilliseconds(3.4), parameters);
 
@@ -87,7 +91,8 @@ public sealed class CommandsPageEntryTests
         await Assert.That(view.Instance).IsNull();
         await Assert.That(view.Mark).IsNull();
         await Assert.That(view.MarkTone).IsNull();
-        await Assert.That(view.Facts).IsEquivalentTo([DisplayFormat.Time(_At, TimeZoneInfo.Utc), "ui", "3 ms"], CollectionOrdering.Matching);
+        await Assert.That(view.Facts).IsEquivalentTo([DisplayFormat.Time(_At, TimeZoneInfo.Utc), "ui", "3 ms"],
+            CollectionOrdering.Matching);
         await Assert.That(view.Progress).IsNull();
         await Assert.That(view.Tools).IsEmpty();
     }
@@ -106,7 +111,8 @@ public sealed class CommandsPageEntryTests
     [Test]
     public async Task ARefusedRestCallShowsItsCodeAndItsTargetAsBadge()
     {
-        EntryView view = CommandsPage.EntryOf(_Entry(1, CommandOrigin.Rest, CommandOutcome.Refused, CommandErrorCode.InvalidParameters, "counter:1"),
+        EntryView view = CommandsPage.EntryOf(_Entry(1, CommandOrigin.Rest, CommandOutcome.Refused, CommandErrorCode
+            .InvalidParameters, "counter:1"),
             _En, TimeZoneInfo.Utc, []);
 
         await Assert.That(view.Tone).IsEqualTo(EntryTone.Warning);
@@ -120,8 +126,10 @@ public sealed class CommandsPageEntryTests
     [Test]
     public async Task AFailedCallShowsItsCodeAndACancelledOneNone()
     {
-        EntryView failed = CommandsPage.EntryOf(_Entry(1, CommandOrigin.Plugin, CommandOutcome.Failed, CommandErrorCode.Failed), _En, TimeZoneInfo.Utc, []);
-        EntryView cancelled = CommandsPage.EntryOf(_Entry(2, CommandOrigin.Mcp, CommandOutcome.Cancelled, CommandErrorCode.Cancelled), _En,
+        EntryView failed = CommandsPage.EntryOf(_Entry(1, CommandOrigin.Plugin, CommandOutcome.Failed, CommandErrorCode
+            .Failed), _En, TimeZoneInfo.Utc, []);
+        EntryView cancelled = CommandsPage.EntryOf(_Entry(2, CommandOrigin.Mcp, CommandOutcome.Cancelled,
+            CommandErrorCode.Cancelled), _En,
             TimeZoneInfo.Utc, []);
 
         await Assert.That(failed.Detail).IsEqualTo("Failed");
@@ -163,9 +171,11 @@ public sealed class CommandsPageEntryTests
     public async Task EntryOfRefusesNullArguments()
     {
         await Assert.That(() => CommandsPage.EntryOf(null!, _En, TimeZoneInfo.Utc, [])).Throws<ArgumentNullException>();
-        await Assert.That(() => CommandsPage.EntryOf(_Entry(1), null!, TimeZoneInfo.Utc, [])).Throws<ArgumentNullException>();
+        await Assert.That(() => CommandsPage.EntryOf(_Entry(1), null!, TimeZoneInfo.Utc, []))
+            .Throws<ArgumentNullException>();
         await Assert.That(() => CommandsPage.EntryOf(_Entry(1), _En, null!, [])).Throws<ArgumentNullException>();
-        await Assert.That(() => CommandsPage.EntryOf(_Entry(1), _En, TimeZoneInfo.Utc, null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => CommandsPage.EntryOf(_Entry(1), _En, TimeZoneInfo.Utc, null!))
+            .Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -250,7 +260,8 @@ public sealed class CommandsPageEntryTests
     [Test]
     public async Task CopyLineHoldsEveryFieldTabSeparated()
     {
-        string line = CommandsPage.CopyLineOf(_Entry(12, CommandOrigin.Rest, CommandOutcome.Refused, CommandErrorCode.InvalidParameters), _En,
+        string line = CommandsPage.CopyLineOf(_Entry(12, CommandOrigin.Rest, CommandOutcome.Refused, CommandErrorCode
+            .InvalidParameters), _En,
             TimeZoneInfo.Utc);
 
         await Assert.That(line).IsEqualTo(string.Join('\t', "12", DisplayFormat.Time(_At, TimeZoneInfo.Utc), "rest", "", "sample.counter.add",
@@ -265,7 +276,8 @@ public sealed class CommandsPageEntryTests
     [Test]
     public async Task TheShortenedMarkNamesTheKeptAndTheOriginalSizeInTheLimitUnit()
     {
-        CommandLogEntry entry = new(1, _At, CommandOrigin.Rest, null, "sampleplugin.emit", CommandOutcome.Refused, CommandErrorCode.InvalidParameters,
+        CommandLogEntry entry = new(1, _At, CommandOrigin.Rest, null, "sampleplugin.emit", CommandOutcome.Refused, CommandErrorCode
+            .InvalidParameters,
             TimeSpan.Zero, "{\"text\":\"b…", ParametersShortened: true, ParametersBytes: 10_240);
 
         string english = CommandsPage.ShortenedTextOf(entry, _En, LimitValue.Of(4_096));
@@ -279,8 +291,10 @@ public sealed class CommandsPageEntryTests
         await Assert.That(odd).Contains("4 KiB of 10241 B kept");
         await Assert.That(negative).Contains("4 KiB of 0 B kept");
         await Assert.That(off).Contains("off of 10 KiB kept");
-        await Assert.That(() => CommandsPage.ShortenedTextOf(null!, _En, LimitValue.Of(1))).Throws<ArgumentNullException>();
-        await Assert.That(() => CommandsPage.ShortenedTextOf(entry, null!, LimitValue.Of(1))).Throws<ArgumentNullException>();
+        await Assert.That(() => CommandsPage.ShortenedTextOf(null!, _En, LimitValue.Of(1)))
+            .Throws<ArgumentNullException>();
+        await Assert.That(() => CommandsPage.ShortenedTextOf(entry, null!, LimitValue.Of(1)))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion
@@ -303,7 +317,8 @@ public sealed class CommandsPageEntryTests
         string hint = CommandsPage.HintOf(_En, LimitValue.Off, LimitValue.Off, 3);
 
         await Assert.That(hint).IsEqualTo("Newest first · keeps the last off calls, off each · 3 now");
-        await Assert.That(() => CommandsPage.HintOf(null!, LimitValue.Of(1), LimitValue.Of(1), 0)).Throws<ArgumentNullException>();
+        await Assert.That(() => CommandsPage.HintOf(null!, LimitValue.Of(1), LimitValue.Of(1), 0))
+            .Throws<ArgumentNullException>();
     }
 
     #endregion

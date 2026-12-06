@@ -1,13 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests.FieldModel;
 
-/// <summary>Checks the complete ordered observer stream in both tree modes and independently reads every cache payload row.</summary>
+/// <summary>Checks the complete ordered observer stream in both tree modes and independently reads every cache payload
+/// row.</summary>
 internal sealed class ThreeWayEqualityTests
 {
     #region Frame corpus
 
-    /// <summary>Representative frames from the common Core test builders, plus an HTTP request with header and body text.</summary>
+    /// <summary>Representative frames from the common Core test builders, plus an HTTP request with header and body
+    /// text.</summary>
     public static IEnumerable<(string Name, ReadOnlyMemory<byte> Data, LinkType Link)> Frames()
     {
         yield return ("udp4", FrameBuilders.GenerateStaticUdpFrame(), LinkType.Ethernet);
@@ -72,10 +75,12 @@ internal sealed class ThreeWayEqualityTests
 
         ValueCache cache = new(cached, [], options: new ValueCacheBuildOptions
         {
-            RecordAllFields = true, RecordContainerPresence = true, DefaultCaptureMode = ValueCaptureMode.AllOccurrences, ChunkShift = 4,
+            RecordAllFields = true, RecordContainerPresence = true, DefaultCaptureMode = ValueCaptureMode
+                .AllOccurrences, ChunkShift = 4,
         });
         _Parse(cached, link, data, new(FieldTreeMode.Skip, cache: cache));
-        Dictionary<FieldId, List<Visit>> expected = streamed.Visits.GroupBy(static v => v.Id).ToDictionary(static g => g.Key, static g => g.ToList());
+        Dictionary<FieldId, List<Visit>> expected = streamed.Visits.GroupBy(static v => v.Id).ToDictionary(static g => g
+            .Key, static g => g.ToList());
         // The cache explicitly records root presence. The observer contract starts with the first real append.
         expected.Add(cached.RootFieldId, [new Visit(cached.RootFieldId, FieldValue.None, default)]);
         foreach (ValueCacheSeries series in cache.Series)
@@ -89,8 +94,11 @@ internal sealed class ThreeWayEqualityTests
             for (int row = 0; row < series.Count; row++)
             {
                 await Assert.That(series.GetPacketId(row)).IsEqualTo(0);
-                // Presence series encode every occurrence as a zero byte, even when a container carries dissector input.
-                FieldValueData value = series.FieldType == FieldType.None ? FieldValueData.None : visits[row].Value.Data;
+                // Presence series encode every occurrence as a zero byte, even when a container carries dissector
+                // input.
+                FieldValueData value = series.FieldType == FieldType.None
+                    ? FieldValueData.None
+                    : visits[row].Value.Data;
                 await Assert.That(_Read(series, row)).IsEqualTo(value);
             }
         }
@@ -103,14 +111,18 @@ internal sealed class ThreeWayEqualityTests
     private static FieldValueData _Read(ValueCacheSeries series, int row) => series switch
     {
         ValueCacheSeries<byte> b when series.FieldType == FieldType.None && b.GetValue(row) == 0 => FieldValueData.None,
-        ValueCacheSeries<byte> b when series.FieldType == FieldType.Bool => FieldValueData.NewBool(b.GetValue(row) != 0),
+        ValueCacheSeries<byte> b when series.FieldType == FieldType.Bool => FieldValueData.NewBool(b.GetValue(row)
+            != 0),
         ValueCacheSeries<byte[]> bytes => FieldValueData.NewBytes(bytes.GetValue(row)),
         ValueCacheSeries<string> text => FieldValueData.NewString(text.GetValue(row)),
         ValueCacheSeries<double> d => FieldValueData.NewF64(d.GetValue(row)),
-        ValueCacheSeries<long> l when series.FieldType == FieldType.Timestamp => FieldValueData.NewTimestamp(new(l.GetValue(row))),
+        ValueCacheSeries<long> l when series.FieldType == FieldType.Timestamp => FieldValueData.NewTimestamp(new(l
+            .GetValue(row))),
         ValueCacheSeries<long> l => FieldValueData.NewI64(l.GetValue(row)),
-        ValueCacheSeries<ulong> u when series.FieldType == FieldType.MacAddress => FieldValueData.NewMacAddress(new(u.GetValue(row))),
-        ValueCacheSeries<ulong> u when series.FieldType == FieldType.Eui64 => FieldValueData.NewEui64(new(u.GetValue(row))),
+        ValueCacheSeries<ulong> u when series.FieldType == FieldType.MacAddress => FieldValueData.NewMacAddress(new(u
+            .GetValue(row))),
+        ValueCacheSeries<ulong> u when series.FieldType == FieldType.Eui64 => FieldValueData.NewEui64(new(u.GetValue(
+            row))),
         ValueCacheSeries<ulong> u => FieldValueData.NewU64(u.GetValue(row)),
         ValueCacheSeries<uint> ip => FieldValueData.NewIPv4(new(ip.GetValue(row))),
         ValueCacheSeries<IPv6Address> ip => FieldValueData.NewIPv6(ip.GetValue(row)),
@@ -134,7 +146,8 @@ internal sealed class ThreeWayEqualityTests
     /// <summary>Parses the same bytes, time, id and link type into each independent registry.</summary>
     private static void _Parse(Stack stack, LinkType link, ReadOnlyMemory<byte> data, in ParseOptions options)
     {
-        Frame frame = Frame.Create(0, Timestamp.FromSecs(1), data, link, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        Frame frame = Frame.Create(0, Timestamp.FromSecs(1), data, link, FrameInterfaceId.Invalid, stack
+            .FrameInterfaceRegistry).Value;
         if (!Packet.TryParse(0, stack, frame, options, out _, out ParseFailure failure))
         {
             throw new InvalidOperationException(failure.ToString());

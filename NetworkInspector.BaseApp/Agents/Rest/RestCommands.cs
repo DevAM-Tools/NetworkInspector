@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Agents.Rest;
 
-/// <summary>Runs a command from a REST request: query options, media type, a bounded body, then the answer. Stateless; thread-safe.</summary>
+/// <summary>Runs a command from a REST request: query options, media type, a bounded body, then the answer. Stateless;
+/// thread-safe.</summary>
 internal static class RestCommands
 {
     /// <summary>The first size of the body buffer.</summary>
@@ -11,7 +13,9 @@ internal static class RestCommands
     /// <summary>The options of a call without query options.</summary>
     private static readonly CommandCallOptions _NoOptions = new();
 
-    /// <summary>Longest <c>search</c> text. Sync: CatalogCommands._MaxText (the core names the same bound <c>text</c>).</summary>
+    /// <summary>
+    /// Longest <c>search</c> text. Sync: CatalogCommands._MaxText (the core names the same bound <c>text</c>).
+    /// </summary>
     private const int _MaxSearch = 200;
 
     /// <summary>Runs a command with given parameters and writes the answer.</summary>
@@ -21,22 +25,31 @@ internal static class RestCommands
     /// <param name="body">The parameters.</param>
     /// <param name="options">The call options.</param>
     /// <returns>A task.</returns>
-    /// <exception cref="OperationCanceledException">The command was cancelled because the request ended; no answer is written.</exception>
-    public static async Task RunAsync(HttpContext context, AgentCommandRunner runner, string name, ReadOnlyMemory<byte> body, CommandCallOptions options)
+    /// <exception cref="OperationCanceledException">The command was cancelled because the request ended; no answer is
+    /// written.</exception>
+    public static async Task RunAsync(HttpContext context, AgentCommandRunner runner, string name,
+        ReadOnlyMemory<byte> body, CommandCallOptions options)
     {
-        // The command-line label: the executable sends X-Ni-Client: cli on attached calls. Security: a label, not a proof; the
-        // request passed the access gate like any other (with the token on it carried the token), and whoever can do that can
-        // start the executable and be cli legitimately, so a stronger proof would only add a secret on disk. Rejected: an attach
-        // key in the record file. Residual risk: with the check off, any local process can claim cli; that is why every call of
+        // The command-line label: the executable sends X-Ni-Client: cli on attached calls. Security: a label, not a
+        // proof; the
+        // request passed the access gate like any other (with the token on it carried the token), and whoever can do
+        // that can
+        // start the executable and be cli legitimately, so a stronger proof would only add a secret on disk. Rejected:
+        // an attach
+        // key in the record file. Residual risk: with the check off, any local process can claim cli; that is why every
+        // call of
         // this route carries ViaHttp, and the settings that bound agents (access.*) refuse it whatever the label says.
         CommandOrigin origin = AgentClients.IsCliLabel(context.Request)
             ? CommandOrigin.Cli
             : CommandOrigin.Rest;
-        JsonCommandAnswer answer = await runner.RunAsync(name, body, origin, options with { ViaHttp = true }, context.RequestAborted)
+        JsonCommandAnswer answer = await runner.RunAsync(name, body, origin, options with { ViaHttp = true }, context
+            .RequestAborted)
             .ConfigureAwait(false);
 
-        // A command cancelled because the request ended (the client left, or agent.requestTime passed) has no one to answer:
-        // the cancel goes to AgentLimitsMiddleware, which answers 408 with the limit's sentence when the timer ended it.
+        // A command cancelled because the request ended (the client left, or agent.requestTime passed) has no one to
+        // answer:
+        // the cancel goes to AgentLimitsMiddleware, which answers 408 with the limit's sentence when the timer ended
+        // it.
         if (answer.Error is { Code: CommandErrorCode.Cancelled } && context.RequestAborted.IsCancellationRequested)
         {
             throw new OperationCanceledException(context.RequestAborted);
@@ -45,13 +58,17 @@ internal static class RestCommands
         await RestAnswers.WriteAsync(context, answer).ConfigureAwait(false);
     }
 
-    /// <summary>Runs <c>commands.search</c> from the query: <c>search</c> (optional words) and <c>max</c> (optional count).</summary>
+    /// <summary>Runs <c>commands.search</c> from the query: <c>search</c> (optional words) and <c>max</c> (optional
+    /// count).</summary>
     /// <param name="context">The request.</param>
     /// <param name="runner">The runner.</param>
     /// <returns>A task.</returns>
-    /// <remarks>Security: the query is untrusted. Mitigation: each key at most once; <c>max</c> ASCII digits only, 1 to the
-    /// ceiling of agent.pageRows (never clamped); the words go to the strict reader as a JSON string, so no character of them can
-    /// change the parameter shape. Rejected: binding the query to a record (lenient parsing, repeated keys merged).</remarks>
+    /// <remarks>Security: the query is untrusted. Mitigation: each key at most once; <c>max</c> ASCII digits only, 1 to
+    /// the
+    /// ceiling of agent.pageRows (never clamped); the words go to the strict reader as a JSON string, so no character
+    /// of them can
+    /// change the parameter shape. Rejected: binding the query to a record (lenient parsing, repeated keys
+    /// merged).</remarks>
     public static async Task RunSearchAsync(HttpContext context, AgentCommandRunner runner)
     {
         IQueryCollection query = context.Request.Query;
@@ -60,27 +77,32 @@ internal static class RestCommands
         string? repeated = search.Count > 1 ? "search" : max.Count > 1 ? "max" : null;
         if (repeated is not null)
         {
-            await RestAnswers.WriteErrorAsync(context, StatusCodes.Status400BadRequest, new CommandError(CommandErrorCode.InvalidParameters,
+            await RestAnswers.WriteErrorAsync(context, StatusCodes.Status400BadRequest, new CommandError(
+                CommandErrorCode.InvalidParameters,
                 Invariant($"{repeated} is given more than once."), repeated)).ConfigureAwait(false);
             return;
         }
 
         if (search.Count == 1 && search[0]!.Length > _MaxSearch)
         {
-            await RestAnswers.WriteErrorAsync(context, StatusCodes.Status400BadRequest, new CommandError(CommandErrorCode.InvalidParameters,
+            await RestAnswers.WriteErrorAsync(context, StatusCodes.Status400BadRequest, new CommandError(
+                CommandErrorCode.InvalidParameters,
                 Invariant($"search has more than {_MaxSearch} characters."), "search")).ConfigureAwait(false);
             return;
         }
 
         // The ceiling of agent.pageRows bounds max; off allows any positive number.
-        long rowCeiling = runner.Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.AgentPageRows.Key)!.Ceiling;
+        long rowCeiling = runner.Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits
+            .AgentPageRows.Key)!.Ceiling;
         int ceiling = rowCeiling >= int.MaxValue
             ? int.MaxValue
             : (int)rowCeiling;
         int most = ceiling;
-        if (max.Count == 1 && (!int.TryParse(max[0], NumberStyles.None, CultureInfo.InvariantCulture, out most) || most < 1 || most > ceiling))
+        if (max.Count == 1 && (!int.TryParse(max[0], NumberStyles.None, CultureInfo.InvariantCulture, out most) || most
+            < 1 || most > ceiling))
         {
-            await RestAnswers.WriteErrorAsync(context, StatusCodes.Status400BadRequest, new CommandError(CommandErrorCode.InvalidParameters,
+            await RestAnswers.WriteErrorAsync(context, StatusCodes.Status400BadRequest, new CommandError(
+                CommandErrorCode.InvalidParameters,
                 Invariant($"max must be a whole number from 1 to {ceiling}."), "max")).ConfigureAwait(false);
             return;
         }
@@ -156,7 +178,8 @@ internal static class RestCommands
         }
 
         // 3. Body: at most commands.parametersSize + 1 bytes; the pipeline's size check names the limit.
-        long ceiling = runner.Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits.CommandsParametersSize.Key)!.Ceiling;
+        long ceiling = runner.Composition.Settings.View(SettingScopeId.Application).GetLiveLimit(BaseAppLimits
+            .CommandsParametersSize.Key)!.Ceiling;
         int bound = ceiling >= int.MaxValue - 1 ? int.MaxValue - 1 : (int)ceiling + 1;
         byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Min(_FirstBuffer, bound));
         try
@@ -164,7 +187,8 @@ internal static class RestCommands
             int read = 0;
             if (hasBody)
             {
-                (buffer, read) = await _ReadBoundedAsync(context.Request.Body, buffer, bound, context.RequestAborted).ConfigureAwait(false);
+                (buffer, read) = await _ReadBoundedAsync(context.Request.Body, buffer, bound, context.RequestAborted)
+                    .ConfigureAwait(false);
             }
 
             CommandCallOptions options = new(targets.Count == 1 ? targets[0] : null, dryRun, confirm);
@@ -182,7 +206,8 @@ internal static class RestCommands
     /// <param name="bound">The most bytes.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The (possibly replaced) buffer and the bytes read.</returns>
-    private static async Task<(byte[] Buffer, int Read)> _ReadBoundedAsync(Stream body, byte[] buffer, int bound, CancellationToken cancellationToken)
+    private static async Task<(byte[] Buffer, int Read)> _ReadBoundedAsync(Stream body, byte[] buffer, int bound,
+        CancellationToken cancellationToken)
     {
         int read = 0;
         while (read < bound)
@@ -195,7 +220,8 @@ internal static class RestCommands
                 buffer = larger;
             }
 
-            int n = await body.ReadAsync(buffer.AsMemory(read, Math.Min(buffer.Length, bound) - read), cancellationToken).ConfigureAwait(false);
+            int n = await body.ReadAsync(buffer.AsMemory(read, Math.Min(buffer.Length, bound) - read),
+                cancellationToken).ConfigureAwait(false);
             if (n == 0)
             {
                 break;
@@ -233,6 +259,7 @@ internal static class RestCommands
     /// <summary>Whether a content type is <c>application/json</c> (parameters allowed).</summary>
     /// <param name="contentType">The header.</param>
     /// <returns><see langword="true"/> for JSON.</returns>
-    private static bool _IsJson(string? contentType) => contentType is not null && MediaTypeHeaderValue.TryParse(contentType, out MediaTypeHeaderValue? type)
+    private static bool _IsJson(string? contentType) => contentType is not null && MediaTypeHeaderValue.TryParse(
+        contentType, out MediaTypeHeaderValue? type)
         && string.Equals(type.MediaType, "application/json", StringComparison.OrdinalIgnoreCase);
 }

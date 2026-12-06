@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -47,7 +48,8 @@ internal sealed class Lz4CodecTests
         return buf[0..len];
     }
 
-    /// <summary>Decompresses <paramref name="compressed"/> into a buffer of <paramref name="originalSize"/> bytes.</summary>
+    /// <summary>Decompresses <paramref name="compressed"/> into a buffer of <paramref name="originalSize"/>
+    /// bytes.</summary>
     private static byte[] _DecompressFull(byte[] compressed, int originalSize)
     {
         byte[] output = new byte[originalSize];

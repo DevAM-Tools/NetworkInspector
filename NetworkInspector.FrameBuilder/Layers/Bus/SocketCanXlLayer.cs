@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -68,7 +69,8 @@ public readonly struct SocketCanXlLayer : IFixPhaseParticipant, IStatelessLayer,
     #region Construction
 
     /// <summary>Creates a SocketCAN-XL frame layer.</summary>
-    /// <param name="priority">Priority/VCID composite field (32-bit, big-endian on wire for LINKTYPE_CAN_SOCKETCAN).</param>
+    /// <param name="priority">Priority/VCID composite field (32-bit, big-endian on wire for
+    /// LINKTYPE_CAN_SOCKETCAN).</param>
     /// <param name="data">
     /// Frame data (1..2048 bytes; a CAN XL frame carries at least one data byte, ISO 11898-1). Referenced,
     /// not copied.
@@ -146,7 +148,8 @@ public readonly struct SocketCanXlLayer : IFixPhaseParticipant, IStatelessLayer,
 
     #region Post-fix phases
 
-    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts
+    /// (<see cref="IFixPhaseParticipant"/>).</summary>
     /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
     /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
     FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
@@ -154,7 +157,8 @@ public readonly struct SocketCanXlLayer : IFixPhaseParticipant, IStatelessLayer,
     /// <inheritdoc />
     /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
+    public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength,
+        scoped ref PostFixContext ctx)
     {
         // CAN-XL frames are self-contained and need no post-fix.
     }

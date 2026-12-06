@@ -65,12 +65,28 @@ todo.md
 # VS Code / Cursor multi-root workspace (local dev layout)
 *.code-workspace
 
+# Ephemeral workflow folders
 /plans/
 /reviews/
 /councils/
+/docs-repair/
+/illustrations/
+/evolve/
+/port/
 /todos/
 /reports/
 /requirements/
+
+# Local agent and workflow configuration
+/.agents/
+/.claude/
+/.cursor/
+/.github/copilot-instructions.md
+/.github/prompts/
+/.github/skills/
+/AGENTS.md
+/CLAUDE.md
+/custom_instructions.md
 
 __pycache__
 

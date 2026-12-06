@@ -1,17 +1,20 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Pbf;
 
 /// <summary>
 /// Manual protobuf wire format encoder. Zero allocations after warm-up.
-/// Supports varint (LEB128), fixed32 (IPv4 addresses), fixed64 (doubles, EUI-64, address halves), packed fixed-width columns,
+/// Supports varint (LEB128), fixed32 (IPv4 addresses), fixed64 (doubles, EUI-64, address halves), packed fixed-width
+/// columns,
 /// length-delimited, and zigzag sint64.
 /// Writes to <see cref="PooledBuffer"/> for zero-allocation hot path.
 /// <para>
 /// Why hand-written instead of a protobuf library: the PBF layout is encoded straight from the packet field tree into
 /// pooled buffers, per packet and per field value. A generated message class would need an object graph per packet,
 /// which is the allocation this exporter avoids. The encoder implements only the wire types the format uses
-/// (0 = varint, 1 = 64-bit, 2 = length-delimited, 5 = 32-bit). Field numbers must be positive and below 2^29 (the protobuf limit);
+/// (0 = varint, 1 = 64-bit, 2 = length-delimited, 5 = 32-bit). Field numbers must be positive and below 2^29 (the
+/// protobuf limit);
 /// they come from <see cref="PbfFieldNumbers"/> and are not validated here.
 /// </para>
 /// <para>
@@ -25,7 +28,8 @@ internal static class ProtobufEncoder
     /// <summary>Maximum number of bytes a varint can occupy (ceil(64/7) = 10).</summary>
     private const int _MaxVarintLength = 10;
 
-    /// <summary>Writes an unsigned varint (LEB128) to <paramref name="buffer"/>: 7 payload bits per byte, low group first.</summary>
+    /// <summary>Writes an unsigned varint (LEB128) to <paramref name="buffer"/>: 7 payload bits per byte, low group
+    /// first.</summary>
     /// <param name="buffer">The output buffer; grows on demand.</param>
     /// <param name="value">The value; 1 to 10 bytes on the wire.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -49,14 +53,18 @@ internal static class ProtobufEncoder
     /// <param name="value">The value.</param>
     /// <returns>1 to 10 bytes.</returns>
     /// <remarks>
-    /// Perf: a length-delimited message whose content is a few small fields plus a large byte payload can write its length first
-    /// from this size and then the parts straight into the output buffer, so the payload is copied once instead of twice (into a
-    /// scratch buffer and then into the output). Related: <see cref="WriteVarint"/> (the size must match what it writes).
+    /// Perf: a length-delimited message whose content is a few small fields plus a large byte payload can write its
+    /// length first
+    /// from this size and then the parts straight into the output buffer, so the payload is copied once instead of
+    /// twice (into a
+    /// scratch buffer and then into the output). Related: <see cref="WriteVarint"/> (the size must match what it
+    /// writes).
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int VarintSize(ulong value)
     {
-        // Seven payload bits per byte; a value of 0 still takes one byte. The bit length of (value | 1) avoids a zero special case.
+        // Seven payload bits per byte; a value of 0 still takes one byte.
+        // The bit length of (value | 1) avoids a zero special case.
         int bitLength = 64 - BitOperations.LeadingZeroCount(value | 1);
         return (bitLength + 6) / 7;
     }
@@ -103,7 +111,8 @@ internal static class ProtobufEncoder
     /// <summary>Writes a bool field (tag + varint 0 or 1).</summary>
     /// <param name="buffer">The output buffer; grows on demand.</param>
     /// <param name="fieldNumber">The protobuf field number.</param>
-    /// <param name="value">The value, written as 1 for <see langword="true"/> and 0 for <see langword="false"/>.</param>
+    /// <param name="value">The value, written as 1 for <see langword="true"/> and 0 for
+    /// <see langword="false"/>.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void WriteBool(ref PooledBuffer buffer, int fieldNumber, bool value) =>
         WriteVarintField(ref buffer, fieldNumber, value ? 1UL : 0UL);
@@ -117,7 +126,8 @@ internal static class ProtobufEncoder
     /// child into its own buffer first, because the length prefix must precede the content and is unknown until the
     /// child is complete.
     /// </summary>
-    /// <param name="buffer">The output buffer; grows on demand. The data must not alias this buffer's own array.</param>
+    /// <param name="buffer">The output buffer; grows on demand. The data must not alias this buffer's own
+    /// array.</param>
     /// <param name="fieldNumber">The protobuf field number.</param>
     /// <param name="data">The payload bytes (a nested message or raw bytes); may be empty.</param>
     internal static void WriteLengthDelimited(ref PooledBuffer buffer, int fieldNumber, ReadOnlySpan<byte> data)
@@ -130,7 +140,8 @@ internal static class ProtobufEncoder
     /// <summary>Writes a UTF-8 string field (tag + length + UTF-8 bytes).</summary>
     /// <param name="buffer">Output buffer; the UTF-8 bytes are encoded directly into it.</param>
     /// <param name="fieldNumber">Protobuf field number.</param>
-    /// <param name="value">Text to encode. Lone surrogates are replaced by U+FFFD, exactly as <see cref="Encoding.UTF8"/> does.</param>
+    /// <param name="value">Text to encode. Lone surrogates are replaced by U+FFFD, exactly as
+    /// <see cref="Encoding.UTF8"/> does.</param>
     internal static void WriteString(ref PooledBuffer buffer, int fieldNumber, ReadOnlySpan<char> value)
     {
         // The exact UTF-8 length is known up front, so the length prefix can be written first and the text
@@ -164,12 +175,14 @@ internal static class ProtobufEncoder
         buffer.Write(scratch);
     }
 
-    /// <summary>Writes a fixed32 field (tag + 4 bytes little-endian), the wire form of an IPv4 address in the PBF value fields.</summary>
+    /// <summary>Writes a fixed32 field (tag + 4 bytes little-endian), the wire form of an IPv4 address in the PBF value
+    /// fields.</summary>
     /// <param name="buffer">The output buffer; grows on demand.</param>
     /// <param name="fieldNumber">The protobuf field number.</param>
     /// <param name="value">The unsigned value; written little-endian whatever the host byte order.</param>
     /// <remarks>
-    /// Why fixed width: an address uses all 32 bits, so a varint would need 5 bytes for the upper half of the range and a reader
+    /// Why fixed width: an address uses all 32 bits, so a varint would need 5 bytes for the upper half of the range and
+    /// a reader
     /// could not index it; fixed32 is always 4 bytes, the size of the address.
     /// </remarks>
     internal static void WriteFixed32Field(ref PooledBuffer buffer, int fieldNumber, uint value)
@@ -180,12 +193,14 @@ internal static class ProtobufEncoder
         buffer.Write(scratch);
     }
 
-    /// <summary>Writes a fixed64 field (tag + 8 bytes little-endian), the wire form of an EUI-64 and of the halves of a 128-bit value.</summary>
+    /// <summary>Writes a fixed64 field (tag + 8 bytes little-endian), the wire form of an EUI-64 and of the halves of a
+    /// 128-bit value.</summary>
     /// <param name="buffer">The output buffer; grows on demand.</param>
     /// <param name="fieldNumber">The protobuf field number.</param>
     /// <param name="value">The unsigned value; written little-endian whatever the host byte order.</param>
     /// <remarks>
-    /// Why fixed width: the halves of an IPv6 address or a UUID are uniformly distributed, so a varint would need 9 or 10 bytes
+    /// Why fixed width: the halves of an IPv6 address or a UUID are uniformly distributed, so a varint would need 9 or
+    /// 10 bytes
     /// for most of them; fixed64 is always 8.
     /// </remarks>
     internal static void WriteFixed64Field(ref PooledBuffer buffer, int fieldNumber, ulong value)
@@ -205,18 +220,23 @@ internal static class ProtobufEncoder
     /// <paramref name="count"/> values for the caller to fill.
     /// </summary>
     /// <param name="buffer">The output buffer; grows on demand.</param>
-    /// <param name="fieldNumber">The protobuf field number; the field is length-delimited (wire type 2) with <paramref name="count"/> * 4 bytes.</param>
+    /// <param name="fieldNumber">The protobuf field number; the field is length-delimited (wire type 2) with
+    /// <paramref name="count"/> * 4 bytes.</param>
     /// <param name="count">The number of values, 0 or more; 0 writes an empty field.</param>
     /// <returns>
     /// The payload, <paramref name="count"/> * 4 bytes. Value <c>i</c> goes to <c>payload[i * 4..]</c> through
-    /// <see cref="BinaryPrimitives.WriteUInt32LittleEndian(Span{byte}, uint)"/> (protobuf fixes little-endian). The caller must fill
+    /// <see cref="BinaryPrimitives.WriteUInt32LittleEndian(Span{byte}, uint)"/> (protobuf fixes little-endian). The
+    /// caller must fill
     /// it before the next write to <paramref name="buffer"/>, because growing the buffer moves its array.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
-    /// <exception cref="OverflowException"><paramref name="count"/> * 4 does not fit an <see cref="int"/> (a block is bounded far below).</exception>
+    /// <exception cref="OverflowException"><paramref name="count"/> * 4 does not fit an <see cref="int"/> (a block is
+    /// bounded far below).</exception>
     /// <remarks>
-    /// Perf: a packed column needs its length up front, and the length is known from the row count, so the values are written
-    /// straight into the output buffer: no scratch array and no second copy. Rejected alternative: a typed span parameter, which
+    /// Perf: a packed column needs its length up front, and the length is known from the row count, so the values are
+    /// written
+    /// straight into the output buffer: no scratch array and no second copy. Rejected alternative: a typed span
+    /// parameter, which
     /// would force the caller to build a <c>uint[]</c> per column first.
     /// </remarks>
     internal static Span<byte> ReservePackedFixed32(ref PooledBuffer buffer, int fieldNumber, int count)
@@ -233,11 +253,13 @@ internal static class ProtobufEncoder
     /// <paramref name="count"/> values for the caller to fill.
     /// </summary>
     /// <param name="buffer">The output buffer; grows on demand.</param>
-    /// <param name="fieldNumber">The protobuf field number; the field is length-delimited (wire type 2) with <paramref name="count"/> * 8 bytes.</param>
+    /// <param name="fieldNumber">The protobuf field number; the field is length-delimited (wire type 2) with
+    /// <paramref name="count"/> * 8 bytes.</param>
     /// <param name="count">The number of values, 0 or more; 0 writes an empty field.</param>
     /// <returns>
     /// The payload, <paramref name="count"/> * 8 bytes. Value <c>i</c> goes to <c>payload[i * 8..]</c> through
-    /// <see cref="BinaryPrimitives.WriteUInt64LittleEndian(Span{byte}, ulong)"/>. The caller must fill it before the next write to
+    /// <see cref="BinaryPrimitives.WriteUInt64LittleEndian(Span{byte}, ulong)"/>. The caller must fill it before the
+    /// next write to
     /// <paramref name="buffer"/>.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>

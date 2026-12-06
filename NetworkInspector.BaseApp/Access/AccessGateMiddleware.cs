@@ -1,16 +1,25 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Access;
 
-/// <summary>Lets a request through when no token is required, or when it carries the token, a valid session cookie, or a start key.</summary>
+/// <summary>Lets a request through when no token is required, or when it carries the token, a valid session cookie, or
+/// a start key.</summary>
 /// <remarks>
-/// Security: with the setting on, every HTTP request (UI, REST, MCP) needs proof. Accepted proofs: <c>Authorization: Bearer {token}</c>;
-/// the cookie <c>ni-session</c> holding a live session id of this run (HttpOnly, SameSite=Strict, Path=/, a session cookie, not
-/// Secure because loopback http cannot carry Secure); <c>GET /start?key={start key}</c> once (opens a session, 302 to /);
-/// <c>POST /access</c> with the token in a form field (opens a session, 303 to /). A token in a query string is never accepted (it
-/// would land in browser history and logs). The cookie is never the token. 401 answers never echo what was presented; a wrong token
-/// is compared in the same fixed time as a right one. Rejected: a cookie holding the token; a persistent token file (the owner's
-/// rule). Residual risk: a local process that can read the user's browser profile or memory can take the session id of a live run.
+/// Security: with the setting on, every HTTP request (UI, REST, MCP) needs proof. Accepted proofs:
+/// <c>Authorization: Bearer {token}</c>;
+/// the cookie <c>ni-session</c> holding a live session id of this run (HttpOnly, SameSite=Strict, Path=/, a session
+/// cookie, not
+/// Secure because loopback http cannot carry Secure); <c>GET /start?key={start key}</c> once (opens a session, 302 to
+/// /);
+/// <c>POST /access</c> with the token in a form field (opens a session, 303 to /). A token in a query string is never
+/// accepted (it
+/// would land in browser history and logs). The cookie is never the token. 401 answers never echo what was presented; a
+/// wrong token
+/// is compared in the same fixed time as a right one. Rejected: a cookie holding the token; a persistent token file
+/// (the owner's
+/// rule). Residual risk: a local process that can read the user's browser profile or memory can take the session id of
+/// a live run.
 /// </remarks>
 /// <param name="next">The next middleware.</param>
 /// <param name="web">The web registrations of this run.</param>
@@ -61,17 +70,22 @@ internal sealed class AccessGateMiddleware(RequestDelegate next, WebRegistration
         await AccessPage.WriteAsync(context, _DisplayName(), null).ConfigureAwait(false);
     }
 
-    /// <summary>Consumes a start key, or redirects straight to <c>/</c> when the client already holds a live session of this run.</summary>
+    /// <summary>Consumes a start key, or redirects straight to <c>/</c> when the client already holds a live session of
+    /// this run.</summary>
     /// <param name="context">The request.</param>
     /// <param name="token">The token, or null.</param>
     /// <returns>A task.</returns>
     private async Task _StartAsync(HttpContext context, AccessToken? token)
     {
-        // Security: a window that already proved entry in this run (for example ShellWindow.OnProcessEnded reloading its initial
-        // /start?key=…&host=desktop address after a WebView renderer crash; DesktopHostMarker already renewed ni-host upstream) keeps
-        // its live session and goes straight to /, without touching the one-time key table. A client without a live session of this run
+        // Security: a window that already proved entry in this run (for example ShellWindow.OnProcessEnded reloading
+        // its initial
+        // /start?key=…&host=desktop address after a WebView renderer crash; DesktopHostMarker already renewed ni-host
+        // upstream) keeps
+        // its live session and goes straight to /, without touching the one-time key table. A client without a live
+        // session of this run
         // still has to present an unused, unexpired start key.
-        if (token is null || !token.IsOn || _HasSession(context) || web.StartLinks is not { } links || web.Sessions is not { } sessions)
+        if (token is null || !token.IsOn || _HasSession(context) || web.StartLinks is not { } links || web
+            .Sessions is not { } sessions)
         {
             context.Response.Redirect("/");
             return;
@@ -103,7 +117,8 @@ internal sealed class AccessGateMiddleware(RequestDelegate next, WebRegistration
     private async Task _FormAsync(HttpContext context, AccessToken token)
     {
         // The size before any byte is read: the form holds one field.
-        if (context.Request.ContentLength is not { } length || length > _MaxFormBytes || !context.Request.HasFormContentType)
+        if (context.Request.ContentLength is not { } length || length > _MaxFormBytes || !context.Request
+            .HasFormContentType)
         {
             context.Response.StatusCode = context.Request.ContentLength > _MaxFormBytes
                 ? StatusCodes.Status413PayloadTooLarge
@@ -131,14 +146,16 @@ internal sealed class AccessGateMiddleware(RequestDelegate next, WebRegistration
     private static void _OpenSession(HttpContext context, AccessSessions sessions)
     {
         // A session cookie (no Expires, no Max-Age); not Secure because loopback http cannot carry it.
-        CookieOptions options = new() { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", IsEssential = true };
+        CookieOptions options = new() { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", IsEssential =
+            true };
         context.Response.Cookies.Append(CookieName, sessions.Open(), options);
     }
 
     /// <summary>Whether the request carries a live session cookie.</summary>
     /// <param name="context">The request.</param>
     /// <returns><see langword="true"/> when live.</returns>
-    private bool _HasSession(HttpContext context) => web.Sessions is { } sessions && sessions.IsValid(context.Request.Cookies[CookieName]);
+    private bool _HasSession(HttpContext context) => web.Sessions is { } sessions && sessions.IsValid(context.Request
+        .Cookies[CookieName]);
 
     /// <summary>Whether the request carries <c>Authorization: Bearer {token}</c> with the current token.</summary>
     /// <param name="context">The request.</param>
@@ -147,7 +164,8 @@ internal sealed class AccessGateMiddleware(RequestDelegate next, WebRegistration
     private static bool _HasBearer(HttpContext context, AccessToken token)
     {
         StringValues headers = context.Request.Headers.Authorization;
-        if (headers.Count != 1 || headers[0] is not { } value || value.Length < 7 || !value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        if (headers.Count != 1 || headers[0] is not { } value || value.Length < 7 || !value.StartsWith("Bearer ",
+            StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

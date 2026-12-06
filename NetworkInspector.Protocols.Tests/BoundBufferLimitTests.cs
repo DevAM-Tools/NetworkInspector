@@ -1,12 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
 /// <summary>
-/// Tests that a reassembled datagram or message, a decoded HTTP body, or an unmasked or inflated WebSocket payload which
-/// cannot be handed to the next protocol, because the packet already holds the maximum of 255 bound buffers, is reported by
+/// Tests that a reassembled datagram or message, a decoded HTTP body, or an unmasked or inflated WebSocket payload
+/// which
+/// cannot be handed to the next protocol, because the packet already holds the maximum of 255 bound buffers, is
+/// reported by
 /// name instead of reaching the next protocol as empty data.
-/// A probe protocol on a UDP port fills the packet's buffer table and then calls the protocol under test with the datagram
+/// A probe protocol on a UDP port fills the packet's buffer table and then calls the protocol under test with the
+/// datagram
 /// carried in the UDP payload.
 /// </summary>
 internal sealed class BoundBufferLimitTests
@@ -18,10 +22,12 @@ internal sealed class BoundBufferLimitTests
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]);
 
     /// <summary>
-    /// Binds <paramref name="fillCount"/> one-byte buffers to the packet (all 255 by default) and then calls the protocol
+    /// Binds <paramref name="fillCount"/> one-byte buffers to the packet (all 255 by default) and then calls the
+    /// protocol
     /// with the given name.
     /// </summary>
-    private sealed class BufferFillerProtocol(string targetProtocolName, int fillCount = _AdditionalBufferLimit, int bufferSize = 1) : IProtocol
+    private sealed class BufferFillerProtocol(string targetProtocolName, int fillCount = _AdditionalBufferLimit,
+        int bufferSize = 1) : IProtocol
     {
         public string Name => "buffer.filler";
 
@@ -47,7 +53,8 @@ internal sealed class BoundBufferLimitTests
         }
     }
 
-    private static Stack _BuildStack(string targetProtocolName, params (string Name, SettingValue Value)[] settingOverrides)
+    private static Stack _BuildStack(string targetProtocolName, params (string Name,
+        SettingValue Value)[] settingOverrides)
     {
         using SettingsManager settings = new();
         foreach ((string name, SettingValue value) in settingOverrides)
@@ -69,7 +76,8 @@ internal sealed class BoundBufferLimitTests
     /// <paramref name="fillCount"/> buffers, and calls <paramref name="targetProtocolName"/>; the probe protocol is
     /// registered in the HTTP content-type table and the WebSocket payload table, so a nested dispatch is observable.
     /// </summary>
-    private static Stack _BuildStackWithProbe(string targetProtocolName, int fillCount, BoundSliceProbeProtocol probe) =>
+    private static Stack _BuildStackWithProbe(string targetProtocolName, int fillCount,
+        BoundSliceProbeProtocol probe) =>
         BoundSliceProbeProtocol.BuildStack(probe, builder =>
         {
             _ = builder.RegisterProtocol(new BufferFillerProtocol(targetProtocolName, fillCount), static (b, id, _) =>
@@ -139,7 +147,8 @@ internal sealed class BoundBufferLimitTests
     }
 
     /// <summary>
-    /// Like <see cref="_BuildStack"/>, but the probe binds one buffer of <paramref name="bufferSize"/> bytes before it calls the target,
+    /// Like <see cref="_BuildStack"/>, but the probe binds one buffer of <paramref name="bufferSize"/> bytes before it
+    /// calls the target,
     /// and the three per-packet totals (HTTP, WebSocket, SOME/IP-TP) are at their 2 KiB minimum, below that buffer.
     /// </summary>
     private static Stack _BuildStackWithBigBoundBuffer(string targetProtocolName, int bufferSize)
@@ -152,7 +161,8 @@ internal sealed class BoundBufferLimitTests
 
         StackBuilder builder = new(settings, new FrameInterfaceRegistry());
         ProtocolRegistration.RegisterStandardProtocols(builder);
-        builder.RegisterProtocol(new BufferFillerProtocol(targetProtocolName, fillCount: 1, bufferSize: bufferSize), static (b, id, _) =>
+        builder.RegisterProtocol(new BufferFillerProtocol(targetProtocolName, fillCount: 1, bufferSize: bufferSize),
+            static (b, id, _) =>
         {
             b.RegisterParserInU64TableByName(UdpProtocol.PortTableName, _ProbePort, id);
         });
@@ -160,7 +170,8 @@ internal sealed class BoundBufferLimitTests
     }
 
     /// <summary>
-    /// IPv4 reassembly has no total of its own: with 4 KiB already bound to the packet, above every per-protocol total, the
+    /// IPv4 reassembly has no total of its own: with 4 KiB already bound to the packet, above every per-protocol total,
+    /// the
     /// completed datagram is still bound and dispatched, and no error is reported.
     /// </summary>
     [Test]
@@ -174,7 +185,8 @@ internal sealed class BoundBufferLimitTests
         await Assert.That(packet.BufferCount).IsGreaterThanOrEqualTo(3);
     }
 
-    /// <summary>IPv6 reassembly has no total of its own either (see <see cref="Ipv4ReassemblyIsNotLimitedByTheBytesAlreadyBound"/>).</summary>
+    /// <summary>IPv6 reassembly has no total of its own either (see
+    /// <see cref="Ipv4ReassemblyIsNotLimitedByTheBytesAlreadyBound"/>).</summary>
     [Test]
     public async Task Ipv6ReassemblyIsNotLimitedByTheBytesAlreadyBound()
     {
@@ -210,7 +222,8 @@ internal sealed class BoundBufferLimitTests
     [Test]
     public async Task SomeIpTpMessageReassembledWithAFullBufferTableIsReported()
     {
-        // The probe calls SOME/IP directly on its own port, so the datagram is accepted through content-based detection.
+        // The probe calls SOME/IP directly on its own port, so the datagram is accepted through content-based
+        // detection.
         using Stack stack = _BuildStack("someip", ("someip.heuristic", SettingValue.Bool(true)));
 
         // A single last segment at offset 0 completes the message at once.
@@ -227,7 +240,8 @@ internal sealed class BoundBufferLimitTests
     /// <summary>The decoded body of <see cref="_ChunkedHttpResponse"/>.</summary>
     private static readonly byte[] _HttpDecodedBody = Encoding.ASCII.GetBytes("hello");
 
-    /// <summary>A chunked response whose content type selects the probe; its decoded body is <see cref="_HttpDecodedBody"/>.</summary>
+    /// <summary>A chunked response whose content type selects the probe; its decoded body is
+    /// <see cref="_HttpDecodedBody"/>.</summary>
     private static byte[] _ChunkedHttpResponse() => Encoding.ASCII.GetBytes(
         "HTTP/1.1 200 OK\r\nContent-Type: " + BoundSliceProbeProtocol.ContentType + "\r\nTransfer-Encoding: chunked\r\n\r\n"
         + "5\r\nhello\r\n0\r\n\r\n");
@@ -235,14 +249,16 @@ internal sealed class BoundBufferLimitTests
     /// <summary>Encodes one masked, unfragmented text frame with <see cref="WebSocketLayer"/>.</summary>
     private static byte[] _MaskedTextFrame(string text, uint maskingKey)
     {
-        WebSocketLayer layer = new(Encoding.UTF8.GetBytes(text), WebSocketOpcode.Text, new WebSocketFrameOptions(Fin: true, MaskingKey: maskingKey));
+        WebSocketLayer layer = new(Encoding.UTF8.GetBytes(text), WebSocketOpcode.Text, new WebSocketFrameOptions(
+            Fin: true, MaskingKey: maskingKey));
         ArrayBufferWriter<byte> writer = new(initialCapacity: 64);
         layer.WriteStream(writer);
         return writer.WrittenSpan.ToArray();
     }
 
     /// <summary>
-    /// With 255 filled buffers a chunked body cannot be bound: the packet shows the HTTP limit message that names 255, the
+    /// With 255 filled buffers a chunked body cannot be bound: the packet shows the HTTP limit message that names 255,
+    /// the
     /// table stays at its limit, and the nested protocol is not called.
     /// </summary>
     [Test]
@@ -251,7 +267,8 @@ internal sealed class BoundBufferLimitTests
         BoundSliceProbeProtocol probe = new();
         using Stack stack = _BuildStackWithProbe("http", _AdditionalBufferLimit, probe);
 
-        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(_ChunkedHttpResponse()), 0, Timestamp.FromMillis(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(_ChunkedHttpResponse()), 0, Timestamp.FromMillis(
+            0));
 
         await ProtocolTestHelper.AssertStringFieldContains(stack, packet, "packet.error", "255").ConfigureAwait(false);
         await ProtocolTestHelper.AssertStringFieldContains(stack, packet, "packet.error", "Decoded HTTP body").ConfigureAwait(false);
@@ -260,7 +277,8 @@ internal sealed class BoundBufferLimitTests
     }
 
     /// <summary>
-    /// Boundary: with 254 filled buffers the decoded body becomes the 255th additional buffer and the nested protocol gets it.
+    /// Boundary: with 254 filled buffers the decoded body becomes the 255th additional buffer and the nested protocol
+    /// gets it.
     /// </summary>
     [Test]
     public async Task HttpBodyDecodedIntoTheLastFreeBufferSlotIsParsed()
@@ -269,7 +287,8 @@ internal sealed class BoundBufferLimitTests
         BoundSliceProbeProtocol probe = new();
         using Stack stack = _BuildStackWithProbe("http", _AdditionalBufferLimit - 1, probe);
 
-        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(_ChunkedHttpResponse()), 0, Timestamp.FromMillis(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(_ChunkedHttpResponse()), 0, Timestamp.FromMillis(
+            0));
 
         await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, "packet.error").ConfigureAwait(false);
         await Assert.That(packet.BufferCount).IsEqualTo(1 + _AdditionalBufferLimit);
@@ -281,7 +300,8 @@ internal sealed class BoundBufferLimitTests
     }
 
     /// <summary>
-    /// With 255 filled buffers a masked payload cannot be bound: the packet shows the WebSocket limit message that names 255,
+    /// With 255 filled buffers a masked payload cannot be bound: the packet shows the WebSocket limit message that
+    /// names 255,
     /// the table stays at its limit, and the nested protocol is not called.
     /// </summary>
     [Test]
@@ -300,7 +320,8 @@ internal sealed class BoundBufferLimitTests
     }
 
     /// <summary>
-    /// Boundary: with 254 filled buffers the unmasked payload becomes the 255th additional buffer and the nested protocol gets
+    /// Boundary: with 254 filled buffers the unmasked payload becomes the 255th additional buffer and the nested
+    /// protocol gets
     /// it.
     /// </summary>
     [Test]
@@ -319,8 +340,10 @@ internal sealed class BoundBufferLimitTests
     }
 
     /// <summary>
-    /// The limit error of the first frame ends the dispatch, not the frame walk: the index groups of the frames behind it are
-    /// still recorded, because the presence index must name every field the lazy populator will emit. The second frame is a
+    /// The limit error of the first frame ends the dispatch, not the frame walk: the index groups of the frames behind
+    /// it are
+    /// still recorded, because the presence index must name every field the lazy populator will emit. The second frame
+    /// is a
     /// ping, whose group <c>websocket.ping</c> only that frame can record.
     /// </summary>
     [Test]
@@ -333,7 +356,8 @@ internal sealed class BoundBufferLimitTests
         NetworkInspector.Core.Index.PacketIndex index = new(stack);
 
         Frame frame = Frame.Create(
-            0, Timestamp.FromMillis(0), _UdpFrame(payload), LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+            0, Timestamp.FromMillis(0), _UdpFrame(payload), LinkType.Ethernet, FrameInterfaceId.Invalid, stack
+                .FrameInterfaceRegistry).Value;
         ParseOptions options = new(index: index);
         bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure failure);
 
@@ -404,7 +428,8 @@ internal sealed class BoundBufferLimitTests
         using Stack stack = ProtocolTestHelper.BuildStack();
 
         _ = ProtocolTestHelper.ParseFrame(stack, _EthernetFrame(_Ipv4Fragment(0x2000)), 0, Timestamp.FromMillis(0));
-        Packet packet = ProtocolTestHelper.ParseFrame(stack, _EthernetFrame(_Ipv4Fragment(0x0001)), 1, Timestamp.FromMillis(1));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _EthernetFrame(_Ipv4Fragment(0x0001)), 1, Timestamp
+            .FromMillis(1));
 
         await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, "packet.error").ConfigureAwait(false);
     }

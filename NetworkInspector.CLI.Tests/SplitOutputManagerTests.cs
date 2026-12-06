@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
@@ -202,7 +203,8 @@ internal sealed class SplitOutputManagerTests
     [Test]
     public async Task NeedsSplit_ItemCountBeyondTheInt32Range_IsComparedWithoutWrapping()
     {
-        // An output that is split by size only can hold more than int.MaxValue frames; a 32-bit count would wrap to a negative
+        // An output that is split by size only can hold more than int.MaxValue frames; a 32-bit count would wrap to a
+        // negative
         // number there and compare wrongly.
         SplitOutputManager manager = new("output.pcapng", maxSize: 0, maxCount: int.MaxValue);
 

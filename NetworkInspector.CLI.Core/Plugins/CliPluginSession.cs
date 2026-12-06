@@ -1,19 +1,29 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI;
 
 /// <summary>
-/// Plugins, application settings, and profile settings for one command. <see cref="OpenAsync"/> resolves the settings base and
-/// the profile, loads the settings, scans the built-in plugins and those of <c>plugins.paths</c> by metadata, then loads them, builds the profile settings
-/// (stack contributions and plugin settings), and starts the plugins; <see cref="DisposeAsync"/> stops them in reverse order
-/// and releases everything. Starting and stopping is done by <see cref="PluginLifecycle"/>, which the host and the app use as
-/// well, so the applications cannot drift apart; the isolation of plugin code (every call on a thread-pool thread, bounded
-/// by a timeout, a throwing plugin fails only itself) lives there. Single-threaded use by the command, except that plugins may
+/// Plugins, application settings, and profile settings for one command. <see cref="OpenAsync"/> resolves the settings
+/// base and
+/// the profile, loads the settings, scans the built-in plugins and those of <c>plugins.paths</c> by metadata, then
+/// loads them, builds the profile settings
+/// (stack contributions and plugin settings), and starts the plugins; <see cref="DisposeAsync"/> stops them in reverse
+/// order
+/// and releases everything. Starting and stopping is done by <see cref="PluginLifecycle"/>, which the host and the app
+/// use as
+/// well, so the applications cannot drift apart; the isolation of plugin code (every call on a thread-pool thread,
+/// bounded
+/// by a timeout, a throwing plugin fails only itself) lives there. Single-threaded use by the command, except that
+/// plugins may
 /// log from any thread (their lines go through <see cref="CliPluginLog"/>, which locks the error writer).
 /// <para>
-/// Order of <see cref="OpenAsync"/>, and why: the application settings load first because they hold <c>plugins.paths</c>, which
-/// decides which plugins are found; the plugins are scanned by metadata, then loaded, and their application settings registered; only then the profile
-/// settings are built, because the stack contributions and the profile settings of the plugins are known only after the load;
+/// Order of <see cref="OpenAsync"/>, and why: the application settings load first because they hold
+/// <c>plugins.paths</c>, which
+/// decides which plugins are found; the plugins are scanned by metadata, then loaded, and their application settings
+/// registered; only then the profile
+/// settings are built, because the stack contributions and the profile settings of the plugins are known only after the
+/// load;
 /// the plugins start last, when both settings managers are complete, because the context a plugin receives needs both.
 /// </para>
 /// </summary>
@@ -31,14 +41,17 @@ internal sealed class CliPluginSession : IAsyncDisposable
     private const string _ScanCacheFile = "plugin-scan-cache.json";
 
     /// <summary>
-    /// The application name in skip reasons ("… which Network Inspector does not define", "needs Network Inspector 2.0.0 or
+    /// The application name in skip reasons ("… which Network Inspector does not define", "needs Network Inspector
+    /// 2.0.0 or
     /// newer, this is 0.22.0").
     /// </summary>
     private const string _ApplicationName = "Network Inspector";
 
     /// <summary>
-    /// The version of <c>ni</c> that plugins state host requirements against: the informational version of the application
-    /// without the <c>+build</c> suffix. Read from the assembly of <see cref="CliEntry"/> (<c>NetworkInspector.CLI.Core</c>):
+    /// The version of <c>ni</c> that plugins state host requirements against: the informational version of the
+    /// application
+    /// without the <c>+build</c> suffix. Read from the assembly of <see cref="CliEntry"/>
+    /// (<c>NetworkInspector.CLI.Core</c>):
     /// the thin host <c>NetworkInspector.CLI</c> and this assembly take the same <c>Version</c> from
     /// <c>Directory.Build.props</c>, and the tests (which never load the host executable) see the same value.
     /// </summary>
@@ -48,13 +61,16 @@ internal sealed class CliPluginSession : IAsyncDisposable
     private static readonly PluginLimitTexts _LimitTexts = PluginLimitTexts.WithChangeHint(CoreLimitPolicy.ChangeHint);
 
     /// <summary>
-    /// Largest size of the log file before it rotates: 10 MiB. Limit record: value 10 MiB · threat: unbounded growth of the log
-    /// file filling the disk of the user (together with <see cref="_LogMaxFiles"/> the log occupies at most about 50 MiB) · constant,
+    /// Largest size of the log file before it rotates: 10 MiB. Limit record: value 10 MiB · threat: unbounded growth of
+    /// the log
+    /// file filling the disk of the user (together with <see cref="_LogMaxFiles"/> the log occupies at most about 50
+    /// MiB) · constant,
     /// not configurable by operator or user · posture: secure by default (a tight bound that needs no tuning).
     /// </summary>
     private const long _LogMaxBytes = 10_485_760;
 
-    /// <summary>Number of log files kept, the current one included (rotation shifts <c>ni.log</c> to <c>ni.1.log</c> and so on).</summary>
+    /// <summary>Number of log files kept, the current one included (rotation shifts <c>ni.log</c> to <c>ni.1.log</c>
+    /// and so on).</summary>
     private const int _LogMaxFiles = 5;
 
     #endregion
@@ -70,9 +86,12 @@ internal sealed class CliPluginSession : IAsyncDisposable
     // thread-safe: only the lifecycle calls (sequential) and the command thread touch it.
     private readonly Dictionary<string, PluginContext> _Contexts = new(StringComparer.OrdinalIgnoreCase);
 
-    // Lines of the profile settings that were reported already (level, source, and text). The profile files are loaded and the
-    // plugin contributions applied twice per command, once for the profile manager of the session and once for the stack that
-    // export and convert build; a problem found by both would otherwise be printed twice. Not thread-safe: only the command
+    // Lines of the profile settings that were reported already (level, source, and text). The profile files are loaded
+    // and the
+    // plugin contributions applied twice per command, once for the profile manager of the session and once for the
+    // stack that
+    // export and convert build; a problem found by both would otherwise be printed twice. Not thread-safe: only the
+    // command
     // thread reports profile problems.
     private readonly HashSet<string> _ReportedProfileLines = new(StringComparer.Ordinal);
 
@@ -83,8 +102,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
 
     #region Lifecycle
 
-    private CliPluginSession(CliSettingsOptions options, string settingsBase, string profile, SettingsManager application,
-        SettingsLimitValues loaderLimits, PluginRegistry registry, PluginLoadReport report, CliIo io, CliLogFile? logFile)
+    private CliPluginSession(CliSettingsOptions options, string settingsBase, string profile,
+        SettingsManager application,
+        SettingsLimitValues loaderLimits, PluginRegistry registry, PluginLoadReport report, CliIo io,
+            CliLogFile? logFile)
     {
         Options = options;
         LoaderLimits = loaderLimits;
@@ -96,15 +117,19 @@ internal sealed class CliPluginSession : IAsyncDisposable
         _Io = io;
         _LogFile = logFile;
 
-        // Placeholder until OpenAsync builds the real one: the real manager is built by an instance method (it needs the
-        // settings base, the profile, the registry, and the writers of this session), so the session has to exist first. A
+        // Placeholder until OpenAsync builds the real one: the real manager is built by an instance method (it needs
+        // the
+        // settings base, the profile, the registry, and the writers of this session), so the session has to exist
+        // first. A
         // manager without a storage path owns no files; OpenAsync disposes it when it replaces it.
         ProfileSettings = new();
     }
 
     /// <summary>
-    /// Stops the plugins in reverse load order and releases the registry, the settings, and the log file. Safe to call twice.
-    /// The stop runs first because a stopping plugin may still log and read its settings; everything it can reach is released
+    /// Stops the plugins in reverse load order and releases the registry, the settings, and the log file. Safe to call
+    /// twice.
+    /// The stop runs first because a stopping plugin may still log and read its settings; everything it can reach is
+    /// released
     /// only afterwards (contexts first, since they are subscribed to the settings managers).
     /// </summary>
     /// <returns>A task that completes when the plugins are stopped and the resources are released.</returns>
@@ -118,13 +143,16 @@ internal sealed class CliPluginSession : IAsyncDisposable
         _Disposed = true;
         try
         {
-            // After a failed or cancelled open the report is still the load report: stop only plugins whose start was attempted.
+            // After a failed or cancelled open the report is still the load report: stop only plugins whose start was
+            // attempted.
             await PluginLifecycle.StopAsync(OnlyAttempted(Report, _Contexts.Keys), _ContextFor,
-                PluginLimits.TimeoutOf(_LiveLimit(ApplicationSettings, PluginLimits.StopTimeout)), _LimitTexts).ConfigureAwait(false);
+                PluginLimits.TimeoutOf(_LiveLimit(ApplicationSettings, PluginLimits.StopTimeout)), _LimitTexts)
+                    .ConfigureAwait(false);
         }
         finally
         {
-            // Release even when the stop throws: contexts, then the registry, the settings managers, and the log file that the
+            // Release even when the stop throws: contexts, then the registry, the settings managers, and the log file
+            // that the
             // plugin lines went to.
             foreach (PluginContext context in _Contexts.Values)
             {
@@ -152,13 +180,15 @@ internal sealed class CliPluginSession : IAsyncDisposable
     internal CliSettingsOptions Options { get; }
 
     /// <summary>
-    /// The values of the loader limits in effect for this run (stored values of the application settings and <c>--set</c>
+    /// The values of the loader limits in effect for this run (stored values of the application settings and
+    /// <c>--set</c>
     /// overrides included), given to every profile manager so that it loads with the same limits.
     /// </summary>
     internal SettingsLimitValues LoaderLimits { get; }
 
     /// <summary>
-    /// The <c>--set</c> overrides of profile settings, parsed and validated. A stack gets its own profile manager, which has to
+    /// The <c>--set</c> overrides of profile settings, parsed and validated. A stack gets its own profile manager,
+    /// which has to
     /// start with these values (see <see cref="TryBuildStack"/>).
     /// </summary>
     private readonly List<KeyValuePair<string, SettingValue>> _ProfileOverrides = [];
@@ -166,12 +196,15 @@ internal sealed class CliPluginSession : IAsyncDisposable
     /// <summary>The application settings, with the plugin settings of scope application registered.</summary>
     internal SettingsManager ApplicationSettings { get; }
 
-    /// <summary>The settings of the profile: every stack contribution and every plugin profile setting registered.</summary>
+    /// <summary>The settings of the profile: every stack contribution and every plugin profile setting
+    /// registered.</summary>
     internal SettingsManager ProfileSettings { get; private set; }
 
     /// <summary>
-    /// Returns the stored value of a limit key: the profile's value when the profile stores one, otherwise the application's.
-    /// Plan order: a limit set for the profile wins over the application default, so one profile can differ from the others.
+    /// Returns the stored value of a limit key: the profile's value when the profile stores one, otherwise the
+    /// application's.
+    /// Plan order: a limit set for the profile wins over the application default, so one profile can differ from the
+    /// others.
     /// </summary>
     /// <param name="key">The full key of the limit.</param>
     /// <returns>The stored value, or <see langword="null"/> when neither scope stores the limit.</returns>
@@ -197,30 +230,36 @@ internal sealed class CliPluginSession : IAsyncDisposable
     /// <param name="io">The writers of the command.</param>
     /// <param name="cancellationToken">Cancels the load and the start.</param>
     /// <returns>The session, or <see langword="null"/> and the exit code of the command.</returns>
-    internal static async Task<(CliPluginSession? Session, int ExitCode)> OpenAsync(CliSettingsOptions options, CliIo io,
+    internal static async Task<(CliPluginSession? Session, int ExitCode)> OpenAsync(CliSettingsOptions options,
+        CliIo io,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(io);
 
-        // 1. Base and profile: the name rule first, then existence (default is created on first use); nothing is created
+        // 1. Base and profile: the name rule first, then existence (default is created on first use); nothing is
+        // created
         //    for an invalid or unknown name.
         if (!TryResolveProfile(options, io, out string settingsBase, out string profile, out int resolveExit))
         {
             return (null, resolveExit);
         }
 
-        // 1b. The overrides of the loader limits are read before anything is created: the manager enforces them while it loads its
+        // 1b. The overrides of the loader limits are read before anything is created: the manager enforces them while
+        // it loads its
         //     first file, and a value that is refused is a usage error that touches nothing.
-        if (!CliSettingOverrides.TryReadLoaderLimits(options, out SettingsLimitValues startLimits, out bool limitsOverridden,
+        if (!CliSettingOverrides.TryReadLoaderLimits(options, out SettingsLimitValues startLimits,
+            out bool limitsOverridden,
             out string? limitError))
         {
             io.Error.WriteLine("Error: " + limitError);
             return (null, (int)ExitCode.ArgumentError);
         }
 
-        // 2. Log: stderr always, the file when it can be opened. The folder "logs" under the base is a reserved name, so no
-        //    profile can collide with it. A log that cannot be used is a warning, never a reason to fail the command; once
+        // 2. Log: stderr always, the file when it can be opened. The folder "logs" under the base is a reserved name,
+        // so no
+        // profile can collide with it. A log that cannot be used is a warning, never a reason to fail the command;
+        // once
         //    open, a failing append reports once through the problem sink and switches the file off.
         CliLogFile? logFile = null;
         if (CliLogFile.TryOpen(Path.Combine(settingsBase, "logs", "ni.log"), _LogMaxBytes, _LogMaxFiles, TimeProvider.System,
@@ -242,13 +281,19 @@ internal sealed class CliPluginSession : IAsyncDisposable
         CliPluginSession? session = null;
         try
         {
-            // 3a. Application settings first: they hold plugins.paths (which plugins exist) and the start and stop timeouts, and
-            //     the loader limits themselves (group settings, file settings.json). A file that cannot be loaded (too large, too
+            // 3a. Application settings first: they hold plugins.paths (which plugins exist) and the start and stop
+            // timeouts, and
+            // the loader limits themselves (group settings, file settings.json). A file that cannot be loaded (too
+            // large, too
             //     deep, malformed) is a warning; the setting keeps its default.
-            //     Normally the limits are registered before the load, so a stored limit bounds every other file of the load.
-            //     A --set for a loader limit has to win over the stored value, so the load then runs with the value of the
-            //     override and the limits become settings afterwards (their stored values apply from then on, the override is
-            //     applied again below). Their default is the normal default in both cases, never the value of the override.
+            // Normally the limits are registered before the load, so a stored limit bounds every other file of the
+            // load.
+            // A --set for a loader limit has to win over the stored value, so the load then runs with the value of
+            // the
+            // override and the limits become settings afterwards (their stored values apply from then on, the override
+            // is
+            // applied again below). Their default is the normal default in both cases, never the value of the
+            // override.
             if (!limitsOverridden)
             {
                 _ = application.RegisterOwnLimits();
@@ -270,7 +315,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
             PluginPathsSetting.Register(application);
             PluginLimits.Register(application);
 
-            // 3a2. The overrides of the settings that exist now (the limits, plugins.paths, the plugin limits) are applied before the
+            // 3a2. The overrides of the settings that exist now (the limits, plugins.paths, the plugin limits) are
+            // applied before the
             //      plugins are found, because plugins.paths decides which plugins exist. The others follow in 3d.
             HashSet<string> applied = new(StringComparer.Ordinal);
             foreach (KeyValuePair<string, string> pair in options.Overrides)
@@ -288,31 +334,41 @@ internal sealed class CliPluginSession : IAsyncDisposable
                 }
             }
 
-            // 3b. Scan (metadata only), then load the kind networkinspector into the registry; a plugin of another kind, one that
-            //     needs a newer ni, or one that loses its name to a built-in or a newer version is listed as skipped and its
+            // 3b. Scan (metadata only), then load the kind networkinspector into the registry; a plugin of another
+            // kind, one that
+            // needs a newer ni, or one that loses its name to a built-in or a newer version is listed as skipped and
+            // its
             //     assembly is not loaded.
             IReadOnlyList<string> paths = PluginPathsSetting.Read(application.ReadOnly,
                 text => _LogSession(io, logFile, "Warning", "settings", text));
-            PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(settingsBase, _ScanCacheFile), _ApplicationName, _HostVersion,
+            PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(settingsBase, _ScanCacheFile),
+                _ApplicationName, _HostVersion,
                 [NetworkInspectorPlugins.Kind(registry)], io.BuiltInPlugins ?? NetworkInspectorBuiltIns.Types,
-                new PluginLoaderLimits(_LiveLimit(application, PluginLimits.MetadataSize), _LiveLimit(application, PluginLimits.CallTimeout)),
+                new PluginLoaderLimits(_LiveLimit(application, PluginLimits.MetadataSize), _LiveLimit(application,
+                    PluginLimits.CallTimeout)),
                 _LimitTexts));
             PluginScan scan = loader.Scan(paths, cancellationToken);
             PluginLoadReport report = await loader.LoadAsync(scan, cancellationToken).ConfigureAwait(false);
 
-            // 3c. Settings that plugins contribute to the application scope; a plugin whose contribution fails is reported
+            // 3c. Settings that plugins contribute to the application scope; a plugin whose contribution fails is
+            // reported
             //     and the others carry on.
             _LogFailures(io, logFile, registry.ApplySettings(SettingScope.Application, application));
 
-            // 3d. The session object, then the real profile settings (they need the session's registry and writers), then the
-            //     load problems, then the start. The start comes last so that a plugin sees complete settings in its context.
-            session = new CliPluginSession(options, settingsBase, profile, application, application.Limits, registry, report, io, logFile);
+            // 3d. The session object, then the real profile settings (they need the session's registry and writers),
+            // then the
+            // load problems, then the start. The start comes last so that a plugin sees complete settings in its
+            // context.
+            session = new CliPluginSession(options, settingsBase, profile, application, application.Limits, registry,
+                report, io, logFile);
             session.ProfileSettings.Dispose();
             session.ProfileSettings = session._OpenProfileManager();
             session._LogLoadProblems();
 
-            // The remaining overrides: plugin settings of both scopes and the profile settings. They are resolved like the name of
-            // `ni settings set` (same rules, same messages), so an unknown key gets the same "did you mean". Nothing was written
+            // The remaining overrides: plugin settings of both scopes and the profile settings. They are resolved like
+            // the name of
+            // `ni settings set` (same rules, same messages), so an unknown key gets the same "did you mean". Nothing
+            // was written
             // and no plugin has started, so a refusal ends the command here.
             string? lateError = session._ApplyLateOverrides(applied);
             if (lateError is not null)
@@ -323,7 +379,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
             }
 
             session.Report = await PluginLifecycle.StartAsync(report, registry.Disable, session._ContextFor,
-                PluginLimits.TimeoutOf(_LiveLimit(application, PluginLimits.StartTimeout)), _LimitTexts, cancellationToken)
+                PluginLimits.TimeoutOf(_LiveLimit(application, PluginLimits.StartTimeout)), _LimitTexts,
+                    cancellationToken)
                 .ConfigureAwait(false);
 
             // 0 is ExitCode.Success; the exit code is unused when the session opened.
@@ -331,7 +388,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
         }
         catch (PersistenceSettingsException ex)
         {
-            // A settings folder that cannot be read or written is an expected failure of the environment: one error line, exit
+            // A settings folder that cannot be read or written is an expected failure of the environment: one error
+            // line, exit
             // code 3, and the half-built session is released.
             io.Error.WriteLine("Error: " + ex.Message);
             await _AbandonAsync(session, registry, application, logFile).ConfigureAwait(false);
@@ -346,8 +404,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Resolves the settings base and the profile of the options without loading anything. An invalid or unknown profile name
-    /// prints one error line and returns <see langword="false"/> with the exit code; <c>default</c> is created on first use.
+    /// Resolves the settings base and the profile of the options without loading anything. An invalid or unknown
+    /// profile name
+    /// prints one error line and returns <see langword="false"/> with the exit code; <c>default</c> is created on first
+    /// use.
     /// </summary>
     /// <param name="options">The settings options.</param>
     /// <param name="io">The writers of the command.</param>
@@ -355,19 +415,23 @@ internal sealed class CliPluginSession : IAsyncDisposable
     /// <param name="profile">The profile, spelled as on disk.</param>
     /// <param name="exitCode">The exit code when the result is <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when base and profile are usable.</returns>
-    internal static bool TryResolveProfile(CliSettingsOptions options, CliIo io, out string settingsBase, out string profile,
+    internal static bool TryResolveProfile(CliSettingsOptions options, CliIo io, out string settingsBase,
+        out string profile,
         out int exitCode)
     {
-        // Defaults for the failure paths: a bad base or profile is a usage error (exit 1); only a failed creation of "default"
+        // Defaults for the failure paths: a bad base or profile is a usage error (exit 1); only a failed creation of
+        // "default"
         // changes the code to 3 below.
         settingsBase = string.Empty;
         profile = SettingsProfiles.DefaultProfile;
         exitCode = (int)ExitCode.ArgumentError;
 
-        // The base is made absolute once; an unusable path (invalid characters, too long) is refused with the runtime's message.
+        // The base is made absolute once; an unusable path (invalid characters, too long) is refused with the runtime's
+        // message.
         try
         {
-            settingsBase = Path.GetFullPath(SettingsManagerFactory.ResolvePath(CoreSettingsLayout.Instance, options.SettingsPath, null));
+            settingsBase = Path.GetFullPath(SettingsManagerFactory.ResolvePath(CoreSettingsLayout.Instance, options
+                .SettingsPath, null));
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -375,7 +439,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
             return false;
         }
 
-        // The profile name is a folder name under the base, so it is validated before it is used for any path (the rules refuse
+        // The profile name is a folder name under the base, so it is validated before it is used for any path (the
+        // rules refuse
         // separators, traversal, reserved folder names, and device names).
         string requested = string.IsNullOrEmpty(options.Profile)
             ? SettingsProfiles.DefaultProfile
@@ -386,7 +451,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
             return false;
         }
 
-        // An existing profile is used with the spelling it has on disk (names are unique ignoring case, so the match is exact);
+        // An existing profile is used with the spelling it has on disk (names are unique ignoring case, so the match is
+        // exact);
         // a missing one is an error unless it is "default". An unknown profile is never created implicitly; the error
         // names the command that creates it.
         string? existing = SettingsProfiles.List(settingsBase, CoreSettingsLayout.Instance)
@@ -403,9 +469,11 @@ internal sealed class CliPluginSession : IAsyncDisposable
             return false;
         }
 
-        // Two commands that start together on a fresh base both try to create the profile; only one create can win, and the
+        // Two commands that start together on a fresh base both try to create the profile; only one create can win, and
+        // the
         // loser has what it wanted once the profile exists, so only a create that left no profile behind is an error.
-        if (!SettingsProfiles.TryCreate(settingsBase, CoreSettingsLayout.Instance, SettingsProfiles.DefaultProfile, null, out string? createError)
+        if (!SettingsProfiles.TryCreate(settingsBase, CoreSettingsLayout.Instance, SettingsProfiles.DefaultProfile,
+            null, out string? createError)
             && !SettingsProfiles.Exists(settingsBase, CoreSettingsLayout.Instance, SettingsProfiles.DefaultProfile))
         {
             io.Error.WriteLine("Error: " + createError);
@@ -418,11 +486,15 @@ internal sealed class CliPluginSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Builds a stack for the profile: the profile files are loaded before the protocols register their settings, so the
-    /// persisted values apply. The stack owns its own settings manager: a second manager over the same profile folder, separate
-    /// from <see cref="ProfileSettings"/> (which serves the plugins and the settings command), so a value changed through one of
+    /// Builds a stack for the profile: the profile files are loaded before the protocols register their settings, so
+    /// the
+    /// persisted values apply. The stack owns its own settings manager: a second manager over the same profile folder,
+    /// separate
+    /// from <see cref="ProfileSettings"/> (which serves the plugins and the settings command), so a value changed
+    /// through one of
     /// them is not seen by the other within a run. Both managers load the same profile files and apply the same plugin
-    /// contributions, so a load warning or a contribution failure is reported once per session, by whichever manager meets it
+    /// contributions, so a load warning or a contribution failure is reported once per session, by whichever manager
+    /// meets it
     /// first.
     /// </summary>
     /// <param name="frames">The frame interface registry the stack and its sources share.</param>
@@ -438,14 +510,17 @@ internal sealed class CliPluginSession : IAsyncDisposable
         try
         {
             // Order matters: the persisted values are loaded first, so that every setting registered afterwards (by the
-            // protocols of the builder and by the plugins) starts with its stored value instead of its default. The stack
-            // traces of exceptions stay out of the error text that a packet records for a failing protocol (explicitly off
+            // protocols of the builder and by the plugins) starts with its stored value instead of its default. The
+            // stack
+            // traces of exceptions stay out of the error text that a packet records for a failing protocol (explicitly
+            // off
             // here; off is also the default of the flag).
             manager = SettingsManagerFactory.Create(
                 CoreSettingsLayout.Instance, SettingsBase, Profile, LoaderLimits);
             _LogSettingsWarnings(manager.Load());
 
-            // The overrides of profile settings were applied to the profile manager of the session. This manager is a second one
+            // The overrides of profile settings were applied to the profile manager of the session. This manager is a
+            // second one
             // over the same folder, and the protocols read their settings while the stack is built, so each override is
             // preloaded: it is applied when the setting registers and wins over the stored value.
             foreach (KeyValuePair<string, SettingValue> profileOverride in _ProfileOverrides)
@@ -455,14 +530,17 @@ internal sealed class CliPluginSession : IAsyncDisposable
 
             StackBuilder builder = new(manager, frames) { IncludeExceptionStackTrace = false };
 
-            // Plugin contributions (protocols, fields) are plugin code; a contribution that fails is returned as a failure, reported
-            // by plugin name, and does not stop the build. The profile manager of the session reported the same problems already.
+            // Plugin contributions (protocols, fields) are plugin code; a contribution that fails is returned as a
+            // failure, reported
+            // by plugin name, and does not stop the build. The profile manager of the session reported the same
+            // problems already.
             _LogSettingsWarnings(FilterLimits.Register(manager));
             _LogProfileFailures(Registry.ApplyStackContributions(builder));
             _LogProfileFailures(Registry.ApplySettings(SettingScope.Profile, manager));
             Stack built = builder.Build();
 
-            // The stack owns the manager now (so the finally block must not dispose it); build diagnostics of severity Error are
+            // The stack owns the manager now (so the finally block must not dispose it); build diagnostics of severity
+            // Error are
             // reported once, here.
             manager = null;
             foreach (BuildDiagnostic diagnostic in built.BuildDiagnostics.Span)
@@ -490,8 +568,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
 
 
     /// <summary>
-    /// Reports a problem of the log file itself (it stopped working after it was opened) on the error writer, in the same form
-    /// as the warning for a log file that could not be opened: <c>Warning: &lt;text&gt;</c>. The line is written under the lock of
+    /// Reports a problem of the log file itself (it stopped working after it was opened) on the error writer, in the
+    /// same form
+    /// as the warning for a log file that could not be opened: <c>Warning: &lt;text&gt;</c>. The line is written under
+    /// the lock of
     /// the error writer, because the log file reports from whatever thread logged.
     /// </summary>
     /// <param name="io">The writers of the command.</param>
@@ -503,7 +583,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
         _WriteLine(io, "Warning: " + text);
     }
 
-    /// <summary>Keeps the records of plugins whose start was attempted (a context was made for them), in load order.</summary>
+    /// <summary>Keeps the records of plugins whose start was attempted (a context was made for them), in load
+    /// order.</summary>
     /// <param name="report">The report to filter.</param>
     /// <param name="attempted">Names of the plugins with a context; compared ignoring case.</param>
     /// <returns>A report with only those records.</returns>
@@ -519,7 +600,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
     /// <param name="application">The application settings manager.</param>
     /// <param name="definition">One of <see cref="PluginLimits.All"/>.</param>
     /// <returns>The holder the settings manager updates.</returns>
-    /// <exception cref="InvalidOperationException">The limit is not registered (a bug of the composition order).</exception>
+    /// <exception cref="InvalidOperationException">The limit is not registered (a bug of the composition
+    /// order).</exception>
     private static Limit _LiveLimit(SettingsManager application, LimitDefinition definition) =>
         application.GetLiveLimit(definition.Key)
             ?? throw new InvalidOperationException(Invariant($"The limit {definition.Key} is not registered."));
@@ -529,7 +611,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
     #region Private Helpers
 
     /// <summary>
-    /// Applies the <c>--set</c> overrides that were not applied before the plugins were found: plugin settings of both scopes and
+    /// Applies the <c>--set</c> overrides that were not applied before the plugins were found: plugin settings of both
+    /// scopes and
     /// profile settings. Each is resolved with <see cref="SettingsLookup"/>, so the rules and the messages are those of
     /// <c>ni settings set</c>. Nothing is saved.
     /// </summary>
@@ -544,18 +627,21 @@ internal sealed class CliPluginSession : IAsyncDisposable
                 continue;
             }
 
-            if (!SettingsLookup.TryFind(this, pair.Key, null, null, out SettingsLookup.Match? match, out string? lookupError))
+            if (!SettingsLookup.TryFind(this, pair.Key, null, null, out SettingsLookup.Match? match,
+                out string? lookupError))
             {
                 return lookupError;
             }
 
-            // A stored value of a plugin that is not loaded has no type to parse against; an override needs a loaded setting.
+            // A stored value of a plugin that is not loaded has no type to parse against; an override needs a loaded
+            // setting.
             if (match.Setting is null)
             {
                 return Invariant($"Setting '{pair.Key}' is a stored value of a plugin that is not loaded; --set needs a loaded setting.");
             }
 
-            if (!CliSettingOverrides.TryApply(match.Manager, match.Setting, pair.Value, out SettingValue value, out string? applyError))
+            if (!CliSettingOverrides.TryApply(match.Manager, match.Setting, pair.Value, out SettingValue value,
+                out string? applyError))
             {
                 return applyError;
             }
@@ -582,8 +668,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
         {
             _LogSettingsWarnings(manager.Load());
 
-            // The stack builder registers the protocol settings into the manager; it is never built, it only fills the manager.
-            // It gets a registry of its own that no source uses. Running the contributions again here (and once more for the
+            // The stack builder registers the protocol settings into the manager; it is never built, it only fills the
+            // manager.
+            // It gets a registry of its own that no source uses. Running the contributions again here (and once more
+            // for the
             // real stack in TryBuildStack) is what makes the protocol settings listable without building a stack.
             StackBuilder builder = new(manager, new FrameInterfaceRegistry());
             _LogSettingsWarnings(FilterLimits.Register(manager));
@@ -600,8 +688,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Loads the persisted values of a manager and reports what was skipped (a file too large, too deep, or malformed). A
-    /// warning that an earlier load of the same profile reported is not reported again (see <c>_ReportedProfileLines</c>).
+    /// Loads the persisted values of a manager and reports what was skipped (a file too large, too deep, or malformed).
+    /// A
+    /// warning that an earlier load of the same profile reported is not reported again (see
+    /// <c>_ReportedProfileLines</c>).
     /// </summary>
     /// <param name="warnings">Warnings from loading or registering profile settings.</param>
     private void _LogSettingsWarnings(IReadOnlyList<SettingsLoadWarning> warnings)
@@ -616,7 +706,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Reports contribution failures found while the profile settings or a stack are built, one error line each, but only the
+    /// Reports contribution failures found while the profile settings or a stack are built, one error line each, but
+    /// only the
     /// first time: both builds apply the same contributions to the same profile, so a failure shows up in both.
     /// </summary>
     /// <param name="failures">The failures returned by the registry.</param>
@@ -648,8 +739,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// The context of a plugin, created once per name and reused for the stop. It carries the plugin's log, its own data folder
-    /// (<c>plugins-data/&lt;storage name&gt;</c> under the base, so a long or device-like plugin name stays a valid folder name),
+    /// The context of a plugin, created once per name and reused for the stop. It carries the plugin's log, its own
+    /// data folder
+    /// (<c>plugins-data/&lt;storage name&gt;</c> under the base, so a long or device-like plugin name stays a valid
+    /// folder name),
     /// and read-only views of both settings managers.
     /// </summary>
     /// <param name="record">The plugin record.</param>
@@ -658,8 +751,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
     {
         if (!_Contexts.TryGetValue(record.Identity.Name, out PluginContext? context))
         {
-            context = new PluginContext(record.Identity.Name, new CliPluginLog(record.Identity.Name, _Io.Error, _LogFile),
-                Path.Combine(SettingsBase, _PluginDataFolder, StorageNames.ToStorageName(record.Identity.Name)), ApplicationSettings,
+            context = new PluginContext(record.Identity.Name, new CliPluginLog(record.Identity.Name, _Io.Error,
+                _LogFile),
+                Path.Combine(SettingsBase, _PluginDataFolder, StorageNames.ToStorageName(record.Identity.Name)),
+                    ApplicationSettings,
                 ProfileSettings);
             _Contexts[record.Identity.Name] = context;
         }
@@ -680,7 +775,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Writes one session line to the error writer and the log file. The text can carry an exception message or the reason of a
+    /// Writes one session line to the error writer and the log file. The text can carry an exception message or the
+    /// reason of a
     /// failed plugin, so control characters become spaces on both sinks (<see cref="CliLogFile.SingleLine"/>).
     /// </summary>
     private static void _LogSession(CliIo io, CliLogFile? logFile, string level, string source, string text)
@@ -691,7 +787,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Writes one line to the error writer. A text writer is not thread-safe and plugins log from other threads, so the writer
+    /// Writes one line to the error writer. A text writer is not thread-safe and plugins log from other threads, so the
+    /// writer
     /// itself is the lock; <see cref="CliPluginLog"/> locks the same object, which keeps lines from both paths whole.
     /// </summary>
     /// <param name="io">The writers of the command.</param>
@@ -705,15 +802,18 @@ internal sealed class CliPluginSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Releases what a failed open already created: a complete session disposes everything itself (and stops the plugins that
-    /// were started); before the session object exists only the registry, the application settings, and the log file are there.
+    /// Releases what a failed open already created: a complete session disposes everything itself (and stops the
+    /// plugins that
+    /// were started); before the session object exists only the registry, the application settings, and the log file
+    /// are there.
     /// </summary>
     /// <param name="session">The session, or <see langword="null"/> when it was not created yet.</param>
     /// <param name="registry">The plugin registry.</param>
     /// <param name="application">The application settings.</param>
     /// <param name="logFile">The log file, or <see langword="null"/>.</param>
     /// <returns>A task that completes when everything is released.</returns>
-    private static async Task _AbandonAsync(CliPluginSession? session, PluginRegistry registry, SettingsManager application,
+    private static async Task _AbandonAsync(CliPluginSession? session, PluginRegistry registry,
+        SettingsManager application,
         CliLogFile? logFile)
     {
         if (session is not null)

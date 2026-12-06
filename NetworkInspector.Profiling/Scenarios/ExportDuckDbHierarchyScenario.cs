@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Scenarios;
 
 /// <summary>
-/// Parses the export mix and writes every packet with its full field tree into a DuckDB file — today's only DuckDB shape.
+/// Parses the export mix and writes every packet with its full field tree into a DuckDB file — today's only DuckDB
+/// shape.
 /// <para>
-/// <b>Hot path:</b> <c>Packet.TryParse</c> (build mode) and <c>ColumnarPacketBatch.AddPacket</c> on the caller thread; the
+/// <b>Hot path:</b> <c>Packet.TryParse</c> (build mode) and <c>ColumnarPacketBatch.AddPacket</c> on the caller thread;
+/// the
 /// exporter's writer thread appends the finished batches meanwhile. File I/O is part of the measurement.
 /// </para>
 /// </summary>
@@ -26,7 +29,8 @@ internal class ExportDuckDbHierarchyScenario : ExportPipelineScenarioBase
     protected override bool WritesFiles => true;
 
     /// <inheritdoc/>
-    protected override int? GetWrittenCount(IPacketListener exporter) => ((Exporters.DuckDb.DuckDbExporter)exporter).WrittenCount;
+    protected override int? GetWrittenCount(IPacketListener exporter) => ((Exporters.DuckDb.DuckDbExporter)exporter)
+        .WrittenCount;
 
     /// <inheritdoc/>
     protected override IPacketListener CreatePacketExporter(Stack stack) =>

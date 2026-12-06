@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Columnar;
 
@@ -19,7 +20,8 @@ internal sealed record ProtocolCatalogEntry(int ProtocolIdValue, string Name, st
     #region Factory
 
     /// <summary>
-    /// Builds one entry per protocol registered in <paramref name="stack"/>, in protocol-id order. Called once per export
+    /// Builds one entry per protocol registered in <paramref name="stack"/>, in protocol-id order. Called once per
+    /// export
     /// (setup, not a hot path), so the array allocation is acceptable.
     /// </summary>
     /// <param name="stack">The protocol stack that parsed the exported packets.</param>

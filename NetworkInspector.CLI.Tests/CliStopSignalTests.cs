@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.CLI.Tests;
 
 /// <summary>
-/// Integration tests for two-stage stop-signal handling (<c>Ctrl+C</c> / <c>SIGTERM</c>) in <c>ni</c>: first signal finalizes
-/// and publishes open outputs cleanly with exit code <c>0</c>, 1-second waiting hint names the active step, and second signal
+/// Integration tests for two-stage stop-signal handling (<c>Ctrl+C</c> / <c>SIGTERM</c>) in <c>ni</c>: first signal
+/// finalizes
+/// and publishes open outputs cleanly with exit code <c>0</c>, 1-second waiting hint names the active step, and second
+/// signal
 /// aborts within 1 second with exit code <c>130</c> without overwriting existing targets.
 /// </summary>
 internal sealed class CliStopSignalTests
@@ -12,7 +15,8 @@ internal sealed class CliStopSignalTests
     #region Test doubles
 
     /// <summary>
-    /// Unbounded in-memory <see cref="IFrameSource"/> that yields <paramref name="framesBeforeGate"/> synthetic frames, invokes
+    /// Unbounded in-memory <see cref="IFrameSource"/> that yields <paramref name="framesBeforeGate"/> synthetic frames,
+    /// invokes
     /// <paramref name="onBoundaryReached"/>, and then waits cooperatively on <see cref="CancellationToken"/>.
     /// </summary>
     private sealed class GatedSyntheticLiveSource(
@@ -90,7 +94,8 @@ internal sealed class CliStopSignalTests
         public void Dispose() => _Inner.Dispose();
     }
 
-    /// <summary>In-memory built-in plugin exposing <see cref="GatedSyntheticLiveSource"/> under the <c>Live</c> source kind.</summary>
+    /// <summary>In-memory built-in plugin exposing <see cref="GatedSyntheticLiveSource"/> under the <c>Live</c> source
+    /// kind.</summary>
     [PluginEntry("NetworkInspector.LiveSource", "Live source", "Test gated live plugin.")]
     public sealed class GatedLivePlugin : IPlugin
     {
@@ -135,8 +140,10 @@ internal sealed class CliStopSignalTests
     }
 
     /// <summary>
-    /// Test plugin contributing a stream frame exporter (<c>HungFrame</c>) and packet exporter (<c>HungPacket</c>) whose
-    /// <c>OnFinish</c> blocks on a gate so the 1-second waiting hint and 2nd-signal forced exit <c>130</c> can be verified deterministically.
+    /// Test plugin contributing a stream frame exporter (<c>HungFrame</c>) and packet exporter (<c>HungPacket</c>)
+    /// whose
+    /// <c>OnFinish</c> blocks on a gate so the 1-second waiting hint and 2nd-signal forced exit <c>130</c> can be
+    /// verified deterministically.
     /// </summary>
     [PluginEntry("Test.HungExporter", "Hung exporter", "Blocks in OnFinish until released by the test.")]
     public sealed class HungFinishExporterPlugin : IPlugin
@@ -166,7 +173,8 @@ internal sealed class CliStopSignalTests
                 Creation: ExporterCreation.ForStreams<IPacketListener>(_CreatePacket)));
         }
 
-        private static bool _CreateFrame(StreamExportRequest req, [NotNullWhen(true)] out IFrameListener? listener, [NotNullWhen(false)] out PluginError? err)
+        private static bool _CreateFrame(StreamExportRequest req, [NotNullWhen(true)] out IFrameListener? listener,
+            [NotNullWhen(false)] out PluginError? err)
         {
             if (!req.Target.TryOpenWrite(ExportEntryName.Main, out Stream? stream, out string failure))
             {
@@ -180,7 +188,8 @@ internal sealed class CliStopSignalTests
             return true;
         }
 
-        private static bool _CreatePacket(StreamExportRequest req, [NotNullWhen(true)] out IPacketListener? listener, [NotNullWhen(false)] out PluginError? err)
+        private static bool _CreatePacket(StreamExportRequest req, [NotNullWhen(true)] out IPacketListener? listener,
+            [NotNullWhen(false)] out PluginError? err)
         {
             if (!req.Target.TryOpenWrite(ExportEntryName.Main, out Stream? stream, out string failure))
             {
@@ -256,9 +265,12 @@ internal sealed class CliStopSignalTests
     #region Graceful 1st stop signal
 
     /// <summary>
-    /// Verifies that the first stop signal stops reading at the earliest frame boundary while keeping exporter finalization
-    /// uncancelled, publishes valid 3-record outputs across <c>pcapng</c>, <c>blf</c>, <c>json</c>, <c>parquet</c>, <c>duckdb</c>,
-    /// <c>stdout</c>, and <c>--split-count</c> on both live and file/random inputs with exit code <c>0</c>, and leaves zero-match
+    /// Verifies that the first stop signal stops reading at the earliest frame boundary while keeping exporter
+    /// finalization
+    /// uncancelled, publishes valid 3-record outputs across <c>pcapng</c>, <c>blf</c>, <c>json</c>, <c>parquet</c>,
+    /// <c>duckdb</c>,
+    /// <c>stdout</c>, and <c>--split-count</c> on both live and file/random inputs with exit code <c>0</c>, and leaves
+    /// zero-match
     /// runs empty without touching <c>--overwrite</c> targets.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -269,13 +281,15 @@ internal sealed class CliStopSignalTests
         using CliSandbox sandbox = new();
         IReadOnlyList<Type> plugins = _PluginsWithGatedLive();
 
-        // Helper running a command where the 1st stop signal fires right after 3 frames are read from an unbounded live source.
+        // Helper running a command where the 1st stop signal fires right after 3 frames are read from an unbounded live
+        // source.
         async Task<CliResult> RunStoppedLiveAsync(RandomFrameMode mode, params string[] args)
         {
             CliStop? capturedStop = null;
             StrongBox<int> stopCount = new(0);
             GatedLivePlugin.StopCounter.Value = stopCount;
-            GatedLivePlugin.Opener.Value = (_, _) => new GatedSyntheticLiveSource(3, mode, () => capturedStop?.Signal());
+            GatedLivePlugin.Opener.Value = (_, _) => new GatedSyntheticLiveSource(3, mode, () => capturedStop
+                ?.Signal());
             using MemoryStream outBuf = new();
             CliResult res = await sandbox.RunAsync(
                 args,
@@ -328,7 +342,8 @@ internal sealed class CliStopSignalTests
         await Assert.That(expStdout.Exit).IsEqualTo(0).Because(expStdout.Error);
         await Assert.That(expStdout.OutLines.Length).IsEqualTo(3);
 
-        // 3. 100-frame random/file source stopped after 3 records via --progress 3 callback -> keeps 3-record file, plus --split-count 2 keeps both splits!
+        // 3. 100-frame random/file source stopped after 3 records via --progress 3 callback -> keeps 3-record file,
+        // plus --split-count 2 keeps both splits!
         string randomSplitBase = sandbox.Combine("split.pcapng");
         CliStop? splitStop = null;
         CliResult splitRes = await sandbox.RunAsync(
@@ -359,7 +374,8 @@ internal sealed class CliStopSignalTests
             await Assert.That(rDoc.RootElement.GetArrayLength()).IsEqualTo(3);
         }
 
-        // 4. 0 matched records when 1st stop signal arrives: creates no new file, writes 0 bytes to stdout, and leaves --overwrite untouched!
+        // 4. 0 matched records when 1st stop signal arrives: creates no new file, writes 0 bytes to stdout, and leaves
+        // --overwrite untouched!
         string untouchedNew = sandbox.Combine("zero-new.json");
         CliResult zeroNew = await RunStoppedLiveAsync(
             RandomFrameMode.UdpIPv4,
@@ -403,8 +419,10 @@ internal sealed class CliStopSignalTests
     #region Forced 2nd stop signal
 
     /// <summary>
-    /// Verifies that when CLI shutdown still waits 1 second after the first stop signal, standard error names the active step
-    /// with the <c>Ctrl+C</c> hint, and a second stop signal returns exit code <c>130</c> within 1 second while preserving
+    /// Verifies that when CLI shutdown still waits 1 second after the first stop signal, standard error names the
+    /// active step
+    /// with the <c>Ctrl+C</c> hint, and a second stop signal returns exit code <c>130</c> within 1 second while
+    /// preserving
     /// pre-existing <c>--overwrite</c> destination files.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -427,7 +445,8 @@ internal sealed class CliStopSignalTests
             CliManualTimers timers = new();
             CliStop? activeStop = null;
             GatedLivePlugin.StopCounter.Value = null;
-            GatedLivePlugin.Opener.Value = (_, _) => new GatedSyntheticLiveSource(2, RandomFrameMode.UdpIPv4, () => activeStop?.Signal());
+            GatedLivePlugin.Opener.Value = (_, _) => new GatedSyntheticLiveSource(2, RandomFrameMode.UdpIPv4, () =>
+                activeStop?.Signal());
 
             StringWriter errWriter = new();
             StringWriter outWriter = new();
@@ -482,7 +501,8 @@ internal sealed class CliStopSignalTests
 
     /// <summary>
     /// Exercises <see cref="CliStop"/> and <see cref="CliCommandSupport.RunWithStopAsync"/> guards, null-step messages,
-    /// third-signal idempotency, timer disarm on disposal, callback exception containment, pre-cancelled outer token escalation,
+    /// third-signal idempotency, timer disarm on disposal, callback exception containment, pre-cancelled outer token
+    /// escalation,
     /// and orderly stop across <c>plugins</c>, <c>interfaces</c>, and <c>settings</c>.
     /// </summary>
     /// <returns>A task that completes when all assertions pass.</returns>
@@ -497,7 +517,8 @@ internal sealed class CliStopSignalTests
         };
 
         await Assert.That(() => CliStop.Create(null!, CancellationToken.None)).Throws<ArgumentNullException>();
-        await Assert.That(() => CliCommandSupport.RunWithStopAsync(null!, static _ => Task.FromResult(0), CancellationToken.None))
+        await Assert.That(() => CliCommandSupport.RunWithStopAsync(null!, static _ => Task.FromResult(0),
+            CancellationToken.None))
             .Throws<ArgumentNullException>();
         await Assert.That(() => CliCommandSupport.RunWithStopAsync(io, null!, CancellationToken.None))
             .Throws<ArgumentNullException>();

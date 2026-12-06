@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using FailingStream = NetworkInspector.Exporters.Tests.Helpers.TestStreams.FailingStream;
 
@@ -394,9 +395,11 @@ internal sealed class ErrorToleranceTests
             () => AscExporter.CreateBuilder().WithDescription("text").WithDescription(null),
             () => BlfExporter.CreateBuilder().WithDescription("text").WithDescription(null),
             () => CsvExporter.CreateBuilder().WithDescription("text").WithDescription(null),
-            () => NetworkInspector.Exporters.DuckDb.DuckDbExporter.CreateBuilder().WithDescription("text").WithDescription(null),
+            () => NetworkInspector.Exporters.DuckDb.DuckDbExporter.CreateBuilder().WithDescription("text").WithDescription(
+                null),
             () => JsonExporter.CreateBuilder().WithDescription("text").WithDescription(null),
-            () => NetworkInspector.Exporters.Parquet.ParquetExporter.CreateBuilder().WithDescription("text").WithDescription(null),
+            () => NetworkInspector.Exporters.Parquet.ParquetExporter.CreateBuilder().WithDescription("text")
+                .WithDescription(null),
             () => PbfExporter.CreateBuilder().WithDescription("text").WithDescription(null),
             () => PcapngExporter.CreateBuilder().WithDescription("text").WithDescription(null),
             () => TextExporter.CreateBuilder().WithDescription("text").WithDescription(null),

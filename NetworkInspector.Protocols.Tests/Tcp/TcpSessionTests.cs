@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tests;
 
@@ -198,15 +199,21 @@ internal sealed class TcpSessionTests
     [Test]
     public async Task ConnectionStateFullCloseSequence()
     {
-        // The state is the one of the side that closed FIRST; the FIN is recorded once and acknowledged by the peer's ACK.
+        // The state is the one of the side that closed FIRST; the FIN is recorded once and acknowledged by the peer's
+        // ACK.
         // SYN, SYN-ACK, ACK, client FIN, client FIN again, server ACK, server FIN, client ACK.
         using Stack stack = ProtocolTestHelper.BuildStack();
         Packet[] handshake = _DoHandshake(stack);
-        Packet clientFin = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 3, Timestamp.FromMillis(20));
-        Packet clientFinAgain = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 4, Timestamp.FromMillis(220));
-        Packet serverAck = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1002, TcpFlags.Ack), 5, Timestamp.FromMillis(225));
-        Packet serverFin = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1002, TcpFlags.FinAck), 6, Timestamp.FromMillis(230));
-        Packet clientAck = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1002, 2002, TcpFlags.Ack), 7, Timestamp.FromMillis(235));
+        Packet clientFin = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 3, Timestamp
+            .FromMillis(20));
+        Packet clientFinAgain = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 4,
+            Timestamp.FromMillis(220));
+        Packet serverAck = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1002, TcpFlags.Ack), 5, Timestamp
+            .FromMillis(225));
+        Packet serverFin = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1002, TcpFlags.FinAck), 6, Timestamp
+            .FromMillis(230));
+        Packet clientAck = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1002, 2002, TcpFlags.Ack), 7, Timestamp
+            .FromMillis(235));
 
         const string field = "tcp.analysis.connection_state";
         await ProtocolTestHelper.AssertStringField(stack, handshake[0], field, "SYN_SENT").ConfigureAwait(false);
@@ -224,9 +231,11 @@ internal sealed class TcpSessionTests
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
         _DoHandshake(stack);
-        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 3, Timestamp.FromMillis(20));
+        _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 3, Timestamp.FromMillis(
+            20));
 
-        Packet again = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 4, Timestamp.FromMillis(220));
+        Packet again = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 4, Timestamp
+            .FromMillis(220));
 
         // A retransmitted FIN is not the peer's FIN (CLOSING) and not an acknowledgement.
         await ProtocolTestHelper.AssertStringField(stack, again, "tcp.analysis.connection_state", "FIN_WAIT_1").ConfigureAwait(false);
@@ -237,10 +246,14 @@ internal sealed class TcpSessionTests
     {
         using Stack stack = ProtocolTestHelper.BuildStack();
         _DoHandshake(stack);
-        Packet clientFin = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 3, Timestamp.FromMillis(20));
-        Packet serverFin = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1001, TcpFlags.FinAck), 4, Timestamp.FromMillis(21));
-        Packet clientAck = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1002, 2002, TcpFlags.Ack), 5, Timestamp.FromMillis(22));
-        Packet serverAck = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2002, 1002, TcpFlags.Ack), 6, Timestamp.FromMillis(23));
+        Packet clientFin = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.FinAck), 3, Timestamp
+            .FromMillis(20));
+        Packet serverFin = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1001, TcpFlags.FinAck), 4, Timestamp
+            .FromMillis(21));
+        Packet clientAck = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1002, 2002, TcpFlags.Ack), 5, Timestamp
+            .FromMillis(22));
+        Packet serverAck = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2002, 1002, TcpFlags.Ack), 6, Timestamp
+            .FromMillis(23));
 
         const string field = "tcp.analysis.connection_state";
         await ProtocolTestHelper.AssertStringField(stack, clientFin, field, "FIN_WAIT_1").ConfigureAwait(false);
@@ -268,7 +281,8 @@ internal sealed class TcpSessionTests
         _DoHandshake(stack);
         _ = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1001, 2001, TcpFlags.Rst), 3, Timestamp.FromMillis(20));
 
-        Packet after = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1001, TcpFlags.Ack), 4, Timestamp.FromMillis(21));
+        Packet after = ProtocolTestHelper.ParseFrame(stack, _ServerFrame(2001, 1001, TcpFlags.Ack), 4, Timestamp
+            .FromMillis(21));
 
         await ProtocolTestHelper.AssertStringField(stack, after, "tcp.analysis.connection_state", "RESET").ConfigureAwait(false);
     }
@@ -414,8 +428,10 @@ internal sealed class TcpSessionTests
         using Stack taggedStack = ProtocolTestHelper.BuildStackWithSettings(("tcp.stream_key_last_vlan", SettingValue.Bool(true)));
         using Stack plainStack = ProtocolTestHelper.BuildStackWithSettings(("tcp.stream_key_last_vlan", SettingValue.Bool(true)));
         _ = ProtocolTestHelper.ParseFrame(taggedStack, _VlanFrame(12), 0, Timestamp.FromMillis(0));
-        Packet first = ProtocolTestHelper.ParseFrame(plainStack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
-        Packet second = ProtocolTestHelper.ParseFrame(plainStack, _ClientFrame(1001, 1, TcpFlags.Ack), 1, Timestamp.FromMillis(1));
+        Packet first = ProtocolTestHelper.ParseFrame(plainStack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp
+            .FromMillis(0));
+        Packet second = ProtocolTestHelper.ParseFrame(plainStack, _ClientFrame(1001, 1, TcpFlags.Ack), 1, Timestamp
+            .FromMillis(1));
         await ProtocolTestHelper.AssertU64Field(plainStack, first, "tcp.stream", 0).ConfigureAwait(false);
         await ProtocolTestHelper.AssertU64Field(plainStack, second, "tcp.stream", 0).ConfigureAwait(false);
     }
@@ -447,7 +463,8 @@ internal sealed class TcpSessionTests
         using Stack stack = ProtocolTestHelper.BuildStackWithSettings(
             ("tcp.stream_key_last_vlan", SettingValue.Bool(true)));
         Packet tagged = ProtocolTestHelper.ParseFrame(stack, _VlanFrame(0), 0, Timestamp.FromMillis(0));
-        Packet plain = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 1, Timestamp.FromMillis(1));
+        Packet plain = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 1, Timestamp
+            .FromMillis(1));
         await ProtocolTestHelper.AssertU64Field(stack, tagged, "tcp.stream", 0).ConfigureAwait(false);
         await ProtocolTestHelper.AssertU64Field(stack, plain, "tcp.stream", 0).ConfigureAwait(false);
     }
@@ -458,8 +475,10 @@ internal sealed class TcpSessionTests
         (Stack stack, FrameInterfaceId first, FrameInterfaceId second) = _StackWithTwoInterfaces(includeFrame: false);
         using (stack)
         {
-            Packet a = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0), interfaceId: first);
-            Packet b = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 1, Timestamp.FromMillis(1), interfaceId: second);
+            Packet a = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp
+                .FromMillis(0), interfaceId: first);
+            Packet b = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 1, Timestamp
+                .FromMillis(1), interfaceId: second);
             await ProtocolTestHelper.AssertU64Field(stack, a, "tcp.stream", 0).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, b, "tcp.stream", 0).ConfigureAwait(false);
         }
@@ -471,8 +490,10 @@ internal sealed class TcpSessionTests
         (Stack stack, FrameInterfaceId first, FrameInterfaceId second) = _StackWithTwoInterfaces(includeFrame: true);
         using (stack)
         {
-            Packet a = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0), interfaceId: first);
-            Packet b = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 1, Timestamp.FromMillis(1), interfaceId: second);
+            Packet a = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp
+                .FromMillis(0), interfaceId: first);
+            Packet b = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 1, Timestamp
+                .FromMillis(1), interfaceId: second);
             await ProtocolTestHelper.AssertU64Field(stack, a, "tcp.stream", 0).ConfigureAwait(false);
             await ProtocolTestHelper.AssertU64Field(stack, b, "tcp.stream", 1).ConfigureAwait(false);
         }
@@ -483,7 +504,8 @@ internal sealed class TcpSessionTests
     {
         using Stack stack = ProtocolTestHelper.BuildStackWithSettings(
             ("tcp.max_tracked_streams", SettingValue.U64(1)));
-        Packet first = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
+        Packet first = ProtocolTestHelper.ParseFrame(stack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp
+            .FromMillis(0));
         byte[] other = _ClientFrame(1000, 0, TcpFlags.Syn, srcPort: 49153);
         Packet second = ProtocolTestHelper.ParseFrame(stack, other, 1, Timestamp.FromMillis(1));
         await ProtocolTestHelper.AssertU64Field(stack, first, "tcp.stream", 0).ConfigureAwait(false);
@@ -508,10 +530,12 @@ internal sealed class TcpSessionTests
         VlanLayer vlan = new(vlanId);
         IPv4Layer ip = new(_ClientIp, _ServerIp);
         TcpLayer tcp = new(_ClientPort, _ServerPort, seqNum: 1000, flags: TcpFlags.Syn);
-        return FrameStack.Start(eth).Then(vlan).Then(ip).Then(tcp).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>.Empty);
+        return FrameStack.Start(eth).Then(vlan).Then(ip).Then(tcp).CreateWithFixedValues().EmitFrame(ReadOnlySpan<byte>
+            .Empty);
     }
 
-    private static (Stack Stack, FrameInterfaceId First, FrameInterfaceId Second) _StackWithTwoInterfaces(bool includeFrame)
+    private static (Stack Stack, FrameInterfaceId First, FrameInterfaceId Second) _StackWithTwoInterfaces(
+        bool includeFrame)
     {
         Stack stack = includeFrame
             ? ProtocolTestHelper.BuildStackWithSettings(("tcp.stream_key_frame", SettingValue.Bool(true)))

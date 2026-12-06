@@ -1,19 +1,24 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using AddressValues = NetworkInspector.Exporters.Tests.Helpers.AddressProbePacketFactory.Values;
 
 namespace NetworkInspector.Exporters.Tests.Content;
 
 /// <summary>
-/// The text formats keep the readable notation of an address: CSV, JSON, and Text show <c>192.168.1.1</c>, <c>2001:DB8::1</c>,
-/// <c>00:1A:2B:3C:4D:5E</c>, <c>00:1A:2B:FF:FE:3C:4D:5E</c>, and the UUID with dashes, and never the integer the binary formats
-/// store. A reader of a text export needs no conversion; the integer forms exist only where a column has a numeric type.
+/// The text formats keep the readable notation of an address: CSV, JSON, and Text show <c>192.168.1.1</c>,
+/// <c>2001:DB8::1</c>,
+/// <c>00:1A:2B:3C:4D:5E</c>, <c>00:1A:2B:FF:FE:3C:4D:5E</c>, and the UUID with dashes, and never the integer the binary
+/// formats
+/// store. A reader of a text export needs no conversion; the integer forms exist only where a column has a numeric
+/// type.
 /// </summary>
 internal sealed class AddressNotationTests
 {
     #region Running an export and checking the notation
 
-    /// <summary>Exports the readable address packet to the exporter a delegate builds and returns the text it wrote.</summary>
+    /// <summary>Exports the readable address packet to the exporter a delegate builds and returns the text it
+    /// wrote.</summary>
     /// <param name="export">Builds the exporter on the stream, feeds it the packet, and finishes it.</param>
     /// <returns>The exporter's output decoded as UTF-8.</returns>
     private static string _Run(Action<MemoryStream, Packet> export)
@@ -24,13 +29,15 @@ internal sealed class AddressNotationTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>The factory content for a shape; the exporters of the tests below need the factory's own stack for selected fields.</summary>
+    /// <summary>The factory content for a shape; the exporters of the tests below need the factory's own stack for
+    /// selected fields.</summary>
     /// <param name="shape">The export shape (hierarchy or all fields; no selection is needed).</param>
     /// <returns>The content.</returns>
     private static ExportContent _Content(ExportShape shape) =>
         new() { Shape = shape, Info = false, FrameBytes = false };
 
-    /// <summary>The integer texts the binary formats store for the readable values; none may appear in a text export.</summary>
+    /// <summary>The integer texts the binary formats store for the readable values; none may appear in a text
+    /// export.</summary>
     /// <returns>The decimal text of each integer form.</returns>
     private static string[] _IntegerForms()
     {
@@ -78,14 +85,16 @@ internal sealed class AddressNotationTests
 
     #region Formats
 
-    /// <summary>Proves that the CSV all-fields export shows every address in its readable notation and no integer form.</summary>
+    /// <summary>Proves that the CSV all-fields export shows every address in its readable notation and no integer
+    /// form.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task CsvAllFieldsShowsTheReadableNotation()
     {
         string text = _Run(static (stream, packet) =>
         {
-            using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false).WithContent(_Content(ExportShape.AllFields)).Build();
+            using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false).WithContent(
+                _Content(ExportShape.AllFields)).Build();
             _Offer(exporter, packet);
             exporter.OnFinish();
         });
@@ -93,14 +102,16 @@ internal sealed class AddressNotationTests
         await _AssertNotation(text);
     }
 
-    /// <summary>Proves that the CSV hierarchy export shows every address in its readable notation and no integer form.</summary>
+    /// <summary>Proves that the CSV hierarchy export shows every address in its readable notation and no integer
+    /// form.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task CsvHierarchyShowsTheReadableNotation()
     {
         string text = _Run(static (stream, packet) =>
         {
-            using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false).WithContent(_Content(ExportShape.Hierarchy)).Build();
+            using CsvExporter exporter = CsvExporter.CreateBuilder().ToStream(stream).WithBom(false).WithContent(
+                _Content(ExportShape.Hierarchy)).Build();
             _Offer(exporter, packet);
             exporter.OnFinish();
         });
@@ -108,7 +119,8 @@ internal sealed class AddressNotationTests
         await _AssertNotation(text);
     }
 
-    /// <summary>Proves that the JSON tree export shows every address in its readable notation in each JSON layout.</summary>
+    /// <summary>Proves that the JSON tree export shows every address in its readable notation in each JSON
+    /// layout.</summary>
     /// <param name="format">The JSON layout under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -119,7 +131,8 @@ internal sealed class AddressNotationTests
     {
         string text = _Run((stream, packet) =>
         {
-            using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(format).WithContent(_Content(ExportShape.Hierarchy)).Build();
+            using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithFormat(format).WithContent(
+                _Content(ExportShape.Hierarchy)).Build();
             _Offer(exporter, packet);
             exporter.OnFinish();
         });
@@ -127,14 +140,16 @@ internal sealed class AddressNotationTests
         await _AssertNotation(text);
     }
 
-    /// <summary>Proves that the JSON all-fields export shows every address in its readable notation and no integer form.</summary>
+    /// <summary>Proves that the JSON all-fields export shows every address in its readable notation and no integer
+    /// form.</summary>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
     public async Task JsonAllFieldsShowsTheReadableNotation()
     {
         string text = _Run(static (stream, packet) =>
         {
-            using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithContent(_Content(ExportShape.AllFields)).Build();
+            using JsonExporter exporter = JsonExporter.CreateBuilder().ToStream(stream).WithContent(_Content(ExportShape
+                .AllFields)).Build();
             _Offer(exporter, packet);
             exporter.OnFinish();
         });
@@ -142,7 +157,8 @@ internal sealed class AddressNotationTests
         await _AssertNotation(text);
     }
 
-    /// <summary>Proves that the full-detail Text export shows every address in its readable notation for both shapes.</summary>
+    /// <summary>Proves that the full-detail Text export shows every address in its readable notation for both
+    /// shapes.</summary>
     /// <param name="shape">The export shape under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
@@ -152,7 +168,8 @@ internal sealed class AddressNotationTests
     {
         string text = _Run((stream, packet) =>
         {
-            using TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(TextDetailLevel.Full)
+            using TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithDetailLevel(TextDetailLevel
+                .Full)
                 .WithContent(_Content(shape)).Build();
             _Offer(exporter, packet);
             exporter.OnFinish();

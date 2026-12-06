@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests.Helpers;
 
@@ -9,7 +10,8 @@ internal static class ConcurrencyHelper
     private static readonly TimeSpan _StartTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// Runs <paramref name="body"/> on <paramref name="threadCount"/> dedicated threads, released together by a barrier,
+    /// Runs <paramref name="body"/> on <paramref name="threadCount"/> dedicated threads, released together by a
+    /// barrier,
     /// and waits for all of them. The first exception thrown by a body is rethrown on the calling thread.
     /// Dedicated threads (not the thread pool) so a barrier cannot starve while the pool is still growing.
     /// </summary>

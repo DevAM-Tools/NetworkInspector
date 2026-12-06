@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Index;
 
@@ -42,11 +43,15 @@ public sealed class PacketIndex : IPacketIndexReader
     private readonly RoaringBitmap[] _ProtocolBitmaps;
 
     /// <summary>
-    /// Bit-vector dedup for index groups: one bit per group id, set while the current packet is parsed. Parsers may report
-    /// the same presence many times per packet; a bit test costs a few instructions, whereas a bitmap Add would take the
-    /// bitmap's write section (two fences) plus a container lookup. The bitmaps are therefore written once per set bit in
+    /// Bit-vector dedup for index groups: one bit per group id, set while the current packet is parsed. Parsers may
+    /// report
+    /// the same presence many times per packet; a bit test costs a few instructions, whereas a bitmap Add would take
+    /// the
+    /// bitmap's write section (two fences) plus a container lookup. The bitmaps are therefore written once per set bit
+    /// in
     /// <see cref="EndPacket"/> (<see cref="_CommitDedupToBitmaps"/>), in ascending id order, and
-    /// <see cref="RollbackCurrentPacket"/> can discard a failed parse by clearing the vectors. Single writer only; not shared
+    /// <see cref="RollbackCurrentPacket"/> can discard a failed parse by clearing the vectors. Single writer only; not
+    /// shared
     /// with readers, so the words are plain fields.
     /// </summary>
     private readonly ulong[] _GroupDedup;
@@ -55,8 +60,10 @@ public sealed class PacketIndex : IPacketIndexReader
     private readonly ulong[] _ProtocolDedup;
 
     /// <summary>
-    /// The packet id of the open session, or -1 when none is open. Starts at -1 ("no active packet") so the &lt; 0 guard in
-    /// <see cref="RecordGroupPresence"/> / <see cref="RecordProtocolPresence"/> catches calls made before the very first
+    /// The packet id of the open session, or -1 when none is open. Starts at -1 ("no active packet") so the &lt; 0
+    /// guard in
+    /// <see cref="RecordGroupPresence"/> / <see cref="RecordProtocolPresence"/> catches calls made before the very
+    /// first
     /// <see cref="BeginPacket"/>. A plain field on purpose: only the single writer thread reads or writes it. Replaying
     /// threads leave <see cref="TryBeginPacket"/> before they would read it (see <see cref="_MaxIndexedPacketId"/>).
     /// </summary>
@@ -175,8 +182,10 @@ public sealed class PacketIndex : IPacketIndexReader
         _SuppressCommit = true;
     }
 
-    /// <summary>Whether this ID has committed presence data. Holes, pending IDs and aborted parses cannot prove absence.</summary>
-    public bool HasCompleteEntry(uint packetId) => _IndexedPackets.Contains(packetId) && !_RolledBackPackets.Contains(packetId);
+    /// <summary>Whether this ID has committed presence data. Holes, pending IDs and aborted parses cannot prove
+    /// absence.</summary>
+    public bool HasCompleteEntry(uint packetId) => _IndexedPackets.Contains(packetId) && !_RolledBackPackets.Contains(
+        packetId);
 
     /// <summary>
     /// Attempts to begin indexing <paramref name="packetId"/>.
@@ -215,7 +224,8 @@ public sealed class PacketIndex : IPacketIndexReader
             _ThrowNestedBeginPacket();
         }
 
-        // Open the session on clean dedup vectors. EndPacket already leaves them clear, so this is a cheap safeguard that
+        // Open the session on clean dedup vectors. EndPacket already leaves them clear, so this is a cheap safeguard
+        // that
         // a new packet can never inherit presence bits from an earlier one.
         _CurrentPacketId = packetId;
         _SuppressCommit = false;
@@ -289,12 +299,15 @@ public sealed class PacketIndex : IPacketIndexReader
         _ClearDedup(_ProtocolDedup);
     }
 
-    /// <summary>Clears every bit of a dedup vector, so the next packet starts without presence from an earlier one.</summary>
-    /// <param name="dedup">The vector to clear (<see cref="_GroupDedup"/> or <see cref="_ProtocolDedup"/>); at least one word.</param>
+    /// <summary>Clears every bit of a dedup vector, so the next packet starts without presence from an earlier
+    /// one.</summary>
+    /// <param name="dedup">The vector to clear (<see cref="_GroupDedup"/> or <see cref="_ProtocolDedup"/>); at least
+    /// one word.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _ClearDedup(ulong[] dedup)
     {
-        // Called four times per packet (group and protocol vector, once at begin and once at end). Direct zeroing for the
+        // Called four times per packet (group and protocol vector, once at begin and once at end). Direct zeroing for
+        // the
         // typical 1-2 word case avoids Array.Clear method call overhead; larger stacks fall back to Array.Clear.
         if (dedup.Length <= 2)
         {
@@ -323,7 +336,8 @@ public sealed class PacketIndex : IPacketIndexReader
     /// run container accepts adds.
     /// </para>
     /// </summary>
-    /// <param name="chunk">The chunk key (high 16 bits of the packet id) of the packet that was just committed; chunks below it
+    /// <param name="chunk">The chunk key (high 16 bits of the packet id) of the packet that was just committed; chunks
+    /// below it
     /// are complete. A value at or below <see cref="_NextChunkToOptimize"/> does nothing.</param>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _RunOptimizeCompletedChunks(int chunk)
@@ -351,14 +365,19 @@ public sealed class PacketIndex : IPacketIndexReader
     /// Adds the id of the current packet to the bitmap of every id whose bit is set in a dedup vector. Called by
     /// <see cref="EndPacket"/> for a session that commits.
     /// </summary>
-    /// <param name="dedup">The dedup vector to read (<see cref="_GroupDedup"/> or <see cref="_ProtocolDedup"/>); not cleared here.</param>
-    /// <param name="bitmaps">The bitmaps parallel to <paramref name="dedup"/> (<see cref="_GroupBitmaps"/> or <see cref="_ProtocolBitmaps"/>).</param>
+    /// <param name="dedup">The dedup vector to read (<see cref="_GroupDedup"/> or <see cref="_ProtocolDedup"/>); not
+    /// cleared here.</param>
+    /// <param name="bitmaps">The bitmaps parallel to <paramref name="dedup"/> (<see cref="_GroupBitmaps"/> or
+    /// <see cref="_ProtocolBitmaps"/>).</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _CommitDedupToBitmaps(ulong[] dedup, RoaringBitmap[] bitmaps)
     {
-        // Walk only the set bits of each word: skip empty words, take the lowest set bit with TrailingZeroCount, clear it
-        // with bits &= bits - 1. Cost is proportional to the number of distinct ids of this packet, not to the id count of
-        // the stack. The bitmaps[id] access needs no bounds reasoning: a bit is only set after the Record method validated
+        // Walk only the set bits of each word: skip empty words, take the lowest set bit with TrailingZeroCount, clear
+        // it
+        // with bits &= bits - 1. Cost is proportional to the number of distinct ids of this packet, not to the id count
+        // of
+        // the stack. The bitmaps[id] access needs no bounds reasoning: a bit is only set after the Record method
+        // validated
         // the id against the same array length.
         uint packetId = (uint)_CurrentPacketId;
         for (int word = 0; word < dedup.Length; word++)
@@ -392,15 +411,18 @@ public sealed class PacketIndex : IPacketIndexReader
     /// Bitmap inserts are deferred until <see cref="EndPacket"/>.
     /// </summary>
     /// <param name="groupId">Index group ID. Must originate from this index's own <see cref="Stack"/>.</param>
-    /// <exception cref="InvalidOperationException">Thrown when called outside a <see cref="BeginPacket"/>/<see cref="EndPacket"/> pair.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when called outside a
+    /// <see cref="BeginPacket"/>/<see cref="EndPacket"/> pair.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// Thrown when <paramref name="groupId"/> is out of range — typically because it was obtained from a different stack
+    /// Thrown when <paramref name="groupId"/> is out of range — typically because it was obtained from a different
+    /// stack
     /// or is the sentinel <see cref="IndexGroupId.Invalid"/>.
     /// </exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void RecordGroupPresence(IndexGroupId groupId)
     {
-        // Hot path: called from protocol parsers for every group they touch. Everything below is flag checks, one bounds
+        // Hot path: called from protocol parsers for every group they touch. Everything below is flag checks, one
+        // bounds
         // check and one bit test-and-set on a stack-sized word; no bitmap is written and nothing is allocated. The
         // throw paths are separate NoInlining helpers so this method stays small enough to inline into the parsers.
         // A replayed packet (dummy session) records nothing.
@@ -441,9 +463,11 @@ public sealed class PacketIndex : IPacketIndexReader
     /// Bitmap inserts are deferred until <see cref="EndPacket"/>.
     /// </summary>
     /// <param name="protocolId">Protocol ID. Must originate from this index's own <see cref="Stack"/>.</param>
-    /// <exception cref="InvalidOperationException">Thrown when called outside a <see cref="BeginPacket"/>/<see cref="EndPacket"/> pair.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when called outside a
+    /// <see cref="BeginPacket"/>/<see cref="EndPacket"/> pair.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// Thrown when <paramref name="protocolId"/> is out of range — typically because it was obtained from a different stack
+    /// Thrown when <paramref name="protocolId"/> is out of range — typically because it was obtained from a different
+    /// stack
     /// or is the sentinel <see cref="ProtocolId.Invalid"/>.
     /// </exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -515,7 +539,8 @@ public sealed class PacketIndex : IPacketIndexReader
     /// The returned view is live, like <see cref="GetGroupBitmap"/>.
     /// </summary>
     /// <param name="fieldId">Field ID. Must originate from this index's own <see cref="Stack"/>.</param>
-    /// <returns>A live read-only view of the field's index-group bitmap, or <see cref="ReadOnlyRoaringBitmap.Empty"/>.</returns>
+    /// <returns>A live read-only view of the field's index-group bitmap, or
+    /// <see cref="ReadOnlyRoaringBitmap.Empty"/>.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when <paramref name="fieldId"/> is out of range for this index's stack, or the field resolves to an index
     /// group that this index does not have.
@@ -665,7 +690,8 @@ public sealed class PacketIndex : IPacketIndexReader
 
     #region Id validation
 
-    // The three validators use one unsigned comparison: a negative id (for example the Invalid sentinel) wraps to a huge
+    // The three validators use one unsigned comparison: a negative id (for example the Invalid sentinel) wraps to a
+    // huge
     // uint and fails the same check, so no separate "< 0" test is needed.
 
     /// <summary>Checks that an index group id addresses a bitmap of this index.</summary>
@@ -676,7 +702,8 @@ public sealed class PacketIndex : IPacketIndexReader
 
     /// <summary>Checks that a protocol id addresses a bitmap of this index.</summary>
     /// <param name="protocolId">The id to check; any value, including the invalid sentinel.</param>
-    /// <returns><see langword="true"/> when <paramref name="protocolId"/> is below <see cref="ProtocolCount"/>.</returns>
+    /// <returns><see langword="true"/> when <paramref name="protocolId"/> is below
+    /// <see cref="ProtocolCount"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool _IsValidProtocolId(ProtocolId protocolId) => (uint)protocolId.Value < (uint)_ProtocolBitmaps.Length;
 
@@ -690,28 +717,32 @@ public sealed class PacketIndex : IPacketIndexReader
 
     #region Cold-path error helpers
 
-    /// <summary>Cold-path helper: throws <see cref="InvalidOperationException"/> when a record method is called outside a Begin/EndPacket pair.</summary>
+    /// <summary>Cold-path helper: throws <see cref="InvalidOperationException"/> when a record method is called outside
+    /// a Begin/EndPacket pair.</summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void _ThrowNoActivePacket() =>
         throw new InvalidOperationException(
             "RecordGroupPresence/RecordProtocolPresence must be called between BeginPacket and EndPacket.");
 
-    /// <summary>Cold-path helper: throws when <see cref="EndPacket"/> is called without a matching <see cref="BeginPacket"/>.</summary>
+    /// <summary>Cold-path helper: throws when <see cref="EndPacket"/> is called without a matching
+    /// <see cref="BeginPacket"/>.</summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void _ThrowNoActivePacketEnd() =>
         throw new InvalidOperationException(
             "EndPacket called without a matching BeginPacket.");
 
-    /// <summary>Cold-path helper: throws when <see cref="BeginPacket"/> is called while a packet is already active.</summary>
+    /// <summary>Cold-path helper: throws when <see cref="BeginPacket"/> is called while a packet is already
+    /// active.</summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void _ThrowNestedBeginPacket() =>
         throw new InvalidOperationException(
             "BeginPacket called while a packet is already being indexed. Call EndPacket first.");
 
-    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad group ID during recording.</summary>
+    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad group ID
+    /// during recording.</summary>
     /// <param name="groupId">The rejected id; named in the exception message.</param>
     /// <exception cref="ArgumentOutOfRangeException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -722,7 +753,8 @@ public sealed class PacketIndex : IPacketIndexReader
             Invariant($"Index group ID {groupId.Value} is out of range for this index (GroupCount={_GroupBitmaps.Length}). ") +
             "Ensure the ID was obtained from this index's own Stack.");
 
-    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad protocol ID during recording.</summary>
+    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad protocol ID
+    /// during recording.</summary>
     /// <param name="protocolId">The rejected id; named in the exception message.</param>
     /// <exception cref="ArgumentOutOfRangeException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -733,7 +765,8 @@ public sealed class PacketIndex : IPacketIndexReader
             Invariant($"Protocol ID {protocolId.Value} is out of range for this index (ProtocolCount={_ProtocolBitmaps.Length}). ") +
             "Ensure the ID was obtained from this index's own Stack.");
 
-    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad group ID during lookup.</summary>
+    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad group ID
+    /// during lookup.</summary>
     /// <param name="groupId">The rejected id; named in the exception message.</param>
     /// <exception cref="ArgumentOutOfRangeException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -744,7 +777,8 @@ public sealed class PacketIndex : IPacketIndexReader
             Invariant($"Index group ID {groupId.Value} is out of range for this index (GroupCount={_GroupBitmaps.Length}). ") +
             "Ensure the ID was obtained from this index's own Stack.");
 
-    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad protocol ID during lookup.</summary>
+    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad protocol ID
+    /// during lookup.</summary>
     /// <param name="protocolId">The rejected id; named in the exception message.</param>
     /// <exception cref="ArgumentOutOfRangeException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -755,7 +789,8 @@ public sealed class PacketIndex : IPacketIndexReader
             Invariant($"Protocol ID {protocolId.Value} is out of range for this index (ProtocolCount={_ProtocolBitmaps.Length}). ") +
             "Ensure the ID was obtained from this index's own Stack.");
 
-    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad field ID during lookup.</summary>
+    /// <summary>Cold-path helper: throws a descriptive <see cref="ArgumentOutOfRangeException"/> for a bad field ID
+    /// during lookup.</summary>
     /// <param name="fieldId">The rejected id; named in the exception message.</param>
     /// <exception cref="ArgumentOutOfRangeException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]

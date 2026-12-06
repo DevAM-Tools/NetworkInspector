@@ -1,11 +1,16 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
-/// <summary>Runs one command-line verb against the running instance (attached) or a core of its own (standalone).</summary>
-/// <remarks>Only results go to standard output; sentences go to standard error. Exit codes: 0 done (including an orderly first stop
-/// signal), 1 any command error or no instance for --attach, 2 usage, 130 forced second stop signal. Not thread-safe: one call per
-/// process. Related: <see cref="AttachRecords"/> (how an instance is found), <see cref="VerbLineParser"/> (the grammar),
+/// <summary>Runs one command-line verb against the running instance (attached) or a core of its own
+/// (standalone).</summary>
+/// <remarks>Only results go to standard output; sentences go to standard error. Exit codes: 0 done (including an
+/// orderly first stop
+/// signal), 1 any command error or no instance for --attach, 2 usage, 130 forced second stop signal. Not thread-safe:
+/// one call per
+/// process. Related: <see cref="AttachRecords"/> (how an instance is found), <see cref="VerbLineParser"/> (the
+/// grammar),
 /// <see cref="AppStop"/> (two-stage stop handling).</remarks>
 internal static class VerbRunner
 {
@@ -26,7 +31,8 @@ internal static class VerbRunner
     /// <param name="seams">The seams.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>0, 1, 2, or 130.</returns>
-    public static async Task<int> RunAsync(ApplicationIdentity identity, CommandLine commandLine, CoreBuilder core, WebRegistrations web,
+    public static async Task<int> RunAsync(ApplicationIdentity identity, CommandLine commandLine, CoreBuilder core,
+        WebRegistrations web,
         HostSeams seams, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(identity);
@@ -61,14 +67,17 @@ internal static class VerbRunner
             return ExitCodes.Usage;
         }
 
-        // 3. Wrap channel setup, dispatch, and disposal in AppStop so 1st Ctrl+C shuts down cleanly (0) and 2nd Ctrl+C ends at once (130).
+        // 3. Wrap channel setup, dispatch, and disposal in AppStop so 1st Ctrl+C shuts down cleanly (0) and 2nd Ctrl+C
+        // ends at once (130).
         AppStop stop = AppStop.Create(seams, identity.DisplayName, cancellationToken);
         web.Stop = stop;
-        return await stop.UntilEndAsync(_RunWithStopAsync(identity, commandLine, call, folder, attach, live, core, web, seams, stop))
+        return await stop.UntilEndAsync(_RunWithStopAsync(identity, commandLine, call, folder, attach, live, core, web,
+            seams, stop))
             .ConfigureAwait(false);
     }
 
-    /// <summary>Opens the verb channel under <paramref name="stop"/>, dispatches the verb, and disposes <paramref name="stop"/> after cleanup.</summary>
+    /// <summary>Opens the verb channel under <paramref name="stop"/>, dispatches the verb, and disposes
+    /// <paramref name="stop"/> after cleanup.</summary>
     /// <param name="identity">The application.</param>
     /// <param name="commandLine">The parsed command line.</param>
     /// <param name="call">The verb options.</param>
@@ -80,8 +89,10 @@ internal static class VerbRunner
     /// <param name="seams">The host seams.</param>
     /// <param name="stop">The stop coordinator of this verb run.</param>
     /// <returns>The exit code.</returns>
-    private static async Task<int> _RunWithStopAsync(ApplicationIdentity identity, CommandLine commandLine, VerbOptions call, string folder,
-        bool attach, IReadOnlyList<AttachRecord> live, CoreBuilder core, WebRegistrations web, HostSeams seams, AppStop stop)
+    private static async Task<int> _RunWithStopAsync(ApplicationIdentity identity, CommandLine commandLine,
+        VerbOptions call, string folder,
+        bool attach, IReadOnlyList<AttachRecord> live, CoreBuilder core, WebRegistrations web, HostSeams seams,
+            AppStop stop)
     {
         using (stop)
         {
@@ -103,7 +114,8 @@ internal static class VerbRunner
                 stop.SetActivity(_VerbStep(commandLine.Verb, call));
                 try
                 {
-                    return await _DispatchAsync(identity, commandLine, call, channel, seams, stop).ConfigureAwait(false);
+                    return await _DispatchAsync(identity, commandLine, call, channel, seams, stop).ConfigureAwait(
+                        false);
                 }
                 catch (OperationCanceledException) when (stop.Token.IsCancellationRequested)
                 {
@@ -127,7 +139,8 @@ internal static class VerbRunner
                 }
                 finally
                 {
-                    // Clear the verb step before channel disposal so StandaloneChannel's ShutdownProgress names closing steps.
+                    // Clear the verb step before channel disposal so StandaloneChannel's ShutdownProgress names closing
+                    // steps.
                     stop.SetActivity(null);
                 }
             }
@@ -146,7 +159,8 @@ internal static class VerbRunner
         _ => "accepting licenses",
     };
 
-    /// <summary>Sanitizes and bounds a CLI-supplied command name before echoing it in a stop sentence on standard error.</summary>
+    /// <summary>Sanitizes and bounds a CLI-supplied command name before echoing it in a stop sentence on standard
+    /// error.</summary>
     /// <param name="command">Raw command word from <see cref="VerbOptions.Command"/>.</param>
     /// <returns>Control-character-free, length-bounded command label.</returns>
     private static string _SafeStepCommandName(string? command)
@@ -156,7 +170,8 @@ internal static class VerbRunner
             return "command";
         }
 
-        // Security: threat — terminal escape or newline injection on stderr via an untrusted CLI argument before pipeline validation.
+        // Security: threat — terminal escape or newline injection on stderr via an untrusted CLI argument before
+        // pipeline validation.
         // Mitigation — clip to WebMessages echo length and replace C0/DEL/C1 control characters with spaces.
         // Rejected — raw interpolation of call.Command. Residual risk — printable characters still appear as typed.
         string clipped = WebMessages.Clip(command);
@@ -179,17 +194,23 @@ internal static class VerbRunner
         return clipped;
     }
 
-    /// <summary>The attached channel; with <c>--token-stdin</c> the token is read once from standard input first.</summary>
+    /// <summary>The attached channel; with <c>--token-stdin</c> the token is read once from standard input
+    /// first.</summary>
     /// <param name="record">The instance.</param>
     /// <param name="call">The verb options.</param>
     /// <param name="seams">The seams.</param>
-    /// <param name="stop">The stop coordinator; in attached mode no composition is attached, so stopping cancels only the client call.</param>
+    /// <param name="stop">The stop coordinator; in attached mode no composition is attached, so stopping cancels only
+    /// the client call.</param>
     /// <returns>The channel (or null on failure/cancellation) and whether start was cancelled cleanly.</returns>
-    /// <remarks>Security: threat — the token in a place that other processes or later readers see (argument list, environment,
-    /// shell history, record file). Mitigation — standard input only, one line, once; never echoed, logged, or written. Rejected —
-    /// <c>--token &lt;value&gt;</c> and an environment variable. Residual risk — the process that pipes the token knows it, as it
+    /// <remarks>Security: threat — the token in a place that other processes or later readers see (argument list,
+    /// environment,
+    /// shell history, record file). Mitigation — standard input only, one line, once; never echoed, logged, or written.
+    /// Rejected —
+    /// <c>--token &lt;value&gt;</c> and an environment variable. Residual risk — the process that pipes the token knows
+    /// it, as it
     /// must. Without <c>--token-stdin</c> standard input is never read.</remarks>
-    private static async Task<(IVerbChannel? Channel, bool CancelledStart)> _AttachAsync(AttachRecord record, VerbOptions call, HostSeams seams,
+    private static async Task<(IVerbChannel? Channel, bool CancelledStart)> _AttachAsync(AttachRecord record,
+        VerbOptions call, HostSeams seams,
         AppStop stop)
     {
         string? token = null;
@@ -218,11 +239,13 @@ internal static class VerbRunner
         return (new AttachedChannel(record.Address, token), false);
     }
 
-    /// <summary>Reads one line of standard input as the token: at most 128 characters, a trailing carriage return dropped.</summary>
+    /// <summary>Reads one line of standard input as the token: at most 128 characters, a trailing carriage return
+    /// dropped.</summary>
     /// <param name="input">Standard input.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The token, or the problem sentence.</returns>
-    internal static async Task<(string? Token, string? Problem)> ReadTokenAsync(TextReader input, CancellationToken cancellationToken = default)
+    internal static async Task<(string? Token, string? Problem)> ReadTokenAsync(TextReader input,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         StringBuilder token = new(64);
@@ -253,7 +276,8 @@ internal static class VerbRunner
     /// <param name="seams">The seams.</param>
     /// <param name="stop">The stop coordinator.</param>
     /// <returns>The channel (or null on failure/cancellation) and whether start was cancelled cleanly.</returns>
-    private static async Task<(IVerbChannel? Channel, bool CancelledStart)> _StandaloneAsync(CoreBuilder core, WebRegistrations web, HostSeams seams,
+    private static async Task<(IVerbChannel? Channel, bool CancelledStart)> _StandaloneAsync(CoreBuilder core,
+        WebRegistrations web, HostSeams seams,
         AppStop stop)
     {
         stop.SetActivity("starting");
@@ -307,7 +331,8 @@ internal static class VerbRunner
     /// <param name="seams">The seams.</param>
     /// <param name="stop">The stop coordinator.</param>
     /// <returns>The exit code.</returns>
-    private static async Task<int> _DispatchAsync(ApplicationIdentity identity, CommandLine commandLine, VerbOptions call, IVerbChannel channel,
+    private static async Task<int> _DispatchAsync(ApplicationIdentity identity, CommandLine commandLine,
+        VerbOptions call, IVerbChannel channel,
         HostSeams seams, AppStop stop) => commandLine.Verb switch
         {
             CommandLineVerb.Run => await _RunAsync(call, channel, seams, stop).ConfigureAwait(false),
@@ -320,7 +345,8 @@ internal static class VerbRunner
 
     #region Verbs
 
-    /// <summary><c>run</c>: parameters from --param (by the descriptor's schema) or --params-file, then the command.</summary>
+    /// <summary><c>run</c>: parameters from --param (by the descriptor's schema) or --params-file, then the
+    /// command.</summary>
     /// <param name="call">The verb options.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="seams">The seams.</param>
@@ -363,7 +389,8 @@ internal static class VerbRunner
     /// <param name="seams">The seams.</param>
     /// <param name="stop">The stop coordinator.</param>
     /// <returns>The exit code.</returns>
-    private static async Task<int> _HelpAsync(ApplicationIdentity identity, VerbOptions call, IVerbChannel channel, HostSeams seams,
+    private static async Task<int> _HelpAsync(ApplicationIdentity identity, VerbOptions call, IVerbChannel channel,
+        HostSeams seams,
         AppStop stop)
     {
         if (call.Command is null)
@@ -380,7 +407,8 @@ internal static class VerbRunner
             _ = text.Append(Invariant($"\nCommands of {identity.DisplayName}:\n"));
             foreach (JsonElement command in catalog.RootElement.GetProperty("commands").EnumerateArray())
             {
-                _ = text.Append(Invariant($"  {command.GetProperty("name").GetString()}  {command.GetProperty("description").GetString()}\n"));
+                _ = text.Append(Invariant(
+                    $"  {command.GetProperty("name").GetString()}  {command.GetProperty("description").GetString()}\n"));
             }
 
             await seams.Output.WriteAsync(text.ToString()).ConfigureAwait(false);
@@ -395,7 +423,8 @@ internal static class VerbRunner
         }
 
         using JsonDocument descriptor = JsonDocument.Parse(described.ResultJson!);
-        await seams.Output.WriteAsync(DescribeText(CommandLineParser.ExecutableName(identity), descriptor.RootElement)).ConfigureAwait(false);
+        await seams.Output.WriteAsync(DescribeText(CommandLineParser.ExecutableName(identity), descriptor.RootElement))
+            .ConfigureAwait(false);
         await seams.Output.FlushAsync(stop.Token).ConfigureAwait(false);
         return ExitCodes.Done;
     }
@@ -408,7 +437,8 @@ internal static class VerbRunner
     {
         string name = descriptor.GetProperty("name").GetString()!;
         StringBuilder text = new();
-        _ = text.Append(Invariant($"{name} ({descriptor.GetProperty("kind").GetString()})\n{descriptor.GetProperty("description").GetString()}\n"));
+        _ = text.Append(Invariant(
+            $"{name} ({descriptor.GetProperty("kind").GetString()})\n{descriptor.GetProperty("description").GetString()}\n"));
         if (descriptor.TryGetProperty("targetKind", out JsonElement target) && target.ValueKind == JsonValueKind.String)
         {
             _ = text.Append(Invariant($"Target: {target.GetString()}\n"));
@@ -428,9 +458,12 @@ internal static class VerbRunner
             foreach (JsonProperty property in properties.EnumerateObject())
             {
                 string type = property.Value.TryGetProperty("type", out JsonElement kind)
-                    ? kind.ValueKind == JsonValueKind.Array ? string.Join('|', kind.EnumerateArray().Select(static item => item.GetString())) : kind.GetString()!
+                    ? kind.ValueKind == JsonValueKind.Array
+                        ? string.Join('|', kind.EnumerateArray().Select(static item => item.GetString()))
+                        : kind.GetString()!
                     : "any";
-                _ = text.Append(Invariant($"  {property.Name}  {type}{(required.Contains(property.Name) ? "  required" : string.Empty)}\n"));
+                _ = text.Append(Invariant(
+                    $"  {property.Name}  {type}{(required.Contains(property.Name) ? "  required" : string.Empty)}\n"));
             }
         }
 
@@ -439,13 +472,15 @@ internal static class VerbRunner
         foreach (JsonElement example in descriptor.GetProperty("examples").EnumerateArray())
         {
             string json = example.GetProperty("parametersJson").GetString()!;
-            _ = text.Append(Invariant($"  {example.GetProperty("title").GetString()}: {json}\n    {exe} run {name}{_ParamArguments(json)}\n"));
+            _ = text.Append(Invariant(
+                $"  {example.GetProperty("title").GetString()}: {json}\n    {exe} run {name}{_ParamArguments(json)}\n"));
         }
 
         return text.ToString();
     }
 
-    /// <summary>The <c>--param</c> arguments of an example: one per top-level member, objects and arrays as raw JSON.</summary>
+    /// <summary>The <c>--param</c> arguments of an example: one per top-level member, objects and arrays as raw
+    /// JSON.</summary>
     /// <param name="json">The example parameters.</param>
     /// <returns>The arguments with a leading space each.</returns>
     private static string _ParamArguments(string json)
@@ -469,7 +504,8 @@ internal static class VerbRunner
     /// <param name="seams">The seams.</param>
     /// <param name="stop">The stop coordinator.</param>
     /// <returns>The exit code.</returns>
-    private static async Task<int> _LicenseShowAsync(VerbOptions call, IVerbChannel channel, HostSeams seams, AppStop stop)
+    private static async Task<int> _LicenseShowAsync(VerbOptions call, IVerbChannel channel, HostSeams seams,
+        AppStop stop)
     {
         List<JsonElement> entries = [];
         string? cursor = null;
@@ -496,7 +532,8 @@ internal static class VerbRunner
 
         if (call.Json)
         {
-            string json = JsonSerializer.Serialize(new Dictionary<string, object> { ["hash"] = hash, ["state"] = state, ["entries"] = entries });
+            string json = JsonSerializer.Serialize(new Dictionary<string, object> { ["hash"] = hash, ["state"] = state, ["entries"] =
+                entries });
             VerbOutput.WriteResult(seams.Output, json, compact: true);
             return ExitCodes.Done;
         }
@@ -504,8 +541,10 @@ internal static class VerbRunner
         StringBuilder text = new(Invariant($"hash {hashShort}\nstate {state}\n"));
         foreach (JsonElement entry in entries)
         {
-            _ = text.Append(Invariant($"{entry.GetProperty("kind").GetString()}  {entry.GetProperty("name").GetString()} "));
-            _ = text.Append(Invariant($"{entry.GetProperty("version").GetString()}  {entry.GetProperty("license").GetString()}  "));
+            _ = text.Append(Invariant(
+                $"{entry.GetProperty("kind").GetString()}  {entry.GetProperty("name").GetString()} "));
+            _ = text.Append(Invariant(
+                $"{entry.GetProperty("version").GetString()}  {entry.GetProperty("license").GetString()}  "));
             _ = text.Append(Invariant($"{entry.GetProperty("holder").GetString()}\n"));
         }
 
@@ -520,7 +559,8 @@ internal static class VerbRunner
     /// <param name="seams">The seams.</param>
     /// <param name="stop">The stop coordinator.</param>
     /// <returns>The exit code.</returns>
-    private static async Task<int> _LicenseAcceptAsync(VerbOptions call, IVerbChannel channel, HostSeams seams, AppStop stop)
+    private static async Task<int> _LicenseAcceptAsync(VerbOptions call, IVerbChannel channel, HostSeams seams,
+        AppStop stop)
     {
         string hash = call.Hash!; // Non-null: the parser requires the hash for license accept.
         byte[] parameters = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["hash"] = hash });
@@ -544,7 +584,8 @@ internal static class VerbRunner
     /// <param name="name">The command.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The descriptor answer.</returns>
-    private static Task<VerbAnswer> _DescribeAsync(IVerbChannel channel, string name, CancellationToken cancellationToken) =>
+    private static Task<VerbAnswer> _DescribeAsync(IVerbChannel channel, string name,
+        CancellationToken cancellationToken) =>
         channel.RunAsync("commands.describe", JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { ["name"] = name }), new(),
             cancellationToken);
 
@@ -565,11 +606,13 @@ internal static class VerbRunner
         return ExitCodes.Done;
     }
 
-    /// <summary>Returns <see cref="ExitCodes.Done"/> silently when <paramref name="stop"/> cancelled the command, otherwise writes the error line.</summary>
+    /// <summary>Returns <see cref="ExitCodes.Done"/> silently when <paramref name="stop"/> cancelled the command,
+    /// otherwise writes the error line.</summary>
     /// <param name="seams">The seams.</param>
     /// <param name="answer">The failed answer.</param>
     /// <param name="stop">The stop coordinator.</param>
-    /// <returns><see cref="ExitCodes.Done"/> on a stop-cancelled command; <see cref="ExitCodes.Failed"/> otherwise.</returns>
+    /// <returns><see cref="ExitCodes.Done"/> on a stop-cancelled command; <see cref="ExitCodes.Failed"/>
+    /// otherwise.</returns>
     private static async Task<int> _FailOrStoppedAsync(HostSeams seams, VerbAnswer answer, AppStop stop)
     {
         if (stop.Token.IsCancellationRequested && answer.Error?.Code == CommandErrorCode.Cancelled)
@@ -577,7 +620,8 @@ internal static class VerbRunner
             return ExitCodes.Done;
         }
 
-        await seams.Error.WriteLineAsync(VerbOutput.ErrorLine(answer.Error ?? new CommandError(CommandErrorCode.Failed, "The command returned no answer.")))
+        await seams.Error.WriteLineAsync(VerbOutput.ErrorLine(answer.Error ?? new CommandError(CommandErrorCode.Failed,
+            "The command returned no answer.")))
             .ConfigureAwait(false);
         return ExitCodes.Failed;
     }

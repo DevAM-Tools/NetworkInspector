@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Generators;
 
@@ -36,7 +37,8 @@ internal sealed class PcapngCaptureBuilder : IDisposable
     /// Adds an interface and returns its interface ID (0-based).
     /// </summary>
     /// <param name="linkType">Link-layer type for this interface.</param>
-    /// <param name="nanosecondResolution">If true, timestamps use nanosecond resolution (default: microseconds).</param>
+    /// <param name="nanosecondResolution">If true, timestamps use nanosecond resolution (default:
+    /// microseconds).</param>
     /// <param name="snapLen">Max captured length per frame.</param>
     /// <param name="name">Optional IDB if_name.</param>
     /// <param name="timestampOffsetSeconds">Optional IDB if_tsoffset in seconds.</param>
@@ -53,7 +55,8 @@ internal sealed class PcapngCaptureBuilder : IDisposable
     {
         uint interfaceId = (uint)_TsResolutions.Count;
         byte tsResolution = rawTimestampResolution ?? (nanosecondResolution ? (byte)9 : (byte)6);
-        // Exponents above 19 do not fit in ulong. The reader rejects them; the writer only needs a divisor for the test clock.
+        // Exponents above 19 do not fit in ulong. The reader rejects them; the writer only needs a divisor for the test
+        // clock.
         ulong divisor = tsResolution <= 19 ? _Pow10(tsResolution) : 1UL;
         _TsResolutions.Add(divisor);
 
@@ -72,7 +75,8 @@ internal sealed class PcapngCaptureBuilder : IDisposable
     /// EPB orig_len. When omitted, equals captured length.
     /// Readers ignore this field; it exists so tests can prove captured-length-only behavior.
     /// </param>
-    internal void WriteFrame(uint interfaceId, long timestampNanos, ReadOnlySpan<byte> data, uint? originalLength = null)
+    internal void WriteFrame(uint interfaceId, long timestampNanos, ReadOnlySpan<byte> data, uint? originalLength =
+        null)
     {
         ulong divisor = interfaceId < (uint)_TsResolutions.Count
             ? _TsResolutions[(int)interfaceId]
@@ -205,7 +209,8 @@ internal sealed class PcapngCaptureBuilder : IDisposable
         }
     }
 
-    /// <summary>Returns 10 raised to <paramref name="exponent"/>; used to convert the pcapng timestamp resolution option to a divisor.</summary>
+    /// <summary>Returns 10 raised to <paramref name="exponent"/>; used to convert the pcapng timestamp resolution
+    /// option to a divisor.</summary>
     private static ulong _Pow10(byte exponent)
     {
         ulong result = 1;

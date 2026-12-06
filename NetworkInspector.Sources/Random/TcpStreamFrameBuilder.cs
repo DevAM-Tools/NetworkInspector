@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Random;
 
@@ -88,7 +89,8 @@ internal static class TcpStreamFrameBuilder
         int globalIndex,
         bool isIpv6)
     {
-        // Where the frame sits (stream, local position) comes from arithmetic on the layout; an index outside the layout
+        // Where the frame sits (stream, local position) comes from arithmetic on the layout; an index outside the
+        // layout
         // is an expected result (null), not an error.
         TcpFrameLocation? location = layout.Locate(globalIndex);
         if (location is null)
@@ -260,13 +262,15 @@ internal static class TcpStreamFrameBuilder
     private static int _DerivePayloadSize(
         ulong masterSeed, int streamIndex, int dataIndex, TcpStreamOptions options)
     {
-        // The size and the bytes of one segment use separate seeds (see SegmentSeedId), so the payload size can be derived
+        // The size and the bytes of one segment use separate seeds (see SegmentSeedId), so the payload size can be
+        // derived
         // without generating the bytes (the sequence sums need only sizes).
         ulong seed = Xoroshiro128PlusPlus.DeriveFrameSeed(
             masterSeed,
             SegmentSeedId(PayloadSizeNamespace, streamIndex, dataIndex));
 
-        // NextRange takes an exclusive upper bound, hence + 1 (the options guarantee Min <= Max, and Max is at most 65 515, far
+        // NextRange takes an exclusive upper bound, hence + 1 (the options guarantee Min <= Max, and Max is at most
+        // 65 515, far
         // below int.MaxValue, so the bound cannot wrap).
         Xoroshiro128PlusPlus rng = new(seed);
         return rng.NextRange(options.MinPayloadSize, options.MaxPayloadSize + 1);
@@ -281,8 +285,10 @@ internal static class TcpStreamFrameBuilder
     /// 65 536, so the output of every existing seed stays the same. Beyond that the historical layout lets the ids of
     /// different (stream, segment) pairs, and of the two namespaces, coincide (the stream bits overlap the segment
     /// bits), which repeated or correlated the generated values between those pairs. Such pairs get a second layout
-    /// instead: bit 63 set, bit 62 selecting size or bytes, then the stream index in bits 31..61 and the segment index in
-    /// bits 0..30. Both indexes are non-negative ints (31 bits each), so that layout is collision-free, and bit 63 keeps
+    /// instead: bit 63 set, bit 62 selecting size or bytes, then the stream index in bits 31..61 and the segment index
+    /// in
+    /// bits 0..30. Both indexes are non-negative ints (31 bits each), so that layout is collision-free, and bit 63
+    /// keeps
     /// it out of every historical range (all of them are below 2^34).
     /// </para>
     /// </summary>

@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The abandoned-call counter under 64 concurrent callers: exact, never negative, and one fault event.</summary>
+/// <summary>The abandoned-call counter under 64 concurrent callers: exact, never negative, and one fault
+/// event.</summary>
 [NotInParallel(nameof(PluginCallsConcurrencyTests))] // wall-clock waits and many pool threads
 [Category("Slow")] // Slow by design: two rounds of one-second timeouts.
 internal sealed class PluginCallsConcurrencyTests
@@ -21,7 +23,8 @@ internal sealed class PluginCallsConcurrencyTests
     /// <summary>Starts 64 hanging calls together through a barrier and returns their results.</summary>
     private static async Task<PluginCallResult[]> _HangSixtyFourAsync(PluginCalls calls, Task gate)
     {
-        // The gate is awaited (a pool thread is only held while the call starts); the barrier releases all callers together.
+        // The gate is awaited (a pool thread is only held while the call starts); the barrier releases all callers
+        // together.
         using Barrier barrier = new(64);
         Task<PluginCallResult>[] tasks = new Task<PluginCallResult>[64];
         for (int index = 0; index < tasks.Length; index++)
@@ -49,7 +52,8 @@ internal sealed class PluginCallsConcurrencyTests
         await Assert.That(SpinWait.SpinUntil(() => wide.AbandonedCount("Test.Guarded") <= 0, TimeSpan.FromSeconds(5))).IsTrue();
         await Assert.That(wide.AbandonedCount("Test.Guarded")).IsEqualTo(0);
 
-        // Round 2: limit 8; the admission is not atomic with the start, so concurrent callers may overshoot by their number.
+        // Round 2: limit 8; the admission is not atomic with the start, so concurrent callers may overshoot by their
+        // number.
         TaskCompletionSource secondGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         PluginCalls narrow = new(_Limit(PluginLimits.AbandonedCalls, LimitValue.Of(8)), _Texts);
         int faulted = 0;
@@ -72,8 +76,10 @@ internal sealed class PluginCallsConcurrencyTests
         int boundedFaults = 0;
         bounded.PluginFaulted += (_, _) => Interlocked.Increment(ref boundedFaults);
         _ = await _HangSixtyFourAsync(bounded, thirdGate.Task);
-        PluginCallResult late = await bounded.RunAsync("Test.Guarded", static () => { }, TimeSpan.FromSeconds(1), _Texts.CallTimeout);
-        PluginCallResult later = await bounded.RunAsync("Test.Guarded", static () => { }, TimeSpan.FromSeconds(1), _Texts.CallTimeout);
+        PluginCallResult late = await bounded.RunAsync("Test.Guarded", static () => { }, TimeSpan.FromSeconds(1), _Texts
+            .CallTimeout);
+        PluginCallResult later = await bounded.RunAsync("Test.Guarded", static () => { }, TimeSpan.FromSeconds(1), _Texts
+            .CallTimeout);
         thirdGate.SetResult();
         await Assert.That(late.Refused && later.Refused).IsTrue();
         await Assert.That(Volatile.Read(ref boundedFaults)).IsEqualTo(1);

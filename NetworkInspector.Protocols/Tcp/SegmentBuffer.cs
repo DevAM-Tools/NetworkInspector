@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Tcp;
 
@@ -14,21 +15,26 @@ internal enum SegmentBufferState
     Synchronized,
 
     /// <summary>
-    /// Last detection returned Invalid — attempting resync. Transient: <see cref="SegmentBuffer"/> resolves it inside the
-    /// same <c>TryExtractPdu</c> call (back to <see cref="Synchronized"/> or on to <see cref="Error"/>), so callers never
+    /// Last detection returned Invalid — attempting resync. Transient: <see cref="SegmentBuffer"/> resolves it inside
+    /// the
+    /// same <c>TryExtractPdu</c> call (back to <see cref="Synchronized"/> or on to <see cref="Error"/>), so callers
+    /// never
     /// observe this state between calls.
     /// </summary>
     Resyncing,
 
     /// <summary>
-    /// Unrecoverable error — no more PDUs can be extracted. Reserved for a broken framing contract (a detector that reports
-    /// an impossible length, or a configuration without a detector) and for a failed resync. Running into the buffer limit
+    /// Unrecoverable error — no more PDUs can be extracted. Reserved for a broken framing contract (a detector that
+    /// reports
+    /// an impossible length, or a configuration without a detector) and for a failed resync. Running into the buffer
+    /// limit
     /// is not an error of this kind (see <see cref="SegmentBuffer.TakeLimitHit"/>).
     /// </summary>
     Error,
 
     /// <summary>
-    /// The sender closed this direction (FIN or RST). Terminal: nothing is appended any more and no PDU can follow, so a
+    /// The sender closed this direction (FIN or RST). Terminal: nothing is appended any more and no PDU can follow, so
+    /// a
     /// finished stream stops holding buffers and detector state.
     /// </summary>
     Closed,
@@ -40,19 +46,24 @@ internal enum SegmentBufferState
 /// with the detector from <see cref="StreamReassemblyConfig"/>.
 /// <para>
 /// <b>State machine:</b> Initial → Synchronized (on first append; Error instead when the configuration has no detector)
-/// → Resyncing (on invalid data) → back to Synchronized when the resync heuristic succeeds, otherwise Error (failed resync
+/// → Resyncing (on invalid data) → back to Synchronized when the resync heuristic succeeds, otherwise Error (failed
+/// resync
 /// or an impossible PDU length). Synchronized → Closed on <see cref="Close"/>. Error and Closed are terminal until
 /// <see cref="Clear"/>.
 /// </para>
 /// <para>
-/// <b>Buffer limit:</b> exceeding <see cref="StreamReassemblyConfig.MaxBufferSize"/> is an expected failure and does not end
-/// the stream: the message in progress is dropped, the detector forgets the stream and the segment that hit the limit starts
-/// a new prefix. Why not Error: one oversized transfer on a keep-alive connection would otherwise switch reassembly off for
+/// <b>Buffer limit:</b> exceeding <see cref="StreamReassemblyConfig.MaxBufferSize"/> is an expected failure and does
+/// not end
+/// the stream: the message in progress is dropped, the detector forgets the stream and the segment that hit the limit
+/// starts
+/// a new prefix. Why not Error: one oversized transfer on a keep-alive connection would otherwise switch reassembly off
+/// for
 /// every later message of the connection, with nothing in the output that says why. The drop is reported through
 /// <see cref="TakeLimitHit"/> so the caller can name the limit in the field tree.
 /// </para>
 /// <para>
-/// <b>Thread safety:</b> not thread-safe. A buffer belongs to one TCP direction of one stream and is touched only by the
+/// <b>Thread safety:</b> not thread-safe. A buffer belongs to one TCP direction of one stream and is touched only by
+/// the
 /// ordered first parse of each packet (replays use the recorded PDUs and never reach it).
 /// </para>
 /// <para>
@@ -70,8 +81,10 @@ internal sealed class SegmentBuffer
     private readonly SequenceStreamBuffer _Stream;
 
     /// <summary>
-    /// Bytes dropped because a limit was hit or a resync skipped them (diagnostics for the limit message). A long, because
-    /// a connection that keeps hitting the limit can discard more than <see cref="int.MaxValue"/> bytes over its lifetime.
+    /// Bytes dropped because a limit was hit or a resync skipped them (diagnostics for the limit message). A long,
+    /// because
+    /// a connection that keeps hitting the limit can discard more than <see cref="int.MaxValue"/> bytes over its
+    /// lifetime.
     /// </summary>
     internal long TotalDiscarded { get; private set; }
 
@@ -88,7 +101,8 @@ internal sealed class SegmentBuffer
     private readonly StreamReassemblyConfig _Config;
 
     /// <summary>
-    /// Holds the cause and effective ceiling until the owner attaches them to the triggering packet and its replay effect.
+    /// Holds the cause and effective ceiling until the owner attaches them to the triggering packet and its replay
+    /// effect.
     /// Success leaves this reference null and allocates no diagnostic.
     /// </summary>
     private string? _LimitMessage;
@@ -97,13 +111,16 @@ internal sealed class SegmentBuffer
     private int _LimitDiscardedBytes;
 
     /// <summary>
-    /// Bytes skipped by resynchronization since <see cref="TakeResyncSkip"/> last read them. A pending sum, like the limit
-    /// event: the caller reports it once, on the packet whose bytes triggered it. Without it the skipped bytes only showed up
+    /// Bytes skipped by resynchronization since <see cref="TakeResyncSkip"/> last read them. A pending sum, like the
+    /// limit
+    /// event: the caller reports it once, on the packet whose bytes triggered it. Without it the skipped bytes only
+    /// showed up
     /// in <see cref="TotalDiscarded"/>, which no packet displays.
     /// </summary>
     private int _ResyncSkipped;
 
-    /// <summary>Value of <see cref="SequenceStreamBuffer.RebaseCount"/> the detector state was last reset for.</summary>
+    /// <summary>Value of <see cref="SequenceStreamBuffer.RebaseCount"/> the detector state was last reset
+    /// for.</summary>
     private int _SeenRebaseCount;
 
     #endregion
@@ -141,12 +158,15 @@ internal sealed class SegmentBuffer
     /// <param name="sequence">TCP sequence number of the first payload byte.</param>
     /// <param name="payload">TCP payload; empty is accepted and ignored.</param>
     /// <param name="packetId">Id of the packet that carries the payload; reported back with each extracted PDU.</param>
-    /// <param name="context">Stream identity, used to reset the detector when the buffer limit drops the message in progress.</param>
+    /// <param name="context">Stream identity, used to reset the detector when the buffer limit drops the message in
+    /// progress.</param>
     /// <returns>
-    /// <see langword="true"/> if the segment was accepted; <see langword="false"/> if there is no detector, the direction is
+    /// <see langword="true"/> if the segment was accepted; <see langword="false"/> if there is no detector, the
+    /// direction is
     /// closed or failed, or the segment alone exceeds the buffer limit.
     /// </returns>
-    internal bool TryAppend(uint sequence, ReadOnlyMemory<byte> payload, int packetId, in StreamDetectionContext context)
+    internal bool TryAppend(uint sequence, ReadOnlyMemory<byte> payload, int packetId,
+        in StreamDetectionContext context)
     {
         // Error and Closed are terminal: a stream that lost framing or whose sender is finished stops buffering, so it
         // cannot keep consuming memory.
@@ -180,7 +200,8 @@ internal sealed class SegmentBuffer
         }
 
         // The sequence buffer refused a byte admission or an additional rebase. Either is
-        // an expected failure for a stalled peer, a hole that is never filled or a message larger than the cap, and it is
+        // an expected failure for a stalled peer, a hole that is never filled or a message larger than the cap, and it
+        // is
         // handled so the connection survives: the message in progress is lost, not the connection. The held bytes are
         // dropped and counted, the detector forgets the stream, and the current segment starts a new prefix that the
         // detector judges on its own. The drop is reported through TakeLimitHit instead of being truncated silently.
@@ -223,7 +244,8 @@ internal sealed class SegmentBuffer
         return message;
     }
 
-    /// <summary>A wire length cannot be changed in settings. Preserve that distinction in the recorded diagnostic.</summary>
+    /// <summary>A wire length cannot be changed in settings. Preserve that distinction in the recorded
+    /// diagnostic.</summary>
     private void _NotePduLimit(int discarded)
     {
         if (_Config.PduLimitedByWireFormat)
@@ -235,7 +257,8 @@ internal sealed class SegmentBuffer
         _NoteLimit(_Config.PduLimitDefinition, _Config.MaxPduSize, discarded);
     }
 
-    /// <summary>Freezes the effective setting and loss at the decision so replay never consults a later setting.</summary>
+    /// <summary>Freezes the effective setting and loss at the decision so replay never consults a later
+    /// setting.</summary>
     private void _NoteLimit(LimitDefinition definition, int maximum, int discarded)
     {
         string reason = definition.HitMessage(Invariant($"TCP reassembly limit reached; {discarded} buffered bytes dropped"),
@@ -251,8 +274,10 @@ internal sealed class SegmentBuffer
     }
 
     /// <summary>
-    /// Reads and clears the bytes that resynchronization skipped since the last call, so the caller can show them on the
-    /// packet whose bytes triggered the resynchronization. A stream that lost synchronization skips bytes silently otherwise.
+    /// Reads and clears the bytes that resynchronization skipped since the last call, so the caller can show them on
+    /// the
+    /// packet whose bytes triggered the resynchronization. A stream that lost synchronization skips bytes silently
+    /// otherwise.
     /// </summary>
     /// <returns>The number of skipped bytes; 0 when the stream stayed in sync.</returns>
     internal int TakeResyncSkip()
@@ -267,7 +292,8 @@ internal sealed class SegmentBuffer
     /// </summary>
     /// <param name="context">Stream detection context for context-aware detectors.</param>
     /// <param name="pdu">The extracted PDU data on success. The memory is owned by the caller.</param>
-    /// <param name="packetIds">Ids of the packets that carried the bytes of the PDU, in stream order; empty on failure.</param>
+    /// <param name="packetIds">Ids of the packets that carried the bytes of the PDU, in stream order; empty on
+    /// failure.</param>
     /// <returns>
     /// <see langword="true"/> if a complete PDU was extracted. A complete result of length 0, longer than
     /// the PDU cap, or longer than the contiguous prefix moves the buffer to <see cref="SegmentBufferState.Error"/>
@@ -275,10 +301,14 @@ internal sealed class SegmentBuffer
     /// </returns>
     internal bool TryExtractPdu(in StreamDetectionContext context, out ReadOnlyMemory<byte> pdu, out int[] packetIds)
     {
-        // A successful resynchronization leaves the buffer at a position that may already hold a complete PDU: look again at once
-        // instead of at the next segment, otherwise the message right behind a damaged region would wait for traffic that may never
-        // come (a stream that ends there). The loop is bounded: a pass repeats only when the resynchronization discarded at least
-        // one byte, and the buffer is finite. A recursive call was rejected because a hostile stream of many implausible regions
+        // A successful resynchronization leaves the buffer at a position that may already hold a complete PDU: look
+        // again at once
+        // instead of at the next segment, otherwise the message right behind a damaged region would wait for traffic
+        // that may never
+        // come (a stream that ends there). The loop is bounded: a pass repeats only when the resynchronization
+        // discarded at least
+        // one byte, and the buffer is finite. A recursive call was rejected because a hostile stream of many
+        // implausible regions
         // would make the depth grow with the buffer.
         while (true)
         {
@@ -291,10 +321,12 @@ internal sealed class SegmentBuffer
     }
 
     /// <summary>
-    /// One extraction pass; see <see cref="TryExtractPdu"/>. <paramref name="resynchronized"/> is true when the pass discarded
+    /// One extraction pass; see <see cref="TryExtractPdu"/>. <paramref name="resynchronized"/> is true when the pass
+    /// discarded
     /// bytes to find a boundary and the buffer is synchronized again.
     /// </summary>
-    private bool _ExtractOnce(in StreamDetectionContext context, out ReadOnlyMemory<byte> pdu, out int[] packetIds, out bool resynchronized)
+    private bool _ExtractOnce(in StreamDetectionContext context, out ReadOnlyMemory<byte> pdu, out int[] packetIds,
+        out bool resynchronized)
     {
         resynchronized = false;
         pdu = default;
@@ -308,7 +340,8 @@ internal sealed class SegmentBuffer
 
         // One contiguous array: the detector sees a span, not a concatenation of arrival order.
         // Detectors that implement IStreamPduBoundaryDetector additionally receive the stream context (stream id,
-        // direction, handshake observed, closed) so they can keep per-stream state; plain detectors only see the bytes. The
+        // direction, handshake observed, closed) so they can keep per-stream state; plain detectors only see the bytes.
+        // The
         // span is valid only until the next mutating call on the sequence buffer, which is why it is not stored.
         ReadOnlySpan<byte> view = _Stream.ContiguousSpan;
         PduBoundaryResult result = _Detector is IStreamPduBoundaryDetector streamDetector
@@ -342,7 +375,8 @@ internal sealed class SegmentBuffer
                 return false;
             }
 
-            // The PDU is copied into its own array: the sequence buffer reuses and slides its storage after Consume, and
+            // The PDU is copied into its own array: the sequence buffer reuses and slides its storage after Consume,
+            // and
             // the PDU is later attached to the packet as an additional buffer that must outlive the stream state. This
             // and the packet id array are the only per-PDU allocations.
             byte[] owned = new byte[pduLength];
@@ -353,7 +387,8 @@ internal sealed class SegmentBuffer
             return true;
         }
 
-        // Invalid framing: try to find the next plausible PDU start. A resync that discarded bytes makes the caller look again at
+        // Invalid framing: try to find the next plausible PDU start. A resync that discarded bytes makes the caller
+        // look again at
         // once (see TryExtractPdu), so the message behind the skipped region is extracted by the same call. Incomplete
         // (need more bytes) falls through to false as well, and the buffer waits for more segments.
         if (result.IsInvalid)
@@ -369,21 +404,28 @@ internal sealed class SegmentBuffer
 
     /// <summary>
     /// Closes this direction because its sender sent FIN or RST. On FIN the bytes that are still buffered in order are
-    /// handed out as one last PDU (a message that ends with the connection, or one the capture cut short); on RST they are
-    /// dropped, because the peer aborted and the bytes were never a complete message. Either way the direction refuses all
+    /// handed out as one last PDU (a message that ends with the connection, or one the capture cut short); on RST they
+    /// are
+    /// dropped, because the peer aborted and the bytes were never a complete message. Either way the direction refuses
+    /// all
     /// further appends afterwards.
     /// </summary>
     /// <remarks>
-    /// Run the normal extraction loop with <see cref="StreamDetectionContext.StreamClosed"/> set before calling this, so a
-    /// message that is complete only because the stream ended is framed by its detector and not delivered here as a blob.
-    /// What remains is, by definition, incomplete. Bytes held behind a hole are dropped: their predecessors never arrived.
+    /// Run the normal extraction loop with <see cref="StreamDetectionContext.StreamClosed"/> set before calling this,
+    /// so a
+    /// message that is complete only because the stream ended is framed by its detector and not delivered here as a
+    /// blob.
+    /// What remains is, by definition, incomplete. Bytes held behind a hole are dropped: their predecessors never
+    /// arrived.
     /// </remarks>
     /// <param name="context">Stream identity, used to reset the detector.</param>
     /// <param name="discard"><see langword="true"/> on RST: drop everything, deliver nothing.</param>
-    /// <param name="tail">The remaining in-order bytes (caller-owned) when the method returns <see langword="true"/>.</param>
+    /// <param name="tail">The remaining in-order bytes (caller-owned) when the method returns
+    /// <see langword="true"/>.</param>
     /// <param name="packetIds">Ids of the packets that carried the tail, in stream order.</param>
     /// <returns><see langword="true"/> when <paramref name="tail"/> holds a PDU to dispatch.</returns>
-    internal bool Close(in StreamDetectionContext context, bool discard, out ReadOnlyMemory<byte> tail, out int[] packetIds)
+    internal bool Close(in StreamDetectionContext context, bool discard, out ReadOnlyMemory<byte> tail,
+        out int[] packetIds)
     {
         tail = default;
         packetIds = [];
@@ -402,7 +444,8 @@ internal sealed class SegmentBuffer
             }
             else if (!discard)
             {
-                // More bytes than one PDU may hold: the tail cannot be delivered. This is the PDU limit, reported like the
+                // More bytes than one PDU may hold: the tail cannot be delivered. This is the PDU limit, reported like
+                // the
                 // buffer limit, never a silent truncation.
                 TotalDiscarded += length;
                 _NotePduLimit(length);
@@ -475,7 +518,8 @@ internal sealed class SegmentBuffer
         TotalDiscarded += result.SkipBytes;
         _ResyncSkipped += result.SkipBytes;
 
-        // The skipped bytes were consumed without a completed PDU, so a detector that remembers a position into the prefix
+        // The skipped bytes were consumed without a completed PDU, so a detector that remembers a position into the
+        // prefix
         // would now point at the wrong byte: it starts over at the new front.
         ResetDetector(streamId);
         State = SegmentBufferState.Synchronized;

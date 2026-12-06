@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Random;
 
@@ -120,7 +121,8 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
     /// </summary>
     private ulong _MasterSeed;
 
-    /// <summary>Resolved base timestamp (the option, or the wall clock at Start time); published like <see cref="_MasterSeed"/>.</summary>
+    /// <summary>Resolved base timestamp (the option, or the wall clock at Start time); published like
+    /// <see cref="_MasterSeed"/>.</summary>
     private Timestamp _BaseTimestamp;
 
     /// <summary>User-friendly source name.</summary>
@@ -195,7 +197,9 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
     /// <inheritdoc/>
     public int? EstimatedFrameCount =>
         _TcpStreamLayout is not null
-            ? (_Options.FrameCount > 0 ? Math.Min(_Options.FrameCount, _TcpStreamLayout.Value.TotalFrameCount) : _TcpStreamLayout.Value.TotalFrameCount)
+            ? (_Options.FrameCount > 0
+                ? Math.Min(_Options.FrameCount, _TcpStreamLayout.Value.TotalFrameCount)
+                : _TcpStreamLayout.Value.TotalFrameCount)
             : (_Options.FrameCount > 0 ? _Options.FrameCount : null);
 
     /// <inheritdoc/>
@@ -238,7 +242,8 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
             _TcpCursors = [];
         }
 
-        // Last on purpose: the volatile write publishes the seed, timestamp, interface id and layout above to any thread
+        // Last on purpose: the volatile write publishes the seed, timestamp, interface id and layout above to any
+        // thread
         // that sees _Started set (FrameById reads them without a lock).
         _Started = true;
     }
@@ -251,7 +256,8 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
 
     /// <inheritdoc/>
     /// <exception cref="ObjectDisposedException">The source was disposed.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="Start"/> was not called, the frame id range is used up, or a
+    /// <exception cref="InvalidOperationException"><see cref="Start"/> was not called, the frame id range is used up,
+    /// or a
     /// generated frame was rejected by <c>Frame.Create</c> (a bug in a generator, never an input error).</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     public Frame? NextFrame(CancellationToken cancellationToken = default)
@@ -265,8 +271,10 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // One read of the registry: a Dispose on another thread nulls it at any time, and every helper below must see the same
-        // value or none (the same snapshot rule as FrameById). A null snapshot after the disposed check means exactly that race.
+        // One read of the registry: a Dispose on another thread nulls it at any time, and every helper below must see
+        // the same
+        // value or none (the same snapshot rule as FrameById). A null snapshot after the disposed check means exactly
+        // that race.
         FrameInterfaceRegistry? registry = _Registry;
         ObjectDisposedException.ThrowIf(registry is null, this);
 
@@ -359,7 +367,8 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
         ObjectDisposedException.ThrowIf(_Disposed != 0, this);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // One read of the registry (Dispose may null it between a check and a use): the snapshot serves the null check and
+        // One read of the registry (Dispose may null it between a check and a use): the snapshot serves the null check
+        // and
         // every frame built below.
         FrameInterfaceRegistry? registry = _Registry;
         if (!_Started || registry is null)
@@ -796,10 +805,14 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0), canId);
 
         // ── Length (byte 4): the payload byte count ──
-        // canfd_frame.len and the CAN dissector read this byte as a count of data bytes (0-64), not as the 4-bit DLC code. The
-        // generator drew a DLC code (0-15) to size the buffer, so for codes 9-15 the code (9-15) differs from the real length
-        // (12-64): storing the code made the frame contradict its own payload. The count is derived from the buffer, which
-        // the DLC code sized, so header and payload always agree. Bytes 6-7 stay zero, like the frames of the ASC and BLF
+        // canfd_frame.len and the CAN dissector read this byte as a count of data bytes (0-64), not as the 4-bit DLC
+        // code. The
+        // generator drew a DLC code (0-15) to size the buffer, so for codes 9-15 the code (9-15) differs from the real
+        // length
+        // (12-64): storing the code made the frame contradict its own payload. The count is derived from the buffer,
+        // which
+        // the DLC code sized, so header and payload always agree. Bytes 6-7 stay zero, like the frames of the ASC and
+        // BLF
         // readers (reserved bytes of canfd_frame).
         data[4] = (byte)(data.Length - _SocketCanHeaderSize);
 
@@ -903,8 +916,10 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
     /// Timestamp of frame <paramref name="index"/>: base + index × interval, saturating at <see cref="long.MaxValue"/>.
     /// </summary>
     /// <remarks>
-    /// The product cannot overflow: <see cref="RandomSourceOptions.Validate"/> bounds the interval by <c>long.MaxValue</c>
-    /// divided by the largest index the source can produce. Only the sum with the base can exceed the range (a base near
+    /// The product cannot overflow: <see cref="RandomSourceOptions.Validate"/> bounds the interval by
+    /// <c>long.MaxValue</c>
+    /// divided by the largest index the source can produce. Only the sum with the base can exceed the range (a base
+    /// near
     /// the end of it); it saturates, so a frame never gets a wrapped, negative time. Both operands of the addition are
     /// non-negative offsets from the base, so the sum wrapped exactly when it ends up below the base.
     /// </remarks>
@@ -993,7 +1008,8 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
 
     /// <summary>Builds a human-readable name from the options when no explicit name is provided.</summary>
     private static string _BuildDefaultName(RandomSourceOptions options) =>
-        Invariant($"random({options.Mode}, count={options.FrameCount}, seed={options.Seed?.ToString(CultureInfo.InvariantCulture) ?? "entropy"})");
+        Invariant(
+            $"random({options.Mode}, count={options.FrameCount}, seed={options.Seed?.ToString(CultureInfo.InvariantCulture) ?? "entropy"})");
 
     /// <summary>
     /// Validates the supplied options at construction time so invalid configurations surface

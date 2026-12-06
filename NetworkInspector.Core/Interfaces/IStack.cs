@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Interfaces;
 
@@ -131,7 +132,8 @@ public interface IStack
     /// or the ID is out of range, so callers that need to tell the two apart must check the field ID first.
     /// </summary>
     /// <param name="fieldId">The field id.</param>
-    /// <returns>The index group id, or <see cref="IndexGroupId.Invalid"/> when the field has no group or the id is out of range.</returns>
+    /// <returns>The index group id, or <see cref="IndexGroupId.Invalid"/> when the field has no group or the id is out
+    /// of range.</returns>
     IndexGroupId GetFieldIndexGroup(FieldId fieldId);
 
     #endregion
@@ -147,7 +149,8 @@ public interface IStack
     /// </para>
     /// </summary>
     /// <param name="id">The alias group id.</param>
-    /// <returns>The alias group metadata, or <see langword="null"/> when <paramref name="id"/> is out of range.</returns>
+    /// <returns>The alias group metadata, or <see langword="null"/> when <paramref name="id"/> is out of
+    /// range.</returns>
     FieldAliasGroupInfo? GetFieldAliasGroup(FieldAliasGroupId id);
 
     /// <summary>
@@ -178,7 +181,8 @@ public interface IStack
 
     /// <summary>Gets index group info by ID. Returns <c>null</c> if the ID is out of range.</summary>
     /// <param name="id">The index group id.</param>
-    /// <returns>The index group metadata, or <see langword="null"/> when <paramref name="id"/> is out of range.</returns>
+    /// <returns>The index group metadata, or <see langword="null"/> when <paramref name="id"/> is out of
+    /// range.</returns>
     IndexGroupInfo? GetIndexGroup(IndexGroupId id);
 
     /// <summary>
@@ -343,7 +347,8 @@ public interface IStack
     /// </summary>
     /// <param name="tableId">The u64-keyed dispatch table.</param>
     /// <param name="key">The key to look up.</param>
-    /// <returns>The protocols registered for the key in registration order; empty when there are none. A view into the stack's data.</returns>
+    /// <returns>The protocols registered for the key in registration order; empty when there are none. A view into the
+    /// stack's data.</returns>
     ReadOnlySpan<ProtocolId> GetProtocolsFromU64ProtocolTable(ProtocolTableId tableId, ulong key);
 
     /// <summary>
@@ -358,7 +363,8 @@ public interface IStack
     /// </summary>
     /// <param name="tableId">The string-keyed dispatch table.</param>
     /// <param name="key">The key to look up.</param>
-    /// <returns>The protocols registered for the key in registration order; empty when there are none. A view into the stack's data.</returns>
+    /// <returns>The protocols registered for the key in registration order; empty when there are none. A view into the
+    /// stack's data.</returns>
     ReadOnlySpan<ProtocolId> GetProtocolsFromStringProtocolTable(ProtocolTableId tableId, string key);
 
     /// <summary>
@@ -373,7 +379,8 @@ public interface IStack
     /// </summary>
     /// <param name="tableId">The bytes-keyed dispatch table.</param>
     /// <param name="key">The key to look up.</param>
-    /// <returns>The protocols registered for the key in registration order; empty when there are none. A view into the stack's data.</returns>
+    /// <returns>The protocols registered for the key in registration order; empty when there are none. A view into the
+    /// stack's data.</returns>
     ReadOnlySpan<ProtocolId> GetProtocolsFromBytesProtocolTable(ProtocolTableId tableId, BytesKey key);
 
     /// <summary>
@@ -388,7 +395,8 @@ public interface IStack
     /// </summary>
     /// <param name="tableId">The bool-keyed dispatch table.</param>
     /// <param name="key">The key to look up.</param>
-    /// <returns>The protocols registered for the key in registration order; empty when there are none. A view into the stack's data.</returns>
+    /// <returns>The protocols registered for the key in registration order; empty when there are none. A view into the
+    /// stack's data.</returns>
     ReadOnlySpan<ProtocolId> GetProtocolsFromBoolProtocolTable(ProtocolTableId tableId, bool key);
 
     /// <summary>
@@ -401,7 +409,8 @@ public interface IStack
     /// </para>
     /// </summary>
     /// <param name="tableId">The Any-keyed dispatch table.</param>
-    /// <returns>The protocols registered in the table in registration order; empty when there are none. A view into the stack's data.</returns>
+    /// <returns>The protocols registered in the table in registration order; empty when there are none. A view into the
+    /// stack's data.</returns>
     ReadOnlySpan<ProtocolId> GetProtocolsFromAnyProtocolTable(ProtocolTableId tableId);
 
     /// <summary>
@@ -416,7 +425,8 @@ public interface IStack
     /// <param name="tableId">The heuristic table; an unknown id finds nothing.</param>
     /// <param name="data">The bytes to test.</param>
     /// <param name="protocolId">The matching protocol on success; <see cref="ProtocolId.Invalid"/> otherwise.</param>
-    /// <returns><see langword="true"/> when a parser matched; <see langword="false"/> when the table does not exist or nothing matched.</returns>
+    /// <returns><see langword="true"/> when a parser matched; <see langword="false"/> when the table does not exist or
+    /// nothing matched.</returns>
     bool TryMatchHeuristic(HeuristicProtocolTableId tableId, ReadOnlyMemory<byte> data, out ProtocolId protocolId);
 
     /// <summary>
@@ -430,7 +440,8 @@ public interface IStack
     /// </para>
     /// </summary>
     /// <param name="id">The protocol id.</param>
-    /// <returns>The delegate, or <see langword="null"/> when the id is invalid or the protocol has no parse delegate.</returns>
+    /// <returns>The delegate, or <see langword="null"/> when the id is invalid or the protocol has no parse
+    /// delegate.</returns>
     ParseDelegate? ResolveParseDelegate(ProtocolId id);
 
     #endregion
@@ -496,7 +507,8 @@ public interface IStack
     /// </para>
     /// </summary>
     /// <param name="tableId">The Any-keyed dispatch table.</param>
-    /// <returns>The protocol ids in registration order, or <see langword="null"/> when the table does not exist or is not Any-keyed.</returns>
+    /// <returns>The protocol ids in registration order, or <see langword="null"/> when the table does not exist or is
+    /// not Any-keyed.</returns>
     ReadOnlyMemory<ProtocolId>? GetAnyTableProtocolIds(ProtocolTableId tableId);
 
     #endregion

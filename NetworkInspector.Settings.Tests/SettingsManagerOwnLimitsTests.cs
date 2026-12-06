@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Settings.Tests;
 
 /// <summary>
-/// The limits of the settings library as settings of its own manager (<see cref="SettingsManager.RegisterOwnLimits"/>), the
+/// The limits of the settings library as settings of its own manager (<see cref="SettingsManager.RegisterOwnLimits"/>),
+/// the
 /// live holders the loader enforces through, and the loader limits at the limit, above it, off, and at the default.
 /// </summary>
 internal sealed class SettingsManagerOwnLimitsTests
@@ -25,7 +27,8 @@ internal sealed class SettingsManagerOwnLimitsTests
         folder.Write("settings.json", """{"settings.maxGroupFiles":1}""");
         const string unread = """{"app.enabled":true,"another.key":"keep"}""";
         folder.Write("features.json", unread);
-        await Assert.That(manager.Load().Any(static warning => warning.Kind == SettingsLoadWarningKind.TooManyGroupFiles)).IsTrue();
+        await Assert.That(manager.Load().Any(static warning => warning.Kind == SettingsLoadWarningKind
+            .TooManyGroupFiles)).IsTrue();
         await Assert.That(manager.Save).Throws<PersistenceSettingsException>().WithMessageContaining("settings.maxGroupFiles");
         await Assert.That(File.ReadAllText(folder.Combine("features.json"))).IsEqualTo(unread);
         manager.SaveChanged(["app.enabled"]);
@@ -98,8 +101,10 @@ internal sealed class SettingsManagerOwnLimitsTests
                 return false;
             }
         }
-        Task<bool> own = Task.Run(() => TryRegister(() => manager.RegisterOwnLimits(new SettingsLimitValues { MaxGroupFiles = LimitValue.Of(7) })));
-        Task<bool> last = Task.Run(() => TryRegister(() => new SettingsRegistrar(manager).RegisterLimit(SettingsLimits.MaxTextLength)));
+        Task<bool> own = Task.Run(() => TryRegister(() => manager.RegisterOwnLimits(
+            new SettingsLimitValues { MaxGroupFiles = LimitValue.Of(7) })));
+        Task<bool> last = Task.Run(() => TryRegister(() => new SettingsRegistrar(manager).RegisterLimit(SettingsLimits
+            .MaxTextLength)));
         await Task.WhenAll(own, last);
         bool wonBatch = await own;
         await Assert.That(await last).IsEqualTo(!wonBatch);
@@ -285,7 +290,8 @@ internal sealed class SettingsManagerOwnLimitsTests
         manager.ApplyChanges();
         Setting target = Setting.StringArray("t.tags", "Tags", "t", []);
 
-        bool parsed = SettingValueText.TryParse(target, "a,b,c", manager.Limits.MaxTextLength, out _, out SettingProblem? problem);
+        bool parsed = SettingValueText.TryParse(target, "a,b,c", manager.Limits.MaxTextLength, out _,
+            out SettingProblem? problem);
 
         await Assert.That(parsed).IsFalse();
         await Assert.That(problem!.Kind).IsEqualTo(SettingProblemKind.TextTooLong);
@@ -410,7 +416,8 @@ internal sealed class SettingsManagerOwnLimitsTests
         using SettingsTempFolder folder = new();
         string json = "{\"test.flag\":true}";
         folder.Write("default.json", json + new string(' ', 1024 - json.Length));
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxFileSize = LimitValue.Of(1024) });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxFileSize =
+            LimitValue.Of(1024) });
         manager.RegisterSetting(Setting.Bool("test.flag", "Flag", string.Empty, false));
 
         IReadOnlyList<SettingsLoadWarning> warnings = manager.Load();
@@ -425,7 +432,8 @@ internal sealed class SettingsManagerOwnLimitsTests
         using SettingsTempFolder folder = new();
         string json = "{\"test.flag\":true}";
         folder.Write("default.json", json + new string(' ', 1025 - json.Length));
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxFileSize = LimitValue.Of(1024) });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxFileSize =
+            LimitValue.Of(1024) });
         manager.RegisterSetting(Setting.Bool("test.flag", "Flag", string.Empty, false));
 
         IReadOnlyList<SettingsLoadWarning> warnings = manager.Load();
@@ -439,7 +447,8 @@ internal sealed class SettingsManagerOwnLimitsTests
     {
         using SettingsTempFolder folder = new();
         folder.Write("default.json", _NestedJsonObject(4));
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(4) });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth =
+            LimitValue.Of(4) });
 
         await Assert.That(manager.Load()).IsEmpty();
     }
@@ -463,7 +472,8 @@ internal sealed class SettingsManagerOwnLimitsTests
     {
         using SettingsTempFolder folder = new();
         folder.Write("default.json", _NestedJsonObject(300));
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth = LimitValue.Off });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth =
+            LimitValue.Off });
 
         await Assert.That(manager.Load()).IsEmpty();
     }
@@ -511,7 +521,8 @@ internal sealed class SettingsManagerOwnLimitsTests
     {
         using SettingsTempFolder folder = new();
         _WriteGroupFiles(folder, 3);
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxGroupFiles = LimitValue.Of(3) });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxGroupFiles =
+            LimitValue.Of(3) });
 
         IReadOnlyList<SettingsLoadWarning> warnings = manager.Load();
 
@@ -524,7 +535,8 @@ internal sealed class SettingsManagerOwnLimitsTests
     {
         using SettingsTempFolder folder = new();
         _WriteGroupFiles(folder, 4);
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxGroupFiles = LimitValue.Of(3) });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxGroupFiles =
+            LimitValue.Of(3) });
 
         IReadOnlyList<SettingsLoadWarning> warnings = manager.Load();
 
@@ -539,7 +551,8 @@ internal sealed class SettingsManagerOwnLimitsTests
     {
         using SettingsTempFolder folder = new();
         _WriteGroupFiles(folder, 12);
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxGroupFiles = LimitValue.Off });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxGroupFiles =
+            LimitValue.Off });
 
         await Assert.That(manager.Load()).IsEmpty();
         await Assert.That(manager.OrphanedEntryCount).IsEqualTo(12);
@@ -562,7 +575,8 @@ internal sealed class SettingsManagerOwnLimitsTests
             writer.Save();
         }
 
-        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxGroupFiles = LimitValue.Of(1) });
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxGroupFiles =
+            LimitValue.Of(1) });
         manager.Load();
         manager.Save();
 
@@ -695,7 +709,8 @@ internal sealed class SettingsManagerOwnLimitsTests
         return builder.ToString();
     }
 
-    /// <summary>Writes <paramref name="count"/> group files <c>g0.json</c>, <c>g1.json</c>, … with one key each.</summary>
+    /// <summary>Writes <paramref name="count"/> group files <c>g0.json</c>, <c>g1.json</c>, … with one key
+    /// each.</summary>
     /// <param name="folder">The folder to write into.</param>
     /// <param name="count">The number of files.</param>
     private static void _WriteGroupFiles(SettingsTempFolder folder, int count)

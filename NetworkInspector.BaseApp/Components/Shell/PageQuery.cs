@@ -1,17 +1,24 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Components.Shell;
 
-/// <summary>The query of a deep link (<c>/counter?instance=2</c>) ↔ the parameters JSON of a page (<c>{"instance":2}</c>).</summary>
-/// <remarks>Thread-safe: the property lists are built once per type and cached in a concurrent dictionary, so a navigation does no
-/// reflection after the first. The query is untrusted browser input: every key must name a public property of the page's
-/// parameters type, and every value must parse as that property's type; the JSON then still passes the strict reading of
+/// <summary>The query of a deep link (<c>/counter?instance=2</c>) ↔ the parameters JSON of a page
+/// (<c>{"instance":2}</c>).</summary>
+/// <remarks>Thread-safe: the property lists are built once per type and cached in a concurrent dictionary, so a
+/// navigation does no
+/// reflection after the first. The query is untrusted browser input: every key must name a public property of the
+/// page's
+/// parameters type, and every value must parse as that property's type; the JSON then still passes the strict reading
+/// of
 /// <c>ui.navigate</c>.</remarks>
 internal static class PageQuery
 {
     /// <summary>
-    /// The longest query a deep link may carry; longer ones are refused. PRESENT: a deep link is a short address a person shares,
-    /// and the parameter types of pages hold a few scalar properties; Kestrel bounds the request line before this, and the strict
+    /// The longest query a deep link may carry; longer ones are refused. PRESENT: a deep link is a short address a
+    /// person shares,
+    /// and the parameter types of pages hold a few scalar properties; Kestrel bounds the request line before this, and
+    /// the strict
     /// reading of <c>ui.navigate</c> checks every value. Not a limit: no host or data makes a longer link useful.
     /// </summary>
     private const int _MaxQuery = 2048;
@@ -26,7 +33,8 @@ internal static class PageQuery
     /// <param name="json">The JSON object, or null when the query is empty.</param>
     /// <param name="problem"><c>Page {id}: query parameter {key} is not valid.</c></param>
     /// <returns><see langword="false"/> when a key is unknown or a value does not parse.</returns>
-    internal static bool TryToJson(string pageId, Type? parametersType, string? query, out string? json, [NotNullWhen(false)] out string? problem)
+    internal static bool TryToJson(string pageId, Type? parametersType, string? query, out string? json, [NotNullWhen(
+        false)] out string? problem)
     {
         json = null;
         problem = null;
@@ -51,7 +59,8 @@ internal static class PageQuery
             string value = equals < 0
                 ? string.Empty
                 : Uri.UnescapeDataString(pair[(equals + 1)..].Replace('+', ' '));
-            if (!properties.TryGetValue(key, out Type? type) || result.ContainsKey(key) || _ToNode(type, value) is not { } node)
+            if (!properties.TryGetValue(key, out Type? type) || result.ContainsKey(key) || _ToNode(type,
+                value) is not { } node)
             {
                 problem = Invariant($"Page {pageId}: query parameter {WebMessages.Clip(key)} is not valid.");
                 return false;
@@ -96,7 +105,9 @@ internal static class PageQuery
                 continue;
             }
 
-            _ = query.Append(query.Length == 0 ? '?' : '&').Append(Uri.EscapeDataString(property.Name)).Append('=').Append(Uri.EscapeDataString(value));
+            _ = query.Append(query.Length == 0
+                ? '?'
+                : '&').Append(Uri.EscapeDataString(property.Name)).Append('=').Append(Uri.EscapeDataString(value));
         }
 
         return query.ToString();
@@ -151,8 +162,10 @@ internal static class PageQuery
     /// <summary>Reads the public properties of a parameters type by their camel-case JSON name.</summary>
     /// <param name="type">The type.</param>
     /// <returns>The property types, nullable unwrapped.</returns>
-    private static FrozenDictionary<string, Type> _Read(Type type) => type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+    private static FrozenDictionary<string, Type> _Read(Type type) => type.GetProperties(BindingFlags.Public
+        | BindingFlags.Instance)
         .Where(static property => property.CanRead && property.GetIndexParameters().Length == 0)
         .ToFrozenDictionary(static property => JsonNamingPolicy.CamelCase.ConvertName(property.Name),
-            static property => Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType, StringComparer.Ordinal);
+            static property => Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType,
+                StringComparer.Ordinal);
 }

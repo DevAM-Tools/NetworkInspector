@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters;
 
 /// <summary>
-/// A target with one entry, <see cref="ExportEntryName.Main"/>, written to a stream the caller supplies. A non-owning target
-/// hands out a <see cref="NonClosingStream"/>, so the exporter's dispose of its entry leaves the caller's stream open; an owning
+/// A target with one entry, <see cref="ExportEntryName.Main"/>, written to a stream the caller supplies. A non-owning
+/// target
+/// hands out a <see cref="NonClosingStream"/>, so the exporter's dispose of its entry leaves the caller's stream open;
+/// an owning
 /// target (stdout) hands out the stream itself, which the exporter closes.
 /// <para>
-/// <b>Thread safety:</b> thread-safe like <see cref="FileExportTarget"/>; the stream itself is used by one exporter at a time.
+/// <b>Thread safety:</b> thread-safe like <see cref="FileExportTarget"/>; the stream itself is used by one exporter at
+/// a time.
 /// </para>
 /// </summary>
 /// <seealso cref="IExportTarget"/>
@@ -46,7 +50,8 @@ public sealed class StreamExportTarget : IExportTarget
     /// <returns>A target whose entry closes standard output when the exporter finishes.</returns>
     public static StreamExportTarget Stdout() => new(Console.OpenStandardOutput(), ownsStream: true);
 
-    /// <summary>Whether this target owns and closes its underlying stream on disposal (for example standard output).</summary>
+    /// <summary>Whether this target owns and closes its underlying stream on disposal (for example standard
+    /// output).</summary>
     internal bool OwnsStream => _OwnsStream;
 
     #endregion
@@ -55,7 +60,8 @@ public sealed class StreamExportTarget : IExportTarget
 
     /// <summary>Hands out the stream on the first call; every later call, and every named entry, is refused.</summary>
     /// <param name="name">Must be <see cref="ExportEntryName.Main"/>.</param>
-    /// <param name="stream">The caller's stream, or a <see cref="NonClosingStream"/> over it when the target does not own it.</param>
+    /// <param name="stream">The caller's stream, or a <see cref="NonClosingStream"/> over it when the target does not
+    /// own it.</param>
     /// <param name="failure">The reason on failure: a named entry or a second open.</param>
     /// <returns><see langword="true"/> when <paramref name="stream"/> is set.</returns>
     public bool TryOpenWrite(ExportEntryName name, [NotNullWhen(true)] out Stream? stream, out string failure)

@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -30,7 +31,8 @@ internal static class PcapInterfacePropertyKeys
     /// </summary>
     internal const string Filter = "if.filter";
 
-    /// <summary>Operating system of the machine where the interface resides (value type: <see cref="string"/>).</summary>
+    /// <summary>Operating system of the machine where the interface resides (value type:
+    /// <see cref="string"/>).</summary>
     internal const string Os = "if.os";
 
     /// <summary>Hardware description of the interface (value type: <see cref="string"/>).</summary>

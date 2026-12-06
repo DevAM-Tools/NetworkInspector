@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using SomeIpLimits = NetworkInspector.Protocols.SomeIp.SomeIpLimits;
 
@@ -89,7 +90,8 @@ internal sealed class SomeIpConfigLoaderTests
         await Assert.That(memberKinds.Count).IsEqualTo(4);
         await Assert.That(categories.Count).IsEqualTo(7);
         await Assert.That(methods.Any(static m => m.In.Tlv is not null || m.Out.Tlv is not null)).IsTrue();
-        await Assert.That(methods.Any(static m => m.In.Sequential is not null || m.Out.Sequential is not null)).IsTrue();
+        await Assert.That(methods.Any(static m => m.In.Sequential is not null || m.Out.Sequential is not null))
+            .IsTrue();
         await Assert.That(configs.Any(static c => c.Clients is { Count: > 0 })).IsTrue();
     }
 
@@ -357,7 +359,8 @@ internal sealed class SomeIpConfigLoaderTests
     {
         await Assert.That(LimitCatalog.Check(SomeIpLimits.All).Count).IsEqualTo(0);
         await Assert.That(SomeIpLimits.MigratedLimits.Count).IsEqualTo(11);
-        // The shared LimitDefinition validates all seven texts on construction. Retain the expected TCP range and default.
+        // The shared LimitDefinition validates all seven texts on construction. Retain the expected TCP range and
+        // default.
         await Assert.That(SomeIpLimits.TcpMaxMessageSize.Minimum).IsEqualTo(1024L);
         await Assert.That(SomeIpLimits.TcpMaxMessageSize.Default).IsEqualTo(16L << 20);
         await Assert.That(SomeIpLimits.TcpMaxMessageSize.Maximum).IsEqualTo(1L << 30);

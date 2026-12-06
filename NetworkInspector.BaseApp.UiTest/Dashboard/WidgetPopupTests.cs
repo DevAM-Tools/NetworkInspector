@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 using CoreComposition = NetworkInspector.BaseApp.Core.CoreComposition;
 using PopupAnswer = NetworkInspector.BaseApp.Core.Ui.PopupAnswer;
@@ -12,10 +13,14 @@ namespace NetworkInspector.BaseApp.UiTest.Dashboard;
 /// <param name="Widget">The widget id as decimal text, or null for a page popup or a gate.</param>
 internal sealed record ListedWidgetPopup(long Id, string Type, string? Widget);
 
-/// <summary>Widget popups: a popup that covers one widget only, its life across detach and return, and its end with the widget.</summary>
-/// <remarks>The sample's counter widget opens its rename widget popup (<c>sample.widgetRename</c>) from its header control. While the
-/// popup covers a frame from header to status line, the frame's own controls (detach, close) are covered too, so the journeys detach
-/// and close a covered widget by command and return it through the dashboard placeholder, which is not covered.</remarks>
+/// <summary>Widget popups: a popup that covers one widget only, its life across detach and return, and its end with the
+/// widget.</summary>
+/// <remarks>The sample's counter widget opens its rename widget popup (<c>sample.widgetRename</c>) from its header
+/// control. While the
+/// popup covers a frame from header to status line, the frame's own controls (detach, close) are covered too, so the
+/// journeys detach
+/// and close a covered widget by command and return it through the dashboard placeholder, which is not
+/// covered.</remarks>
 [Category("Slow")] // Slow by design: a browser, sometimes with two windows, and an in-process sample.
 public sealed class WidgetPopupTests : JourneyTest
 {
@@ -30,7 +35,8 @@ public sealed class WidgetPopupTests : JourneyTest
     private static async Task<(UiSample Sample, CoreComposition Core)> _StartAsync(params string[] arguments)
     {
         TaskCompletionSource<CoreComposition> composed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        UiSample sample = await UiSample.StartAsync(builder => builder.Core.Composed += composition => composed.TrySetResult(composition), arguments);
+        UiSample sample = await UiSample.StartAsync(builder => builder.Core.Composed += composition => composed
+            .TrySetResult(composition), arguments);
         await sample.AcceptLicensesAsync();
         return (sample, await composed.Task.WaitAsync(TimeSpan.FromSeconds(30)));
     }
@@ -40,8 +46,10 @@ public sealed class WidgetPopupTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Popup(ILocator frame) => frame.Locator(".ni-widget-popups");
 
-    /// <summary>True once two polls in a row read the same boxes of a widget popup layer and its card (left edge and width of
-    /// each): the layout settled. Polled on an interval, since animation frames do not run in a background tab.</summary>
+    /// <summary>True once two polls in a row read the same boxes of a widget popup layer and its card (left edge and
+    /// width of
+    /// each): the layout settled. Polled on an interval, since animation frames do not run in a background
+    /// tab.</summary>
     private const string _BoxesSettled = """
         (layer) => {
           const frame = document.querySelector(layer);
@@ -58,7 +66,8 @@ public sealed class WidgetPopupTests : JourneyTest
         }
         """;
 
-    /// <summary>The open popups as <c>ui.state</c> lists them (part <c>ui.popups</c>), bottom first, with their widget.</summary>
+    /// <summary>The open popups as <c>ui.state</c> lists them (part <c>ui.popups</c>), bottom first, with their
+    /// widget.</summary>
     /// <param name="sample">The sample.</param>
     /// <returns>The popups.</returns>
     internal static async Task<IReadOnlyList<ListedWidgetPopup>> PopupsAsync(ISampleRun sample)
@@ -73,13 +82,15 @@ public sealed class WidgetPopupTests : JourneyTest
             string? widget = entry.TryGetProperty("widgetId", out JsonElement value) && value.ValueKind == JsonValueKind.String
                 ? value.GetString()
                 : null;
-            popups.Add(new ListedWidgetPopup(number, entry.GetProperty("typeId").GetString()!, widget)); // ui.state always names the type.
+            popups.Add(new ListedWidgetPopup(number, entry.GetProperty("typeId").GetString()!,
+                widget)); // ui.state always names the type.
         }
 
         return popups;
     }
 
-    /// <summary>What lies at the center of an element: <c>popup</c> when it is inside a widget popup layer, else the tag and classes
+    /// <summary>What lies at the center of an element: <c>popup</c> when it is inside a widget popup layer, else the
+    /// tag and classes
     /// of the element hit.</summary>
     /// <param name="element">The element.</param>
     /// <returns>The hit.</returns>
@@ -139,7 +150,8 @@ public sealed class WidgetPopupTests : JourneyTest
         await Assert.That(left).IsEqualTo(0);
     }
 
-    /// <summary>On a phone the one shown widget is narrower than 30rem: its popup's card fills the frame and nothing scrolls sideways;
+    /// <summary>On a phone the one shown widget is narrower than 30rem: its popup's card fills the frame and nothing
+    /// scrolls sideways;
     /// on a wide frame the card is centered and at most 30rem wide.</summary>
     [Test]
     public async Task TheCardFillsANarrowFrameAndIsCenteredInAWideOne()
@@ -171,8 +183,10 @@ public sealed class WidgetPopupTests : JourneyTest
         await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.A);
         await Assertions.Expect(card).ToBeVisibleAsync();
 
-        // The phone view showed A alone already, so the columns check passes before the dashboard left the phone layout: wait for
-        // the wide layout, then until two reads of the card's and the frame's boxes match (the frame widens over a few layouts).
+        // The phone view showed A alone already, so the columns check passes before the dashboard left the phone
+        // layout: wait for
+        // the wide layout, then until two reads of the card's and the frame's boxes match (the frame widens over a few
+        // layouts).
         await Assertions.Expect(Page.Locator(".ni-dash")).ToHaveAttributeAsync("data-phone", "false");
         _ = await Page.WaitForFunctionAsync(_BoxesSettled, Invariant($".ni-widget[data-widget-id='{DashboardJourneys.A}'] .ni-widget-popups"),
             new() { Timeout = 15_000, PollingInterval = 100 });
@@ -184,7 +198,8 @@ public sealed class WidgetPopupTests : JourneyTest
         await Assert.That(Math.Abs(narrowCard.Height - narrowFrame.Height)).IsLessThanOrEqualTo(1);
         await Assert.That(sideways).IsFalse();
         await Assert.That((double)wideCard.Width).IsLessThanOrEqualTo((30 * rem) + 1);
-        await Assert.That(Math.Abs((wideCard.X - wideFrame.X) - (wideFrame.X + wideFrame.Width - (wideCard.X + wideCard.Width)))).IsLessThanOrEqualTo(1);
+        await Assert.That(Math.Abs((wideCard.X - wideFrame.X) - (wideFrame.X + wideFrame.Width - (wideCard.X + wideCard
+            .Width)))).IsLessThanOrEqualTo(1);
     }
 
     #endregion
@@ -206,7 +221,8 @@ public sealed class WidgetPopupTests : JourneyTest
         long id = (await PopupsAsync(sample)).Single(static popup => popup.Widget == "1").Id;
         Task<PopupAnswer> opener = core.Popups.WaitAsync(new PopupId(id), CancellationToken.None);
 
-        // Detach (the frame's header is covered, so by command) and Show window: the window shows the popup, the placeholder none.
+        // Detach (the frame's header is covered, so by command) and Show window: the window shows the popup, the
+        // placeholder none.
         _ = await Shells.RunAsync(sample, "widget.detach", "{\"widget\":1}");
         IPage window = await Context.RunAndWaitForPageAsync(() => a.Locator("[data-test=widget-show-window]").ClickAsync());
         await window.Locator(".ni-detached[data-interactive='true']").WaitForAsync();
@@ -297,7 +313,8 @@ public sealed class WidgetPopupTests : JourneyTest
         await a.Locator("[data-test=widget-close]").ClickAsync();
         await _Popup(a).Locator("[data-test=confirm-ok]").ClickAsync();
         await DashboardJourneys.ExpectColumnsAsync(Page, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D);
-        await DashboardJourneys.ExpectColumnsAsync(other, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys.D);
+        await DashboardJourneys.ExpectColumnsAsync(other, DashboardJourneys.B, DashboardJourneys.C, DashboardJourneys
+            .D);
 
         // With the question turned off, close removes counter B at once.
         await sample.SetSettingAsync("widgets.confirmClose", "false");
@@ -325,7 +342,8 @@ public sealed class WidgetPopupTests : JourneyTest
 
     #region Refusal
 
-    /// <summary>The sample's rename widget popup refuses an empty name and stays open; the widget keeps its name.</summary>
+    /// <summary>The sample's rename widget popup refuses an empty name and stays open; the widget keeps its
+    /// name.</summary>
     [Test]
     public async Task AnEmptyNameIsRefusedAndThePopupStays()
     {
@@ -348,7 +366,8 @@ public sealed class WidgetPopupTests : JourneyTest
         await Assertions.Expect(a.Locator("[data-test=counter-widget-name]")).ToHaveTextAsync("Counter");
     }
 
-    /// <summary>A refused open (here the popup limit) shows its sentence as a toast, opens nothing, and leaves the widget usable.</summary>
+    /// <summary>A refused open (here the popup limit) shows its sentence as a toast, opens nothing, and leaves the
+    /// widget usable.</summary>
     [Test]
     public async Task ARefusedOpenIsAToastAndTheWidgetStaysUsable()
     {

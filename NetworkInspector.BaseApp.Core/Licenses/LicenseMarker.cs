@@ -1,15 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.Licenses;
 
 /// <summary>
 /// The acceptance marker of one license hash: <c>{settings}/licenses/accepted-{hash}.txt</c> holding exactly
-/// <c>sha256 {hash}\n</c>. Stateless; thread-safe; safe across processes (write to a temp file, then move without overwrite).
+/// <c>sha256 {hash}\n</c>. Stateless; thread-safe; safe across processes (write to a temp file, then move without
+/// overwrite).
 /// </summary>
-/// <remarks>Security: the marker folder is under the user's settings folder; the name is built from a validated 64-hex hash only.
-/// Threat: path injection by a crafted hash. Mitigation: <see cref="IsHash"/> before <see cref="PathOf"/> at every caller.
+/// <remarks>Security: the marker folder is under the user's settings folder; the name is built from a validated 64-hex
+/// hash only.
+/// Threat: path injection by a crafted hash. Mitigation: <see cref="IsHash"/> before <see cref="PathOf"/> at every
+/// caller.
 /// Residual risk: none.
-/// <para>Sync: the hash format is the one of <see cref="LicenseHash.Compute"/> (64 lower-case hexadecimal characters).</para></remarks>
+/// <para>
+/// Sync: the hash format is the one of <see cref="LicenseHash.Compute"/> (64 lower-case hexadecimal characters).
+/// </para>
+/// </remarks>
 internal static class LicenseMarker
 {
     /// <summary>The folder name below the settings folder.</summary>
@@ -57,12 +64,14 @@ internal static class LicenseMarker
         return Path.Combine(settingsFolder, Folder, Invariant($"accepted-{hash}.txt"));
     }
 
-    /// <summary>Whether the marker of <paramref name="hash"/> exists and holds exactly <c>sha256 {hash}\n</c>.</summary>
+    /// <summary>Whether the marker of <paramref name="hash"/> exists and holds exactly
+    /// <c>sha256 {hash}\n</c>.</summary>
     /// <param name="settingsFolder">The settings folder.</param>
     /// <param name="hash">A hash checked with <see cref="IsHash"/>.</param>
     /// <param name="damaged">True when a file exists with other content (the caller reports one Warning).</param>
     /// <returns><see langword="true"/> when the marker is valid.</returns>
-    /// <remarks>Reads at most 128 bytes into a stack buffer. Never throws: an I/O error counts as "no marker".</remarks>
+    /// <remarks>Reads at most 128 bytes into a stack buffer. Never throws: an I/O error counts as "no
+    /// marker".</remarks>
     internal static bool IsValid(string settingsFolder, string hash, out bool damaged)
     {
         damaged = false;
@@ -85,8 +94,10 @@ internal static class LicenseMarker
         return valid;
     }
 
-    /// <summary>Writes the marker: create the folder, write a temp file, flush to disk, then move it without overwrite. An existing
-    /// valid marker is success (another process accepted at the same moment); an existing damaged marker is replaced. The temp file
+    /// <summary>Writes the marker: create the folder, write a temp file, flush to disk, then move it without overwrite.
+    /// An existing
+    /// valid marker is success (another process accepted at the same moment); an existing damaged marker is replaced.
+    /// The temp file
     /// is deleted in <c>finally</c>. Other files of the folder are never touched.</summary>
     /// <param name="settingsFolder">The settings folder.</param>
     /// <param name="hash">A hash checked with <see cref="IsHash"/>.</param>
@@ -112,7 +123,8 @@ internal static class LicenseMarker
             }
             catch (IOException) when (File.Exists(path))
             {
-                // Another process wrote it first, or a damaged file is in the way: a valid one is success, a damaged one is replaced.
+                // Another process wrote it first, or a damaged file is in the way: a valid one is success, a damaged
+                // one is replaced.
                 if (!IsValid(settingsFolder, hash, out _))
                 {
                     File.Move(temp, path, overwrite: true);
@@ -138,7 +150,8 @@ internal static class LicenseMarker
     /// <returns><c>sha256 {hash}\n</c> as UTF-8.</returns>
     private static byte[] _Content(string hash) => Encoding.ASCII.GetBytes(Invariant($"sha256 {hash}\n"));
 
-    /// <summary>Deletes a temp file when it is still there; a failure leaves it (it never counts as a marker).</summary>
+    /// <summary>Deletes a temp file when it is still there; a failure leaves it (it never counts as a
+    /// marker).</summary>
     /// <param name="path">The temp file.</param>
     private static void _DeleteQuietly(string path)
     {

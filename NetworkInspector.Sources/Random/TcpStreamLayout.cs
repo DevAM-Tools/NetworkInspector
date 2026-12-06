@@ -1,4 +1,5 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Random;
 
@@ -58,7 +59,8 @@ internal readonly record struct TcpStreamLayout
     /// <summary>
     /// Creates a layout from the given TCP stream options.
     /// </summary>
-    /// <param name="options">Options that passed <see cref="TcpStreamOptions.Validate"/> (not re-validated here).</param>
+    /// <param name="options">Options that passed <see cref="TcpStreamOptions.Validate"/> (not re-validated
+    /// here).</param>
     internal TcpStreamLayout(TcpStreamOptions options)
     {
         // A handshake is always 3 frames (SYN, SYN-ACK, ACK) and a teardown 4 (FIN-ACK, ACK, FIN-ACK, ACK: the

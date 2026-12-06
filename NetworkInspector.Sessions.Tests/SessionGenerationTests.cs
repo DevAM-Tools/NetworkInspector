@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests;
 
@@ -15,16 +16,19 @@ internal sealed class SessionGenerationTests
     /// <summary>Upper bound of every wait on a gate or a thread; far above any healthy run.</summary>
     private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>The generations the parking listener sees: the restart it parked in, then the two merged ones.</summary>
+    /// <summary>The generations the parking listener sees: the restart it parked in, then the two merged
+    /// ones.</summary>
     private static readonly int[] _ExpectedOneThree = [1, 3];
 
-    /// <summary>Starts <paramref name="work"/> on its own thread so a gate inside it cannot starve the thread pool.</summary>
+    /// <summary>Starts <paramref name="work"/> on its own thread so a gate inside it cannot starve the thread
+    /// pool.</summary>
     private static Task<T> _OnDedicatedThread<T>(Func<T> work) =>
         Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     /// <summary>
     /// Listener that parks its first <see cref="OnStackChanged"/> on a gate and records the generation of every stack
-    /// change together with the stack of every packet window it reads. Thread-safety: the lists are guarded by a lock; the
+    /// change together with the stack of every packet window it reads. Thread-safety: the lists are guarded by a lock;
+    /// the
     /// gates are events.
     /// </summary>
     private sealed class ParkingListener : ISessionListener, IDisposable
@@ -71,7 +75,8 @@ internal sealed class SessionGenerationTests
             bool allCurrent = read == buffer.Length;
             for (int i = 0; i < read; i++)
             {
-                allCurrent &= buffer[i] is not null && ReferenceEquals(buffer[i]!.Stack, current); // Non-null: checked first.
+                allCurrent &= buffer[i] is not null && ReferenceEquals(buffer[i]!.Stack,
+                    current); // Non-null: checked first.
             }
 
             lock (_Gate)
@@ -134,7 +139,8 @@ internal sealed class SessionGenerationTests
     {
         using RestartRig rig = new(frameCount: 10);
 
-        // The first restart makes the session own the stack, the second retires it: with no reader inside, it is disposed at once.
+        // The first restart makes the session own the stack, the second retires it: with no reader inside, it is
+        // disposed at once.
         _ = rig.RestartOntoStandard();
         StackView before = rig.Session.CurrentStack;
         _ = rig.RestartOntoStandard();
@@ -227,21 +233,24 @@ internal sealed class SessionGenerationTests
         _ = rig.Session.TryAddListener(listener, out _, out _);
         WaitHelper.WaitUntil(() => listener.WindowsOnCurrentStack.Length == 1);
 
-        // The first restart wakes the listener, which parks inside OnStackChanged with generation 1. The next two restarts
+        // The first restart wakes the listener, which parks inside OnStackChanged with generation 1. The next two
+        // restarts
         // run while it is parked, so their wake-ups merge into one flag word.
         _ = rig.RestartOntoStandard();
         await Assert.That(listener.Entered.Wait(_Timeout)).IsTrue();
         _ = rig.RestartOntoStandard();
         _ = rig.RestartOntoStandard();
         listener.Release.Set();
-        WaitHelper.WaitUntil(() => listener.StackChangedGenerations.Length == 2 && listener.WindowsOnCurrentStack.Length == 3);
+        WaitHelper.WaitUntil(() => listener.StackChangedGenerations.Length == 2 && listener.WindowsOnCurrentStack.Length
+            == 3);
 
         await Assert.That(listener.StackChangedGenerations).IsEquivalentTo(_ExpectedOneThree);
         await Assert.That(listener.WindowsOnCurrentStack.Skip(1).All(static onCurrent => onCurrent)).IsTrue();
     }
 
     /// <summary>
-    /// Records, at the start of <see cref="OnStackChanged"/>, the generation, the queries flag and the packet count, and
+    /// Records, at the start of <see cref="OnStackChanged"/>, the generation, the queries flag and the packet count,
+    /// and
     /// reads with the listener's own filter there; at <see cref="OnNewPackets"/> it checks the stack of every packet.
     /// </summary>
     private sealed class OrderListener : ISessionListener
@@ -262,7 +271,8 @@ internal sealed class SessionGenerationTests
 
         public void OnStackChanged(ISessionReader session)
         {
-            // The first call (generation 0 never raises StackChanged) is the one of the restart. The matching read must use
+            // The first call (generation 0 never raises StackChanged) is the one of the restart. The matching read must
+            // use
             // the filter the restart re-bound before it enabled reads, otherwise it fails with the old stack's ids.
             PacketRef[] destination = new PacketRef[session.PacketCount];
             bool read = session.TryReadPackets(
@@ -329,8 +339,10 @@ internal sealed class SessionGenerationTests
         int calls = 0;
         int violations = 0;
 
-        // The reader loops over the whole capture in 256-slot calls. For every call all non-null packets must share one stack
-        // that belongs to this run, and a null slot inside the filled range is only allowed while a restart overtakes it.
+        // The reader loops over the whole capture in 256-slot calls. For every call all non-null packets must share one
+        // stack
+        // that belongs to this run, and a null slot inside the filled range is only allowed while a restart overtakes
+        // it.
         Task reader = _OnDedicatedThread(() =>
         {
             Packet?[] buffer = new Packet?[256];
@@ -361,7 +373,8 @@ internal sealed class SessionGenerationTests
                         }
                     }
 
-                    // Queries are re-enabled only after the generation moved, so "enabled again and same generation" proves no
+                    // Queries are re-enabled only after the generation moved, so "enabled again and same generation"
+                    // proves no
                     // restart touched this call; a null slot then has no explanation.
                     if (hasNull && enabledAfter && generationAfter == generationBefore)
                     {
@@ -400,7 +413,8 @@ internal sealed class SessionGenerationTests
 
         // One more full pass on the final stack before the reader stops.
         int callsAtEnd = Volatile.Read(ref calls);
-        WaitHelper.WaitUntil(() => Volatile.Read(ref calls) > callsAtEnd + (rig.FrameCount / 256) + 1, timeoutMs: 30_000);
+        WaitHelper.WaitUntil(() => Volatile.Read(ref calls) > callsAtEnd + (rig.FrameCount / 256) + 1,
+            timeoutMs: 30_000);
         await stop.CancelAsync();
         await reader.WaitAsync(_Timeout);
 
@@ -434,7 +448,8 @@ internal sealed class SessionGenerationTests
 
         // A matching read with a filter that forces the pre-check and the build parse: still one lease for the call.
         bool matched = rig.Session.TryReadPackets(
-            info!.Id, 0, destination, PacketReadMode.Matching, out int matchingCount, out _, out _, out _); // Non-null: the add succeeded.
+            info!.Id, 0, destination, PacketReadMode.Matching, out int matchingCount, out _, out _,
+                out _); // Non-null: the add succeeded.
         int[] matchingLeases = _Drain(leaseCounts);
         int leasesAfterMatching = holder.LeaseCount;
 
@@ -475,7 +490,8 @@ internal sealed class SessionGenerationTests
             current |= rig.Session.CurrentStack.IsCurrent(rig.Session) & view.IsCurrent(rig.Session);
         }
 
-        // Up to five measured rounds of 1000 reads; the smallest allocation counts. A one-off allocation inflates only the
+        // Up to five measured rounds of 1000 reads; the smallest allocation counts. A one-off allocation inflates only
+        // the
         // round it lands in, while a real per-read allocation shows in every round. A round at zero ends the measuring.
         long allocated = long.MaxValue;
         for (int round = 0; round < 5 && allocated > 0; round++)

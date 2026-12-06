@@ -1,15 +1,22 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Dashboard;
 
-/// <summary>The status line of one widget in one window: reads the widget's latest status from the status board and repaints only
-/// itself, at most ten times per second, so the widget's body never renders for a status. Not meant for direct use: the widget frame
+/// <summary>The status line of one widget in one window: reads the widget's latest status from the status board and
+/// repaints only
+/// itself, at most ten times per second, so the widget's body never renders for a status. Not meant for direct use: the
+/// widget frame
 /// renders it (public because a Razor component cannot be internal).</summary>
 /// <remarks>
-/// <para>Render mode: interactive server, as the frame. The board's <see cref="WidgetStatusBoard.Changed"/> arrives on any thread for
-/// every widget; the handler filters the id and signals one <see cref="RefreshCoalescer"/>, which renders on the circuit when the
-/// value differs (a reference compare: a status is immutable). A hidden window keeps the change pending until it shows.</para>
-/// <para>Security: the parts and tooltips are text of the view, the application, a plugin, or an agent; they render as text only, one
+/// <para>Render mode: interactive server, as the frame. The board's <see cref="WidgetStatusBoard.Changed"/> arrives on
+/// any thread for
+/// every widget; the handler filters the id and signals one <see cref="RefreshCoalescer"/>, which renders on the
+/// circuit when the
+/// value differs (a reference compare: a status is immutable). A hidden window keeps the change pending until it
+/// shows.</para>
+/// <para>Security: the parts and tooltips are text of the view, the application, a plugin, or an agent; they render as
+/// text only, one
 /// row with an ellipsis, and a tooltip is bounded as every tooltip.</para>
 /// <para>Not thread-safe: used on its circuit's dispatcher; the event handler only signals the coalescer.</para>
 /// </remarks>
@@ -61,7 +68,8 @@ public partial class WidgetStatusLine : IDisposable
     /// <summary>The state word in the window language.</summary>
     private string _Word => StateWord(_Texts.Current, _Status?.State ?? StatusState.None);
 
-    /// <summary>The shown word of a state: <c>idle</c>, <c>busy</c>, <c>live</c>, <c>ok</c>, <c>warning</c>, <c>error</c>; empty for none.</summary>
+    /// <summary>The shown word of a state: <c>idle</c>, <c>busy</c>, <c>live</c>, <c>ok</c>, <c>warning</c>,
+    /// <c>error</c>; empty for none.</summary>
     /// <param name="texts">The base texts of the window language.</param>
     /// <param name="state">The state.</param>
     /// <returns>The word.</returns>
@@ -83,7 +91,8 @@ public partial class WidgetStatusLine : IDisposable
     /// <summary>Reads the widget's status (the first render, the prerender, and a new widget or appearance).</summary>
     protected override void OnParametersSet() => _Status = _Web.WidgetStatus.Read(Widget);
 
-    /// <summary>Follows the board after the first interactive render; a change between the prerender and the subscription is not lost
+    /// <summary>Follows the board after the first interactive render; a change between the prerender and the
+    /// subscription is not lost
     /// (the first signal reads again).</summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     protected override void OnAfterRender(bool firstRender)
@@ -93,7 +102,8 @@ public partial class WidgetStatusLine : IDisposable
             return;
         }
 
-        _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnRefresh), 10, _Session, _Composition.Messages);
+        _Refresh = new RefreshCoalescer(TimeProvider.System, () => InvokeAsync(_OnRefresh), 10, _Session, _Composition
+            .Messages);
         _Web.WidgetStatus.Changed += _OnChanged;
         _Refresh.Signal();
     }

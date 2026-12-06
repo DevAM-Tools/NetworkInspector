@@ -1,13 +1,18 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Lists;
 
-/// <summary>Go-to-row only where rows show their numbers: the four base list pages show neither the input nor numbers; the sample's
-/// Lists page shows a number on every row and the input, which reaches row 9,999,999,999, and a growing list keeps its numbers whole
+/// <summary>Go-to-row only where rows show their numbers: the four base list pages show neither the input nor numbers;
+/// the sample's
+/// Lists page shows a number on every row and the input, which reaches row 9,999,999,999, and a growing list keeps its
+/// numbers whole
 /// and true while it grows and refuses rows outside it with the range.</summary>
 /// <remarks>Host effect: Contained. The sample runs in the test process and headless Edge draws it. Sync: the hooks of
-/// Lists/VirtualList.razor (data-test=list-goto, ni-list-goto-help, ni-list-number, data-index, aria-selected, data-count), the
-/// data-test hooks of the sample's Lists/ListsPage.razor (list-kind, list-rate, list-count), and <c>BaseTexts.ListGoToRange</c>.</remarks>
+/// Lists/VirtualList.razor (data-test=list-goto, ni-list-goto-help, ni-list-number, data-index, aria-selected,
+/// data-count), the
+/// data-test hooks of the sample's Lists/ListsPage.razor (list-kind, list-rate, list-count), and
+/// <c>BaseTexts.ListGoToRange</c>.</remarks>
 [Category("Slow")] // Slow by design: a browser, an in-process sample, and a writer at up to 1,000,000 rows per second.
 [NotInParallel]
 public sealed class ListGoToTests : JourneyTest
@@ -17,8 +22,10 @@ public sealed class ListGoToTests : JourneyTest
     /// <summary>The base list pages that show no go-to-row input.</summary>
     private static readonly string[] _BasePages = ["plugins", "commands", "jobs", "messages"];
 
-    /// <summary>The problems of the rendered rows as text, one per line: a row without its number, a number that is not its 1-based row
-    /// (compared by digits, so the digit groups do not matter), or a number cut by its cell; empty when every row is right.</summary>
+    /// <summary>The problems of the rendered rows as text, one per line: a row without its number, a number that is not
+    /// its 1-based row
+    /// (compared by digits, so the digit groups do not matter), or a number cut by its cell; empty when every row is
+    /// right.</summary>
     private const string _NumbersScript = """
         () => {
           const problems = [];
@@ -58,7 +65,8 @@ public sealed class ListGoToTests : JourneyTest
     /// <param name="page">The page.</param>
     /// <returns>The count.</returns>
     private static async Task<long> _CountAsync(IPage page) =>
-        long.Parse((await ListJourneys.List(page).GetAttributeAsync("data-count"))!, CultureInfo.InvariantCulture); // Non-null: always rendered.
+        long.Parse((await ListJourneys.List(page).GetAttributeAsync("data-count"))!, CultureInfo
+            .InvariantCulture); // Non-null: always rendered.
 
     /// <summary>The width of the number cell of the first rendered row, in CSS px.</summary>
     /// <param name="page">The page.</param>
@@ -66,7 +74,8 @@ public sealed class ListGoToTests : JourneyTest
     private static Task<double> _NumberWidthAsync(IPage page) =>
         page.Locator(".ni-list .ni-list-row[data-index] .ni-list-number").First.EvaluateAsync<double>("(cell) => cell.getBoundingClientRect().width");
 
-    /// <summary>Types a row number, presses Enter, and returns the go-to's problem text (empty when it went there).</summary>
+    /// <summary>Types a row number, presses Enter, and returns the go-to's problem text (empty when it went
+    /// there).</summary>
     /// <param name="page">The page.</param>
     /// <param name="number">The typed text.</param>
     /// <returns>The problem text.</returns>
@@ -106,7 +115,8 @@ public sealed class ListGoToTests : JourneyTest
             }
         }
 
-        // The Lists page with 10^10 rows: a number on each row and the input; going to 9,999,999,999 selects the row showing it.
+        // The Lists page with 10^10 rows: a number on each row and the input; going to 9,999,999,999 selects the row
+        // showing it.
         await Page.SetViewportSizeAsync(1280, 900);
         await ListJourneys.OpenAsync(Page, sample);
         await ListJourneys.SetCountAsync(Page, 10_000_000_000);
@@ -164,7 +174,8 @@ public sealed class ListGoToTests : JourneyTest
             }
         }
 
-        // The writer stops; the list settles at its last count: a batch the writer began before the stop still lands, so the count
+        // The writer stops; the list settles at its last count: a batch the writer began before the stop still lands,
+        // so the count
         // counts as last once it stayed the same for 300 ms.
         _ = await Page.Locator("[data-test=list-rate]").SelectOptionAsync("0");
         _ = await Page.WaitForFunctionAsync("""
@@ -201,7 +212,8 @@ public sealed class ListGoToTests : JourneyTest
         await Assert.That(earlyCount).IsLessThan(1_000_000);
         await Assert.That(count).IsGreaterThanOrEqualTo(1_000_000);
         await Assert.That(problems).IsEmpty().Because(string.Join('\n', problems));
-        await Assert.That(lateWidth).IsGreaterThan(earlyWidth).Because(Invariant($"{earlyCount} rows: {earlyWidth} px; {count} rows: {lateWidth} px"));
+        await Assert.That(lateWidth).IsGreaterThan(earlyWidth).Because(Invariant(
+            $"{earlyCount} rows: {earlyWidth} px; {count} rows: {lateWidth} px"));
         await Assert.That(first).IsEqualTo("1");
         await Assert.That(last).IsEqualTo(count.ToString(CultureInfo.InvariantCulture));
         await Assert.That(zero).IsEqualTo(range);

@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Pages;
 
-/// <summary>The details panel of the base list pages: it folds out at the bottom of the page at every width, follows the selection,
-/// gives long text a scroll area and a Copy tool, keeps a share of the page height per page, keeps the list usable above it on a
+/// <summary>The details panel of the base list pages: it folds out at the bottom of the page at every width, follows
+/// the selection,
+/// gives long text a scroll area and a Copy tool, keeps a share of the page height per page, keeps the list usable
+/// above it on a
 /// phone, opens from Details in each entry's menu, and says when its entry is gone.</summary>
-/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives a headless browser; the clipboard is the
-/// in-page stand-in (<see cref="PageClipboard"/>), so the person's clipboard stays untouched. Sync: the data-test hooks of
-/// Components/Shared/DetailsPanel.razor (details-split, details-panel, details-divider, details-close, details-copy, details-gone,
-/// details-none), the top-row tool data-tool=details, and the entry's menu of the base pages (<see cref="ListPageJourneys"/>).</remarks>
+/// <remarks>Host effect: Contained. Each test runs the sample in the test process and drives a headless browser; the
+/// clipboard is the
+/// in-page stand-in (<see cref="PageClipboard"/>), so the person's clipboard stays untouched.
+/// Sync: the data-test hooks of
+/// Components/Shared/DetailsPanel.razor (details-split, details-panel, details-divider, details-close, details-copy,
+/// details-gone,
+/// details-none), the top-row tool data-tool=details, and the entry's menu of the base pages
+/// (<see cref="ListPageJourneys"/>).</remarks>
 [Category("Slow")] // Slow by design: a browser and in-process samples.
 public sealed class DetailsPanelTests : JourneyTest
 {
@@ -29,7 +36,8 @@ public sealed class DetailsPanelTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Panel(IPage page) => page.Locator("[data-test=details-panel]");
 
-    /// <summary>The divider above the panel; <c>aria-valuenow</c> is the panel's share of the page height in percent.</summary>
+    /// <summary>The divider above the panel; <c>aria-valuenow</c> is the panel's share of the page height in
+    /// percent.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The locator.</returns>
     private static ILocator _Divider(IPage page) => page.Locator("[data-test=details-divider]");
@@ -46,10 +54,13 @@ public sealed class DetailsPanelTests : JourneyTest
     /// <returns>The locator.</returns>
     private static ILocator _Row(IPage page, string text) => page.Locator(".ni-list-row[data-state='ready']", new() { HasText = text }).First;
 
-    /// <summary>Starts the sample with accepted licenses, waits until its own plugin finished its start (so no greeting arrives later),
-    /// and, for a positive <paramref name="notes"/>, replaces the messages by the distinct Infos <c>note 1</c> to <c>note {notes}</c>.</summary>
+    /// <summary>Starts the sample with accepted licenses, waits until its own plugin finished its start (so no greeting
+    /// arrives later),
+    /// and, for a positive <paramref name="notes"/>, replaces the messages by the distinct Infos <c>note 1</c> to
+    /// <c>note {notes}</c>.</summary>
     /// <param name="notes">The count of notes; 0 keeps the messages of the start.</param>
-    /// <param name="stackTraces">Whether the run starts with <c>messages.stackTraces</c> on, so a message keeps the stack trace of its
+    /// <param name="stackTraces">Whether the run starts with <c>messages.stackTraces</c> on, so a message keeps the
+    /// stack trace of its
     /// exception; off like the default otherwise.</param>
     /// <returns>The sample.</returns>
     private static async Task<UiSample> _StartAsync(int notes, bool stackTraces = false)
@@ -89,7 +100,8 @@ public sealed class DetailsPanelTests : JourneyTest
         await Assertions.Expect(_Panel(page)).ToHaveCountAsync(0);
     }
 
-    /// <summary>Waits until the list has the focus with the row <paramref name="rowId"/> as its active descendant (the list moves the
+    /// <summary>Waits until the list has the focus with the row <paramref name="rowId"/> as its active descendant (the
+    /// list moves the
     /// focus by <c>aria-activedescendant</c>, so the row itself is never the focused element).</summary>
     /// <param name="page">The browser page.</param>
     /// <param name="rowId">The id of the row.</param>
@@ -110,7 +122,8 @@ public sealed class DetailsPanelTests : JourneyTest
         await locator.BoundingBoxAsync()
             ?? throw new InvalidOperationException("The element has no box: it is not shown.");
 
-    /// <summary>Checks that the open panel lies below the list: its top is at or under the bottom of the list frame.</summary>
+    /// <summary>Checks that the open panel lies below the list: its top is at or under the bottom of the list
+    /// frame.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>A task.</returns>
     private static async Task _AssertBelowTheListAsync(IPage page)
@@ -123,8 +136,10 @@ public sealed class DetailsPanelTests : JourneyTest
             .Because(Invariant($"panel top {panel.Y}, list {list.Y} to {list.Y + list.Height}"));
     }
 
-    /// <summary>Checks that the open panel takes the lower half of the split: it ends at the split's bottom, and its height is
-    /// between 40 % and 60 % of the split's (the divider's track and the rounding of the rows stay inside that band).</summary>
+    /// <summary>Checks that the open panel takes the lower half of the split: it ends at the split's bottom, and its
+    /// height is
+    /// between 40 % and 60 % of the split's (the divider's track and the rounding of the rows stay inside that
+    /// band).</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>A task.</returns>
     private static async Task _AssertLowerHalfAsync(IPage page)
@@ -138,7 +153,8 @@ public sealed class DetailsPanelTests : JourneyTest
         await Assert.That((double)panel.Height).IsLessThanOrEqualTo(split.Height * 0.6).Because(boxes);
     }
 
-    /// <summary>The script that finds the smallest index of the rows that show inside the list's box, or -1 when none shows.</summary>
+    /// <summary>The script that finds the smallest index of the rows that show inside the list's box, or -1 when none
+    /// shows.</summary>
     private const string _FirstShownRowScript = """
         () => {
           const list = document.querySelector('[data-test=details-split] .ni-list').getBoundingClientRect();
@@ -149,8 +165,10 @@ public sealed class DetailsPanelTests : JourneyTest
         }
         """;
 
-    /// <summary>Counts the list rows that show above the panel at least in part: at least a quarter of the row's height lies inside
-    /// the list's box and above the panel's top. A phone card is three lines high, so at 320 × 568 the lower half of the page leaves
+    /// <summary>Counts the list rows that show above the panel at least in part: at least a quarter of the row's height
+    /// lies inside
+    /// the list's box and above the panel's top. A phone card is three lines high, so at 320 × 568 the lower half of
+    /// the page leaves
     /// one card in full and the next one in part; a sliver of a row at the edge does not count.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The count.</returns>
@@ -167,7 +185,8 @@ public sealed class DetailsPanelTests : JourneyTest
         }
         """);
 
-    /// <summary>The boxes of the page area, the split, the list, the panel, and the first rendered rows, as text for a failure
+    /// <summary>The boxes of the page area, the split, the list, the panel, and the first rendered rows, as text for a
+    /// failure
     /// message, so a layout that fails a size check says why without a trace.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The text: <c>name top+height</c> per box, in CSS px of the viewport.</returns>
@@ -185,13 +204,15 @@ public sealed class DetailsPanelTests : JourneyTest
         }
         """);
 
-    /// <summary>The shape of a newest-first list: the top row's title and the count of ready rows; a new entry changes it.</summary>
+    /// <summary>The shape of a newest-first list: the top row's title and the count of ready rows; a new entry changes
+    /// it.</summary>
     /// <param name="rows">The ready rows of the list.</param>
     /// <returns>The top title and the row count.</returns>
     private static async Task<(string Top, int Count)> _ListShapeAsync(ILocator rows) =>
         ((await rows.First.Locator(".ni-entry-title").InnerTextAsync()).Trim(), await rows.CountAsync());
 
-    /// <summary>The first read row that shows in full inside the list's box (a cut row at the top would take no click).</summary>
+    /// <summary>The first read row that shows in full inside the list's box (a cut row at the top would take no
+    /// click).</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The row.</returns>
     /// <exception cref="InvalidOperationException">No row shows in full.</exception>
@@ -214,7 +235,8 @@ public sealed class DetailsPanelTests : JourneyTest
             : throw new InvalidOperationException("No row of the list shows in full.");
     }
 
-    /// <summary>Scrolls the list above the open panel with the wheel and waits until its first shown row is a later one.</summary>
+    /// <summary>Scrolls the list above the open panel with the wheel and waits until its first shown row is a later
+    /// one.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The first shown row before and after the scroll.</returns>
     private static async Task<(int Before, int After)> _ScrollTheListAsync(IPage page)
@@ -233,7 +255,8 @@ public sealed class DetailsPanelTests : JourneyTest
     [Test, Property("Card", "TEST-UI-MASTER-DETAIL")]
     public async Task PanelOpensAtTheBottomFollowsTheSelectionAndCopies()
     {
-        // The three entries of the card: the sample plugin's Error with an exception, a failed job, and a refused call; with
+        // The three entries of the card: the sample plugin's Error with an exception, a failed job, and a refused call;
+        // with
         // messages.stackTraces on, so the thrown exception's message keeps its stack trace.
         await using UiSample sample = await _StartAsync(0, stackTraces: true);
         _ = await Shells.RunAsync(sample, "sampleplugin.fail");
@@ -245,7 +268,8 @@ public sealed class DetailsPanelTests : JourneyTest
         using JsonDocument thrown = await sample.PostCommandAsync("sample.counter.fail", "{}");
         await Page.SetViewportSizeAsync(1920, 1080);
 
-        // The job fails on its own thread after three steps: wait for its failed row, so whatever it emits is in before Messages opens.
+        // The job fails on its own thread after three steps: wait for its failed row, so whatever it emits is in before
+        // Messages opens.
         await ListPageJourneys.OpenAsync(Page, sample, "jobs");
         ILocator failedJob = _Row(Page, "Failing demo");
         await Assertions.Expect(failedJob.Locator(".ni-entry[data-tone='failed'] .ni-entry-state", new() { HasTextRegex = new Regex("^failed$") }))
@@ -255,7 +279,8 @@ public sealed class DetailsPanelTests : JourneyTest
         await ListPageJourneys.OpenAsync(Page, sample, "messages");
         await _ExpectClosedAsync(Page);
 
-        // Enter on the selected Error: the panel opens below the list with the full text and the exception in a scroll area of its own.
+        // Enter on the selected Error: the panel opens below the list with the full text and the exception in a scroll
+        // area of its own.
         ILocator error = _Row(Page, "Sample failed");
         await error.ClickAsync();
         await Page.Keyboard.PressAsync("Enter");
@@ -269,7 +294,8 @@ public sealed class DetailsPanelTests : JourneyTest
         int clipped = await _Panel(Page).EvaluateAsync<int>(
             "p => [...p.querySelectorAll('dd, pre')].filter(e => e.scrollWidth > e.clientWidth + 1).length");
 
-        // The list stays usable above the panel: a click on another row shows that row, a click back shows the Error again.
+        // The list stays usable above the panel: a click on another row shows that row, a click back shows the Error
+        // again.
         await _Row(Page, "Sample plugin recovered").ClickAsync();
         await Assertions.Expect(_Field(Page, "text")).ToHaveTextAsync("Sample plugin recovered");
         await error.ClickAsync();
@@ -281,7 +307,8 @@ public sealed class DetailsPanelTests : JourneyTest
         string copied = (await PageClipboard.ReadAsync(Page)).ReplaceLineEndings("\n").Trim();
         string shownException = (await _Field(Page, "exception").InnerTextAsync()).ReplaceLineEndings("\n");
 
-        // Arrow down moves the selection: the panel shows the next entry. Escape closes it; the focus is on the selected row.
+        // Arrow down moves the selection: the panel shows the next entry. Escape closes it; the focus is on the
+        // selected row.
         await Page.Locator(".ni-list").First.FocusAsync();
         await Page.Keyboard.PressAsync("ArrowDown");
         ILocator selected = Page.Locator(".ni-list-row[aria-selected='true']");
@@ -305,7 +332,8 @@ public sealed class DetailsPanelTests : JourneyTest
         await _ExpectOpenAsync(Page);
         await Assertions.Expect(_Field(Page, "text")).ToHaveTextAsync("Sample failed");
 
-        // The thrown exception's message: the field stack shows its frames, and Copy on it puts the stack trace on the clipboard.
+        // The thrown exception's message: the field stack shows its frames, and Copy on it puts the stack trace on the
+        // clipboard.
         await _Row(Page, "sample.counter.fail").ClickAsync();
         await Assertions.Expect(_Field(Page, "stack")).ToContainTextAsync("at ");
         await PageClipboard.WriteAsync(Page, string.Empty);
@@ -357,12 +385,14 @@ public sealed class DetailsPanelTests : JourneyTest
         await Page.Keyboard.PressAsync("Enter");
         await _ExpectOpenAsync(Page);
 
-        // Dragged up to the top of the window: the largest share the page allows, and at least three list rows stay in full above.
+        // Dragged up to the top of the window: the largest share the page allows, and at least three list rows stay in
+        // full above.
         await _DragDividerToAsync(Page, 0);
         await Assertions.Expect(_Divider(Page)).ToHaveAttributeAsync("aria-valuenow", "85");
         int rowsAbove = await _RowsShownAboveThePanelAsync(Page);
 
-        // Dragged down to the bottom of the window: the smallest share; the close tool and one text line stay visible in the panel.
+        // Dragged down to the bottom of the window: the smallest share; the close tool and one text line stay visible
+        // in the panel.
         await _DragDividerToAsync(Page, 1080);
         await Assertions.Expect(_Divider(Page)).ToHaveAttributeAsync("aria-valuenow", "15");
         LocatorBoundingBoxResult smallest = await _BoxAsync(_Panel(Page));
@@ -387,13 +417,16 @@ public sealed class DetailsPanelTests : JourneyTest
         await _ExpectOpenAsync(Page);
         await Assertions.Expect(_Divider(Page)).ToHaveAttributeAsync("aria-valuenow", "50");
 
-        // At 390 × 844 the panel opens below the list at half the page height. Messages keep the smallest share the drag above stored,
-        // so an agent sets their share back to half first (the stored share is the person's, the phone form is what this part proves).
+        // At 390 × 844 the panel opens below the list at half the page height. Messages keep the smallest share the
+        // drag above stored,
+        // so an agent sets their share back to half first (the stored share is the person's, the phone form is what
+        // this part proves).
         _ = await Shells.RunAsync(sample, "ui.details.resize", "{\"page\":\"messages\",\"share\":0.5}");
         await Page.SetViewportSizeAsync(390, 844);
         await ListPageJourneys.OpenAsync(Page, sample, "messages");
 
-        // Ten cards are taller than the phone's list view: Home on the focused list shows the newest one at the top first.
+        // Ten cards are taller than the phone's list view: Home on the focused list shows the newest one at the top
+        // first.
         await Page.Locator(".ni-list").First.FocusAsync();
         await Page.Keyboard.PressAsync("Home");
         await Assertions.Expect(_Row(Page, "note 10")).ToBeInViewportAsync();
@@ -405,10 +438,12 @@ public sealed class DetailsPanelTests : JourneyTest
         await _AssertLowerHalfAsync(Page);
         LocatorBoundingBoxResult list = await _BoxAsync(Page.Locator(".ni-list-frame").First);
         bool listOnTop = await Page.EvaluateAsync<bool>("([x, y]) => !!document.elementFromPoint(x, y)?.closest('.ni-details-list')",
-            new[] { (double)(list.X + (list.Width / 2)), (double)(list.Y + (list.Height / 2)) }); // Doubles: Playwright sends a float as an object.
+            new[] { (double)(list.X + (list.Width / 2)), (double)(list.Y + (list.Height
+                / 2)) }); // Doubles: Playwright sends a float as an object.
         int phoneRowsAbove = await _RowsShownAboveThePanelAsync(Page);
 
-        // The list above the panel scrolls, and a click on a row it shows now shows that row in the panel; the page does not scroll
+        // The list above the panel scrolls, and a click on a row it shows now shows that row in the panel; the page
+        // does not scroll
         // sideways; Escape returns the focus to the row.
         (int firstBefore, int firstAfter) = await _ScrollTheListAsync(Page);
         ILocator row = await _FirstWholeRowAsync(Page);
@@ -432,9 +467,11 @@ public sealed class DetailsPanelTests : JourneyTest
         await Assert.That(sideways).IsLessThanOrEqualTo(0);
     }
 
-    /// <summary>Drags the divider of the open panel with the mouse from its middle to the window height <paramref name="y"/>.</summary>
+    /// <summary>Drags the divider of the open panel with the mouse from its middle to the window height
+    /// <paramref name="y"/>.</summary>
     /// <param name="page">The browser page.</param>
-    /// <param name="y">The target height in CSS px of the viewport; outside the page area the share stops at its bound.</param>
+    /// <param name="y">The target height in CSS px of the viewport; outside the page area the share stops at its
+    /// bound.</param>
     /// <returns>A task.</returns>
     private static async Task _DragDividerToAsync(IPage page, float y)
     {
@@ -446,7 +483,8 @@ public sealed class DetailsPanelTests : JourneyTest
         await page.Mouse.UpAsync();
     }
 
-    /// <summary>Counts the list rows shown in full above the panel: inside the list's box and above the panel's top.</summary>
+    /// <summary>Counts the list rows shown in full above the panel: inside the list's box and above the panel's
+    /// top.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The count.</returns>
     private static Task<int> _RowsShownAboveThePanelAsync(IPage page) => page.EvaluateAsync<int>("""
@@ -469,7 +507,8 @@ public sealed class DetailsPanelTests : JourneyTest
     [Test, Property("Card", "TEST-UI-DETAILS-BOTTOM-PHONE")]
     public async Task OnAPhoneDetailsInTheMenuOpensTheLowerHalfBelowAListThatStaysUsable()
     {
-        // Thirty notes so the list above the panel can scroll, and, newest, an Error whose text is one word of 5,000 characters with
+        // Thirty notes so the list above the panel can scroll, and, newest, an Error whose text is one word of 5,000
+        // characters with
         // an exception.
         await using UiSample sample = await _StartAsync(30);
         string word = "L" + new string('o', 4998) + "g";
@@ -488,7 +527,8 @@ public sealed class DetailsPanelTests : JourneyTest
             await ListPageJourneys.OpenAsync(phone, sample, "messages");
             string size = Invariant($"{width} × {height}");
 
-            // Details in the long message's menu opens the panel over the lower half; the panel shows the complete text.
+            // Details in the long message's menu opens the panel over the lower half; the panel shows the complete
+            // text.
             ILocator entry = _Row(phone, word[..64]);
             await ListPageJourneys.OpenDetailsAsync(entry, tap: true);
             await _ExpectOpenAsync(phone);
@@ -497,7 +537,8 @@ public sealed class DetailsPanelTests : JourneyTest
             await _AssertBelowTheListAsync(phone);
             await _AssertLowerHalfAsync(phone);
 
-            // Above it at least two entries show; the panel scrolls only up and down; the page does not scroll sideways.
+            // Above it at least two entries show; the panel scrolls only up and down; the page does not scroll
+            // sideways.
             int rowsAbove = await _RowsVisibleAboveThePanelAsync(phone);
             string layout = await _LayoutAsync(phone);
             int wide = await _Panel(phone).EvaluateAsync<int>(
@@ -525,7 +566,8 @@ public sealed class DetailsPanelTests : JourneyTest
         }
     }
 
-    /// <summary>On Messages, Jobs, and Commands Details in the last entry's menu opens the panel with that entry, whose fields show each
+    /// <summary>On Messages, Jobs, and Commands Details in the last entry's menu opens the panel with that entry, whose
+    /// fields show each
     /// name over its value.</summary>
     /// <returns>A task.</returns>
     [Test]
@@ -540,9 +582,12 @@ public sealed class DetailsPanelTests : JourneyTest
             ILocator rows = Page.Locator(".ni-list-row[data-state='ready']");
             await rows.First.WaitForAsync();
 
-            // Details in the last entry's menu opens the panel with that entry. The lists show the newest entry first, so an
-            // entry the sample still logs under load moves every row down by one between reading the title and opening the
-            // menu: a mismatch counts only when the list stood still, and a moved list is tried again (at most three tries).
+            // Details in the last entry's menu opens the panel with that entry. The lists show the newest entry first,
+            // so an
+            // entry the sample still logs under load moves every row down by one between reading the title and opening
+            // the
+            // menu: a mismatch counts only when the list stood still, and a moved list is tried again (at most three
+            // tries).
             for (int attempt = 1; ; attempt++)
             {
                 (string topBefore, int countBefore) = await _ListShapeAsync(rows);
@@ -581,8 +626,10 @@ public sealed class DetailsPanelTests : JourneyTest
         await Assert.That(problems).IsEmpty().Because(string.Join('\n', problems));
     }
 
-    /// <summary>Details in an entry's menu selects that entry as a click does: with the first entry selected, Details in the third's
-    /// menu marks the third as selected and makes it the keyboard row, so arrow down shows the fourth in the panel.</summary>
+    /// <summary>Details in an entry's menu selects that entry as a click does: with the first entry selected, Details
+    /// in the third's
+    /// menu marks the third as selected and makes it the keyboard row, so arrow down shows the fourth in the
+    /// panel.</summary>
     /// <returns>A task.</returns>
     [Test]
     public async Task DetailsInTheMenuSelectsItsEntryAndMakesItTheKeyboardRow()
@@ -618,7 +665,8 @@ public sealed class DetailsPanelTests : JourneyTest
     [Test, Property("Card", "TEST-UI-DETAILS-BOTTOM")]
     public async Task FourPagesOpenTheSamePanelAtHalfHeightFollowTheSelectionAndKeepTheirShare()
     {
-        // Notes on Messages, two failed jobs, calls on Commands, and three plugins (the sample's two and the marker test plugin).
+        // Notes on Messages, two failed jobs, calls on Commands, and three plugins (the sample's two and the marker
+        // test plugin).
         TestPluginCopy plugins = UiSample.CopyTestPlugins("Marker");
         await using UiSample sample = await Shells.StartAcceptedAsync("--set", plugins.Set);
         await Shells.WaitSettledAsync(sample);
@@ -633,7 +681,8 @@ public sealed class DetailsPanelTests : JourneyTest
             ILocator rows = Page.Locator(".ni-list-row[data-state='ready']");
             await rows.Nth(1).WaitForAsync();
 
-            // Enter on the selected entry: the panel below the list at half the page height, every field its name over its value.
+            // Enter on the selected entry: the panel below the list at half the page height, every field its name over
+            // its value.
             await rows.Nth(0).Locator(".ni-entry-title").ClickAsync();
             await Page.Keyboard.PressAsync("Enter");
             await _ExpectOpenAsync(Page);
@@ -648,8 +697,10 @@ public sealed class DetailsPanelTests : JourneyTest
             string secondTitle = (await rows.Nth(1).Locator(".ni-entry-title").InnerTextAsync()).Trim();
             await Assertions.Expect(_Panel(Page)).ToContainTextAsync(_Core(secondTitle));
 
-            // Dragged taller; Escape closes it with the focus on the selected row; after a reload Enter opens it at the new height. A
-            // list that grows at its top (Commands logs the window's own calls) moves the selected row, so its id is read after the close.
+            // Dragged taller; Escape closes it with the focus on the selected row; after a reload Enter opens it at the
+            // new height. A
+            // list that grows at its top (Commands logs the window's own calls) moves the selected row, so its id is
+            // read after the close.
             await _DragDividerToAsync(Page, 300);
             string taller = await _Divider(Page).GetAttributeAsync("aria-valuenow") ?? "none";
             await Page.Keyboard.PressAsync("Escape");
@@ -675,7 +726,8 @@ public sealed class DetailsPanelTests : JourneyTest
             await _ExpectOpenAsync(Page);
             await Page.Keyboard.PressAsync("Escape");
             await _ExpectClosedAsync(Page);
-            // The page's Details tool is a toggle: a second press closes the panel (the focus stays on the tool, not in the panel).
+            // The page's Details tool is a toggle: a second press closes the panel (the focus stays on the tool, not in
+            // the panel).
             await Page.Locator("[data-tool=details]").ClickAsync();
             await _ExpectOpenAsync(Page);
             await _AssertBelowTheListAsync(Page);
@@ -706,7 +758,8 @@ public sealed class DetailsPanelTests : JourneyTest
     /// <summary>The fields of the open panel whose name does not stand over its value.</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The ids of those fields.</returns>
-    private static async Task<string[]> _SideBySideAsync(IPage page) => await _Panel(page).Locator(".ni-details-field").EvaluateAllAsync<string[]>("""
+    private static async Task<string[]> _SideBySideAsync(IPage page) => await _Panel(page).Locator(".ni-details-field")
+        .EvaluateAllAsync<string[]>("""
         fields => fields.filter((f) => {
           const name = f.querySelector('dt').getBoundingClientRect(), value = f.querySelector('dd').getBoundingClientRect();
           return name.bottom > value.top + 1 || Math.abs(name.left - value.left) > 1;
@@ -723,7 +776,8 @@ public sealed class DetailsPanelTests : JourneyTest
         string folder = TestRunTemp.CreateFolder("ni-noinplace-").FullName;
         try
         {
-            // An older version stored the window's state with opened entries: the members no reader of this version knows.
+            // An older version stored the window's state with opened entries: the members no reader of this version
+            // knows.
             await using (UiSample first = await UiSample.StartInAsync(folder))
             {
                 await first.AcceptLicensesAsync();
@@ -732,7 +786,8 @@ public sealed class DetailsPanelTests : JourneyTest
 
             string file = Path.Combine(folder, "ui-state.json");
             System.Text.Json.Nodes.JsonObject root = File.Exists(file)
-                ? System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(file))!.AsObject() // The run wrote a valid file.
+                ? System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(file))!
+                    .AsObject() // The run wrote a valid file.
                 : new System.Text.Json.Nodes.JsonObject { ["formatVersion"] = 1 };
             root["expanded"] = System.Text.Json.Nodes.JsonNode.Parse("{\"commands\":[3,4],\"plugins\":[0]}");
             if (root["parts"] is not System.Text.Json.Nodes.JsonObject parts)
@@ -759,7 +814,8 @@ public sealed class DetailsPanelTests : JourneyTest
                     await rows.First.WaitForAsync();
                     int inPlace = await Page.Locator(".ni-list-row :is([data-test=entry-expand], .ni-entry-expand, .ni-entry-more)").CountAsync();
 
-                    // Every entry in view offers Details in its menu, once. The list scrolls itself, so only the rows inside its box are
+                    // Every entry in view offers Details in its menu, once. The list scrolls itself, so only the rows
+                    // inside its box are
                     // pressed; a rendered row outside it is no entry a person reaches without scrolling.
                     string[] shown = await Page.Locator(".ni-list").First.EvaluateAsync<string[]>("""
                         list => {
@@ -786,13 +842,15 @@ public sealed class DetailsPanelTests : JourneyTest
 
                     if (inPlace > 0 || withoutDetails.Count > 0 || rendered == 0)
                     {
-                        problems.Add(Invariant($"{width} px {pageId}: {inPlace} in-place controls, rows {rendered}, without Details: {string.Join(',', withoutDetails)}"));
+                        problems.Add(Invariant(
+                            $"{width} px {pageId}: {inPlace} in-place controls, rows {rendered}, without Details: {string.Join(',', withoutDetails)}"));
                     }
                 }
             }
 
             IReadOnlyList<ListedMessage> messages = await Shells.MessagesAsync(sample);
-            string[] warnings = [.. messages.Where(static message => message.Type is "warning" or "error").Select(static message => message.Text)];
+            string[] warnings = [.. messages.Where(static message => message.Type is "warning" or "error").Select(static message =>
+                message.Text)];
 
             await Assert.That(problems).IsEmpty().Because(string.Join('\n', problems));
             await Assert.That(warnings.Where(static text => text.Contains("ui-state", StringComparison.OrdinalIgnoreCase)
@@ -819,7 +877,8 @@ public sealed class DetailsPanelTests : JourneyTest
         await _ExpectOpenAsync(Page);
         await Assertions.Expect(_Field(Page, "text")).ToHaveTextAsync("note 2");
 
-        // An agent deletes the shown message: within one second the panel says so, keeps its close tool, and shows no other message.
+        // An agent deletes the shown message: within one second the panel says so, keeps its close tool, and shows no
+        // other message.
         long id = await _MessageIdAsync(sample, "note 2");
         _ = await Shells.RunAsync(sample, "messages.delete", Invariant($"{{\"id\":{id}}}"));
         await Assertions.Expect(_Panel(Page).Locator("[data-test=details-gone]")).ToBeVisibleAsync(new() { Timeout = 1_000 });

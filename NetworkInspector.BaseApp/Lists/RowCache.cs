@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Lists;
 
@@ -19,18 +20,23 @@ internal enum RowSlot : byte
 }
 
 /// <summary>
-/// Holds the rows around one list's window, reads missing blocks from the source with at most <c>ui.listReadsParallel</c> reads at
-/// a time, drops reads of a range the view left or of an older generation, and splits a failed block until single rows fail, so
+/// Holds the rows around one list's window, reads missing blocks from the source with at most
+/// <c>ui.listReadsParallel</c> reads at
+/// a time, drops reads of a range the view left or of an older generation, and splits a failed block until single rows
+/// fail, so
 /// one bad row never hides its neighbors.
 /// </summary>
 /// <typeparam name="TItem">The row type.</typeparam>
 /// <remarks>
 /// Not thread-safe: the owner calls it on one synchronization context; read completions resume on that context
-/// (<c>ConfigureAwait(true)</c>, commented at the await). Perf: the slots are arrays of <see cref="Capacity"/> entries allocated
+/// (<c>ConfigureAwait(true)</c>, commented at the await). Perf: the slots are arrays of <see cref="Capacity"/> entries
+/// allocated
 /// once; a cover shift is one <see cref="Array.Copy(Array, int, Array, int, int)"/> per array; read buffers come from
 /// <see cref="ArrayPool{T}.Shared"/> and are cleared on return when <typeparamref name="TItem"/> holds references.
-/// Limit: <c>ui.listReadsParallel</c> is read once per <see cref="Pump"/>; a read beyond it waits for a running one to end (no
-/// message: waiting is the intended effect of the bound). A cancelled read still counts until the source returns, so a source
+/// Limit: <c>ui.listReadsParallel</c> is read once per <see cref="Pump"/>; a read beyond it waits for a running one to
+/// end (no
+/// message: waiting is the intended effect of the bound). A cancelled read still counts until the source returns, so a
+/// source
 /// that ignores cancellation never gets more reads than the bound.
 /// </remarks>
 /// <seealso cref="RowSource{TItem}"/>
@@ -58,13 +64,15 @@ internal sealed class RowCache<TItem> : IDisposable
     /// <summary>The failure reason per slot (valid when Failed).</summary>
     private readonly string?[] _Reasons = new string?[Capacity];
 
-    /// <summary>The read length per slot: <see cref="BlockRows"/>, halved after each failure of a longer block.</summary>
+    /// <summary>The read length per slot: <see cref="BlockRows"/>, halved after each failure of a longer
+    /// block.</summary>
     private readonly int[] _ReadLengths = new int[Capacity];
 
     /// <summary>The running reads.</summary>
     private readonly List<_Ticket> _Running = [];
 
-    /// <summary>The running reads that were cancelled and have not returned yet; they do not count against the parallel bound.</summary>
+    /// <summary>The running reads that were cancelled and have not returned yet; they do not count against the parallel
+    /// bound.</summary>
     private int _CancelledRunning;
 
     /// <summary>The reads to cancel in one call (reused: no allocation per cover).</summary>
@@ -131,9 +139,11 @@ internal sealed class RowCache<TItem> : IDisposable
     /// <summary>The reads running now (cancelled ones included until the source returns).</summary>
     internal int Running => _Running.Count;
 
-    /// <summary>The first row of the cover: the rows [<see cref="CoverFirst"/>, <see cref="CoverFirst"/> + <see cref="CoverLength"/>)
+    /// <summary>The first row of the cover: the rows [<see cref="CoverFirst"/>, <see cref="CoverFirst"/> +
+    /// <see cref="CoverLength"/>)
     /// are the only ones <see cref="State"/> can report other than Missing.</summary>
-    /// <remarks>A caller that walks the read rows (a replace that keeps the selected items) walks this range only, at most
+    /// <remarks>A caller that walks the read rows (a replace that keeps the selected items) walks this range only, at
+    /// most
     /// <see cref="Capacity"/> rows, instead of a selection that may span 10^10 rows.</remarks>
     internal long CoverFirst => _First;
 
@@ -151,7 +161,8 @@ internal sealed class RowCache<TItem> : IDisposable
     }
 
     /// <summary>Sets the rows to keep: [<paramref name="first"/>, first + <paramref name="length"/>) clamped to
-    /// <paramref name="count"/> and <see cref="Capacity"/>; a new <paramref name="generation"/> cancels every read and empties all
+    /// <paramref name="count"/> and <see cref="Capacity"/>; a new <paramref name="generation"/> cancels every read and
+    /// empties all
     /// slots; otherwise kept rows move, new rows are Missing, and reads of ranges outside are cancelled.</summary>
     /// <param name="first">The first row to keep.</param>
     /// <param name="length">The rows to keep.</param>
@@ -180,10 +191,12 @@ internal sealed class RowCache<TItem> : IDisposable
         _VisibleRows = Math.Max(visibleRows, 0);
 
         // Reads that lie wholly outside the cover are cancelled; partly inside ones apply their inside rows.
-        _CancelWhere(static (cache, ticket) => ticket.Generation != cache._Generation || !cache._Overlaps(ticket.First, ticket.Length));
+        _CancelWhere(static (cache, ticket) => ticket.Generation != cache._Generation || !cache._Overlaps(ticket.First,
+            ticket.Length));
     }
 
-    /// <summary>Starts reads for blocks with Missing rows, visible rows first, then the rest in cover order; stops at the parallel
+    /// <summary>Starts reads for blocks with Missing rows, visible rows first, then the rest in cover order; stops at
+    /// the parallel
     /// bound.</summary>
     internal void Pump()
     {
@@ -236,7 +249,8 @@ internal sealed class RowCache<TItem> : IDisposable
         ? _Reasons[slot]
         : null;
 
-    /// <summary>Reads a failed range again: the failed rows next to <paramref name="row"/> (the run of Failed slots it belongs to)
+    /// <summary>Reads a failed range again: the failed rows next to <paramref name="row"/> (the run of Failed slots it
+    /// belongs to)
     /// become Missing with the full block length, then <see cref="Pump"/> runs.</summary>
     /// <param name="row">A failed row; nothing when it is not Failed.</param>
     internal void Retry(long row)
@@ -268,7 +282,8 @@ internal sealed class RowCache<TItem> : IDisposable
     {
         _CancelWhere(static (_, _) => true);
 
-        // Cancelled reads that end later find no slot waiting: their generation or cover is gone, or the slot is Missing again
+        // Cancelled reads that end later find no slot waiting: their generation or cover is gone, or the slot is
+        // Missing again
         // and a newer read is started by the next pump.
         Array.Fill(_States, RowSlot.Missing);
         Array.Clear(_Items);
@@ -289,12 +304,14 @@ internal sealed class RowCache<TItem> : IDisposable
         _Disposed = true;
     }
 
-    /// <summary>Cancels the running reads that match; a cancellation callback of the source may complete a read inline and
+    /// <summary>Cancels the running reads that match; a cancellation callback of the source may complete a read inline
+    /// and
     /// remove it from the running list, so the matches are copied into a reused scratch list first.</summary>
     /// <param name="match">Which tickets to cancel.</param>
     private void _CancelWhere(Func<RowCache<TItem>, _Ticket, bool> match)
     {
-        // Marked as pumping: a read that ends inline while cancelling must neither start reads nor call back mid-change.
+        // Marked as pumping: a read that ends inline while cancelling must neither start reads nor call back
+        // mid-change.
         bool outer = !_Pumping;
         _Pumping = true;
         try
@@ -345,7 +362,8 @@ internal sealed class RowCache<TItem> : IDisposable
         }
     }
 
-    /// <summary>Starts reads for Missing rows of [<paramref name="from"/>, <paramref name="to"/>) until the bound.</summary>
+    /// <summary>Starts reads for Missing rows of [<paramref name="from"/>, <paramref name="to"/>) until the
+    /// bound.</summary>
     /// <param name="from">The first row.</param>
     /// <param name="to">The row after the last.</param>
     /// <returns><see langword="false"/> when the bound stopped it.</returns>
@@ -359,8 +377,10 @@ internal sealed class RowCache<TItem> : IDisposable
                 continue;
             }
 
-            // Live bound, read once per start (off = long.MaxValue). Perf: a read that a cover cancelled no longer counts, so a fast
-            // scroll over a slow source starts the rows now on screen at once. Security: cancelled reads still count once they are as
+            // Live bound, read once per start (off = long.MaxValue). Perf: a read that a cover cancelled no longer
+            // counts, so a fast
+            // scroll over a slow source starts the rows now on screen at once. Security: cancelled reads still count
+            // once they are as
             // many again as the bound, so a source that ignores its token cannot pile up reads without end.
             long ceiling = _ReadsParallel.Ceiling;
             long hardCeiling = ceiling > long.MaxValue / 2
@@ -408,7 +428,8 @@ internal sealed class RowCache<TItem> : IDisposable
         try
         {
             // True: the completion writes slots that only the owning context may touch.
-            rows = await _Source.ReadAsync(ticket.First, ticket.Buffer.AsMemory(0, ticket.Length), ticket.Token).ConfigureAwait(true);
+            rows = await _Source.ReadAsync(ticket.First, ticket.Buffer.AsMemory(0, ticket.Length), ticket.Token)
+                .ConfigureAwait(true);
         }
         catch (OperationCanceledException) when (ticket.Token.IsCancellationRequested)
         {
@@ -416,7 +437,8 @@ internal sealed class RowCache<TItem> : IDisposable
         }
         catch (Exception exception)
         {
-            // Catch everything: the source is owner code at the boundary of the base; a failure shows on its rows with Retry.
+            // Catch everything: the source is owner code at the boundary of the base; a failure shows on its rows with
+            // Retry.
             reason = _ReasonOf(exception);
             if (!_LoggedFailure)
             {
@@ -449,7 +471,8 @@ internal sealed class RowCache<TItem> : IDisposable
             return;
         }
 
-        // Inside a pump (a synchronous source) the pump goes on and the caller renders; otherwise start the next reads and render.
+        // Inside a pump (a synchronous source) the pump goes on and the caller renders; otherwise start the next reads
+        // and render.
         if (_Pumping)
         {
             _PumpAgain = true;
@@ -562,7 +585,8 @@ internal sealed class RowCache<TItem> : IDisposable
     /// <returns><see langword="true"/> when they overlap.</returns>
     private bool _Overlaps(long first, int length) => first < _First + _Length && first + length > _First;
 
-    /// <summary>The message of a source exception, read inside its own try (a hostile getter becomes the type name).</summary>
+    /// <summary>The message of a source exception, read inside its own try (a hostile getter becomes the type
+    /// name).</summary>
     /// <param name="exception">The exception.</param>
     /// <returns>The reason.</returns>
     private static string _ReasonOf(Exception exception)

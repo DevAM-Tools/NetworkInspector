@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Blf;
 
@@ -139,7 +140,8 @@ internal sealed class CanParserTests
         await Assert.That(frame[0]).IsEqualTo((byte)0);
         await Assert.That(frame[1]).IsEqualTo((byte)0x1A);
         await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(2))).IsEqualTo((ushort)0x7AB);
-        await Assert.That(frame[4]).IsEqualTo((byte)(BlfConstants.SocketCanXlXlf | BlfConstants.SocketCanXlSec | BlfConstants.SocketCanXlRrs));
+        await Assert.That(frame[4]).IsEqualTo((byte)(BlfConstants.SocketCanXlXlf | BlfConstants.SocketCanXlSec
+            | BlfConstants.SocketCanXlRrs));
         await Assert.That(frame[5]).IsEqualTo((byte)0x42);
         await Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(6))).IsEqualTo((ushort)4);
         await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(8))).IsEqualTo(0xDEAD_BEEFu);
@@ -197,7 +199,8 @@ internal sealed class CanParserTests
         await Assert.That(id & BlfConstants.SocketCanEff).IsEqualTo(0u);
         await Assert.That(id & 0x1FFF_FFFFu).IsEqualTo(0x7FFu);
         await Assert.That(frame[4]).IsEqualTo((byte)8);
-        await Assert.That(frame.AsSpan(8, 8).ToArray()).IsEquivalentTo(new byte[] { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11 });
+        await Assert.That(frame.AsSpan(8, 8).ToArray()).IsEquivalentTo(new byte[] { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+            0x11, 0x11 });
     }
 
     [Test]
@@ -295,7 +298,8 @@ internal sealed class CanParserTests
         await Assert.That(frame[5] & BlfConstants.SocketCanFdFdf).IsEqualTo(BlfConstants.SocketCanFdFdf);
         await Assert.That(frame[5] & BlfConstants.SocketCanFdBrs).IsEqualTo(BlfConstants.SocketCanFdBrs);
         await Assert.That(frame.Length).IsEqualTo(16);
-        await Assert.That(frame.AsSpan(8, 8).ToArray()).IsEquivalentTo(new byte[] { 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB });
+        await Assert.That(frame.AsSpan(8, 8).ToArray()).IsEquivalentTo(new byte[] { 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB,
+            0xBB, 0xBB });
     }
 
     [Test]

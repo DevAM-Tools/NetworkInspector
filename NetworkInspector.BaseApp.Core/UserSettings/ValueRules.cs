@@ -1,14 +1,21 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Core.UserSettings;
 
 /// <summary>
-/// The value rules the settings library does not model, one entry per key: <c>ui.language</c> names a known language; the path
-/// lists <c>plugins.paths</c>, <c>access.agentReadFolders</c>, and <c>access.agentWriteFolders</c> hold fully qualified paths
-/// without duplicates. <see cref="TryCheck"/> is the one check of every way a value enters: <c>settings.set</c> and the Settings
-/// page (<see cref="SettingsService.TrySetPending"/>), a run override (<see cref="RunOverrides.ExtraRule"/>), and the check of
-/// stored values when a profile opens. <c>ui.scale</c> needs no entry: its enum choices (<see cref="ScaleRule.Choices"/>) refuse
-/// every other value at each of those ways in the library. <see cref="ChoicesOf"/> lists the allowed values of a key whose rule is
+/// The value rules the settings library does not model, one entry per key: <c>ui.language</c> names a known language;
+/// the path
+/// lists <c>plugins.paths</c>, <c>access.agentReadFolders</c>, and <c>access.agentWriteFolders</c> hold fully qualified
+/// paths
+/// without duplicates. <see cref="TryCheck"/> is the one check of every way a value enters: <c>settings.set</c> and the
+/// Settings
+/// page (<see cref="SettingsService.TrySetPending"/>), a run override (<see cref="RunOverrides.ExtraRule"/>), and the
+/// check of
+/// stored values when a profile opens. <c>ui.scale</c> needs no entry: its enum choices
+/// (<see cref="ScaleRule.Choices"/>) refuse
+/// every other value at each of those ways in the library. <see cref="ChoicesOf"/> lists the allowed values of a key
+/// whose rule is
 /// a closed list (the languages), so the rows offer them as choices.
 /// </summary>
 /// <param name="texts">The text registry; its languages are the allowed values of <c>ui.language</c>.</param>
@@ -31,13 +38,16 @@ internal sealed class ValueRules(TextRegistry texts)
 
     #region Choices
 
-    /// <summary>The values a key's rule allows when they form a closed list: the language codes of <c>ui.language</c> in registry
+    /// <summary>The values a key's rule allows when they form a closed list: the language codes of <c>ui.language</c>
+    /// in registry
     /// order (<c>en</c>, <c>de</c>); null for every other key.</summary>
     /// <param name="key">The setting key.</param>
     /// <returns>A new array of the codes, or null.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
-    /// <remarks>The same list <see cref="TryCheck"/> accepts, read from the same snapshot of <see cref="TextRegistry.Languages"/>, so a
-    /// row never offers a value the check refuses. An enumeration needs no entry: the settings library knows its names.</remarks>
+    /// <remarks>The same list <see cref="TryCheck"/> accepts, read from the same snapshot of
+    /// <see cref="TextRegistry.Languages"/>, so a
+    /// row never offers a value the check refuses. An enumeration needs no entry: the settings library knows its
+    /// names.</remarks>
     internal string[]? ChoicesOf(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -56,11 +66,13 @@ internal sealed class ValueRules(TextRegistry texts)
         return codes;
     }
 
-    /// <summary>The native name of a registered language (<c>Deutsch</c> for <c>de</c>), or the code itself when no language has it.</summary>
+    /// <summary>The native name of a registered language (<c>Deutsch</c> for <c>de</c>), or the code itself when no
+    /// language has it.</summary>
     /// <param name="code">The language code, compared ordinally.</param>
     /// <returns>The name to show.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="code"/> is null.</exception>
-    /// <remarks>The code itself for an unknown code: a stored value the check refuses still shows as what it is.</remarks>
+    /// <remarks>The code itself for an unknown code: a stored value the check refuses still shows as what it
+    /// is.</remarks>
     internal string NativeNameOf(string code)
     {
         ArgumentNullException.ThrowIfNull(code);
@@ -79,7 +91,8 @@ internal sealed class ValueRules(TextRegistry texts)
 
     #region Check
 
-    /// <summary>Checks one parsed value against the rule of its key; has the shape of <see cref="ExtraValueRule"/>.</summary>
+    /// <summary>Checks one parsed value against the rule of its key; has the shape of
+    /// <see cref="ExtraValueRule"/>.</summary>
     /// <param name="key">The setting key.</param>
     /// <param name="value">The value the library accepted.</param>
     /// <param name="problem"><c>{key}: '{text}' is refused: {rule}.</c>, or null.</param>
@@ -123,9 +136,12 @@ internal sealed class ValueRules(TextRegistry texts)
     /// <param name="key">The key.</param>
     /// <param name="value">The value.</param>
     /// <returns>The refusal naming the first bad entry, or null.</returns>
-    /// <remarks>Security: path lists are checked where every client's value enters, so an agent that bypasses the editor cannot
-    /// store a relative path. Threat: a relative path means another folder per working directory (a plugin folder or an agent
-    /// folder that silently moves). Rejected: normalizing silently (the person would not see what is stored). Residual risk: an
+    /// <remarks>Security: path lists are checked where every client's value enters, so an agent that bypasses the
+    /// editor cannot
+    /// store a relative path. Threat: a relative path means another folder per working directory (a plugin folder or an
+    /// agent
+    /// folder that silently moves). Rejected: normalizing silently (the person would not see what is stored). Residual
+    /// risk: an
     /// absolute path the user did not mean is the user's choice.</remarks>
     private static string? _CheckPaths(string key, SettingValue value)
     {

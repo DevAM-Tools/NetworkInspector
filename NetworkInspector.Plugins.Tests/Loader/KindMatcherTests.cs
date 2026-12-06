@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// Which kinds an entry type belongs to: defined kinds only by a reference into the defining assembly, unknown kinds named by
+/// Which kinds an entry type belongs to: defined kinds only by a reference into the defining assembly, unknown kinds
+/// named by
 /// convention from the contract, and the skip reason for one, two, three, or no unknown kinds.
 /// </summary>
 internal sealed class KindMatcherTests
@@ -56,7 +58,8 @@ internal sealed class KindMatcherTests
     [Test]
     public async Task AKindIsDefinedByAReferenceIntoItsAssembly()
     {
-        (IReadOnlyList<string> defined, IReadOnlyList<string> unknown) = _Matcher().Match(_Entry([_IPlugin, _Module], []));
+        (IReadOnlyList<string> defined, IReadOnlyList<string> unknown) = _Matcher().Match(_Entry([_IPlugin, _Module],
+            []));
 
         await Assert.That(defined).IsEquivalentTo(["networkinspector"]);
         await Assert.That(unknown).IsEmpty();
@@ -68,7 +71,8 @@ internal sealed class KindMatcherTests
         InterfaceRef own = new("NetworkInspector.Plugins", "IPlugin", string.Empty);
         InterfaceRef ownBuilder = new("NetworkInspector.Plugins", "IPluginBuilder", string.Empty);
 
-        (IReadOnlyList<string> defined, IReadOnlyList<string> unknown) = _Matcher().Match(_Entry([own, _Module], [ownBuilder]));
+        (IReadOnlyList<string> defined, IReadOnlyList<string> unknown) = _Matcher().Match(_Entry([own, _Module], [
+            ownBuilder]));
 
         await Assert.That(defined).IsEmpty();
         await Assert.That(unknown).IsEquivalentTo(["plugin"]);
@@ -80,7 +84,8 @@ internal sealed class KindMatcherTests
         InterfaceRef contract = new("Acme.Contract", "IAcmePlugin", "Acme.Contract");
         InterfaceRef builder = new("Acme.Contract", "AcmeBuilder", "Acme.Contract");
 
-        (IReadOnlyList<string> defined, IReadOnlyList<string> unknown) = _Matcher().Match(_Entry([contract, _Module], [builder]));
+        (IReadOnlyList<string> defined, IReadOnlyList<string> unknown) = _Matcher().Match(_Entry([contract, _Module], [
+            builder]));
 
         await Assert.That(defined).IsEmpty();
         await Assert.That(unknown).IsEquivalentTo(["acme"]);
@@ -121,7 +126,8 @@ internal sealed class KindMatcherTests
 
     [Test]
     public async Task DuplicateKindNamesThrow() =>
-        await Assert.That(() => new KindMatcher([ScanHarness.NetworkInspectorKind(), ScanHarness.NetworkInspectorKind()], "Test Application"))
+        await Assert.That(() => new KindMatcher([ScanHarness.NetworkInspectorKind(), ScanHarness
+            .NetworkInspectorKind()], "Test Application"))
             .Throws<ArgumentException>().WithMessage("Two plugin kinds are named 'networkinspector'. (Parameter 'kinds')");
 
     [Test]
@@ -130,7 +136,8 @@ internal sealed class KindMatcherTests
         KindMatcher matcher = _Matcher();
 
         (IReadOnlyList<string> defined, IReadOnlyList<string> unknown) = matcher.Match(typeof(StandardProtocolsPlugin));
-        (IReadOnlyList<string> widgetDefined, IReadOnlyList<string> widgetUnknown) = matcher.Match(typeof(WidgetPlugin));
+        (IReadOnlyList<string> widgetDefined, IReadOnlyList<string> widgetUnknown) = matcher.Match(
+            typeof(WidgetPlugin));
 
         await Assert.That(defined).IsEquivalentTo(["networkinspector"]);
         await Assert.That(unknown).IsEmpty();

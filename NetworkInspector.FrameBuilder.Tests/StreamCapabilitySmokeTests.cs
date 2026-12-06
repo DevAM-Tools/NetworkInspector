@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
@@ -33,12 +34,14 @@ internal sealed class StreamCapabilitySmokeTests
     public async Task TcpLayerWithAutoSequenceIsStreamCarrier()
         => await Assert.That(typeof(IStreamCarrier).IsAssignableFrom(typeof(TcpLayerWithAutoSequence))).IsTrue();
 
-    /// <summary><see cref="UdpLayer"/> does not implement <see cref="IStreamCarrier"/>: UDP carries datagrams, not a stream.</summary>
+    /// <summary><see cref="UdpLayer"/> does not implement <see cref="IStreamCarrier"/>: UDP carries datagrams, not a
+    /// stream.</summary>
     [Test]
     public async Task UdpLayerIsNotStreamCarrier()
         => await Assert.That(typeof(IStreamCarrier).IsAssignableFrom(typeof(UdpLayer))).IsFalse();
 
-    /// <summary>A producer called through <see cref="IStreamProducer"/> writes exactly its bytes into the supplied writer.</summary>
+    /// <summary>A producer called through <see cref="IStreamProducer"/> writes exactly its bytes into the supplied
+    /// writer.</summary>
     [Test]
     public async Task IStreamProducerWritesIntoSuppliedBufferWriter()
     {
@@ -74,7 +77,8 @@ internal sealed class StreamCapabilitySmokeTests
     /// </summary>
     private sealed class EchoProducer(byte[] payload) : IStreamProducer
     {
-        /// <summary>Copies the whole payload into <paramref name="writer"/> and advances it by the payload length.</summary>
+        /// <summary>Copies the whole payload into <paramref name="writer"/> and advances it by the payload
+        /// length.</summary>
         /// <param name="writer">Destination writer; receives exactly the payload bytes.</param>
         public void WriteStream(IBufferWriter<byte> writer)
         {

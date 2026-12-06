@@ -1,13 +1,17 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Hosting;
 
 /// <summary>
-/// What the web package needs at run time, reached by plugin builders through <see cref="WebBuilderAccess"/>: the page components,
+/// What the web package needs at run time, reached by plugin builders through <see cref="WebBuilderAccess"/>: the page
+/// components,
 /// the logger factory, the window count, and the run-time parts set when the session starts.
 /// </summary>
-/// <remarks>Thread safety: each run-time part is written once with <c>Volatile.Write</c> before the host listens and read with
-/// <c>Volatile.Read</c> by request and command threads; the page map is copy-on-write. <c>Token</c>, <c>StartLinks</c>, and
+/// <remarks>Thread safety: each run-time part is written once with <c>Volatile.Write</c> before the host listens and
+/// read with
+/// <c>Volatile.Read</c> by request and command threads; the page map is copy-on-write. <c>Token</c>, <c>StartLinks</c>,
+/// and
 /// <c>Sessions</c> stay null without an HTTP listener.</remarks>
 internal sealed class WebRegistrations
 {
@@ -40,7 +44,8 @@ internal sealed class WebRegistrations
     /// <summary>The value of <see cref="ListProbes"/>.</summary>
     private bool _ListProbes;
 
-    /// <summary>Creates the registrations of one builder: the redactor and the logger factory exist before the host.</summary>
+    /// <summary>Creates the registrations of one builder: the redactor and the logger factory exist before the
+    /// host.</summary>
     internal WebRegistrations()
     {
         Redactor = new();
@@ -50,7 +55,8 @@ internal sealed class WebRegistrations
         MenuEntries = new AppMenuEntries(Shell, () => Composition);
     }
 
-    /// <summary>The application's app menu entries added while it runs (one per run, injected as a singleton by the web host).</summary>
+    /// <summary>The application's app menu entries added while it runs (one per run, injected as a singleton by the web
+    /// host).</summary>
     internal AppMenuEntries MenuEntries { get; }
 
     /// <summary>The handle plugin builders get.</summary>
@@ -101,19 +107,25 @@ internal sealed class WebRegistrations
     /// <summary>The base component sheet; set by <c>Build</c>.</summary>
     internal BaseStylesheet? BaseSheet { get; set; }
 
-    /// <summary>The icons of this application, the bundled ones and its own; set by <c>Build</c> (<see cref="ShellBuilder"/>) and
+    /// <summary>The icons of this application, the bundled ones and its own; set by <c>Build</c>
+    /// (<see cref="ShellBuilder"/>) and
     /// registered as a singleton by the web host. The bundled set alone until then.</summary>
-    /// <remarks>Thread safety: written once on the building thread before <see cref="Freeze"/>, whose volatile write publishes it;
+    /// <remarks>Thread safety: written once on the building thread before <see cref="Freeze"/>, whose volatile write
+    /// publishes it;
     /// the catalog is immutable.</remarks>
     internal IconCatalog Icons { get; set; } = IconCatalog.Bundled;
 
-    /// <summary>Whether every <see cref="Lists.VirtualList{TItem}"/> of the run emits its probe output for UI tests: the
-    /// <c>data-pending</c> attribute (calls of the browser module not answered yet) and the <c>ni-list-ack</c> event per answered
+    /// <summary>Whether every <see cref="Lists.VirtualList{TItem}"/> of the run emits its probe output for UI tests:
+    /// the
+    /// <c>data-pending</c> attribute (calls of the browser module not answered yet) and the <c>ni-list-ack</c> event
+    /// per answered
     /// call. Off by default, so a normal run renders neither; the base's own UI tests turn it on in code through
     /// <c>InternalsVisibleTo</c> (there is no command-line or setting switch).</summary>
     /// <exception cref="InvalidOperationException">Set after <see cref="Freeze"/> (<c>Build</c> ran).</exception>
-    /// <remarks>Thread safety: written only on the building thread before <see cref="Freeze"/>, whose volatile write publishes it;
-    /// the circuits read it after the host started, so they see the final value (immutable after build). Each list renders it as
+    /// <remarks>Thread safety: written only on the building thread before <see cref="Freeze"/>, whose volatile write
+    /// publishes it;
+    /// the circuits read it after the host started, so they see the final value (immutable after build). Each list
+    /// renders it as
     /// <c>data-probes</c> for its browser module.</remarks>
     internal bool ListProbes
     {
@@ -178,7 +190,8 @@ internal sealed class WebRegistrations
         set => Volatile.Write(ref _Agents, value);
     }
 
-    /// <summary>The loopback root <c>http://127.0.0.1:{port}/</c> the host listens on (the printed address without a start key), or
+    /// <summary>The loopback root <c>http://127.0.0.1:{port}/</c> the host listens on (the printed address without a
+    /// start key), or
     /// null before it listens. The Welcome page shows it.</summary>
     internal Uri? Root
     {
@@ -186,13 +199,15 @@ internal sealed class WebRegistrations
         set => Volatile.Write(ref _Root, value);
     }
 
-    /// <summary>The status field <c>agentClients</c>: the rows of the agent client list; 0 before the session.</summary>
+    /// <summary>The status field <c>agentClients</c>: the rows of the agent client list; 0 before the
+    /// session.</summary>
     /// <returns>The count.</returns>
     internal int ReadAgentClients() => Agents is { } agents
         ? agents.Clients.Count
         : 0;
 
-    /// <summary>The status field <c>agentClientsUnlisted</c>: open agent connections over agent.clientsListed; 0 before the session.</summary>
+    /// <summary>The status field <c>agentClientsUnlisted</c>: open agent connections over agent.clientsListed; 0 before
+    /// the session.</summary>
     /// <returns>The count.</returns>
     internal int ReadAgentClientsUnlisted() => Agents is { } agents
         ? agents.Clients.Unlisted
@@ -210,33 +225,43 @@ internal sealed class WebPageMap
     /// <summary>Adds one page component.</summary>
     /// <param name="id">The page id.</param>
     /// <param name="component">The component type.</param>
-    public void Add(string id, Type component) => ImmutableInterlocked.Update(ref _Map, static (map, entry) => map.SetItem(entry.Key, entry.Value),
+    public void Add(string id, Type component) => ImmutableInterlocked.Update(ref _Map, static (map, entry) => map
+        .SetItem(entry.Key, entry.Value),
         new KeyValuePair<string, Type>(id, component));
 
-    /// <summary>Adds the page components of a plugin's commit, all or none: an id that has a component already refuses the whole
+    /// <summary>Adds the page components of a plugin's commit, all or none: an id that has a component already refuses
+    /// the whole
     /// set, so a refused plugin never replaces the view of an existing page.</summary>
     /// <param name="pages">The pages.</param>
     /// <exception cref="InvalidOperationException">An id has a component already; nothing was added.</exception>
     public void AddNew(IReadOnlyList<KeyValuePair<string, Type>> pages) =>
         ImmutableInterlocked.Update(ref _Map, static (map, entries) => ViewMaps.AddNew(map, entries, "page"), pages);
 
-    /// <summary>Withdraws page components that <see cref="AddNew"/> added, when the core then refused the plugin.</summary>
+    /// <summary>Withdraws page components that <see cref="AddNew"/> added, when the core then refused the
+    /// plugin.</summary>
     /// <param name="ids">The page ids.</param>
-    public void Remove(IEnumerable<string> ids) => ImmutableInterlocked.Update(ref _Map, static (map, keys) => map.RemoveRange(keys), ids);
+    public void Remove(IEnumerable<string> ids) => ImmutableInterlocked.Update(ref _Map, static (map, keys) => map
+        .RemoveRange(keys), ids);
 
     /// <summary>The component of a page.</summary>
     /// <param name="id">The page id.</param>
     /// <param name="component">The component type.</param>
     /// <returns><see langword="true"/> when known.</returns>
-    public bool TryGet(string id, [NotNullWhen(true)] out Type? component) => Volatile.Read(ref _Map).TryGetValue(id, out component);
+    public bool TryGet(string id, [NotNullWhen(true)] out Type? component) => Volatile.Read(ref _Map).TryGetValue(id,
+        out component);
 }
 
-/// <summary>The open windows (Blazor circuits): their number, and the circuits whose connection is up, so the stop can wait until the
+/// <summary>The open windows (Blazor circuits): their number, and the circuits whose connection is up, so the stop can
+/// wait until the
 /// windows that were connected when it began have ended (<see cref="EndConnectedAsync"/>).</summary>
-/// <remarks>Thread safety: the circuit handlers of all windows call in from their own threads. The number is one interlocked
-/// counter. The connected set, the ending set, and its completion live under one <see cref="Lock"/> whose sections only touch the
-/// sets (no I/O, no callback); the completion is signalled after the lock is left and runs its continuations asynchronously.
-/// Rejected: a concurrent dictionary (the snapshot of the stop and the removal of a closed circuit must be one step against each
+/// <remarks>Thread safety: the circuit handlers of all windows call in from their own threads. The number is one
+/// interlocked
+/// counter. The connected set, the ending set, and its completion live under one <see cref="Lock"/> whose sections only
+/// touch the
+/// sets (no I/O, no callback); the completion is signalled after the lock is left and runs its continuations
+/// asynchronously.
+/// Rejected: a concurrent dictionary (the snapshot of the stop and the removal of a closed circuit must be one step
+/// against each
 /// other, or a circuit that closes during the snapshot would be waited for in vain).</remarks>
 /// <seealso cref="WindowCircuitHandler"/>
 internal sealed class WindowCounter
@@ -252,7 +277,8 @@ internal sealed class WindowCounter
     /// <summary>The circuits whose connection is up.</summary>
     private readonly HashSet<string> _Connected = new(StringComparer.Ordinal);
 
-    /// <summary>The circuits that were connected when the stop began and have not closed yet; null before the stop.</summary>
+    /// <summary>The circuits that were connected when the stop began and have not closed yet; null before the
+    /// stop.</summary>
     private HashSet<string>? _Ending;
 
     /// <summary>Completes when <see cref="_Ending"/> is empty; null before the stop.</summary>
@@ -268,7 +294,8 @@ internal sealed class WindowCounter
     /// <summary>One window opened.</summary>
     public void Opened() => Interlocked.Increment(ref _Count);
 
-    /// <summary>One window closed: its circuit was disposed. Completes <see cref="EndConnectedAsync"/> when it was the last window that
+    /// <summary>One window closed: its circuit was disposed. Completes <see cref="EndConnectedAsync"/> when it was the
+    /// last window that
     /// was connected when the stop began.</summary>
     /// <param name="circuit">The circuit id (<see cref="Circuit.Id"/>).</param>
     /// <exception cref="ArgumentNullException"><paramref name="circuit"/> is null.</exception>
@@ -308,7 +335,8 @@ internal sealed class WindowCounter
     /// <summary>The connection of a circuit went down; the server may keep the circuit for a reconnect.</summary>
     /// <param name="circuit">The circuit id.</param>
     /// <exception cref="ArgumentNullException"><paramref name="circuit"/> is null.</exception>
-    /// <remarks>A circuit in <see cref="_Ending"/> stays there: at the stop the connection goes down first and the circuit closes
+    /// <remarks>A circuit in <see cref="_Ending"/> stays there: at the stop the connection goes down first and the
+    /// circuit closes
     /// after it.</remarks>
     public void ConnectionDown(string circuit)
     {
@@ -319,10 +347,13 @@ internal sealed class WindowCounter
         }
     }
 
-    /// <summary>Takes the circuits connected now as the ones the stop waits for; call it once, before the window connections are
+    /// <summary>Takes the circuits connected now as the ones the stop waits for; call it once, before the window
+    /// connections are
     /// aborted. A later call returns the same task.</summary>
-    /// <returns>A task that completes when each of those circuits has closed; completed when none is connected. A circuit that was
-    /// already disconnected is not waited for: the server keeps it until its retention ends, and nothing public ends it sooner.</returns>
+    /// <returns>A task that completes when each of those circuits has closed; completed when none is connected. A
+    /// circuit that was
+    /// already disconnected is not waited for: the server keeps it until its retention ends, and nothing public ends it
+    /// sooner.</returns>
     public Task EndConnectedAsync()
     {
         TaskCompletionSource ended;
@@ -357,7 +388,8 @@ internal static class ViewMaps
     /// <param name="entries">The entries to add.</param>
     /// <param name="kind">The kind for the sentence: <c>page</c> or <c>popup</c>.</param>
     /// <returns>The new map.</returns>
-    /// <exception cref="InvalidOperationException">A key is in the map already; the caller's map stays as it was.</exception>
+    /// <exception cref="InvalidOperationException">A key is in the map already; the caller's map stays as it
+    /// was.</exception>
     internal static ImmutableDictionary<string, TValue> AddNew<TValue>(ImmutableDictionary<string, TValue> map,
         IReadOnlyList<KeyValuePair<string, TValue>> entries, string kind)
     {

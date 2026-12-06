@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Core.Tests;
 
@@ -199,7 +200,8 @@ internal sealed class EffectStoreTests
     public async Task Record_ConcurrentSecondWriter_ThrowsInvalidOperationException()
     {
         // Fresh store per round; layer keys of the two writers are disjoint, so the only possible
-        // InvalidOperationException is the concurrent-writer rejection (one packet id: no order error, no duplicate key).
+        // InvalidOperationException is the concurrent-writer rejection (one packet id: no order error, no duplicate
+        // key).
         EffectStore<int>? rejected = await ConcurrentWriterProbe.SecondWriterIsRejectedAsync(
             static () =>
             {

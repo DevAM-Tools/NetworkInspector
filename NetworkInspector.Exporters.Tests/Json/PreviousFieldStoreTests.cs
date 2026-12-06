@@ -1,16 +1,20 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Json;
 
 /// <summary>
-/// <see cref="PreviousFieldStore"/>: same-as-previous flags for typed values and texts, the dictionary representation above the
-/// dense threshold, the retention rule (the store keeps built strings, never a deferred formatter), and the guard of its constructor.
+/// <see cref="PreviousFieldStore"/>: same-as-previous flags for typed values and texts, the dictionary representation
+/// above the
+/// dense threshold, the retention rule (the store keeps built strings, never a deferred formatter), and the guard of
+/// its constructor.
 /// </summary>
 internal sealed class PreviousFieldStoreTests
 {
     private const int _FieldId = 4;
 
-    /// <summary>A deferred text over a state object, the shape a dissector hands out; building it counts the calls.</summary>
+    /// <summary>A deferred text over a state object, the shape a dissector hands out; building it counts the
+    /// calls.</summary>
     private static LazyString _Deferred(string text, int[] builds) =>
         LazyString.FormatLazy(
             (text, builds),
@@ -68,12 +72,14 @@ internal sealed class PreviousFieldStoreTests
         uint changed = store.CompareAndUpdate(_FieldId, value, new LazyString("other"), default);
 
         await Assert.That(first).IsEqualTo(0u);
-        await Assert.That(same).IsEqualTo(SameFlags.FieldSameValue | SameFlags.FieldSameCustomRepresentation | SameFlags.FieldSameCustomText);
+        await Assert.That(same).IsEqualTo(SameFlags.FieldSameValue | SameFlags.FieldSameCustomRepresentation | SameFlags
+            .FieldSameCustomText);
         await Assert.That(changed).IsEqualTo(SameFlags.FieldSameValue);
     }
 
     /// <summary>
-    /// A <c>fieldCount</c> above the dense threshold (2048) selects the dictionary representation, which must still detect
+    /// A <c>fieldCount</c> above the dense threshold (2048) selects the dictionary representation, which must still
+    /// detect
     /// same-as-previous values.
     /// </summary>
     [Test]

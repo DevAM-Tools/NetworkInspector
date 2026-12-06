@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Profiling.Measurement;
 
@@ -25,7 +26,8 @@ internal static class GoldenInputWriter
 
     #region Public API
 
-    /// <summary>Writes all captures into <paramref name="directory"/>. Returns 0 on success, 1 when a frame was rejected.</summary>
+    /// <summary>Writes all captures into <paramref name="directory"/>. Returns 0 on success, 1 when a frame was
+    /// rejected.</summary>
     internal static int Run(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -64,7 +66,8 @@ internal static class GoldenInputWriter
         FrameSourceId sourceId = registry.RegisterSource(source);
         source.Start(sourceId, registry);
 
-        using Exporters.Pcapng.PcapngExporter exporter = Exporters.Pcapng.PcapngExporter.CreateBuilder().ToFile(path).Build();
+        using Exporters.Pcapng.PcapngExporter exporter = Exporters.Pcapng.PcapngExporter.CreateBuilder().ToFile(path)
+            .Build();
         Frame? next;
         while ((next = source.NextFrame()) is not null)
         {

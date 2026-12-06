@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Protocols.Http;
 
@@ -6,41 +7,52 @@ namespace NetworkInspector.Protocols.Http;
 /// Finds one HTTP/1 message in a reassembled TCP byte stream.
 /// <para>
 /// <b>Framing</b> follows RFC 9112 section 6.3: a message without body ends at the header terminator; otherwise
-/// <c>Transfer-Encoding: chunked</c> wins over <c>Content-Length</c>; a response with neither runs until the sender closes
+/// <c>Transfer-Encoding: chunked</c> wins over <c>Content-Length</c>; a response with neither runs until the sender
+/// closes
 /// the connection and is therefore reported as incomplete until the transport says the stream is closed
 /// (<see cref="StreamDetectionContext.StreamClosed"/>). A request without length has no body.
 /// </para>
 /// <para>
-/// <b>Request context:</b> the framing of a response depends on the request it answers. A response to <c>HEAD</c> carries
+/// <b>Request context:</b> the framing of a response depends on the request it answers. A response to <c>HEAD</c>
+/// carries
 /// <c>Content-Length</c> but no body, and a <c>2xx</c> response to <c>CONNECT</c> ends HTTP framing for the connection
 /// (the bytes that follow belong to the tunneled protocol). The detector therefore remembers, per connection and
 /// direction, the kinds of the requests whose response is still due (a bounded queue per direction).
 /// </para>
 /// <para>
-/// <b>Incremental work (performance):</b> the stream buffer calls <c>Detect</c> again with the whole contiguous prefix after
+/// <b>Incremental work (performance):</b> the stream buffer calls <c>Detect</c> again with the whole contiguous prefix
+/// after
 /// every accepted segment. A stateless detector would re-search the header block and re-walk every chunk from byte 0 on
 /// each call, which is quadratic in the number of segments of one message (a chunked 16 MiB body in 1460-byte segments
-/// means about 11 500 calls; re-walking the body each time scans roughly 96 GB). The detector keeps a cursor per stream and
+/// means about 11 500 calls; re-walking the body each time scans roughly 96 GB). The detector keeps a cursor per stream
+/// and
 /// direction instead: where the header terminator search stopped, where the next chunk-size line starts and how far a
 /// partial line was already scanned. Each call then examines only the bytes that arrived since the previous one. The
 /// cursor is valid because the buffer consumes bytes only when a message is reported complete (the cursor resets then),
 /// and <see cref="ResetStream"/> is called whenever the buffer drops or rebuilds its prefix.
 /// </para>
 /// <para>
-/// <b>Not HTTP:</b> bytes at a message start that cannot begin an HTTP message are reported as a complete PDU that ends at
-/// the next plausible start line (or at the end of the buffer). The protocol layer labels them, so the bytes stay visible
-/// instead of being dropped, and reassembly continues at the next message instead of ending for the whole connection. This
+/// <b>Not HTTP:</b> bytes at a message start that cannot begin an HTTP message are reported as a complete PDU that ends
+/// at
+/// the next plausible start line (or at the end of the buffer). The protocol layer labels them, so the bytes stay
+/// visible
+/// instead of being dropped, and reassembly continues at the next message instead of ending for the whole connection.
+/// This
 /// is also how a connection recovers after the buffer limit dropped the middle of an oversized message.
 /// </para>
 /// <para>
 /// The size of one message is bounded by the reassembly limits (<c>MaxPduSize</c>, <c>MaxBufferSize</c>) that the
-/// registration gives the stream; this class enforces no limit of its own. Every scan is incremental, so a hostile peer that
+/// registration gives the stream; this class enforces no limit of its own. Every scan is incremental, so a hostile peer
+/// that
 /// never terminates a line cannot make the work grow faster than the number of bytes it sends.
 /// </para>
 /// <para>
-/// <b>Thread-safety:</b> not thread-safe. The per-stream state is mutated by <c>Detect</c>, so one owner thread must drive
-/// one instance (the stream buffer contract in <see cref="IStreamPduBoundaryDetector"/>). A stack builds its own instance
-/// and parses packets on one ordered thread, which satisfies this. The stateless overload <c>Detect(ReadOnlySpan)</c> uses
+/// <b>Thread-safety:</b> not thread-safe. The per-stream state is mutated by <c>Detect</c>, so one owner thread must
+/// drive
+/// one instance (the stream buffer contract in <see cref="IStreamPduBoundaryDetector"/>). A stack builds its own
+/// instance
+/// and parses packets on one ordered thread, which satisfies this. The stateless overload <c>Detect(ReadOnlySpan)</c>
+/// uses
 /// no shared state and is safe anywhere.
 /// </para>
 /// </summary>
@@ -49,10 +61,13 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     #region Constants
 
     /// <summary>
-    /// How many request kinds are remembered per direction while their responses are due. Threat: a peer that sends endless
-    /// requests (pipelining) without ever receiving a response would grow the queue without bound. Constant of this class
+    /// How many request kinds are remembered per direction while their responses are due. Threat: a peer that sends
+    /// endless
+    /// requests (pipelining) without ever receiving a response would grow the queue without bound. Constant of this
+    /// class
     /// (a memory bound, not a protocol fact); secure by default. Exceeding it drops the OLDEST entry, which can only
-    /// mis-frame a response to a very old HEAD or CONNECT request; 64 is far above the pipelining depth real clients use.
+    /// mis-frame a response to a very old HEAD or CONNECT request; 64 is far above the pipelining depth real clients
+    /// use.
     /// </summary>
     private const int _MaxPendingRequests = 64;
 
@@ -90,7 +105,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         /// <summary>The body runs until the sender closes the connection (response without length).</summary>
         UntilClose,
 
-        /// <summary>A 101 response: everything buffered behind the header block belongs to the upgraded protocol.</summary>
+        /// <summary>A 101 response: everything buffered behind the header block belongs to the upgraded
+        /// protocol.</summary>
         Upgraded,
     }
 
@@ -119,25 +135,30 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         /// <summary>Whether the header block has been found and its framing decided.</summary>
         internal bool HeaderFound;
 
-        /// <summary>End of the header block (index after the terminating empty line); valid when <see cref="HeaderFound"/>.</summary>
+        /// <summary>End of the header block (index after the terminating empty line); valid when
+        /// <see cref="HeaderFound"/>.</summary>
         internal int HeaderEnd;
 
         /// <summary>Body delimiting decided from the headers.</summary>
         internal Framing Kind;
 
-        /// <summary>For <see cref="Framing.ContentLength"/>: header size plus announced body size (64-bit, no overflow).</summary>
+        /// <summary>For <see cref="Framing.ContentLength"/>: header size plus announced body size (64-bit, no
+        /// overflow).</summary>
         internal long BodyTotal;
 
-        /// <summary>For <see cref="Framing.Chunked"/>: start of the next chunk-size line (or trailer line) not yet consumed.</summary>
+        /// <summary>For <see cref="Framing.Chunked"/>: start of the next chunk-size line (or trailer line) not yet
+        /// consumed.</summary>
         internal int ChunkOffset;
 
-        /// <summary>For <see cref="Framing.Chunked"/>: bytes of the line at <see cref="ChunkOffset"/> already scanned for its LF.</summary>
+        /// <summary>For <see cref="Framing.Chunked"/>: bytes of the line at <see cref="ChunkOffset"/> already scanned
+        /// for its LF.</summary>
         internal int LineScanned;
 
         /// <summary>For <see cref="Framing.Chunked"/>: the zero chunk was read, only trailer lines remain.</summary>
         internal bool InTrailers;
 
-        /// <summary>This message is a successful response to CONNECT: both directions leave HTTP framing once it completes.</summary>
+        /// <summary>This message is a successful response to CONNECT: both directions leave HTTP framing once it
+        /// completes.</summary>
         internal bool TunnelOnComplete;
     }
 
@@ -150,13 +171,16 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         /// <summary>Cursor of the reverse direction.</summary>
         internal FramingCursor Reverse;
 
-        /// <summary>Kinds of the requests sent by the forward direction whose responses (from reverse) are still due. Lazily created.</summary>
+        /// <summary>Kinds of the requests sent by the forward direction whose responses (from reverse) are still due.
+        /// Lazily created.</summary>
         internal Queue<RequestKind>? ForwardRequests;
 
-        /// <summary>Kinds of the requests sent by the reverse direction whose responses (from forward) are still due. Lazily created.</summary>
+        /// <summary>Kinds of the requests sent by the reverse direction whose responses (from forward) are still due.
+        /// Lazily created.</summary>
         internal Queue<RequestKind>? ReverseRequests;
 
-        /// <summary>A CONNECT was accepted: the stream carries a tunneled protocol and no HTTP framing applies any more.</summary>
+        /// <summary>A CONNECT was accepted: the stream carries a tunneled protocol and no HTTP framing applies any
+        /// more.</summary>
         internal bool Tunnel;
 
         internal bool WebSocket;
@@ -166,7 +190,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
 
     #region Fields
 
-    /// <summary>Per-stream state keyed by the stream id of the reassembly engine. Entries are removed by <see cref="ResetStream"/>.</summary>
+    /// <summary>Per-stream state keyed by the stream id of the reassembly engine. Entries are removed by
+    /// <see cref="ResetStream"/>.</summary>
     private readonly Dictionary<ulong, StreamState> _Streams = [];
 
     #endregion
@@ -176,7 +201,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     /// <inheritdoc />
     public PduBoundaryResult Detect(ReadOnlySpan<byte> data)
     {
-        // Direct callers have no stream identity, so no request/response pairing and no close signal: a local cursor gives
+        // Direct callers have no stream identity, so no request/response pairing and no close signal: a local cursor
+        // gives
         // the same framing as the stream overload for a message seen in one piece. Nothing is stored.
         FramingCursor cursor = default;
         return _Detect(data, ref cursor, stream: null, isForward: true, streamClosed: false);
@@ -214,7 +240,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     /// <inheritdoc />
     public void ResetStream(ulong streamId)
     {
-        // Idempotent: removing an unknown id does nothing. The state goes entirely, so a stream that is rebuilt after the
+        // Idempotent: removing an unknown id does nothing. The state goes entirely, so a stream that is rebuilt after
+        // the
         // buffer limit starts with a clean cursor and an empty request queue.
         _Streams.Remove(streamId);
     }
@@ -240,11 +267,13 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         return result;
     }
 
-    /// <summary>Frames the message at the start of <paramref name="data"/>, resuming where <paramref name="cursor"/> stopped.</summary>
+    /// <summary>Frames the message at the start of <paramref name="data"/>, resuming where <paramref name="cursor"/>
+    /// stopped.</summary>
     private static PduBoundaryResult _DetectMessage(
         ReadOnlySpan<byte> data, ref FramingCursor cursor, StreamState? stream, bool isForward, bool streamClosed)
     {
-        // Block 1: locate the end of the header block. Without a terminator, either more bytes are due (the buffer still
+        // Block 1: locate the end of the header block. Without a terminator, either more bytes are due (the buffer
+        // still
         // looks like the start of an HTTP message) or the bytes are not HTTP at all.
         if (!cursor.HeaderFound)
         {
@@ -275,7 +304,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
                 return PduBoundaryResult.Complete(cursor.HeaderEnd);
 
             case Framing.ContentLength:
-                // The total fits an int: _DecideFraming rejected anything longer as Invalid, so the cast cannot truncate.
+                // The total fits an int: _DecideFraming rejected anything longer as Invalid, so the cast cannot
+                // truncate.
                 return data.Length < cursor.BodyTotal
                     ? PduBoundaryResult.Incomplete
                     : PduBoundaryResult.Complete((int)cursor.BodyTotal);
@@ -284,7 +314,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
                 return _DetectChunked(data, ref cursor);
 
             case Framing.UntilClose:
-                // The message ends with the connection. Until the transport signals that, no length is known; at close the
+                // The message ends with the connection. Until the transport signals that, no length is known; at close
+                // the
                 // whole buffer is the message (the caller delivers what is buffered, so nothing is lost either way).
                 return streamClosed
                     ? PduBoundaryResult.Complete(data.Length)
@@ -299,7 +330,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
                 return PduBoundaryResult.Complete(end);
 
             case Framing.Upgraded:
-                // 101 Switching Protocols: the bytes after the header block belong to the upgraded protocol and are already
+                // 101 Switching Protocols: the bytes after the header block belong to the upgraded protocol and are
+                // already
                 // in the same buffer, so the message is complete at whatever is buffered.
                 return PduBoundaryResult.Complete(data.Length);
 
@@ -313,16 +345,20 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     #region Headers
 
     /// <summary>
-    /// Searches the header terminator in the bytes that arrived since the last call. Both the standard CRLF CRLF and a bare
-    /// LF LF terminator are accepted (RFC 9112 section 2.2 lets a recipient treat a bare LF as a line end). The terminator
+    /// Searches the header terminator in the bytes that arrived since the last call. Both the standard CRLF CRLF and a
+    /// bare
+    /// LF LF terminator are accepted (RFC 9112 section 2.2 lets a recipient treat a bare LF as a line end). The
+    /// terminator
     /// that starts earliest wins.
     /// </summary>
     /// <param name="data">The buffered prefix.</param>
-    /// <param name="cursor">Cursor; on success <c>HeaderFound</c> and <c>HeaderEnd</c> are set, otherwise the scan position advances.</param>
+    /// <param name="cursor">Cursor; on success <c>HeaderFound</c> and <c>HeaderEnd</c> are set, otherwise the scan
+    /// position advances.</param>
     /// <returns><see langword="true"/> when the header block is complete.</returns>
     private static bool _TryFindHeaderEnd(ReadOnlySpan<byte> data, ref FramingCursor cursor)
     {
-        // Resume three bytes before the previous end: a terminator "\r\n\r\n" may have straddled the segment boundary, and
+        // Resume three bytes before the previous end: a terminator "\r\n\r\n" may have straddled the segment boundary,
+        // and
         // three bytes of it can already have been scanned. This is what keeps the search linear over the whole message.
         int from = Math.Max(0, cursor.HeaderScanOffset - 3);
         ReadOnlySpan<byte> fresh = data[from..];
@@ -331,8 +367,10 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         int crlf = fresh.IndexOf("\r\n\r\n"u8);
         int lf = fresh.IndexOf("\n\n"u8);
 
-        // Take the earliest terminator. Preferring CRLF CRLF unconditionally would mis-frame a header block that ends with
-        // a bare LF LF when the body after it happens to contain CRLF CRLF: the body would be read as part of the headers.
+        // Take the earliest terminator. Preferring CRLF CRLF unconditionally would mis-frame a header block that ends
+        // with
+        // a bare LF LF when the body after it happens to contain CRLF CRLF: the body would be read as part of the
+        // headers.
         int end = -1;
         if (lf >= 0 && (crlf < 0 || lf < crlf))
         {
@@ -355,7 +393,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     }
 
     /// <summary>
-    /// Reads the framing headers of the complete header block, pairs the message with its request or response and stores the
+    /// Reads the framing headers of the complete header block, pairs the message with its request or response and
+    /// stores the
     /// decision in the cursor. Returns <see langword="false"/> when the framing cannot be represented.
     /// </summary>
     private static bool _TryDecideFraming(
@@ -367,8 +406,10 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
             return false;
         }
 
-        // Pair the message with the other direction. A request is queued for the response that will come back; a response
-        // takes the oldest request of the other direction. Without stream state (direct callers) there is no pairing and
+        // Pair the message with the other direction. A request is queued for the response that will come back; a
+        // response
+        // takes the oldest request of the other direction. Without stream state (direct callers) there is no pairing
+        // and
         // every response is framed by its own headers.
         RequestKind answered = RequestKind.Other;
         if (stream is not null)
@@ -439,7 +480,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         return true;
     }
 
-    /// <summary>Returns the queue of requests sent by one direction, creating it on first use (most streams never need one).</summary>
+    /// <summary>Returns the queue of requests sent by one direction, creating it on first use (most streams never need
+    /// one).</summary>
     private static Queue<RequestKind> _RequestQueue(StreamState stream, bool isForward)
     {
         if (isForward)
@@ -452,7 +494,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         return stream.ReverseRequests;
     }
 
-    /// <summary>Adds a request kind to a bounded queue; the oldest entry is dropped at the cap (see <see cref="_MaxPendingRequests"/>).</summary>
+    /// <summary>Adds a request kind to a bounded queue; the oldest entry is dropped at the cap (see
+    /// <see cref="_MaxPendingRequests"/>).</summary>
     private static void _EnqueueRequest(Queue<RequestKind> requests, RequestKind kind)
     {
         if (requests.Count >= _MaxPendingRequests)
@@ -552,7 +595,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         }
 
         // A no-body message ignores any Content-Length it carries (a 304 response may announce the length of the
-        // representation although no body is sent), and its Transfer-Encoding too (the status or method forbids a body).
+        // representation although no body is sent), and its Transfer-Encoding too (the status or method forbids a
+        // body).
         if (info.NoBody)
         {
             info.ContentLength = 0;
@@ -563,10 +607,13 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     }
 
     /// <summary>
-    /// Decides from the first line whether the message is a request or a response, which request kind it is, and whether
-    /// it has no body. No body: GET and HEAD requests (their bodies have no defined meaning, so a Content-Length on them is
+    /// Decides from the first line whether the message is a request or a response, which request kind it is, and
+    /// whether
+    /// it has no body. No body: GET and HEAD requests (their bodies have no defined meaning, so a Content-Length on
+    /// them is
     /// ignored) and responses 1xx, 204 and 304 (RFC 9112 section 6.3). Status 101 is reported through
-    /// <see cref="Http1Headers.SwitchingProtocols"/> instead, because the bytes after it belong to the upgraded protocol.
+    /// <see cref="Http1Headers.SwitchingProtocols"/> instead, because the bytes after it belong to the upgraded
+    /// protocol.
     /// </summary>
     private static void _ReadStartLine(ReadOnlySpan<byte> firstLine, ref Http1Headers info)
     {
@@ -594,7 +641,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
 
         // Status line: "HTTP/1.1 200 OK". The three digits after the first space are the status code.
         int firstSpace = firstLine.IndexOf((byte)' ');
-        // The space plus three code bytes must all be present (index firstSpace + 3 is the last one). A shorter status line
+        // The space plus three code bytes must all be present (index firstSpace + 3 is the last one). A shorter status
+        // line
         // such as "HTTP/1.1 20" would otherwise make the slice below throw on wire input.
         if (firstSpace < 0 || firstSpace + 4 > firstLine.Length)
         {
@@ -623,8 +671,10 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     #region Chunked body
 
     /// <summary>
-    /// Walks the chunks of a chunked body (RFC 9112 section 7.1) from the position stored in the cursor and returns the end
-    /// of the final chunk plus its trailer section. Complete chunks advance the cursor, so a later call starts at the first
+    /// Walks the chunks of a chunked body (RFC 9112 section 7.1) from the position stored in the cursor and returns the
+    /// end
+    /// of the final chunk plus its trailer section. Complete chunks advance the cursor, so a later call starts at the
+    /// first
     /// chunk that was not complete before.
     /// </summary>
     private static PduBoundaryResult _DetectChunked(ReadOnlySpan<byte> data, ref FramingCursor cursor)
@@ -662,7 +712,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
                 break;
             }
 
-            // Skip the chunk data and the line ending that follows it. If the data is not fully buffered, wait. The sum is
+            // Skip the chunk data and the line ending that follows it. If the data is not fully buffered, wait. The sum
+            // is
             // formed in 64 bits: a chunk size near int.MaxValue added to the data offset would wrap to a negative index
             // and make the line-ending skip below throw on crafted input.
             long chunkEnd = (long)afterLine + chunkSize;
@@ -698,7 +749,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
 
     /// <summary>
     /// Skips the trailer section after the last chunk: zero or more header lines, then an empty line. Returns the end
-    /// of the message, or Incomplete while the terminating empty line is not buffered. Complete trailer lines advance the
+    /// of the message, or Incomplete while the terminating empty line is not buffered. Complete trailer lines advance
+    /// the
     /// cursor, so a flood of tiny trailer lines is walked once, not once per segment.
     /// </summary>
     private static PduBoundaryResult _SkipTrailers(ReadOnlySpan<byte> data, ref FramingCursor cursor)
@@ -767,18 +819,22 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     }
 
     /// <summary>
-    /// Incremental form of <see cref="_FindLineEnd"/> for a line that starts at <paramref name="lineStart"/> in a growing
-    /// buffer: the LF search resumes where the previous call stopped, so a line that never ends costs one pass over its bytes
+    /// Incremental form of <see cref="_FindLineEnd"/> for a line that starts at <paramref name="lineStart"/> in a
+    /// growing
+    /// buffer: the LF search resumes where the previous call stopped, so a line that never ends costs one pass over its
+    /// bytes
     /// in total and not one pass per segment.
     /// </summary>
     /// <param name="data">The buffered prefix.</param>
     /// <param name="lineStart">Index of the first byte of the line.</param>
-    /// <param name="scanned">Bytes of the line already searched; updated while the line is incomplete, reset when found.</param>
+    /// <param name="scanned">Bytes of the line already searched; updated while the line is incomplete, reset when
+    /// found.</param>
     /// <param name="lineEnd">Absolute index where the line content ends (before CRLF or a bare LF), when found.</param>
     /// <returns><see langword="true"/> when the line's LF is buffered.</returns>
     private static bool _TryFindLineEnd(ReadOnlySpan<byte> data, int lineStart, ref int scanned, out int lineEnd)
     {
-        // A scan position beyond the buffer can only mean the prefix shrank under the cursor (the owner resets the detector
+        // A scan position beyond the buffer can only mean the prefix shrank under the cursor (the owner resets the
+        // detector
         // when that happens); searching from the line start is the safe answer then.
         int searchFrom = lineStart + scanned;
         if (searchFrom > data.Length)
@@ -961,7 +1017,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
     /// <summary>
     /// Length of the junk at the start of a buffer that cannot begin an HTTP message: the index of the next line that
     /// could begin one, or the buffer length when there is none. A candidate may be cut off by the end of the buffer (a
-    /// method that is only partly buffered), in which case the junk ends in front of it and the partial line waits for more
+    /// method that is only partly buffered), in which case the junk ends in front of it and the partial line waits for
+    /// more
     /// bytes. Always at least 1, so the caller makes progress.
     /// </summary>
     private static int _JunkLength(ReadOnlySpan<byte> data)

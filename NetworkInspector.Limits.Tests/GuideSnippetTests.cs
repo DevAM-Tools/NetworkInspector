@@ -1,11 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Limits.Tests;
 
-/// <summary>The code of the package README and of the guide, run as tests so that the documented example cannot go stale.</summary>
+/// <summary>The code of the package README and of the guide, run as tests so that the documented example cannot go
+/// stale.</summary>
 /// <remarks>
-/// Sync: <c>NetworkInspector.Limits/README.md</c> § Quickstart and <c>docs/guides/limits.md</c> § Declare a limit show the example run by
-/// <see cref="TheQuickstartWritesTheDocumentedOutput"/>. The test supplies the writer and can exercise invalid input.
+/// Sync: <c>NetworkInspector.Limits/README.md</c> § Quickstart and <c>docs/guides/limits.md</c> § Declare a limit show
+/// the example run by <see cref="TheQuickstartWritesTheDocumentedOutput"/>. The test supplies the writer and can
 /// Keep both documents in sync with this test. The guide's failure texts are checked by
 /// <see cref="TheFailureTextsOfTheGuideAreTheTextsTheLibraryProduces"/> and its unit fragment by
 /// <see cref="TheOwnUnitExamplesOfTheGuideProduceTheDocumentedTexts"/>.
@@ -144,7 +146,8 @@ internal sealed class GuideSnippetTests
     /// <summary>Parses <paramref name="text"/> and returns the refusal.</summary>
     /// <param name="definition">The limit to parse for.</param>
     /// <param name="text">The text a user wrote; refused by the test cases that call this.</param>
-    /// <returns>The refusal, or <c>accepted</c> when the text was valid (the test then fails on the comparison).</returns>
+    /// <returns>The refusal, or <c>accepted</c> when the text was valid (the test then fails on the
+    /// comparison).</returns>
     private static string _Problem(LimitDefinition definition, string text)
     {
         if (definition.TryParse(text, out _, out string? problem))
@@ -176,7 +179,8 @@ internal sealed class GuideSnippetTests
     {
         LimitDefinition keepFor = LimitTestDefinitions.Duration(key: "x.keepFor", maximum: 100L * 86_400_000L);
         TableUnit bitRate = new("bit rates", "100 Mbit/s", UnitWordSet.Decimal("bit/s"), wordRequired: true, smallestMinimum: 1);
-        LimitDefinition maxRate = new("x.maxSpeed", bitRate, 1_000_000, 1_000, 100_000_000_000, LimitTestDefinitions.Texts(), allowOff: false);
+        LimitDefinition maxRate = new("x.maxSpeed", bitRate, 1_000_000, 1_000, 100_000_000_000, LimitTestDefinitions.Texts(),
+            allowOff: false);
 
         string month = _Problem(keepFor, "2month");
         string off = _Problem(maxRate, "off");
@@ -190,7 +194,8 @@ internal sealed class GuideSnippetTests
     #region Own unit
 
     /// <summary>
-    /// The own-unit fragments of the guide (<c>docs/guides/limits.md</c> § Compose a unit), run as a test; <c>texts</c> of the guide
+    /// The own-unit fragments of the guide (<c>docs/guides/limits.md</c> § Compose a unit), run as a test; <c>texts</c>
+    /// of the guide
     /// is <see cref="LimitTestDefinitions.Texts"/> here.
     /// </summary>
     [Test]

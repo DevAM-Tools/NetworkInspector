@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
@@ -9,7 +10,8 @@ namespace NetworkInspector.Sources.Live.Tests;
 /// </summary>
 internal sealed class PcapPacketHeaderDecoderTests
 {
-    /// <summary>Proves exact 3-OS binary decoding (including macOS 4-byte padding ignore) and invalid-header rejection.</summary>
+    /// <summary>Proves exact 3-OS binary decoding (including macOS 4-byte padding ignore) and invalid-header
+    /// rejection.</summary>
     [Test]
     [Property("Card", "TEST-LIVE-HEADER-ABI")]
     public async Task DecodesWindowsLinuxAndMacOsHeadersInMicroAndNanoPrecisionAndRejectsCorruptValues()
@@ -85,23 +87,35 @@ internal sealed class PcapPacketHeaderDecoderTests
         await Assert.That(macCap).IsEqualTo(256);
         await Assert.That(macOrig).IsEqualTo(512);
 
-        // 4. Reject truncated buffers, negative timestamps, out-of-range subseconds, > int.MaxValue lengths, and overflow.
-        await Assert.That(PcapPacketHeaderDecoder.TryDecode(winMicro.AsSpan(0, 15), PcapHeaderLayout.WindowsLlp64, false, out _, out _, out _)).IsFalse();
-        await Assert.That(PcapPacketHeaderDecoder.TryDecode(linuxNano.AsSpan(0, 23), PcapHeaderLayout.LinuxLp64, true, out _, out _, out _)).IsFalse();
+        // 4. Reject truncated buffers, negative timestamps, out-of-range subseconds, > int.MaxValue lengths, and
+        // overflow.
+        await Assert.That(PcapPacketHeaderDecoder.TryDecode(winMicro.AsSpan(0, 15), PcapHeaderLayout.WindowsLlp64,
+            false, out _, out _, out _)).IsFalse();
+        await Assert.That(PcapPacketHeaderDecoder.TryDecode(linuxNano.AsSpan(0, 23), PcapHeaderLayout.LinuxLp64, true,
+            out _, out _, out _)).IsFalse();
 
         byte[] negSec = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.LinuxLp64, -1L, 0L, 64u, 64u);
-        await Assert.That(PcapPacketHeaderDecoder.TryDecode(negSec, PcapHeaderLayout.LinuxLp64, false, out _, out _, out _)).IsFalse();
+        await Assert.That(PcapPacketHeaderDecoder.TryDecode(negSec, PcapHeaderLayout.LinuxLp64, false, out _, out _,
+            out _)).IsFalse();
 
-        byte[] badMicro = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.LinuxLp64, 1_700_000_000L, 1_000_000L, 64u, 64u);
-        await Assert.That(PcapPacketHeaderDecoder.TryDecode(badMicro, PcapHeaderLayout.LinuxLp64, false, out _, out _, out _)).IsFalse();
+        byte[] badMicro = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.LinuxLp64, 1_700_000_000L, 1_000_000L,
+            64u, 64u);
+        await Assert.That(PcapPacketHeaderDecoder.TryDecode(badMicro, PcapHeaderLayout.LinuxLp64, false, out _, out _,
+            out _)).IsFalse();
 
-        byte[] badNano = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.LinuxLp64, 1_700_000_000L, 1_000_000_000L, 64u, 64u);
-        await Assert.That(PcapPacketHeaderDecoder.TryDecode(badNano, PcapHeaderLayout.LinuxLp64, true, out _, out _, out _)).IsFalse();
+        byte[] badNano = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.LinuxLp64, 1_700_000_000L, 1_000_000_000L,
+            64u, 64u);
+        await Assert.That(PcapPacketHeaderDecoder.TryDecode(badNano, PcapHeaderLayout.LinuxLp64, true, out _, out _,
+            out _)).IsFalse();
 
-        byte[] overflowSec = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.LinuxLp64, (long.MaxValue / 1_000_000_000L) + 1L, 0L, 64u, 64u);
-        await Assert.That(PcapPacketHeaderDecoder.TryDecode(overflowSec, PcapHeaderLayout.LinuxLp64, true, out _, out _, out _)).IsFalse();
+        byte[] overflowSec = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.LinuxLp64, (long.MaxValue
+            / 1_000_000_000L) + 1L, 0L, 64u, 64u);
+        await Assert.That(PcapPacketHeaderDecoder.TryDecode(overflowSec, PcapHeaderLayout.LinuxLp64, true, out _, out _,
+            out _)).IsFalse();
 
-        byte[] hugeCap = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.WindowsLlp64, 100L, 0L, (uint)int.MaxValue + 1u, 64u);
-        await Assert.That(PcapPacketHeaderDecoder.TryDecode(hugeCap, PcapHeaderLayout.WindowsLlp64, false, out _, out _, out _)).IsFalse();
+        byte[] hugeCap = Helpers.FakePcapNative.BuildHeader(PcapHeaderLayout.WindowsLlp64, 100L, 0L, (uint)int.MaxValue
+            + 1u, 64u);
+        await Assert.That(PcapPacketHeaderDecoder.TryDecode(hugeCap, PcapHeaderLayout.WindowsLlp64, false, out _, out _,
+            out _)).IsFalse();
     }
 }

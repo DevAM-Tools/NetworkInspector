@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Pcapng.Format;
 
@@ -59,7 +60,8 @@ internal static class PcapInterfaceProperties
         return properties;
     }
 
-    /// <summary>Builds the registry properties of the single legacy PCAP interface (raw link type, snap length).</summary>
+    /// <summary>Builds the registry properties of the single legacy PCAP interface (raw link type, snap
+    /// length).</summary>
     internal static Dictionary<string, object> ForLegacy(LegacyPcapInfo info) => new()
     {
         [PcapInterfacePropertyKeys.RawLinkType] = info.RawLinkType,

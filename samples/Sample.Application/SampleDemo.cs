@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace Sample.Application;
 
-/// <summary>The sample's demo jobs: <c>sample.demo.start</c> starts a job that counts until it is cancelled, <c>sample.job.fail</c> one
+/// <summary>The sample's demo jobs: <c>sample.demo.start</c> starts a job that counts until it is cancelled,
+/// <c>sample.job.fail</c> one
 /// that fails after three steps.</summary>
-/// <remarks>Shows how an application reaches the jobs of its run: it keeps the composition from <see cref="CoreBuilder.Composed"/>.
+/// <remarks>Shows how an application reaches the jobs of its run: it keeps the composition from
+/// <see cref="CoreBuilder.Composed"/>.
 /// Thread safety: the composition is published once with a volatile write before any command runs.</remarks>
 public sealed class SampleDemo
 {
@@ -40,7 +43,8 @@ public sealed class SampleDemo
         return ValueTask.FromResult(CommandResult.Ok(new DemoStarted(handle.Id.Value)));
     }
 
-    /// <summary>Starts the job Failing demo, which fails after three steps of 100 ms with a message (the job list shows it failed,
+    /// <summary>Starts the job Failing demo, which fails after three steps of 100 ms with a message (the job list shows
+    /// it failed,
     /// with the message as its failure).</summary>
     /// <param name="parameters">None.</param>
     /// <param name="context">The call.</param>

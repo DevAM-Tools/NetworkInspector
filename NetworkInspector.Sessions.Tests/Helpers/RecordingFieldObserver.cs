@@ -1,10 +1,13 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sessions.Tests.Helpers;
 
 /// <summary>
-/// A field observer that records what a parse reported: how often a packet began and which fields it visited. Used by the
-/// parse-with-options tests and the guide sample. Thread-safety: not thread-safe; one observer instance serves one parse at a
+/// A field observer that records what a parse reported: how often a packet began and which fields it visited. Used by
+/// the
+/// parse-with-options tests and the guide sample. Thread-safety: not thread-safe; one observer instance serves one
+/// parse at a
 /// time, as the contract of <see cref="IFieldObserver"/> demands.
 /// </summary>
 internal sealed class RecordingFieldObserver : IFieldObserver

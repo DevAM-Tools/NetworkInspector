@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp;
 
 /// <summary>The popup types of an application, each with the view that renders it.</summary>
-/// <remarks>Not thread-safe: fill it on the thread that runs <c>Main</c>, before <see cref="BaseApplicationBuilder.Build"/>.</remarks>
+/// <remarks>Not thread-safe: fill it on the thread that runs <c>Main</c>, before
+/// <see cref="BaseApplicationBuilder.Build"/>.</remarks>
 public sealed class PopupBuilder
 {
     /// <summary>The core's popup registry.</summary>

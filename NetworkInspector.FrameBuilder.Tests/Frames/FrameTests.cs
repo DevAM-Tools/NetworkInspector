@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Frames;
 
@@ -41,7 +42,8 @@ internal sealed class FrameTests
         UdpLayer udp = new(5353, 5353, computeChecksum: false);
 
         byte[] buffer = new byte[eth.HeaderSize + ip.HeaderSize + udp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().Build(_Payload).MoveNext(buffer, out int len);
+        FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().Build(_Payload).MoveNext(buffer,
+            out int len);
 
         await Assert.That(len).IsEqualTo(14 + 20 + 8 + 4); // Eth + IP + UDP + payload
     }
@@ -92,7 +94,8 @@ internal sealed class FrameTests
         TcpLayer tcp = new(12345, 80, seqNum: 1000, flags: TcpFlags.PshAck);
 
         byte[] buffer = new byte[eth.HeaderSize + ip.HeaderSize + tcp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().Build(_Payload).MoveNext(buffer, out int len);
+        FB.FrameStack.Start(eth).Then(ip).Then(tcp).CreateWithFixedValues().Build(_Payload).MoveNext(buffer,
+            out int len);
 
         await Assert.That(len).IsEqualTo(14 + 20 + 20 + 4);
     }
@@ -137,7 +140,8 @@ internal sealed class FrameTests
         UdpLayer udp = new(1234, 80);
 
         byte[] buffer = new byte[eth.HeaderSize + ip.HeaderSize + udp.HeaderSize + _Payload.Length];
-        FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().Build(_Payload).MoveNext(buffer, out int len);
+        FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().Build(_Payload).MoveNext(buffer,
+            out int len);
 
         await Assert.That(len).IsEqualTo(14 + 40 + 8 + 4);
     }
@@ -270,7 +274,8 @@ internal sealed class FrameTests
 
     #region SocketCAN
 
-    /// <summary>A classic SocketCAN frame is always header plus the full 8-byte data area, whatever the data length.</summary>
+    /// <summary>A classic SocketCAN frame is always header plus the full 8-byte data area, whatever the data
+    /// length.</summary>
     [Test]
     public async Task SocketCanProducesCorrectLength()
     {
@@ -351,7 +356,8 @@ internal sealed class FrameTests
         await Assert.That((bufferWithoutSec[4] & FB.SocketCanXlLayer.SecFlag) == 0).IsTrue();
     }
 
-    /// <summary>The little-endian Len field at offset 6 holds the actual data length (500), not the padded area.</summary>
+    /// <summary>The little-endian Len field at offset 6 holds the actual data length (500), not the padded
+    /// area.</summary>
     [Test]
     public async Task SocketCanXlLenFieldMatchesDataLength()
     {
@@ -457,11 +463,13 @@ internal sealed class FrameTests
 
     #region Build status
 
-    /// <summary>UDP over IPv6 with a pinned zero checksum fails with <see cref="BuildStatus.InvalidLayerState"/> and writes nothing.</summary>
+    /// <summary>UDP over IPv6 with a pinned zero checksum fails with <see cref="BuildStatus.InvalidLayerState"/> and
+    /// writes nothing.</summary>
     [Test]
     public async Task UdpOverIPv6PinnedZeroChecksumReturnsInvalidLayerState()
     {
-        CreatedStack<StatelessStack<UdpLayer, StatelessStack<IPv6Layer, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, NoInterceptor> stack =
+        CreatedStack<StatelessStack<UdpLayer, StatelessStack<IPv6Layer, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer, NoInterceptor> stack =
             FB.FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
                 .Then(new IPv6Layer(_SrcIpv6, _DstIpv6))
                 .Then(new UdpLayer(1234, 80, Auto.Explicit((ushort)0)))
@@ -475,11 +483,13 @@ internal sealed class FrameTests
         await Assert.That(status).IsEqualTo(BuildStatus.InvalidLayerState);
     }
 
-    /// <summary>A buffer one byte short fails with <see cref="BuildStatus.BufferTooSmall"/> and leaves every buffer byte unchanged.</summary>
+    /// <summary>A buffer one byte short fails with <see cref="BuildStatus.BufferTooSmall"/> and leaves every buffer
+    /// byte unchanged.</summary>
     [Test]
     public async Task BufferTooSmallReturnsStatusAndWritesNothing()
     {
-        CreatedStack<StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, NoInterceptor> stack =
+        CreatedStack<StatelessStack<UdpLayer, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer, NoInterceptor> stack =
             FB.FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
                 .Then(new IPv4Layer(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002)))
                 .Then(new UdpLayer(1234, 80))
@@ -495,7 +505,8 @@ internal sealed class FrameTests
         await Assert.That(buffer.All(b => b == 0xA5)).IsTrue();
     }
 
-    /// <summary>A raw IPv4/UDP stack with a 70,000-byte payload fails with <see cref="BuildStatus.InvalidLayerState"/>.</summary>
+    /// <summary>A raw IPv4/UDP stack with a 70,000-byte payload fails with
+    /// <see cref="BuildStatus.InvalidLayerState"/>.</summary>
     [Test]
     public async Task RawIPv4OversizePayloadReturnsInvalidLayerState()
     {
@@ -515,7 +526,8 @@ internal sealed class FrameTests
         await Assert.That(status).IsEqualTo(BuildStatus.InvalidLayerState);
     }
 
-    /// <summary>A raw IPv6/UDP stack with a 70,000-byte payload fails with <see cref="BuildStatus.InvalidLayerState"/>.</summary>
+    /// <summary>A raw IPv6/UDP stack with a 70,000-byte payload fails with
+    /// <see cref="BuildStatus.InvalidLayerState"/>.</summary>
     [Test]
     public async Task RawIPv6OversizePayloadReturnsInvalidLayerState()
     {

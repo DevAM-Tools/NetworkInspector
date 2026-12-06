@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Blf.Format;
 
@@ -11,7 +12,8 @@ internal enum BlfContainerTailKind
     /// <summary>Only alignment zeros: discarded silently.</summary>
     Padding,
 
-    /// <summary>Zeros, then a <c>LOBJ</c> magic or a prefix of it, with a plausible length: carried into the next blob.</summary>
+    /// <summary>Zeros, then a <c>LOBJ</c> magic or a prefix of it, with a plausible length: carried into the next
+    /// blob.</summary>
     PartialObject,
 
     /// <summary>Anything else: discarded and counted as a truncated object.</summary>
@@ -30,7 +32,8 @@ internal static class BlfContainerCarry
     #region Public API
 
     /// <summary>Classifies the bytes after the last complete object of a container.</summary>
-    internal static BlfContainerTailKind ClassifyTail(ReadOnlySpan<byte> tail, int maxObjectSize = BlfConstants.MaxBlockReadSize)
+    internal static BlfContainerTailKind ClassifyTail(ReadOnlySpan<byte> tail, int maxObjectSize = BlfConstants
+        .MaxBlockReadSize)
     {
         if (tail.IsEmpty)
         {
@@ -44,12 +47,15 @@ internal static class BlfContainerCarry
             return BlfContainerTailKind.Padding;
         }
 
-        // After the alignment zeros the tail must start like an object: a full "LOBJ" magic, or, when fewer than 4 bytes
-        // are left, a prefix of it (the writer split the object inside its signature). A claimed length above the read cap
+        // After the alignment zeros the tail must start like an object: a full "LOBJ" magic, or, when fewer than 4
+        // bytes
+        // are left, a prefix of it (the writer split the object inside its signature). A claimed length above the read
+        // cap
         // is treated as corruption, not as a split object (_DeclaredObjectLengthExceedsCap).
         ReadOnlySpan<byte> candidate = tail[firstData..];
         int n = Math.Min(candidate.Length, BlfConstants.ObjectMagicBytes.Length);
-        if (!candidate[..n].SequenceEqual(BlfConstants.ObjectMagicBytes[..n]) || _DeclaredObjectLengthExceedsCap(candidate, maxObjectSize))
+        if (!candidate[..n].SequenceEqual(BlfConstants.ObjectMagicBytes[..n]) || _DeclaredObjectLengthExceedsCap(
+            candidate, maxObjectSize))
         {
             return BlfContainerTailKind.Garbage;
         }

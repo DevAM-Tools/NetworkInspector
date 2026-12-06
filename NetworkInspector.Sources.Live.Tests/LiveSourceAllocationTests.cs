@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Live.Tests;
 
@@ -22,7 +23,8 @@ public sealed class LiveSourceAllocationTests
         native.SetRepeatingPacket(smallHdr, smallPayload);
 
         LiveSourceOptions slabOpts = new() { FrameSlabSize = 65_536 };
-        bool opened = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? source, out _, slabOpts);
+        bool opened = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), native, out LiveSource? source, out _,
+            slabOpts);
         await Assert.That(opened).IsTrue();
 
         using (LiveSource live = source!)
@@ -31,7 +33,8 @@ public sealed class LiveSourceAllocationTests
             live.Start(registry.RegisterSource(live), registry);
 
             // Warm up JIT and allocate the first 64 KiB slab (5 rounds * 200 * 64 B = 64,000 B total).
-            // Each individual 200-frame round uses 12,800 B, so at least 4 of 5 rounds stay inside one slab and allocate 0 bytes.
+            // Each individual 200-frame round uses 12,800 B, so at least 4 of 5 rounds stay inside one slab and
+            // allocate 0 bytes.
             _ = live.NextFrame();
 
             long minRoundAllocated = long.MaxValue;
@@ -56,7 +59,8 @@ public sealed class LiveSourceAllocationTests
 
             await Assert.That(minRoundAllocated).IsEqualTo(0L);
 
-            // Passing a live cancelable CancellationToken across consecutive NextFrame calls reuses one registration (0 B/round).
+            // Passing a live cancelable CancellationToken across consecutive NextFrame calls reuses one registration (0
+            // B/round).
             using CancellationTokenSource cts = new();
             _ = live.NextFrame(cts.Token);
 
@@ -82,7 +86,8 @@ public sealed class LiveSourceAllocationTests
 
             await Assert.That(minCancelableRoundAllocated).IsEqualTo(0L);
 
-            // Oversized frame (> 65_536 / 4 = 16_384 B) gets a dedicated backing array without replacing the active slab.
+            // Oversized frame (> 65_536 / 4 = 16_384 B) gets a dedicated backing array without replacing the active
+            // slab.
             byte[] largePayload = new byte[20_000];
             largePayload[0] = 0x77;
             byte[] largeHdr = FakePcapNative.LinuxHeader(1_700_000_001, 0, 20_000);
@@ -105,7 +110,8 @@ public sealed class LiveSourceAllocationTests
         unslabbedNative.SetRepeatingPacket(smallHdr, smallPayload);
 
         LiveSourceOptions noSlabOpts = new() { FrameSlabSize = 0 };
-        bool noSlabOk = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), unslabbedNative, out LiveSource? noSlabSource, out _, noSlabOpts);
+        bool noSlabOk = LiveSource.TryOpenCore(FakePcapNative.SampleInterface(), unslabbedNative,
+            out LiveSource? noSlabSource, out _, noSlabOpts);
         await Assert.That(noSlabOk).IsTrue();
 
         using (LiveSource noSlab = noSlabSource!)

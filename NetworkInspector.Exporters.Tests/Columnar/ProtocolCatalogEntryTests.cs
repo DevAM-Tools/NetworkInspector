@@ -1,8 +1,10 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Exporters.Tests.Columnar;
 
-/// <summary>Tests for <see cref="ProtocolCatalogEntry.FromStack"/>, the source of the <c>protocols</c> catalog table.</summary>
+/// <summary>Tests for <see cref="ProtocolCatalogEntry.FromStack"/>, the source of the <c>protocols</c> catalog
+/// table.</summary>
 internal sealed class ProtocolCatalogEntryTests
 {
     #region Tests
@@ -32,7 +34,8 @@ internal sealed class ProtocolCatalogEntryTests
 
         ProtocolCatalogEntry[] entries = ProtocolCatalogEntry.FromStack(capture.Stack);
         ProtocolCatalogEntry? custom = Array.Find(
-            entries, static entry => string.Equals(entry.Name, DescribedFieldCapture.ProtocolName, StringComparison.Ordinal));
+            entries, static entry => string.Equals(entry.Name, DescribedFieldCapture.ProtocolName, StringComparison
+                .Ordinal));
 
         await Assert.That(custom).IsNotNull();
         await Assert.That(custom!.UiName).IsEqualTo(DescribedFieldCapture.ProtocolUiName);

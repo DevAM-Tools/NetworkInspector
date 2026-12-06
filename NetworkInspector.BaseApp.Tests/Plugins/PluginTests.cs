@@ -1,4 +1,5 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.Tests.Plugins;
 
@@ -71,7 +72,8 @@ public sealed class PluginAttributionTests
         Exception crash = LoadedTestPlugin.Thrown();
 
         await Assert.That(PluginAttribution.TryFind(new InvalidOperationException("outer", crash), _Named, out _)).IsTrue();
-        await Assert.That(PluginAttribution.TryFind(new AggregateException(_OwnThrown(), crash), _Named, out _)).IsTrue();
+        await Assert.That(PluginAttribution.TryFind(new AggregateException(_OwnThrown(), crash), _Named, out _))
+            .IsTrue();
     }
 
     [Test]
@@ -106,7 +108,8 @@ public sealed class UnhandledExceptionReporterTests
     /// <returns>The log file.</returns>
     private static LogFile _Open(string folder)
     {
-        if (!LogFile.TryOpen(folder, "Test", new LimitWriter(BaseAppLimits.LogFileSize).Limit, new LimitWriter(BaseAppLimits.LogFiles).Limit,
+        if (!LogFile.TryOpen(folder, "Test", new LimitWriter(BaseAppLimits.LogFileSize).Limit, new LimitWriter(BaseAppLimits
+            .LogFiles).Limit,
             TimeProvider.System, out LogFile? log, out string? problem))
         {
             throw new InvalidOperationException(problem);
@@ -125,7 +128,8 @@ public sealed class UnhandledExceptionReporterTests
 
         reporter.Report(LoadedTestPlugin.Thrown());
 
-        string[] lines = error.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string[] lines = error.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions
+            .TrimEntries);
         string[] fileLines = [.. InProcessSample.LogLines(temp.Path)];
         await Assert.That(lines.Length).IsEqualTo(1);
         await Assert.That(lines[0]).StartsWith(
@@ -187,19 +191,25 @@ public sealed class GuardedTestPluginsTests
         using TempFolder temp = new();
         PluginKind kind = new PluginKind<ISamplePlugin, SamplePluginBuilder>("sample",
             static (_, _) => throw new InvalidOperationException("A scan creates no builder."));
-        PluginLoader loader = new(new PluginLoaderOptions(temp.Combine("scan.json"), "Sample Application", new SemanticVersion(1, 0, 0), [kind], [],
-            new PluginLoaderLimits(new LimitWriter(PluginLimits.MetadataSize).Limit, new LimitWriter(PluginLimits.CallTimeout).Limit),
+        PluginLoader loader = new(new PluginLoaderOptions(temp.Combine("scan.json"), "Sample Application", new SemanticVersion(1, 0, 0), [kind],
+            [],
+            new PluginLoaderLimits(new LimitWriter(PluginLimits.MetadataSize).Limit, new LimitWriter(PluginLimits
+                .CallTimeout).Limit),
             PluginLimitTexts.WithChangeHint(static _ => "Change it in the test.")));
-        string[] before = [.. AppDomain.CurrentDomain.GetAssemblies().Select(static assembly => assembly.GetName().Name ?? string.Empty)];
+        string[] before = [.. AppDomain.CurrentDomain.GetAssemblies().Select(static assembly => assembly.GetName().Name
+            ?? string.Empty)];
 
         PluginScan scan = loader.Scan([TestPluginFolders.Of("GuardedCallsPlugin"), TestPluginFolders.Of("GuardedBystanderPlugin")], CancellationToken.None);
 
         ScannedPlugin[] rows = [.. scan.Plugins.Where(static row => row.Identity is not null)];
-        string[] after = [.. AppDomain.CurrentDomain.GetAssemblies().Select(static assembly => assembly.GetName().Name ?? string.Empty)];
+        string[] after = [.. AppDomain.CurrentDomain.GetAssemblies().Select(static assembly => assembly.GetName().Name
+            ?? string.Empty)];
         await Assert.That(rows.Select(static row => row.Identity!.Name)).IsEquivalentTo(["test.guarded", "test.bystander"]);
-        await Assert.That(rows.All(static row => row.State == PluginState.Waiting && row.Identity!.Version == "1.0.0")).IsTrue();
+        await Assert.That(rows.All(static row => row.State == PluginState.Waiting && row.Identity!.Version == "1.0.0"))
+            .IsTrue();
         await Assert.That(rows.All(static row => row.Identity!.Kinds.SequenceEqual(["sample"]))).IsTrue();
-        await Assert.That(after.Except(before).Any(static name => name.Contains("Guarded", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(after.Except(before).Any(static name => name.Contains("Guarded", StringComparison.Ordinal)))
+            .IsFalse();
     }
 }
 
@@ -210,14 +220,16 @@ public sealed class PluginKindTests
     /// <summary>Names a loader-level assembly must not contain as a whole type name.</summary>
     private static readonly HashSet<string> _ForbiddenTypes = new(StringComparer.Ordinal) { "ISamplePlugin", "SamplePluginBuilder", "IPlugin", "IPluginBuilder" };
 
-    /// <summary>Every name and user string of an assembly file: type, member, and reference names, namespaces, and literals.</summary>
+    /// <summary>Every name and user string of an assembly file: type, member, and reference names, namespaces, and
+    /// literals.</summary>
     /// <param name="path">The assembly file.</param>
     /// <returns>The type names (namespace, name) and every other name or string.</returns>
     private static (List<(string Namespace, string Name)> Types, List<string> Others) _Names(string path)
     {
         using FileStream stream = File.OpenRead(path);
         using System.Reflection.PortableExecutable.PEReader pe = new(stream);
-        System.Reflection.Metadata.MetadataReader reader = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+        System.Reflection.Metadata.MetadataReader reader = System.Reflection.Metadata.PEReaderExtensions
+            .GetMetadataReader(pe);
         List<(string, string)> types = [];
         List<string> others = [];
         foreach (System.Reflection.Metadata.TypeDefinitionHandle handle in reader.TypeDefinitions)
@@ -232,11 +244,16 @@ public sealed class PluginKindTests
             types.Add((reader.GetString(type.Namespace), reader.GetString(type.Name)));
         }
 
-        others.AddRange(reader.MethodDefinitions.Select(handle => reader.GetString(reader.GetMethodDefinition(handle).Name)));
-        others.AddRange(reader.FieldDefinitions.Select(handle => reader.GetString(reader.GetFieldDefinition(handle).Name)));
-        others.AddRange(reader.PropertyDefinitions.Select(handle => reader.GetString(reader.GetPropertyDefinition(handle).Name)));
-        others.AddRange(reader.MemberReferences.Select(handle => reader.GetString(reader.GetMemberReference(handle).Name)));
-        System.Reflection.Metadata.UserStringHandle user = System.Reflection.Metadata.Ecma335.MetadataTokens.UserStringHandle(1);
+        others.AddRange(reader.MethodDefinitions.Select(handle => reader.GetString(reader.GetMethodDefinition(handle)
+            .Name)));
+        others.AddRange(reader.FieldDefinitions.Select(handle => reader.GetString(reader.GetFieldDefinition(handle)
+            .Name)));
+        others.AddRange(reader.PropertyDefinitions.Select(handle => reader.GetString(reader.GetPropertyDefinition(
+            handle).Name)));
+        others.AddRange(reader.MemberReferences.Select(handle => reader.GetString(reader.GetMemberReference(handle)
+            .Name)));
+        System.Reflection.Metadata.UserStringHandle user = System.Reflection.Metadata.Ecma335.MetadataTokens
+            .UserStringHandle(1);
         while (!user.IsNil)
         {
             others.Add(reader.GetUserString(user));
@@ -246,13 +263,15 @@ public sealed class PluginKindTests
         return (types, others);
     }
 
-    /// <summary>Whether a namespace belongs to the plugin system but not to the scanned assemblies themselves.</summary>
+    /// <summary>Whether a namespace belongs to the plugin system but not to the scanned assemblies
+    /// themselves.</summary>
     /// <param name="space">The namespace.</param>
     /// <returns><see langword="true"/> for a foreign plugin-system namespace.</returns>
     private static bool _ForeignPluginNamespace(string space)
     {
         static bool Within(string value, string root) =>
-            string.Equals(value, root, StringComparison.Ordinal) || value.StartsWith(root + ".", StringComparison.Ordinal);
+            string.Equals(value, root, StringComparison.Ordinal) || value.StartsWith(root + ".", StringComparison
+                .Ordinal);
 
         return Within(space, "NetworkInspector.Plugins")
             && !Within(space, "NetworkInspector.Plugins.Abstractions") && !Within(space, "NetworkInspector.Plugins.Loader");
@@ -264,17 +283,21 @@ public sealed class PluginKindTests
         // The sample: its own kind, loaded by the composed core from the sample's application plugin folder.
         await using InProcessSample sample = await InProcessSample.StartAsync();
         await sample.AcceptLicensesAsync();
-        PluginRecord samplePlugin = sample.Composition.Plugins.Report!.Plugins.Single(static row => row.Identity.Name == "sample.plugin");
+        PluginRecord samplePlugin = sample.Composition.Plugins.Report!.Plugins.Single(static row => row.Identity.Name
+            == "sample.plugin");
 
         // NetworkInspector: its kind, through a loader of its own.
         using TempFolder temp = new();
         using PluginRegistry registry = new();
         PluginLoader loader = new(new PluginLoaderOptions(temp.Combine("scan.json"), "test", new SemanticVersion(1, 4, 0),
             [NetworkInspectorPlugins.Kind(registry)], [],
-            new PluginLoaderLimits(new LimitWriter(PluginLimits.MetadataSize).Limit, new LimitWriter(PluginLimits.CallTimeout).Limit),
+            new PluginLoaderLimits(new LimitWriter(PluginLimits.MetadataSize).Limit, new LimitWriter(PluginLimits
+                .CallTimeout).Limit),
             PluginLimitTexts.WithChangeHint(static _ => "Change it in the test.")));
-        PluginLoadReport report = await loader.LoadAsync(loader.Scan([TestPluginFolders.Of("NiTestPlugins")], CancellationToken.None), CancellationToken.None);
-        PluginRecord healthy = report.Plugins.Single(static row => row.Identity.EntryType.EndsWith("HealthyTestPlugin", StringComparison.Ordinal));
+        PluginLoadReport report = await loader.LoadAsync(loader.Scan([TestPluginFolders.Of("NiTestPlugins")], CancellationToken
+            .None), CancellationToken.None);
+        PluginRecord healthy = report.Plugins.Single(static row => row.Identity.EntryType.EndsWith("HealthyTestPlugin", StringComparison
+            .Ordinal));
 
         await Assert.That(samplePlugin.State).IsEqualTo(PluginState.Loaded);
         await Assert.That(samplePlugin.Contributions.Count).IsGreaterThan(0);
@@ -296,7 +319,8 @@ public sealed class PluginKindTests
     }
 }
 
-/// <summary>A plugin reaches the base only through its context and builder, and is reported under its own name.</summary>
+/// <summary>A plugin reaches the base only through its context and builder, and is reported under its own
+/// name.</summary>
 [Category("Slow")] // Slow by design: composes the sample in process and loads a plugin.
 public sealed class SamplePluginTests
 {
@@ -308,12 +332,15 @@ public sealed class SamplePluginTests
         long before = sample.App.Services.GetRequiredService<SampleCounter>().Read();
         await sample.AcceptLicensesAsync();
 
-        MessageEntry greeting = sample.Composition.Messages.Read().Single(static entry => entry.Text.Contains("Hello from the plugin", StringComparison.Ordinal));
+        MessageEntry greeting = sample.Composition.Messages.Read().Single(static entry => entry.Text.Contains("Hello from the plugin",
+            StringComparison.Ordinal));
         JobSnapshot job = sample.Composition.Jobs.Read().Single(static snapshot => snapshot.Request.UiName == "Sample plugin warm-up");
         long after = sample.App.Services.GetRequiredService<SampleCounter>().Read();
-        string? started = Directory.EnumerateFiles(sample.SettingsPath, "started.txt", SearchOption.AllDirectories).SingleOrDefault();
+        string? started = Directory.EnumerateFiles(sample.SettingsPath, "started.txt", SearchOption.AllDirectories)
+            .SingleOrDefault();
         _ = await sample.StopAsync();
-        string? stopping = Directory.EnumerateFiles(sample.SettingsPath, "stopping.txt", SearchOption.AllDirectories).SingleOrDefault();
+        string? stopping = Directory.EnumerateFiles(sample.SettingsPath, "stopping.txt", SearchOption.AllDirectories)
+            .SingleOrDefault();
 
         // The core names plugin sources "plugin {UI name}" (containment, log, and messages alike).
         await Assert.That(greeting.Source).IsEqualTo("plugin Sample plugin");

@@ -1,9 +1,11 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.Sources.Tests.Helpers;
 
 /// <summary>
-/// Checks that <see cref="IRandomAccessFrameSource.FrameById"/> returns, for every frame id, exactly the frame the first
+/// Checks that <see cref="IRandomAccessFrameSource.FrameById"/> returns, for every frame id, exactly the frame the
+/// first
 /// sequential read returned: same bytes, timestamp, interface, and link type.
 /// </summary>
 /// <remarks>This type is stateless and thread-safe.</remarks>
@@ -11,7 +13,8 @@ internal static class RandomAccessEquivalence
 {
     #region Public API
 
-    /// <summary>Starts <paramref name="source"/> with a fresh registry and reads every frame with <c>NextFrame</c>.</summary>
+    /// <summary>Starts <paramref name="source"/> with a fresh registry and reads every frame with
+    /// <c>NextFrame</c>.</summary>
     internal static List<Frame> StartAndReadAll(IFrameSource source)
     {
         _ = SourceTestFixture.InitializeAndStartSource(source);
@@ -34,7 +37,8 @@ internal static class RandomAccessEquivalence
 
     /// <summary>
     /// Ranges for range reads over a source of <paramref name="frameCount"/> frames: starts at −1, 0, 1, 63, 64,
-    /// <paramref name="frameCount"/> − 1, <paramref name="frameCount"/>, and the largest valid id, each with the lengths
+    /// <paramref name="frameCount"/> − 1, <paramref name="frameCount"/>, and the largest valid id, each with the
+    /// lengths
     /// 0, 1, 63, 64, 65, and 200 (so ranges cross the chunk size, the end of the source, and the end of the id range).
     /// </summary>
     internal static List<(string Name, FrameId First, int Length)> BatchRanges(int frameCount)
@@ -54,11 +58,13 @@ internal static class RandomAccessEquivalence
     /// <summary>
     /// Reads the range <paramref name="first"/> … <paramref name="first"/> + <paramref name="length"/> − 1 with
     /// <c>FramesById</c> and with one <c>FrameById</c> per id and returns the first difference as text (an entry that
-    /// differs from the single read, a wrong return value, or a written entry outside the range), or null when all agree.
+    /// differs from the single read, a wrong return value, or a written entry outside the range), or null when all
+    /// agree.
     /// </summary>
     internal static string? FindBatchMismatch(IRandomAccessFrameSource source, FrameId first, int length, string label)
     {
-        // The range is a slice of a larger buffer whose outer entries hold a sentinel frame from the first entry's read.
+        // The range is a slice of a larger buffer whose outer entries hold a sentinel frame from the first entry's
+        // read.
         Frame?[] buffer = new Frame?[length + 2];
         Frame? sentinel = source.FrameById(0);
         buffer[0] = sentinel;

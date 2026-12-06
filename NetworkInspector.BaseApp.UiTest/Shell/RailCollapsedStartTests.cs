@@ -1,11 +1,14 @@
-// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for
+// license information.
 
 namespace NetworkInspector.BaseApp.UiTest.Shell;
 
-/// <summary>The page rail starts collapsed to icons on a fresh settings folder: every icon names its page as tooltip, a count badge
+/// <summary>The page rail starts collapsed to icons on a fresh settings folder: every icon names its page as tooltip, a
+/// count badge
 /// stays as a mark on the icon, and the person's choice (expanded or collapsed) survives a restart.</summary>
 /// <remarks>Sync: <c>[data-menu-collapsed]</c>, <c>[data-test=menu-collapse]</c>, and <c>.ni-badge-count</c> of
-/// NetworkInspector.BaseApp/Components/Shell/Shell.razor, PageRail.razor, and Styles/shell.css; the tooltip element <c>#ni-tip</c> of
+/// NetworkInspector.BaseApp/Components/Shell/Shell.razor, PageRail.razor, and Styles/shell.css; the tooltip element
+/// <c>#ni-tip</c> of
 /// shell.js.</remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample started three times on one folder.
 public sealed class RailCollapsedStartTests : JourneyTest
@@ -65,9 +68,12 @@ public sealed class RailCollapsedStartTests : JourneyTest
     }
 }
 
-/// <summary>A collapsed rail entry is named by its page title, and by the count its mark shows; an expanded entry is named by its
+/// <summary>A collapsed rail entry is named by its page title, and by the count its mark shows; an expanded entry is
+/// named by its
 /// visible label alone.</summary>
-/// <remarks>Sync: the <c>aria-label</c> of the entries of NetworkInspector.BaseApp/Components/Shell/PageRail.razor.</remarks>
+/// <remarks>
+/// Sync: the <c>aria-label</c> of the entries of NetworkInspector.BaseApp/Components/Shell/PageRail.razor.
+/// </remarks>
 [Category("Slow")] // Slow by design: a browser and an in-process sample.
 public sealed class RailEntryNameTests : JourneyTest
 {
